@@ -353,6 +353,10 @@ export function autoInsuranceDriverFactor(S) {
   if (recentClaim) f *= 1.25;
   return f;
 }
+/* Money truth slice A: a car stored in another country (moveDecision 'store')
+   keeps its value in that country's money, converts once at sale, and bills
+   no upkeep, insurance or fuel while it sits there. */
+export function isStoredCar(car) { return car?.moveDecision === 'store'; }
 export function monthlyAutoInsurancePremium(S) {
   const t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)];
   if (!t || !t.mult) return 0;
@@ -393,6 +397,7 @@ export function carDepreciationPct(car) {
    this path gives ~1.6 EGP/L, the basket path ~0.27). Disclosed
    simplification: no oil-price shocks, pump price tracks US CPI. */
 export function monthlyCarFuelCost(S, car) {
+  if (isStoredCar(car)) return 0;
   const row = carCatalogRow(car);
   const kmPerMonth = 12000 / 12;
   const priceL = fuelPriceUsd2026PerLitre(S.country) * priceFactor('usa', S.year) * usdRate(S.country, S.year);
@@ -689,15 +694,17 @@ export function tickAssetsAnnually(S) {
 
   for (const car of S.cars) {
     car.condition = clamp((car.condition ?? 95) - 5, 20, 100);
-    const inf = Math.max(0, inflationRate(S.country, S.year) / 100);
+    const carCountry = isStoredCar(car) ? (car.country || S.country) : S.country;
+    const inf = Math.max(0, inflationRate(carCountry, S.year) / 100);
     /* v326 — per-model depreciation: the catalogue's depreciationPct
        replaces the old flat 11% (carDepreciationPct keeps 11% as the
        fallback for pre-catalogue cars). Same nominal high-inflation
        offset as before. */
     car.valueLocal = Math.max(
-      Math.round(eraLocalCost(800, S.country, S.year)),
+      Math.round(eraLocalCost(800, carCountry, S.year)),
       Math.round(car.valueLocal * (1 - carDepreciationPct(car) / 100 + inf * 0.65))
     );
+    if (isStoredCar(car)) car.nativeValue = car.valueLocal;
   }
 }
 
@@ -3163,7 +3170,9 @@ export function sellVehicle(S, carId) {
   const resale = carResaleLocal(S, S.cars[idx]);
   if (!resale.ok) return { ok: false, msg: resale.msg };
   const [car] = S.cars.splice(idx, 1);
-  const proceeds = Math.max(1, Math.round(resale.value));
+  const proceeds = Math.max(1, Math.round(isStoredCar(car) && car.country && car.country !== S.country
+    ? convertCurrency(resale.value, car.country, S.country, S.year)
+    : resale.value));
   walletMove(S, proceeds, `Sold ${car.name}`, 'lifestyle');
   const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
   recordJournal(S, lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, running costs and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`, 'money');
@@ -3240,7 +3249,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
         car.country = car.country || fromCountry;
         car.storedIn = car.country;
         if (car.nativeValue == null) car.nativeValue = Math.round(car.valueLocal || 0);
-        car.valueLocal = Math.round(convertCurrency(car.nativeValue, car.country, toCountry, S.year));
+        car.valueLocal = car.nativeValue; /* stays in the car's own money; converted once, at sale */
         kept.push(car);
       } else if (car.moveDecision === 'ship' || bothGulf) {
         car.country = toCountry;
