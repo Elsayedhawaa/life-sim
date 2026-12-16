@@ -333,3 +333,4 @@ review-safe-v16v17.test.js
 review-safe-v18-fixes.test.js
 review-safe-v7-wiring.test.js
 review-safe-v9v12.test.js
+money-truth-slice-a-stored-car.test.js
