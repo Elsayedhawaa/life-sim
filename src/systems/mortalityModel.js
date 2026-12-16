@@ -321,6 +321,9 @@ export function assignStage(S, cond) {
    immediate and full. Insurance cuts the private bill.
    -------------------------------------------------------------------------- */
 export function treatmentCostLocal(S, cond, care) {
+  /* A child is never billed: parents/guardians and the public system carry
+     a minor's treatment. The adult bill is never offered to a child. */
+  if ((S.player?.age ?? 18) < 18) return 0;
   const baseUsd = cond.treatmentUsd2026 ?? MEDICAL_CONDITIONS.find(c=>c.id===cond.id)?.treatmentUsd2026 ?? 8500;
   let usd = baseUsd;
   if (care === 'public') {

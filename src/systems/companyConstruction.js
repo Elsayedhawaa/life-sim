@@ -14,7 +14,7 @@
    - supplier terms (price index, delivery reliability) are a GAME MODEL, not market quotes. They move the
      materials price around the sourced cost; they never replace it. */
 import { nextId, walletMove, recordJournal } from '../core/schema.js';
-import { formatMoney, missingCountry } from '../data/countries.js';
+import { formatMoney, missingCountry, aboutMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { getMarket, constructionFor } from '../data/propertyMarket.js';
 import { roleWageLocal, makeEmployee, severanceFor } from './businessStaff.js';
@@ -275,7 +275,7 @@ export function hireSiteStaff(S, b, role) {
   const wage = Math.round(convertCurrency(roleWageLocal(S, role, b.country || S.country), b.country || S.country, book, S.year));
   const onboarding = wage;
   if (accountBalance(b) < onboarding) {
-    return { ok: false, msg: `The company account holds ${formatMoney(accountBalance(b), book)}. Onboarding one month's wage (${formatMoney(onboarding, book)}) comes out of the company, so move money in first.` };
+    return { ok: false, msg: `The company account holds ${formatMoney(accountBalance(b), book)}. The starting cost, one month's wage (${formatMoney(onboarding, book)}), comes out of the company, so move money in first.` };
   }
   const emp = makeEmployee(S, b, role);
   emp.wageLocal = wage;
@@ -290,7 +290,7 @@ export function hireSiteStaff(S, b, role) {
   staffHistory(S, b, emp.id, `Hired as ${SITE_ROLE_LABELS[role].toLowerCase()} at ${formatMoney(wage, book)} a month.`);
   logLine(S, b, `${emp.name} joined as a ${SITE_ROLE_LABELS[role].toLowerCase()}, ${formatMoney(wage, book)} a month.`);
   recordJournal(S, `Hired ${emp.name} as a ${SITE_ROLE_LABELS[role].toLowerCase()} at ${b.name}, ${formatMoney(wage, book)} a month on the company wage bill.`, 'career');
-  return { ok: true, msg: `Hired ${emp.name} as a ${SITE_ROLE_LABELS[role].toLowerCase()}, ${formatMoney(wage, book)} a month. Onboarding came out of the company account.` };
+  return { ok: true, msg: `Hired ${emp.name} as a ${SITE_ROLE_LABELS[role].toLowerCase()}, ${formatMoney(wage, book)} a month. The starting cost came out of the company account.` };
 }
 
 export function fireSiteStaff(S, b, staffId) {
@@ -1182,7 +1182,7 @@ export function yearAhead(S, b) {
   return {
     income, costs, net, trading, instalments, bills, materialsToCome, cash, endCash,
     short: `${money(income)} in · ${money(costs)} out · ${endWords}`,
-    line: `A guess from the work on the books today: about ${money(income)} in, about ${money(costs)} out over the next twelve months. It counts the ${money(instalments)} still to come on jobs you have won, this month's trading of ${money(trading)} repeated, ${money(bills)} of wages and bills a month, and ${money(materialsToCome)} of materials those jobs still need. The account holds ${money(cash)} today, so the year would end with ${endCash >= 0 ? money(endCash) : `${money(-endCash)} short`}. New work, a tender you have not won and anything you buy are not in it.`
+    line: `A guess from the work on the books today: about ${aboutMoney(income, book)} in, about ${aboutMoney(costs, book)} out over the next twelve months. It counts the ${money(instalments)} still to come on jobs you have won, this month's trading of ${money(trading)} repeated, ${money(bills)} of wages and bills a month, and ${money(materialsToCome)} of materials those jobs still need. The account holds ${money(cash)} today, so the year would end with ${endCash >= 0 ? money(endCash) : `${money(-endCash)} short`}. New work, a tender you have not won and anything you buy are not in it.`
   };
 }
 
@@ -1341,7 +1341,7 @@ export function hireApplicant(S, b, role, applicantId) {
   if (!app) return { ok: false, msg: `Nobody applied for the ${(SITE_ROLE_LABELS[role] || role).toLowerCase()} job this month.` };
   const book = companyBookCurrency(S, b);
   if (accountBalance(b) < app.wageLocal) {
-    return { ok: false, msg: `The company account holds ${formatMoney(accountBalance(b), book)}. Onboarding one month's wage (${formatMoney(app.wageLocal, book)}) comes out of the company, so move money in first.` };
+    return { ok: false, msg: `The company account holds ${formatMoney(accountBalance(b), book)}. The starting cost, one month's wage (${formatMoney(app.wageLocal, book)}), comes out of the company, so move money in first.` };
   }
   const emp = {
     id: nextId(S, 'emp'), name: app.name, gender: 'f', role, wageLocal: app.wageLocal, morale: app.morale,
@@ -1609,7 +1609,7 @@ export function recoveryOptions(S, b) {
     out.push({
       code: 'cut',
       short: `Saves ${money(Math.round(payroll * 0.1))} a month · morale falls`,
-      text: `Cut every wage 10%: about ${money(Math.round(payroll * 0.1))} a month saved, and morale falls across the team.`,
+      text: `Cut every wage 10%: about ${aboutMoney(Math.round(payroll * 0.1), book)} a month saved, and morale falls across the team.`,
       label: 'Cut wages 10%', action: 'cc-cut-wages'
     });
   }

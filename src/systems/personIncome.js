@@ -27,6 +27,15 @@ export const TITLE_TO_BOARD = {
   'company director': ['finance', 4],
   'senior consultant': ['consulting', 2],
   'senior banker': ['finance', 3],
+  /* Batch46: the tenant ladder's seniority steps above Senior Banker
+     land on the finance top rung; the board must know those titles
+     or the record's pay cannot be checked against its job. */
+  'senior senior banker': ['finance', 4],
+  /* Batch47: the rung above Senior Consultant / Senior Banker is
+     named Lead Consultant / Lead Banker, never Senior Senior. */
+  'lead consultant': ['consulting', 3],
+  'lead banker': ['finance', 4],
+  'lead senior banker': ['finance', 4],
   'business owner': ['business', 4],
   'chief engineer': ['engineering', 4],
   'accountant': ['accounting', 1],

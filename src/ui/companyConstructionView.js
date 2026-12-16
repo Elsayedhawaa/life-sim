@@ -181,7 +181,7 @@ function moneyCard(S, biz) {
       <label class="muted" style="flex:1 1 100%">The name on your papers <input type="text" id="cc-family-${esc(biz.id)}" value="${esc(String(exec.familyName || ''))}" autocomplete="off" autocorrect="off" spellcheck="false" style="width:150px" aria-label="The name on your papers"></label>
       <button class="btn btn-sm" data-action="cc-family-name" data-biz="${esc(biz.id)}">Save the name</button>
     </div>
-    ${row('Value (an estimate)', money(S, biz, valuation.value))}
+    ${row('Value (an estimate)', 'about ' + aboutMoney(valuation.value, companyBookCurrency(S, biz)))}
     ${row('Money taken in', money(S, biz, revenue))}
     ${row('Profit', `${money(S, biz, profit)}${margin == null ? '' : ` (${margin}%)`}`)}
     ${row('Debt', money(S, biz, Number(biz.debtLocal) || 0))}
@@ -499,7 +499,7 @@ function gearCard(S, biz) {
             const price = gearSalePrice(l, S);
             const after = gearCoverage({ equipment: { lots: lots.filter(x => x.id !== l.id) } }).crews;
             const loses = after < gear.crews;
-            return `<button class="btn btn-sm" data-action="cc-sell-lot" data-biz="${esc(biz.id)}" data-lot="${esc(l.id)}">Sell for ${esc(money(S, biz, price))}</button>
+            return `<button class="btn btn-sm" data-action="cc-sell-lot" data-biz="${esc(biz.id)}" data-lot="${esc(l.id)}">Sell for about ${esc(aboutMoney(price, companyBookCurrency(S, biz)))}</button>
       <span class="muted" style="flex:1 1 100%">Pays ${esc(money(S, biz, price))} into the company account, not into your pocket.${loses ? ' A crew would have no working set left.' : ''}</span>`;
           })()}
     </div>`;
@@ -815,9 +815,9 @@ export function renderPropertyCompaniesHtml(S) {
   const closedOnes = all.filter(b => b.dead);
   if (!companies.length && !closedOnes.length) {
     return `<div class="card">
-      <h3>My Companies</h3>
-      <p class="muted">A construction company belongs here, with its plots, its sites and its own money.</p>
-      <p class="muted">Start one under Career, then Businesses.</p>
+      <h3>Your property companies</h3>
+      <p class="muted">None yet. Start one on the Career page, under Businesses.</p>
+      <button class="btn btn-sm btn-primary" data-action="switch-tab" data-tab="work" data-sub="ventures">Go to Career</button>
     </div>`;
   }
   const cards = companies.map(biz => {
@@ -838,9 +838,9 @@ export function renderPropertyCompaniesHtml(S) {
       </div>
       ${row('Cash', money(S, biz, accountBalance(biz)), true)}
       ${isSite ? row('Health', health.word) : ''}
-      ${isSite ? row('Crews', `${crews.length} of ${base.crews} · gear ${gear.crews}`) : ''}
-      ${row('On site', String(projects.filter(p => !p.done && !p.abandoned).length + jobs.length))}
-      ${plots.length ? row('Plots ready', String(plots.length)) : ''}
+      ${isSite ? row('Work crews', `${crews.length} of ${base.crews} · machines for ${gear.crews}`) : ''}
+      ${row('Jobs building now', String(projects.filter(p => !p.done && !p.abandoned).length + jobs.length))}
+      ${plots.length ? row('Empty plots', String(plots.length)) : ''}
       <button class="btn btn-sm btn-primary" data-action="open-company" data-biz="${esc(biz.id)}" data-area="${isSite ? 'site' : 'overview'}">Open the company</button>
     </div>`;
   }).join('');
@@ -852,8 +852,8 @@ export function renderPropertyCompaniesHtml(S) {
         <h3 style="margin:0">${esc(biz.name)}</h3>
         <span class="hud-pill">Closed</span>
       </div>
-      <p class="muted">${closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}: ${esc(money(S, biz, closed.writtenOff))} written off.` : 'Closed.'} It does not trade.</p>
+      <p class="muted">${closed ? `Closed in ${esc(monthName(closed.month))} ${esc(String(closed.year))}. ${esc(money(S, biz, closed.writtenOff))} was lost.` : 'Closed.'}</p>
     </div>`;
   }).join('');
-  return `<div class="card"><h3>My Companies</h3><p class="muted">Construction and property companies, with their own accounts.</p></div>${cards}${closedCards}`;
+  return `<div class="card"><h3>Your property companies</h3></div>${cards}${closedCards}`;
 }

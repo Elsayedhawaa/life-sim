@@ -110,7 +110,7 @@ export function tickNpcHealthLife(S, { die } = {}) {
     /* An earlier non-fatal injury is recorded as healed once a later year arrives. */
     if (person.accident && person.accident.severity !== 'fatal' && !person.accident.recoveredYear && person.accident.year < y) {
       person.accident.recoveredYear = y;
-      if (person.accident.severity === 'moderate') healthCard(S, person, role, 'relative_injury_recovered', `${person.firstName} Has Recovered`, `${cap(who(person, role))}, has recovered from the accident.`, {});
+      if (person.accident.severity === 'moderate') healthCard(S, person, role, 'relative_injury_recovered', `${person.firstName} Has Recovered`, `${cap(who(person, role))} has recovered from the accident.`, {});
     }
     /* 1. A sudden accident. */
     if (!elderly && roll(S, person, y, 'accident') < ACCIDENT_YEARLY) {
@@ -123,15 +123,16 @@ export function tickNpcHealthLife(S, { die } = {}) {
         continue;
       }
       person.vitals.health = clamp(person.vitals.health - (sev === 'moderate' ? 15 : 5));
-      if (sev === 'minor') recordJournal(S, `${cap(who(person, role))}, had a minor accident.`, 'family');
+      if (sev === 'minor') recordJournal(S, `${cap(who(person, role))} had a minor accident.`, 'family');
       else {
-        const job = person.career?.title && person.career.title !== 'Retired' ? String(person.career.title).toLowerCase() : null;
+        const rawTitle = person.career?.title ? String(person.career.title) : '';
+        const job = rawTitle && !/^(infant|primary school|secondary student|university student|unemployed|seeking work|retired|homemaker|student)/i.test(rawTitle) ? rawTitle.toLowerCase() : null;
         const cause = person.age >= 50 ? `fell at home in ${person.city || 'their city'} and broke a bone`
-          : job ? `was hurt at work as a ${job} in ${person.city || 'their city'}`
+          : job ? `was hurt at work as ${/^[aeiou]/i.test(job) ? 'an' : 'a'} ${job} in ${person.city || 'their city'}`
           : `was hurt in a road accident in ${person.city || 'their city'}`;
         const bill = treatmentCostLocal(S, { treatmentUsd2026: 6000 }, 'private');
         person.accident = { ...person.accident, cause, bill };
-        const text = `${cap(who(person, role))}, was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${S.medical?.healthInsurance || S.insurance?.health ? ' after cover' : ', with no cover to soften it'}.`;
+        const text = `${cap(who(person, role))} was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${S.medical?.healthInsurance || S.insurance?.health ? ' after cover' : ', with no cover to soften it'}.`;
         healthCard(S, person, role, 'relative_injury', `${person.firstName} Was Hurt`, text, { severity: sev, cause, bill, choices: [
           { label: `Pay the treatment bill (${formatMoney(bill, S.country)})`, effect: (st) => { walletMove(st, -bill, `Treatment for ${person.firstName}`, 'family'); recordMemory(st, person, 'helped_money', `You paid ${formatMoney(bill, st.country)} for treatment after the accident.`, { affection: 10, trust: 8 }); recordJournal(st, text + ` You paid the bill.`, 'family'); } },
           { label: 'Visit and help in person', effect: (st) => { recordMemory(st, person, 'visited', `You visited and helped after the accident.`, { affection: 8, trust: 6 }); recordJournal(st, text + ` You visited and helped.`, 'family'); } },
@@ -154,7 +155,7 @@ export function tickNpcHealthLife(S, { die } = {}) {
           (person.pastIllnesses ??= []).push({ kind: ill.kind, sinceYear: ill.sinceYear, resolvedYear: y });
           person.illness = null;
           person.vitals.health = clamp(person.vitals.health + 10);
-          healthCard(S, person, role, 'relative_illness_recovered', `${person.firstName} Has Recovered`, `${cap(who(person, role))}, has recovered from ${ill.kind}.`, { illness: ill.kind });
+          healthCard(S, person, role, 'relative_illness_recovered', `${person.firstName} Has Recovered`, `${cap(who(person, role))} has recovered from ${ill.kind}.`, { illness: ill.kind });
           events.push({ kind: 'illness_recovered', id: person.id, role });
         }
       }

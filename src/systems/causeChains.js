@@ -68,17 +68,17 @@ export function vitalCauseRows(S, key) {
       rows.push({ label: 'Your work', detail: 'Overtime pays more and adds stress and wear each month. It does not drain happiness directly; the strain reaches your mood if it goes on long enough to burn you out.' });
     }
     if ((p.age ?? 0) >= 18 && p.vitals.happiness > 70) {
-      rows.push({ label: 'A high stretch', detail: 'Good stretches settle: happiness eases a point or two a month back toward your settle line, which sits above the resting level your work, marriage, children and health set. Fresh joys lift it again; no boost lasts for good.' });
+      rows.push({ label: 'A high stretch', detail: 'A very happy stretch settles down a point or two a month. Fresh joys lift it again; no lift lasts for good.' });
     }
     if ((p.age ?? 0) >= 18 && p.vitals.happiness < 62 && (S.money?.cash ?? 0) >= 0) {
-      rows.push({ label: 'Recovery', detail: 'With money not in the red, happiness recovers about 2 a month toward the resting level your work, marriage, children and health set — a close marriage and steady work rest higher than joblessness and poor health. A bad year is not permanent.' });
+      rows.push({ label: 'Recovery', detail: 'With money not in the red, happiness climbs about 2 a month. Steady work, a close marriage and good health help it climb higher. A bad year is not permanent.' });
     }
     if ((S.money?.cash ?? 0) < 0) {
-      rows.push({ label: 'Money', detail: 'Being in the red wears on your mood and stress each month, down to a hardship floor, not to nothing. Getting back above zero lets happiness recover toward your resting level.' });
+      rows.push({ label: 'Money', detail: 'Being in the red wears on your mood each month, but only so far. Getting back above zero lets happiness climb again.' });
     }
     if (S.housing?.crowdingTier && S.housing.crowdingTier !== 'none') {
       const hit = S.housing.crowdingTier === 'heavy' ? 2 : 1;
-      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`}, the crowding costs ${hit} happiness and adds ${hit} stress a month down to the hardship floor (simplified). A bigger place lifts it.` });
+      rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`}, the crowding costs ${hit} happiness and adds ${hit} stress a month. A bigger place lifts it.` });
     }
     for (const j of journalThisYear(S, ['family', 'relationship', 'life', 'milestone'])) rows.push({ label: 'Lately', detail: j.text });
     if (!rows.length) rows.push({ label: 'Right now', detail: 'Nothing big is pulling your mood either way. No illness, no strain, no recent joy or loss.' });
@@ -128,7 +128,7 @@ export function salaryCauseRows(S) {
   if (!S.career?.employed || !job) return rows;
   /* the payslip's own gross (overtime, the crisis multiplier, the legal-floor repair), never the stored contract figure */
   const slip = salaryNetFor(S); slip.contractGross = Math.round(Number(job.monthlyGross) || 0);
-  rows.push({ label: 'The job', detail: `${job.title} at ${job.employer}, since ${job.startYear}. ${slip.withheld ? `Your contract pays ${formatMoney(slip.contractGross, S.country)} a month, none of it paid while your work authorisation is not valid.` : `Your gross pay is ${formatMoney(slip.gross, S.country)} a month.`}` });
+  rows.push({ label: 'The job', detail: `${job.title} at ${job.employer}, since ${job.startYear}. ${slip.withheld ? `Your contract pays ${formatMoney(slip.contractGross, S.country)} a month, none of it paid while you have no permission to work.` : `Your gross pay is ${formatMoney(slip.gross, S.country)} a month.`}` });
   if (job.weeklyHours) {
     const stdWeek = Number(job.standardWeek) || Number(contractRuleFor(S.country).weeklyHours) || 40;
     const d = Number(job.weeklyHours) - stdWeek;

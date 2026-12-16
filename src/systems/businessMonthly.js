@@ -108,7 +108,7 @@ import{settlesFromCatalog,catalogItemIds,shelfValueLocal,shelfAddStock,shelfUnit
 import { rand, clamp } from '../core/rng.js';
 import { recordJournal } from '../core/schema.js';
 import { FOOTFALL_TRADES } from '../data/ventureCatalog.js';
-import { formatMoney } from '../data/countries.js';
+import { formatMoney, aboutMoney } from '../data/countries.js';
 import { applySupplierMonth, chosenSupplier, inputForItem, catalogSupplierLine } from './businessSuppliers.js';
 import { computeBusinessMonth, computeBusinessTax, businessMonthIndex, buyShelfFromMonth, shelfMonthFactsV784 } from './businessEngine.js';
 import { companyDemandSwing } from './companyDemandSwing.js';
@@ -578,7 +578,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       /* one journal line per shop, the first month the fix applies, with what it is worth to that shop a month */
       if (!biz.shelfNoteV660 && pl.shelfDraw.spoilage > 0) {
         biz.shelfNoteV660 = true;
-        recordJournal(S, `${biz.name}: spoiled stock no longer returns to the shelf, so your orders now have to cover it. That is worth about ${formatMoney(pl.shelfDraw.spoilage, biz.figuresCurrency || biz.country || S.country)} a month to this shop. The stock already on the shelf stays as it is.`, 'career');
+        recordJournal(S, `${biz.name}: spoiled stock no longer returns to the shelf, so your orders now have to cover it. That is worth about ${aboutMoney(pl.shelfDraw.spoilage, biz.figuresCurrency || biz.country || S.country)} a month to this shop. The stock already on the shelf stays as it is.`, 'career');
       }
     }
     /* a slice that raises the conversion while the door already takes 30 in 100 changes nothing: say so plainly */
