@@ -1854,7 +1854,7 @@ function arrearsBookedRentFromDiary(S, prop, t) {
   const who = t && t.name;
   if (!name || !who || !Array.isArray(S && S.journal)) return 0;
   const amounts = [];
-  const shapes = [];
+  const shapes = new Set();
   for (const e of S.journal) {
     const line = typeof e === 'string' ? e : (e && e.text) || '';
     if (!line || !line.includes(name) || !line.includes(who)) continue;
