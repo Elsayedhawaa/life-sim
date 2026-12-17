@@ -346,3 +346,6 @@ text-sentences.test.js
 full-review-a-cars.test.js
 full-review-a-currency.test.js
 full-review-a-property.test.js
+death-cause-no-stage.test.js
+friend-spouse-label.test.js
+loan-overdue.test.js
