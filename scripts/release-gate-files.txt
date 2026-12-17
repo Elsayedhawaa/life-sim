@@ -353,3 +353,6 @@ full-review-b-education.test.js
 full-review-b-health-life.test.js
 full-review-b-people.test.js
 friend-voice-me.test.js
+full-review-c-career-skip.test.js
+full-review-c-life-debt.test.js
+full-review-c-visa-business.test.js
