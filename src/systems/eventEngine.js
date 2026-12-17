@@ -814,9 +814,9 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
             try{rememberChoice(st,p,ev.category||'life',label);}catch(_){}
             if(getMemories(p).length===memBefore.get(p.id)){
               if(cashDelta<0&&['family','friends','marriage','children','relationship'].includes(ev.category))
-                recordMemory(st,p,'helped_money',`You paid when it mattered: ${label}.`,{});
+                recordMemory(st,p,'helped_money','You helped them when money was tight.',{});
               else if(refused)
-                recordMemory(st,p,'refused_help',`You turned this down: ${label}.`,{});
+                recordMemory(st,p,'refused_help','You refused when they asked for help.',{});
             }
           }
           /* A choice with no journal line has no visible consequence. Name
