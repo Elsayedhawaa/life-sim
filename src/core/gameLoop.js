@@ -32,6 +32,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
    ========================================================================== */
 
 import { chance } from './rng.js';
+import { beginSkipAhead, endSkipAhead } from './skipAhead.js';
 import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, announceBookValue, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency, hasHousePriceSeries } from '../data/economy.js';
@@ -81,6 +82,7 @@ import { snapshotMajor, announceMajorChanges, tickCarCrashes, restoreMajorScene 
 
 import { readSave, writeSave } from './saveSafety.js';
 import { recordHouseholdStatement } from '../systems/householdStatements.js';
+import { closeOpenJobHistoryIfUnemployed } from '../systems/deedRecords.js';
 
 /* A career review or warning is about one job. Once that job is gone it is a no-op that would keep blocking the turn. */
 function careerSnapshotSceneStale(S,scene){
@@ -790,6 +792,7 @@ export function advanceSingleTurn(S) {
       tickPeopleAutonomy(S);
       /* v676o - the month has closed, so the statement the slip now prints is kept. Last in the turn on purpose: it is the figures
          the screen shows after the whole turn, and it can never stop the month closing (it catches, counts and returns). */
+      closeOpenJobHistoryIfUnemployed(S); /* every job end writes endYear, even direct-assignment paths */
       recordHouseholdStatement(S);
     }
     /* v2.18 W3 — the new year's net-worth snapshot is recorded here, at
@@ -875,16 +878,38 @@ export function fastForwardTurns(S, maxSteps = 12) {
     advanceSingleTurn(S);
     return { stepsRun: Math.max(0, S.year - yearBefore), pausedForScene: !!S.activeScene, stopReason: S.activeScene ? 'scene' : 'child', stopTitle: S.activeScene?.title || null };
   }
+  /* Slice C: a recruiter offer is a decision with a deadline. An offer
+     already open stops the skip before time moves; an offer that arrives
+     during the skip stops it that month. Offer expiry itself is paused
+     for skipped months (careerMarket tick), so no offer can expire unseen.
+     Job-task deadlines are auto-worked at the player's recent average
+     (careerWork), never missed unseen. */
+  const openOffer = () => S.career?.market?.offer || null;
+  if (openOffer()) {
+    const o = openOffer();
+    return { stepsRun: 0, pausedForScene: false, stopReason: 'offer',
+      stopTitle: `Recruiter offer from ${o.employer}` };
+  }
   let stepsRun = 0;
-  for (let i = 0; i < maxSteps; i++) {
-    while (S.activeScene && sceneIsSkippableDuringFastForward(S.activeScene)) {
-      const r = resolveActiveSceneChoice(S, 0);
-      if (!r.ok) break;
+  let stoppedForOffer = null;
+  beginSkipAhead(S);
+  try {
+    for (let i = 0; i < maxSteps; i++) {
+      while (S.activeScene && sceneIsSkippableDuringFastForward(S.activeScene)) {
+        const r = resolveActiveSceneChoice(S, 0);
+        if (!r.ok) break;
+      }
+      if (S.activeScene || S.gameOver) break;
+      const res = advanceSingleTurn(S);
+      stepsRun += 1;
+      if (res.gameOver) break;
+      if (openOffer()) { stoppedForOffer = openOffer(); break; }
     }
-    if (S.activeScene || S.gameOver) break;
-    const res = advanceSingleTurn(S);
-    stepsRun += 1;
-    if (res.gameOver) break;
+  } finally {
+    const autoWorked = endSkipAhead(S);
+    if (autoWorked > 0) {
+      recordJournal(S, `Skip ahead: ${autoWorked} piece${autoWorked === 1 ? '' : 's'} of work done at your usual pace while time passed. No task deadline passed unseen.`, 'career');
+    }
   }
   /* Answer plain notice cards that landed on the last month too, so the
      skip ends on a clean screen or on a real choice, never on a notice. */
@@ -893,8 +918,8 @@ export function fastForwardTurns(S, maxSteps = 12) {
     if (!r.ok) break;
   }
   return { stepsRun, pausedForScene: !!S.activeScene,
-    stopReason: S.gameOver ? 'gameover' : S.activeScene ? 'scene' : 'cap',
-    stopTitle: S.activeScene?.title || null };
+    stopReason: S.gameOver ? 'gameover' : stoppedForOffer ? 'offer' : S.activeScene ? 'scene' : 'cap',
+    stopTitle: stoppedForOffer ? `Recruiter offer from ${stoppedForOffer.employer}` : S.activeScene?.title || null };
 }
 
 /* A card whose every option has gone unavailable is a dead end: the dock is disabled by S.activeScene alone, so the

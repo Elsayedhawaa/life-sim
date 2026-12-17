@@ -656,7 +656,15 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
   const pricing = ventureRepriced(S, bp);
   const capitalLocal = pricing.capitalLocal;
   const revLocal = pricing.revLocal;
-  const costLocal = bp.id.startsWith('enterprise_')?Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid/12,S.country,S.year)*(COMPANY_SECTORS[bp.id.slice(11)]?.fixed||.1)):bp.id==='tech_founder'?Math.max(1,Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid/12,S.country,S.year)*.08)):pricing.costLocal;
+  /* Slice C quote=charge, triage fix: an enterprise quote is its fixed
+     costs plus the rent of the real unit it will open in (launchUnitFor,
+     the same unit createBusiness leases: the clinic's consulting room,
+     the converged shop's household floor). Pricing a generic small unit
+     instead shrank the premises and broke the sourced shop/clinic month. */
+  const enterpriseRent = bp.id.startsWith('enterprise_')
+    ? (Number(launchUnitFor(S, bp.id, null, S.city)?.monthlyRentLocal) || Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid/12,S.country,S.year)*(COMPANY_SECTORS[bp.id.slice(11)]?.rent?.[0]||0)))
+    : 0;
+  const costLocal = bp.id.startsWith('enterprise_')?Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid/12,S.country,S.year)*(COMPANY_SECTORS[bp.id.slice(11)]?.fixed||.1))+enterpriseRent:bp.id==='tech_founder'?Math.max(1,Math.round(eraSalary(getCountry(S.country).annualSalaryTiers2026.mid/12,S.country,S.year)*.08)):pricing.costLocal;
   if ((S.money?.cash || 0) < capitalLocal) {
     locks.push(`Needs ${formatMoney(capitalLocal, S.country)} startup capital (you have ${formatMoney(S.money?.cash || 0, S.country)} in cash).`);
   }
@@ -2070,7 +2078,11 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   if (!preview && opts.runBy === 'manager' && !managerOpt) {
     return { ok: false, msg: 'This launch needs a manager to run it. Hire a manager from the shortlist first.' };
   }
-  if (!preview && opts.runBy === 'self' && !managerOpt) {
+  /* Slice C: the hours gate is the engine's, on every launch path. A
+     legacy/event caller that omits runBy is still launching a self-run
+     business; without the hours it is refused plainly, with no business
+     and no capital charge left behind. Preview quotes still price. */
+  if (!preview && opts.runBy !== 'manager' && !managerOpt) {
     const free = managementCapacityInfo(S).ownerHoursFree;
     if (free < modeHours) {
       return { ok: false, msg: `You have ${free}h/week free, not enough to run this yourself (${modeHours}h/week ${mode === 'full_time' ? 'full-time' : 'part-time'}). Hire a manager to run it (managers for a business this size ask about ${aboutMoney(ev.managerWageRangeLocal.low, S.country)}–${aboutMoney(ev.managerWageRangeLocal.high, S.country)}/month), or free up hours first.` };
@@ -2376,7 +2388,16 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   const managerRuns = String(opts.runBy || biz.runBy || 'self') === 'manager';
   const starterCount = fromHome ? (managerRuns ? 1 : 0) : (businessSizeTier(S, { monthlyRev: biz.monthlyRev, capitalInvested: biz.capitalInvested, country: biz.country }) === 'micro' ? 2 : 3);
   /* v676bi's line stands: the seed stands down only for a COUNTER trade that hires a roster. */
-  if(bp.id.startsWith('enterprise_'))initCompany(S,biz,bp.id.slice(11));else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (isCounterTrade(bp.id) || isOwnerOperated(bp.id) || !!launchPlan.shop) ? 0 : starterCount, { noManager: true });
+  if(bp.id.startsWith('enterprise_')){
+    initCompany(S,biz,bp.id.slice(11));
+    /* Slice C: startup capital lands in the company's reserve and
+       planning means no sales yet. The premises are the real unit
+       assigned below (named unit or launchUnitFor default), and monthly
+       cost is fixed + that unit's rent, exactly what the card quoted. */
+    biz.enterprise.reserve = Math.round(Number(biz.capitalInvested) || 0);
+    biz.monthlyCost = biz.enterprise.fixed + (biz.premises?.monthlyRentLocal || 0);
+    biz.monthlyRev = 0;
+  }else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (isCounterTrade(bp.id) || isOwnerOperated(bp.id) || !!launchPlan.shop) ? 0 : starterCount, { noManager: true });
   /* v680 - A SHOP THAT PAYS FOR ITS STOCK FROM A SHARE OF ITS TAKINGS SAYS SO AT LAUNCH (ventureCatalog.stockShareFor), so
      a shop opened before the goods line existed keeps the overhead lump it was launched on and no save moves. */
   if (!settlesFromCatalog(bp.id) && stockShareFor(bp.id) > 0) biz.stockLineV680 = true;
@@ -2393,7 +2414,30 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
   /* v572 - A SHOP OPENED IN A UNIT OPENS THERE. The unit he picked on the launch card sets the premises and the rent, and
      the first month's rent is paid at the launch. There is no fit-out month for a first opening: the card he agreed to
      prices a month of trade at that door, so that is the month he gets. */
-  if (!preview && opts.unitId) {
+  if (!preview && bp.id.startsWith('enterprise_')) {
+    if (opts.unitId) {
+      biz.premises = {
+        district: opts.district || null, districtFromUnit: false, kind: 'rented', unitId: opts.unitId,
+        areaM2: Number(launchUnit?.areaM2 || opts.unitAreaM2) || undefined, sizeKey: launchUnit?.sizeKey || opts.unitSizeKey || undefined,
+        label: opts.unitLabel || launchUnit?.label || 'Rented place', monthlyRentLocal: rentUpfront,
+        conditionPct: Number(opts.unitCondition) || 90, valueNative: Number(launchUnit?.valueNative) || 0,
+        rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
+        lastReviewYear: null, lastReviewMonth: null, pendingReview: null
+      };
+    } else if (defaultUnit) {
+      biz.premises = {
+        district: unitStreet(defaultUnit), districtFromUnit: !!defaultUnit.district, kind: 'rented', unitId: defaultUnit.unitId,
+        areaM2: Number(defaultUnit.areaM2) || undefined, sizeKey: defaultUnit.sizeKey || undefined,
+        label: defaultUnit.label, monthlyRentLocal: defaultUnit.monthlyRentLocal, conditionPct: defaultUnit.conditionPct,
+        valueNative: defaultUnit.valueNative, rentedYear: S.year, rentedMonth: S.month, lastDecayYear: S.year, leaseMonthsLeft: 12,
+        lastReviewYear: null, lastReviewMonth: null, pendingReview: null
+      };
+    }
+    biz.monthlyCost = biz.enterprise.fixed + (biz.premises?.monthlyRentLocal || 0);
+    const rent = biz.premises?.monthlyRentLocal || 0;
+    if (rent > 0) walletMove(S, -rent, `First month's rent, ${biz.premises.label} for ${name}`, 'business');
+    recordJournal(S, `${name} is in planning in its ${biz.premises?.label || 'small unit'} at ${formatMoney(rent, S.country)} a month. No sales yet: choose a niche, prepare, then open. The ${formatMoney(biz.enterprise.reserve, S.country)} capital sits in the company reserve.`, 'business');
+  } else if (!preview && opts.unitId) {
     const rent = rentUpfront;
     biz.premises = {
       district: opts.district || null, districtFromUnit: false, kind: 'rented', unitId: opts.unitId,
@@ -2418,7 +2462,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     recordJournal(S, `${biz.name} opened in ${biz.premises.label}${biz.premises.district ? `, ${biz.premises.district}` : ''}${rent > 0 ? `, ${formatMoney(rent, S.country)} a month` : ''}.`, 'business');
   }
   /* v581 - the unit it opens in when the card named none: the median street of its own city, at that street's rent */
-  if (!preview && !opts.unitId && defaultUnit) {
+  if (!preview && !opts.unitId && defaultUnit && !bp.id.startsWith('enterprise_')) {
     biz.premises = {
       district: unitStreet(defaultUnit), districtFromUnit: !!defaultUnit.district, kind: 'rented', unitId: defaultUnit.unitId,
       areaM2: Number(defaultUnit.areaM2) || undefined, sizeKey: defaultUnit.sizeKey || undefined,

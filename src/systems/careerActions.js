@@ -775,6 +775,23 @@ export function promotionEligibility(S) {
 }
 
 registerPromotionEligibility(promotionEligibility);
+
+/* Slice C: tenure and skills count in the promotion room, from the
+   records themselves — years at the firm (monthsAtFirm, else months in
+   role) up to +12, and the average practised work skill above 60 up to
+   +10. One helper; decidePromotion and promotionScoreParts both read it,
+   so the dashboard and the panel can never disagree. */
+export function promotionTenureSkillBonus(S) {
+  const job = S?.career?.job;
+  if (!job) return { tenureBonus: 0, skillBonus: 0, yearsAtFirm: 0, avgSkill: null };
+  const months = Number(job.monthsAtFirm ?? job.monthsInRole) || 0;
+  const yearsAtFirm = Math.floor(months / 12);
+  const tenureBonus = Math.min(12, yearsAtFirm * 2);
+  const skills = Object.values(S.career.workSkills || {}).map(r => Number(r?.level)).filter(Number.isFinite);
+  const avgSkill = skills.length ? skills.reduce((a, b) => a + b, 0) / skills.length : null;
+  const skillBonus = avgSkill == null ? 0 : Math.max(0, Math.min(10, Math.round((avgSkill - 60) / 4)));
+  return { tenureBonus, skillBonus, yearsAtFirm, avgSkill: avgSkill == null ? null : Math.round(avgSkill) };
+}
 function buildPromotionInterviewScene(S, nextRung) {
   const job = S.career.job;
   const boss = bossOf(S);
@@ -785,6 +802,11 @@ function buildPromotionInterviewScene(S, nextRung) {
   return {
     key: `promotion_${nextRung.title}_${S.year}`,
     baseId: 'promotion_interview',
+    /* Slice C: a promotion interview is a career process the player
+       schedules, like the yearly review. Without recurring, the anti-spam
+       caps dropped every application after the third in a life and the
+       refusal lied ("Another scene is waiting") — the Senior ceiling. */
+    recurring: true,
     title: `Promotion interview, ${nextRung.title}`,
     category: 'career',
     text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it, but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}%, you have ${st.steppedUp.length} time${st.steppedUp.length === 1 ? '' : 's'} on record stepping up for the team, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
@@ -850,8 +872,20 @@ export function applyPromotion(S) {
   st.promotion = { rungTitle: nextRung.title, rungLevel: job.level + 1, stage: 'interview', appliedYear: S.year, employer: job.employer, track: job.track, fromLevel: job.level };
 
   const queued = queueScene(S, buildPromotionInterviewScene(S, nextRung));
-  if (!queued) { st.promotion = null; return { ok: false, msg: 'The interview could not be scheduled right now. Another scene is waiting.' }; }
-  return { ok: true, msg: `Promotion interview scheduled with ${bossName}. Check the scene and answer it.` };
+  if (!queued) {
+    /* A waiting scene never blocks the application: queueScene already
+       queues behind it. Only a duplicate interview for this rung can
+       refuse here, and it says so plainly. */
+    const already = (S.activeScene?.baseId === 'promotion_interview')
+      || (S.sceneQueue || []).some(q => q.baseId === 'promotion_interview');
+    if (!already) {
+      S.sceneQueue = S.sceneQueue || [];
+      S.sceneQueue.push({ ...buildPromotionInterviewScene(S, nextRung), urgent: false, createdTurn: S.turn, createdYear: S.year });
+    }
+  }
+  return { ok: true, msg: S.activeScene?.baseId === 'promotion_interview'
+    ? `Promotion interview scheduled with ${bossName}. Check the scene and answer it.`
+    : `Promotion interview scheduled with ${bossName}. It waits behind the card on screen; answer that first, then the interview.` };
 }
 
 function decidePromotion(S, approach) {
@@ -886,8 +920,12 @@ function decidePromotion(S, approach) {
   const rivalRec = S.career.market?.rival;
   const rivalTerm = !rivalRec ? 0 : (rivalRec.performance ?? 0) > job.performance ? -10 : 5;
   const rivalPerson = rivalRec ? S.people[rivalRec.personId] : null;
-  const score = job.performance + (boss ? boss.rel.respect : 60) + steppedUp * 3 + refBonus + mentorBonus + rivalTerm + randInt(S, 0, 20);
-  const frozen = chance(S, 0.12);
+  const { tenureBonus, skillBonus, yearsAtFirm } = promotionTenureSkillBonus(S);
+  const score = job.performance + (boss ? boss.rel.respect : 60) + steppedUp * 3 + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus + randInt(S, 0, 20);
+  /* A freeze can delay a borderline case; it does not strand a proven
+     senior performer for decades. Strong reviews (88+) with five years
+     at the firm always get a real decision. */
+  const frozen = !(job.performance >= 88 && yearsAtFirm >= 5) && chance(S, 0.12);
   if (frozen) {
     st.promotion = { rungTitle: rung.title, stage: 'rejected', appliedYear: S.year };
     recordJournal(S, `Your promotion interview for ${rung.title} went well, but the company froze promotions above your grade this cycle. Nothing about you: there is simply no seat to fill.`, 'career');
