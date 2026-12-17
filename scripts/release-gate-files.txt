@@ -343,3 +343,6 @@ p0-new-life-continue.test.js
 p0-uni-buttons-footer.test.js
 text-player-voice.test.js
 text-sentences.test.js
+full-review-a-cars.test.js
+full-review-a-currency.test.js
+full-review-a-property.test.js
