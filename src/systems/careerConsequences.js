@@ -660,7 +660,7 @@ export function buildCrisisWarningScene(S,{names,untilYear,employer,payPct,key})
     maxPerLife: 3,
     category: 'career',
     title: `${names}: Your Job Is About to Feel It`,
-    text: `${job.employer} · ${names}. What changes: ${crisisPayWords(untilYear, payPct) ? `${crisisPayWords(untilYear, payPct)}, ` : ''}fewer job leads, higher layoff risk.`,
+    text: `${job.employer} · ${names}. ${crisisPayWords(untilYear, payPct) ? `${crisisPayWords(untilYear, payPct)}, ` : ''}fewer job leads, higher layoff risk.`,
     crisisWarningSnapshot:{names,untilYear,employer:job.employer,payPct,key},
     choices: [
       {
