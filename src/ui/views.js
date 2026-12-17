@@ -13,7 +13,7 @@ import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
-import{carResaleLocal,carResaleNote,carValueInPlayerMoney}from'../systems/carResale.js';
+import{carResaleLocal,carResaleNote}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
 import{isTrimRow,variantsForBase}from'../data/carVariants.js';
 import{egyPriceFor,egyPriceForYear,egyPriceEgp,egyPriceLabel,EGY_CURRENT_LIST_YEAR}from'../data/egyCarListPrices.js';
@@ -1671,12 +1671,17 @@ function renderActiveSceneHtml(S) {
           const lbl = typeof ch.label === 'function' ? ch.label(S) : ch.label;
           return `
             <button type="button" class="choice-btn" data-action="choose-scene" data-idx="${idx}" ${avail ? '' : 'disabled'}>
-              ${esc(lbl)}
+              <span class="choice-label">${esc(lbl)}</span>
             </button>
             ${avail ? '' : (limitLock ? lockReason('Credit limit reached', limitLock) : sceneChoiceLockReason(S, ch, lbl))}
           `;
           };
-          if (sc.choices.length <= 6) return sc.choices.map(choiceHtml).join('');
+          /* A navigation picker (university, major, study-abroad country)
+             is a list the player came to browse: folding it hid most of
+             the buttons inside a closed details, so at phone width the
+             list read as a few options and blank space. Every option
+             prints; ordinary decision cards keep the fold. */
+          if (sc.choices.length <= 6 || sc.navigation) return sc.choices.map(choiceHtml).join('');
           /* Exit/navigation choices (ch.exit) always stay visible so the way out is never hidden inside the fold. */
           const idxAll = sc.choices.map((ch, i) => i), idxExit = idxAll.filter(i => sc.choices[i].exit), idxRest = idxAll.filter(i => !sc.choices[i].exit);
           const shown = idxRest.slice(0, 5), folded = idxRest.slice(5);
@@ -7047,7 +7052,7 @@ export function renderGettingAroundHtml(S) {
     const fuel = cars.reduce((t, c) => t + monthlyCarFuelCost(S, c), 0);
     const upkeep = cars.reduce((t, c) => t + (Number(c.monthlyUpkeep) || 0), 0);
     const ins = monthlyAutoInsurancePremium(S);
-    const dep = (S.cars || []).reduce((t, c) => t + carValueInPlayerMoney(S, c) * carDepreciationPct(c) / 100, 0); /* stored cars count too, converted at read */
+    const dep = cars.reduce((t, c) => t + (Number(c.valueLocal) || 0) * carDepreciationPct(c) / 100, 0);
     const total = fuel + upkeep + ins;
     right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Running costs', num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${num(dep)} in value a year, not counted above.</div></div>`;
   } else {
@@ -7183,7 +7188,7 @@ export function renderGarageHtml(S) {
             <figcaption>
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
-              <span class="grg-facts">Resale <strong class="figs">${esc(formatMoney(c.moveDecision === 'store' && c.country && c.country !== S.country ? convertCurrency(resale.value, c.country, S.country, S.year) : resale.value, S.country))}</strong> · Running costs ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              <span class="grg-facts">Resale <strong class="figs">${esc(formatMoney(resale.value, S.country))}</strong> · Running costs ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
               <details class="grg-why"><summary>What you can sell it for</summary><span class="grg-facts">${esc(carResaleNote(resale))}</span></details>
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
               ${c.ledger ? (() => {
