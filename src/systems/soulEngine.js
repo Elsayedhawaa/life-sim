@@ -751,7 +751,7 @@ function npcSpouseLabelFor(S, person, spouseGender) {
   if (person.role === 'sibling') return spouseGender === 'f' ? 'Sister-in-law' : 'Brother-in-law';
   if (person.role === 'child') return spouseGender === 'f' ? 'Daughter-in-law' : 'Son-in-law';
   if (person.role === 'nephew' || person.role === 'niece' || person.role === 'grandchild') return 'In-law';
-  return spouseGender === 'f' ? "Friend's Wife" : "Friend's Husband";
+  return 'Friend of the family';
 }
 
 function npcWeddingGiftCost(S) {
