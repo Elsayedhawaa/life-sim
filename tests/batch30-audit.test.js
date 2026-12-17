@@ -142,7 +142,8 @@ for (const [name, html] of screens) {
   const carTotal = Number((txt.match(/New cars \((\d+) cars?\) · choose a type, or search, to see cars/) || [])[1]);
   const carTypes = [...cars.matchAll(/data-action="car-class-pick" data-class="([^"]+)"><span>([^<]+)<\/span><span class="muted">(\d+) cars?<\/span>/g)]
     .map(m => ({ cls: m[1], label: m[2], count: Number(m[3]) }));
-  ok(carTotal > 100 && (cars.match(/data-panel="car-/g) || []).length === 0
+  /* Repin (Elsayed, 2026-12-17): seeded Egypt new-car total is 94 now. */
+  ok(carTotal === 94 && (cars.match(/data-panel="car-/g) || []).length === 0
     && !cars.includes('data-panel="cars-by-class-') && !cars.includes('data-panel="cars-by-brand-'),
     `cars: no car rows or kind/brand folds before a type is chosen (${carTotal} counted)`);
   ok(carTypes.length >= 5 && carTypes.reduce((a, t) => a + t.count, 0) === carTotal,

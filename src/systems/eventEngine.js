@@ -78,6 +78,7 @@ import {
 import { EVENTS_MAJOR_FOLLOWUPS } from '../data/eventsMajorFollowups.js';
 import { EVENTS_CONSEQUENCES, illRelative, illMonths } from '../data/eventsConsequences.js';
 import { loanOutstanding } from '../systems/familyLoans.js';
+import { universityCity } from '../data/institutions.js';
 import { findPeopleWithMemory, recordMemory, getMemories } from '../systems/npcMemory.js';
 import { rememberChoice } from '../systems/personMind.js';
 import { recordJournal } from '../core/schema.js';
@@ -162,6 +163,10 @@ function personFitsEvent(S,p,rules={}){
  if(rules.minAge!==undefined&&p.age<rules.minAge)return false;
  if(rules.maxAge!==undefined&&p.age>rules.maxAge)return false;
  if(rules.sameCountry!==undefined&&(p.residenceCountry===S.country)!==rules.sameCountry)return false;
+ /* At your door means your city: a friend recorded in Mansoura does not
+    turn up on an Alexandria doorstep. An unrecorded city is not a
+    contradiction, a different recorded one is. */
+ if(rules.sameCity!==undefined&&p.city&&S.city&&(p.city===S.city)!==rules.sameCity)return false;
  if(rules.withinYearsOfPlayer!==undefined&&Math.abs(p.age-S.player.age)>rules.withinYearsOfPlayer)return false;
  if(rules.minAffection!==undefined&&(p.rel?.affection??0)<rules.minAffection)return false;
  if(rules.minMonthsApart!==undefined&&(p.rel?.lastContactUnknown||!Number.isFinite(p.rel?.lastContactYear)||!Number.isFinite(p.rel?.lastContactMonth)||monthsSinceContact(S,p)<rules.minMonthsApart))return false;
@@ -414,6 +419,23 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
     const has = (S.cars || []).length > 0;
     if (has !== !!g.hasCar) return false;
   }
+  /* A pet card needs the pet: "The Cat Needs the Vet" fired in a home with
+     no cat. gates.hasPet is a species word ('cat', 'dog') or true for any. */
+  if (g.hasPet !== undefined) {
+    const pets = S.pets || [];
+    const has = g.hasPet === true ? pets.length > 0
+      : pets.some(pt => String(pt.species || pt.specId || '').toLowerCase().includes(String(g.hasPet).toLowerCase()));
+    if (!has) return false;
+  }
+  /* Dorm and far-from-home cards need a student who actually left: studying
+     at Alexandria University while living in Alexandria is not away. */
+  if (g.universityAway !== undefined) {
+    const uni = S.education?.university;
+    const uniCity = uni ? universityCity(uni) : null;
+    const away = !!uni && ((uni.country && uni.country !== S.homeCountry)
+      || (uniCity && S.city && uniCity !== S.city));
+    if (away !== !!g.universityAway) return false;
+  }
   if (g.housingModes && !g.housingModes.includes(S.housing.mode)) return false;
   if (g.minRent !== undefined && !(Number(S.housing.monthlyRent) >= g.minRent)) return false;
   if (g.hasHome !== undefined) {
@@ -541,6 +563,22 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
   }
 
   if (ignoreHistory) return true;
+
+  /* One person cannot star in card after card: the same friend or sibling
+     looping through a life (Ibrahim, Habiba, Laila, Nada) reads as a fixed
+     script. A cast member who was in three of the last six resolved scenes
+     sits the next one out, unless this card is the recorded consequence of
+     an earlier one (a chain follow-up keeps its people). */
+  if (!g.afterEvent) {
+    const recent = (S.eventHistory || []).slice(-6);
+    if (recent.length >= 3) {
+      const castIds = Object.values(cast).filter(Boolean).map(p => p.id);
+      for (const id of castIds) {
+        const starring = recent.filter(r => Object.values(r.participants || {}).includes(id)).length;
+        if (starring >= 3) return false;
+      }
+    }
+  }
 
   /* Repeatability: once-per-life events never repeat; repeatable ones
      wait out their cooldown in S.cooldowns. */
@@ -714,6 +752,17 @@ export function sceneContradictions(S, scene, ev = null) {
   if (/\byour friend\b/i.test(said) && !hasFriend) out.push('friend named, none in state');
   if (/\byour boss\b/i.test(said) && !(S.career?.employed && S.career?.job)) out.push('boss named, no job');
   if (/\byour car\b/i.test(said) && !(S.cars || []).length) out.push('car named, none owned');
+  /* "The cat" with no cat in the household is the same placeholder as
+     "your car" with no car, whatever the gates forgot to declare. */
+  if (/\bthe cat\b/i.test(said) && !(S.pets || []).some(pt => /cat/i.test(String(pt.species || pt.specId || '')))) out.push('cat named, none owned');
+  if (/\bthe dog\b/i.test(said) && !(S.pets || []).some(pt => /dog/i.test(String(pt.species || pt.specId || '')))) out.push('dog named, none owned');
+  /* A doorstep visit by someone recorded in another city did not happen
+     at this door. */
+  if (/at your door|on your doorstep|turns up at your/i.test(said)) {
+    const ctx = resolveEventCtx(S, ev);
+    const visitor = [ctx.friend, ctx.sib, ctx.mom, ctx.dad].find(p => p && p.firstName && said.includes(p.firstName));
+    if (visitor && visitor.city && S.city && visitor.city !== S.city) out.push('doorstep visitor lives in another city');
+  }
   if (/\byour landlord\b/i.test(said) && S.housing?.mode !== 'rent') out.push('landlord named, not renting');
   /* Extended kin have no circle record unless one was created (the shop
      uncle, role 'uncle'); a cousin/aunt/grandparent/in-law in the words
@@ -880,6 +929,7 @@ const CAST_LABEL = {
   spouse: (p, S) => {
     if ((S?.relations?.spouseIds || []).includes(p.id)) return p.gender === 'f' ? 'your wife' : 'your husband';
     if (S?.marriage?.engagement?.partnerId === p.id) return p.gender === 'f' ? 'your fiancée' : 'your fiancé';
+    if (p.metChannel === 'family_intro') return 'your prospective match';
     return p.gender === 'f' ? 'your girlfriend' : p.gender === 'm' ? 'your boyfriend' : 'your partner';
   },
   child: (p) => (p.gender === 'f' ? 'your daughter' : p.gender === 'm' ? 'your son' : 'your child'),

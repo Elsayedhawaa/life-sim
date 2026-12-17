@@ -80,7 +80,10 @@ function schoolOptions(S) {
     return /primary|elementary/i.test(n) || !/secondary|high|preparatory|prep\b|institute|college|academy|lyc[e\u00e9]e|gymnasium|universit/i.test(n); });
   const names = primaryish.filter(s => s.tier === 'state').length ? primaryish : pool;
   const rows = names.map(s => {
-    const fee = schoolAnnualFee(S, s);
+    /* The fee quoted is the first school year's fee (the September he
+       starts, next year), the same figure the Education tab prints for that
+       year — not this year's, which read as a second price for one year. */
+    const fee = schoolAnnualFee(S, s, S.year + 1);
     return { s, name: displayNameFor(S, s), fee, ok: fee <= 0 || s.tier === 'state' || (fee <= income * 0.25 && familyCanAffordSchool(S, fee)), tier: TIER_ORDER[s.tier] ?? 0, boost: Number(s.academicBoost) || 1 };
   }).filter(r => r.ok);
   /* The cards: the plainest state school (the one the street goes to), the best-teaching state school if it is a different one, the best paid school
@@ -128,7 +131,7 @@ function displayNameFor(S, school) {
 
 function schoolLine(S, r) {
   const n = r.name || r.s.name;
-  const fee = r.fee > 0 ? `about ${aboutMoney(r.fee, S.country)} a year` : 'No fees';
+  const fee = r.fee > 0 ? `about ${aboutMoney(r.fee, S.country)} a year from September ${S.year + 1}` : 'No fees';
   if (/azhar/i.test(n)) return `${n}. ${fee}. The religious lessons run beside the ordinary ones, and the day starts early.`;
   if (/experimental language/i.test(n)) return `${n}. ${fee}. A state school with English from the first year, and the places go quickly.`;
   if (/government primary/i.test(n)) return `${n}. ${fee}, big classes, and half of your street goes there.`;

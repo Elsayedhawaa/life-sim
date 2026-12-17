@@ -33,7 +33,10 @@ export function educationFamilyPayers(S){
       a number of years of household income, fixed the first time education
       needs it and then drawn down for real. It is finite and recorded.
       wealthy 8 years, upper-middle 3, middle half a year, others none. */
-const PARENT_SAVE_RATE={very_wealthy:.30,wealthy:.30,upper_middle:.20,middle:.10,working:.05,struggling:.02};
+/* A poor parent saving 2% left a mother with 360 EGP after twelve years
+   while her child's unspent pocket money passed 2,000. Even a tight
+   household puts something by; 5% is the floor. */
+const PARENT_SAVE_RATE={very_wealthy:.30,wealthy:.30,upper_middle:.20,middle:.10,working:.08,struggling:.05};
 const FAMILY_RESERVE_YEARS={very_wealthy:8,wealthy:8,upper_middle:3,middle:.5,working:0,struggling:0};
 function priceIndex(S,year){return eraLocalCost(1000,S.country,year)/1000;}
 export function accrueParentalSavings(S){

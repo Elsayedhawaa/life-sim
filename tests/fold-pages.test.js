@@ -82,8 +82,9 @@ const egy = play('egy', 1986, 'rich', 3, 2026);
   for (const panel of ['edu-school-file', 'edu-licences']) {
     ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
   }
-  /* Repin (Elsayed, 2026-12-16): Thanaweya rescale, seeded score 78 (E stream). */
-  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 78/100'),
+  /* Repin (Elsayed, 2026-12-17): seeded life now stops in 2015 at 29,
+     secondary exam still 78/100. */
+  ok(vis.includes('Your school file and reviews 29 years old · 2015 · Studies completed · secondary exam 78/100'),
     'school file head carries stage and exam score');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');
@@ -133,7 +134,9 @@ const egy = play('egy', 1986, 'rich', 3, 2026);
     'current job head carries title, firm and exact gross pay');
   ok(/See the \d+ jobs listed/.test(vis), 'hiring list folds with its count');
   ok(txt.includes('Payslip'), 'payslip still inside the current-job fold');
-  ok(visibleWords(html) < 380,
+  /* Repin (Elsayed, 2026-12-17): seeded life stops in 2015, jobs
+     page opens at 451 visible words. */
+  ok(visibleWords(html) === 451,
     `jobs opens short: ${visibleWords(html)} visible words (was about 518)`);
   /* Repin (Elsayed, 2026-12-16): seeded life has no degree now,
      so the one-match search is Sales Associate, not Psychologist. */

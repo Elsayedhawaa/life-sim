@@ -180,6 +180,9 @@ export function salaryNetFor(S) {
   const gross = Math.round((baseGross + overtimePay) * salaryMult);
   const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
   const net = Math.round(pay.net);
+  /* Playtest: payslip said pay at 98% and take-home looked unchanged.
+     Carry the no-crisis figure so the note can state both. */
+  const netWithoutCrisis = Math.round(computeMonthlyNetPay(baseGross + overtimePay, S.country, S.year, isCit, egyptHouseholdFor(S)).net);
   const incomeTax = Math.round(pay.incomeTax);
   const socialSecurity = Math.max(0, gross - incomeTax - net);
   const pension = pensionShareFor(S.country, isCit);
@@ -190,6 +193,7 @@ export function salaryNetFor(S) {
     overtimePay,
     gross,
     net,
+    netWithoutCrisis,
     incomeTax,
     socialSecurity,
     pensionContribution: Math.round(socialSecurity * pension.share),

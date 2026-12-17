@@ -40,8 +40,11 @@ function play(country, birth, tier, seed, stopYear) {
   /* On current main this life's pending ask is a call ("Called to catch
      up."); batch29's pin was the help ask, so set that kind on the same
      pending record before rendering. */
-  const asker = Object.values(S.people).find(p => p.alive && p.mind?.pending);
-  if (asker) asker.mind.pending.kind = 'help';
+  /* Repin (Elsayed, 2026-12-17): seeded life has no pending ask now;
+     put the help ask on a living person so the page pin still bites. */
+  const asker = Object.values(S.people).find(p => p.alive && p.mind?.pending)
+    || Object.values(S.people).find(p => p.alive && ['friend','extended_kin','sibling','child','father','mother'].includes(p.role));
+  if (asker) { asker.mind = { ...(asker.mind || {}), pending: { kind: 'help' } }; }
   const html = renderPeopleTabHtml(S, { peopleSub: 'circle' });
   const vis = strip(visibleHtml(html)), txt = strip(html);
   ok(html.includes('data-panel="people-closeness"') && vis.includes('How close you are, drawn'),

@@ -171,7 +171,8 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const html = renderEducationTabHtml(S, {});
   const vis = strip(visibleHtml(html));
   ok(vis.includes('40 years old · 2026')
-    && vis.includes('Arabic · English (Basic) Study abroad')
+    && vis.includes('School years over Arabic Study abroad')
+    && !vis.includes('English (Basic)')
     && !vis.includes('School over') && !vis.includes('Effort:'),
     `adult education, no dead School over line: ${visibleWords(html)} visible words on main shape`);
 }

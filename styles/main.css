@@ -1009,23 +1009,47 @@ body {
 
 /* ---------- TOAST FEEDBACK ---------- */
 .toast-banner {
+  /* Above the pinned dock, never over the decision card and its choices at
+     the top of the page. The words do not take taps; the close button does. */
   position: fixed;
-  top: 14px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   background: var(--ink-main);
   color: #FFFDF9;
-  padding: 9px 16px;
+  padding: 9px 10px 9px 16px;
   border-radius: 16px;
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.35;
   max-width: min(92vw, 420px);
   width: max-content;
-  text-align: center;
+  max-height: 40vh;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
   pointer-events: none;
   z-index: 900;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+.toast-text { overflow-y: auto; max-height: calc(40vh - 18px); }
+.toast-close {
+  pointer-events: auto;
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  margin: -6px -4px -6px 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .toast-banner { bottom: calc(196px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- PINNED BOTTOM ACTION DOCK ---------- */

@@ -18,7 +18,7 @@
    ========================================================================== */
 import { formatMoney } from '../data/countries.js';
 import { companyOfJob, companyStatusLabel } from './npcCompanies.js';
-import { schoolYearlyBoost } from './careerEducationEngine.js';
+import { schoolBoostWords } from './careerEducationEngine.js';
 import { playerSavingsRate } from './economyEngine.js';
 import { entityFor } from './worldRoster.js';
 import { getSchoolsFor } from '../data/institutions.js';
@@ -58,7 +58,7 @@ export function storyLines(S) {
     const school = getSchoolsFor(S.country, S.year).find(sc => sc.id === S.education.schoolId);
     if (school) {
       lines.push({
-        text: `At ${school.name} your studies are growing about +${schoolYearlyBoost(S, school)} a year before effort and tutoring.`,
+        text: `At ${school.name} your studies grow ${schoolBoostWords(S, school)} before effort and tutoring.`,
         tab: 'education',
       });
     }
@@ -66,7 +66,7 @@ export function storyLines(S) {
   if (lines.length < 3 && (S.money?.savings || 0) > 0 && S.money.bankName) {
     const rate = playerSavingsRate(S);
     lines.push({
-      text: `${S.money.bankName} is paying ${(rate * 100).toFixed(2)}% on your ${formatMoney(S.money.savings, S.country)} of savings.`,
+      text: `${S.money.bankName} is paying ${(rate * 100).toFixed(1)}% on your ${formatMoney(S.money.savings, S.country)} of savings.`,
       tab: 'finance',
     });
   }

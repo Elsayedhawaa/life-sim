@@ -12,6 +12,7 @@ import { convertCurrency } from '../data/economy.js';
 import { businessesLastMonthNet, bookToHousehold } from '../systems/moneyTruth.js';
 import { childPocketMoneyMonthly } from '../systems/economyEngine.js';
 import { netWorthComponents, netWorthComponentOf, netWorthLines, netWorthChangeBreakdown } from '../core/schema.js';
+import { parentsSubjectVerb, parentsWording } from '../core/stateTruth.js';
 import { ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { renderPortraitSvg } from './portraits.js';
 import { renderWorldMapHtml } from './worldMap.js';
@@ -947,7 +948,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
         <span>MONTHLY HOUSEHOLD STATEMENT</span>
         <span class="figs">${st.month}/${st.year}</span>
       </div>
-      ${st.isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: your parents cover housing, food and school. The money below is your own. Pocket money from your parents, gifts and anything you earned.</div>` : ''}
+      ${st.isMinor ? `<div class="muted" style="margin-bottom:6px">You are under 18: ${parentsSubjectVerb(S, 'cover', 'covers')} housing, food and school. The money below is your own. Pocket money from ${parentsWording(S)}, gifts and anything you earned.</div>` : ''}
       ${incomeRowsAll}
       ${depositRows}
       ${st.incomeTotal > 0 ? `<div class="doc-slip-row"><span>Total income${st.payrollDeductions > 0 ? ' (money taken from pay already taken)' : ''}</span><strong class="figs text-good">+${money(st.incomeTotal)}</strong></div>` : (st.isMinor ? `<div class="doc-slip-row muted-row"><span>No income of your own yet</span><span class="figs">0 ${getCountry(st.country).currency}</span></div>` : '')}

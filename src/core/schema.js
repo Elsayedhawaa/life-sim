@@ -387,15 +387,14 @@ export function createNewLifeState(opts = {}) {
       university: null,     // { id, name, country, majorId, majorLabel, yearInProgram, totalYears, annualTuition, scholarshipPct }
       degrees: [],          // ['cs', 'medicine', ...]
       degreeRecords: [],    // { majorId, majorLabel, university, country, year, month } at graduation
-      /* The home language has its real name, and English is not listed
-         twice: a child born in London used to read "Native · English
-         (Basic)", the same language as two rows. One named home language
-         per country is a design call (Canada, Switzerland, India and
-         Singapore have more than one); English (Basic) is added only
-         where English is not already the home language. */
+      /* The home language has its real name, and a newborn knows no other:
+         an Alexandria baby used to be born already reading "Arabic ·
+         English (Basic)". A second language arrives with the schooling
+         that teaches it (ensureSchoolLanguage in careerEducationEngine),
+         at the level the years in that school have actually reached. */
       languages: (() => {
         const home = { egy: 'Arabic', sau: 'Arabic', uae: 'Arabic', gbr: 'English', usa: 'English', can: 'English', aus: 'English', sgp: 'English', deu: 'German', che: 'German', nld: 'Dutch', fra: 'French', jpn: 'Japanese', ita: 'Italian', bra: 'Portuguese', ind: 'Hindi', swe: 'Swedish', tur: 'Turkish' }[countryId] || 'Native';
-        return home === 'English' ? ['English'] : [home, 'English (Basic)'];
+        return [home];
       })()
     },
 
@@ -1645,7 +1644,9 @@ export function netWorthLines(S) {
     const unitPrice = (Number.isFinite(liveGold) && liveGold > 0)
       ? liveGold
       : Number(S.money._lastGoldUnitPrice || 0);
-    put('gold', 'Gold', unitPrice * S.money.goldGrams21k);
+    /* The grams are named, so gold that arrived as a shabka is itemised in
+       net worth instead of lifting the total with no line saying why. */
+    put('gold', `Gold, ${S.money.goldGrams21k}g of 21K`, unitPrice * S.money.goldGrams21k);
   }
   if (S.legal.blockedAccount) {
     const a=S.legal.blockedAccount;put('blockedAccount','Blocked account',convertCurrency(Number(a.balanceLocal)||0,a.country||S.country,S.country,S.year));
@@ -2802,7 +2803,10 @@ export function queueScene(S, scene, urgent = false) {
   let sceneText = scene.text;
   if (scene.navigation !== true) {
     if (!S.scenePresentations || typeof S.scenePresentations !== 'object') S.scenePresentations = {};
-    const sig = String(scene.title) + '|' + String(scene.text || '');
+    /* Amounts and years change between presentations of the same card, so
+       they are stripped from the signature or the loop never counts as a
+       repeat and never expires. */
+    const sig = (String(scene.title) + '|' + String(scene.text || '')).replace(/[\d][\d,.\s]*/g, '#');
     const seen = S.scenePresentations[sig] || 0;
     if (seen >= 3) {
       S.cooldowns = S.cooldowns || {};
