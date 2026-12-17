@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { renderFinanceTabHtml } from '../src/ui/views.js';
+const S=createNewLifeState({country:'egy',seed:1});ensureExtendedState(S);S.year=2051;S.month=12;
+const borrower=Object.values(S.people)[0];
+S.money.personalReceivables=[{id:'loan1',personId:borrower.id,balance:1000,country:'egy',dueAt:2024*12+12,status:'open'}];
+const html=renderFinanceTabHtml(S,{});
+assert(html.includes('Due December 2024 · 324 months overdue'),html.slice(html.indexOf('Personal Loans'),html.indexOf('Personal Loans')+500));
+assert(!html.includes('Due 2024/12'));
+console.log('loan overdue OK');
