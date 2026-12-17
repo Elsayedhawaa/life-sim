@@ -349,3 +349,7 @@ full-review-a-property.test.js
 death-cause-no-stage.test.js
 friend-spouse-label.test.js
 loan-overdue.test.js
+full-review-b-education.test.js
+full-review-b-health-life.test.js
+full-review-b-people.test.js
+friend-voice-me.test.js
