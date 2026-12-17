@@ -1056,8 +1056,8 @@ body {
    anchored scrolling now clear the tallest dock plus the safe area. */
 @media (max-width: 600px) {
   body { padding-bottom: 208px; }
+  html { scroll-padding-bottom: 208px; }
 }
-html { scroll-padding-bottom: 208px; }
 
 /* P0-2: a choice label is a flex item beside its roman numeral; without
    min-width: 0 a long university/major label cannot shrink or wrap
