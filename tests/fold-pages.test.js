@@ -25,8 +25,8 @@ function visibleHtml(h) {
   return out;
 }
 const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
-function play(country, birth, tier, seed, stopYear) {
-  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
+function play(country, birth, tier, seed, stopYear, siblingCount) {
+  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm', siblingCount });
   ensureExtendedState(S); S.pacing = 'yearly';
   for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
@@ -48,7 +48,7 @@ function plainWords(h, label) {
   ok(!/\b[a-z]+_[a-z_]+\b/.test(vis), `${label}: no record ids in visible copy`);
 }
 
-const egy = play('egy', 1986, 'rich', 3, 2026);
+const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older siblings; exact pins below read that family */;
 
 /* Cars: getting around and garage fold with counts; insurance open. */
 {

@@ -180,7 +180,7 @@ const BLOCK = { typeId: 'apartment_building', floors: 2, flatsPerFloor: 2,
 {
   const lives = [['egy', 1960, 'poor', 301, 'f'], ['usa', 1965, 'rich', 303, 'm'],
     ['gbr', 1985, 'ultra_rich', 304, 'f'], ['sau', 1990, 'middle', 306, 'm'],
-    ['uae', 1995, 'middle', 313, 'f'], ['egy', 2000, 'ultra_rich', 319, 'm']];
+    ['uae', 1995, 'middle', 313, 'f', 2] /* seeded life had two older siblings */, ['egy', 2000, 'ultra_rich', 319, 'm']];
   const pages = S => [
     ['life', () => renderLifeTabHtml(S, {})],
     ['circle', () => renderPeopleTabHtml(S, { peopleSub: 'circle' })],
@@ -209,8 +209,8 @@ const BLOCK = { typeId: 'apartment_building', floors: 2, flatsPerFloor: 2,
     ['gulf', () => renderWorldTabHtml(S, { worldSub: 'gulf' })],
     ['global', () => renderWorldTabHtml(S, { worldSub: 'global' })],
   ];
-  for (const [c, birth, tier, seed, g] of lives) {
-    const S = createNewLifeState({ country: c, birthYear: birth, seed, familyTier: tier, gender: g });
+  for (const [c, birth, tier, seed, g, siblingCount] of lives) {
+    const S = createNewLifeState({ country: c, birthYear: birth, seed, familyTier: tier, gender: g, siblingCount });
     ensureExtendedState(S); S.pacing = 'yearly';
     for (const st of [birth + 8, birth + 25, 2026]) {
       for (let i = 0; i < 600 && !S.gameOver && S.year < st; i++) {

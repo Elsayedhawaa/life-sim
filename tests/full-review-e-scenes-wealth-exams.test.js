@@ -55,7 +55,7 @@ const world = await import('../src/systems/worldEvents.js');
   assert.equal(fortune.trustCapLocal(S, 'very_wealthy'), 4788000, 'very-wealthy trust funding is capped at 4,788,000 EGP (2400 standard rents, modelled)');
 }
 
-// --- Randomize weights: ultra-rich is rare. Sibling distribution stays pre-E (seeded-stream isolation deferred); explicit counts to 5 work.
+// --- Randomize weights: ultra-rich is rare. Siblings widen 0-5 on their own stream (sibling-distribution.test.js); explicit counts to 5 work.
 {
   let ultra = 0;
   for (let seed = 1; seed <= 200; seed++) {
@@ -69,7 +69,7 @@ const world = await import('../src/systems/worldEvents.js');
     assert.ok(n >= 0 && n <= 5, `sibling count ${n} stays within 0-5`);
     counts[n] = (counts[n] || 0) + 1;
   }
-  assert.ok(counts[0] > 0 && counts[2] > 0, `seeded sibling counts keep the pre-E spread (${JSON.stringify(counts)})`);
+  assert.ok(counts[0] > 0 && counts[2] > 0, `seeded sibling counts spread across the widened range (${JSON.stringify(counts)})`);
   const five = schema.createNewLifeState({ seed: 3, country: 'egy', birthYear: 1998, siblingCount: 5 });
   assert.equal(five.relations.siblingIds.length, 5, 'an explicitly chosen five-sibling family is created whole');
 }

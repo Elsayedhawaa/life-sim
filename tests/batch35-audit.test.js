@@ -66,7 +66,7 @@ function visibleHtml(h) {
 }
 const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
 function life(country, year, age, cash, tier = 'rich', gender = 'f') {
-  const S = createNewLifeState({ country, birthYear: year - age, seed: 7, familyTier: tier, gender });
+  const S = createNewLifeState({ country, birthYear: year - age, seed: 7, familyTier: tier, gender, siblingCount: 1 }) /* seed-7 fixture had one older sibling; estate shares pin that family */;
   ensureExtendedState(S);
   S.year = year; S.player.age = age; S.age = age; S.money.cash = cash;
   S.activeScene = null; S.sceneQueue = [];

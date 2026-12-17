@@ -19,7 +19,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
-const S = createNewLifeState({ country: 'egy', birthYear: 1986, seed: 3, familyTier: 'rich', gender: 'm' });
+const S = createNewLifeState({ country: 'egy', birthYear: 1986, seed: 3, familyTier: 'rich', gender: 'm', siblingCount: 1 }) /* seeded life had one older sibling */;
 ensureExtendedState(S); S.pacing = 'yearly';
 for (let i = 0; i < 400 && !S.gameOver && S.year < 2026; i++) {
   if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
@@ -36,7 +36,8 @@ mother.alive = false; mother.deathYear = S.year - 1;
    keep him alive so one person / one remembered still holds. */
 const father = S.people[S.relations.fatherId];
 father.alive = true; delete father.deathYear;
-S.relations.siblingIds = []; S.relations.friendIds = [];
+for (const id of S.relations.siblingIds) delete S.people[id]; /* one-person fixture: siblings out of the record, not just the ring */
+  S.relations.siblingIds = []; S.relations.friendIds = [];
 S.relations.colleagueIds = []; S.relations.bossId = null;
 S.relations.inLawIds = []; S.relations.extendedKinIds = [];
 S.cars = S.cars.slice(0, 1);
