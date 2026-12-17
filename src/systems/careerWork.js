@@ -29,6 +29,7 @@ import { stateMonthIndex } from '../core/monthIndex.js';
    ========================================================================== */
 
 import { clamp, hashSeed } from '../core/rng.js';
+import { isSkipAhead, noteSkipAutoWork } from '../core/skipAhead.js';
 import { recordJournal, ensureExtendedState } from '../core/schema.js';
 import { bossOf, colleaguesOf, ensureJobActionState } from './careerActions.js';
 import { renderPortraitSvg } from '../ui/portraits.js';
@@ -450,6 +451,32 @@ export function maybeAssignCareerWork(S) {
     recordJournal(S, `You left "${work.title}" unfinished when you changed jobs. The new role has its own work.`, 'career');
     S.career.currentWork = null;
     work = null;
+  }
+  /* Recent performance average, recorded monthly so Skip Ahead can work
+     at the player's usual pace. Capped history, plain numbers. */
+  if (!Array.isArray(job.performanceHistory)) job.performanceHistory = [];
+  job.performanceHistory.push(Math.round(job.performance ?? 65));
+  if (job.performanceHistory.length > 12) job.performanceHistory = job.performanceHistory.slice(-12);
+  if (work && work.status === 'open' && isSkipAhead(S)) {
+    /* Slice C: Skip Ahead never lets a task deadline pass unseen. The
+       piece is worked at the player's recent average, capped at 85 so
+       skipping is never better than playing the month: no achievement,
+       no stepped-up credit, performance only drifts one point toward
+       that capped average. */
+    const hist = job.performanceHistory.slice(0, -1);
+    const avg = hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : (job.performance ?? 65);
+    const capped = Math.min(85, avg);
+    const drift = Math.sign(capped - (job.performance ?? 65));
+    if (drift) moveParts(S, { perf: drift, quality: drift, managerView: drift });
+    useSkill(S, work.skillId, 1);
+    S.career.workCompletions = (S.career.workCompletions || 0) + 1;
+    work.status = 'done';
+    work.outcome = 'done-while-skipping';
+    work.overdue = false;
+    S.career.currentWork = null;
+    S.career.lastWork = work;
+    noteSkipAutoWork(S);
+    return assignCareerWork(S);
   }
   if (work && work.status === 'open') {
     if (work.monthsLeft > 0) work.monthsLeft -= 1;

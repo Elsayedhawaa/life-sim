@@ -1,4 +1,4 @@
-import { getBusinesses, findBusiness } from '../core/businessRecord.js';
+import { getBusinesses, getLiveBusinesses, findBusiness } from '../core/businessRecord.js';
 export { getBusinesses, findBusiness };
 import{activateCompanyTrust,renderTrustPlan}from'./companyTrust.js';
 import { businessSalvage } from '../data/businessValuation.js';
@@ -258,7 +258,9 @@ export function setWillPrimaryHeir(S, personId) {
    convertBusinessFiguresInPlace — else the business's country), so the
    decision text never labels player-currency figures as origin money. */
 export function buildRelocationBusinessChoices(S) {
-  return getBusinesses(S).map(biz => {
+  /* Closed stays closed, including move-home: only live businesses are
+     relocation choices. */
+  return getLiveBusinesses(S).map(biz => {
     const monthlyProfit = Math.round((Number(biz.monthlyRev) || 0) - (Number(biz.monthlyCost) || 0));
     const staffCount = Array.isArray(biz.staff)
       ? biz.staff.length

@@ -1,5 +1,5 @@
 import {clamp} from '../core/rng.js';
-import {recordJournal,queueScene,setCoupleStage,getCoupleForPartner,newCoupleRecord,syncCoupleToLegacy,isMarried} from '../core/schema.js';
+import {recordJournal,recordJournalCapped,queueScene,setCoupleStage,getCoupleForPartner,newCoupleRecord,syncCoupleToLegacy,isMarried} from '../core/schema.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from './socialEnergy.js';
 import {recordMemory} from './npcMemory.js';
 import {personMind} from './personMind.js';
@@ -38,7 +38,7 @@ export function courtshipAction(S,id,kind,serial=null){
     r.lastTimeAt=now(S);r.lastPlannedAt=now(S);r.deferrals=0;r.warningAt=null;r.pending=null;
     p.rel.affection=clamp(p.rel.affection+5);p.rel.trust=clamp(p.rel.trust+3);note(S,p,'made_time');
     recordMemory(S,p,'courtship_time','You kept time free to see each other.',{weight:1});
-    recordJournal(S,`You kept an evening free for ${p.firstName}.`,'relationship');
+    recordJournalCapped(S,`courtship_evening_${p.id}`,[`You kept an evening free for ${p.firstName}.`],'relationship',3);
     return{ok:true,msg:'Made time together'};
   }
   if(kind==='end'){endCourtship(S,p,'player_ended');return{ok:true,msg:'Courtship ended'};}
