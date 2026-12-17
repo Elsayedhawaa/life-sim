@@ -4018,7 +4018,7 @@ ${c.name} is the cheaper trip${s.days!==l.days?`, and ${s.days<l.days?s.name:l.n
       
       ${P.map(C=>{let{fullPlayer:I,downPlayer:L,closingPlayer:U,monthlyPlayer:E}=w(C),j=GP(e,C,a),O=e.player.age>=18&&e.money.cash>=L&&!j,H=`compound:${C.id}`,J=b.includes(H),K=(e.goals||[]).some(q=>q.kind==="save_property"&&q.saveKind==="compound"&&q.saveRef===C.id&&!q.done);return x(C)+`
           <div class="item-row" data-panel="home-${M(C.id)}">
-            <div style="display:flex;align-items:center;gap:10px">
+            <div class="listing-row-head" style="display:flex;align-items:center;gap:10px">
               ${Yi(l.shape,a,88,l.styleId||l.id)}
               <div class="item-row-main">
                 <strong>${M(C.name)} ${C.developer&&C.developer!==C.name?`\xB7 ${M(C.developer)}`:""} (${M(r.name)})</strong>
@@ -4914,7 +4914,9 @@ ${a9e(e)}
             <div class="car-row-flex">
               <div class="item-row-main">
               <strong>${M(T.brandName)} ${M(T.model)} (${M(T.body.toUpperCase())} \xB7 ${T.hp} HP)</strong>
-              <span>Cash with registration: <strong class="figs ui-nowrap">${M(f(L,e.country,!0))}</strong> \xB7 ${Math.round(C.downPct*100)}% Auto Loan Down with registration: <span class="figs ui-nowrap">${M(f(U,e.country,!0))}</span> \xB7 ${C.months} payments if the bank approves${e.country==="egy"?" \xB7 "+M(vj(R)):""}${e.country==="egy"&&!R?" \xB7 availability unconfirmed":""}${e.country==="egy"&&R&&R.baseTrimPriced?" \xB7 priced from its base model's entry trim":""}</span>
+              <span class="ui-block">Cash with registration: <strong class="figs ui-nowrap">${M(f(L,e.country,!0))}</strong>${e.country==="egy"?" \xB7 "+M(vj(R)):""}${e.country==="egy"&&!R?" \xB7 availability unconfirmed":""}${e.country==="egy"&&R&&R.baseTrimPriced?" \xB7 priced from its base model's entry trim":""}</span>
+              <span class="ui-block">Down payment, ${Math.round(C.downPct*100)}%, including registration: <span class="figs ui-nowrap">${M(f(U,e.country,!0))}</span></span>
+              <span class="ui-block">${C.months} payments if the bank approves</span>
               ${(()=>{let E=oae(T.id).filter(j=>e.country!=="egy"||(e.year<G5||(GE(j.row.brandName,j.row.model)||{}).status!=="not_sold")&&ZE(e,j.id));return E.length?`<span class="muted">Also sold as: ${E.map(j=>{let O=e.country==="egy"?Ml(j.id,e.year):null,H=Dc(O),J=H??Math.round(Y(j.priceUsd2026,"usa",e.country,e.year)),K=e.country==="egy"?H!=null?"Egyptian list price":"converted price":"",q=J+up(e,J).feeLocal;return`${M(j.label)} <strong class="figs">${M(f(q,e.country,!0))}</strong> with registration <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${j.id}" data-loan="0" ${e.player.age>=18&&e.money.cash>=q?"":"disabled"}>Buy</button>${K?' <span class="muted">'+M(K)+"</span>":""}${j.suspectPrice?' <span class="muted">price unconfirmed</span>':""}`}).join(" \xB7 ")}</span>`:""})()}
               </div>
             </div>
