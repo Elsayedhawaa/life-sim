@@ -577,7 +577,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
             const base = eraSalary(cObj.annualSalaryTiers2026.entry / 12, st.country, st.year);
             spouse.career.monthlyIncomeNative = Math.max(Math.round(base * 1.15), Math.round((spouse.career.monthlyIncomeNative || base) * 1.35));
             rememberDeed(st, spouse, 'supported_crisis', 'Championed their career promotion whole-heartedly.', { affection: 15, trust: 12, respect: 12 });
-            recordJournal(st, `With your full backing, ${spouse.firstName} stepped into a senior role earning ${formatMoney(spouse.career.monthlyIncomeNative, st.country)}/month.`, 'relationship');
+            recordJournal(st, `With your full backing, ${spouse.firstName} stepped into a senior role earning ${formatMoney(spouse.career.monthlyIncomeNative, spouse.residenceCountry || st.country)}/month.`, 'relationship');
           }
         },
         {

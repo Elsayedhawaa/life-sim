@@ -40,3 +40,17 @@ export function recordAmount(S, amount, toCountry) {
   if (!toCountry || !S || toCountry === S.country) return Math.round(n);
   return Math.round(convertCurrency(n, S.country, toCountry, S.year));
 }
+
+/* Full review A: a credit card's limit and balance are in the card's own
+   country's money, stamped at opening. Every reader converts at read
+   time: a 17,000 GBP limit held by a player now in Egypt reads as its
+   EGP figure, never as 17,000 EGP and never re-priced by a move. */
+export function cardLimitInPlayerMoney(S, cc) {
+  return householdAmount(S, Number(cc?.limit) || 0, countryOfRecord(S, cc));
+}
+export function cardBalanceInPlayerMoney(S, cc) {
+  return householdAmount(S, Number(cc?.balance) || 0, countryOfRecord(S, cc));
+}
+export function cardAvailableInPlayerMoney(S, cc) {
+  return Math.max(0, householdAmount(S, (Number(cc?.limit) || 0) - (Number(cc?.balance) || 0), countryOfRecord(S, cc)));
+}

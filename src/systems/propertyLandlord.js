@@ -1248,7 +1248,7 @@ export function signTenant(S, prop, cand, opts = {}) {
   };
   /* v617 - THE DEPOSIT IS THE RENT IT WAS TAKEN AGAINST. */
   if (S.housing) S.housing.depositLiabilityNoted = true;
-  L.deposit = { months: depositMonths, amountLocal: depositLocal, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
+  L.deposit = { months: depositMonths, amountLocal: depositLocal, country: S.country, rentAtSigningLocal: Math.round(convertCurrency(rentNative, countryId, S.country, S.year)), held: true, returnedLocal: 0, keptLocal: 0 };
   /* v676dp - THE LEASE RECORDS THE RENT THE TERM WAS SIGNED AT. It held only the rent in force, so a deposit taken years earlier could
      not be checked against anything: Luke's 93,715 and Sophie's 4,308 sat on either side of today's rent with no record of what
      either tenancy was let at, and the question was unanswerable rather than wrong. From here a new tenancy carries both figures. */
@@ -2306,24 +2306,44 @@ export function writeOffArrears(S, propId) {
 }
 /* Offered once arrears reach three months of the rent owed, and again each time they climb three months further after an
    answer. At the six-month ceiling it is offered whatever the count, so the player always sees the decision there. */
+/* Full review A: the arrears card is built from the one balance
+   (tenantArrearsLocal) every time it is shown. A queued or restored
+   card used to keep the balance from the month it was first offered,
+   so its body disagreed with the card headline. Offer, restore and
+   reconcile all build through here. */
+export function arrearsSceneParts(S, prop, t) {
+  const law = evictionLawFor(prop.country || S.country);
+  const months = law.noticeMonths + law.courtMonths;
+  const cost = Math.round(effectiveMonthlyRentLocal(S, prop) * law.costRentMonths);
+  const owedLocal = tenantArrearsLocal(S, prop, t);
+  const owed = formatMoney(owedLocal, S.country);
+  const rentOwed = Math.max(1, rentNetOfManagement(S, prop).gross);
+  const line = tenancyOverLine(S, prop, t);
+  return {
+    title: `${t.name} is months behind, ${prop.name}`,
+    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round(owedLocal / rentOwed)} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(line.payLocal, S.country)}, so it is ${line.sharePct}% of their pay. Waiting does not clear it.`,
+    labels: [
+      `Start forcing out (${formatMoney(cost, S.country)}, ${months} months, no rent while it runs)`,
+      'Agree a payment plan (they add half a month of rent each month until it is cleared)',
+      `Give up on ${owed} and ask them to leave (no court, no cost, the money is lost)`
+    ]
+  };
+}
+
 function offerArrearsDecision(S, prop, t, rentOwed, force = false) {
   const threshold = rentOwed * 3 * ((t.arrearsOffers || 0) + 1);
   if (t.arrearsSceneKey || t.eviction) return false;
   if (!force && tenantArrearsLocal(S, prop, t) < threshold) return false;
-  const law = evictionLawFor(prop.country || S.country);
-  const months = law.noticeMonths + law.courtMonths;
-  const cost = Math.round(effectiveMonthlyRentLocal(S, prop) * law.costRentMonths);
   const key = `tenant_arrears_${prop.id}_${S.year}_${S.month}`;
   /* The scene's own validity check reads arrearsSceneKey, so it is set before the scene is built; cleared again if the queue refuses it, so a refused offer can be made later. */
   t.arrearsSceneKey = key;
-  const owed = formatMoney(tenantArrearsLocal(S, prop, t), S.country);
+  const parts = arrearsSceneParts(S, prop, t);
   const queued = queueScene(S, decorateLandlordScene(S, {
-    key, category: 'money', title: `${t.name} is months behind, ${prop.name}`,
-    text: `${t.name} (${t.jobTitle} at ${t.employer}) has missed ${t.lateMonths} payments on ${prop.name} and now owes ${owed}, about ${Math.round(tenantArrearsLocal(S, prop, t) / Math.max(1, rentOwed))} months of rent. The rent is ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} a month and ${t.name} earns ${formatMoney(tenancyOverLine(S, prop, t).payLocal, S.country)}, so it is ${tenancyOverLine(S, prop, t).sharePct}% of their pay. Waiting does not clear it.`,
+    key, category: 'money', title: parts.title, text: parts.text,
     choices: [
-      { label: `Start forcing out (${formatMoney(cost, S.country)}, ${months} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) },
-      { label: 'Agree a payment plan (they add half a month of rent each month until it is cleared)', effect: () => agreePaymentPlan(S, prop.id) },
-      { label: `Give up on ${owed} and ask them to leave (no court, no cost, the money is lost)`, effect: () => writeOffArrears(S, prop.id) }
+      { label: parts.labels[0], effect: () => startEviction(S, prop.id) },
+      { label: parts.labels[1], effect: () => agreePaymentPlan(S, prop.id) },
+      { label: parts.labels[2], effect: () => writeOffArrears(S, prop.id) }
     ]
   }, { kind: 'arrears', propId: prop.id, tenantId: t.personId }));
   if (!queued) { t.arrearsSceneKey = null; return false; }
@@ -2424,6 +2444,18 @@ export function leaseRenewalDeadline(S, prop) {
   return { idx, year, month, text: `Answer before ${MONTH_NAMES[month - 1]} ${year} closes, or they leave.` };
 }
 
+/* Full review A: one rent-rise quote. The rise is worked out once, on
+   the rent in the home's own money, and converted once into the
+   player's money for the card. The card, the affordability check and
+   the signed lease all read this figure, so the quote can no longer
+   say 83 a month and sign 82. */
+export function rentRaiseQuote(S, prop, pct) {
+  const baseNative = prop.rentStaleValue ? marketMonthlyRentNative(S, prop) : effectiveMonthlyRentNative(S, prop);
+  const native = Math.round(baseNative * (1 + (Number(pct) || 0) / 100));
+  const local = Math.round(convertCurrency(native, prop.country || S.country, S.country, S.year));
+  return { baseNative: Math.round(baseNative), native, local };
+}
+
 export function leaseRenewalScene(S, prop) {
   const L = prop && prop.landlord;
   if (!L || !L.tenant) return null;
@@ -2439,7 +2471,7 @@ export function leaseRenewalScene(S, prop) {
      buttons have to carry this number, or they would offer "the same rent" while the engine signs a different one. */
   const correctedHere = prop.rentStaleValue && staleMarketLocal !== rentLocal;
   const renewLocal = correctedHere ? staleMarketLocal : rentLocal;
-  const raiseLocal = Math.round(renewLocal * 1.05);
+  const raiseLocal = rentRaiseQuote(S, prop, 5).local;
   const staleLine = correctedHere ? ` This home's value was worked out wrongly, so at this renewal the rent follows the corrected one: ${formatMoney(rentLocal, S.country)} a month becomes ${formatMoney(staleMarketLocal, S.country)}.` : '';
   /* v676x - AN IMPOSSIBLE TENANCY IS SETTLED HERE. Ruling 3 keeps the 40% line at the door, so a sitting tenancy over it runs to its
      lease end - and then it cannot be renewed at a rent its tenant cannot carry. The card says the numbers (their pay, the share, the
@@ -2502,6 +2534,20 @@ export function reconcileLeaseRenewalScenes(S) {
   if (!S || !S.housing || !Array.isArray(S.housing.properties)) return 0;
   const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
   let ensured = 0;
+  /* Full review A: a waiting arrears card follows the one balance. */
+  for (const scene of [S.activeScene, ...(S.sceneQueue || [])]) {
+    if (!scene || scene.landlordSnapshot?.kind !== 'arrears') continue;
+    const prop = findPropertyOrUnit(S, scene.landlordSnapshot.propId);
+    const t = prop?.landlord?.tenant;
+    if (!prop || !t) continue;
+    const parts = arrearsSceneParts(S, prop, t);
+    if (scene.text !== parts.text || JSON.stringify(scene.landlordSnapshot.labels || []) !== JSON.stringify(parts.labels)) {
+      scene.title = parts.title; scene.text = parts.text;
+      scene.landlordSnapshot.title = parts.title; scene.landlordSnapshot.text = parts.text; scene.landlordSnapshot.labels = parts.labels;
+      (scene.choices || []).forEach((c, i) => { if (parts.labels[i]) c.label = parts.labels[i]; });
+      ensured += 1;
+    }
+  }
   for (const prop of S.housing.properties) {
     const L = prop && prop.landlord;
     if (!L || !L.tenant) continue;
@@ -2790,7 +2836,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       return { ok: false, msg: `${t.name} has no pay, so this lease cannot be renewed at a rent. Give them three months to find work, renew it anyway at the same rent, or end the rental contract.` };
     }
     const signingLocal = choice === 'raise'
-      ? Math.round(effectiveMonthlyRentLocal(S, prop) * (1 + clamp(Number(raisePct) || 5, 1, 20) / 100))
+      ? rentRaiseQuote(S, prop, clamp(Number(raisePct) || 5, 1, 20)).local
       : over.rentLocal;
     if (signingLocal > over.maxRentLocal) {
       return { ok: false, msg: `${rentOverLineSentence(S, prop, { name: t.name, rentLocal: signingLocal, payLocal: over.payLocal })} Renew at ${formatMoney(over.maxRentLocal, S.country)} instead.` };
@@ -2820,7 +2866,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     const acceptProb = clamp(0.55 + t.relationship / 200 - pct / 20 + marketAdj, 0.05, 0.95);
     const roll = rand(S);
     if (roll < acceptProb) {
-      L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + pct / 100)); L.lease.signedYear = S.year;
+      L.lease.rentNative = rentRaiseQuote(S, prop, pct).native; L.lease.signedYear = S.year;
     writeRentInForce(S, prop, L.lease.rentNative);
       L.lease.monthsLeft = 12;
     L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
@@ -2835,7 +2881,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     }
     if (rand(S) < 0.5) {
       const halfPct = Math.max(1, Math.round(pct / 2));
-      L.lease.rentNative = Math.round(effectiveMonthlyRentNative(S, prop) * (1 + halfPct / 100)); L.lease.signedYear = S.year;
+      L.lease.rentNative = rentRaiseQuote(S, prop, halfPct).native; L.lease.signedYear = S.year;
     writeRentInForce(S, prop, L.lease.rentNative);
       L.lease.monthsLeft = 12;
     L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
@@ -3338,6 +3384,9 @@ export function restoreLandlordScene(S,saved){
  if(q.kind==='lease_nopay')return l.lease.count===q.leaseCount&&l.lease.monthsLeft<=0&&!(tenancyOverLine(st,prop,l.tenant).payLocal>0)&&!l.tenant.eviction;
  return l.damage.some(d=>d.id===q.damageId&&d.status==='open');};
  if(!valid(S))return null;
+ /* Full review A: an arrears card is rebuilt from the one current
+    balance on restore, never replayed from its snapshot. */
+ if(q.kind==='arrears'&&t){const parts=arrearsSceneParts(S,prop,t);q.title=parts.title;q.text=parts.text;q.labels=parts.labels;}
  const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_nopay'?(q.nopayFirst==='time'?[st=>giveTenantTime(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]: [st=>startEviction(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]):q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
  return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:(q.kind==='lease_nopay'&&q.labels.length===2?[actions[0],actions[2]]:actions.slice(0,q.labels.length)).map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }
@@ -4443,7 +4492,7 @@ function signShopTenant(S, unit, offer, rentNative) {
     count: (L.lease?.count || 0) + 1, renewalOffered: false,
     rentNative: Math.round(rentNative), signedYear: S.year,
     signedRentNative: Math.round(rentNative), signedRentLocal: rentLocal };
-  L.deposit = { months: 2, amountLocal: depositLocal, rentAtSigningLocal: rentLocal,
+  L.deposit = { months: 2, amountLocal: depositLocal, country: S.country, rentAtSigningLocal: rentLocal,
     held: true, returnedLocal: 0, keptLocal: 0 };
   if (S.housing) S.housing.depositLiabilityNoted = true;
   L.shopOffer = null;

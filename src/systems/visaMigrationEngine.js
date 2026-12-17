@@ -28,7 +28,7 @@ import {
   VISA_FREE_EDGES, TOURIST_VISA_COVERS
 } from '../data/visasAndMarriage.js';
 export { VISA_FREE_EDGES };
-import { convertFinancesOnCountryMove } from './economyEngine.js';
+import { convertFinancesOnCountryMove, carImportDutyQuote, carRegistrationQuote } from './economyEngine.js';
 import { propertyValueLocal } from './propertyValue.js';
 import { payShape } from './payShape.js';
 import { enrollInUniversity, findRealJobForPerson, employerCandidates, computeEndOfService } from './careerEducationEngine.js';
@@ -1641,11 +1641,27 @@ export function moveHomePreview(S) {
     cash: Math.round(S.money.cash || 0),
     /* Review B: a car stored in a third country is not in the place
        being left; it was asked about again at its converted value. */
-    cars: (S.cars || []).filter(car => (car.country || from) === from && car.moveDecision !== 'store').map(car => ({
-      id: car.id, name: car.name, value: carValueInPlayerMoney(S, car),
-      shipCost: Math.max(Math.round(convertCurrency(900, 'usa', from, S.year)), Math.round(carValueInPlayerMoney(S, car) * 0.08)),
-      loan: Math.round((S.money.loans || []).filter(l => l.carId === car.id).reduce((n, l) => n + (Number(l.balance) || 0), 0))
-    })),
+    cars: (S.cars || []).filter(car => (car.country || from) === from && car.moveDecision !== 'store').map(car => {
+      /* Full review A: shipping a car home is shipping plus import duty
+         plus registration in the home country, quoted together and
+         charged together. Duty and registration are worked out on the
+         car's value in home money, then converted back into the money
+         the player still holds, so the quote is the charge. The duty
+         rate is modelled and is named as modelled. */
+      const value = carValueInPlayerMoney(S, car);
+      const shipCost = Math.max(Math.round(convertCurrency(900, 'usa', from, S.year)), Math.round(value * 0.08));
+      const valueHome = Math.round(convertCurrency(value, from, home, S.year));
+      const duty = carImportDutyQuote(valueHome, home);
+      const registrationHome = carRegistrationQuote(S, valueHome, home).feeLocal;
+      const dutyCost = Math.round(convertCurrency(duty.feeNative, home, from, S.year));
+      const registrationCost = Math.round(convertCurrency(registrationHome, home, from, S.year));
+      return {
+        id: car.id, name: car.name, value, shipCost, dutyCost, registrationCost,
+        shipTotal: shipCost + dutyCost + registrationCost,
+        dutyPct: duty.pct, dutyModelled: true,
+        loan: Math.round((S.money.loans || []).filter(l => l.carId === car.id).reduce((n, l) => n + (Number(l.balance) || 0), 0))
+      };
+    }),
     /* Review B: the preview priced the home at its purchase-year
        nativeValue, so a flat bought in 2010 sold in 2026 at the 2010
        price while every other screen showed today's value. Today's
@@ -1752,8 +1768,8 @@ export function buildMoveHomeScene(S) {
 
   if (step.kind === 'car') {
     const car = preview.cars.find(c => c.id === step.id);
-    return { ...base, title: `Your car: ${car.name}`, text: `${car.name} ${car.value > 0 ? 'is worth about ' + aboutMoney(car.value, preview.from) + ' in ' + fromName : 'has no value recorded in ' + fromName + ', so selling it may bring little or nothing'}${car.loan ? ` and ${moneyFrom(car.loan)} is still owed on it` : ''}. Shipping it home costs ${moneyFrom(car.shipCost)}. Storing it leaves it in ${fromName}, not driven and costing no upkeep, for a later trip or sale. Selling it settles its loan from the money first, and the sale is written down either way.`, choices: [
-      { label: `Ship it home · ${moneyFrom(car.shipCost)}`, available: () => S.money.cash >= car.shipCost, lockReason: () => `Shipping is ${moneyFrom(car.shipCost)} and you hold ${moneyFrom(S.money.cash)} in cash.`, effect: st => advance(st, d => { d.cars[car.id] = 'ship'; }) },
+    return { ...base, title: `Your car: ${car.name}`, text: `${car.name} ${car.value > 0 ? 'is worth about ' + aboutMoney(car.value, preview.from) + ' in ' + fromName : 'has no value recorded in ' + fromName + ', so selling it may bring little or nothing'}${car.loan ? ` and ${moneyFrom(car.loan)} is still owed on it` : ''}. Shipping it home costs ${moneyFrom(car.shipTotal)} in all: ${moneyFrom(car.shipCost)} shipping, ${moneyFrom(car.dutyCost)} import duty (modelled at ${Math.round(car.dutyPct * 100)}% of its value), and ${moneyFrom(car.registrationCost)} registration in ${homeName}. Storing it leaves it in ${fromName}, not driven and costing no upkeep, for a later trip or sale. Selling it settles its loan from the money first, and the sale is written down either way.`, choices: [
+      { label: `Ship it home · ${moneyFrom(car.shipTotal)} with duty and registration`, available: () => S.money.cash >= car.shipTotal, lockReason: () => `Shipping with duty and registration is ${moneyFrom(car.shipTotal)} and you hold ${moneyFrom(S.money.cash)} in cash.`, effect: st => advance(st, d => { d.cars[car.id] = 'ship'; }) },
       { label: `Keep it stored in ${fromName}`, effect: st => advance(st, d => { d.cars[car.id] = 'store'; }) },
       { label: car.value > 0 ? `Sell it${car.loan ? ' and settle its loan' : ''} · about ${aboutMoney(car.value, preview.from)}` : `Sell or give it away${car.loan ? ' and settle its loan' : ''} · no value recorded`, effect: st => advance(st, d => { d.cars[car.id] = 'sell'; }) }
     ] };
@@ -1868,9 +1884,11 @@ function confirmMoveHome(S) {
     const choice = d.cars[car.id];
     if (choice === 'ship') {
       walletMove(S, -carInfo.shipCost, `Shipping ${car.name} home to ${homeName}`, 'lifestyle');
+      if (carInfo.dutyCost > 0) walletMove(S, -carInfo.dutyCost, `Import duty on ${car.name} in ${homeName} (modelled)`, 'lifestyle');
+      if (carInfo.registrationCost > 0) walletMove(S, -carInfo.registrationCost, `Registration of ${car.name} in ${homeName}`, 'lifestyle');
       car.moveDecision = 'ship';
       car.plate = plateFor(preview.home, car.id);
-      recordJournal(S, `${car.name} was shipped home to ${homeName} for ${formatMoney(carInfo.shipCost, preview.from)} and put on home plates.`, 'money');
+      recordJournal(S, `${car.name} was shipped home to ${homeName} for ${formatMoney(carInfo.shipTotal, preview.from)} in all: ${formatMoney(carInfo.shipCost, preview.from)} shipping, ${formatMoney(carInfo.dutyCost, preview.from)} import duty (modelled at ${Math.round(carInfo.dutyPct * 100)}% of its value), and ${formatMoney(carInfo.registrationCost, preview.from)} registration. It is on home plates.`, 'money');
     } else if (choice === 'store') {
       car.moveDecision = 'store';
       car.country = preview.from;
@@ -1878,7 +1896,7 @@ function confirmMoveHome(S) {
       if (car.nativeValue == null) car.nativeValue = Math.round(car.valueLocal || 0);
       recordJournal(S, `${car.name} stays stored in ${fromName}. It is still yours, not driven, and costs no upkeep while it sits there.`, 'money');
     } else if (choice === 'sell') {
-      const proceeds = Math.round(car.valueLocal || 0);
+      const proceeds = Math.round(carInfo.value || 0); /* the one car value, in the money of the place it is sold */
       const carLoans = (S.money.loans || []).filter(l => l.carId === car.id);
       let loanPaid = 0;
       for (const loan of carLoans) {

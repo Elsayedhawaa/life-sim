@@ -103,6 +103,7 @@ import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote } from './economyEngine.js';
+import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
 import { adjustCreditScore } from './creditScoreScale.js';
@@ -142,6 +143,28 @@ export function compoundProgramBlock(S, dev, targetCountry) {
   return '';
 }
 
+/* Full review A: the first-home state grant, one owner for the card
+   quote and the charge. Saudi Sakani 150,000 SAR (citizen, first home,
+   20+, from 2017, price floored at 40% of the raw price) and the UAE
+   Sheikh Zayed Housing grant 350,000 AED (citizen, first home, 21+,
+   floored at 35%). grantNative is what is actually taken off, which is
+   less than the headline grant when the floor binds; the quote prints
+   that figure and the charge takes off that figure. */
+export function firstHomeGrantNative(S, targetCountry, rawNativePrice) {
+  const raw = Math.max(0, Math.round(rawNativePrice || 0));
+  const citizen = (c) => !!(S.legal && Array.isArray(S.legal.citizenships) && S.legal.citizenships.includes(c));
+  const firstHome = !(S.housing?.properties || []).length;
+  if (targetCountry === 'sau' && citizen('sau') && firstHome && S.player.age >= 20 && S.year >= 2017) {
+    const priceNative = Math.max(Math.round(raw * 0.4), raw - Math.round(eraLocalCost(150000, 'sau', S.year)));
+    return { grantNative: raw - priceNative, priceNative, label: 'Sakani first-home grant' };
+  }
+  if (targetCountry === 'uae' && citizen('uae') && firstHome && S.player.age >= 21) {
+    const priceNative = Math.max(Math.round(raw * 0.35), raw - Math.round(eraLocalCost(350000, 'uae', S.year)));
+    return { grantNative: raw - priceNative, priceNative, label: 'Sheikh Zayed Housing grant' };
+  }
+  return { grantNative: 0, priceNative: raw, label: null };
+}
+
 export function buyCompoundOrDistrictUnit(S, opts = {}) {
   ensureExtendedState(S);
   if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ to sign property contracts.' };
@@ -149,8 +172,14 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   const targetCountry = opts.country || S.country;
   const compounds = COMPOUNDS_BY_COUNTRY[targetCountry] || [];
   const districts = NEIGHBORHOODS_BY_COUNTRY[targetCountry] || [];
-  const dev = compounds.find(c => c.id === opts.devId) || districts.find(d => d.id === opts.devId) || compounds[0];
-  if (!dev) return { ok: false, msg: 'Development not found.' };
+  /* Full review A: a stale development id refuses and charges nothing.
+     It never falls back to the first place in the catalogue and buys a
+     different home. An omitted id keeps the old default for internal
+     routes; a provided id must be the place that was quoted. */
+  const dev = opts.devId
+    ? (compounds.find(c => c.id === opts.devId) || districts.find(d => d.id === opts.devId) || null)
+    : (compounds[0] || districts[0] || null);
+  if (!dev) return { ok: false, msg: 'That place is not on the market any more. Nothing was bought and nothing was charged.' };
   if (compounds.includes(dev) && !compoundOnMarket(dev, targetCountry, S.year)) return { ok: false, msg: 'That place is not on the market yet. Nothing was signed and nothing was charged.' };
 
   /* Enforce Special National Program Eligibility Rules! */
@@ -163,25 +192,23 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   const unit = PROPERTY_UNITS.find(u => u.id === opts.unitId);
   if (!unit) return { ok: false, msg: 'That property type is not on the market any more. Nothing was bought and nothing was charged.' };
   if(unit.countries&&!unit.countries.includes(targetCountry))return {ok:false,msg:'That property style is not offered in this country.'};
-  const finish = FINISHING_TIERS.find(f => f.id === opts.finishId) || FINISHING_TIERS[2];
-  const plan = PAYMENT_PLANS.find(p => p.id === opts.planId) || PAYMENT_PLANS[0];
-  if (!paymentPlanOnMarket(plan, targetCountry, S.year)) return { ok: false, msg: 'There is no bank mortgage here yet. Nothing was signed and nothing was charged.' };
+  /* Full review A: stale finish and payment-plan ids refuse the same
+     way; a plan from another country is not on this market. */
+  const finish = opts.finishId ? FINISHING_TIERS.find(f => f.id === opts.finishId) : FINISHING_TIERS[2];
+  if (!finish) return { ok: false, msg: 'That finishing tier is not on offer any more. Nothing was bought and nothing was charged.' };
+  const plan = opts.planId ? PAYMENT_PLANS.find(p => p.id === opts.planId) : PAYMENT_PLANS[0];
+  if (!plan) return { ok: false, msg: 'That payment plan is not on offer any more. Nothing was bought and nothing was charged.' };
+  if (!paymentPlanOnMarket(plan, targetCountry, S.year)) return { ok: false, msg: 'That payment plan is not offered in this country. Nothing was signed and nothing was charged.' };
 
   /* v2.45: BIS house-price factor, not CPI (see economy.js HOUSE_PRICE_FACTOR_SERIES). */
   const basePpmLocal = eraLocalHouseCost(dev.ppm2026, targetCountry, S.year);
   let rawNativePrice = Math.round(basePpmLocal * pricedPropertyArea(unit) * unit.priceMult * finish.costMult * (plan.totalMarkup || 1.0));
 
-  /* Saudi Sakani 150,000 SAR Non-Refundable State Grant for First Home! */
-  let stateGrantNote = '';
-  if (targetCountry === 'sau' && S.legal.citizenships.includes('sau') && S.housing.properties.length === 0 && S.player.age >= 20 && S.year >= 2017) {
-    const grantSar = eraLocalCost(150000, 'sau', S.year);
-    rawNativePrice = Math.max(Math.round(rawNativePrice * 0.4), rawNativePrice - grantSar);
-    stateGrantNote = ` (Sakani 150k SAR state grant applied!)`;
-  } else if (targetCountry === 'uae' && S.legal.citizenships.includes('uae') && S.housing.properties.length === 0 && S.player.age >= 21) {
-    const grantAed = eraLocalCost(350000, 'uae', S.year);
-    rawNativePrice = Math.max(Math.round(rawNativePrice * 0.35), rawNativePrice - grantAed);
-    stateGrantNote = ` (Sheikh Zayed Housing grant applied!)`;
-  }
+  const grant = firstHomeGrantNative(S, targetCountry, rawNativePrice);
+  rawNativePrice = grant.priceNative;
+  const stateGrantNote = grant.grantNative > 0
+    ? ` The ${grant.label} took ${formatMoney(grant.grantNative, targetCountry)} off the price.`
+    : '';
 
   const downPct = planDownPct(plan);
   const nativeDown = Math.round(rawNativePrice * downPct);
@@ -266,10 +293,10 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
 
   recordJournal(
     S,
-    `Acquired ${prop.name} (${unit.area} m², ${finish.label})${stateGrantNote} under ${plan.label}.`,
+    `Acquired ${prop.name} (${unit.area} m², ${finish.label}) under ${plan.label}.${stateGrantNote}`,
     'milestone'
   );
-  return { ok: true, msg: `Acquired ${prop.name}!`, prop, closingCostsLocal: res.closingCostsLocal };
+  return { ok: true, msg: `Acquired ${prop.name}!`, prop, closingCostsLocal: res.closingCostsLocal, grantNative: grant.grantNative, grantLabel: grant.label };
 }
 
 /* v675 - exported so the thresholds can be tested directly against a home's grown value. */
@@ -2400,7 +2427,7 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
        applies that card's once-a-year perk discount and names the saving. */
     const card = opts.cardId
       ? S.creditCards.find(c => c.id === opts.cardId)
-      : S.creditCards.find(c => (c.limit - c.balance) >= priceLocal);
+      : S.creditCards.find(c => cardAvailableInPlayerMoney(S, c) >= priceLocal);
     if (!card) return { ok: false, msg: opts.cardId ? 'That card is no longer in your wallet.' : 'No active credit card has enough available limit!' };
     let charge = priceLocal;
     let saving = 0;
@@ -2616,6 +2643,7 @@ export function openCreditCard(S, cardId) {
     tier: spec.tier || 'classic',
     limit: limitLocal,
     balance: 0,
+    country: S.country,
     apr: spec.apr || 0.24,
     cashbackRate: spec.cashbackRate ?? 0.01
   });
@@ -2626,12 +2654,16 @@ export function openCreditCard(S, cardId) {
 export function payCreditCard(S, ccId, full = true) {
   const cc = S.creditCards.find(c => c.id === ccId);
   if (!cc || cc.balance <= 0) return { ok: false, msg: 'Card balance is already 0.' };
-  const target = full ? cc.balance : Math.min(cc.balance,Math.max(10, Math.round(cc.balance * 0.10)));
-  const pay = Math.min(S.money.cash, target);
+  /* Full review A: cash in the player's money pays a balance in the
+     card's money, converted once each way. */
+  const cardCountry = countryOfRecord(S, cc);
+  const targetCard = full ? cc.balance : Math.min(cc.balance, Math.max(10, Math.round(cc.balance * 0.10)));
+  const targetPlayer = Math.round(convertCurrency(targetCard, cardCountry, S.country, S.year));
+  const pay = Math.min(S.money.cash, targetPlayer);
   if (pay <= 0) return { ok: false, msg: 'Not enough cash to pay this bill.' };
-
+  const payCard = Math.min(cc.balance, Math.round(convertCurrency(pay, S.country, cardCountry, S.year)));
   walletMove(S, -pay, `Credit card payment: ${cc.name}`, 'bank');
-  cc.balance = Math.max(0, Math.round(cc.balance - pay));
+  cc.balance = Math.max(0, Math.round(cc.balance - payCard));
   if (cc.balance === 0) adjustCreditScore(S, 8);
   return { ok: true, msg: `Paid ${formatMoney(pay, S.country)} toward ${cc.name}.` };
 }
@@ -2652,17 +2684,19 @@ export function cardLimitBenefit(S, ccId) {
   if (!cc) return { ok: false, msg: 'Card not found in your wallet.' };
   const spec = cardSpecById(S, cc.catalogId, V1_CREDIT_CARDS);
   const perks = (spec && spec.perks && spec.perks.length ? spec.perks : [`${((cc.cashbackRate || 0.01) * 100).toFixed(1)}% cashback on purchases`]).join(' · ');
-  const available = Math.max(0, cc.limit - cc.balance);
+  const available = cardAvailableInPlayerMoney(S, cc);
+  const limitPlayer = cardLimitInPlayerMoney(S, cc);
+  const balancePlayer = cardBalanceInPlayerMoney(S, cc);
   queueScene(S, {
     key: `card_limit_${cc.id}_${S.year}_${S.month}_${S.turn}`,
     baseId: 'card_limit',
     maxPerLife: 99,
     category: 'money',
     title: `${cc.name}, limit & benefits`,
-    text: `${cc.name} (${(cc.tier || 'classic').toUpperCase()}): limit ${formatMoney(cc.limit, S.country)}, balance ${formatMoney(cc.balance, S.country)}, so ${formatMoney(available, S.country)} is still available to spend. APR ${Math.round((cc.apr || 0.24) * 100)}% a year, cashback ${((cc.cashbackRate || 0.01) * 100).toFixed(1)}%. Perks: ${perks}.${cc.perkUsedYear === S.year ? ' You already used this year’s perk discount.' : ' This year’s perk discount is still unused. Use it on a wishlist item from this screen.'}`,
+    text: `${cc.name} (${(cc.tier || 'classic').toUpperCase()}): limit ${formatMoney(limitPlayer, S.country)}, balance ${formatMoney(balancePlayer, S.country)}, so ${formatMoney(available, S.country)} is still available to spend. APR ${Math.round((cc.apr || 0.24) * 100)}% a year, cashback ${((cc.cashbackRate || 0.01) * 100).toFixed(1)}%. Perks: ${perks}.${cc.perkUsedYear === S.year ? ' You already used this year’s perk discount.' : ' This year’s perk discount is still unused. Use it on a wishlist item from this screen.'}`,
     choices: [{ label: 'Done', dismiss: true }]
   });
-  return { ok: true, msg: `${cc.name}: ${formatMoney(available, S.country)} available of a ${formatMoney(cc.limit, S.country)} limit.` };
+  return { ok: true, msg: `${cc.name}: ${formatMoney(available, S.country)} available of a ${formatMoney(limitPlayer, S.country)} limit.` };
 }
 
 export function payWithCard(S, ccId, itemId) {
