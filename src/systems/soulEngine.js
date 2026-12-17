@@ -3211,8 +3211,10 @@ function payPendingEstate(S, entry) {
       S.cars.push({
         id: carId, catalogId: car.asset?.id || null, name: car.asset?.name || 'Car',
         tier: null, class: null, body: null, colorHex: '#1D3557', colorName: 'Metallic', trimLabel: null, mods: [],
-        boughtYear: S.year, country: car.asset?.country || estateCountry,
-        valueLocal: Math.round(convertCurrency(car.amount, estateCountry, S.country, S.year)),
+        boughtYear: S.year, boughtMonth: S.month, manufYear: car.asset?.manufYear || car.asset?.boughtYear || S.year, country: car.asset?.country || estateCountry,
+        /* valueLocal mirrors nativeValue in the estate country's money;
+           readers convert at read, never relabel. */
+        valueLocal: Math.round(Number(car.amount) || 0),
         nativeValue: Math.round(Number(car.amount) || 0),
         monthlyUpkeep: 0, condition: 80, inheritedFrom: p.id
       });

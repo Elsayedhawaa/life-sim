@@ -6,7 +6,7 @@ import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egypt
 import { registrationRenewalFor, renewalLinesInEra } from '../data/egyptCarFees.js';
 import { plateFor } from '../core/carPlate.js';
 import { creditScore } from './familyName.js';
-import { stampRecordCountry, householdAmount, recordAmount } from './recordCountry.js';
+import { stampRecordCountry, householdAmount, recordAmount, countryOfRecord } from './recordCountry.js';
 import { recordRepaidLoan } from './deedRecords.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep, familyAllowanceMonthly } from './familyFortune.js';
@@ -178,9 +178,13 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
   if (method === 'card') {
     const card = opts.card;
     if (!card||(S.creditCards||[]).every(c=>c!==card)) return { ok: false, msg: 'Choose a card from your actual wallet.' };
-    if ((card.limit - card.balance) < amt) return { ok: false, msg: 'Credit card limit insufficient.' };
-    card.balance = Math.round(card.balance + amt);
-    recordLedgerEntry(S, amt, `${label} (card: ${card.name})`, opts.category || 'lifestyle', 'card', card.balance);
+    /* Full review A: the charge is converted into the card's own money
+       once; the limit check and the balance both live in that money. */
+    const cardCountry = stampRecordCountry(S, card);
+    const amtCard = recordAmount(S, amt, cardCountry);
+    if ((card.limit - card.balance) < amtCard) return { ok: false, msg: 'Credit card limit insufficient.' };
+    card.balance = Math.round(card.balance + amtCard);
+    recordLedgerEntry(S, amt, `${label} (card: ${card.name})`, opts.category || 'lifestyle', 'card', householdAmount(S, card.balance, cardCountry));
     const cb = Math.round(amt * (card.cashbackRate || 0.01));
     if (cb > 0) walletMove(S, cb, `Card cashback on ${label}`, 'bank');
     return { ok: true, paid: 0, cardCharged: amt };
@@ -375,7 +379,7 @@ export function monthlyAutoInsurancePremium(S) {
   for (const car of S.cars || []) {
     if (car.moveDecision === 'store') continue; /* stored abroad, not driven: no premium, as the move-home card promised no upkeep */
     const classAdj = (CAR_CLASSES[car.class]?.insurance || 0.035) / 0.035;
-    total += Math.round((Number(car.valueLocal) || 0) * t.mult * classAdj * driver / 12);
+    total += Math.round(carValueInPlayerMoney(S, car) * t.mult * classAdj * driver / 12); /* full review A: premium on the one car value, in the player's money */
   }
   return total;
 }
@@ -498,12 +502,21 @@ export function finalizeCarPurchase(S, car, opts = {}) {
     trimLabel: car.trimLabel,
     mods: [],
     boughtYear: S.year,
+    boughtMonth: S.month,
+    /* Full review A: a used car keeps the year it was made on the owned
+       record, so resale, estate and the garage price the same car. A new
+       car enters at its purchase year. */
+    manufYear: Math.round(Number(opts.manufYear) || S.year),
     /* v394 OWNERSHIP LEDGER: what the player paid, and what running the car has cost the player since (family-covered bills are not counted). */
-    ledger: { price: fullPrice, fuel: 0, upkeep: 0, months: 0 },
+    ledger: { price: fullPrice, country: S.country, fuel: 0, upkeep: 0, months: 0 },
     /* v399: a used car enters at its true condition (the v394 breakdown odds
        key off it) and its value is the price paid, already depreciated - the
        0.88 drive-off-the-lot haircut is a NEW car rule. */
     valueLocal: Math.round(opts.usedValue > 0 ? opts.usedValue : fullPrice * 0.88),
+    /* Full review A: nativeValue is the same aged value in the car's own
+       country's money, set at purchase like the gift and inherited cars
+       already set it. valueLocal mirrors it; readers convert at read. */
+    nativeValue: Math.round(convertCurrency(Math.round(opts.usedValue > 0 ? opts.usedValue : fullPrice * 0.88), S.country, car.country || S.country, S.year)),
     monthlyUpkeep,
     /* v493: the plate is issued once, at first registration, and stored on the car. It travels with the car when it
        is sold on, so the same plate does not land on a second car. */
@@ -543,7 +556,10 @@ export function finalizeCarPurchase(S, car, opts = {}) {
 export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) {
   const incomeLocal = Math.round(
     (Number(S.career?.job?.monthlyGross) || 0)
-    + (S.relations?.spouseIds || []).reduce((n, id) => n + (Number(S.people?.[id]?.career?.monthlyIncomeNative) || 0), 0)
+    /* Full review A: a spouse's pay is in the spouse's residence country's
+       money (monthlyIncomeNative); the bank reads it converted into the
+       player's money, never relabelled. 10,000 AED is not 10,000 EGP. */
+    + (S.relations?.spouseIds || []).reduce((n, id) => { const sp = S.people?.[id]; return n + convertCurrency(Number(sp?.career?.monthlyIncomeNative) || 0, sp?.residenceCountry || S.country, S.country, S.year); }, 0)
     + (Number(S.creatorChannel?.monthlyIncomeLocal) || 0)
     + (S.housing?.properties || []).reduce((n, pr) => n + (pr.rentedOut
       ? Math.round(convertCurrency(Number(pr.nativeMonthlyRent) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
@@ -722,17 +738,19 @@ export function tickAssetsAnnually(S) {
 
   for (const car of S.cars) {
     car.condition = clamp((car.condition ?? 95) - 5, 20, 100);
-    const carCountry = isStoredCar(car) ? (car.country || S.country) : S.country;
+    /* Full review A: the car ages in its own country's money, stored or
+       not, and nativeValue and valueLocal age together. Before, only a
+       stored car's nativeValue followed valueLocal, so a gifted, shipped
+       or inherited car's resale book value froze while its estate line
+       aged - the same car worth two figures 3.4x apart. */
+    const carCountry = car.country || S.country;
     const inf = Math.max(0, inflationRate(carCountry, S.year) / 100);
-    /* v326 — per-model depreciation: the catalogue's depreciationPct
-       replaces the old flat 11% (carDepreciationPct keeps 11% as the
-       fallback for pre-catalogue cars). Same nominal high-inflation
-       offset as before. */
-    car.valueLocal = Math.max(
+    const aged = Math.max(
       Math.round(eraLocalCost(800, carCountry, S.year)),
-      Math.round(car.valueLocal * (1 - carDepreciationPct(car) / 100 + inf * 0.65))
+      Math.round((Number(car.nativeValue ?? car.valueLocal) || 0) * (1 - carDepreciationPct(car) / 100 + inf * 0.65))
     );
-    if (isStoredCar(car)) car.nativeValue = car.valueLocal;
+    car.nativeValue = aged;
+    car.valueLocal = aged;
   }
 }
 
@@ -1020,29 +1038,60 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     d += synPen;
   }
 
-  /* Monthly insurance premiums & pet care */
+  /* Monthly insurance premiums & pet care.
+     Full review A: an unpaid premium is not free cover. Each policy is
+     billed on its own; the first month it cannot be paid is a grace
+     month with a named warning and cover still on, the second month in
+     a row the policy lapses and every reader (health bills, the sale
+     gate, compulsory-cover fines) sees no cover. Paying resets the
+     count. Choosing cover again is the player's act on the same
+     buttons; the next settlement then bills it like any policy. */
   const cBasket = getCountry(S.country).monthlyBasket2026;
-  let insTotal = 0;
-  if (S.insurance?.health) insTotal += eraLocalCost(cBasket.foodAdult * 0.22, S.country, S.year);
+  S.insurance = S.insurance || {};
+  S.insurance.lapse = S.insurance.lapse || {};
+  const premiumStep = (key, label, amount, lapse) => {
+    if (!(amount > 0)) return 0;
+    const st = S.insurance.lapse[key] = S.insurance.lapse[key] || { missed: 0 };
+    if (avail() >= amount) { st.missed = 0; return amount; }
+    st.missed = (Number(st.missed) || 0) + 1;
+    if (st.missed >= 2) {
+      st.missed = 0;
+      lapse();
+      recordJournal(S, `Your ${label} lapsed: the premium of ${formatMoney(amount, S.country)} went unpaid for two months in a row, so the cover has stopped. Choose cover again when you can pay the premium.`, 'money');
+    } else {
+      recordJournal(S, `Your ${label} premium of ${formatMoney(amount, S.country)} could not be paid this month. Cover stays on for one grace month; if next month's premium also goes unpaid, the policy lapses.`, 'money');
+    }
+    return 0;
+  };
+  if (S.insurance?.health) {
+    const amt = Math.round(eraLocalCost(cBasket.foodAdult * 0.22, S.country, S.year));
+    const paid = premiumStep('health', 'health insurance', amt, () => {
+      S.insurance.health = false;
+      if (S.medical) S.medical.healthInsurance = !!S.insurance.employerHealth;
+    });
+    summary.living += paid; d -= paid;
+  }
   /* Batch13: once the player owns a home, home cover is per home
      (prop.insurance, charged in the settlement below) and this old
      flat line stops, so the same cover is never paid for twice. It
      remains only for a player who owns no home (contents cover). */
-  if (S.insurance?.home && !(S.housing.properties || []).length) insTotal += eraLocalCost(cBasket.utilities * 0.28, S.country, S.year);
-  if (insTotal > 0 && avail() >= insTotal) {
-    summary.living += insTotal;
-    d -= insTotal;
+  if (S.insurance?.home && !(S.housing.properties || []).length) {
+    const amt = Math.round(eraLocalCost(cBasket.utilities * 0.28, S.country, S.year));
+    const paid = premiumStep('home', 'home contents insurance', amt, () => { S.insurance.home = false; });
+    summary.living += paid; d -= paid;
   }
-  /* v325 — car insurance now bills per car from the cover tier and the
-     car's real value (replacing the old flat basket share that charged the
-     same for a Fiat and a Ferrari). Own bucket + own recap line, matching
-     v324's service-charge pattern. GAME DESIGN, disclosed: if the month's
-     cash can't cover the premium it is skipped (policy lapses that month)
-     — the same forgiving pattern the health/home lines above use. */
+  /* v325 — car insurance bills per car from the cover tier and the
+     car's real value. Own bucket + own recap line. */
   const autoInsMonth = monthlyAutoInsurancePremium(S);
-  if (autoInsMonth > 0 && avail() >= autoInsMonth) {
-    summary.autoIns += autoInsMonth;
-    d -= autoInsMonth;
+  if (autoInsMonth > 0) {
+    const paid = premiumStep('auto', 'car insurance', autoInsMonth, () => {
+      /* The insurer cancels for non-payment; this is not the player
+         cancelling compulsory cover, so it bypasses that guard and the
+         compulsory-cover rules then read the true state: no cover. */
+      S.insurance.autoTier = 'none';
+      S.insurance.auto = false;
+    });
+    summary.autoIns += paid; d -= paid;
   }
   /* v325 — driving uninsured where third-party cover is compulsory carries
      a monthly checkpoint risk. GAME DESIGN, disclosed: 4% per month, fine
@@ -2216,8 +2265,13 @@ function settleHouseholdMonthRows(S) {
     if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(payAmt,loanCountry,p.residenceCountry||S.country,S.year);}
     // Interest accrues on the PRE-payment balance for rate loans only.
     const interest = loan.flatMarkup ? 0 : Math.round(loan.balance * ((loan.annualRate || 0) / 12));
-    if (interest > 0) recordLedgerEntry(S, householdAmount(S, interest, loanCountry), `Interest on ${loan.label}`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
-    loan.balance = Math.max(0, Math.round(loan.balance - payAmt + interest));
+    /* Full review A: the interest ledger line carries the balance AFTER
+       this month's payment and interest, the same figure the loan record
+       then holds. It carried the pre-payment balance, wrong by exactly
+       one payment. */
+    const newBalance = Math.max(0, Math.round(loan.balance - payAmt + interest));
+    if (interest > 0) recordLedgerEntry(S, householdAmount(S, interest, loanCountry), `Interest on ${loan.label}`, 'debt', 'loan', householdAmount(S, newBalance, loanCountry));
+    loan.balance = newBalance;
     if(loan.balance<=0){recordRepaidLoan(S,loan);if(loan.narrativeKind){S.money.narrativeLoanHistory??=[];S.money.narrativeLoanHistory.push({...loan,settled:true});}}
     loan.remainingMonths -= 1;
     if (loan.balance > 0) {
@@ -2730,10 +2784,10 @@ export function sellGold21k(S, grams) {
   if(g>S.money.goldGrams21k)return{ok:false,msg:'Not enough gold for this order.'};
   if (g <= 0) return { ok: false, msg: 'No gold to sell.' };
   const pricePerG = goldPricePerGram(S.country, S.year, 21);
-  const proceeds = Math.round(g * pricePerG * 0.985); // 1.5% dealer spread
+  const proceeds = Math.round(g * pricePerG * 0.985); // 1.5% dealer spread, named in the journal so quote and result agree
   S.money.goldGrams21k -= g;
   walletMove(S, proceeds, `Sold ${g}g of 21K gold`, 'investment');
-  recordJournal(S, `Sold ${g}g of 21K gold at the bullion market for ${formatMoney(proceeds, S.country)}.`, 'money');
+  recordJournal(S, `Sold ${g}g of 21K gold at ${formatMoney(pricePerG, S.country)}/g less the dealer's 1.5% spread, for ${formatMoney(proceeds, S.country)}.`, 'money');
   return { ok: true, msg: `Sold ${g}g for ${formatMoney(proceeds, S.country)}.` };
 }
 
@@ -3092,6 +3146,42 @@ export function moveOutAndLeaseProperty(S, propId) {
   return { ok: true, msg: `Moved into ${alt.name}. ${lease.msg}`, alt, prop };
 }
 
+/* Full review A: a modest car, priced for real. The cheapest car on
+   sale this year, at the same price buyVehicle charges, plus
+   registration. The spouse-wants-a-car card quotes this figure and
+   the buy-outright choice charges it through the one purchase core,
+   so the car registers in the garage like any bought car. */
+export function modestCarQuote(S) {
+  const avail = getCarsForYear(S.year);
+  let best = null;
+  for (const item of avail) {
+    const localPrice = Math.round(convertCurrency(item.priceUsd2026, 'usa', S.country, S.year));
+    const isLuxuryNonEv = item.tier === 'luxury' || item.tier === 'executive';
+    const fullPrice = Math.round(localPrice * carImportDutyMult(S, isLuxuryNonEv));
+    if (!(fullPrice > 0)) continue;
+    if (!best || fullPrice < best.fullPrice) {
+      best = { item, fullPrice,
+        monthlyUpkeep: Math.round(convertCurrency(item.monthlyUpkeepUsd2026, 'usa', S.country, S.year)),
+        registrationFee: carRegistrationQuote(S, fullPrice).feeLocal };
+    }
+  }
+  if (!best) return null;
+  return { ...best, cashTotal: best.fullPrice + best.registrationFee, name: best.item.name };
+}
+
+export function buyModestCarOutright(S) {
+  const q = modestCarQuote(S);
+  if (!q) return { ok: false, msg: 'No car is on sale this year.' };
+  if ((Number(S.money?.cash) || 0) < q.cashTotal) {
+    return { ok: false, msg: `Need ${formatMoney(q.cashTotal, S.country)} in cash for a ${q.name} with registration.` };
+  }
+  return finalizeCarPurchase(S, {
+    catalogId: q.item.id, name: q.item.name, tier: q.item.tier, body: q.item.body,
+    fullPrice: q.fullPrice, monthlyUpkeep: q.monthlyUpkeep,
+    happinessBoost: q.item.prestige >= 8 ? 8 : 4
+  }, { useAutoLoan: false });
+}
+
 export function buyVehicle(S, carCatalogId, opts = {}) {
   if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ to purchase and register a car.' };
   const avail = getCarsForYear(S.year);
@@ -3381,13 +3471,41 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   for (const inv of (S.inventory || [])) {
     inv.valueLocal = Math.max(1, Math.round(convertCurrency(inv.valueLocal, fromCountry, toCountry, S.year)));
   }
-  for (const cc of (S.creditCards || [])) {
-    cc.limit = Math.max(100, Math.round(convertCurrency(cc.limit, fromCountry, toCountry, S.year)));
-    cc.balance = Math.max(0, Math.round(convertCurrency(cc.balance, fromCountry, toCountry, S.year)));
+  /* Full review A: a card and a BNPL plan keep the money they were
+     taken in. The move stamps a legacy record with the country being
+     left and converts nothing; readers and settlement convert at read
+     time, so a limit is never relabelled or converted twice. */
+  for (const cc of (S.creditCards || [])) { if (!cc.country) cc.country = fromCountry; }
+  for (const bp of (S.bnplPlans || [])) { if (!bp.country) bp.country = fromCountry; }
+  /* Full review A: a tenant deposit held is cash the player received,
+     converted above with the rest of the cash; the liability to give
+     it back converts with it, once, and its country stamp moves. It
+     is never left as the old figure relabelled in the new money.
+     Arrears owed to the player were booked in the old money the same
+     way and convert with their record. */
+  for (const prop of (S.housing?.properties || []).flatMap(x => x?.units?.length ? x.units : [x])) {
+    const dep = prop?.landlord?.deposit;
+    if (dep && (!dep.country || dep.country === fromCountry)) {
+      for (const k of ['amountLocal', 'returnedLocal', 'keptLocal', 'rentAtSigningLocal', 'arrearsKeptLocal']) {
+        if (Number(dep[k]) > 0) dep[k] = Math.round(convertCurrency(dep[k], fromCountry, toCountry, S.year));
+      }
+      dep.country = toCountry;
+    }
+    const st = prop?.landlord?.depositSettlement;
+    if (st && (!st.country || st.country === fromCountry)) {
+      for (const k of ['depositLocal', 'totalLocal', 'remainderLocal']) {
+        if (Number(st[k]) > 0) st[k] = Math.round(convertCurrency(st[k], fromCountry, toCountry, S.year));
+      }
+      st.country = toCountry;
+    }
   }
-  for (const bp of (S.bnplPlans || [])) {
-    bp.balanceRemaining=Math.max(0,Math.round(convertCurrency(bp.balanceRemaining??bp.monthlyPay*bp.monthsLeft,fromCountry,toCountry,S.year)));
-    bp.monthlyPay = Math.max(1, Math.round(convertCurrency(bp.monthlyPay, fromCountry, toCountry, S.year)));
+  for (const r of (S.money?.personalReceivables || [])) {
+    if (r && (!r.country || r.country === fromCountry)) {
+      for (const k of ['balance', 'principal', 'repaid']) {
+        if (Number(r[k]) > 0) r[k] = Math.round(convertCurrency(r[k], fromCountry, toCountry, S.year));
+      }
+      r.country = toCountry;
+    }
   }
   /* v675 - ONE WRITER. A plot's value is the catalogue's answer for the year, re-expressed in the new money, so the
      country move asks the writer instead of converting a stored field. S.country is held at the destination for the loop
@@ -3448,14 +3566,23 @@ export function licenceValidIn(S, country = S.country) {
   return !!(lic.valid && lic.expiresYear > S.year && licenceCountryOf(S) === country);
 }
 
-export function carRegistrationQuote(S, fullPrice) {
-  const pct = { egy: 0.03, sau: 0.01, uae: 0.01, gbr: 0.02, usa: 0.04, deu: 0.02 }[S.country] ?? 0.025;
-  const foreign = !(S.legal.citizenships || []).includes(S.country);
+export function carRegistrationQuote(S, fullPrice, country = S.country) {
+  const pct = { egy: 0.03, sau: 0.01, uae: 0.01, gbr: 0.02, usa: 0.04, deu: 0.02 }[country] ?? 0.025;
+  const foreign = !(S.legal.citizenships || []).includes(country);
   /* Phase A: registration and tax are charged to citizens too. They were
      a foreigner-only surcharge, so a citizen's quote and charge both
      pretended registering a car was free. Modelled rates, as before. */
   return { pct, foreign,
     feeLocal: Math.max(1, Math.round(fullPrice * pct)) };
+}
+
+/* Full review A: import duty on a shipped car, MODELLED rates (not a
+   sourced tariff table): Egypt 40% of the car's value, Gulf 5%, UK/EU
+   10%, USA 2.5%, elsewhere 10%. Named as modelled wherever quoted or
+   charged, so no screen presents it as the real tariff. */
+export function carImportDutyQuote(valueNative, destCountry) {
+  const pct = { egy: 0.40, sau: 0.05, uae: 0.05, gbr: 0.10, deu: 0.10, fra: 0.10, nld: 0.10, ita: 0.10, usa: 0.025 }[destCountry] ?? 0.10;
+  return { pct, modelled: true, feeNative: Math.max(0, Math.round((Number(valueNative) || 0) * pct)) };
 }
 
 export function autoLoanTerms(S) {

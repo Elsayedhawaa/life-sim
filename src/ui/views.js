@@ -8,7 +8,7 @@ import { schoolStageTruth, parentsWording, headlineHealth, partnerLabelFor, chil
 import { faraidSentence } from '../systems/estateShares.js';
 import { whoLivesHere } from '../systems/housingTenancy.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
-import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal, familyTrustRecord } from '../systems/familyFortune.js';
+import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal, familyTrustRecord, fortuneInPlayerMoney } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
@@ -219,8 +219,9 @@ import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArre
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 import { driftGapMonths, quietSpan } from '../systems/socialEnergy.js';
 import { licenceValidIn, licenceCountryOf } from '../systems/economyEngine.js';
+import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney } from '../systems/recordCountry.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, tenantWorkConsentQuote, commercialFitOutQuote } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions, bathroomOptions, BUILD_ROUTES, BUILD_FAILURES, ELEVATOR_MODELS, ELEVATOR_CAPACITIES, ELEVATOR_FINISHES, ELEVATOR_ROUTES, FIRE_SAFETY, LOBBY_TYPES, PENTHOUSE_TYPES, elevatorModel, elevatorAgeYears, elevatorEndOfLife, maxElevatorsFor, DOORS, doorsForType, finishesForType, contractorsForType, liftsRequiredFor, fireSafetyRequired, lobbySizesForType, specRowVisible, stylesForType, serviceVisible, ELEVATOR_CAPACITY_TIERS, specUnitAreaM2, farCap } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
@@ -2239,7 +2240,7 @@ export function renderFamilyLedgerCardHtml(S) {
     const tr = familyTrustRecord(S);
     const cls = WEALTH_CLASSES[tr.cls];
     const m = (n) => esc(formatMoney(Math.round(n), S.country));
-    const payouts = (tr.payouts || []).map(x => `at ${x.age}: ${m(x.amountLocal)} (${x.year})`).join(' · ');
+    const payouts = (tr.payouts || []).map(x => `at ${x.age}: ${m(Math.round(convertCurrency(x.amountLocal, x.country || tr.trust?.currency || S.country, S.country, S.year)))} (${x.year})`).join(' · ');
     /* Batch28: parents' money prints on two Finance pages; straight, it
        was most of both. It folds with the trust state on the head. */
     return `<details class="card tap-section" data-panel="fin-parents" id="family-ledger"><summary><span>Parents' money</span><span class="hud-pill">${esc(cls.label)} · ${tr.kind === 'none' ? 'no trust fund' : tr.fundedLocal > 0 ? `trust fund ${m(tr.fundedLocal)} set aside` : payouts ? 'trust fund paid out in full' : 'trust fund: nothing set aside yet'}</span></summary>
@@ -2252,6 +2253,10 @@ export function renderFamilyLedgerCardHtml(S) {
   }
   const { f } = lv;
   const m = (n) => esc(formatMoney(Math.round(n), S.country));
+  /* Full review A: fortune figures are in the family's money and are
+     converted at read; grants/payouts carry the money they were paid in. */
+  const fm = (n) => fortuneInPlayerMoney(S, n, f);
+  const grantPlayer = (g) => Math.round(convertCurrency(g.amountLocal, g.country || f.currency || S.country, S.country, S.year));
   const row = (label, n) => `<tr><td>${label}</td><td class="figs">${m(n)}</td></tr>`;
   const rowAbout = (label, n) => `<tr><td>${label}</td><td class="figs">about ${esc(aboutMoney(n, S.country))}</td></tr>`;
   const age = S.player.age;
@@ -2259,19 +2264,19 @@ export function renderFamilyLedgerCardHtml(S) {
   const stakeLine = netWorthLines(S).find(l => l.id === 'familyStake');
   const tr = f.trust, rel = tr.released;
   const schedule = [[18, 'at18', 0.25], [21, 'at21', 0.25], [25, 'at25', 0.5]].map(([a, k, sh]) => `${a}: ${rel[k] ? 'paid' : 'due'}`).join(' · ');
-  const recent = (f.grants || []).slice(-5).reverse().map(g => `<div class="muted" style="font-size:0.82rem;display:flex;gap:6px;align-items:baseline"><span class="ui-nowrap">${g.year} · ${esc(g.kind)} · ${m(g.amountLocal)}</span>${g.note ? `<span class="ui-shrink">${esc(g.note)}</span>` : ''}</div>`).join('');
-  return `<details class="card tap-section" data-panel="fin-parents" id="family-ledger"><summary><span>Parents' money</span><span class="hud-pill">${esc(WEALTH_CLASSES[wealthClassOf(S)]?.label || '')} · parents hold about ${esc(aboutMoney(parentsHoldLocal(S), S.country))}${age < 18 && lv.allowance > 0 ? ` · pocket money ${m(lv.allowance)} a month` : tr.fundedLocal > 0 ? ` · trust fund ${m(tr.fundedLocal)} set aside` : (tr.payouts || []).length ? ' · trust fund paid out in full' : ''}</span></summary>
+  const recent = (f.grants || []).slice(-5).reverse().map(g => `<div class="muted" style="font-size:0.82rem;display:flex;gap:6px;align-items:baseline"><span class="ui-nowrap">${g.year} · ${esc(g.kind)} · ${m(grantPlayer(g))}</span>${g.note ? `<span class="ui-shrink">${esc(g.note)}</span>` : ''}</div>`).join('');
+  return `<details class="card tap-section" data-panel="fin-parents" id="family-ledger"><summary><span>Parents' money</span><span class="hud-pill">${esc(WEALTH_CLASSES[wealthClassOf(S)]?.label || '')} · parents hold about ${esc(aboutMoney(parentsHoldLocal(S), S.country))}${age < 18 && lv.allowance > 0 ? ` · pocket money ${m(lv.allowance)} a month` : tr.fundedLocal > 0 ? ` · trust fund ${m(fm(tr.fundedLocal))} set aside` : (tr.payouts || []).length ? ' · trust fund paid out in full' : ''}</span></summary>
     ${f.company?.sold ? `<div class="muted" style="font-size:0.88rem">The family company, ${esc(f.company.name)}, was sold${f.company.soldYear ? ' in ' + f.company.soldYear : ''}. No shares, dividends or company income remain.</div>` : f.company ? `<div class="muted" style="font-size:0.88rem">The family company: ${esc(f.company.name)}, ${esc(f.company.sector)}${f.company.sites.length > 1 ? `, ${f.company.sites.length} sites in ${[...new Set(f.company.sites.map(s => getCountry(s.country).name))].join(', ')}` : ''}.</div>` : ''}
     <table style="width:100%;margin:8px 0;font-size:0.9rem"><tbody>
-      ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', (Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - (Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : rowAbout('Money coming in each year', f.yearlyInflowLocal)}${row('Gifts to you this year (cash help, car)', Math.max(0, f.yearGifts - (f.yearEducation || 0)))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + g.amountLocal, 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', f.yearEducation) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', worth about ' + esc(aboutMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · share of profit paid to owners this year ' + m(f.yearDividend) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', f.yearUpkeep) : ''}
+      ${row('Your net worth (as in the header)', computeNetWorthLocal(S))}${row('Family net worth (the company, the cash fund and the rest of the estate)', fm(Number(f.netWorthLocal) || 0) + Math.max(0, parentsHoldLocal(S) - fm(Number(f.fundLocal) || 0)))}${row('Your parents hold (the family cash fund, split between them)', parentsHoldLocal(S))}${f.company?.sold ? '' : rowAbout('Money coming in each year', fm(f.yearlyInflowLocal))}${row('Gifts to you this year (cash help, car)', fm(Math.max(0, f.yearGifts - (f.yearEducation || 0))))}${(() => { const h = (f.grants || []).filter(g => g.kind === 'home' && g.year === S.year).reduce((a, g) => a + grantPlayer(g), 0); return h > 0 ? row('Home put in your name (from the estate)', h) : ''; })()}${(() => { const t = (f.grants || []).filter(g => g.kind === 'trust' && g.year === S.year).reduce((a, g) => a + grantPlayer(g), 0); return t > 0 ? row('Trust released to you this year', t) : ''; })()}${(f.yearEducation || 0) > 0 ? row('Fees the family paid this year', fm(f.yearEducation)) : ''}${f.shares && !f.company?.sold ? `<tr><td>Your stake in ${esc(f.company.name)}</td><td class="figs" colspan="1">${Math.round((Number(f.own?.player) || Number(f.shares.pct) || 0) * 100) / 100} percent${stakeLine ? ', worth about ' + esc(aboutMoney(stakeLine.value, S.country)) : ''}${(f.yearDividend || 0) > 0 ? ' · share of profit paid to owners this year ' + m(fm(f.yearDividend)) : ''}</td></tr>` : ''}${(f.yearUpkeep || 0) > 0 ? row('Car running costs the family paid', fm(f.yearUpkeep)) : ''}
     </tbody></table>
     ${f.yearState && f.yearState.year === S.year ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">${f.yearState.kind === 'record' ? esc(f.company.name) + ' had a record year: ' + (f.yearState.outcome === 'allowance' && lv.allowance > 0 ? 'the allowance is higher.' : (f.yearState.outcome === 'allowance' || f.yearState.outcome === 'fund') ? 'the family fund is fuller.' : f.yearState.outcome === 'gift' ? 'a one-time gift was sent.' : 'profit went into family property.') : esc(f.company.name) + (f.tier === 'very_wealthy' ? ' had a tight year: your allowance and asks do not change, the fortune is far more than a fair ask.' : lv.allowance > 0 ? ' had a tight year: allowance cut, asks capped at half, planned gifts waiting.' : ' had a tight year: asks capped at half, planned gifts waiting.')}</div>` : ''}
     ${f.inherited ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your parents' estate has been settled. Family allowance, asks, car and home gifts have ended: what you inherited replaces them. ${f.company && !f.company.sold ? esc(f.company.name) + ' still pays dividends from its own profit to the children who own shares.' : ''}</div>` : ''}
     ${familyNameCreditPoints(S) > 0 ? `<div class="muted" style="font-size:0.88rem;margin-bottom:6px">Your family name is known here: lenders read your credit score ${familyNameCreditPoints(S)} points higher and employers add ${familyNameInterviewPoints(S)} to your interview score. It does not help abroad.</div>` : ''}
     ${`<div class="muted" style="font-size:0.88rem">${tr.fundedLocal > 0
-      ? `Your trust fund: ${m(tr.fundedLocal)} still set aside for you. Pays out ${esc(schedule)}.`
+      ? `Your trust fund: ${m(fm(tr.fundedLocal))} still set aside for you. Pays out ${esc(schedule)}.`
       : (tr.payouts || []).length ? 'Your trust fund has paid out in full.'
-      : 'Your trust fund: nothing set aside yet.'} ${esc(tr.conditions || 'No other condition: it is yours at those ages.')}${(tr.payouts || []).length ? ' Paid so far: ' + esc(tr.payouts.map(x => `at ${x.age}: ${formatMoney(x.amountLocal, S.country)} (${x.year})`).join(' · ')) + '.' : ''}${age < 18 ? ' Pocket money: ' + m(lv.allowance) + ' a month.' : ''} Asking your mother or your father gets the same answer.</div>`}
+      : 'Your trust fund: nothing set aside yet.'} ${esc(tr.conditions || 'No other condition: it is yours at those ages.')}${(tr.payouts || []).length ? ' Paid so far: ' + esc(tr.payouts.map(x => `at ${x.age}: ${formatMoney(Math.round(convertCurrency(x.amountLocal, x.country || f.currency || S.country, S.country, S.year)), S.country)} (${x.year})`).join(' · ')) + '.' : ''}${age < 18 ? ' Pocket money: ' + m(lv.allowance) + ' a month.' : ''} Asking your mother or your father gets the same answer.</div>`}
     ${recent ? `<div class="ui-mt-2"><strong class="ui-note">Recent gifts and help</strong>${recent}</div>` : ''}
   </details>`;
 }
@@ -5093,13 +5098,19 @@ function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
   /* v2.45: property prices scale with the BIS house-price factor, not CPI
      (a 1989 UK home was ~20% of its 2026 price, not ~35%). */
   const basePpm = eraLocalHouseCost(dev.ppm2026 || 35000, propMarket, S.year);
-  const rawNative = Math.round(basePpm * pricedPropertyArea(selUnit) * selUnit.priceMult * selFinish.costMult * (selPlan.totalMarkup || 1.0));
+  const preGrantNative = Math.round(basePpm * pricedPropertyArea(selUnit) * selUnit.priceMult * selFinish.costMult * (selPlan.totalMarkup || 1.0));
+  /* Full review A: the first-home grant is in the quote, from the same
+     helper the charge uses, so the card never overstates the price by
+     a grant it forgot to name. */
+  const grant = firstHomeGrantNative(S, propMarket, preGrantNative);
+  const rawNative = grant.priceNative;
   const downPct = planDownPct(selPlan);
-  /* Closing costs are charged on the home's cash price (the plan
-     mark-up removed, as the purchase core values it) and are part of
-     the first payment, so the deposit this card prints, counts and
-     gates the button on is the money signing actually takes. */
-  const marketNative = (selPlan.totalMarkup || 1) > 1 ? Math.round(rawNative / selPlan.totalMarkup) : rawNative;
+  /* Closing costs are charged on the home's recorded value (mark-up,
+     cash discount and grant all removed, as the purchase core values
+     it) and are part of the first payment, so the deposit this card
+     prints, counts and gates the button on is the money signing
+     actually takes. */
+  const marketNative = Math.round(preGrantNative / (selPlan.totalMarkup || 1));
   const closingPlayer = Math.round(convertCurrency(closingCostsQuote(S, marketNative, propMarket).native, propMarket, S.country, S.year));
   const downPlayer = Math.round(convertCurrency(rawNative * downPct, propMarket, S.country, S.year)) + closingPlayer;
   const fullPlayer = Math.round(convertCurrency(rawNative, propMarket, S.country, S.year));
@@ -5111,7 +5122,8 @@ function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
     const nativeMonthly = monthlyMortgagePayment(rawNative - Math.round(rawNative * downPct), selPlan.years, rate);
     monthlyPlayer = Math.round(convertCurrency(nativeMonthly, propMarket, S.country, S.year));
   }
-  return { fullPlayer, downPlayer, closingPlayer, monthlyPlayer, areaM2: selUnit.area };
+  const grantPlayer = Math.round(convertCurrency(grant.grantNative, propMarket, S.country, S.year));
+  return { fullPlayer, downPlayer, closingPlayer, monthlyPlayer, areaM2: selUnit.area, grantNative: grant.grantNative, grantPlayer, grantLabel: grant.label, marketNative };
 }
 
 /* v2.45: the APR a bank-mortgage plan charges in this country and year:
@@ -5355,7 +5367,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
             deposits within funding range" and the list stopped at 28, so the count named deposits that were not on the page
             and 75 of them could not be reached at all. Every listing is printed now, so the count and the cards are one list. */''}
       ${orderedDevs.map(dev => {
-        const { fullPlayer, downPlayer, closingPlayer, monthlyPlayer } = priceOf(dev);
+        const { fullPlayer, downPlayer, closingPlayer, monthlyPlayer, grantPlayer, grantLabel } = priceOf(dev);
         const programBlock = compoundProgramBlock(S, dev, propMarket); /* v676m - the same predicate the engine refuses with */
         const canSign = S.player.age >= 18 && S.money.cash >= downPlayer && !programBlock;
         const compareKey = `compound:${dev.id}`;
@@ -5369,13 +5381,14 @@ function renderCompoundsSubtabHtml(S, uiState) {
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer && dev.developer !== dev.name ? `· ${esc(dev.developer)}` : ''} (${esc(mktCountryObj.name)})</strong>
                 <span>Total: <strong class="figs">${esc(formatMoney(fullPlayer, S.country, true))}</strong> · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : `Full Cash + ${esc(formatMoney(closingPlayer, S.country, true))} closing costs`} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
+                ${grantPlayer > 0 ? `<span class="text-good">The ${esc(grantLabel)} takes ${esc(formatMoney(grantPlayer, S.country, true))} off this price; the total above is after the grant.</span>` : ''}
                 ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Garden cost about ${esc(aboutMoney(up,S.country))} a year` : ''}</span>`; })()}
                 ${saving ? `<span class="text-good">You are saving for this. See Life Goals on the Timeline tab.</span>` : ''}
                 ${propertyPaymentBudgetHtml(S,monthlyPlayer)}
               </div>
             </div>
             <div class="ui-cluster ui-cluster-tight">
-              <button class="btn btn-sm ${canSign ? 'btn-primary' : ''}" data-action="buy-compound-unit" data-unit="${selUnit.id}" data-dev="${dev.id}" data-country="${propMarket}" ${canSign ? '' : 'disabled'}>
+              <button class="btn btn-sm ${canSign ? 'btn-primary' : ''}" data-action="buy-compound-unit" data-unit="${selUnit.id}" data-dev="${dev.id}" data-country="${propMarket}" data-plan="${selPlan.id}" data-finish="${selFinish.id}" ${canSign ? '' : 'disabled'}>
                 ${selPlan.years > 0 ? (isArabMarket(propMarket) ? 'Sign Aqsat' : 'Pay in monthly parts') : 'Buy with cash'}
               </button>
               ${canSign ? '' : lockReason(S.player.age < 18 ? `You must be 18 to buy (you are ${S.player.age})` : programBlock || `${formatMoney(downPlayer - S.money.cash, S.country)} short of the ${formatMoney(downPlayer, S.country)} deposit`, '')}
@@ -6716,7 +6729,9 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
       ${S.creditCards.length > 0 ? `
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px">
           ${S.creditCards.map(cc => {
-            const available = Math.max(0, cc.limit - cc.balance);
+            const available = cardAvailableInPlayerMoney(S, cc);
+            const balancePlayer = cardBalanceInPlayerMoney(S, cc);
+            const limitPlayer = cardLimitInPlayerMoney(S, cc);
             /* v2.12 W6: the card's real use targets the first wishlist item
                its available limit covers — buying it is what the buttons do. */
             const target = (S.shopWishlist || []).find(w => w.priceLocal <= available);
@@ -6725,12 +6740,12 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
             <div>
               <div style="padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;margin-bottom:6px">
                 <strong>${esc(cc.name)}</strong> <span class="hud-pill">${esc((cc.tier || 'classic').toUpperCase())}</span>
-                <div class="muted">Balance: <strong class="figs">${esc(formatMoney(cc.balance, S.country))}</strong> / Limit ${esc(formatMoney(cc.limit, S.country))} · Cashback ${cc.cashbackRate != null ? `${(Number(cc.cashbackRate) * 100).toFixed(1)}%` : 'not set'}</div>
+                <div class="muted">Balance: <strong class="figs">${esc(formatMoney(balancePlayer, S.country))}</strong> / Limit ${esc(formatMoney(limitPlayer, S.country))} · Cashback ${cc.cashbackRate != null ? `${(Number(cc.cashbackRate) * 100).toFixed(1)}%` : 'not set'}</div>
               </div>
               ${cc.balance > 0 ? `
                 <div class="ui-cluster">
-                  <button class="btn btn-primary btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="1">Pay Full (${esc(formatMoney(cc.balance, S.country))})</button>
-                  <button class="btn btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="0">Pay minimum (${esc(formatMoney(Math.min(cc.balance,Math.max(10,Math.round(cc.balance*.1))),S.country))})</button>
+                  <button class="btn btn-primary btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="1">Pay Full (${esc(formatMoney(balancePlayer, S.country))})</button>
+                  <button class="btn btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="0">Pay minimum (${esc(formatMoney(Math.round(convertCurrency(Math.min(cc.balance,Math.max(10,Math.round(cc.balance*.1))), cc.country || S.country, S.country, S.year)),S.country))})</button>
                 </div>
               ` : `<span class="muted">✓ Zero Balance · ${cc.cashbackRate != null ? (cc.cashbackRate > 0 ? `${(cc.cashbackRate * 100).toFixed(1)}% Cashback Active` : 'No cashback') : 'Cashback not set'}</span>`}
               <div class="ui-cluster ui-mt-2">
@@ -6747,7 +6762,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
       ${S.bnplPlans.length > 0 ? `
         <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)">
           <strong style="font-size:0.84rem">Active ${esc(bnpl.name)} Split Plans (${S.bnplPlans.length}):</strong>
-          ${S.bnplPlans.map(bp => `<div class="muted">• ${esc(bp.label)}, <strong class="figs">${esc(formatMoney(bp.monthlyPay, S.country))}/mo</strong> (${bp.monthsLeft} splits left) · ${esc(formatMoney(bp.balanceRemaining??bp.monthlyPay*bp.monthsLeft,S.country))} remaining</div>`).join('')}
+          ${S.bnplPlans.map(bp => `<div class="muted">• ${esc(bp.label)}, <strong class="figs">${esc(formatMoney(Math.round(convertCurrency(bp.monthlyPay, bp.country || S.country, S.country, S.year)), S.country))}/mo</strong> (${bp.monthsLeft} splits left) · ${esc(formatMoney(Math.round(convertCurrency(bp.balanceRemaining??bp.monthlyPay*bp.monthsLeft, bp.country || S.country, S.country, S.year)),S.country))} remaining</div>`).join('')}
         </div>
       ` : ''}
     </div>
@@ -7222,7 +7237,7 @@ export function renderGarageHtml(S) {
             <figcaption>
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
-              <span class="grg-facts">Resale <strong class="figs">${esc(formatMoney(c.moveDecision === 'store' && c.country && c.country !== S.country ? convertCurrency(resale.value, c.country, S.country, S.year) : resale.value, S.country))}</strong> · Running costs ${esc(formatMoney(c.monthlyUpkeep, S.country))}/mo</span>
+              <span class="grg-facts">Resale <strong class="figs">${esc(formatMoney(carValueInPlayerMoney(S, c), S.country))}</strong> · Running costs ${esc(formatMoney(c.moveDecision === 'store' ? 0 : convertCurrency(c.monthlyUpkeep || 0, c.country || S.country, S.country, S.year), S.country))}/mo</span>
               <details class="grg-why"><summary>What you can sell it for</summary><span class="grg-facts">${esc(carResaleNote(resale))}</span></details>
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
               ${c.ledger ? (() => {
@@ -7716,6 +7731,11 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
         const _reg = carRegistrationQuote(S, pLocal).feeLocal;
         const cashTotal = pLocal + _reg;
         const down25 = Math.round(pLocal * _terms.downPct) + _reg;
+        /* Full review A: the exact listing already in the garage (same
+           catalogue car, bought this year in this country) reads Owned
+           and cannot be bought again off the same row. A different car,
+           or the same model in another year, is a different listing. */
+        const ownedListing = (S.cars || []).some(c => c.catalogId === car.id && Number(c.boughtYear) === Number(S.year) && (c.country || S.country) === S.country);
         return carHeadHtml(car) + `
           <div class="item-row" data-panel="car-${esc(car.id)}">
             <div class="car-row-flex">
@@ -7734,16 +7754,17 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
                   const vLocal = vEgp != null ? vEgp : Math.round(convertCurrency(v.priceUsd2026, 'usa', S.country, S.year));
                   const vKind = S.country === 'egy' ? (vEgp != null ? 'Egyptian list price' : 'converted price') : '';
                   const vTotal = vLocal + carRegistrationQuote(S, vLocal).feeLocal;
-                  return `${esc(v.label)} <strong class="figs">${esc(formatMoney(vTotal, S.country, true))}</strong> with registration <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= vTotal) ? '' : 'disabled'}>Buy</button>${vKind ? ' <span class="muted">' + esc(vKind) + '</span>' : ''}${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
+                  const vOwned = (S.cars || []).some(c => c.catalogId === v.id && Number(c.boughtYear) === Number(S.year) && (c.country || S.country) === S.country);
+                  return `${esc(v.label)} <strong class="figs">${esc(formatMoney(vTotal, S.country, true))}</strong> with registration <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${v.id}" data-loan="0" ${(!vOwned && S.player.age >= 18 && S.money.cash >= vTotal) ? '' : 'disabled'}>${vOwned ? 'Owned' : 'Buy'}</button>${vKind ? ' <span class="muted">' + esc(vKind) + '</span>' : ''}${v.suspectPrice ? ' <span class="muted">price unconfirmed</span>' : ''}`;
                 }).join(' · ')}</span>`;
               })()}
               </div>
             </div>
             <div class="ui-cluster ui-cluster-tight">
-              <button class="btn btn-sm btn-primary" data-action="buy-showroom-car" data-id="${car.id}" data-loan="0" ${(S.player.age >= 18 && S.money.cash >= cashTotal) ? '' : 'disabled'}>Cash</button>
-              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < cashTotal ? lockReason('Not enough cash for this car and registration', `Need ${esc(formatMoney(Math.round(cashTotal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
-              <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${car.id}" data-loan="1" ${(S.player.age >= 18 && S.money.cash >= down25) ? '' : 'disabled'}>Auto Loan</button>
-              ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < down25 ? lockReason('Not enough cash for the down payment and registration', `Need ${esc(formatMoney(Math.round(down25 - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
+              <button class="btn btn-sm btn-primary" data-action="buy-showroom-car" data-id="${car.id}" data-loan="0" ${(!ownedListing && S.player.age >= 18 && S.money.cash >= cashTotal) ? '' : 'disabled'}>${ownedListing ? 'Owned' : 'Cash'}</button>
+              ${ownedListing ? lockReason('You already own this car', 'It is in your garage') : S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < cashTotal ? lockReason('Not enough cash for this car and registration', `Need ${esc(formatMoney(Math.round(cashTotal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
+              <button class="btn btn-sm" data-action="buy-showroom-car" data-id="${car.id}" data-loan="1" ${(!ownedListing && S.player.age >= 18 && S.money.cash >= down25) ? '' : 'disabled'}>${ownedListing ? 'Owned' : 'Auto Loan'}</button>
+              ${ownedListing ? '' : S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : S.money.cash < down25 ? lockReason('Not enough cash for the down payment and registration', `Need ${esc(formatMoney(Math.round(down25 - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : ''}
             </div>
           </div>
         ` + carTailHtml(car);
@@ -7960,7 +7981,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more</div>`:''}
             <details class="shop-options"><summary>More choices</summary><div class="shop-more-actions">
               <span>Cash · paid now</span>
-              ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(Math.max(0,cc.limit-cc.balance),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${(cc.limit-cc.balance)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
+              ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(cardAvailableInPlayerMoney(S,cc),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${cardAvailableInPlayerMoney(S,cc)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
               <button class="btn btn-sm" data-action="shop-finance" data-sub="banks">Bank loan</button><span class="muted">Apply in Finance, then buy with cash.</span>
               ${S.year>=bnpl.availableFrom?`<div>${esc(bnpl.name.split(' ')[0])} · ${bnpl.months} payments · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)/bnpl.months),S.country))} now · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)),S.country))} total <button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="bnpl">Use installments</button></div>`:''}
               <button class="btn btn-sm" data-action="compare-shop-item" data-id="${it.id}" ${withRef?`data-with="${withRef}"`:''}>Compare</button><button class="btn btn-sm" data-action="ask-shop-item" data-id="${it.id}">Item details</button></div></details>

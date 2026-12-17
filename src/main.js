@@ -2284,8 +2284,10 @@ if (typeof document !== 'undefined') {
         country: btn.dataset.country || S.country,
         devId: btn.dataset.dev,
         unitId: btn.dataset.unit || uiState.reUnitId,
-        finishId: uiState.reFinishId || 'standard',
-        planId: uiState.rePlanId || 'cash'
+        /* Full review A: the button carries the plan and finish the
+           quote was printed for, so the charge is the quote. */
+        finishId: btn.dataset.finish || uiState.reFinishId || 'standard',
+        planId: btn.dataset.plan || uiState.rePlanId || 'cash'
       }));
       return;
     }
