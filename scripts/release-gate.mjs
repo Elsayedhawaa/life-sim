@@ -8,7 +8,7 @@
    count that ran must equal the count the list says, a missing file is a hard failure, and a file that dies without a verdict
    counts as red. node's own TAP summary cannot be trusted for this - it counts the test() calls inside the files, so a
    thirty-four file slice read as eighty-five.
-   Usage: node scripts/release-gate.mjs [--part i/n] [--list FILE]
+   Usage: node scripts/release-gate.mjs [--part i/n] [--list FILE] [--timeout SECONDS] (per-file timeout, default 180; WL_GATE_TIMEOUT overrides)
    Exit: 0 green, 1 red or count mismatch or missing file, 2 usage. */
 import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -46,15 +46,17 @@ if (partArg) {
 console.log(`release-gate${partLabel}: list ${listed.length} files, running ${run.length}${partArg ? ' (this slice; the gate needs every slice)' : ''}`);
 
 /* 1. every settlement file, one process each, counted by its own verdict */
+const timeoutSecs = Math.max(5, Number(argOf('--timeout', process.env.WL_GATE_TIMEOUT || 180)) || 180);
 const reds = [], slow = [];
 let ran = 0, passed = 0;
 const started = Date.now();
 for (const file of run) {
   const t0 = Date.now();
-  const res = spawnSync(process.execPath, ['--test', 'tests/' + file], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const res = spawnSync(process.execPath, ['--test', 'tests/' + file], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, timeout: timeoutSecs * 1000, killSignal: 'SIGKILL' });
   const secs = (Date.now() - t0) / 1000;
   ran++;
-  if (res.status === 0) passed++; else reds.push(`${file} (exit ${res.status === null ? 'killed' : res.status})`);
+  const timedOut = res.error && res.error.code === 'ETIMEDOUT';
+  if (res.status === 0 && !timedOut) passed++; else reds.push(`${file} (${timedOut ? `timed out after ${timeoutSecs}s` : `exit ${res.status === null ? 'killed' : res.status}`})`);
   if (secs >= 10) slow.push(`${file} ${secs.toFixed(0)}s`);
   if (ran % 20 === 0) console.log(`  ... ${ran}/${run.length}, ${reds.length} red so far`);
 }
@@ -71,8 +73,13 @@ if (reds.length) { console.error('release-gate: RED. Failing files:'); for (cons
 const probe = resolve(root, 'scripts/four-shops-probe.mjs');
 const save = process.env.WL_SAVE || '/downloads/p4-save-30925aa7.json';
 if (!existsSync(probe)) { console.error('release-gate: the four-shop probe is missing: ' + probe); process.exit(1); }
-if (!existsSync(save)) { console.error(`release-gate: the as-saved probe needs the save at ${save} (set WL_SAVE to point elsewhere); without it the gate cannot see his shops. RED.`); process.exit(1); }
-const shop = spawnSync(process.execPath, [probe, root, save], { cwd: root, encoding: 'utf8' });
+if (!existsSync(save)) {
+  /* Honest wording: the listed files passed, but the probe did not run.
+     That is a skipped probe, not a green gate and not a red test file. */
+  console.error(`release-gate: SKIPPED PROBE - the as-saved four-shop probe did not run: no save at ${save} (set WL_SAVE to point elsewhere). The ${passed} listed files passed; the gate as a whole is NOT green without the probe.`);
+  process.exit(1);
+}
+const shop = spawnSync(process.execPath, [probe, root, save], { cwd: root, encoding: 'utf8', timeout: timeoutSecs * 1000, killSignal: 'SIGKILL' });
 process.stdout.write(shop.stdout || '');
 if (shop.status !== 0) { console.error('release-gate: the four-shop probe failed. RED.'); console.error((shop.stderr || '').split('\n').slice(-20).join('\n')); process.exit(1); }
 console.log('release-gate: GREEN - every listed settlement file settled and the four shops priced.');
