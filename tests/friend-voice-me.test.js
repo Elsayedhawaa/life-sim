@@ -12,7 +12,8 @@ for (const [kind, summary, line] of cases) {
   const person = { id: 'p1', firstName: 'Omar', role: 'friend', alive: true, memories: [{ kind, summary }] };
   const S = { country: 'egy', year: 2026, people: { p1: person }, relations: { friendIds: ['p1'] } };
   const scene = EVENTS_MEMORY.find(e => e.id === 'ev_memory_favour_returns').build(S, { friend: person });
-  assert(scene.text.includes(`"${line} Take this`), `${kind}: ${scene.text}`);
+  assert(scene.text.includes(`with an envelope. "${line} Take this`), `${kind}: ${scene.text}`);
+  assert(!scene.text.includes('You helped me when I needed it'), `${kind}: fixed opener repeats: ${scene.text}`);
   const quoted = [...scene.text.matchAll(/"([^"]*)"/g)].map(m => m[1]).join(' ');
   assert(!quoted.includes(summary), `${kind}: summary quoted: ${quoted}`);
   assert(!scene.text.includes(summary), `${kind}: summary printed: ${scene.text}`);
