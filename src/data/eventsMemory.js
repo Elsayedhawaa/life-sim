@@ -107,7 +107,7 @@ export const EVENTS_MEMORY = [
       return {
         key: 'ev_memory_favour_returns', category: 'friends',
         title: 'A Favour Comes Back',
-        text: `${name} turns up at your door with an envelope. "You helped me when I needed it," they say. "${favour ? favour.summary : 'You stood by me.'} I have not forgotten. Take this, and if you ever need a hand again, you only have to ask." Inside is ${formatMoney(amount, S.country)}.`,
+        text: `${name} turns up at your door with an envelope. "You helped me when I needed it," they say. "${favour ? favour.summary.replace(/\bthem\b/g,'me').replace(/\btheir\b/g,'my') : 'You stood by me.'} I have not forgotten. Take this, and if you ever need a hand again, you only have to ask." Inside is ${formatMoney(amount, S.country)}.`,
         choices: [
           { label: `Accept the ${formatMoney(amount, S.country)} and thank them`, effect: (st) => {
             const p = st.people[person.id];
