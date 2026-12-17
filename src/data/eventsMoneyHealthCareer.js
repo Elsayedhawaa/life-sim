@@ -254,8 +254,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `Your ${phone.name} slips out of your hand on the pavement and lands face down. The screen is a spiderweb of cracks. Repairing it costs ${formatMoney(A, S.country)}; replacing the phone costs about ${aboutMoney(B, S.country)}.`,
         choices: [
           {
-            label: "Repair it properly",
+            label: (phone.repairCount || 0) >= 2 ? "Repair it again (the shop warns this is the last sensible repair)" : "Repair it properly",
             effect: (st) => {
+              const ph = (st.inventory || []).find(it => it.category === 'phone');
+              if (ph) ph.repairCount = (ph.repairCount || 0) + 1;
               walletMove(st, -A, 'Repair it properly', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
               recordJournal(st, `You cracked your phone screen and paid ${formatMoney(A, S.country)} for a proper repair.`, 'money');
@@ -264,6 +266,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
           {
             label: "Replace the phone",
             effect: (st) => {
+              const ph = (st.inventory || []).find(it => it.category === 'phone');
+              if (ph) { ph.boughtYear = st.year; ph.boughtMonth = st.month; ph.repairCount = 0; delete ph.repairedYear; delete ph.repairedMonth; ph.valueLocal = B; }
               walletMove(st, -B, 'Replacement phone', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
               recordJournal(st, `You replaced your cracked ${phone.name} for ${formatMoney(B, S.country)}.`, 'money');
@@ -2885,7 +2889,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-3));
               if (st.skills) st.skills.fitness = clamp(st.skills.fitness + (+3));
-              st.medical.lastCheckupPeriod = st.year * 12 + st.month;
+              st.medical.lastCheckupPeriod = st.year * 12 + st.month; st.medical.lastCheckupYear = st.year;
               recordJournal(st, `You started walking every day after the check-up. Your blood pressure thanked you.`, 'health');
             },
           },
@@ -2894,7 +2898,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Book the follow-up blood tests', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+3));
-              st.medical.lastCheckupPeriod = st.year * 12 + st.month;
+              st.medical.lastCheckupPeriod = st.year * 12 + st.month; st.medical.lastCheckupYear = st.year;
               recordJournal(st, `You paid ${formatMoney(A, S.country)} for the follow-up blood tests. Everything came back normal.`, 'health');
             },
           },
@@ -2903,7 +2907,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+1));
-              st.medical.lastCheckupPeriod = st.year * 12 + st.month;
+              st.medical.lastCheckupPeriod = st.year * 12 + st.month; st.medical.lastCheckupYear = st.year;
               recordJournal(st, `You ignored the doctor’s advice about salt and walking. It was easier.`, 'health');
             },
           },
@@ -3588,6 +3592,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (-5));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
               st.medical.lastFractureYear = st.year;
+              st.medical.conditions = (st.medical.conditions || []).filter(c => c.id !== 'fracture');
+              st.medical.conditions.push({ id: 'fracture', label: 'Broken arm (fracture)', severity: 'moderate', chronic: false, sinceYear: st.year, managed: true, treatmentStatus: 'treated', ageAtDiagnosis: st.player.age });
               recordJournal(st, `You broke your arm and wore the cast for six weeks, doing as the doctor said.`, 'health');
             },
           },
@@ -3597,6 +3603,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -A, 'Pay for a private clinic to set it faster', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.medical.lastFractureYear = st.year;
+              st.medical.conditions = (st.medical.conditions || []).filter(c => c.id !== 'fracture');
+              st.medical.conditions.push({ id: 'fracture', label: 'Broken arm (fracture)', severity: 'moderate', chronic: false, sinceYear: st.year, managed: true, treatmentStatus: 'treated', ageAtDiagnosis: st.player.age });
               recordJournal(st, `You paid ${formatMoney(A, S.country)} at a private clinic to have the arm set properly and quickly.`, 'health');
             },
           },
@@ -3607,6 +3615,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 50) + (-3));
               st.medical.lastFractureYear = st.year;
+              st.medical.conditions = (st.medical.conditions || []).filter(c => c.id !== 'fracture');
+              st.medical.conditions.push({ id: 'fracture', label: 'Broken arm (fracture)', severity: 'moderate', chronic: false, sinceYear: st.year, managed: true, treatmentStatus: 'treated', ageAtDiagnosis: st.player.age });
               recordJournal(st, `You tried to work through the broken arm. The cast made everything twice as hard.`, 'health');
             },
           },
@@ -4197,6 +4207,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
               st.player.vitals.looks = clamp(st.player.vitals.looks + (+2));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+4));
+              st.medical.eyesight = { ...(st.medical.eyesight || {}), laserYear: st.year, needsGlasses: false };
+              if (st.player.appearance) st.player.appearance.glasses = false;
               recordJournal(st, `You had laser eye surgery for ${formatMoney(A, S.country)}. You woke up the next morning and could see the ceiling clearly.`, 'health');
             },
           },
@@ -4212,6 +4224,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -B, 'Stick with glasses', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
+              st.medical.eyesight = { ...(st.medical.eyesight || {}), needsGlasses: true };
+              if (st.player.appearance) st.player.appearance.glasses = true;
               recordJournal(st, `You stuck with glasses and bought a new pair for ${formatMoney(B, S.country)} instead.`, 'health');
             },
           },

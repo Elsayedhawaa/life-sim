@@ -693,16 +693,23 @@ export function sceneContradictions(S, scene, ev = null) {
   const out = [];
   if (/\bundefined\b|\bNaN\b|\[object Object\]|\ba named\b/i.test(said)) out.push('placeholder text');
   const alive = id => !!(id && S.people?.[id]?.alive);
-  const hasSpouse = (S.relations?.spouseIds || []).some(alive) || alive(S.relations?.partnerId);
+  const hasSpouse = (S.relations?.spouseIds || []).some(alive);
+  const hasPartner = hasSpouse || alive(S.relations?.partnerId);
+  const engaged = !!(S.marriage?.engagement && alive(S.marriage.engagement.partnerId));
   const hasChild = (S.relations?.childIds || []).some(alive);
   const hasFriend = (S.relations?.friendIds || []).some(alive);
   const hasSibling = (S.relations?.siblingIds || []).some(alive);
-  if (/\byour (wife|husband|spouse|partner)\b/i.test(said) && !hasSpouse) out.push('spouse named, none in state');
+  if (/\byour (wife|husband|spouse)\b/i.test(said) && !hasSpouse) out.push('spouse named, not married');
+  if (/\byour (partner|girlfriend|boyfriend)\b/i.test(said) && !hasPartner) out.push('partner named, none in state');
+  if (/\byour (fiancée|fiancé|fiancee|fiance)\b/i.test(said) && !engaged && !hasSpouse) out.push('fiance named, not engaged');
   if (/\byour (son|daughter|child|children|kids|baby|toddler|teenager)\b/i.test(said) && !hasChild) out.push('child named, none in state');
   /* A grief scene is about the dead parent; that reference is the point. */
   const grief = ev?.gates?.deceasedParent || (ev?.gates?.afterMajor?.kind === 'death' ? { mother: 'mom', father: 'dad' }[ev.gates.afterMajor.role] : null);
   if (/\byour (mother|mom|mum)\b/i.test(said) && !alive(S.relations?.motherId) && grief !== 'mom' && grief !== 'either') out.push('mother named, not alive');
   if (/\byour (father|dad)\b/i.test(said) && !alive(S.relations?.fatherId) && grief !== 'dad' && grief !== 'either') out.push('father named, not alive');
+  const bothParents = alive(S.relations?.motherId) && alive(S.relations?.fatherId);
+  if (!bothParents && !grief && /\byour parents\b[^.]{0,40}\b(say|says|said|decide|decided|cover|covers|pay|pays|give|gives|ask|asks|want|wants|live|lives|hold|holds|save|savings|home|house|flat|anniversary|sell|sold|cover)\b/i.test(said)) out.push('parents named as living, a parent is dead');
+  if (!bothParents && !grief && /\b(live|living|stay|staying) with your parents\b|\bat your parents['’] (home|house|flat)\b|\byour parents['’] (savings|home|house|flat|money)\b/i.test(said)) out.push('parents home/savings named, a parent is dead');
   if (/\byour (brother|sister|sibling)\b/i.test(said) && !hasSibling) out.push('sibling named, none in state');
   if (/\byour friend\b/i.test(said) && !hasFriend) out.push('friend named, none in state');
   if (/\byour boss\b/i.test(said) && !(S.career?.employed && S.career?.job)) out.push('boss named, no job');
@@ -712,13 +719,18 @@ export function sceneContradictions(S, scene, ev = null) {
      uncle, role 'uncle'); a cousin/aunt/grandparent/in-law in the words
      with no such person in state is a placeholder actor. */
   const hasKinRole = (role) => Object.values(S.people || {}).some((x) => x && x.alive && x.role === role);
-  if (/\b(your|a|their) cousin\b/i.test(said) && !hasKinRole('cousin')) out.push('cousin named, none in state');
+  if (/\b(your|a|their) cousins?\b|\bthe cousins\b/i.test(said) && !hasKinRole('cousin')) out.push('cousin named, none in state');
+  if (/\bTeta\b/.test(said) && !hasKinRole('grandmother') && !hasKinRole('grandparent')) out.push('Teta named, no grandmother in state');
+  if (/\buncle [A-Z][\p{L}]+/u.test(said) && !hasKinRole('uncle')) out.push('named uncle, none in state');
+  if (/\baunt [A-Z][\p{L}]+/u.test(said) && !hasKinRole('aunt')) out.push('named aunt, none in state');
   if (/\byour uncle\b/i.test(said) && !hasKinRole('uncle')) out.push('uncle named, none in state');
   /* "their grandmother" with a living parent is that parent, named in the
      scene; "your grandmother/aunt" needs her own record. */
   if (/\byour (aunt|grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !hasKinRole('aunt') && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('extended kin named, none in state');
   if (/\btheir (grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !alive(S.relations?.motherId) && !alive(S.relations?.fatherId) && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('grandparent named, no parent in state');
   if (/\byour (mother-in-law|father-in-law|in-laws)\b/i.test(said) && !(S.relations?.inLawIds || []).some((id) => S.people?.[id]?.alive && S.people[id].role === 'in_law')) out.push('in-law named, none in state');
+  if (/(clear bill of health|everything looks fine|all clear)/i.test(said) && (S.medical?.conditions || []).length) out.push('clear bill named, condition on record');
+  if (/\byour glasses\b|need glasses|worn glasses/i.test(said) && S.medical?.eyesight?.laserYear && S.medical.eyesight.needsGlasses === false && (S.player?.age ?? 0) < 50) out.push('glasses named, laser on record');
   if (/\byour hearing aid\b/i.test(said) && !(S.medical?.conditions || []).some((c) => c && c.id === 'hearing_loss')) out.push('hearing aid named, none on record');
   if (/\bfirst grey hair\b/i.test(said) && S.player?.appearance?.greyHair) out.push('first grey hair named, grey already on record');
   if (/\byour (job|employer|workplace|office|manager)\b/i.test(said) && !(S.career?.employed && S.career?.job) && !S.career?.business) out.push('job named, not employed');
@@ -744,7 +756,7 @@ function namedParticipants(S, ev, scene, ctx) {
 function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutionKey=null) {
       scene.key = ev.id;
       scene.baseId = ev.id;
-      scene.people = scenePeopleLabels(scene, ctx);
+      scene.people = scenePeopleLabels(scene, ctx, S);
       scene.eventId = ev.id;
       scene.eventBuildRngState = buildRngState;
       scene.eventRelevance=eventRelevance(S,ev);
@@ -865,14 +877,18 @@ export function restoreRandomLifeScene(S, saved) {
 const CAST_LABEL = {
   mom: () => 'your mother', dad: () => 'your father',
   sib: (p) => (p.gender === 'f' ? 'your sister' : p.gender === 'm' ? 'your brother' : 'your sibling'),
-  spouse: (p) => (p.gender === 'f' ? 'your wife' : p.gender === 'm' ? 'your husband' : 'your spouse'),
+  spouse: (p, S) => {
+    if ((S?.relations?.spouseIds || []).includes(p.id)) return p.gender === 'f' ? 'your wife' : 'your husband';
+    if (S?.marriage?.engagement?.partnerId === p.id) return p.gender === 'f' ? 'your fiancée' : 'your fiancé';
+    return p.gender === 'f' ? 'your girlfriend' : p.gender === 'm' ? 'your boyfriend' : 'your partner';
+  },
   child: (p) => (p.gender === 'f' ? 'your daughter' : p.gender === 'm' ? 'your son' : 'your child'),
   youngChild: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
   teen: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
   adultChild: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
   friend: () => 'your friend', boss: () => 'your boss', inLaw: () => 'your father-in-law',
 };
-export function scenePeopleLabels(scene, ctx) {
+export function scenePeopleLabels(scene, ctx, S = null) {
   const text = `${scene?.title || ''} ${scene?.text || ''}`;
   const out = [], seen = new Set();
   for (const [role, label] of Object.entries(CAST_LABEL)) {
@@ -881,7 +897,7 @@ export function scenePeopleLabels(scene, ctx) {
     const esc = p.firstName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (!new RegExp(`(^|[^\\p{L}])${esc}([^\\p{L}]|$)`, 'u').test(text)) continue;
     seen.add(p.id);
-    out.push({ name: p.firstName, label: label(p) });
+    out.push({ name: p.firstName, label: label(p, S) });
   }
   return out;
 }

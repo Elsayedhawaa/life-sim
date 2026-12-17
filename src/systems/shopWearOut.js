@@ -103,12 +103,15 @@ export function repairCostLocal(S, inv) {
 export function repairShopItem(S, invId) {
   const inv = (S.inventory || []).find(x => x.id === invId);
   if (!inv) return { ok: false, msg: 'Item not found.' };
+  if (inv.category === 'phone' && (inv.repairCount || 0) >= 3)
+    return { ok: false, msg: `${inv.name} has been repaired ${inv.repairCount} times. The shop will not repair it again; replace it instead.` };
   const cond = shopItemCondition(S, inv);
   if (cond >= 100) return { ok: false, msg: `${inv.name} does not need a repair.` };
   if (cond > REPAIR_OFFER_MAX) return { ok: false, msg: `${inv.name} is still in good shape - no repair needed yet.` };
   const cost = repairCostLocal(S, inv);
   const paid = purchase(S, cost, `Repaired ${inv.name}`, 'cash', { category: 'lifestyle' });
   if (!paid.ok) return paid;
+  inv.repairCount = (inv.repairCount || 0) + 1;
   inv.repairedYear = S.year;
   inv.repairedMonth = S.month;
   const scarce = repairScarcityFactor(S, catalogEntryFor(inv)) > 1;
@@ -116,6 +119,30 @@ export function repairShopItem(S, invId) {
   return { ok: true, msg: `Repaired ${inv.name} for ${formatMoney(cost, S.country)}${scarce ? ' - discontinued model, scarce parts' : ''} - back to about ${REPAIR_TO_CONDITION}%, not brand new.` };
 }
 
+/* Replace a phone (or any worn item) with the current catalogue model:
+   the record becomes the new item, repairs reset, age resets. */
+export function replaceShopItem(S, invId) {
+  const inv = (S.inventory || []).find(x => x.id === invId);
+  if (!inv) return { ok: false, msg: 'Item not found.' };
+  const candidates = SHOP_MEGA_CATALOG.filter(i => i.category === inv.category
+    && Number(i.yearFrom || 0) <= S.year && (i.yearTo == null || Number(i.yearTo) >= S.year))
+    .slice().sort((a, b) => Number(b.yearFrom || 0) - Number(a.yearFrom || 0));
+  const next = candidates[0] || catalogEntryFor(inv);
+  if (!next) return { ok: false, msg: 'No replacement is on sale this year.' };
+  const price = shopItemPriceLocal(S, next);
+  const credit = effectiveResaleLocal(S, inv);
+  const due = Math.max(0, price - credit);
+  const paid = purchase(S, due, `Replaced ${inv.name} with ${next.brand} ${next.name}`, 'cash', { category: 'lifestyle' });
+  if (!paid.ok) return paid;
+  const oldName = inv.name;
+  inv.catalogId = next.id;
+  inv.name = `${next.brand} ${next.name}`;
+  inv.boughtYear = S.year; inv.boughtMonth = S.month;
+  inv.repairCount = 0; delete inv.repairedYear; delete inv.repairedMonth;
+  inv.valueLocal = Math.round(price * 0.6);
+  recordJournal(S, `Replaced your ${oldName} with a ${inv.name} for ${formatMoney(due, S.country)} after trade-in.`, 'lifestyle');
+  return { ok: true, msg: `Replaced ${oldName} with ${inv.name} for ${formatMoney(due, S.country)}.` };
+}
 export function partsPayoutLocal(S, inv) {
   const cat = catalogEntryFor(inv);
   if (!cat) return 0;

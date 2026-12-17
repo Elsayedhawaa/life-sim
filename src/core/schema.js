@@ -20,6 +20,7 @@ import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
+import { normalizeLanguages, normalizeConditions } from './stateTruth.js';
 import { carValueInPlayerMoney } from '../systems/carResale.js';
 
 export const MONTH_NAMES = [
@@ -2695,7 +2696,7 @@ function ensureExtendedStateInner(S, opts) {
     S.credentials.languageCerts = [...byId.values()];
   }
   if (Array.isArray(S.credentials.licenses)) S.credentials.licenses = [...new Set(S.credentials.licenses)];
-  if (Array.isArray(S.education?.languages)) S.education.languages = [...new Set(S.education.languages)];
+  if (Array.isArray(S.education?.languages)) S.education.languages = normalizeLanguages(S.education.languages); /* one entry per language, highest level */
   /* v2.6 mortality model: derived records only — no new tracked habits.
      lastCheckupYear feeds cancer staging; agingDebt accumulates fractional
      fitness-slowed decline; cancerHistory tracks remissions (recurrence). */
@@ -2708,6 +2709,7 @@ function ensureExtendedStateInner(S, opts) {
   /* Prescription records: an older save has none; healthDirectorEngine
      backfills them from servicePeriods when the desk or the turn asks. */
   if (!Array.isArray(S.medical.prescriptions)) S.medical.prescriptions = [];
+  normalizeConditions(S); /* one record per condition; managed/treatment agree */
   if (S.gamiya === undefined) S.gamiya = null;
   if (!S.syndicate) S.syndicate = { registered: false, name: null, joinedYear: null };
   if (!S.postgrad) S.postgrad = { active: null, completed: [] };

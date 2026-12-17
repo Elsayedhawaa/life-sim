@@ -4,6 +4,7 @@ import { creditScore, familyNameCreditPoints, familyNameInterviewPoints } from '
 import { holdsDegree } from '../systems/qualifications.js';
 import { discretionaryLock } from '../core/discretionary.js';
 import { listPhrase } from '../core/listPhrase.js';
+import { schoolStageTruth, parentsWording, headlineHealth, partnerLabelFor, childActionGate, petAgeYears, petLifespanYears, normalizeLanguages } from '../core/stateTruth.js';
 import { faraidSentence } from '../systems/estateShares.js';
 import { whoLivesHere } from '../systems/housingTenancy.js';
 import { siblingCompanyLine } from '../systems/siblingCompanies.js';
@@ -175,8 +176,8 @@ import {
 import { countryInSentence, generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal, relationLabelText } from '../systems/soulEngine.js';
 import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
-import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, syncEmployerBenefits, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows } from '../systems/careerEducationEngine.js';
-import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft } from '../systems/marriageFamilyEngine.js';
+import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, describeJobOffer, jobEligibility, getJobContract, getLadderForJob, employerHealthCover, syncEmployerBenefits, degreeLabel, hasStaffTravel, staffLoanTerms, staffTreatmentEligible, computeEndOfService, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolGrowthCauseRows, stageSchoolFits, schoolGenderFits, pendingStudyApplication, pendingStudyName } from '../systems/careerEducationEngine.js';
+import { additionalSpousePath, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate } from '../systems/marriageFamilyEngine.js';
 import { actionPreviews, securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView } from '../systems/visaMigrationEngine.js';
@@ -632,6 +633,21 @@ export function pickDynamicBanner(S, section = 'life', sub = '') {
   /* v446 (design call, mine, reviewer item 1): Work and Education must never wear the same picture. Education is the study shelf
      outside the Mediterranean and Gulf, and Work used to draw it too (135 of 180 US/DE samples). When they collide, Work takes
      the office picture, or the modern city picture on the next turn so Work is not one photo. Both are untagged, so they fit every country. */
+  /* Art follows the record: both-parents/family art never stands in for a
+     life where a parent is dead or absent, and wedding art needs a
+     partner, fiancé(e) or spouse on the record. */
+  const motherAlive = !!(S?.relations?.motherId && S.people?.[S.relations.motherId]?.alive);
+  const fatherAlive = !!(S?.relations?.fatherId && S.people?.[S.relations.fatherId]?.alive);
+  const familyArt = ['family_kinship_ink.jpg', 'newborn_family_ink.jpg', 'saudi_family_home_ink.jpg'];
+  if ((!motherAlive || !fatherAlive) && familyArt.includes(fitted)) {
+    return eraBanner(S, 'family_hearth_home_ink.jpg');
+  }
+  const hasPartnerRecord = !!((S?.relations?.spouseIds || []).some(id => S.people?.[id]?.alive)
+    || (S?.relations?.partnerId && S.people?.[S.relations.partnerId]?.alive)
+    || S?.marriage?.engagement);
+  if (!hasPartnerRecord && fitted === 'wedding_courtship_ink.jpg') {
+    return eraBanner(S, 'family_hearth_home_ink.jpg');
+  }
   if (section === 'work' && fitted === pickDynamicBanner(S, 'education')) {
     /* v446 follow-up (reviewer): the tie-break uses turn alone, because turn and month rise together and (turn+month) never flips in adult play. Up to 1985 the modern city would be an era mismatch, so the office picture is used alone. */
     return eraBanner(S, (Number(S?.year || 2000) <= 1985 || Number(S?.turn || 0) % 2 === 0) ? 'business_office_ink.jpg' : 'era_modern_city_ink.jpg');
@@ -747,7 +763,7 @@ export function renderHudHtml(S, flashKeys) {
       </div>
 
       <div class="hud-vitals">
-        ${vitalBarHtml('Health', p.vitals.health, '#186A47', flashSet && flashSet.has('health'))}
+        ${vitalBarHtml('Health', headlineHealth(S), '#186A47', flashSet && flashSet.has('health'))}
         ${vitalBarHtml('Happiness', p.vitals.happiness, '#C84B31', flashSet && flashSet.has('happiness'))}
         ${vitalBarHtml('Smarts', p.vitals.smarts, '#1D3557', flashSet && flashSet.has('smarts'))}
         ${vitalBarHtml('Peace of Mind', calmScore, '#A97115', flashSet && flashSet.has('stress'))}
@@ -1425,7 +1441,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
      one tap, same cause-chain pattern as the employer/school/bank cards. */
   const numbersHtml = !S.gameOver ? (() => {
     const vitals = [
-      ['health', 'Health', S.player.vitals.health],
+      ['health', 'Health', headlineHealth(S)],
       ['happiness', 'Happiness', S.player.vitals.happiness],
       ['smarts', 'Smarts', S.player.vitals.smarts],
       ['peace', 'Peace of Mind', Math.max(0, 100 - (S.player.vitals.stress || 0))],
@@ -2368,16 +2384,17 @@ function renderMarriageSubtabHtml(S) {
                  Each tier prints gold at the same per-gram price the panel
                  above shows, the screening fee, and the total. */
               const tiers = [['modest', 'Modest', ''], ['standard', 'Standard', 'btn-primary'], ['generous', 'Generous', '']];
-              return tiers.map(([tier, label, cls]) => {
+              const gate = proposalGate(S, partner);
+              return (gate.ok ? '' : lockReason('Proposal locked', gate.reason)) + tiers.map(([tier, label, cls]) => {
                 const q = engagementQuote(S, tier);
                 const parts = [];
                 if (q.shabkaGrams > 0) parts.push(`${q.shabkaGrams}g gold ${formatMoney(q.shabkaCost, S.country)}`);
                 if (q.ringCost > 0) parts.push('ring');
                 if (q.medicalFee > 0) parts.push(`screening ${formatMoney(q.medicalFee, S.country)}`);
-                return `<button class="btn ${cls} btn-sm" data-action="propose-engagement" data-tier="${tier}" data-qaima="1">Propose ${label} · ${formatMoney(q.upfrontPlayerCost, S.country)}${parts.length ? ` (${parts.join(' + ')})` : ''}</button>`;
+                return `<button class="btn ${cls} btn-sm" data-action="propose-engagement" data-tier="${tier}" data-qaima="1" ${gate.ok ? '' : 'disabled'}>Propose ${label} · ${formatMoney(q.upfrontPlayerCost, S.country)}${parts.length ? ` (${parts.join(' + ')})` : ''}</button>`;
               }).join('');
             })()}
-            ${S.country === 'egy' ? `<button class="btn btn-sm" data-action="propose-engagement" data-tier="standard" data-qaima="0">Propose with no qa'ima list</button>` : ''}
+            ${S.country === 'egy' ? `<button class="btn btn-sm" data-action="propose-engagement" data-tier="standard" data-qaima="0" ${proposalGate(S, partner).ok ? '' : 'disabled'}>Propose with no qa'ima list</button>` : ''}
             ${prof.cohabitationAllowedNow ? `<button class="btn btn-sm" data-action="cohabit">Move In Together</button>` : ''}
           </div>
         </div>
@@ -2808,7 +2825,9 @@ function renderNpcCardHtml(S, p) {
              one of those paths; only the duplicate buttons are gone, so each kind of act has one button
              that says what it costs. Friday Meal, Send Support, Wasta, Mentor and Apologize never had a
              twin and are untouched. */ ''}
-        ${p.residenceCountry === S.country ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="family_meal">Friday Meal${socialEnergyCostLabel(S, p, 'interact:family_meal')}</button>` : ''}
+        ${p.residenceCountry === S.country ? (childActionGate(S, 'family_meal').ok
+          ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="family_meal">Friday Meal${socialEnergyCostLabel(S, p, 'interact:family_meal')}</button>`
+          : `<span class="hud-pill">${esc(childActionGate(S, 'family_meal').reason)}</span>`) : ''}
         ${S.player.age >= 18 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="financial_support">Send Support${socialEnergyCostLabel(S, p, 'interact:financial_support')}</button>` : ''}
         ${(S.player.age >= 18 && p.age >= 24 && (p.career?.monthlyIncomeNative || 0) > 0) ? (() => {
           /* gaps3-b: the button carries the engine's own checks — a year
@@ -2821,8 +2840,8 @@ function renderNpcCardHtml(S, p) {
             : S.cooldowns?.[`wasta_ask_${p.id}_${S.year}`] ? 'Already asked this year' : '';
           return `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="wasta_referral" ${lock ? 'disabled' : ''}>Ask for a job referral${socialEnergyCostLabel(S, p, 'interact:wasta_referral')}</button>${lock ? lockReason(lock, '') : ''}`;
         })() : ''}
-        ${(p.role === 'child' && p.age >= 5) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="mentor_child">Mentor Studies${socialEnergyCostLabel(S, p, 'interact:mentor_child')}</button>` : ''}
-        ${p.rel.resentment > 10 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="reconcile">Apologize / Clear Air${socialEnergyCostLabel(S, p, 'interact:reconcile')}</button>` : ''}
+        ${(p.role === 'child' && p.age >= 5 && childActionGate(S, 'mentor_child').ok) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="mentor_child">Mentor Studies${socialEnergyCostLabel(S, p, 'interact:mentor_child')}</button>` : ''}
+        ${(p.rel.resentment > 10 && childActionGate(S, 'reconcile').ok) ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="reconcile">Apologize / Clear Air${socialEnergyCostLabel(S, p, 'interact:reconcile')}</button>` : ''}
         ${/* v2.12 W5: Circle verbs: Call, Visit, Gift, Ask for help, Conversation.
                Each is a distinct data-action (audit: one verb, npc-interact, 61x).
                Unavailable verbs show the plain reason inline, not a tooltip. */
@@ -2832,7 +2851,9 @@ function renderNpcCardHtml(S, p) {
             const cashAmt = cashGiftAmountLocal(S);
             const canGift = S.player.age >= 16 && (cheapestGift || S.money.cash >= cashAmt);
             return `
-        ${p.age < 4
+        ${!childActionGate(S, 'call').ok
+          ? `<span class="hud-pill">${esc(childActionGate(S, 'call').reason)}</span>`
+          : p.age < 4
           ? `<span class="hud-pill">Too young to talk on the phone</span>`
           : `<button class="btn btn-sm" data-action="npc-call" data-id="${p.id}">${/* v458 CALL PAIR (design call, mine, disclosed): one verb, two labels. A call to someone
                in another country reads "Long Call Abroad"; a call inside your own country reads "Call".
@@ -2842,7 +2863,9 @@ function renderNpcCardHtml(S, p) {
                it still prints the real energy. The journal line already names the country for an
                abroad call. I did not invent a phone bill to justify the second label; that would be a
                price change, not a wording fix, and it belongs in its own item. */ ''}${p.residenceCountry === S.country ? 'Call' : 'Long Call Abroad'}${/* v2.15 W3 */ socialEnergyCostLabel(S, p, 'call')}</button>`}
-        ${trip.cost > 0 && S.money.cash < trip.cost
+        ${!childActionGate(S, 'visit').ok
+          ? `<span class="hud-pill">${esc(childActionGate(S, 'visit').reason)}</span>`
+          : trip.cost > 0 && S.money.cash < trip.cost
           ? `<span class="hud-pill">Visit costs ${esc(formatMoney(trip.cost, S.country))} for the trip. ${esc(cashHoldWords(S.money.cash, S.country, true))}</span>`
           : `<button class="btn btn-sm" data-action="npc-visit" data-id="${p.id}">${trip.cost > 0 ? `Visit${socialEnergyCostLabel(S, p, 'visit')} · ${esc(formatMoney(trip.cost, S.country))} trip ${esc(MODELLED_MARK)}` : `Visit${socialEnergyCostLabel(S, p, 'visit')}`}</button>`}
         ${S.player.age < 16
@@ -2855,7 +2878,9 @@ function renderNpcCardHtml(S, p) {
           : p.age < 22
           ? `<span class="hud-pill">${esc(p.firstName)} is too young to help you out</span>`
           : `<button class="btn btn-sm" data-action="npc-ask-help" data-id="${p.id}">Ask for Help${socialEnergyCostLabel(S, p, 'askHelp')}</button>`}
-        ${p.age < 4
+        ${!childActionGate(S, 'conversation').ok
+          ? `<span class="hud-pill">${esc(childActionGate(S, 'conversation').reason)}</span>`
+          : p.age < 4
           ? `<span class="hud-pill">Too young for a real conversation</span>`
           : p.rel.resentment >= 80
           ? `<span class="hud-pill">Won't talk to you right now. Clear the air first</span>`
@@ -2967,9 +2992,7 @@ export function renderCredentialsWallHtml(S) {
 export function renderSchoolFileHtml(S) {
   const edu = S?.education;
   if (!edu) return '';
-  const stageLabel = ({ infancy: 'Early years', primary: 'Primary school', middle: 'Middle school',
-    high: 'Secondary school', graduated_high: 'Ready for university', university: 'At university',
-    completed: 'Studies completed' })[edu.stage] || edu.stage;
+  const stageLabel = schoolStageTruth(S).label; /* age + enrolment, one label */
   /* v716: the label used to read "State (free)" while the state school on file charged a
      nominal fee, so the same card said free and printed a number. The tier is a tier; the
      money is stated by the Fees row below, which is the one owner of that figure. */
@@ -2989,7 +3012,7 @@ export function renderSchoolFileHtml(S) {
      decides with, so the card can no longer say "you pay it" for a fee nobody can pay. The row is
      about a school he is at now: once he has left, it shows the last fee and the year it was for. */
   const attended = edu.schoolId ? (getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId) || null) : null;
-  const inSchoolNow = ['primary', 'middle', 'high'].includes(edu.stage);
+  const inSchoolNow = schoolStageTruth(S).inSchool;
   const feePlan = attended && inSchoolNow ? schoolFeePayer(S, attended) : null;
   const lastFee = (() => {
     const list = Array.isArray(edu.feeCharges) ? edu.feeCharges : [];
@@ -3005,7 +3028,7 @@ export function renderSchoolFileHtml(S) {
     : (lastFee ? `No fee now. The last one was ${formatMoney(Math.round(Number(lastFee.amount)), lastFee.country || S.country)} for the school year ${lastFee.schoolYear}` : null);
   const rows = [
     ['Stage', stageLabel],
-    ['School', edu.schoolName ? `${edu.schoolName}${edu.schoolTier ? `, ${tierLabel(edu.schoolTier)}` : ''}` : 'Not enrolled'],
+    ['School', edu.schoolName ? `${edu.schoolName}${edu.schoolTier ? `, ${tierLabel(edu.schoolTier)}` : ''}` : (S.player.age < 6 ? 'Starts at age 6' : 'Not enrolled')],
     ...(feeRow ? [['Fees', feeRow]] : []),
     ['Academic skill', `${skill}/100`],
     ['Secondary exam', exam],
@@ -3063,7 +3086,8 @@ export function renderEducationTabHtml(S, uiState = {}) {
   const cObj = getCountry(S.country);
   const edu = S.education;
   const age = S.player.age;
-  const inSchool = ['primary', 'middle', 'high'].includes(edu.stage);
+  const stageTruth = schoolStageTruth(S);
+  const inSchool = stageTruth.inSchool;
   /* v2.7 — before the secondary exam there is NO result and NO university
      list, only a labelled projection that moves with skill and effort. */
   const hasResult = hasExamResult(S);
@@ -3084,8 +3108,13 @@ export function renderEducationTabHtml(S, uiState = {}) {
   const schoolYearNote = `<div class="card ui-mt-2"><p class="muted" style="margin:0">${esc(schoolYearLine(S))}</p></div>`;
 
   const tierLabel = t => t === 'state' ? 'State' : t === 'private' ? 'Private' : 'International'; /* v716: no money claim in the group header; each row prints its own fee */
+  const listStage = age < 6 ? 'primary' : stageTruth.stage;
   const schoolRows = ['state', 'private', 'international'].map(tier => {
-    const list = schools.filter(x => x.tier === tier);
+    const eligible = schools.filter(x => x.tier === tier
+      && stageSchoolFits(x.name, listStage) && schoolGenderFits(x.name, S.player.gender))
+      .slice().sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id)));
+    const currentRow = schools.filter(x => x.tier === tier && x.id === edu.schoolId && !eligible.some(e => e.id === x.id));
+    const list = [...currentRow, ...eligible];
     if (!list.length) return '';
     return `
       <div class="ui-mt-2">
@@ -3096,8 +3125,9 @@ export function renderEducationTabHtml(S, uiState = {}) {
           const sysLabel = (TRACK_SYSTEM_INFO[schoolSystemFor(sc, S.country)] || TRACK_SYSTEM_INFO.national).label;
           const payerLine = fee <= 0 ? 'No fees' : aff.familyPays ? 'Your family covers the fees' : aff.youCanPay ? 'You would pay the first year yourself' : `Your family can't cover ${esc(formatMoney(fee, S.country))}/yr and ${esc(cashHoldWords(S.money.cash, S.country))}`;
           const isCurrent = sc.id === edu.schoolId;
-          const canChange = age >= 6 && age <= 17 && inSchool && !isCurrent;
-          const canChoose = age < 6 && !isCurrent;
+          const fits = stageSchoolFits(sc.name, listStage) && schoolGenderFits(sc.name, S.player.gender);
+          const canChange = age >= 6 && age <= 17 && inSchool && !isCurrent && fits;
+          const canChoose = age < 6 && !isCurrent && fits;
           const actionOk = canChoose || canChange;
           return `
             <div class="item-row">
@@ -3114,7 +3144,7 @@ export function renderEducationTabHtml(S, uiState = {}) {
                 /* GAME DESIGN (mine, unsourced): same three-way fix as
                    the club lock below — a school-age child who is not
                    enrolled is told so plainly, not "School years over". */
-                ? `<span class="muted ui-note-sm">${age < 6 ? 'Starts at 6' : age > 17 ? 'School years over' : 'Not enrolled'}</span>`
+                ? `<span class="muted ui-note-sm">${!fits ? 'Not for your age or stage' : age < 6 ? 'Choose for age 6' : age > 17 ? 'School years over' : 'Not enrolled'}</span>`
                 : !aff.affordable
                 ? `<span class="hud-pill">Can't afford, ${esc(payerLine)}</span>`
                 : canChoose
@@ -3198,20 +3228,23 @@ export function renderEducationTabHtml(S, uiState = {}) {
     const tuit = annualUniversityBudget(S,u);
     const range=universityBudgetRange(S,u,programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)));
     const aff = universityAffordability(S, u);
-    const canApply = age >= 18 && ['graduated_high', 'completed'].includes(edu.stage) && !edu.university;
+    const canApply = age >= 18 && ['graduated_high', 'completed'].includes(edu.stage) && !edu.university && !pendingStudyApplication(S);
     const majorsHtml = programsForCountry(S.country,u,S.year).filter(m=>uniSupportsMajor(u.name,m.id)).map(m => {
       const bar = tansikCutoffFor(S.country, u, m.id, S.year).cutoff;
       const supported = !m.graduateEntry || edu.degrees.length > 0;
       const already = holdsDegree(S, m.id);
       const courseAff=universityAffordability(S,u,m.id);
       const scoreOk = score != null && score >= bar;
+      const chanceLine = score == null ? 'Chance shown once your secondary result is in.'
+        : score >= bar ? `Your score ${score}/100 meets the entry index ${bar}/100.`
+        : `Your score ${score}/100 is ${bar - score} below the entry index ${bar}/100.`;
       const eligible = supported && !already && scoreOk && courseAff.status!=='cannot';
       const fee=annualUniversityBudget(S,u,m.id);
       const gate=canApply&&supported&&!already&&scoreOk;
       const familyOk=familyCoversUniversity(S,fee,u.country);
       const scholarshipOk=courseAff.short==='scholarship pays it in full';
       const fundsButton=(kind,label,ok,why)=>`<button class="btn btn-sm ${ok&&gate?'btn-primary':''}" data-action="apply-university" data-uid="${u.id}" data-major="${m.id}" data-funding="${kind}" ${ok&&gate?'':'disabled'}>${esc(label)}</button>${!ok?`<small class="edu-funding-reason">${esc(why)}</small>`:''}`;
-      return `<div class="edu-programme"><div class="edu-programme-top"><strong>${esc(m.label)}</strong><span>${m.years} yrs</span></div><div class="edu-programme-meta">${esc(m.level)} · Entry index ${bar}/100</div><div class="edu-programme-price">${esc(formatMoney(fee,S.country))}<small> / year</small></div><div class="edu-funding">${esc(supported?courseAff.short:"Requires an earlier degree")}</div>${fee<=0?fundsButton('self','Enrol · no university fees',true,''):fundsButton('family','Ask parents to pay',familyOk,'Your parents do not have enough savings for year one.')+fundsButton('self','Pay university fees myself',S.money.cash>=fee,'Needs a first-year cash buffer. Charged monthly.')+fundsButton('scholarship','Use awarded scholarship',scholarshipOk,'Apply under Scholarships first.')}<div class="edu-programme-meta">${!supported?'First degree required.':already?'Degree already held.':score<bar?'Your score is below the entry index.':''}</div>${!canApply ? lockReason(age < 18 ? 'Applications open at 18' : edu.university ? `Already enrolled at ${edu.university.name}` : 'Finish secondary school first', age < 18 ? `You are ${age}` : edu.university ? 'Finish or leave your current degree first' : 'You need a secondary-school result first') : ''}</div>`;
+      return `<div class="edu-programme"><div class="edu-programme-top"><strong>${esc(m.label)}</strong><span>${m.years} yrs</span></div><div class="edu-programme-meta">${esc(m.level)} · Entry index ${bar}/100 · ${esc(chanceLine)}</div><div class="edu-programme-price">${esc(formatMoney(fee,S.country))}<small> / year</small></div><div class="edu-funding">${esc(supported?courseAff.short:"Requires an earlier degree")}</div>${fee<=0?fundsButton('self','Enrol · no university fees',true,''):fundsButton('family','Ask parents to pay',familyOk,'Your parents do not have enough savings for year one.')+fundsButton('self','Pay university fees myself',S.money.cash>=fee,'Needs a first-year cash buffer. Charged monthly.')+fundsButton('scholarship','Use awarded scholarship',scholarshipOk,'Apply under Scholarships first.')}<div class="edu-programme-meta">${!supported?'First degree required.':already?'Degree already held.':score<bar?'Your score is below the entry index.':''}</div>${!canApply ? lockReason(pendingStudyApplication(S) ? `Waiting on ${pendingStudyName(S)}` : age < 18 ? 'Applications open at 18' : edu.university ? `Already enrolled at ${edu.university.name}` : 'Finish secondary school first', pendingStudyApplication(S) ? 'Local enrolment opens once that decision lands' : age < 18 ? `You are ${age}` : edu.university ? 'Finish or leave your current degree first' : 'You need a secondary-school result first') : ''}</div>`;
     }).join('');
     return `
       <article class="edu-university">
@@ -3272,11 +3305,12 @@ export function renderEducationTabHtml(S, uiState = {}) {
     <div class="education-screen">
     ${banner}
     ${inSchool || age < 18 ? schoolYearNote : ''}
+    ${pendingStudyApplication(S) ? `<div class="card"><h3>Application waiting</h3><p class="muted">Your application to ${esc(pendingStudyName(S))} is waiting for a decision. Local enrolment opens once that decision lands.</p></div>` : ''}
     ${renderCredentialsWallHtml(S)}
-    ${inSchool ? `${renderSchoolFileHtml(S)}${renderSchoolReviewHtml(S)}` : `<details class="card tap-section" data-panel="edu-school-file"><summary><span>Your school file and reviews</span><span class="hud-pill">${age} years old · ${S.year} · ${esc(edu.stage === 'completed' ? 'Studies completed' : edu.stage === 'university' ? 'At university' : 'Finished school')}${score != null ? ` · secondary exam ${score}/100` : ''}</span></summary>${renderSchoolFileHtml(S)}${renderSchoolReviewHtml(S)}</details>`}
+    ${inSchool ? `${renderSchoolFileHtml(S)}${renderSchoolReviewHtml(S)}` : `<details class="card tap-section" data-panel="edu-school-file"><summary><span>Your school file and reviews</span><span class="hud-pill">${age} years old · ${S.year} · ${esc(stageTruth.label)}${score != null ? ` · secondary exam ${score}/100` : ''}</span></summary>${renderSchoolFileHtml(S)}${renderSchoolReviewHtml(S)}</details>`}
     <div class="card card-elevated">
       <div class="section-head">
-        <h2>${icon('graduation', 18)} ${esc(S.postgrad?.active ? 'After your first degree student' : (edu.stage === 'completed' && edu.degrees.length ? 'Studies finished' : ({graduated_high:'Ready for university',high:'Secondary school',middle:'Middle school',primary:'Primary school',infancy:'Early years',completed:'Studies finished',university:'At university'})[edu.stage]||edu.stage))}</h2>
+        <h2>${icon('graduation', 18)} ${esc(S.postgrad?.active ? 'After your first degree student' : (edu.stage === 'completed' && edu.degrees.length ? 'Studies finished' : stageTruth.label))}</h2>
       </div>
       <div class="item-row">
         <div class="item-row-main">
@@ -3286,13 +3320,13 @@ export function renderEducationTabHtml(S, uiState = {}) {
             ? ''
             : inSchool ? `${esc(edu.schoolName || 'School')} · Effort: ${esc(({ low: 'light', normal: 'normal', high: 'heavy' })[edu.studyEffort] || edu.studyEffort)}` : ''}</span>
           ${edu.university?`<span class="muted">Funding: ${esc(edu.university.fundingSource==='scholarship_ended'?'scholarship ended':(edu.university.fundingSource||'legacy contract'))}${edu.university.fundingSource==='family'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition),S.country))} a year, paid by your parents · ${edu.university.familyMonthsRemaining||0} prepaid months`:edu.university.fundingSource==='self'?` · ${esc(formatMoney(Math.round(edu.university.annualTuition/12),S.country))}/month`:edu.university.fundingSource==='scholarship'?(edu.university.probation?' · your fees award is at risk: results under 60%, one more weak year ends it':' · renewal rule: results must stay at 60% each year'):edu.university.fundingSource==='loan'?' · student loan':edu.university.fundingSource==='scholarship_ended'?' · choose how to pay':edu.university.scholarshipLost?' · scholarship ended on results':``}</span>`:''}
-          <span class="muted">${esc(edu.languages.join(' · '))}${inSchool&&currentTrack?` · ${esc(currentTrack.label)}`:''}</span>
+          <span class="muted">${esc(normalizeLanguages(edu.languages).join(' · '))}${inSchool&&currentTrack?` · ${esc(currentTrack.label)}`:''}</span>
         </div>
       </div>
     </div>
 
     ${S.postgrad?.active?`<div class="card"><h3>Study after your first degree</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">University fees paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))} (modelled)`:''}. No money to live on.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research qualification, +9 smarts and a 42% pay bonus':'master’s qualification, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
-    ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money, your parents' savings, or a university fees award. </p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
+    ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money, ${esc(parentsWording(S, { possessive: true }))} savings, or a university fees award. </p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
     ${edu.university?`<div class="card"><h3>Current degree</h3><p>${esc(edu.university.majorLabel)} at ${esc(edu.university.name)}</p><p>Year ${edu.university.yearInProgram} of ${edu.university.totalYears} · ${edu.university.elapsedMonths??((edu.university.yearInProgram-1)*12)} / ${edu.university.totalYears*12} months</p><details><summary>Leave this degree</summary><p>All progress is lost. Paid university fees are not refunded. Applying again starts from year one.</p><button class="btn" data-action="education-withdraw-confirm">Yes, leave this degree</button></details></div>`:''}
     ${edu.university||edu.degrees.length>0?`<details class="card edu-section"><summary>Education history</summary><p>${esc(edu.schoolName||'Secondary school')} · Secondary complete${edu.highSchoolScore!=null?` · Score ${edu.highSchoolScore}/100`:``}</p>${(edu.history||[]).map(h=>`<p>${esc(h.majorLabel)} at ${esc(h.name)} · Left in ${h.year}</p>`).join('')}${(S.postgrad?.completed||[]).map(p=>`<p>${esc(p.label)} · ${p.year}</p>`).join('')}</details>`:hasResult ? `
     <div class="card">
@@ -4060,7 +4094,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
           ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan" data-uid="${esc(pgQuote(tr).uniId || '')}">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
           `}
           ${(!S.postgrad?.active&&!S.education.university&&postgradScholarshipAward(S))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm btn-primary" data-action="enroll-postgrad" data-tier="${tr}" data-funding="scholarship" data-uid="${esc(pgQuote(tr).uniId || '')}">${esc(postgradScholarshipAward(S).name)} pays: ${tr==='masters_mba'?'master’s':'doctorate'}</button>`).join(''):''}
-          <p class="muted">University fees are paid once, by you or your parents. Completing gives a pay bonus.</p>
+          <p class="muted">University fees are paid once, by you or ${esc(parentsWording(S))}. Completing gives a pay bonus.</p>
         </div>
       ` : ''}
     </div>
@@ -4075,7 +4109,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
           const fee = languageExamFeeLocal(ex, S);
           const label = languageExamLabel(ex, S.year);
           const lang = languageExamLang(ex, S.year);
-          const held=hasCurrentLanguage(S,new RegExp(lang.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+          const held=(S.credentials.languageCerts||[]).some(c=>c&&c.id===ex.id&&(!c.expiresYear||c.expiresYear>=S.year)); /* this exam only: IELTS is not TOEFL */
           const attempted=S.credentials.examAttempts?.[`language_${ex.id}`]===S.year*12+S.month;
           /* Era name, level and fee from professionalLicences.js; no
              live button that leads to a refusal. */
@@ -4647,7 +4681,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
     if (!parentLives && whereLiveLine.startsWith('You live with your parents')) whereLiveLine = `You live in the family home, the ${whereHomeName}, in ${wherePlace}.`;
     whereCostLine = S.player.age >= 24
       ? (parentLives ? `You pay your family ${esc(formatMoney(Number(S.housing.familyBoardMonthly) > 0 ? Number(S.housing.familyBoardMonthly) : eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest * .35, S.country, S.year), S.country))} a month toward the home.` : 'Your parents are gone and nobody charges you for the home.')
-      : 'It costs you nothing. Your parents cover the home.';
+      : `It costs you nothing. ${parentsWording(S) === 'the family' ? 'The family covers' : parentsWording(S).replace(/^your/, 'Your') + ' cover'} the home.`;
   } else if (S.housing.mode === 'rent') {
     wherePill = 'Rented';
     whereLiveLine = `You rent the ${whereHomeName} in ${wherePlace}.`;
@@ -6276,8 +6310,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
             const pm = childPocketMoneyMonthly(S);
             const tierLabel = (FAMILY_TIERS[S.familyTier]?.birth || 'your family');
             return pm > 0
-              ? `Your pocket money: <strong>${esc(formatMoney(pm, S.country))} a month</strong> from your parents. That is what ${esc(tierLabel)} can give, and it rises if the family does better. It arrives once a year, and your parents still cover housing, food and school.`
-              : `No pocket money right now. Either you are under 6, or no parent is alive to give it. Your parents (or guardians) still cover housing, food and school.`;
+              ? `Your pocket money: <strong>${esc(formatMoney(pm, S.country))} a month</strong> from ${esc(parentsWording(S))}. That is what ${esc(tierLabel)} can give, and it rises if the family does better. It arrives once a year, and ${esc(parentsWording(S))} still cover housing, food and school.`
+              : `No pocket money right now. Either you are under 6, or no parent is alive to give it. The family still covers housing, food and school.`;
           })()}
         </div>
       ` : ''}
@@ -7263,7 +7297,7 @@ export function renderPetCornerHtml(S) {
             <div class="pcr-floor"><span class="pcr-animal">${petArt(pt.specId)}</span></div>
             <figcaption>
               <span class="pcr-tag mono">${esc(pt.name)}</span>
-              <span class="pcr-facts">${esc(pt.species)} · Adopted ${pt.adoptedYear}</span>
+              <span class="pcr-facts">${esc(pt.species)} · Adopted ${pt.adoptedYear} · Age about ${petAgeYears(S, pt)} of about ${petLifespanYears(pt)} years</span>
               <span class="pcr-facts">Health <strong>${Math.round(st.health)}%</strong> · Happiness <strong>${Math.round(st.happiness)}%</strong> · Obedience <strong>${Math.round(st.obedience)}%</strong></span>
               <span class="pcr-facts">Care &amp; Vet Food <strong class="figs">${esc(formatMoney(Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), S.country))}/mo</strong></span>
               ${line ? `<span class="pcr-line">${esc(line)}</span>` : ''}
@@ -7473,7 +7507,7 @@ function renderAppearanceStudioSubtabHtml(S) {
       </div>
       ${OUTFIT_STYLES.map(os => {
         const fee = Math.round(eraUsdCost(os.priceUsd, S.country, S.year));
-        const afford = S.money.cash >= fee;
+        const afford = S.money.cash >= fee && !(os.minAge && S.player.age < os.minAge);
         return `
           <div class="item-row">
             <div class="item-row-main">
@@ -7482,7 +7516,7 @@ function renderAppearanceStudioSubtabHtml(S) {
             </div>
             <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
               <button class="btn btn-sm ${afford ? 'btn-primary' : ''}" data-action="buy-outfit" data-id="${os.id}" ${afford ? '' : 'disabled'}>Buy &amp; Wear</button>
-              ${afford ? '' : lockReason('Not enough cash for this outfit', `Need ${formatMoney(fee - S.money.cash, S.country)} more`)}
+              ${os.minAge && S.player.age < os.minAge ? lockReason(`Adult clothing opens at ${os.minAge}`, `You are ${S.player.age}`) : afford ? '' : lockReason('Not enough cash for this outfit', `Need ${formatMoney(fee - S.money.cash, S.country)} more`)}
             </div>
           </div>
         `;
@@ -7511,7 +7545,7 @@ ${renderPetCornerHtml(S)}
               <span>Adoption &amp; Vet Setup: <strong class="figs">${esc(formatMoney(fee, S.country))}</strong> · Running costs: ${esc(formatMoney(upkeep, S.country))}/mo · +${petAdoptionBoost(S, spec).hapBoost} Happiness${S.pets.length ? ' (a smaller lift, the house already has animals)' : ''}</span>
             </div>
             <button class="btn btn-sm ${S.money.cash >= fee && S.player.age >= 18 ? 'btn-primary' : ''}" data-action="adopt-pet" data-id="${spec.id}" ${(S.player.age >= 18 && S.pets.length < 4 && S.money.cash >= fee) ? '' : 'disabled'}>Adopt</button>
-            ${(S.player.age >= 18 && S.pets.length < 4 && S.money.cash >= fee) ? '' : lockReason(S.player.age < 18 ? 'Your parents decide about a pet in their home. Adopt your own from 18' : S.pets.length >= 4 ? 'You already have 4 pets. The most you can keep' : 'Not enough cash to adopt', S.player.age < 18 || S.pets.length >= 4 ? '' : `Need ${formatMoney(fee - S.money.cash, S.country)} more, adoption fee ${formatMoney(fee, S.country)}`)}
+            ${(S.player.age >= 18 && S.pets.length < 4 && S.money.cash >= fee) ? '' : lockReason(S.player.age < 18 ? `${parentsWording(S) === 'the family' ? 'The family decides' : parentsWording(S).replace(/^your/, 'Your') + ' decide'} about a pet in their home. Adopt your own from 18` : S.pets.length >= 4 ? 'You already have 4 pets. The most you can keep' : 'Not enough cash to adopt', S.player.age < 18 || S.pets.length >= 4 ? '' : `Need ${formatMoney(fee - S.money.cash, S.country)} more, adoption fee ${formatMoney(fee, S.country)}`)}
           </div>
         `;
       }).join('')}
@@ -7863,6 +7897,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
               </div>
               <div class="ui-cluster ui-cluster-tight">
                 ${wears && cond <= 50 ? `<button class="btn btn-sm" data-action="repair-item" data-id="${inv.id}">Repair · ${esc(formatMoney(repairCostLocal(S, inv), S.country))}</button>` : ''}
+                ${inv.category === 'phone' && ((inv.repairCount || 0) >= 2 || (S.year - (inv.boughtYear || S.year)) >= 4) ? `<button class="btn btn-sm" data-action="replace-item" data-id="${inv.id}">Replace phone</button>` : ''}
                 ${wears && cond === 0 ? `<button class="btn btn-sm" data-action="sell-item-parts" data-id="${inv.id}">Sell for parts · ${esc(formatMoney(partsPayoutLocal(S, inv), S.country))}</button>` : ''}
                 ${!consumable && (cond > 0 || !wears) ? `<button class="btn btn-sm" data-action="sell-item" data-id="${inv.id}">Resell</button>` : ''}
               </div>
@@ -8309,7 +8344,8 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       </div></details>
     </div>
 
-    <div class="card">
+    ${S.player.age < 18 ? `<details class="card"><summary>Operations and help having a baby · adult care, opens at 18</summary><p class="muted">You are ${S.player.age}. Fertility treatment and adult operations are locked until 18; your own care is on the card above.</p></details>` : ''}
+    <div class="card" ${S.player.age < 18 ? 'hidden' : ''}>
       <div class="section-head">
         <h3>Operations and help having a baby</h3>
         </div>

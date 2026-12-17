@@ -9,6 +9,7 @@
    Tiers: upper_middle, wealthy, very_wealthy. Every other tier is untouched.
    ========================================================================== */
 import { recordJournal, recordJournalCapped, seedJournalCapFromJournal, walletMove, queueScene, wealthClassOf, ensureWealthClass, nextId, MONTH_NAMES } from '../core/schema.js';
+import { parentsWording } from '../core/stateTruth.js';
 import { pruneMemories } from './npcMemory.js';
 import { eraLocalCost, eraLocalHouseCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
@@ -150,8 +151,8 @@ export function protectParentAssets(S) {
     if (holder) {
       const v = assetIn(holder.assets.home, R, S.year), budget = v - d;
       const opt = getHousingFor(R, S.year).map(h => ({ h, price: Math.round(eraLocalHouseCost(h.price2026, R, S.year)) })).filter(x => x.price > 0 && x.price <= budget && x.price < v).sort((x, y) => y.price - x.price)[0];
-      if (opt) { holder.assets.home = { id: opt.h.id, kind: opt.h.kind, tier: opt.h.tier, price: opt.price, country: R, year: S.year, estate: true }; recordJournal(S, `Your parents sold the family home and moved to a smaller one, to cover the family's costs.`, 'family'); }
-      else { delete holder.assets.home; recordJournal(S, `Your parents sold the family home to cover the family's costs and now rent.`, 'family');
+      if (opt) { holder.assets.home = { id: opt.h.id, kind: opt.h.kind, tier: opt.h.tier, price: opt.price, country: R, year: S.year, estate: true }; recordJournal(S, `${parentsWording(S).replace(/^your/,'Your').replace(/^the family$/,'The family')} sold the family home and moved to a smaller one, to cover the family's costs.`, 'family'); }
+      else { delete holder.assets.home; recordJournal(S, `${parentsWording(S).replace(/^your/,'Your').replace(/^the family$/,'The family')} sold the family home to cover the family's costs and now rent.`, 'family');
         if (S.housing?.mode === 'parents') { S.housing.mode = 'rent'; S.housing.currentHomeId = null; S.housing.currentHomeName = 'Rented home'; S.housing.monthlyRent = Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year)); recordJournal(S, 'You were living in that home. You rent from now, at ' + formatMoney(S.housing.monthlyRent, S.country) + ' a month.', 'family'); } }
       n++;
     }
@@ -2343,7 +2344,7 @@ export function payFamilyAllowanceYear(S) {
   if (annual <= 0) return 0;
   if (ultra && annual > f.fundLocal) takeFromEstate(f, annual, S); else spend(f, annual);
   f.yearGifts += annual;
-  walletMove(S, Math.round(annual), `Allowance from your parents (${formatMoney(monthly, S.country)}/month × 12)`, 'allowance');
+  walletMove(S, Math.round(annual), `Allowance from ${parentsWording(S)} (${formatMoney(monthly, S.country)}/month × 12)`, 'allowance');
   addGrant(f, S, 'allowance', annual, 'yearly allowance');
   return Math.round(annual);
 }
