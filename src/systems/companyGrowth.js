@@ -17,7 +17,7 @@ facility:{equipment:'Vans, machines and radios',branch:'Second depot',work:[['Te
 education:{equipment:'Equipped classroom & assessment kits',branch:'Second teaching centre',work:[['Host an introductory class','Demonstrate the course and collect learner enquiries','leads',.025],['Observe lessons and coach tutors','Review feedback and learning gaps','quality',.03],['Plan shared teaching materials','Reduce duplicated printing and preparation waste','efficiency',.015]]},
 software:{equipment:'Build pipeline & support tooling',branch:'Regional product & support office',work:[['Interview prospective customers','Test the current product and gather qualified leads','leads',.035],['Run a bug and usability clinic','Triage repeat support problems with the team','quality',.035],['Profile infrastructure costs','Review queries, storage and unnecessary compute','efficiency',.025]]}
 };
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import{esc}from'../core/htmlEscape.js';
 export function ensureGrowth(b){return b.growth||(b.growth={version:1,month:null,used:[],history:[],equipment:0,locations:[],project:null,leadsUntil:0,efficiencyUntil:0});}
 /* v625 - A LOCATION PAYS ITS OWN STANDING BILLS WHETHER OR NOT ITS BOOKS ARE SEPARATE. Splitting a site into its own books
    used to be the only thing that charged a second shop's bills: the same month cost 4,839 shared and 5,381 split, because the

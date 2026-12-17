@@ -423,6 +423,32 @@ if (typeof document !== 'undefined') document.addEventListener('error', event =>
   if (banner) banner.classList.add('art-unavailable');
 }, true);
 
+/* Slice E global error handler: a throw anywhere shows a plain recovery
+   screen instead of a blank or frozen page. The saved life is not touched;
+   reloading re-reads it. The error is logged for diagnosis. */
+let _recoveryShown = false;
+export function showRecoveryScreen(err) {
+  if (typeof document === 'undefined' || _recoveryShown) return;
+  _recoveryShown = true;
+  try { console.error('[world-life] unhandled error', err); } catch (_) {}
+  const root = document.getElementById('app') || document.body;
+  if (!root) return;
+  const div = document.createElement('div');
+  div.setAttribute('role', 'alert');
+  div.style.cssText = 'max-width:560px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;line-height:1.5';
+  div.innerHTML = '<h1>Something went wrong</h1><p>World Life hit a problem and stopped rather than guess. Your saved life is kept as it was; nothing was deleted.</p><p>Reload the page to carry on from your save. If it happens again, export your save from the save menu after reloading and keep that file safe.</p>';
+  const btn = document.createElement('button');
+  btn.textContent = 'Reload World Life';
+  btn.style.cssText = 'padding:12px 20px;font-size:1rem;cursor:pointer';
+  btn.addEventListener('click', () => window.location.reload());
+  div.appendChild(btn);
+  root.replaceChildren(div);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('error', (e) => { if (e && e.error) showRecoveryScreen(e.error); });
+  window.addEventListener('unhandledrejection', (e) => showRecoveryScreen(e && e.reason));
+}
+
 import { normaliseSpec, defaultSpec, SPEC_TYPE_DEFAULTS } from './systems/landSpec.js';
 import { backupCurrent, getSaveStatus } from './core/saveSafety.js';
 import { initSaveUi, renderSaveNotice } from './ui/saveUi.js';
@@ -685,7 +711,7 @@ function handleActionResult(res) {
      the Timeline and left the player looking at the courts with a toast, a disabled month and no card: the card looked
      like it never mounted. Any action, on any tab, now lands on the card it opened. (Play-test, deploy 17.) */
   focusOpenedScene(uiState, S);
-  try { evaluateProgress(S); } catch (_) {}
+  try { evaluateProgress(S); } catch (e) { console.warn('[world-life] progress evaluation failed', e); }
   saveGameToStorage(S);
   renderApp();
 }
@@ -884,6 +910,11 @@ if (typeof document !== 'undefined') {
     }
 
     /* ---- v2.12 JOURNAL CONTROLS ---- */
+    if (action === 'journal-show-all') {
+      uiState.journalShowAll = true;
+      renderApp();
+      return;
+    }
     if (action === 'set-journal-filter') {
       uiState.journalType = btn.dataset.filter || 'all';
       renderApp();
@@ -1755,7 +1786,7 @@ if (typeof document !== 'undefined') {
       const yearlyStep = S.pacing === 'yearly';
       uiState.skipReceipt = null; /* v364: the receipt belongs to the skip that produced it */
       const res = advanceSingleTurn(S);
-      try { evaluateProgress(S); } catch (_) {}
+      try { evaluateProgress(S); } catch (e) { console.warn('[world-life] progress evaluation failed', e); }
       uiState.turnResult = buildTurnResult(S, before, S.pacing === 'monthly' ? 'month' : 'year');
       if (res.pausedForScene || res.gameOver) uiState.activeTab = 'life';
       /* v2.49 W118 — the year-in-review card: only on a single advance that
@@ -1794,7 +1825,7 @@ if (typeof document !== 'undefined') {
       let res;
       try { res = fastForwardTurns(S, 12); }
       catch (err) { showToast('Skip ahead hit a problem and stopped. Time did not move.'); renderApp(); return; }
-      try { evaluateProgress(S); } catch (_) {}
+      try { evaluateProgress(S); } catch (e) { console.warn('[world-life] progress evaluation failed', e); }
       uiState.turnResult = buildTurnResult(S, before, 'fastforward', res.stepsRun);
       /* v364 — THE SKIP RECEIPT (GAME DESIGN CALLS, mine, unsourced):
          a skip used to leave the player with no account of what it did, and
@@ -1856,7 +1887,7 @@ if (typeof document !== 'undefined') {
         renderApp();
         return;
       }
-      try { evaluateProgress(S); } catch (_) {}
+      try { evaluateProgress(S); } catch (e) { console.warn('[world-life] progress evaluation failed', e); }
       uiState.turnResult = buildTurnResult(S, before, 'choice');
       renderApp();
       return;

@@ -13,7 +13,7 @@
    person card says so in plain words.
    ========================================================================== */
 
-import { nextId } from '../core/schema.js';
+import { nextId } from '../core/rng.js';
 
 export const MEMORY_CAP = 5;
 

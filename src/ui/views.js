@@ -1180,13 +1180,21 @@ export function renderLifeTabHtml(S, uiState = {}) {
   const journalTotal = applyJournalFilters(S.journal || [], {}).length;
   const journalFiltered = jType !== 'all' || jQueryRaw.trim() !== '' || jYear !== 'all';
 
+  /* Slice E life-tab fold: a long unfiltered journal renders its latest 60
+     moments only (the header still counts every moment, and says so), so
+     the Life tab does not ship hundreds of entries and three reaction
+     buttons each on every render. A filter, search, year or Show all
+     renders the full chosen list, unfolded. */
+  const JOURNAL_RENDER_CAP = 60;
+  const journalShowAll = journalFiltered || uiState.journalShowAll === true;
+  const renderedJournal = journalShowAll ? filteredJournal : filteredJournal.slice(-JOURNAL_RENDER_CAP);
   const groups = [];
   let lastKey = null;
   /* v676f - THE FEED PRINTS EVERY PAGE IT COUNTS (play tester, 5 Dec 2026). The header counted the whole journal while the feed
      printed only its first 140 entries, so one diary showed four different totals: 321 in the header, 140 rows, 302 across the
      year chips and 143 across the sections. Every filtered entry is printed now, so the header, the year chips and the sections
      are three views of one list and cannot disagree. */
-  for (const entry of filteredJournal) {
+  for (const entry of renderedJournal) {
     const k = `${entry.year}_${entry.age}`;
     if (k !== lastKey) {
       groups.push({ year: entry.year, age: entry.age, items: [] });
@@ -1203,7 +1211,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
     <div class="card card-elevated dj-book">
       <div class="section-head">
         <h2>${icon('life', 18)} Life Journal</h2>
-        <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${countWord(journalTotal,'moment')} shown` : (journalTotal >= JOURNAL_KEEP ? `The latest ${countWord(JOURNAL_KEEP,'moment')}` : `${countWord(journalTotal,'moment')} recorded`)}</span>
+        <span class="muted mono">${journalFiltered ? `${filteredJournal.length} of ${countWord(journalTotal,'moment')} shown` : renderedJournal.length < journalTotal ? `Latest ${renderedJournal.length} of ${countWord(journalTotal,'moment')} shown` : (journalTotal >= JOURNAL_KEEP ? `The latest ${countWord(JOURNAL_KEEP,'moment')}` : `${countWord(journalTotal,'moment')} recorded`)}</span>
       </div>
       ${/* Batch28: a long journal is a tap card, not the rest of the page.
            Every entry stays in the card (the counts still agree), a search
@@ -1250,6 +1258,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
           `).join('')}
         </section>
       `).join('')}
+      ${renderedJournal.length < filteredJournal.length ? `<button type="button" class="btn btn-sm" data-action="journal-show-all">Show all ${filteredJournal.length} moments</button>` : ''}
       </details>
       ${(S.previousGenerationJournal || []).length ? `<details class="journal-fold" data-panel="previous-generation-journal"><summary>Previous generation's journal (${countWord(S.previousGenerationJournal.length,'moment')})</summary>
         ${S.previousGenerationJournal.map(it => `<div class="dj-entry"><span class="dj-date mono">${it.year || ''}</span> ${esc(countryLevelNarrative(ownYearOff(it), S))}</div>`).join('')}
@@ -1345,7 +1354,7 @@ export function renderLifeTabHtml(S, uiState = {}) {
     const ls = licenceStatus(S);
     if (ls.lapsed) items.push({ label: 'Licence check overdue, promotion and overtime are blocked', tab: 'work', cta: 'Train & Licences' });
     else if (ls.required && !ls.held) items.push({ label: `Your job needs ${ls.required.label}, you do not hold it yet`, tab: 'work', cta: 'Train & Licences' });
-    try { const prq = permitRenewalQuote(S); if (prq.ok) items.push({ label: `${prq.permitName} is due for renewal`, tab: 'world', cta: 'Passport' }); } catch (_) {}
+    try { const prq = permitRenewalQuote(S); if (prq.ok) items.push({ label: `${prq.permitName} is due for renewal`, tab: 'world', cta: 'Passport' }); } catch (e) { console.warn('[world-life] permit renewal quote failed', e); }
     if ((S.legal.cases || []).some(c => c.status === 'charged')) items.push({ label: 'A charge is waiting on your decision', tab: 'world', sub: 'legal', cta: 'Courts & the law' });
     if ((S.medical?.conditions || []).length) items.push({ label: `${S.medical.conditions.length} condition${S.medical.conditions.length === 1 ? '' : 's'} on your medical record`, tab: 'medical', cta: 'Doctors & hospitals' });
     if (S.money.cash < 0) items.push({ label: 'Your cash is below zero', tab: 'finance', cta: 'Finance' });
@@ -2175,7 +2184,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
   ensureExtendedState(S);
   /* The parents' savings and the family cash fund are one sum; spending from the fund in the middle of a month leaves the two
      apart until the next month's tick, so they are brought back together before anything prints. */
-  try { if (S.familyFortune && hasFortune(S)) syncParentHoldings(S, S.familyFortune); } catch (_) {}
+  try { if (S.familyFortune && hasFortune(S)) syncParentHoldings(S, S.familyFortune); } catch (e) { console.warn('[world-life] parent holdings sync failed', e); }
   const ageP = S.player?.age ?? 0;
   /* Marriage and nurseries are not offered to a young child; they appear from 16, or earlier if a child already exists. */
   const peopleSubs = [

@@ -6,7 +6,7 @@ import{employeePerson}from'./businessPeople.js';
 import{nextId,walletMove,recordJournal}from'../core/schema.js';
 import{convertCurrency}from'../data/economy.js';
 import{formatMoney}from'../data/countries.js';
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import{esc}from'../core/htmlEscape.js';
 export function familyCandidates(S){const r=S.relations||{},ids=[...(r.spouseIds||[]),...(r.childIds||[]),r.motherId,r.fatherId,...(r.siblingIds||[])].filter(Boolean);return[...new Set(ids)].map(id=>S.people?.[id]).filter(p=>p?.alive).map(person=>({person,relation:(r.spouseIds||[]).includes(person.id)?'spouse':(r.childIds||[]).includes(person.id)?'child':(r.siblingIds||[]).includes(person.id)?'sibling':'parent'}));}
 export function familySkill(p,role){const job=String(p.career?.title||'').toLowerCase(),specific=p.career?.roleSkills?.[role];if(Number.isFinite(specific))return Math.max(10,Math.min(95,specific));const aligned=job.includes(role.toLowerCase());return Math.max(15,Math.min(85,Math.round((p.vitals?.smarts||50)*.6+(aligned?25:0)+(p.career?.yearsExperience||0)*1.5)));}
 export function familyRoles(b){return[...new Set([...staffRolesForType(b.typeId),...(b.catalog?catalogFor(b).map(x=>x[5]):[])])];}

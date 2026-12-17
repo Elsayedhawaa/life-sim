@@ -139,8 +139,8 @@ export function settleActiveScene(S, promoteAny = false) {
     changed = true;
   }
   /* v676t - a card that was set aside above must not free the month while a renewal is still waiting. */
-  try { if (reconcileLeaseRenewalScenes(S)) changed = true; } catch (_) {}
-  if (changed) { try { saveGameToStorage(S); } catch (_) {} }
+  try { if (reconcileLeaseRenewalScenes(S)) changed = true; } catch (e) { console.warn('[world-life] lease renewal reconcile failed', e); }
+  if (changed) { try { saveGameToStorage(S); } catch (e) { console.warn('[world-life] save after scene settle failed', e); } }
   return changed;
 }
 /* Cards about a marriage or a job die with that marriage or job: a
@@ -177,7 +177,7 @@ export function saveGameToStorage(S) {
     /* v2.9 B8(a): the player-career mirror is re-synced at every save, so
        no persisted state ever carries a stale copy. Guarded so a mirror
        fault can never break persistence. */
-    try { syncPlayerCareerMirror(S); } catch (_) {}
+    try { syncPlayerCareerMirror(S); } catch (e) { console.warn('[world-life] career mirror sync failed', e); }
     if (typeof localStorage !== 'undefined' && S) writeSave(localStorage, S); /* v530: a failed write is recorded and shown, not swallowed */
   } catch (_) {}
 }
@@ -484,7 +484,7 @@ export function loadGameFromStorage() {
       /* v766 - THE BUSINESSES FOR SALE STAND IN THEIR OWN CITIES. A save written while every listing shared one shop is repaired
          here, once: the offers and their asks are the sellers' and do not move, only where each business trades and its rent. */
       let listingsPlaced = 0;
-      try { listingsPlaced = repairForSaleListingPremises(parsed); } catch (_) { /* the list opens as it was saved */ }
+      try { listingsPlaced = repairForSaleListingPremises(parsed); } catch (e) { console.warn('[world-life] for-sale premises repair failed; list opens as saved', e); }
       /* v561 - A REPAIRED SAVE IS WRITTEN BACK. Loading repairs a business in memory: a home or a store becomes a real
          unit with a rent, a branch whose parent is gone goes back to the business it belongs to, and the stored manager
          record takes the roster row's name and wage. Without writing it back, the file on the device kept the home
@@ -495,10 +495,10 @@ export function loadGameFromStorage() {
         migrateBusinesses(parsed);
         /* v766 - a premises value written before the split moves to the name that says whose money it is. */
         let premisesValuesMoved = 0;
-        try { premisesValuesMoved = migratePremisesValueNative(parsed); } catch (_) { /* the record keeps its old field for one load */ }
+        try { premisesValuesMoved = migratePremisesValueNative(parsed); } catch (e) { console.warn('[world-life] premises value migration failed; record keeps its old field for one load', e); }
         /* v766 - a home's value moves to the name that says whose money it is; the figure does not change basis. */
         let homesValuesMoved = 0;
-        try { homesValuesMoved = migrateHomeValueInPlayerMoney(parsed); } catch (_) { /* the record keeps its old field for one load */ }
+        try { homesValuesMoved = migrateHomeValueInPlayerMoney(parsed); } catch (e) { console.warn('[world-life] home value migration failed; record keeps its old field for one load', e); }
         /* v624 - THE PLAYER'S OWN NUMBERS AND CHOICES ARE WRITTEN ONCE, THEN PRINTED FROM THE RECORD. The licence number,
            the passport number, the birthplace and the face were all being derived in the renderers, so nothing carried
            them and two screens could disagree. The backfill fills only what a record lacks and the save is written back,
@@ -514,7 +514,7 @@ export function loadGameFromStorage() {
         const announced = announcePropertyReprice(parsed); announceBookValue(parsed);
         /* A let home whose lease carries no signed rent takes the rent it pays today, silently: it moves no figure. */
         const leasesFrozen = freezeLeaseRents(parsed);
-        try { alignStoredRentToLease(parsed); } catch (_) { /* the stored rent copy is not worth a failed load */ }
+        try { alignStoredRentToLease(parsed); } catch (e) { console.warn('[world-life] stored rent alignment failed', e); }
         /* Held tenant deposits became a liability: the headline drops on an old save, so the diary says why, once. */
         const depositsSaid = announceHeldDeposits(parsed);
         const payRewritten = announceTenantPayRewrite(parsed, tenantPayBefore);
@@ -557,7 +557,7 @@ export function loadGameFromStorage() {
       /* v676t - A STANDING RENEWAL IS A DECISION, SO IT COMES BACK WITH THE SAVE. A lease card that did not survive the load
          used to leave renewalOffered true with no card anywhere: his save carried two of those for months. The card is rebuilt
          from the life here, so the month cannot be advanced past a renewal the player has not answered. */
-      try { reconcileLeaseRenewalScenes(parsed); } catch (_) {}
+      try { reconcileLeaseRenewalScenes(parsed); } catch (e) { console.warn('[world-life] lease renewal restore failed', e); }
       return parsed;
     }
   });
@@ -831,8 +831,8 @@ export function advanceSingleTurn(S) {
      is recorded silently, later changes journalled once each; ambition
      outcome logged once per state), so calling them here and in the
      Timeline render can never double-write. */
-  try { noteChapterChange(S, getCurrentChapter(S)); } catch (_) {}
-  try { noteAmbitionOutcome(S, ambitionStatus(S)); } catch (_) {}
+  try { noteChapterChange(S, getCurrentChapter(S)); } catch (e) { console.warn('[world-life] chapter note failed', e); }
+  try { noteAmbitionOutcome(S, ambitionStatus(S)); } catch (e) { console.warn('[world-life] ambition outcome note failed', e); }
   saveGameToStorage(S);
   return { pausedForScene: !!S.activeScene, gameOver: !!S.gameOver };
 }
@@ -1006,7 +1006,8 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
        nothing and a Next Month that stayed disabled. A fault in one effect now costs that choice, not the month. */
     try {
       chosen.effect(S);
-    } catch (_) {
+    } catch (e) {
+      console.warn('[world-life] scene choice effect failed', e);
       recordJournalCapped(S, 'effect_fault_' + String(scene.baseId || scene.title).replace(/[\d(),]+/g, '#'), ['That decision could not be applied, so it was closed. Nothing was changed.'], 'life', 1);
     }
   }
@@ -1032,7 +1033,7 @@ export function resolveActiveSceneChoice(S, choiceIdx) {
   }
   /* v676t - answering one decision does not clear another: a renewal still waiting takes the slot, so the month stays held
      until both are answered. And a renewal just answered leaves any other waiting card in the slot rather than in the queue. */
-  try { reconcileLeaseRenewalScenes(S); } catch (_) {}
+  try { reconcileLeaseRenewalScenes(S); } catch (e) { console.warn('[world-life] lease renewal reconcile failed', e); }
   if (wasLeaseRenewal && !S.activeScene && S.sceneQueue.length > 0) S.activeScene = S.sceneQueue.shift();
 
   refreshGoalsProgress(S);
