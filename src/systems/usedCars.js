@@ -197,7 +197,7 @@ export function buyUsedCar(S, ref) {
     fullPrice: li.priceLocal,
     monthlyUpkeep: li.upkeepLocal,
     happinessBoost: Math.max(1, (li.car.hap || 2)), /* no new-car smell bonus */
-  }, { useAutoLoan: false, usedCondition: li.condition, usedValue: li.priceLocal });
+  }, { useAutoLoan: false, usedCondition: li.condition, usedValue: li.priceLocal, manufYear: li.manufYear });
   if (!res.ok) return res;
   usedLotSales(S).refs.push(li.ref);
   recordJournal(S, `Bought a used ${li.manufYear} ${li.label} for ${formatMoney(li.priceLocal, S.country)} plus ${formatMoney(res.registrationFee || 0, S.country)} registration and tax (condition ${li.condition}/100).`, 'lifestyle');

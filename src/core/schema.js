@@ -1640,7 +1640,7 @@ export function netWorthLines(S) {
   { let heldDeposits = 0; for (const prop of (S.housing?.properties || []).flatMap(x => x?.units?.length ? x.units : [x])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += Number(dep.amountLocal); /* amountLocal is already in the player's currency (findTenant converts it at signing): converting it again counted a UK deposit at the pound rate twice */ } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
   put('loans', 'Loans owed', -S.money.loans.reduce((n, loan) => n + Math.max(0, Number(loan.balance) || 0), 0));
   /* The stake you own in the family company (service shares or inheritance) is yours; siblings' and parents' stakes are not, so nothing is counted twice. */
-  { const ff = S.familyFortune; if (ff && ff.own && ff.company && !ff.company.sold) put('familyStake', 'Family company stake', Math.max(0, Math.round((Number(ff.companyLocal) || 0) * (Number(ff.own.player) || 0) / 100))); }
+  { const ff = S.familyFortune; if (ff && ff.own && ff.company && !ff.company.sold) put('familyStake', 'Family company stake', Math.max(0, Math.round(convertCurrency((Number(ff.companyLocal) || 0) * (Number(ff.own.player) || 0) / 100, ff.currency || S.homeCountry || S.country, S.country, S.year)))); }
   const businesses = S.career?.businesses?.length ? S.career.businesses : S.career?.business ? [S.career.business] : [];
   const seenBusinesses = new Set();
   for (const biz of businesses) {
@@ -1651,8 +1651,8 @@ export function netWorthLines(S) {
   }
   for(const t of S.companyTrusts||[]){if(t.status!=='active')continue;const fraction=t.beneficiaries.filter(x=>x.personId==='player').reduce((n,x)=>n+x.fraction,0);put('trust:' + (t.id || t.company?.id), (t.company && t.company.name) || 'A company trust', convertCurrency((ownedCompanyNetValue(t.company,companyBookValue(S,t.company))+t.cash-(t.estateDebt||0))*fraction,t.currency,S.country,S.year)); /* v767 - a trust holding a company carries that company at its books, the same as the stake he holds himself: the sale multiple is what a buyer would pay, and it is not counted until the company is sold. */}
   { let owed = 0; for(const order of S.marriage?.divorceOrders||[])if(order.payer==='player')owed+=convertCurrency(Math.max(0,order.arrears||0),order.country,S.country,S.year); put('divorceArrears','Divorce payments you owe',-owed); }
-  put('creditCards', 'Credit cards', -(S.creditCards || []).reduce((n, cc) => n + Math.max(0, Number(cc.balance) || 0), 0));
-  put('instalments', 'Buy-now-pay-later', -(S.bnplPlans || []).reduce((n, plan) => n + Math.max(0, Number(plan.balanceRemaining??plan.monthlyPay*plan.monthsLeft)||0), 0));
+  put('creditCards', 'Credit cards', -(S.creditCards || []).reduce((n, cc) => n + Math.max(0, Math.round(convertCurrency(Number(cc.balance) || 0, cc.country || S.country, S.country, S.year))), 0));
+  put('instalments', 'Buy-now-pay-later', -(S.bnplPlans || []).reduce((n, plan) => n + Math.max(0, Math.round(convertCurrency(Number(plan.balanceRemaining??plan.monthlyPay*plan.monthsLeft)||0, plan.country || S.country, S.country, S.year))), 0));
   return lines;
 }
 
@@ -2670,7 +2670,11 @@ function ensureExtendedStateInner(S, opts) {
        driven car valueLocal is already the player's money. An old save has
        only valueLocal, so the native figure is derived from it once, here. */
     if (car.nativeValue == null || !Number.isFinite(Number(car.nativeValue))) {
-      car.nativeValue = Math.max(0, Math.round(convertCurrency(Number(car.valueLocal) || 0, S.country, car.country, S.year)));
+      /* Full review A: a stored car's valueLocal is already its own
+         country's money; converting it again would relabel it. */
+      car.nativeValue = car.moveDecision === 'store'
+        ? Math.max(0, Math.round(Number(car.valueLocal) || 0))
+        : Math.max(0, Math.round(convertCurrency(Number(car.valueLocal) || 0, S.country, car.country, S.year)));
     }
   }
   if (!S.inventory) S.inventory = [];

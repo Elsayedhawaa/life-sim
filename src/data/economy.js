@@ -849,7 +849,13 @@ export function goldPricePerGram(countryId, year, karat = 21) {
   const gram24Usd = ozUsd / 31.1034768;
   const purity = Math.max(12, Math.min(24, Number(karat) || 21)) / 24;
   const localPerUsd = usdRate(countryId, year);
-  return Math.round(gram24Usd * purity * localPerUsd * 100) / 100;
+  const raw = gram24Usd * purity * localPerUsd;
+  /* Full review A: one rounding rule for the gram price. At 100 or more
+     the displayed price is a whole unit, so the price itself is rounded
+     to a whole unit and grams x price is exactly the quote and the
+     charge. Below 100 (cheap eras, strong currencies) cents stay, so
+     the price is not destroyed by rounding. */
+  return raw >= 100 ? Math.round(raw) : Math.round(raw * 100) / 100;
 }
 
 /* Dynamic local deposit/CD annual interest rate reflecting real inflation regime */

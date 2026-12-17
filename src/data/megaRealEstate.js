@@ -446,8 +446,21 @@ export function getPropertyUnits(country){return PROPERTY_UNITS.filter(u=>!u.cou
    later launches, and the game has no sourced 1997 price for them, so they are not listed. */
 export const EGY_MORTGAGE_LAW_YEAR = 2001;
 const EGY_OPEN_BEFORE_2001 = ['katameya_heights', 'gouna_enclave'];
+/* Full review A: a country-specific plan is only on the market in its
+   own country. A US FHA plan, a Sakani plan or a CBE plan handed to a
+   purchase in another country is a stale id, not a plan to honour. The
+   generic cash/builder/bank plans stay available everywhere, subject
+   to the Egypt mortgage-law year below. */
+const PLAN_COUNTRY = { usa: 'usa', egy: 'egy', gbr: 'gbr', can: 'can', deu: 'deu', aus: 'aus', nld: 'nld', fra: 'fra', jpn: 'jpn', ita: 'ita', sgp: 'sgp', sau: 'sau', uae: 'uae', bra: 'bra', ind: 'ind', cbe: 'egy', sakani: 'sau', ras: 'egy' };
+export function paymentPlanCountry(plan) {
+  const prefix = String(plan?.id || '').split('_')[0];
+  return PLAN_COUNTRY[prefix] || null;
+}
 export function paymentPlanOnMarket(plan, country, year) {
-  if (plan && plan.aprModel && country === 'egy' && year < EGY_MORTGAGE_LAW_YEAR) return false;
+  if (!plan) return false;
+  const own = paymentPlanCountry(plan);
+  if (own && country && own !== country) return false;
+  if (plan.aprModel && country === 'egy' && year < EGY_MORTGAGE_LAW_YEAR) return false;
   return true;
 }
 /* The one down-payment share a plan is charged and shown at. A plan that discloses its own figure (FHA: 3.5%) is charged

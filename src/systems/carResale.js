@@ -4,8 +4,28 @@
    Where the curve has no usable cell (no curve for the model, no such year, too few adverts), the car keeps its own book
    value: the card labels it plainly as a book value with no Egyptian market figure, in the same line as the number.
    A book value is never blended with a curve figure and never dressed up as a market price. Outside Egypt the Egyptian
-   curve says nothing at all, so those cars keep their book value too. */
+   curve says nothing at all, so those cars keep their book value too.
+
+   Full review A — ONE VALUE, READ EVERYWHERE. carResaleLocal is the one
+   value of a car, in the car's own country's money, aged by the yearly
+   depreciation tick (which ages nativeValue and valueLocal together).
+   The garage, the sale, the estate/net-worth line, divorce, auction and
+   repossession, the depreciation line and the move-home preview all read
+   this figure; carValueInPlayerMoney is the same figure converted at
+   read time into the player's money. No reader keeps a second, frozen
+   or relabelled copy.
+
+   Two caps keep the Egyptian curve honest (both modelled, both named on
+   the card when they bind):
+   1. A used car never resells at or above the new list price of the same
+      model in the same year: the curve median is capped at 92% of that
+      list price. A genuinely appreciating classic held for years can
+      still rise toward that cap; it cannot pass the new car.
+   2. A car bought this year never resells above the price paid for it
+      (ledger.price, before registration): buying and selling in the same
+      year cannot print money, cash or financed. */
 import { usedResaleFor } from '../data/egyptUsedCurves.js';
+import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { convertCurrency } from '../data/economy.js';
 
 /* The car's model year: a used car carries the year it was made; a new one enters at the year it was bought. */
@@ -19,18 +39,11 @@ export function carModelName(car) {
   return String(car?.name || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/* Book value is in the car's own country's money (nativeValue). For a
-   stored car valueLocal is that same own-country figure, NOT the player's
-   money: every reader that shows or spends it as the player's money must
-   convert at read time (carValueInPlayerMoney), and the sale converts
-   once. Old saves are backfilled in ensureExtendedState. */
-export function carValueInPlayerMoney(S, car) {
-  const v = Math.max(0, Number(car?.valueLocal) || 0);
-  if (car?.moveDecision === 'store' && car.country && S?.country && car.country !== S.country) {
-    return Math.round(convertCurrency(v, car.country, S.country, S.year));
-  }
-  return Math.round(v);
-}
+/* Book value is in the car's own country's money (nativeValue). valueLocal
+   is the same own-country figure kept as a legacy mirror: the yearly tick
+   ages both together, and every reader that shows or spends the value as
+   the player's money converts at read time. Old saves are backfilled in
+   ensureExtendedState. */
 const bookValue = (car) => Math.max(0, Math.round(Number(car?.nativeValue ?? car?.valueLocal) || 0));
 
 /* Why there is no market figure, in the few words the card can carry next to the number. */
@@ -40,25 +53,77 @@ function noMarketWords(reason) {
   return 'no Egyptian market figure for this model';
 }
 
-/* {ok:true, value, source:'published'|'book', model?, modelYear?, listings?, note?, label} — label is the short tail the
-   card prints next to the figure, so the number and what it is always travel together. */
+/* The caps, applied to any resale figure in the car's own money. Returns
+   {value, capped} where capped names which cap bound, or null. */
+function applyResaleCaps(S, car, value) {
+  let v = Math.max(0, Math.round(value));
+  let capped = null;
+  const country = car.country || S?.country || null;
+  if (country === 'egy' && car.catalogId) {
+    const list = egyPriceEgp(egyPriceForYear(car.catalogId, S?.year));
+    if (list != null && list > 0) {
+      const cap = Math.floor(list * 0.92);
+      if (v > cap) { v = cap; capped = 'new-list'; }
+    }
+  }
+  const paid = Math.round(Number(car?.ledger?.price) || 0);
+  const boughtYear = Number(car?.boughtYear) || 0;
+  if (paid > 0 && boughtYear > 0 && Number(S?.year) > 0 && boughtYear >= Number(S.year) && v > paid) {
+    v = paid; capped = 'bought-this-year';
+  }
+  return { value: v, capped };
+}
+
+/* {ok:true, value, source:'published'|'book', model?, modelYear?, listings?, note?, label, capped?} — label is the short
+   tail the card prints next to the figure, so the number and what it is always travel together. value is in the car's own
+   country's money. */
 export function carResaleLocal(S, car) {
   if (!car) return { ok: false, reason: 'no_car', msg: 'There is no car to price.' };
   const country = car.country || S?.country || null;
   if (country !== 'egy') {
-    return { ok: true, value: bookValue(car), source: 'book', label: 'book value', note: null };
+    const { value, capped } = applyResaleCaps(S, car, bookValue(car));
+    return { ok: true, value, source: 'book', label: capped ? 'book value, capped at the price paid this year' : 'book value', note: null, ...(capped ? { capped } : {}) };
   }
   const modelYear = carModelYear(car);
   const curve = modelYear ? usedResaleFor(carModelName(car), modelYear) : { ok: false, reason: 'no_year' };
-  if (curve.ok) return curve;
-  return { ok: true, value: bookValue(car), source: 'book', label: `book value, ${noMarketWords(curve.reason)}`, note: null, noMarket: curve.reason };
+  if (curve.ok) {
+    const { value, capped } = applyResaleCaps(S, car, curve.value);
+    if (!capped) return { ...curve, value };
+    return { ...curve, value, capped,
+      label: capped === 'new-list'
+        ? 'median asking price, capped below the new list price of the same model'
+        : 'median asking price, capped at the price paid this year',
+      note: capped === 'new-list'
+        ? `median asking price of ${curve.listings} adverts, capped below the new list price of the same model so a used car never resells above the new one. Asking prices, not completed sales.`
+        : `median asking price of ${curve.listings} adverts, capped at the price paid this year so buying and selling in one year cannot make money. Asking prices, not completed sales.` };
+  }
+  const { value, capped } = applyResaleCaps(S, car, bookValue(car));
+  return { ok: true, value, source: 'book', label: `book value, ${noMarketWords(curve.reason)}${capped ? ', capped at the price paid this year' : ''}`, note: null, noMarket: curve.reason, ...(capped ? { capped } : {}) };
+}
+
+/* The same one value, in the player's money, converted at read time.
+   A stored car keeps its own country's money until it is read; a car in
+   another country (inherited abroad, kept there) converts the same way.
+   Nothing is relabelled: 60,000 AED stored in the UAE reads as its EGP
+   figure to a player in Egypt, never as 60,000 EGP. */
+export function carValueInPlayerMoney(S, car) {
+  if (!car) return 0;
+  const resale = carResaleLocal(S, car);
+  const own = resale.ok ? resale.value : bookValue(car);
+  const country = car.country || S?.country || null;
+  if (country && S?.country && country !== S.country) {
+    return Math.round(convertCurrency(own, country, S.country, S.year));
+  }
+  return Math.round(own);
 }
 
 /* One short line for the card, said once, wherever the figure is shown. */
 export function carResaleNote(resale) {
   if (!resale || !resale.ok) return '';
   if (resale.source === 'published' && resale.note) {
-    return `median asking price of ${resale.listings} advert${resale.listings === 1 ? '' : 's'}, asking prices not completed sales`;
+    return resale.capped
+      ? resale.note.replace(/\. Asking prices.*$/, ', asking prices not completed sales')
+      : `median asking price of ${resale.listings} advert${resale.listings === 1 ? '' : 's'}, asking prices not completed sales`;
   }
   return String(resale.label || 'book value');
 }

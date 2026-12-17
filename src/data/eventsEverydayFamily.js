@@ -23,7 +23,7 @@ import { usdMonthlyPayToLocal } from '../systems/careerEducationEngine.js';
 /* v2.7 — event purchases go through the real shop catalogue (see
    buyShopItemForEvent in economyEngine.js): real item, real price, charged
    through the ledger, and the item exists in the player's possessions after. */
-import { cheapestShopItem, shopItemPriceLocal, buyShopItemForEvent } from '../systems/economyEngine.js';
+import { cheapestShopItem, shopItemPriceLocal, buyShopItemForEvent, modestCarQuote, buyModestCarOutright } from '../systems/economyEngine.js';
 
 /* Cheapest mobile phone on sale this year (landlines and pagers excluded). */
 function cheapestMobilePhone(S) {
@@ -4310,11 +4310,27 @@ export const EVENTS_EVERYDAY_FAMILY = [
     build: (S, ctx) => {
       const p = live(S, ctx);
       const spName = nm(p.spouse, 'your spouse');
+      /* Full review A: with the cash in hand, buying outright is a real
+         choice at a real price, not only saving toward one. The quote
+         is the cheapest car on sale this year plus registration, and
+         the choice charges exactly that through the purchase core. */
+      const modest = modestCarQuote(S);
+      const canBuy = !!(modest && (Number(S.money?.cash) || 0) >= modest.cashTotal);
       return {
         key: 'ev_marriage_spouse_wants_car', category: 'marriage',
         title: `${spName} Wants a Car`,
-        text: `${spName} has been taking the bus everywhere for a year, and today they say it plainly: they want a car of their own. Not a fancy one, just something reliable, something that means they are not waiting in the rain for a bus that never comes.`,
+        text: `${spName} has been taking the bus everywhere for a year, and today they say it plainly: they want a car of their own. Not a fancy one, just something reliable, something that means they are not waiting in the rain for a bus that never comes.${canBuy ? ` A modest ${modest.name} with registration is ${formatMoney(modest.cashTotal, S.country)}, and you have the cash.` : ''}`,
         choices: [
+          ...(canBuy ? [{ label: `Buy a ${modest.name} outright (${formatMoney(modest.cashTotal, S.country)} with registration)`, effect: (st) => {
+              const res = buyModestCarOutright(st);
+              if (res.ok) {
+                if (p.spouse) rememberDeed(st, p.spouse, 'gift', `Bought them a ${modest.name} outright.`, { affection: 14, trust: 9 });
+                st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5);
+                recordJournal(st, `${spName} wanted a car of their own, and you bought a ${modest.name} outright for ${formatMoney(modest.cashTotal, st.country)} with registration. It is in the garage.`, 'marriage');
+              } else {
+                recordJournal(st, `${spName} wanted a car of their own. You tried to buy one outright, but it could not be completed: ${res.msg}`, 'marriage');
+              }
+          } }] : []),
           { label: 'Start saving together for a modest car', effect: (st) => {
               if (p.spouse) rememberDeed(st, p.spouse, 'kept_promise', 'Agreed to start saving for a car together.', { affection: 9, trust: 7 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
