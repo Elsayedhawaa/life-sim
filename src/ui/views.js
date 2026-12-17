@@ -261,7 +261,7 @@ import { renderWorldMarketPanelHtml } from './worldEvents.js';
 import { NAME_POOLS } from '../data/names.js';
 /* v2.15 W2 — career market (headhunters, dashboard, pension, mentor /
    rival) on the Career tab's current-job card. */
-import { renderCareerMarketHtml } from './careerMarket.js';
+import { renderCareerMarketHtml, renderRecruiterOfferHtml } from './careerMarket.js';
 /* v2.18 W2 — one source of truth for the numbers the player sees:
    businessLastMonthNet (the one folded P&L) and salaryNetFor (the
    settlement's own salary arithmetic). Every render site below reads
@@ -2410,7 +2410,7 @@ function renderMarriageSubtabHtml(S) {
         </div>
       ` : ''}
 
-      ${Object.values(S.people).filter(p=>p?.alive&&p.role==='ex_partner'&&p.courtship).map(p=>`<details class="card"><summary>${esc(p.fullName)} · Former partner${p.maritalStatus==='married'?' · Married':''}</summary><p class="muted">${p.courtship.endedReason==='stopped_waiting'?'Ended after months without time together.':String(p.courtship.endedReason||'').startsWith('consent_withdrawn')?'The wedding was called off before it happened.':'You chose to end the courtship.'}${p.courtship.deferrals?' Plans put off '+p.courtship.deferrals+' times.':''}</p>${!partner&&!spouses.length&&!S.marriage.engagement?`<button class="btn btn-sm" data-action="courtship-reconnect" data-id="${p.id}">Ask to Meet Again</button>`:''}</details>`).join('')}
+      ${Object.values(S.people).filter(p=>p?.alive&&p.role==='ex_partner'&&p.courtship).map(p=>`<details class="card"><summary>${esc(p.fullName)} · Former partner${p.maritalStatus==='married'?' · Married':''}</summary><p class="muted">${p.courtship.endedReason==='stopped_waiting'?'Ended after months without time together.':String(p.courtship.endedReason||'').startsWith('consent_withdrawn')?'The wedding was called off before it happened.':'You chose to end the courtship.'}${p.courtship.deferrals?' Plans put off '+p.courtship.deferrals+(p.courtship.deferrals===1?' time.':' times.'):''}</p>${!partner&&!spouses.length&&!S.marriage.engagement?`<button class="btn btn-sm" data-action="courtship-reconnect" data-id="${p.id}">Ask to Meet Again</button>`:''}</details>`).join('')}
       ${S.marriage.engagement ? `
         <div style="background:var(--bg-accent-warm);border:1px solid var(--brand-gold);padding:12px;border-radius:8px;margin-top:8px">
           <strong>Engaged to ${esc(S.people[S.marriage.engagement.partnerId]?.fullName || '')}</strong>
@@ -3865,7 +3865,10 @@ export function renderWorkTabHtml(S, uiState = {}) {
 
   const cObj = getCountry(S.country);
   if (S.player.age < 18) {
-    return `${careerBanner}${nav}<div class="card"><p class="muted">Full-time careers open at age 18 (check Part-time work from age 16).</p></div>`;
+    /* Slice C: the part-time age in words is the youngest gig's own age
+       gate this era, never a hardcoded 16 the list contradicts. */
+    const ptMinAge = Math.min(...(V1_PARTTIME_JOBS || []).filter(g => (!g.from || S.year >= g.from) && (!g.until || S.year <= g.until)).map(g => Number(g.minAge) || 16));
+    return `${careerBanner}${nav}<div class="card"><p class="muted">Full-time careers open at age 18. Part-time work starts from age ${ptMinAge}; each gig lists its own age.</p></div>`;
   }
 
   /* v2.18 W2 §2 — the Career tab is a desk: the current work, the
@@ -3936,16 +3939,18 @@ export function renderWorkTabHtml(S, uiState = {}) {
      else says so. S.money._salaryWithheldNoted is set in economyEngine
      while the player has no valid work authorisation; it clears the month
      the status is regularised again. */
-  const withheldHtml = S.money._salaryWithheldNoted ? `
+  const withheldRec = S.money.salaryWithheld;
+  const withheldHtml = (withheldRec && S.career.employed && S.career.job && withheldRec.employer === S.career.job.employer
+    && withheldRec.country === S.country && !(S.legal?.citizenships || []).includes(S.country)) ? `
     <div class="card" style="border:2px solid var(--brand-crimson);background:rgba(180,35,24,0.10)">
       <div class="section-head">
         <h3 style="color:var(--brand-crimson)">⚠ Salary Withheld: Not Being Paid</h3>
         <span class="hud-pill">Until status is regularised</span>
       </div>
       <div class="muted">
-        Your employer cannot legally pay you while your work authorisation in ${esc(cObj.name)} is not valid.
-        ${S.career.job ? `Kept back: about <strong>${esc(aboutMoney(S.career.job.monthlyGross, S.country))}</strong> a month (your gross pay).` : 'Your pay is held back this month.'}
-        It clears as soon as your residence / work status is regularised. Fix the visa, and pay resumes.
+        ${esc(withheldRec.employer)} cannot legally pay you while your work authorisation in ${esc(cObj.name)} is not valid, since ${withheldRec.sinceMonth}/${withheldRec.sinceYear}.
+        Kept back: about <strong>${esc(aboutMoney(withheldRec.monthlyGross, S.country))}</strong> a month (your gross pay).
+        It clears as soon as your residence / work status is regularised, or when this job ends. Fix the visa, and pay resumes.
       </div>
     </div>
   ` : '';
@@ -3992,6 +3997,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
     ${withheldHtml}
     ${unemploymentBenefitHtml}
     ${renderSecondLossNoteHtml(S)}
+    ${renderRecruiterOfferHtml(S)}
     ${currentJobHtml}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Working on the ground, not flying</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
     ${!S.career.job&&S.player.age>=statutoryRetirementAge(S.country, S.player.gender, S.year)?`<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { /* v721 THE PENSION LINE PRINTS THE PENSION HE IS PAID. It read retirementIncomePreview,
@@ -4014,8 +4020,12 @@ export function renderWorkTabHtml(S, uiState = {}) {
         const a = S.career.lastApplication;
         if (!a) return '';
         const when = `${MONTH_NAMES[(Number(a.month) || 1) - 1] || ''} ${a.year}`.trim();
-        const stillThere = a.hired && S.career.employed && S.career.job && S.career.job.employer === a.employer && S.career.job.title === a.title;
-        const outcome = a.hired ? `✓ Hired in ${esc(when)}, ${stillThere ? 'still in the post' : 'not in the post now'}` : esc(a.reason);
+        /* Slice C: the current-post line reads the employment record. A
+           promotion changes the title at the same employer; that is still
+           being there, in the newer post — never "not in the post now". */
+        const sameEmployer = a.hired && S.career.employed && S.career.job && S.career.job.employer === a.employer;
+        const stillThere = sameEmployer && S.career.job.title === a.title;
+        const outcome = a.hired ? `✓ Hired in ${esc(when)}, ${stillThere ? 'still in the post' : sameEmployer ? `now ${esc(S.career.job.title)} there` : 'not in the post now'}` : esc(a.reason);
         return `<p class="muted">Last application: <strong>${esc(a.title)}</strong> at ${esc(a.employer)}, ${outcome}.</p>`;
       })()}
       ${jailed ? '' : `<div class="catalog-filter-bar">
@@ -4252,7 +4262,11 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
   /* Opening or buying a business is an adult contract. A minor who owns
      none gets one plain line, not Start/Buy doors. */
   if (S.player.age < 18 && !portfolioBusinesses.length) {
-    return `<div class="card"><h3>Businesses</h3><p class="muted">You can open or buy a business from age 18. You are ${S.player.age}. Part-time work is open to you now.</p></div>`;
+    const ptMinAge = Math.min(...(V1_PARTTIME_JOBS || []).filter(g => (!g.from || S.year >= g.from) && (!g.until || S.year <= g.until)).map(g => Number(g.minAge) || 16));
+    const ptLine = S.player.age >= ptMinAge
+      ? `Part-time work is open to you now; each gig lists its own age.`
+      : `Part-time work starts from age ${ptMinAge}.`;
+    return `<div class="card"><h3>Businesses</h3><p class="muted">You can open or buy a business from age 18. You are ${S.player.age}. ${ptLine}</p></div>`;
   }
   const deskBar = `<div class="bd-deskbar">${[['owned','Businesses'],['start','Start'],['buy','Buy']].map(([id,label]) =>
     `<button class="${desk === id ? 'active' : ''}" aria-pressed="${desk === id}" data-action="biz-desk" data-desk="${id}">${label}</button>`).join('')}</div>`;
@@ -8545,6 +8559,30 @@ export function renderWorldTabHtml(S, uiState = {}) {
         </div>
       ` : ''}
     </div>
+
+    ${(() => {
+      /* Slice C: a visa deadlock names its real options, with dates from
+         the residency record — never a silent stuck state. */
+      const r = S.legal.residency;
+      const citizenHere = (S.legal.citizenships || []).includes(S.country);
+      if (citizenHere || !['grace_period', 'undocumented'].includes(r.kind)) return '';
+      const monthsLeft = Math.max(0, Number(r.graceMonthsLeft) || 0);
+      const deadlineIdx = S.year * 12 + S.month + monthsLeft;
+      const deadline = `${monthNameOf(((deadlineIdx - 1) % 12) + 1)} ${Math.floor((deadlineIdx - 1) / 12)}`;
+      const spouseHere = (S.relations?.spouseIds || []).some(id => S.people?.[id]?.alive && S.people[id].country === S.country);
+      return `
+      <div class="card" style="border:2px solid var(--brand-crimson)">
+        <div class="section-head"><h3>Your options now, with dates</h3><span class="hud-pill">${r.kind === 'grace_period' ? `${monthsLeft} month${monthsLeft === 1 ? '' : 's'} of grace left` : 'No valid status'}</span></div>
+        <div class="muted" style="line-height:1.7">
+          ${r.kind === 'grace_period' ? `
+          • <strong>Find a new sponsor job by ${esc(deadline)}.</strong> The Career job board is open to you during grace; taking a sponsor job restores your work status. Part-time gigs stay closed until then.<br>
+          • <strong>Leave by ${esc(deadline)}</strong> if no sponsor is found: staying past grace makes you undocumented, with deportation and an entry ban if caught.<br>` : `
+          • <strong>You have no valid status in ${esc(countryNameInSentence(S.country))}.</strong> Formal work is closed; being caught can mean deportation and an entry ban. There is no sponsor-search window from undocumented status.<br>`}
+          ${spouseHere ? `• <strong>Switch route:</strong> your spouse lives here, so a family/spouse route may be open from the marriage record. It needs its own application and decision date; it is not automatic.<br>` : `• <strong>Switch route:</strong> no spouse lives here, so no family route is open from your record. Study or skilled routes need their own application from a legal status.<br>`}
+          ${S.country !== S.homeCountry ? `• <strong>Move back home to ${esc(countryNameInSentence(S.homeCountry))}</strong> with the button above: as a citizen there, work and pay are legal at once.` : `• <strong>You are in your home country</strong> without citizenship on record; regularising that record is the route out.`}
+        </div>
+      </div>`;
+    })()}
 
     ${S.player.age >= 18 ? `
       <div class="card">

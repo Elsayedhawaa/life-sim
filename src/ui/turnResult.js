@@ -120,6 +120,7 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
      own, so a printed column always adds up to the printed total. */
   const cashMoves = new Map();
   const savingsMoves = new Map();
+  const moveCounts = new Map();
   let wentWithout = 0;
   for (const e of newEntriesSince(S.ledger, before.ledgerTopId)) {
     if (e.account !== 'cash' && e.account !== 'savings') continue;
@@ -129,6 +130,22 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
     const k2 = entryCurrencyIsCurrent(S, e) ? key : `${key} (paid in ${e.currency}, shown in ${getCountry(S.country).currency})`;
     const target = e.account === 'cash' ? cashMoves : savingsMoves;
     target.set(k2, Math.round(((target.get(k2) || 0) + entryDelta(S, e)) * 100) / 100);
+    moveCounts.set(k2, (moveCounts.get(k2) || 0) + 1);
+  }
+  /* Slice C: an aggregated line says how many months it covers. A Skip
+     Ahead total must never read as one month's rent, pay or debt. */
+  const spanMonths = kind === 'fastforward' && before.age >= 18 ? stepsRun
+    : kind === 'year' || (kind !== 'choice' && S.pacing !== 'monthly') ? 12 : 1;
+  if (spanMonths > 1) {
+    for (const map of [cashMoves, savingsMoves]) {
+      for (const [label, delta] of [...map.entries()]) {
+        const n = moveCounts.get(label) || 1;
+        if (n <= 1) continue;
+        map.delete(label);
+        const clean = label.replace(/\b(monthly|per month|a month|\/month|\/mo)\b/gi, '').replace(/\s{2,}/g, ' ').replace(/[\s,·-]+$/, '');
+        map.set(`${clean} (${n} months together)`, delta);
+      }
+    }
   }
   const toLines = (m) => [...m.entries()]
     .map(([label, delta]) => ({ label, delta }))

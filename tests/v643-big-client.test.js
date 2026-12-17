@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
-import { createBusiness } from '../src/systems/businessEngine.js';
+import { createBusiness, findVentureRow, evaluateBusinessLaunch } from '../src/systems/businessEngine.js';
+import { managerShortlist } from '../src/systems/businessManager.js';
 import { computeBusinessMonthFull } from '../src/systems/businessMonthly.js';
 import { BUSINESS_EVENTS, bigClientOffer, BIG_CLIENT } from '../src/data/eventsBusiness.js';
 
@@ -18,7 +19,9 @@ const ev = BUSINESS_EVENTS.find(e => e.id === 'ev_biz_big_client');
 function scene(types, seed = 771, traded = 1) {
   const S = createNewLifeState({ country: 'egy', seed }); ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 35; S.money.cash = 5e8; S.city = 'Alexandria';
-  for (const t of types) createBusiness(S, t, t + ' shop', { mode: 'full_time' });
+  for (const t of types) { const bp = findVentureRow(S, t), ev = evaluateBusinessLaunch(S, bp);
+    const r = createBusiness(S, t, t + ' shop', { mode: 'full_time', runBy: 'manager', manager: managerShortlist(S, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null, typeId: t })[0] });
+    assert.ok(r.ok, r.msg); }
   for (let m = 0; m < traded; m++) {
     for (const b of S.career.businesses) b.repeatRate = 0.62;
     S.month++;

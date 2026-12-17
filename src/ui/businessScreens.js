@@ -66,7 +66,7 @@ import { renderCompliance } from '../systems/companyCompliance.js';
 import { renderCompetition } from '../systems/companyCompetition.js';
 import { renderCustomers } from '../systems/companyCustomers.js';
 import { MONTH_NAMES, businessLineLabel, ledgerMarker, ledgerSince, ensureExtendedState } from '../core/schema.js';
-import { businessBookCurrency, setBookCurrency, getBookCurrency, businessKindOf, BUSINESS_VOCABULARY } from '../core/businessRecord.js';
+import { businessBookCurrency, setBookCurrency, getBookCurrency, businessKindOf, BUSINESS_VOCABULARY, playerFamilyStakes, familyStakeBookValue } from '../core/businessRecord.js';
 
 /* ---------------------------------------------------------------- words and figures */
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -350,11 +350,29 @@ export function renderBusinessesScreen(S, listed, totals) {
     return `<div class="bd-week"><span><strong>Your week:</strong> ${num(total)}h, ${parts.join(', ')}.</span>${none}</div>`;
   })();
 
+  /* Slice C: family/inherited stakes are holdings, listed here with the
+     same record the monthly profit share pays from. */
+  const stakes = playerFamilyStakes(S);
+  const stakesHtml = stakes.length ? `
+    <div class="bd-stakes">
+      <h3>Family stakes you hold</h3>
+      ${stakes.map(st => {
+        const value = familyStakeBookValue(st);
+        const last = st.biz.npcOwnerAccount;
+        return `<div class="bd-stake" data-family-stake="${esc(st.biz.id)}">
+          <strong>${esc(st.biz.name)}</strong> · you hold ${st.percent}% · run by ${esc(st.owner.fullName || st.owner.firstName || 'family')}
+          <div class="muted">Your share is worth about ${esc(money(S, value))} on the books. ${last ? `Last settled month ${last.month}/${last.year}: the business made ${esc(money(S, last.net))} for its owner; your share of profit is paid to you monthly when there is profit.` : 'No month settled yet; your share of profit is paid monthly when there is profit.'}</div>
+          <button class="btn btn-sm" data-action="sell-family-stake" data-biz="${esc(st.biz.id)}" data-owner="${esc(st.owner.id)}">Sell your ${st.percent}% to ${esc(st.owner.firstName || 'the owner')} for ${esc(money(S, value))}</button>
+        </div>`;
+      }).join('')}
+    </div>` : '';
+
   return `<div class="bd">
     ${fundingWarn ? `<div class="bd-fund-warn">${fundingWarn}</div>` : ''}
     ${weekLine}
     ${summary}
-    ${rows ? `<div class="bd-biz-list">${rows}</div>` : '<div class="bd-empty">No businesses</div>'}
+    ${rows ? `<div class="bd-biz-list">${rows}</div>` : stakes.length ? '' : '<div class="bd-empty">No businesses</div>'}
+    ${stakesHtml}
     <button class="bd-cta" data-action="biz-desk" data-desk="start">Open a business</button>
   </div>`;
 }

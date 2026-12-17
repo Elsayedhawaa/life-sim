@@ -25,6 +25,8 @@ export function recordJobStart(S, job) {
 
 export function recordJobEnd(S, reason, job = S?.career?.job) {
   if (!S) return null;
+  /* No employer, no withheld salary: the record dies with the job. */
+  if (S.money) { delete S.money.salaryWithheld; S.money._salaryWithheldNoted = false; }
   const history = list(career(S), 'jobHistory');
   let open = [...history].reverse().find(e => e.endYear == null);
   if (!open && job?.employer) {
@@ -40,6 +42,19 @@ export function recordJobEnd(S, reason, job = S?.career?.job) {
   if (!open) return null;
   open.endYear = S.year; open.endMonth = S.month; open.endReason = reason || 'left';
   return open;
+}
+
+/* Slice C: every job end writes endYear. Paths that end a job directly
+   (undocumented firing, jail, relocation, repair) may miss recordJobEnd;
+   this central repair closes an open entry once the player is plainly
+   not employed, at the current month — never an invented earlier date.
+   It also covers old saves carrying an open entry. */
+export function closeOpenJobHistoryIfUnemployed(S) {
+  if (!S?.career || S.career.employed || S.career.job) return null;
+  const history = S.career.jobHistory || [];
+  const open = [...history].reverse().find(e => e.endYear == null);
+  if (!open) return null;
+  return recordJobEnd(S, open.endReason || 'ended');
 }
 
 export function recordRedundancy(S, { employer, title = null, deliveredBy = null } = {}) {

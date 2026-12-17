@@ -35,6 +35,7 @@ import { liveEmployerNames } from './npcCompanies.js';
 import { payRatio } from './payShape.js';
 import { payFreezeSentence } from './moneyTruth.js';
 import { randInt, clamp, hashSeed } from '../core/rng.js';
+import { isSkipAhead } from '../core/skipAhead.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, ensureExtendedState, createPerson } from '../core/schema.js';
 import { getCountry, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
 import { computeMonthlyNetPay, pensionShareFor, EMPLOYER_PENSION_PCT } from '../data/economy.js';
@@ -63,7 +64,7 @@ import {
   employerCandidates,
   hireIntoJob
 } from './careerEducationEngine.js';
-import { colleaguesOf, bossOf, ensureJobActionState } from './careerActions.js';
+import { colleaguesOf, bossOf, ensureJobActionState, promotionTenureSkillBonus } from './careerActions.js';
 import { rememberDeed } from './soulEngine.js';
 import { crisisInfo, CRISIS_HEADHUNTER_MULT } from './careerConsequences.js';
 
@@ -406,7 +407,8 @@ export function promotionScoreParts(S) {
   const performance = job.performance ?? 65;
   const bossRespect = boss ? boss.rel.respect : 60;
   const steppedUpBonus = (st.steppedUp?.length || 0) * 3;
-  const base = performance + bossRespect + steppedUpBonus + refBonus + mentorBonus + rivalTerm;
+  const { tenureBonus, skillBonus, yearsAtFirm, avgSkill } = promotionTenureSkillBonus(S);
+  const base = performance + bossRespect + steppedUpBonus + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus;
   return {
     performance: Math.round(performance),
     bossRespect: Math.round(bossRespect),
@@ -415,6 +417,10 @@ export function promotionScoreParts(S) {
     refBonus: Math.round(refBonus),
     mentorBonus,
     rivalTerm,
+    tenureBonus,
+    skillBonus,
+    yearsAtFirm,
+    avgSkill,
     base,
     min: Math.round(base),
     max: Math.round(base + 20),
@@ -548,7 +554,7 @@ export function headhunterEligible(S) {
     return { ok: false, reason: 'a recruiter only just called. They will not call again so soon' };
   }
   const auth = canLegallyWorkInCurrentCountry(S);
-  if (!auth.allowed || auth.partTimeOnly) return { ok: false, reason: 'your permission to work does not cover a full-time move right now' };
+  if (!auth.allowed || auth.partTimeOnly || auth.sponsorSearch) return { ok: false, reason: 'your permission to work does not cover a full-time move right now' };
   return { ok: true };
 }
 
@@ -639,6 +645,7 @@ function buildHeadhunterOffer(S) {
     fromEmployer: job.employer,
     fromTrack: job.track,
     expiresTurn: S.turn + HEADHUNTER_OFFER_MONTHS,
+    expiresMonthIndex: S.year * 12 + S.month + HEADHUNTER_OFFER_MONTHS,
     status: 'open',
     achievementId: latest ? (latest.id || null) : null,
     achievementLabel: latest ? latest.label : null
@@ -691,7 +698,7 @@ export function acceptHeadhunterOffer(S) {
   if (!job) return { ok: false, msg: 'You are not employed any more. The offer has lapsed.' };
   if (staleOffer(S, m)) { m.offer = null; return { ok: false, msg: 'That offer has lapsed: it was made for your previous job, or its window has closed.' }; }
   const auth = canLegallyWorkInCurrentCountry(S);
-  if (!auth.allowed || auth.partTimeOnly) {
+  if (!auth.allowed || auth.partTimeOnly || auth.sponsorSearch) {
     return { ok: false, msg: 'Your permission to work does not cover this move right now. The offer ends.' };
   }
   const oldEmployer = job.employer;
@@ -1022,6 +1029,12 @@ export function rivalAction(S, kind) {
 export function tickCareerMarketMonth(S) {
   if (!S || (S.player?.age ?? 0) < 18) return;
   const m = ensureCareerMarket(S);
+  /* Autonomous retirement pays the pot out on the same record manual
+     retirement uses. */
+  if (S.career.retired && (m.pension?.pot || 0) > 0) {
+    const out = payOutPensionPot(S);
+    if (out.monthlyTopUp > 0) S.career.monthlyPension = (Number(S.career.monthlyPension) || 0) + out.monthlyTopUp;
+  }
   /* The pot stays invested whether you work or not. */
   applyPensionGrowth(S);
   const job = S.career.job;
@@ -1031,6 +1044,13 @@ export function tickCareerMarketMonth(S) {
   }
   if (m.mentor && !liveMentor(S)) m.mentor = null;
   ensurePension(S);
+  /* Slice C: Skip Ahead pauses an open offer's deadline month for month,
+     so it can never expire unseen. The skip also stops when an offer
+     arrives (gameLoop), and the card stays on the Career landing page. */
+  if (m.offer && isSkipAhead(S) && Number.isFinite(m.offer.expiresTurn)) {
+    m.offer.expiresTurn += 1;
+    if (Number.isFinite(m.offer.expiresMonthIndex)) m.offer.expiresMonthIndex += 1;
+  }
   /* An open offer expires after 3 months — they hire someone else. */
   if (m.offer && !m.offer.warned && S.turn >= m.offer.expiresTurn - 1) {
     m.offer.warned = true;
