@@ -1671,12 +1671,17 @@ function renderActiveSceneHtml(S) {
           const lbl = typeof ch.label === 'function' ? ch.label(S) : ch.label;
           return `
             <button type="button" class="choice-btn" data-action="choose-scene" data-idx="${idx}" ${avail ? '' : 'disabled'}>
-              ${esc(lbl)}
+              <span class="choice-label">${esc(lbl)}</span>
             </button>
             ${avail ? '' : (limitLock ? lockReason('Credit limit reached', limitLock) : sceneChoiceLockReason(S, ch, lbl))}
           `;
           };
-          if (sc.choices.length <= 6) return sc.choices.map(choiceHtml).join('');
+          /* A navigation picker (university, major, study-abroad country)
+             is a list the player came to browse: folding it hid most of
+             the buttons inside a closed details, so at phone width the
+             list read as a few options and blank space. Every option
+             prints; ordinary decision cards keep the fold. */
+          if (sc.choices.length <= 6 || sc.navigation) return sc.choices.map(choiceHtml).join('');
           /* Exit/navigation choices (ch.exit) always stay visible so the way out is never hidden inside the fold. */
           const idxAll = sc.choices.map((ch, i) => i), idxExit = idxAll.filter(i => sc.choices[i].exit), idxRest = idxAll.filter(i => !sc.choices[i].exit);
           const shown = idxRest.slice(0, 5), folded = idxRest.slice(5);

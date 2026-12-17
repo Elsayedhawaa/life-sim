@@ -1049,6 +1049,21 @@ body {
   z-index: 500;
 }
 
+/* P0-3 (390px): the dock buttons wrap to three lines each on a phone,
+   so the dock measures 113px, and 180px with the skip receipt above
+   them — taller than the 148px body padding, which left the last
+   options under the sticky footer at full scroll. Phone padding and
+   anchored scrolling now clear the tallest dock plus the safe area. */
+@media (max-width: 600px) {
+  body { padding-bottom: 208px; }
+  html { scroll-padding-bottom: 208px; }
+}
+
+/* P0-2: a choice label is a flex item beside its roman numeral; without
+   min-width: 0 a long university/major label cannot shrink or wrap
+   inside the button at phone width. */
+.choice-label { min-width: 0; overflow-wrap: anywhere; }
+
 /* v364 — skip receipt: one line above the dock buttons saying how far the
    last Skip ahead went. Slim, secondary ink, no accent fill, so it never
    competes with the two buttons under it. */
@@ -2655,6 +2670,7 @@ h1, h2, h3,
   border-radius: 12px;
   border: 1px solid var(--line-strong);
   background: var(--bg-card);
+  color: var(--ink-main);
   padding: 14px 16px;
   font-size: 0.98rem;
   transition: border-color 0.15s ease, transform 0.15s ease;
