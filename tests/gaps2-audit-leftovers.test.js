@@ -67,14 +67,27 @@ S.player.appearance = { ...(S.player.appearance || {}),
     'country buttons are inside the fold, still on the page');
 }
 
-/* Trips: with no unpaid leave, total cash is the travel cost already named. */
+/* Trips (category-first): region cards only, zero destination rows
+   until a region is chosen; then the chosen region pages its rows.
+   With no unpaid leave, total cash is the travel cost already named. */
 {
   const html = renderLifestyleTabHtml(S, { lifeSub: 'travel' });
   const txt = strip(html);
-  ok(txt.includes('Travel cost:'), 'trip rows still name the travel cost');
-  ok(!txt.includes('Total cash'), 'no row repeats that cost as total cash when nothing is added');
-  ok(!/\d+ travel days · \d+ left this month/.test(txt),
+  ok((html.match(/Travel cost:/g) || []).length === 0
+    && txt.includes('Where to go 111 destinations · calendar days spent travelling are limited each month Choose a region, or search, to see destinations. At home 15 destinations Middle East and North Africa 21 destinations Europe 31 destinations'),
+    'trips category-first: region cards only, zero destination rows initially');
+  ok(!txt.includes('Total cash') && !txt.includes('travel days left this month'),
+    'no trip row wording before a region is chosen');
+  const chosen = renderLifestyleTabHtml(S, { lifeSub: 'travel', vacRegion: 'europe', vacPage: 0, vacQuery: '' });
+  const chosenTxt = strip(chosen);
+  ok((chosen.match(/Travel cost:/g) || []).length === 12
+    && chosenTxt.includes('Showing 1–12 of 31 destinations · page 1 of 3')
+    && chosenTxt.includes('Giethoorn & Weerribben Canals (3 days) Travel cost: 43,547 EGP 30 travel days left this month'),
+    'chosen region pages 12 trip rows naming the travel cost');
+  ok(!chosenTxt.includes('Total cash'), 'no row repeats that cost as total cash when nothing is added');
+  ok(!/\d+ travel days · \d+ left this month/.test(chosenTxt),
     'trip rows do not repeat the days the destination name already carries');
-  ok(txt.includes('travel days left this month'), 'days left this month still said once per row');
+  ok((chosenTxt.match(/travel days left this month/g) || []).length === 12,
+    'days left this month still said once per row');
 }
 console.log('gaps2 audit leftovers ok');

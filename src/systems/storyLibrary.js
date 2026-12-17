@@ -870,7 +870,7 @@ export function collectExtendedLifeScenes(S, addOnce) {
     }));
   }
 
-  if (age >= 60) {
+  if (age >= 60 && !S.willPlan?.draftedYear) {
     addOnce('st_sixty_estate_reflection', () => ({
       key: 'st_sixty_estate_reflection',
       category: 'milestone',
@@ -996,7 +996,7 @@ function chapterBeats(S, id) {
     else open('Finish your education');
     if (employed) done(`Working${S.career.job?.title ? ` as ${S.career.job.title}` : ''}`);
     else if (hasBusiness) done('Running your own business');
-    else open(hasWorkHistory(S)?'Find your next job':'Find your first job');
+    else open(hasWorkHistory(S)||(S.player?.age||0)>=30?'Find your next job':'Find your first job');
     if((Number(S.money?.savings)||0)>0)done('Savings of your own recorded');else open('Build savings of your own');
     return beats;
   }
@@ -1065,7 +1065,8 @@ export function getCurrentChapter(S) {
   if (retired || age >= 65) id = 'twilight';
   else if (age < 6) id = 'childhood';
   else if (age < 18 && !finishedSchool) id = 'school';
-  else if (age >= 50 && youngKids === 0 && (married || kids > 0 || employed || workedBefore)) id = 'long_middle';
+  else if (age >= 50 && youngKids === 0) id = 'long_middle';
+  else if (age >= 40 && finishedSchool && !inUniversity) id = married || livingKids > 0 ? 'family' : 'building';
   else if (married || livingKids > 0) id = 'family';
   else if ((employed||workedBefore) && finishedSchool && !inUniversity) id = 'building';
   else id = 'first_steps';

@@ -356,3 +356,7 @@ friend-voice-me.test.js
 full-review-c-career-skip.test.js
 full-review-c-life-debt.test.js
 full-review-c-visa-business.test.js
+full-review-d-catalogue.test.js
+full-review-d-estate-continuation.test.js
+full-review-d-text-controls.test.js
+bottom-dock-320.test.js

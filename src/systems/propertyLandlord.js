@@ -365,13 +365,13 @@ export function homeAccidentMonthlyChance(S, prop) {
   const L = normalizeLandlordState(S, prop);
   if ((L.damage || []).some(d => d.accident && d.status === 'open')) return 0;
   const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
-  if (Number(L.lastAccidentIdx) && nowIdx - Number(L.lastAccidentIdx) < 3) return 0;
+  if (Number(L.lastAccidentIdx) && nowIdx - Number(L.lastAccidentIdx) < 12) return 0;
   const cond = Number(prop.conditionPct ?? 100);
   const occ = accidentOccupancy(S, prop, L);
   let chance = 0.006;
   chance *= cond < 40 ? 2.4 : cond < 60 ? 1.7 : 1;
   chance *= occ === 'empty' ? 1.3 : occ === 'tenanted' ? 1.1 : 1;
-  return Math.min(0.03, chance);
+  return Math.min(0.015, chance);
 }
 /* Record one accident: damage record, journal line, repair choice.
    Money moves only when the player chooses a repair (fixDamage). */
@@ -395,7 +395,7 @@ export function recordHomeAccident(S, prop, key) {
     ? 'Tenant damage: it comes from the deposit, not insurance.'
     : claim > 0
       ? insuranceClaimWords(S, prop, dmg)
-      : 'No cover pays for this. A proper repair is your bill in full.';
+      : 'No cover pays for this. A proper repair is your bill in full. Basic home insurance would cover the next accident, not this one.';
   recordJournal(S, `${spec.label} at ${prop.name}. Proper repair ${formatMoney(costLocal, S.country)}. ${coverNote}`, 'housing');
   const cheap = Math.round(costLocal * 0.4);
   queueScene(S, decorateLandlordScene(S, {
@@ -409,7 +409,8 @@ export function recordHomeAccident(S, prop, key) {
         effect: () => fixDamage(S, prop.id, dmg.id, 'full') },
       { label: `Fix it cheaply (${formatMoney(cheap, S.country)}, no insurance, may break again)`,
         effect: () => fixDamage(S, prop.id, dmg.id, 'cheap') },
-      { label: 'Leave it for now (condition falls)', effect: () => fixDamage(S, prop.id, dmg.id, 'ignore') }
+      { label: 'Leave it for now (condition falls)', effect: () => fixDamage(S, prop.id, dmg.id, 'ignore') },
+      ...(claim > 0 || spec.tenantCaused ? [] : [{ label: 'Take out basic home insurance for next time (it does not pay for this damage)', effect: (st) => { const r = setPropertyInsurance(st, prop.id, 'basic'); recordJournal(st, r?.ok ? `Basic home insurance taken out on ${prop.name} for the next accident. This damage is still your bill.` : `Basic home insurance could not be taken out on ${prop.name}: ${r?.msg || 'not available'}.`, 'housing'); } }])
     ]
   }, { kind: 'damage', propId: prop.id, tenantId: L.tenant?.personId || null, damageId: dmg.id, accident: true }));
   return dmg;
@@ -1139,6 +1140,7 @@ export function tenantSearchFor(S, prop) {
    way. One refusal, read by the search and by the signing writer
    every route goes through; calling the sale off opens it again. */
 function newTenantRefusal(S, prop) {
+  if (prop && Number(prop.conditionPct ?? 100) < CONDITION_UNLETTABLE_PCT) return `${prop.name} is at ${Math.round(Number(prop.conditionPct) || 0)}% condition, below ${CONDITION_UNLETTABLE_PCT}%. Repair it back to at least ${CONDITION_UNLETTABLE_PCT}% before anyone will rent it.`;
   const building = prop?.isUnit ? buildingOfUnit(S, prop) : null;
   const converting = convertingBlocker(S, prop, building);
   if (converting) return { ok: false, msg: converting };
@@ -1151,6 +1153,7 @@ export function openTenantSearch(S, prop) {
   if (!prop) return { ok: false, msg: 'Property not found.' };
   const L = normalizeLandlordState(S, prop);
   if (L.tenant) return { ok: false, msg: `${prop.name} already has a tenant (${L.tenant.name}).` };
+  if (Number(prop.conditionPct ?? 100) < CONDITION_UNLETTABLE_PCT) return { ok: false, msg: `${prop.name} is at ${Math.round(Number(prop.conditionPct) || 0)}% condition, below ${CONDITION_UNLETTABLE_PCT}%. Repair it back to at least ${CONDITION_UNLETTABLE_PCT}% before anyone will rent it.` };
   const saleRefusal = newTenantRefusal(S, prop);
   if (saleRefusal) return saleRefusal;
   if (L.depositSettlement?.status === 'pending') return { ok: false, msg: 'Settle the previous deposit before finding a new tenant.' };
@@ -1347,18 +1350,17 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
   /* P4 item 7 - the drift itself stays on the card; the two moments it changes meaning are said, once each, and re-armed when a repair
      lifts the home back above them. */
   if (prop.conditionPct >= CONDITION_CUE_PCT) L.conditionLowNoted = false;
-  if (prop.conditionPct > CONDITION_FLOOR_PCT) L.conditionFloorNoted = false;
   if (condBefore >= CONDITION_CUE_PCT && prop.conditionPct < CONDITION_CUE_PCT && !L.conditionLowNoted) {
     L.conditionLowNoted = true;
     const rentNow = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
     const saleShare = Math.round((0.72 + (prop.conditionPct / 100) * 0.28) * 100);
     recordJournal(S, `${prop.name} has slipped under ${CONDITION_CUE_PCT}% condition, the point where a home starts to cost you. At this shape it lets for about ${aboutMoney(rentNow, S.country)} a month and sells for about ${saleShare}% of its worth. Repairs come more often. Keep it in good shape from the Real Estate tab.`, 'housing');
   }
-  if (condBefore > CONDITION_FLOOR_PCT && prop.conditionPct <= CONDITION_FLOOR_PCT && !L.conditionFloorNoted) {
+  if (condBefore >= CONDITION_UNLETTABLE_PCT && prop.conditionPct < CONDITION_UNLETTABLE_PCT && !L.conditionFloorNoted) {
     L.conditionFloorNoted = true;
-    const rentFloor = Math.round(convertCurrency(marketMonthlyRentNative(S, prop), prop.country || S.country, S.country, S.year));
-    recordJournal(S, `${prop.name} is down to ${CONDITION_FLOOR_PCT}% condition and will not fall further on its own. At the lowest it lets for about ${aboutMoney(rentFloor, S.country)} a month and sells for about 79% of its worth. It stays there until you repair it.`, 'housing');
+    recordJournal(S, `${prop.name} has fallen below ${CONDITION_UNLETTABLE_PCT}% condition (${Math.round(prop.conditionPct)}%). It cannot be let until you repair it back to at least ${CONDITION_UNLETTABLE_PCT}%, and it will keep falling toward ${CONDITION_FLOOR_PCT}% if you leave it. Repair it from the Real Estate tab.`, 'housing');
   }
+  if (prop.conditionPct >= CONDITION_UNLETTABLE_PCT) L.conditionFloorNoted = false;
 
   /* v518 - the value of a home is money from the year it was bought, and only the market cycle moved it, so a home
      bought in 2026 was still 2026 money in 2035 and sold for it. It now follows the country's own house-price curve
@@ -1658,7 +1660,8 @@ export const RETURN_TO_WORK_MONTHLY = 0.35;
    renewal is accepted). One line at the moment each changes meaning, never one a month: condition crossing below 70 and reaching its
    25 floor, and the standing word changing band. */
 export const CONDITION_CUE_PCT = 70;
-export const CONDITION_FLOOR_PCT = 25;
+export const CONDITION_FLOOR_PCT = 5;
+export const CONDITION_UNLETTABLE_PCT = 25;
 export function tenancyStandingWord(v) {
   const x = Number(v) || 0;
   return x >= 75 ? 'good' : x >= 50 ? 'fair' : x >= 30 ? 'strained' : 'poor';
@@ -3387,7 +3390,7 @@ export function restoreLandlordScene(S,saved){
  /* Full review A: an arrears card is rebuilt from the one current
     balance on restore, never replayed from its snapshot. */
  if(q.kind==='arrears'&&t){const parts=arrearsSceneParts(S,prop,t);q.title=parts.title;q.text=parts.text;q.labels=parts.labels;}
- const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_nopay'?(q.nopayFirst==='time'?[st=>giveTenantTime(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]: [st=>startEviction(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]):q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
+ const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_nopay'?(q.nopayFirst==='time'?[st=>giveTenantTime(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]: [st=>startEviction(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]):q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?[...['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)),st=>{const r=setPropertyInsurance(st,q.propId,'basic');const pr=findPropertyOrUnit(st,q.propId);recordJournal(st,r?.ok?`Basic home insurance taken out on ${pr?.name||'the home'} for the next accident. This damage is still your bill.`:`Basic home insurance could not be taken out: ${r?.msg||'not available'}.`,'housing');return r;}]:['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
  return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:(q.kind==='lease_nopay'&&q.labels.length===2?[actions[0],actions[2]]:actions.slice(0,q.labels.length)).map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }
 

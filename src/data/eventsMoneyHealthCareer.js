@@ -10016,7 +10016,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_internship',
         category: 'school',
         title: "A training job offer",
-        text: `A company offers you an training job. Three months, real work, ${formatMoney(A, S.country)} a month, and a foot in the door of the career you want. It clashes with your summer plans.`,
+        text: `A company offers you a training job. Three months, real work, ${formatMoney(A, S.country)} a month, and a foot in the door of the career you want. It clashes with your summer plans.`,
         choices: [
           {
             label: "Take the training job",

@@ -191,13 +191,28 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   ok(strip(visibleHtml(app)).includes('Looks & clothes Pets Your look Looks: 51% · People skills: 45')
     && !strip(visibleHtml(app)).includes('Looks and clothes'),
     `appearance heading once: ${visibleWords(app)} visible words (was 66)`);
+  /* Cars (category-first): type cards only, zero new-car rows until a
+     type is chosen; the type counts sum to the headed total. Then the
+     chosen type pages 12 rows and its card count is the page total. */
   const cars = renderLifestyleTabHtml(S, { lifeSub: 'cars' });
   const carsText = strip(visibleHtml(cars));
-  const carsHeaded = Number((carsText.match(/New cars \((\d+)\)/) || [])[1]);
+  const carsHeaded = Number((carsText.match(/New cars \((\d+) cars\)/) || [])[1]);
+  const typeCounts = [...carsText.matchAll(/(?:Small|Compact|Family|Executive|Luxury|Sports) cars (\d+) cars|SUVs (\d+) cars|Trucks (\d+) car\b|Family vans (\d+) cars|Vans (\d+) car\b/g)]
+    .map(m => Number(m.slice(1).find(Boolean)));
   const carsDrawn = (cars.match(/data-panel="car-/g) || []).length;
-  ok(carsHeaded > 0 && carsHeaded === carsDrawn
-    && carsText.includes('tap a type, then a brand')
+  ok(carsHeaded === 167 && typeCounts.length === 10
+    && typeCounts.reduce((a, b) => a + b, 0) === carsHeaded
+    && carsDrawn === 0
+    && carsText.includes('New cars (167 cars) · choose a type, or search, to see cars Small cars 9 cars Compact cars 21 cars Family cars 7 cars SUVs 101 cars Executive cars 9 cars Luxury cars 6 cars Sports cars 9 cars Trucks 1 car Family vans 3 cars Vans 1 car')
     && !carsText.includes('tap a kind'),
-    `cars plain word: head says ${carsHeaded}, page draws ${carsDrawn}, ${visibleWords(cars)} visible words`);
+    `cars category-first: head says ${carsHeaded}, type cards sum to it, page draws ${carsDrawn} new-car rows, ${visibleWords(cars)} visible words`);
+  const chosen = renderLifestyleTabHtml(S, { lifeSub: 'cars', carClass: 'suv', carPage: 0 });
+  const chosenText = strip(visibleHtml(chosen));
+  const chosenDrawn = (chosen.match(/data-panel="car-/g) || []).length;
+  ok(chosenDrawn === 12
+    && chosenText.includes('Showing 1–12 of 101 cars · page 1 of 9')
+    && chosenText.includes('Nissan Magnite (CROSS · 100 HP) Cash with registration: 885,800 EGP')
+    && !chosenText.includes('tap a kind'),
+    `cars chosen type pages its rows: SUV card says 101, page draws ${chosenDrawn}, ${visibleWords(chosen)} visible words`);
 }
 console.log('batch35 audit ok');

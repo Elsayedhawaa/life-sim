@@ -963,7 +963,7 @@ function decidePromotion(S, approach) {
   else if (steppedUp === 0) reason = 'the other candidate had led more projects and stepped up more visibly than you';
   else if (boss && boss.rel.respect < 70) reason = `${boss.firstName} could not argue your case strongly enough in the room. Their respect for you is ${Math.round(boss.rel.respect)}%`;
   else reason = 'the other candidate had more years in the grade than you';
-  recordJournal(S, `Passed over for ${rung.title} at ${job.employer}: ${reason}. The application stays on your record. Fix it and apply again.`, 'career');
+  recordJournalCapped(S, 'passed_over', [`Passed over for ${rung.title} at ${job.employer}: ${reason}. The application stays on your record. Fix it and apply again.`], 'career', 3);
 }
 
 /* ------------------------------------------------------------------ */
