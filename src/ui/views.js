@@ -8013,7 +8013,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
   /* v681 (item 35): a trip home is not a holiday. "Visit Family (Home)" was
      offered to a player who already lives in that country, at 10 days and the
      same money as Dubai. A place you live is not a destination you fly to. */
-  const leisure = ALL_VACATIONS.filter(v => !v.pilgrimage && !(v.id === 'home' && v.country === S.country) && tripOnOffer(S, v) && (!q || `${v.name} ${v.country || ''}`.toLowerCase().includes(q)))
+  const leisure = ALL_VACATIONS.filter(v => !v.pilgrimage && tripOnOffer(S, v) && (!q || `${v.name} ${v.country || ''}`.toLowerCase().includes(q)))
     .map(v => ({ v, home: vacationFor(S, v).country === S.country ? 0 : 1 }))
     .sort((a, b) => a.home - b.home)
     .map(x => x.v);
