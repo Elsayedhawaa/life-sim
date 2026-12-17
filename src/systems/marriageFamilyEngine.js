@@ -25,6 +25,7 @@ import { V1_CHILD_NURSERIES, V1_CHILD_ACTIVITIES } from '../data/megaCareerEduMe
 import { rememberDeed, emitFact, closeMarriageWithoutCouple } from './soulEngine.js';
 import { pickFirstName } from '../data/names.js';
 import { tickChildSchooling } from './educationFunding.js';
+import { saneJobTitleForAge, jobFitsAge } from '../core/stateTruth.js';
 
 /* v2.12 — ONE place that decides whether meeting someone new would open
    an additional-spouse path. Read entirely from the country's own marriage
@@ -91,7 +92,7 @@ export function introducePartnerProspect(S, channel = 'social') {
     city: S.city,
     excludeNames: used,
     traits: channel === 'family_intro' ? { traditionalism: randInt(S, 62, 92) } : undefined,
-    jobTitle: partnerWorks ? pick(S, partnerJobTitles(S.year)) : 'Graduate',
+    jobTitle: partnerWorks ? saneJobTitleForAge(pick(S, partnerJobTitles(S.year)), partnerAge, partnerJobTitles(S.year).filter(t => jobFitsAge(t, partnerAge))) : (partnerAge < 22 ? 'Student' : 'Graduate'),
     monthlyIncomeNative: partnerWorks ? Math.round(basePay * (0.9 + rand(S) * 0.7)) : 0,
     savingsLocal: Math.round(basePay * randInt(S, 2, 10)),
     affection: channel === 'family_intro' ? 58 : 70,
@@ -311,6 +312,33 @@ export function qaimaQuote(S, tierChoice = 'standard', signQaima = true) {
   return { signed, value: signed ? Math.max(baseQaima, gehazAlready + quote.shabkaCost) : 0, base: baseQaima, gehazAlready };
 }
 
+/* One gate, read by the button and the engine: time together (a family
+   introduction moves faster, neither is same-day) and a said-not-yet
+   cooldown. Arranged paths keep their own shorter road. */
+export function proposalGate(S, partner) {
+  if (!partner || !partner.alive) return { ok: false, reason: 'Meet a partner first.' };
+  const nowAbs = S.year * 12 + (S.month || 1);
+  const couple = getCoupleForSpouse(S, partner.id);
+  let datingSince = partner.courtship?.startedAt ?? (couple?.stage === 'dating' && couple.stageSince ? couple.stageSince.year * 12 + couple.stageSince.month : null);
+  if (!Number.isFinite(datingSince)) {
+    const memoryMonths = (partner.rel?.memories || [])
+      .filter(m => Number.isFinite(m?.year) && Number.isFinite(m?.month))
+      .map(m => m.year * 12 + m.month);
+    datingSince = memoryMonths.length ? Math.min(...memoryMonths) : nowAbs;
+  }
+  const monthsDating = Math.max(0, nowAbs - datingSince);
+  const needMonths = partner.metChannel === 'family_intro' ? 2 : 3;
+  if (monthsDating < needMonths) {
+    return { ok: false, monthsDating, needMonths,
+      reason: `You have only been seeing ${partner.firstName} for ${monthsDating} month${monthsDating === 1 ? '' : 's'}. Give it at least ${needMonths} months before proposing.` };
+  }
+  if (partner.proposalCooldownUntil && partner.proposalCooldownUntil > nowAbs) {
+    return { ok: false, monthsDating, needMonths,
+      reason: `${partner.firstName} said not yet. Give it ${partner.proposalCooldownUntil - nowAbs} more month${partner.proposalCooldownUntil - nowAbs === 1 ? '' : 's'} before asking again.` };
+  }
+  return { ok: true, monthsDating, needMonths, reason: '' };
+}
+
 /* Propose Formal Engagement — Enforces Country Customs, Wali Vetting, Medical Screening & Mixed-Marriage Permits! */
 export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) {
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
@@ -400,14 +428,8 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     partner.courtship = { startedAt: datingSince, lastTimeAt: nowAbs, deferrals: 0, history: [], serial: 0 };
   }
   {
-    const monthsDating = nowAbs - datingSince;
-    const needMonths = partner.metChannel === 'family_intro' ? 2 : 3;
-    if (monthsDating < needMonths) {
-      return { ok: false, msg: `You have only been seeing ${partner.firstName} for ${monthsDating} month${monthsDating === 1 ? '' : 's'}. Give it at least ${needMonths} months before proposing.` };
-    }
-    if (partner.proposalCooldownUntil && partner.proposalCooldownUntil > nowAbs) {
-      return { ok: false, msg: `${partner.firstName} said not yet. Give it ${partner.proposalCooldownUntil - nowAbs} more month${partner.proposalCooldownUntil - nowAbs === 1 ? '' : 's'} before asking again.` };
-    }
+    const gate = proposalGate(S, partner);
+    if (!gate.ok) return { ok: false, msg: gate.reason };
     const affection = partner.rel?.affection ?? 55;
     const trust = partner.rel?.trust ?? 55;
     const consentProb = affection >= 68 && trust >= 58 ? 0.97 : affection >= 62 ? 0.85 : affection >= 55 ? 0.6 : 0.3;
@@ -804,18 +826,12 @@ export function tickEngagementConsent(S, { erode = true } = {}) {
 
 export function toggleEngagementPrenup(S) {
   if (!S.marriage.engagement) return { ok: false, msg: 'Must be engaged first.' };
+  const partner = S.people[S.marriage.engagement.partnerId];
   const consent = tickEngagementConsent(S, { erode: false });
   if (consent?.cancelled) return { ok: false, msg: consent.line };
-  const engCouple = getCoupleForSpouse(S, partner.id);
-  const engSince = engCouple?.engagementStartedAt || (engCouple?.stage === 'engaged' ? engCouple.stageSince : null);
-  if (engSince) {
-    const engMonths = S.year * 12 + S.month - (engSince.year * 12 + engSince.month);
-    if (engMonths < 2) return { ok: false, msg: `You only got engaged ${engMonths} month${engMonths === 1 ? '' : 's'} ago. A wedding needs at least two months of engagement to plan.` };
-  }
   const prof = getMarriageProfile(S.country, S.year);
   if (prof.hasMahr) return { ok: false, msg: 'In Sharia marriage contracts, financial terms are governed by Mahr & separate-property law rather than Western prenups.' };
 
-  const partner = S.people[S.marriage.engagement.partnerId];
   const couple = partner ? getCoupleForSpouse(S, partner.id) : null;
   if (!S.marriage.engagement.prenupSigned) {
     if (partner && partner.traits.warmth > 75 && partner.traits.pride > 70) {
@@ -827,14 +843,14 @@ export function toggleEngagementPrenup(S) {
       syncCoupleToLegacy(S, couple);
     }
     recordJournal(S, `Drafted and signed a formal prenuptial asset agreement with ${partner?.firstName || 'your partner'}.`, 'family');
-    return { ok: true, msg: 'Prenup signed.' };
+    return { ok: true, msg: `Prenup signed with ${partner?.firstName || 'your partner'}. It is on the marriage record and divorce will read it.` };
   } else {
     S.marriage.engagement.prenupSigned = false;
     if (couple) {
       couple.money.prenupSigned = false;
       syncCoupleToLegacy(S, couple);
     }
-    return { ok: true, msg: 'Prenup torn up.' };
+    return { ok: true, msg: 'Prenup torn up. The marriage record no longer carries one.' };
   }
 }
 
@@ -1449,7 +1465,10 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   if(options.assetMode==='buyout'&&S.money.cash+S.money.savings<divorceBuyoutRequired(S,targetId))return{ok:false,msg:'Not enough liquid cash for the asset buyout and settlement. Save more or choose sale.'};
   if(!options.confirmed){
     const children=divorceChildren(S,targetId);
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:'This agreement, not law everywhere. No prenup: homes bought after the wedding (even abroad), cars and cash gains split 50/50 after debts. Sell, or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split. Mahr still owed is settled on its own. Child support runs to the age limit for that country (UK: past 16 only in qualifying education); late payments stay owed. Cheating adds no money penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    const planCouple=getCoupleForSpouse(S,targetId);
+    const planContract=(S.marriage.contracts||[]).find(c=>c.spouseId===targetId&&c.active)||{};
+    const planPrenup=planCouple?!!planCouple.money.prenupSigned:!!planContract.prenupSigned;
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:(planPrenup?'This agreement, not law everywhere. Your signed prenup is on the marriage record: separate assets stay separate under it, and this settlement reads it. Sell,':'This agreement, not law everywhere. No prenup on the marriage record: homes bought after the wedding (even abroad), cars and cash gains split 50/50 after debts. Sell,')+' or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split. Mahr still owed is settled on its own. Child support runs to the age limit for that country (UK: past 16 only in qualifying education); late payments stay owed. Cheating adds no money penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
     return {ok:true,msg:'Review the agreement and where the children live.'};
   }
 

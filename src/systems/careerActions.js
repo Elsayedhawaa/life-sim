@@ -1156,7 +1156,8 @@ export function tickCareerActionsMonthly(S) {
   if (ls.lapsed && !st.licence.lapsedNoted) {
     st.licence.lapsed = true;
     st.licence.lapsedNoted = true;
-    recordJournal(S, `Your licence check is overdue (${ls.medicalOverdue ? 'fitness medical' : ''}${ls.medicalOverdue && ls.simOverdue ? ' and ' : ''}${ls.simOverdue ? 'simulator' : ''}${ls.renewalLapsed ? 'board renewal' : ''}), renew it under Train & Licences. Flying duty is suspended for pilots with overdue medical/simulator checks; you are put on ground duty at 50% base pay. Promotion and overtime are blocked until renewed.`, 'career');
+    const flying = ls.simOverdue || /pilot|first officer|captain|aviation/i.test(`${job.title || ''} ${job.track || ''}`);
+    recordJournal(S, `Your licence check is overdue (${ls.medicalOverdue ? 'fitness medical' : ''}${ls.medicalOverdue && ls.simOverdue ? ' and ' : ''}${ls.simOverdue ? 'simulator' : ''}${ls.renewalLapsed ? 'board renewal' : ''}), renew it under Train & Licences.${flying ? ' Flying duty is suspended for pilots with overdue medical/simulator checks; you are put on ground duty at 50% base pay.' : ''} Promotion and overtime are blocked until renewed.`, 'career');
   } else if (!ls.lapsed) {
     st.licence.lapsed = false;
     st.licence.lapsedNoted = false;

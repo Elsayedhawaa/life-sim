@@ -21,7 +21,8 @@ export const SCHOOL_TRACKS = {
     { id: 'egy_stem', label: 'STEM School Track', desc: 'Science, technology, engineering and maths in English at a STEM school. Very competitive entry.' },
     { id: 'egy_igcse', label: 'British IGCSE / A-Levels', desc: 'Cambridge IGCSE then A-Levels at a British-system school.' },
     { id: 'egy_american', label: 'American Diploma', desc: 'US high-school diploma with SAT / ACT at an American-system school.' },
-    { id: 'egy_french', label: 'French Baccalaureate', desc: 'Baccalauréat at a French-language school such as Sainte-Famille or Saint-Marc.' }
+    { id: 'egy_french', label: 'French Baccalaureate', desc: 'Baccalauréat at a French-language school such as Sainte-Famille or Saint-Marc.' },
+    { id: 'egy_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school. Not Thanaweya Amma.' }
   ],
   sau: [
     { id: 'sau_science', label: 'Tawjihi: Science Path', desc: 'Science stream plus Qudurat and Tahsili tests for university admission.' },

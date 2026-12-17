@@ -9,6 +9,7 @@ import { getAutoInsuranceTier, carCatalogRow } from './economyEngine.js';
 import { carValueInPlayerMoney } from './carResale.js';
 import { clamp } from '../core/rng.js';
 import { queueScene, recordJournal, walletMove } from '../core/schema.js';
+import { partnerLabelFor } from '../core/stateTruth.js';
 import { formatMoney } from '../data/countries.js';
 import { deathSentence } from './soulEngine.js';
 
@@ -82,7 +83,7 @@ function announce(S, kind, { title, text, personId = null, facts = {}, journal =
   const key = `major_${kind}_${S.year}_${S.month}_${personId || 'self'}`;
   const who = personId ? S.people?.[personId] : null;
   const roleKey = facts.role || (/^(separation|divorce|affair)/.test(kind) ? 'spouse' : null);
-  const people = kind !== 'death' && who && who.firstName && roleKey ? [{ name: who.firstName, label: (ROLE_WORD[roleKey] || '').replace('your spouse', who.gender === 'f' ? 'your wife' : who.gender === 'm' ? 'your husband' : 'your spouse') }].filter((x) => x.label) : [];
+  const people = kind !== 'death' && who && who.firstName && roleKey ? [{ name: who.firstName, label: roleKey === 'spouse' || roleKey === 'partner' ? `your ${partnerLabelFor(S, who)}` : (ROLE_WORD[roleKey] || '') }].filter((x) => x.label) : [];
   queueScene(S, {
     people,
     key, baseId: key, category: 'milestone', title, text, urgent: true, major: true, majorKind: kind, maxPerLife: 99,

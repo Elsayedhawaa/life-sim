@@ -71,6 +71,7 @@ import { monthIndex } from '../core/monthIndex.js';
 
 import { V1_ACHIEVEMENTS, ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
 import { computeNetWorthLocal, recordJournal, isMarried } from '../core/schema.js';
+import { conditionTreated, checkupGapYears } from '../core/stateTruth.js';
 import { formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency, costLevelVsUsa } from '../data/economy.js';
 import { getMergedCareerTracks } from '../systems/careerEducationEngine.js';
@@ -666,7 +667,7 @@ export function computeStakes(S) {
 
   /* Health: an untreated condition. */
   for (const cond of (S.medical?.conditions || [])) {
-    if (!cond || cond.managed) continue;
+    if (!cond || conditionTreated(cond)) continue;
     stakes.push({
       section: 'Health',
       title: `${cond.label || 'A health condition'} is untreated`,
@@ -680,8 +681,9 @@ export function computeStakes(S) {
      who never had one) means illness would be found late. */
   if ((Number(S.player?.age) || 0) >= 18) {
     const last = S.medical?.lastCheckupYear;
+    const gapYears = checkupGapYears(S);
     const sinceYear = last != null ? Number(last) : Number(S.player.birthYear) + 18;
-    const gap = Number(S.year) - sinceYear;
+    const gap = gapYears != null ? Math.floor(gapYears) : Number(S.year) - sinceYear;
     if (gap >= 5) {
       stakes.push({
         section: 'Health',

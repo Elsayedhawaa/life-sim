@@ -696,7 +696,7 @@ const AGING_SIGNS = [
         label: 'See a doctor about the breathlessness',
         effect: (st) => {
           if (!st.medical) st.medical = {};
-          st.medical.lastCheckupYear = st.year;
+          st.medical.lastCheckupYear = st.year; st.medical.lastCheckupPeriod = st.year * 12 + (st.month || 1);
           st.player.vitals.health = clamp(st.player.vitals.health + 3);
           recordJournal(st, `A doctor checked your heart and lungs after the stairs left you winded. Nothing urgent, but a warning to move more.`, 'health');
         }
@@ -767,7 +767,7 @@ const AGING_SIGNS = [
         label: 'See a doctor and get your memory properly checked',
         effect: (st) => {
           if (!st.medical) st.medical = {};
-          st.medical.lastCheckupYear = st.year;
+          st.medical.lastCheckupYear = st.year; st.medical.lastCheckupPeriod = st.year * 12 + (st.month || 1);
           st.player.vitals.health = clamp(st.player.vitals.health + 2);
           const hasDem = (st.medical.conditions || []).some(c => c.id === 'dementia');
           if (!hasDem && st.player.age >= 68 && mortChance(st, 0.30)) {
