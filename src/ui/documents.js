@@ -200,24 +200,24 @@ export function renderPassportVisualHtml(S) {
       <div class="wl-passport-visual" style="display:grid;grid-template-columns:150px 1fr;border:1.5px solid rgba(20,20,19,0.34);border-radius:12px;overflow:hidden;margin-bottom:10px;background:#FCF9F2;color:#26221B;box-shadow:0 8px 20px -10px rgba(20,20,19,0.18)">
         <div style="background:${coverColor};color:#E8C872;padding:12px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px">
           ${renderGoldCoatOfArmsSvg(spec.coat)}
-          <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;color:#F8E6B0">${esc(passCountry.name.toUpperCase())}</div>
-          <div style="font-size:0.62rem;letter-spacing:0.16em;font-weight:800;opacity:0.9">PASSPORT</div>
-          ${expired ? `<span style="font-size:0.6rem;font-weight:800;padding:2px 7px;border-radius:4px;background:#B42318;color:#FFF">EXPIRED</span>` : ''}
+          <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;color:#F8E6B0">${esc(passCountry.name.toUpperCase())}</div>
+          <div style="font-size:0.75rem;letter-spacing:0.16em;font-weight:800;opacity:0.9">PASSPORT</div>
+          ${expired ? `<span style="font-size:0.75rem;font-weight:800;padding:2px 7px;border-radius:4px;background:#B42318;color:#FFF">EXPIRED</span>` : ''}
         </div>
         <div style="padding:10px 14px;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
           <div style="padding:3px;background:#FFF;border:1px solid rgba(20,20,19,0.22);border-radius:10px">
             ${renderPortraitSvg(S.player, 64, { isMilitaryActive: S.legal.military?.status === 'active_duty' })}
           </div>
           <div class="ps-info" style="flex:1;min-width:200px">
-            <div style="font-size:0.6rem;font-weight:800;color:#6B6257;letter-spacing:0.08em">PASSPORT HOLDER</div>
+            <div style="font-size:0.75rem;font-weight:800;color:#6B6257;letter-spacing:0.08em">PASSPORT HOLDER</div>
             <div style="font-size:1rem;font-weight:800">${esc(S.player.fullName || `${S.player.firstName || ''} ${S.player.familyName || ''}`.trim())}</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 12px;margin-top:6px;font-size:0.8rem">
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">BORN</span><strong>${S.player.birthYear || 'n/a'} · ${esc(S.homeCity || '')}</strong></div>
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong>${esc(passCountry.adjective)}</strong></div>
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUED → EXPIRES</span><strong class="figs">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
-              <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
+              <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">BORN</span><strong>${S.player.birthYear || 'n/a'} · ${esc(S.homeCity || '')}</strong></div>
+              <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong>${esc(passCountry.adjective)}</strong></div>
+              <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">ISSUED → EXPIRES</span><strong class="figs">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
+              <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.75rem">${esc(spec.authority)}</strong></div>
             </div>
-            <div style="margin-top:6px;font-size:0.8rem"><span style="font-size:0.6rem;font-weight:800;color:#6B6257">CITIZENSHIPS HELD: </span><strong>${esc(citizenshipNames)}</strong></div>
+            <div style="margin-top:6px;font-size:0.8rem"><span style="font-size:0.75rem;font-weight:800;color:#6B6257">CITIZENSHIPS HELD: </span><strong>${esc(citizenshipNames)}</strong></div>
           </div>
         </div>
       </div>
@@ -392,8 +392,8 @@ export function renderPassportDocumentHtml(S) {
         <!-- LEFT PANEL: GOLD-FOIL EMBOSSED NATIONAL E-PASSPORT COVER -->
         <div style="background:${coverColor};color:#E8C872;padding:14px 12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;border-right:2px solid rgba(0,0,0,0.28)">
           <div>
-            <div style="font-size:0.62rem;letter-spacing:0.14em;font-weight:800;opacity:0.9">${spec.arabicTitle ? 'PASSPORT · جواز سفر' : 'PASSPORT'}</div>
-            ${spec.arabicTitle ? `<div style="font-size:0.74rem;font-weight:700;margin-top:2px">${esc(spec.arabicTitle)}</div>` : ''}
+            <div style="font-size:0.75rem;letter-spacing:0.14em;font-weight:800;opacity:0.9">${spec.arabicTitle ? 'PASSPORT · جواز سفر' : 'PASSPORT'}</div>
+            ${spec.arabicTitle ? `<div style="font-size:0.75rem;font-weight:700;margin-top:2px">${esc(spec.arabicTitle)}</div>` : ''}
             <div style="font-size:0.76rem;font-weight:800;letter-spacing:0.06em;margin-top:2px;color:#F8E6B0">${esc(passCountry.name.toUpperCase())}</div>
           </div>
 
@@ -405,14 +405,14 @@ export function renderPassportDocumentHtml(S) {
             ${/* v670 - NO VISA-FREE COUNTER ON A 1997 BOOKLET. The count comes from a published passport index, and there was no
                    such index before 2006; printing "52 VISA-FREE" on a 1997 Egyptian passport is a modern number on an old
                    document. Before 2006 the booklet says only what it was: machine readable, or a paper booklet. */''}
-            ${S.year >= 2006 ? `<div style="font-family:'JetBrains Mono',monospace;font-size:0.66rem;padding:3px 6px;border-radius:5px;background:rgba(0,0,0,0.24);color:#F8E6B0;margin-bottom:5px">
+            ${S.year >= 2006 ? `<div style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;padding:3px 6px;border-radius:5px;background:rgba(0,0,0,0.24);color:#F8E6B0;margin-bottom:5px">
               GLOBAL MOBILITY: <strong>${spec.visaFree}</strong> VISA-FREE
             </div>` : ''}
             ${isBiometric ? `
-              <div style="display:inline-flex;align-items:center;gap:4px;border:1.2px solid #E8C872;padding:1px 7px;border-radius:3px;font-size:0.6rem;font-weight:800;letter-spacing:0.08em">
+              <div style="display:inline-flex;align-items:center;gap:4px;border:1.2px solid #E8C872;padding:1px 7px;border-radius:3px;font-size:0.75rem;font-weight:800;letter-spacing:0.08em">
                 <span>─●─</span><span>BIOMETRIC ICAO</span>
               </div>
-            ` : `<div style="font-size:0.6rem;opacity:0.75">MACHINE READABLE</div>`}
+            ` : `<div style="font-size:0.75rem;opacity:0.75">MACHINE READABLE</div>`}
           </div>
         </div>
 
@@ -420,7 +420,7 @@ export function renderPassportDocumentHtml(S) {
         <div style="display:flex;flex-direction:column;justify-content:space-between;background-image:repeating-radial-gradient(circle at 85% 25%, rgba(29,53,87,0.035) 0, rgba(29,53,87,0.035) 1px, transparent 1px, transparent 9px)">
           <div style="padding:12px 15px">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(20,20,19,0.14);padding-bottom:6px;margin-bottom:10px;flex-wrap:wrap;gap:6px">
-              <div class="mono" style="font-size:0.68rem;font-weight:800;letter-spacing:0.08em;color:#524C43">
+              <div class="mono" style="font-size:0.75rem;font-weight:800;letter-spacing:0.08em;color:#524C43">
                 TYPE <strong>P</strong> · CODE <strong>${esc(passCountry.flagCode)}</strong>${docNo ? ` · PASSPORT NO. <strong style="color:#141413">${esc(docNo)}</strong>` : ''}
               </div>
               <span class="doc-stamp doc-stamp-${expired || res.kind === 'undocumented' ? 'bad' : res.kind === 'grace_period' ? 'warn' : 'good'}"${expired || res.kind === 'undocumented' ? ' style="color:#B42318;background:#FDECEB"' : ''}>
@@ -434,29 +434,29 @@ export function renderPassportDocumentHtml(S) {
               </div>
 
               <div class="ps-datagrid" style="display:grid;grid-template-columns:repeat(3, minmax(110px, 1fr));gap:6px 12px;flex:1">
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">${spec.arabicTitle ? 'SURNAME / اللقب' : 'SURNAME'}</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">${spec.arabicTitle ? 'GIVEN NAMES / الاسم' : 'GIVEN NAMES'}</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE &amp; PLACE OF BIRTH</span><strong class="figs" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">DATE OF ISSUE / EXPIRY</span><strong class="figs" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
-                <div><span style="display:block;font-size:0.6rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.72rem">${esc(spec.authority)}</strong></div>
+                <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">${spec.arabicTitle ? 'SURNAME / اللقب' : 'SURNAME'}</span><strong style="font-size:0.82rem">${esc((S.player.familyName || '').toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">${spec.arabicTitle ? 'GIVEN NAMES / الاسم' : 'GIVEN NAMES'}</span><strong style="font-size:0.82rem">${esc((S.player.firstName || '').toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">DATE &amp; PLACE OF BIRTH</span><strong class="figs" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
+                <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">DATE OF ISSUE / EXPIRY</span><strong class="figs" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
+                <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.75rem">${esc(spec.authority)}</strong></div>
               </div>
             </div>
 
             <!-- VISA FOILS & INKED BORDER ENTRY STAMPS BAR -->
             <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(20,20,19,0.16);display:flex;flex-wrap:wrap;gap:7px;align-items:center">
-              <span class="mono" style="font-size:0.64rem;font-weight:800;color:#6B6257">VISAS &amp; STAMPS:</span>
+              <span class="mono" style="font-size:0.75rem;font-weight:800;color:#6B6257">VISAS &amp; STAMPS:</span>
               ${stamps.map(st => `
-                <span style="display:inline-flex;flex-direction:column;padding:2px 8px;border:1.4px solid ${st.color};border-radius:5px;color:${st.color};font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;transform:rotate(${st.rot}deg);background:rgba(255,255,255,0.65)">
+                <span style="display:inline-flex;flex-direction:column;padding:2px 8px;border:1.4px solid ${st.color};border-radius:5px;color:${st.color};font-family:'JetBrains Mono',monospace;font-size:0.75rem;font-weight:800;transform:rotate(${st.rot}deg);background:rgba(255,255,255,0.65)">
                   <span>${esc(st.port)}${st.year ? ` · ${st.year}` : ''}</span>
-                  <span style="font-size:0.58rem;opacity:0.86">${esc(st.kind)}</span>
+                  <span style="font-size:0.75rem;opacity:0.86">${esc(st.kind)}</span>
                 </span>
               `).join('')}
               ${w129TripOverflow > 0 ? `
-                <span class="figs" style="font-size:0.61rem;font-weight:800;color:#6B6257;padding:2px 4px">+${w129TripOverflow} MORE STAMPED JOURNEYS</span>
+                <span class="figs" style="font-size:0.75rem;font-weight:800;color:#6B6257;padding:2px 4px">+${w129TripOverflow} MORE STAMPED JOURNEYS</span>
               ` : ''}
               ${milHold ? `
-                <span style="padding:2px 7px;border:1.4px dashed #B42318;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.61rem;font-weight:800;color:${S.legal.military.travelPermitted ? '#186A47' : '#B42318'}">
+                <span style="padding:2px 7px;border:1.4px dashed #B42318;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.75rem;font-weight:800;color:${S.legal.military.travelPermitted ? '#186A47' : '#B42318'}">
                   ${milHold}
                 </span>
               ` : ''}
@@ -464,7 +464,7 @@ export function renderPassportDocumentHtml(S) {
           </div>
 
           <!-- AUTHENTIC 2-LINE ICAO DOC 9303 MACHINE READABLE ZONE (MRZ) -->
-          <div class="ps-mrz" style="background:#F2EDE2;border-top:1px solid rgba(20,20,19,0.16);padding:7px 14px;font-family:'JetBrains Mono',monospace;font-size:0.72rem;letter-spacing:0.09em;line-height:1.35;color:#1F1E1C;overflow-x:auto">
+          <div class="ps-mrz" style="background:#F2EDE2;border-top:1px solid rgba(20,20,19,0.16);padding:7px 14px;font-family:'JetBrains Mono',monospace;font-size:0.75rem;letter-spacing:0.09em;line-height:1.35;color:#1F1E1C;overflow-x:auto">
             <div>${esc(mrz1)}</div>
             <div>${esc(mrz2)}</div>
           </div>

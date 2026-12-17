@@ -298,7 +298,7 @@ export function tickEducationYearly(S) {
     edu.schoolPaidYear=S.year;
   }
   // Tutoring is purchased for the current school year, not a lifetime free boost.
-  if(edu.privateTutoring&&edu.tutorPaidYear!==S.year){edu.privateTutoring=false;recordJournal(S,'Your paid tutoring period ended. Renew it in Education if needed.','career');}
+  if(edu.privateTutoring&&edu.tutorPaidYear!==S.year){edu.privateTutoring=false;recordJournal(S,'Your paid tutoring period ended. Renew it from the Education tab if you still want it.','career');}
 
   /* Annual Academic Skill growth during K-12 */
   if (['primary', 'middle', 'high'].includes(edu.stage)) {
@@ -829,7 +829,7 @@ export function internshipLockReason(S, intn) {
   if (!edu.university) return 'Enrol at university first';
   if(intn.country!==S.country)return 'Available in '+getCountry(intn.country).name+' only';
   if((edu.internships||[]).some(x=>x.status==='active'))return 'Finish the active training job first';
-  const auth=canLegallyWorkInCurrentCountry(S);if(!auth.allowed||auth.sponsorSearch)return 'You need permission to work here';
+  const auth=canLegallyWorkInCurrentCountry(S);if(!auth.allowed)return 'You need permission to work here';
   if(auth.partTimeOnly&&careerHours(S)+20>20)return 'A student visa allows 20 hours of work a week, and your job already uses them.';
   if(careerHours(S)+20>70)return 'Training job20h plus existing employment exceeds70h model limit';
   if (intn.requiresMajor.length && !intn.requiresMajor.includes(edu.university.majorId)) {
@@ -1352,7 +1352,7 @@ export function tickUniversityAndConscriptionMonthly(S) {
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 9);
       recordJournal(
         S,
-        `Completed mandatory military service and received your Final Completion Certificate. Full passport renewal and international travel rights unlocked!`,
+        `Completed mandatory military service and received your Final Completion Certificate. You can renew your passport and travel abroad again.`,
         'milestone'
       );
     }
@@ -2177,13 +2177,6 @@ export function canLegallyWorkInCurrentCountry(S) {
   if (res === 'student_visa') {
     return { allowed: true, partTimeOnly: true };
   }
-  if (res === 'grace_period') {
-    /* Slice C: grace is a sponsor-search window, not a work permit and
-       not a deadlock. Full-time sponsor jobs may be applied for and
-       taken (hireIntoJob converts the status); part-time gigs,
-       internships and recruiter moves stay blocked until then. */
-    return { allowed: true, sponsorSearch: true };
-  }
   return { allowed: false, reason: 'No permission to work in this country (no papers, or they have run out).' };
 }
 
@@ -2897,11 +2890,9 @@ export function describeJobRequirements(S, job) {
     met: !!workAuth.allowed,
     reason: !workAuth.allowed
       ? workAuth.reason
-      : workAuth.sponsorSearch
-        ? 'Grace period: you may take a sponsor job, and taking it restores your work status'
-        : workAuth.partTimeOnly
-          ? 'Student visa, part-time only, at 45% of the listed pay'
-          : 'You may work here'
+      : workAuth.partTimeOnly
+        ? 'Student visa, part-time only, at 45% of the listed pay'
+        : 'You may work here'
   });
   if (S.education.university && job.reqDegrees && job.reqDegrees.length > 0) {
     rows.push({ label: 'Finished university', met: false, reason: 'Finish university before taking a degree-track post' });
@@ -3198,23 +3189,6 @@ export function restoreRecruitmentScene(S,saved){
 export function tickCareerMonthly(S) {
   if (S.player.age < 18) return;
 
-  /* Slice C: retirement at pension age happens, it is not only a button
-     nobody presses while working to 86. Same record and pension formula
-     as manual retirement; the pot pays out in the market tick. A
-     sponsored worker's status consequence is named, not hidden. */
-  if (S.career.employed && S.career.job && !S.career.retired) {
-    const retireAge = statutoryRetirementAge(S.country, S.player.gender, S.year);
-    if (S.player.age >= retireAge) {
-      const employer = S.career.job.employer;
-      const sponsored = ['work_visa', 'gulf_iqama'].includes(S.legal.residency.kind);
-      const res = retireFromCareer(S);
-      if (res.ok) {
-        recordJournal(S, `You reached pension age (${retireAge}) and retired from ${employer}. Your pension is ${formatMoney(S.career.monthlyPension, S.country)} a month${sponsored ? `. Your work status was tied to that job: check your Passport page for the grace window, a switch of route, or moving home` : ''}.`, 'milestone');
-        return;
-      }
-    }
-  }
-
   if (!S.career.employed || !S.career.job) {
     if (!S.education.university && S.legal.military.status !== 'active_duty' && !S.career.business && !S.career.retired) {
       S.career.unemployedMonths += 1;
@@ -3350,14 +3324,10 @@ export function tickCareerMonthly(S) {
         recordJournal(S, `You meet the experience and performance bar for ${nextRung.title} at ${job.employer}, but cannot apply yet: ${elig.missing.join('; ')}.`, 'career');
       } else if (elig) {
         if (job.barNotedLevel !== nextRung.level) { job.barNotedLevel = nextRung.level; recordJournal(S, `You now meet the bar for ${nextRung.title} at ${job.employer}. This rung is not automatic: apply for it under Career, or look for the title at another employer.`, 'career'); }
-        /* Slice C: eligibility is re-offered at each yearly review while
-           it stands, not once per rung per life. A rejected or ignored
-           application last year does not strand a senior performer. */
-        if (job.seniorPromptLevel !== nextRung.level || (job.seniorPromptYear || 0) < S.year) {
+        if (job.seniorPromptLevel !== nextRung.level) {
           job.seniorPromptLevel = nextRung.level;
-          job.seniorPromptYear = S.year;
           queueScene(S, {
-            key: `senior_rung_ready_${job.track}_${nextRung.level}_${S.year}`, baseId: 'senior_rung_ready', category: 'career', urgent: true, maxPerLife: 99, recurring: true,
+            key: `senior_rung_ready_${job.track}_${nextRung.level}_${S.year}`, baseId: 'senior_rung_ready', category: 'career', urgent: true, maxPerLife: 99,
             title: `You Are Eligible for ${nextRung.title}`,
             text: `You meet the requirements for ${nextRung.title} at ${job.employer}. This step is not automatic: open the Career tab and choose Apply, which opens an interview with your manager. You can also look for the title at another employer.`,
             choices: [{ label: 'Understood', dismiss: true }],
@@ -3420,7 +3390,7 @@ export function tickCareerMonthly(S) {
         /* v385 - REPEAT CAP (design call, mine): a held-pay year is written when the hold starts, then every 3rd held year. Pay itself is unchanged. */
         job.heldPayYears=rose?0:(job.heldPayYears||0)+1;
         if(!rose&&job.heldPayYears>1&&job.heldPayYears%3!==1){/* quiet held year: no line */}else
-        recordJournal(S,rose?`Annual pay review at ${job.employer}: ${formatMoney(previousGross,S.country)} to ${formatMoney(job.monthlyGross,S.country)} a month gross, up ${Math.max(1,Math.round((job.monthlyGross/previousGross-1)*100))}%.${explain}`:`Annual pay review at ${job.employer}: no rise this year. At ${formatMoney(previousGross,S.country)} a month you already earn more than this role normally tops out at, so your pay is held, not cut.${explain}`,'career');
+        recordJournal(S,rose?`Annual pay review at ${job.employer}: ${formatMoney(previousGross,S.country)} to ${formatMoney(job.monthlyGross,S.country)} a month gross, up ${Math.max(1,Math.round((job.monthlyGross/previousGross-1)*100))}%.${explain}`:`Annual pay review at ${job.employer}: no rise this year. At ${formatMoney(previousGross,S.country)} a month you already earn more than this role normally tops out at, so your pay is held, not cut.`,'career');
       }
       if (wouldPromote && rivalBlocks) {
         const rivalPerson = S.people[rivalRec.personId];

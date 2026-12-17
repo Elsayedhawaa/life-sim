@@ -7,7 +7,10 @@
    - Cars: the showroom printed the first 26 cars and stopped with no
      count, so the rest were unreachable except by search and a class
      pick still cut at 26 in silence (Egypt 167 cars, USA 614). Every
-     car is on the page now, folded by kind then brand; class codes
+     car was on the page, folded by kind then brand; slice D goes
+     type-first instead: type cards alone, zero car rows and zero
+     kind/brand folds, and a chosen type or a search pages its cars
+     12 at a time, every car reachable by paging. Class codes
      (ECON/EXEC/HYPER) read as plain words. The used lot folds into
      one tap card and its rows read about; the exact cash price stays
      inside each car's card.
@@ -94,21 +97,44 @@ function life(country, age, tier = 'middle', seed = 7, cash = 20000000) {
   ok(visibleWords(lands) < 160, `land opens short: ${visibleWords(lands)} visible words`);
 }
 
-/* Cars: every car on the page, folded by kind then brand. */
+/* Cars: type cards first, zero rows until a type is chosen. */
 for (const c of ['egy', 'usa']) {
   const S = life(c, 35);
   const html = renderLifestyleTabHtml(S, { lifeSub: 'cars' });
-  const total = Number((strip(html).match(/New cars \((\d+)\)/) || [])[1]);
+  const total = Number((strip(html).match(/New cars \((\d+) cars?\) · choose a type, or search, to see cars/) || [])[1]);
   const rows = (html.match(/data-panel="car-/g) || []).length;
-  const kinds = [...html.matchAll(/data-panel="cars-by-class-[^"]+"><summary><span>([^<]+)<\/span><span class="hud-pill">(\d+) cars?/g)];
-  ok(total > 100 && rows === total, `${c}: every new car is on the page (${rows}/${total}, was cut at 26)`);
-  ok(kinds.length >= 5 && kinds.reduce((a, m) => a + Number(m[2]), 0) === total,
-    `${c}: cars fold by kind: ${kinds.map(m => m[1]).join(', ')}`);
+  const kinds = [...html.matchAll(/data-action="car-class-pick" data-class="([^"]+)"><span>([^<]+)<\/span><span class="muted">(\d+) cars?<\/span>/g)]
+    .map(m => ({ cls: m[1], label: m[2], count: Number(m[3]) }));
+  ok(total > 100 && rows === 0,
+    `${c}: no new-car rows before a type is chosen (${total} counted, was cut at 26)`);
+  ok(!html.includes('data-panel="cars-by-class-') && !html.includes('data-panel="cars-by-brand-')
+    && !html.includes('data-action="buy-car"'),
+    `${c}: no kind folds, no brand folds and no buy buttons on the opening page`);
+  ok(kinds.length >= 5 && kinds.reduce((a, k) => a + k.count, 0) === total,
+    `${c}: type cards first, counts add up: ${kinds.map(k => k.label).join(', ')}`);
   ok(html.includes('data-panel="used-cars"') && /Used cars this month \(\d+\)/.test(strip(html)),
     `${c}: used lot is one tap card`);
   ok(visibleWords(html) < 420, `${c}: cars open short: ${visibleWords(html)} visible words`);
+  /* The biggest type chosen: one page of 12, and every car of that
+     type reachable by paging, none printed twice. */
+  const biggest = kinds.slice().sort((a, b) => b.count - a.count)[0];
+  const chosen = renderLifestyleTabHtml(S, { lifeSub: 'cars', carClass: biggest.cls, carPage: 0 });
+  const chosenIds = [...chosen.matchAll(/data-panel="car-([^"]+)"/g)].map(m => m[1]);
+  ok(chosenIds.length === 12 && strip(chosen).includes(`New cars (${biggest.count} cars)`)
+    && !strip(chosen).includes('choose a type, or search, to see cars'),
+    `${c}: choosing ${biggest.label} shows its first page of 12 cars`);
+  ok(chosen.includes(`Showing 1–12 of ${biggest.count} cars · page 1 of ${Math.ceil(biggest.count / 12)}`),
+    `${c}: the pager says, in one whole line, which cars of how many this page holds`);
+  const all = [];
+  for (let page = 0; page < Math.ceil(biggest.count / 12); page++) {
+    const h = renderLifestyleTabHtml(S, { lifeSub: 'cars', carClass: biggest.cls, carPage: page });
+    all.push(...[...h.matchAll(/data-panel="car-([^"]+)"/g)].map(m => m[1]));
+  }
+  ok(all.length === biggest.count && new Set(all).size === all.length,
+    `${c}: every counted ${biggest.label} car is reachable by paging (${all.length}/${biggest.count}), none twice`);
   const found = renderLifestyleTabHtml(S, { lifeSub: 'cars', carQuery: 'Corolla' });
-  ok(!found.includes('data-panel="cars-by-class-') && strip(found).includes('Corolla'),
+  ok(!found.includes('data-panel="cars-by-class-') && !found.includes('data-panel="cars-by-brand-')
+    && (found.match(/data-panel="car-/g) || []).length > 0 && strip(found).includes('Corolla'),
     `${c}: a car search shows its matches, not a folded menu`);
 }
 

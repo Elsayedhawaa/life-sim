@@ -1,4 +1,4 @@
-import { getBusinesses, getLiveBusinesses, findBusiness } from '../core/businessRecord.js';
+import { getBusinesses, findBusiness } from '../core/businessRecord.js';
 export { getBusinesses, findBusiness };
 import{activateCompanyTrust,renderTrustPlan}from'./companyTrust.js';
 import { businessSalvage } from '../data/businessValuation.js';
@@ -226,6 +226,21 @@ export function setBusinessHeir(S, biz, personId) {
 /* Name the will's primary heir (from the will screen). Businesses that
    already name their own heir keep it; businesses with no heir follow
    the will's primary heir at death. */
+
+/* What naming a primary heir actually does, by the law that will
+   divide this estate. One sentence, used on the will screen and in
+   the journal, so the choice is never a silent no-op. */
+export function primaryHeirEffectText(S, name) {
+  const rec = buildPlayerEstateRecord(S);
+  const st = rec.settlement;
+  const hasBiz = (S.career?.businesses || []).some(b => b && !b.dead && !b.isBranch);
+  const who = name || 'The primary heir';
+  if (st?.law === 'will' && S.willPlan?.primaryHeirId) return `${who} takes the whole estate after charity, tax and any deferred mahr, because the law here lets your will decide.`;
+  const law = st?.lawLabel || 'the inheritance law that applies here';
+  if (hasBiz) return `Cash shares are fixed by ${law} and naming ${who} does not change them. Your businesses pass to ${who} when you die, unless a business names its own heir.`;
+  return `Cash shares are fixed by ${law} and naming ${who} does not change them. You have no business yet; this records who comes first.`;
+}
+
 export function setWillPrimaryHeir(S, personId) {
   ensureExtendedState(S);
   const eligible = listEligibleHeirs(S);
@@ -242,10 +257,10 @@ export function setWillPrimaryHeir(S, personId) {
   const name = match.person.fullName || match.person.firstName;
   recordJournal(
     S,
-    `Named ${name} (${match.relation}) as the primary heir in your will${match.adult ? '' : ', held in trust until they turn 18'}.`,
+    `Named ${name} (${match.relation}) as the primary heir in your will${match.adult ? '' : ', held in trust until they turn 18'}. ${primaryHeirEffectText(S, name)}`,
     'milestone'
   );
-  return { ok: true, msg: `${name} is now your primary heir.` };
+  return { ok: true, msg: `${name} is now your primary heir. ${primaryHeirEffectText(S, name)}` };
 }
 
 /* ------------------------------------------------------------------ */
@@ -258,9 +273,7 @@ export function setWillPrimaryHeir(S, personId) {
    convertBusinessFiguresInPlace — else the business's country), so the
    decision text never labels player-currency figures as origin money. */
 export function buildRelocationBusinessChoices(S) {
-  /* Closed stays closed, including move-home: only live businesses are
-     relocation choices. */
-  return getLiveBusinesses(S).map(biz => {
+  return getBusinesses(S).map(biz => {
     const monthlyProfit = Math.round((Number(biz.monthlyRev) || 0) - (Number(biz.monthlyCost) || 0));
     const staffCount = Array.isArray(biz.staff)
       ? biz.staff.length
@@ -685,9 +698,9 @@ export function renderWillHeirSection(S, extraHtml = '') {
   const eligible = listEligibleHeirs(S);
   const hasBiz = (S.career?.businesses || []).some(b => b && !b.dead && !b.isBranch);
   const heirLine = (primary && primary.alive)
-    ? `Primary heir: <strong>${esc(primary.fullName || primary.firstName)}</strong>${hasBiz ? ', your businesses pass to them when you die (unless a business names its own heir)' : ', named first for what you leave'}.`
-    : hasBiz ? `<strong>No primary heir named</strong>, your businesses will be sold and the money will go to your estate.`
-    : `<strong>No primary heir named</strong>. You have no business yet; naming someone now still records who comes first.`;
+    ? `Primary heir: <strong>${esc(primary.fullName || primary.firstName)}</strong>. ${esc(primaryHeirEffectText(S, primary.fullName || primary.firstName))}`
+    : hasBiz ? `<strong>No primary heir named</strong>, your businesses will be sold and the money will go to your estate. ${esc(primaryHeirEffectText(S, 'A primary heir'))}`
+    : `<strong>No primary heir named</strong>. ${esc(primaryHeirEffectText(S, 'A primary heir'))}`;
   const buttons = eligible.length > 0
     ? eligible.map(e => `
       <button class="btn btn-sm ${primary && primary.id === e.person.id ? 'btn-navy' : ''}" data-action="biz-set-heir" data-person="${esc(e.person.id)}">

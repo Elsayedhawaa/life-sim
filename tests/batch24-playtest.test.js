@@ -3,10 +3,12 @@
    estimate money. Roots found and fixed:
    - Shopping, All, Egypt 2026: the fold itself was the long page - 82
      shelf heads to scroll past (Furniture alone 21), about 930 visible
-     words before a tap. Shelves of one category now fold under that
+     words before a tap. Shelves of one category folded under that
      category on the plain All shelf (15 category heads, about 400
-     visible words); every card, count and price stays, and a chosen
-     category or a search is not folded again.
+     visible words). Slice D goes category-first: the opening page is
+     the 15 category cards alone, zero item rows and zero folds, and a
+     chosen category or a search pages its rows 12 at a time; every
+     count and price stays.
    - Two shop rows (a Dyson vacuum, a Breville espresso station) sat in
      a category of their own, "Appliance", beside "Appliances", so the
      Appliances shelf never held them. One category now. Shelf names
@@ -80,32 +82,44 @@ function life(country, birthYear, tier, gender, seed, age, cash) {
   return S;
 }
 
-/* Shop menu: categories first, every card still on the page. */
+/* Shop menu: category cards first, zero rows until one is chosen. */
 {
   const S = life('egy', 1991, 'rich', 'm', 7, 35, 5000000);
   S.year = 2026;
   const html = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'all', shopQuery: '' });
   const pill = Number((html.match(/hud-pill">(\d+) items/) || [])[1]);
   const ids = [...html.matchAll(/data-shop-item="([^"]+)"/g)].map(m => m[1]);
-  const shelves = [...html.matchAll(/data-catalogue-group="shop"( open)?><summary>([^<]+)/g)];
-  const folds = [...html.matchAll(/data-panel="shop-cat-fold[^"]*"( open)?><summary><span>([^<]+)<\/span><span class="hud-pill">(\d+) items/g)];
-  ok(pill > 500 && ids.length === pill && new Set(ids).size === ids.length,
-    `every counted shop item is still on the page (${pill})`);
-  ok(folds.length >= 10 && folds.length * 3 <= shelves.length,
-    `shelves fold under categories: ${shelves.length} shelves, ${folds.length} category heads`);
-  ok(folds.reduce((a, m) => a + Number(m[3]), 0) === pill,
-    'category counts add up to the header count');
+  const shelves = [...html.matchAll(/data-catalogue-group="shop"/g)];
+  const folds = [...html.matchAll(/data-panel="shop-cat-fold/g)];
+  const cats = [...html.matchAll(/data-action="shop-category" data-cat="([^"]+)">[\s\S]*?<span>([^<]+)<\/span><span class="muted">(\d+) items?<\/span>/g)]
+    .map(m => ({ cat: m[1], label: m[2], count: Number(m[3]) }));
+  ok(pill > 500 && ids.length === 0,
+    `no shop item rows before a category is chosen (${pill} counted)`);
+  ok(shelves.length === 0 && folds.length === 0,
+    'no shelf folds and no category folds on the opening page');
+  ok(html.includes(`Choose a category, or search, to see items. ${pill} items on sale in 2026.`),
+    'the opening page says, in one whole sentence, how to reach the items and how many there are');
+  ok(cats.length >= 10 && cats.reduce((a, c) => a + c.count, 0) === pill,
+    `category cards first: ${cats.length} cards, counts add up to the header count`);
   ok(visibleWords(html) < 700, `shop opens short: ${visibleWords(html)} visible words (was about 930)`);
   const txt = strip(html);
   ok(!/· (Phone|Watch|Laptop|Tablet|Desktop|Appliance) ·/.test(txt)
-    && txt.includes('Phones') && txt.includes('Watches') && txt.includes('Appliances'),
-    'shelf names plural, one Appliances shelf');
-  /* A chosen category and a search are not folded again. */
+    && !cats.some(c => ['Phone', 'Watch', 'Laptop', 'Tablet', 'Desktop', 'Appliance'].includes(c.label))
+    && cats.some(c => c.label === 'Phones') && cats.some(c => c.label === 'Watches')
+    && cats.filter(c => c.label === 'Appliances').length === 1,
+    'category names plural, one Appliances card');
+  /* A chosen category pages its rows; a search shows its matches. */
   const furn = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'furniture', shopQuery: '' });
-  ok(!furn.includes('data-panel="shop-cat-fold') && furn.includes('data-catalogue-group="shop"'),
-    'one chosen category keeps its shelves, no second fold');
+  const furnPill = Number((furn.match(/hud-pill">(\d+) items/) || [])[1]);
+  const furnIds = [...furn.matchAll(/data-shop-item="([^"]+)"/g)].map(m => m[1]);
+  ok(furnIds.length === 12 && new Set(furnIds).size === furnIds.length
+    && !furn.includes('data-panel="shop-cat-fold') && !furn.includes('data-catalogue-group="shop"'),
+    'one chosen category shows one page of 12 rows, not a fold');
+  ok(furn.includes(`Showing 1–12 of ${furnPill} items · page 1 of ${Math.ceil(furnPill / 12)}`),
+    'the pager says, in one whole line, which rows of how many this page holds');
   const found = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'all', shopQuery: 'vacuum' });
-  ok(!found.includes('data-panel="shop-cat-fold') && /Dyson/.test(found),
+  ok(!found.includes('data-panel="shop-cat-fold') && !found.includes('data-catalogue-group="shop"')
+    && [...found.matchAll(/data-shop-item="/g)].length > 0 && /Dyson/.test(found),
     'a search shows its matches, not a folded menu');
 }
 {
@@ -163,9 +177,14 @@ function life(country, birthYear, tier, gender, seed, age, cash) {
   const S = life('egy', 1986, 'middle', 'm', 3, 40, 5000000);
   S.year = 2026;
   const people = strip(renderPeopleTabHtml(S, {}));
-  ok(people.includes('Buy your parents a home') && people.includes('Buy for about')
-    && !/m², [\d,]+ EGP Buy for about/.test(people),
-    "a parents' home carries one about price, not an exact one beside it");
+  ok(people.includes('Buy your parents a home: the homes and prices are on Real Estate. See homes for your parents')
+    && !people.includes('Buy for about'),
+    "People points to Real Estate for parents' homes, with no home prices of its own");
+  const estate = strip(renderRealEstateTabHtml(S, {}));
+  ok(estate.includes('Buy your parents a home with cash, in their names')
+    && (estate.match(/Buy for about/g) || []).length >= 1
+    && !/m², [\d,]+ EGP Buy for about/.test(estate),
+    "a parents' home on Real Estate carries one about price, not an exact one beside it");
   const deu = life('deu', 1980, 'middle', 'm', 4242, 46, 10000);
   deu.year = 2026; deu.month = 3; deu.career.employed = true;
   deu.career.job = { id: 'job-1', title: 'Accountant', employer: 'Fixture GmbH',

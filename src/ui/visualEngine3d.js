@@ -561,7 +561,7 @@ export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = n
      from its own bedrooms, bathrooms and area (flatPlanRooms, the same
      list the furnish controls and the counter read), not the whole
      apartment template with its guest toilet, hallway and study. */
-  const isFlat = !!(home && home.isUnit && shape === 'apartment');
+  const isFlat = !!(home && (shape === 'apartment' || shape === 'studio') && (home.isUnit || Number(home.bedrooms) > 0 || Number(home.bathrooms) > 0 || Number(home.areaM2) > 0));
   if (isFlat) {
     const plan = floors[0];
     const shell = plan.shell;
@@ -1425,7 +1425,7 @@ export function renderReadableFloorplanHtml(shape = 'apartment', furnishedRooms 
         <span style="font-size:0.78rem;white-space:nowrap">${rm.m2} m²${isRoomFurnished(furnishedRooms, rm) ? ' ✓' : ''}</span>
       </button>`).join('')}
     </div>
-    <p style="font-size:0.74rem;margin:10px 0 0;color:#625b50">${Math.round(plan.rooms.reduce((sum, r) => sum + (r.m2 || 0), 0) * 10) / 10} m² across listed rooms. Use the furnishing controls below to furnish a room.</p>
+    <p style="font-size:0.75rem;margin:10px 0 0;color:#625b50">${Math.round(plan.rooms.reduce((sum, r) => sum + (r.m2 || 0), 0) * 10) / 10} m² across listed rooms. Use the furnishing controls below to furnish a room.</p>
     </details>
   </section>`;
 }
@@ -1450,7 +1450,7 @@ export function renderAllPropertyFloorsHtml(
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(430px, 100%), 1fr));gap:12px">
       ${floors.map((fl, fIdx) => `
         <div style="display:flex;flex-direction:column;gap:4px">
-          <div class="mono" style="font-size:0.72rem;font-weight:800;color:#524C43;display:flex;justify-content:space-between;padding:0 2px">
+          <div class="mono" style="font-size:0.75rem;font-weight:800;color:#524C43;display:flex;justify-content:space-between;padding:0 2px">
             <span>${plainFloorLabel(fIdx, shape)}</span>
             <span>${fIdx + 1} of ${floors.length}</span>
           </div>
@@ -1554,7 +1554,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
         <summary class="btn btn-sm" style="display:inline-block;cursor:pointer">Change how you see your home</summary>
         <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:8px">
           <div>
-            <div class="muted" style="font-size:0.74rem;margin-bottom:4px">See it</div>
+            <div class="muted" style="font-size:0.75rem;margin-bottom:4px">See it</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               <button type="button" class="btn btn-sm ${viewMode === 'elevation' ? 'btn-navy' : ''}" data-action="set-arch-view" data-mode="elevation">From outside</button>
               <button type="button" class="btn btn-sm ${viewMode === 'cutaway' ? 'btn-navy' : ''}" data-action="set-arch-view" data-mode="cutaway">Inside, with the roof off</button>
@@ -1562,7 +1562,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
             </div>
           </div>
           <div>
-            <div class="muted" style="font-size:0.74rem;margin-bottom:4px">Light</div>
+            <div class="muted" style="font-size:0.75rem;margin-bottom:4px">Light</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               <button type="button" class="btn btn-sm ${timeOfDay === 'dawn' ? 'btn-navy' : ''}" data-action="set-solar-time" data-tod="dawn">Morning</button>
               <button type="button" class="btn btn-sm ${timeOfDay === 'noon' ? 'btn-navy' : ''}" data-action="set-solar-time" data-tod="noon">Midday</button>
@@ -1572,7 +1572,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
           </div>
           ${isMultiFloor ? `
           <div>
-            <div class="muted" style="font-size:0.74rem;margin-bottom:4px">Floors</div>
+            <div class="muted" style="font-size:0.75rem;margin-bottom:4px">Floors</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               <button type="button" class="btn btn-sm ${cadFloor === -1 ? 'btn-navy' : ''}" data-action="set-cad-floor" data-fl="-1">All ${floors.length} floors</button>
               ${floors.map((fl, fi) => `
@@ -1582,7 +1582,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
           </div>
           ` : ''}
           <div>
-            <div class="muted" style="font-size:0.74rem;margin-bottom:4px">Drawing style</div>
+            <div class="muted" style="font-size:0.75rem;margin-bottom:4px">Drawing style</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               <button type="button" class="btn btn-sm ${cyanotype ? 'btn-navy' : ''}" data-action="toggle-cad-cyan">${cyanotype ? 'Blueprint style: on' : 'Blueprint style'}</button>
               <button type="button" class="btn btn-sm ${showMep ? 'btn-navy' : ''}" data-action="toggle-cad-mep">${showMep ? 'Wiring & air conditioning: shown' : 'Show wiring & air conditioning'}</button>
@@ -1611,7 +1611,7 @@ export function renderHome3dAndFloorplanHtml(home, opts = {}) {
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px">
-        ${(isMultiFloor && cadFloor === -1 ? floors.map((_, i) => i) : [Math.max(0, cadFloor)]).map(i => renderReadableFloorplanHtml(shape, furnishedRooms, i, home?.id, country, home?.areaM2, home?.rooms, {hasPool,hasGarden,areas:propertyAreas(home),planTitle:style?.name,styleNote:home?.isUnit?'Your flat, drawn from its own bedrooms, bathrooms and area.':style?.note,placement:home?.outdoorPlacement || style?.outdoorPlacement || (['townhouse','twin_house'].includes(shape)?'front':'rear'),home})).join('')}
+        ${(isMultiFloor && cadFloor === -1 ? floors.map((_, i) => i) : [Math.max(0, cadFloor)]).map(i => renderReadableFloorplanHtml(shape, furnishedRooms, i, home?.id, country, home?.areaM2, home?.rooms, {hasPool,hasGarden,areas:propertyAreas(home),planTitle:style?.name,styleNote:(home?.isUnit||Number(home?.bedrooms)>0)?'Your flat, drawn from its own bedrooms, bathrooms and area.':style?.note,placement:home?.outdoorPlacement || style?.outdoorPlacement || (['townhouse','twin_house'].includes(shape)?'front':'rear'),home})).join('')}
       </div>
 
       <details style="margin-top:12px"><summary style="cursor:pointer;font-size:0.82rem">Building drawings in detail</summary>
