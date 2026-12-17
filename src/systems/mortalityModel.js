@@ -630,10 +630,9 @@ export function rollMortality(S) {
     .sort((a, b) => b.p - a.p);
   for (const { cond, p } of ranked) {
     if (mortChance(S, p)) {
-      const stageTxt = cond.stage ? ` (stage ${cond.stage})` : '';
       const cause = cond.id === 'heart_attack' ? 'of a heart attack'
         : cond.id === 'stroke_recovery' ? 'of a stroke'
-        : `of ${cond.label.toLowerCase()}${stageTxt}`;
+        : `of ${cond.label.toLowerCase()}`;
       return { died: true, cause };
     }
   }
@@ -645,8 +644,7 @@ export function rollMortality(S) {
       const real = ranked.filter(x => x.p >= 0.01);
       if (real.length) {
         const c = real[0].cond;
-        const stageTxt = c.stage ? ` (stage ${c.stage})` : '';
-        return { died: true, cause: `of ${c.label.toLowerCase()}${stageTxt} after years of failing health` };
+        return { died: true, cause: `of ${c.label.toLowerCase()} after years of failing health` };
       }
       return { died: true, cause: 'of organ failure after years of failing health' };
     }
