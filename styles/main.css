@@ -1999,10 +1999,16 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 /* Phone catalog rows: readable names first, actions below, never narrow columns. */
 .item-row-main {min-width:0;flex:1;overflow-wrap:anywhere}
 @media(max-width:480px){
- .item-row{flex-wrap:wrap;align-items:flex-start;gap:8px}
- .item-row>.item-row-main{flex-basis:100%;width:100%}
- .item-row>div:first-child:not(.item-row-main){width:100%;min-width:0}
- .item-row>div{max-width:100%;flex-wrap:wrap}
+ /* Figures take the full width and buttons sit underneath: a paragraph
+    squeezed beside two buttons wraps to a few characters per line at
+    320px. flex-direction, not wrap alone, because .car-row-flex carries
+    flex:1 (basis 0), which defeated the old width:100% first-child rule. */
+ .item-row{flex-direction:column;align-items:stretch;gap:8px}
+ .item-row>*{flex:0 1 auto;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+ .item-row>.item-row-main{flex-basis:auto;width:100%}
+ .item-row>div{flex-wrap:wrap}
+ .listing-row-head{flex-wrap:wrap}
+ .listing-row-head>.item-row-main{flex:0 1 auto;flex-basis:100%;width:100%}
  .item-row>.btn,.item-row>.hud-pill{flex-shrink:0}
  .item-row .item-row-main strong{line-height:1.4}
  .item-row .item-row-main span{line-height:1.5}

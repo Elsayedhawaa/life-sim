@@ -5325,7 +5325,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
         return placeHeadHtml(dev) + `
           <div class="item-row" data-panel="home-${esc(dev.id)}">
-            <div style="display:flex;align-items:center;gap:10px">
+            <div class="listing-row-head" style="display:flex;align-items:center;gap:10px">
               ${renderHomeTypeArt(selUnit.shape, propMarket, 88, selUnit.styleId || selUnit.id)}
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer && dev.developer !== dev.name ? `· ${esc(dev.developer)}` : ''} (${esc(mktCountryObj.name)})</strong>
@@ -7682,7 +7682,9 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
             <div class="car-row-flex">
               <div class="item-row-main">
               <strong>${esc(car.brandName)} ${esc(car.model)} (${esc(car.body.toUpperCase())} · ${car.hp} HP)</strong>
-              <span>Cash with registration: <strong class="figs ui-nowrap">${esc(formatMoney(cashTotal, S.country, true))}</strong> · ${Math.round(_terms.downPct * 100)}% Auto Loan Down with registration: <span class="figs ui-nowrap">${esc(formatMoney(down25, S.country, true))}</span> · ${_terms.months} payments if the bank approves${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
+              <span class="ui-block">Cash with registration: <strong class="figs ui-nowrap">${esc(formatMoney(cashTotal, S.country, true))}</strong>${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
+              <span class="ui-block">Down payment, ${Math.round(_terms.downPct * 100)}%, including registration: <span class="figs ui-nowrap">${esc(formatMoney(down25, S.country, true))}</span></span>
+              <span class="ui-block">${_terms.months} payments if the bank approves</span>
               ${(() => {
                 /* a trim removed from this country's showroom must not survive as a variant of a base that stayed */
                 const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || ((S.year < EGY_CURRENT_LIST_YEAR || !((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold')) && egyPriceCurrent(S, v.id)));
