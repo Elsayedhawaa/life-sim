@@ -511,7 +511,11 @@ const uiState = {
   furnishQuery: '',
   furnishShow: 'all',
   shopCat: 'all',
+  shopPage: 0,
+  carPage: 0,
   vacQuery: '',
+  vacRegion: 'all',
+  vacPage: 0,
   toastMsg: '',
   toastTimer: null
 };
@@ -756,6 +760,9 @@ if (typeof document !== 'undefined') {
     if (el.tagName !== 'INPUT') return;
     const key = el.dataset.filter;
     uiState[key] = el.value;
+    if (key === 'shopQuery' || key === 'shopCat' || key === 'shopEra') uiState.shopPage = 0;
+    if (key === 'carQuery' || key === 'carClass') uiState.carPage = 0;
+    if (key === 'vacQuery') uiState.vacPage = 0;
     renderApp(key, el.selectionStart);
   });
 
@@ -3094,7 +3101,12 @@ if (typeof document !== 'undefined') {
     if(action==='biz-branch'){uiState.bizCompany=btn.dataset.biz;uiState.bizBranch=btn.dataset.branch;uiState.bizView='branch';renderApp();return;}
     if(action==='biz-desk'){uiState.bizDesk=btn.dataset.desk;renderApp();return;}
     if(action==='shop-finance'){uiState.activeTab='finance';uiState.finSub=btn.dataset.sub||'banks';renderApp();return;}
-    if(action==='shop-category'){uiState.shopCat=btn.dataset.cat;uiState.shopShelfStart=null;renderApp();return;}
+    if(action==='shop-category'){uiState.shopCat=btn.dataset.cat;uiState.shopPage=0;uiState.shopShelfStart=null;renderApp();return;}
+    if(action==='shop-page'){uiState.shopPage=Math.max(0,Number(btn.dataset.page)||0);renderApp();return;}
+    if(action==='car-class-pick'){uiState.carClass=btn.dataset.class||'all';uiState.carPage=0;renderApp();return;}
+    if(action==='car-page'){uiState.carPage=Math.max(0,Number(btn.dataset.page)||0);renderApp();return;}
+    if(action==='travel-region'){uiState.vacRegion=btn.dataset.region||'all';uiState.vacPage=0;renderApp();return;}
+    if(action==='travel-page'){uiState.vacPage=Math.max(0,Number(btn.dataset.page)||0);renderApp();return;}
     if(action==='shop-open-shelf'){uiState.shopShelfStart=Number(btn.dataset.start);renderApp();return;}
     if (action === 'buy-shop-item') {
       handleActionResult(purchaseShopCatalogItem(S, btn.dataset.id, btn.dataset.pay || 'cash', {cardId:btn.dataset.cardId||null}));

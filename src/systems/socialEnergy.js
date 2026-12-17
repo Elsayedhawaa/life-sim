@@ -473,7 +473,7 @@ export function driftWarnText(S, p, months) {
 export function driftNoticeText(S, p, months) {
   const span = quietSpan(months);
   const ask = friendAsk(S, p, span);
-  return variantIndex(S, p, 2) ? `${ask.text} You can reconnect, leave the door open, or let the friendship go.` : `It has been ${span} since you and ${p.fullName} last spoke. ${ask.text} You can reconnect, leave the door open, or let the friendship go.`;
+  return `${ask.text} You can reconnect, leave the door open, or let the friendship go.`;
 }
 export function reconnectText(S, p, span) {
   return [

@@ -298,7 +298,7 @@ export function tickEducationYearly(S) {
     edu.schoolPaidYear=S.year;
   }
   // Tutoring is purchased for the current school year, not a lifetime free boost.
-  if(edu.privateTutoring&&edu.tutorPaidYear!==S.year){edu.privateTutoring=false;recordJournal(S,'Your paid tutoring period ended. Renew it in Education if needed.','career');}
+  if(edu.privateTutoring&&edu.tutorPaidYear!==S.year){edu.privateTutoring=false;recordJournal(S,'Your paid tutoring period ended. Renew it from the Education tab if you still want it.','career');}
 
   /* Annual Academic Skill growth during K-12 */
   if (['primary', 'middle', 'high'].includes(edu.stage)) {
@@ -1352,7 +1352,7 @@ export function tickUniversityAndConscriptionMonthly(S) {
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 9);
       recordJournal(
         S,
-        `Completed mandatory military service and received your Final Completion Certificate. Full passport renewal and international travel rights unlocked!`,
+        `Completed mandatory military service and received your Final Completion Certificate. You can renew your passport and travel abroad again.`,
         'milestone'
       );
     }
@@ -3420,7 +3420,7 @@ export function tickCareerMonthly(S) {
         /* v385 - REPEAT CAP (design call, mine): a held-pay year is written when the hold starts, then every 3rd held year. Pay itself is unchanged. */
         job.heldPayYears=rose?0:(job.heldPayYears||0)+1;
         if(!rose&&job.heldPayYears>1&&job.heldPayYears%3!==1){/* quiet held year: no line */}else
-        recordJournal(S,rose?`Annual pay review at ${job.employer}: ${formatMoney(previousGross,S.country)} to ${formatMoney(job.monthlyGross,S.country)} a month gross, up ${Math.max(1,Math.round((job.monthlyGross/previousGross-1)*100))}%.${explain}`:`Annual pay review at ${job.employer}: no rise this year. At ${formatMoney(previousGross,S.country)} a month you already earn more than this role normally tops out at, so your pay is held, not cut.${explain}`,'career');
+        recordJournal(S,rose?`Annual pay review at ${job.employer}: ${formatMoney(previousGross,S.country)} to ${formatMoney(job.monthlyGross,S.country)} a month gross, up ${Math.max(1,Math.round((job.monthlyGross/previousGross-1)*100))}%.${explain}`:`Annual pay review at ${job.employer}: no rise this year. At ${formatMoney(previousGross,S.country)} a month you already earn more than this role normally tops out at, so your pay is held, not cut.`,'career');
       }
       if (wouldPromote && rivalBlocks) {
         const rivalPerson = S.people[rivalRec.personId];
