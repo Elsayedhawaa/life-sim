@@ -55,7 +55,8 @@ import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
    Clean event-delegated loop wiring all 7 tabs, sub-tabs, 3D visuals & catalogs.
    ========================================================================== */
 
-import { createNewLifeState, ensureExtendedState, queueScene, createSaveGoal, setJournalReaction, walletMove } from './core/schema.js';
+import { createNewLifeState, ensureExtendedState, queueScene, createSaveGoal, setJournalReaction, walletMove, recordJournal } from './core/schema.js';
+import { playerFamilyStakes, familyStakeBookValue } from './core/businessRecord.js';
 import {
   advanceSingleTurn,
   fastForwardTurns,
@@ -3059,6 +3060,23 @@ if (typeof document !== 'undefined') {
     if(action==='biz-tab'){uiState.bizTab=btn.dataset.area;if(uiState.bizView==='home'||uiState.bizView==='branch')uiState.bizView='detail';renderApp();return;}
     if(action==='biz-company'){uiState.bizCompany=btn.dataset.biz;uiState.bizTab='overview';renderApp();return;}
     /* v533 — the four business screens: list → business → branch, and back. */
+    if(action==='sell-family-stake'){
+      /* Slice C: sell a family/inherited stake back to its owner. One
+         record removed, one ledgered payment, exactly once. */
+      const owner=S.people?.[btn.dataset.owner];
+      const biz=(owner?.ownedBusinesses||[]).find(b=>b&&b.id===btn.dataset.biz&&!b.dead);
+      const stake=biz?playerFamilyStakes(S).find(st=>st.biz===biz&&st.owner===owner):null;
+      if(!stake){showToast('That stake is no longer on the record.');renderApp();return;}
+      const value=familyStakeBookValue(stake);
+      const listName=stake.source==='divorce'?'divorceCoOwners':'familyCoOwners';
+      biz[listName]=(biz[listName]||[]).filter(c=>c.personId!=='player');
+      biz.equityOwned=Math.min(100,(Number(biz.equityOwned)||0)+stake.percent);
+      if(owner.career)owner.career.savingsLocal=Math.max(0,(Number(owner.career.savingsLocal)||0)-value);
+      if(value>0)walletMove(S,value,`Sold your ${stake.percent}% stake in ${biz.name} to ${owner.firstName||'the owner'}`,'business');
+      recordJournal(S,`You sold your ${stake.percent}% stake in ${biz.name} to ${owner.fullName||owner.firstName} for ${formatMoney(value,S.country)}. The monthly profit share from it ends.`,'business');
+      showToast(`Stake sold for ${formatMoney(value,S.country)}.`);
+      saveGameToStorage(S);renderApp();return;
+    }
     if(action==='biz-open'){uiState.bizCompany=btn.dataset.biz;uiState.bizView='home';/* A builder opens on its site, the first thing it owns; every other business opens on its overview. */const opened=(S.career?.businesses||[]).find(b=>b&&b.id===btn.dataset.biz);uiState.bizTab=(opened&&isConstructionCompany(opened))?'more-site':'overview';renderApp();return;}
     if(action==='biz-back'){uiState.bizView='list';uiState.bizPlan=null;renderApp();return;}
     if(action==='biz-plan'){uiState.bizPlan=btn.dataset.type;uiState.bizDesk='owned';uiState.bizView='plan';renderApp();return;}

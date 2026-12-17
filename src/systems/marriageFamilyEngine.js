@@ -13,7 +13,7 @@ import {recordMarriageAssets,settleGameDivorce,divorceChildren,divorceBuyoutRequ
 
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import {
-  createPerson, nextId, recordJournal, walletMove, queueScene, moveBalance,
+  createPerson, nextId, recordJournal, recordJournalCapped, walletMove, queueScene, moveBalance,
   deriveUnionType, newCoupleRecord, getCoupleForSpouse, setCoupleStage,
   syncCoupleToLegacy, closeCouple, studentDefermentLapsed
 } from '../core/schema.js';
@@ -793,7 +793,7 @@ export function tickEngagementConsent(S, { erode = true } = {}) {
     const key = `engagement_strain_${partner.id}`;
     if ((S.cooldowns[key] || 0) <= S.turn) {
       S.cooldowns[key] = S.turn + (S.pacing === 'monthly' ? 6 : 1);
-      recordJournal(S, `${partner.firstName} said the engagement cannot keep drifting: ${standing.strongest.line}.`, 'relationship');
+      recordJournalCapped(S, `engagement_strain_${partner.id}`, [`${partner.firstName} said the engagement cannot keep drifting: ${standing.strongest.line}.`], 'relationship', 3);
     }
     /* The erosion itself may be the month consent goes. */
     const after = engagementConsentStanding(S);
@@ -1188,8 +1188,70 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   return { ok: true, msg: `Married ${partner.fullName}!`, contract };
 }
 
+/* Slice C: other people start things too. A single adult may be offered
+   an introduction; a settled dating partner may raise marriage. Every
+   step is consent: meet / not now / decline, propose / not yet / part.
+   Nothing is forced, children stay on their own consent systems, and
+   country marriage law and polygamy rules are untouched (an additional
+   spouse remains player-initiated through the existing path). */
+export function maybeNpcRelationshipOpportunity(S) {
+  if (!S || S.player.age < 18 || S.activeScene) return false;
+  const now = S.year * 12 + S.month;
+  S.marriage = S.marriage || {};
+  if (now < (S.marriage.npcOpportunityCooldownUntil || 0)) return false;
+  const livingSpouses = (S.relations.spouseIds || []).map(id => S.people[id]).filter(p => p && p.alive);
+  const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
+  const setCooldown = (months) => { S.marriage.npcOpportunityCooldownUntil = now + months; };
+
+  if (S.marriage.engagement) return false; /* already engaged: raising marriage again only journals a failed proposal, monthly */
+  if (!partner && livingSpouses.length === 0) {
+    if (!chance(S, 0.08)) return false;
+    const family = chance(S, 0.5);
+    const parent = [S.relations.motherId, S.relations.fatherId].map(id => S.people[id]).find(p => p && p.alive);
+    return queueScene(S, {
+      key: `npc_intro_${now}`,
+      baseId: 'npc_introduction',
+      recurring: true,
+      category: 'family',
+      title: family ? 'Your family wants to introduce someone' : 'Someone wants to meet you',
+      text: family
+        ? `${parent ? parent.firstName : 'Your family'} has someone in mind and asks if you will meet them, properly, with family around. Meeting is not a promise.`
+        : 'A friend says someone they know asked about you and would like to meet. Meeting is not a promise.',
+      choices: [
+        { label: 'Yes, arrange the meeting', effect: (st) => { setCooldown(6); const r = introducePartnerProspect(st, family ? 'family_intro' : 'social'); if (!r.ok) recordJournal(st, r.msg, 'relationship'); } },
+        { label: 'Not now', effect: () => setCooldown(6) },
+        { label: 'No, do not arrange introductions', effect: () => setCooldown(12) }
+      ]
+    });
+  }
+
+  if (partner && partner.alive && livingSpouses.length === 0) {
+    const startedAt = partner.courtship?.startedAt;
+    const monthsTogether = startedAt != null ? now - startedAt : 0;
+    const affection = partner.rel?.affection ?? 0;
+    if (monthsTogether < 12 || affection < 70) return false;
+    if (!chance(S, 0.15)) return false;
+    return queueScene(S, {
+      key: `npc_proposal_${partner.id}_${now}`,
+      baseId: 'npc_proposal_talk',
+      recurring: true,
+      category: 'family',
+      speakerId: partner.id,
+      title: `${partner.firstName} raises marriage`,
+      text: `${partner.fullName} says the two of you have been together ${monthsTogether} months and asks plainly where this is going. ${partner.gender === 'f' ? 'She' : 'He'} is ready to marry if you are. The answer is yours.`,
+      choices: [
+        { label: `Propose to ${partner.firstName} now`, effect: (st) => { setCooldown(6); const r = proposeEngagement(st); recordJournal(st, r.ok ? r.msg : `The proposal could not go ahead: ${r.msg}`, 'relationship'); } },
+        { label: 'Not yet, keep dating', effect: () => { setCooldown(6); recordJournalCapped(S, `npc_not_ready_${partner.id}`, [`You told ${partner.firstName} you are not ready to marry yet. You keep seeing each other.`], 'relationship', 3); } },
+        { label: 'End the relationship', effect: (st) => { setCooldown(6); if (st.relations.partnerId === partner.id) st.relations.partnerId = null; recordJournal(st, `You ended things with ${partner.fullName} rather than marry.`, 'relationship'); } }
+      ]
+    });
+  }
+  return false;
+}
+
 /* Monthly Pregnancy, Birth (with Jus Soli vs Jus Sanguinis Citizenship Logic!) & Marital Health */
 export function tickMarriageAndFamilyMonthly(S) {
+  maybeNpcRelationshipOpportunity(S);
   tickEngagementConsent(S);
   tickCourtship(S);
   tickSpouseAutonomy(S);

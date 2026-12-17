@@ -1397,11 +1397,29 @@ function settleHouseholdMonthRows(S) {
      tick pays only informal hustle cash); the fact is journalled once until
      status is valid again. */
   const legallyEmployed = canLegallyEarnSalary(S);
-  if (!legallyEmployed && (S.career.employed || S.career.business) && !S.money._salaryWithheldNoted) {
+  /* Slice C: salary is withheld only against a real employer record.
+     Business freezing below is a different fact, never this label. The
+     record clears when the job ends, status becomes legal, or the player
+     is home as a citizen — no employer, nothing withheld. */
+  const employerRec = S.career.employed && S.career.job ? S.career.job : null;
+  if (!legallyEmployed && employerRec) {
+    const prev = S.money.salaryWithheld;
+    if (!prev || prev.employer !== employerRec.employer) {
+      recordJournal(S, `With no valid work authorisation in ${cObj.name}, ${employerRec.employer} cannot legally pay you this month. Salary is kept back until your status is regularised.`, 'visa');
+    }
+    S.money.salaryWithheld = {
+      employer: employerRec.employer,
+      country: S.country,
+      sinceYear: prev?.employer === employerRec.employer ? prev.sinceYear : S.year,
+      sinceMonth: prev?.employer === employerRec.employer ? prev.sinceMonth : S.month,
+      monthlyGross: employerRec.monthlyGross || 0,
+      currency: cObj.currency
+    };
     S.money._salaryWithheldNoted = true;
-    recordJournal(S, `With no valid work authorisation in ${cObj.name}, your employer cannot legally pay you this month. Salary is kept back until your status is regularised.`, 'visa');
+  } else {
+    delete S.money.salaryWithheld;
+    S.money._salaryWithheldNoted = false;
   }
-  if (legallyEmployed) S.money._salaryWithheldNoted = false;
   /* v2.47 — the same rule, said plainly for companies: while undocumented
      the businesses below settle NOTHING (no revenue, no costs) — say so
      once per lapse instead of freezing them silently. */
@@ -2515,10 +2533,21 @@ function settleHouseholdMonthRows(S) {
       S.legal.travelBanInCountry = S.country;
     }
 
-    /* Formal Bankruptcy Relief Card — ONLY if deeply insolvent AND not already in active 7-year bankruptcy! (Fixes D4/D5!) */
+    /* Slice C: deep insolvency resolves. Consecutive severe months are
+       counted on the money record; the card returns (recurring, so caps
+       cannot silence it), and after 24 months below the line a
+       court-ordered collections plan bites whether declined or not.
+       Secured debts and assets are never erased by any of this. */
     const severeThreshold = -eraLocalCost(cObj.monthlyBasket2026.rentStandard * 4, S.country, S.year);
-    if (S.money.cash <= severeThreshold && S.year > S.money.bankruptUntilYear && (S.cooldowns.formal_bankruptcy_filing||0)<=S.turn) {
-      queueScene(S, buildInsolvencyScene(S));
+    if (S.money.cash <= severeThreshold) {
+      S.money.insolventMonths = (S.money.insolventMonths || 0) + 1;
+      if (S.money.insolventMonths >= 24) {
+        applyCollectionsPlan(S, { courtOrdered: true });
+      } else if (S.year > S.money.bankruptUntilYear && (S.cooldowns.formal_bankruptcy_filing||0)<=S.turn) {
+        queueScene(S, buildInsolvencyScene(S));
+      }
+    } else {
+      S.money.insolventMonths = 0;
     }
   } else {
     S.money.missedRentMonths = 0;
@@ -3543,8 +3572,57 @@ export function buyRuralCabin(S){
   return result;
 }
 
+/* Slice C debt resolution: three real doors, all named.
+   - Relief/bankruptcy: negative cash cleared, seven-year credit block,
+     secured loans/cards/installments and assets survive.
+   - Collections plan: negative cash becomes a collections loan paid
+     monthly from income, credit hit, secured debts survive.
+   - Family rescue: a living parent/sibling/spouse with recorded savings
+     covers what they can; their savings fall by exactly that amount. */
+export function familyRescueOffer(S) {
+  if (!S || S.money.cash >= 0) return null;
+  const ids = [S.relations?.motherId, S.relations?.fatherId, ...(S.relations?.siblingIds || []), ...(S.relations?.spouseIds || [])];
+  const people = ids.map(id => S.people?.[id]).filter(p => p && p.alive && (Number(p.career?.savingsLocal) || 0) > 0);
+  if (!people.length) return null;
+  const rescuer = people.sort((a, b) => (b.career.savingsLocal || 0) - (a.career.savingsLocal || 0))[0];
+  const amount = Math.min(-S.money.cash, Math.floor((Number(rescuer.career.savingsLocal) || 0) * 0.8));
+  return amount > 0 ? { rescuer, amount } : null;
+}
+export function applyFamilyRescue(S) {
+  const offer = familyRescueOffer(S);
+  if (!offer) return { ok: false };
+  offer.rescuer.career.savingsLocal -= offer.amount;
+  walletMove(S, offer.amount, `Family rescue from ${offer.rescuer.fullName || offer.rescuer.firstName}`, 'family');
+  if (offer.rescuer.rel) { offer.rescuer.rel.affection = Math.max(0, (offer.rescuer.rel.affection || 50) - 4); }
+  if (S.money.cash > -1) S.money.insolventMonths = 0;
+  recordJournalCapped(S, 'family_rescue', [`${offer.rescuer.fullName || offer.rescuer.firstName} covered ${formatMoney(offer.amount, S.country)} of your overdraft from their own savings. It is family money, and it will be remembered.`], 'money', 3);
+  return { ok: true, amount: offer.amount };
+}
+export function applyCollectionsPlan(S, { courtOrdered = false } = {}) {
+  if (!S || S.money.cash >= 0) return { ok: false };
+  const amount = -S.money.cash;
+  const monthlyPayment = Math.max(1, Math.ceil(amount / 60));
+  S.money.loans = S.money.loans || [];
+  S.money.loans.push({
+    id: nextId(S, 'collections'), label: 'Collections repayment plan',
+    balance: amount, monthlyPayment, annualRate: 0, remainingMonths: 60,
+    country: S.country, missedMonths: 0, inCollections: true, courtOrdered
+  });
+  walletMove(S, amount, 'Overdraft moved to a collections repayment plan', 'bank');
+  adjustCreditScore(S, -120);
+  S.money.insolventMonths = 0;
+  recordJournalCapped(S, 'collections_plan', [`${courtOrdered ? 'After two years deep in the red, the court ordered it: ' : ''}Your ${formatMoney(amount, S.country)} overdraft is now a collections debt, paid at ${formatMoney(monthlyPayment, S.country)} a month from income. Your credit record carries it. Secured loans, cards and installments were not erased; they still have to be paid.`], 'money', 3);
+  return { ok: true, amount, monthlyPayment };
+}
 export function buildInsolvencyScene(S){
- return{key:'formal_bankruptcy_filing',category:'money',title:'Cash Shortfall Relief',text:`Cash: ${formatMoney(S.money.cash,S.country)}. Debt relief covers only this negative cash balance, with a seven-year block on new credit. Existing loans, cards, property installments and assets stay as they are.`,choices:[{label:'Use debt relief · seven-year credit block',available:()=>S.money.cash<0&&S.year>S.money.bankruptUntilYear,effect:st=>applyCashShortfallRelief(st)},{label:'Keep debts and sell assets or earn cash',effect:st=>{st.cooldowns.formal_bankruptcy_filing=st.turn+12;recordJournal(st,'Declined debt relief. Existing obligations remain.','money');}}]};
+ const rescue = familyRescueOffer(S);
+ const months = S.money.insolventMonths || 0;
+ return{key:`formal_bankruptcy_filing_${S.year}_${S.month}`,baseId:'formal_bankruptcy_filing',recurring:true,category:'money',title:'Deep in debt: choose how it resolves',text:`Cash: ${formatMoney(S.money.cash,S.country)}${months?`, ${months} month${months===1?'':'s'} deep in the red`:''}. Every door leaves secured loans, cards, property installments and assets as they are; none of this erases them. Declining is bounded: after 24 months this deep, a court-ordered collections plan applies anyway.`,choices:[
+  {label:'Debt relief / bankruptcy · seven-year credit block',available:()=>S.money.cash<0&&S.year>S.money.bankruptUntilYear,effect:st=>applyCashShortfallRelief(st)},
+  {label:`Collections plan · ${formatMoney(Math.max(1,Math.ceil(-S.money.cash/60)),S.country)} a month, credit record hit`,available:()=>S.money.cash<0,effect:st=>applyCollectionsPlan(st)},
+  ...(rescue?[{label:`Ask ${rescue.rescuer.firstName} for help · they can cover ${formatMoney(rescue.amount,S.country)} from savings`,available:()=>S.money.cash<0,effect:st=>applyFamilyRescue(st)}]:[]),
+  {label:'Not yet: sell assets or earn cash first',effect:st=>{st.cooldowns.formal_bankruptcy_filing=st.turn+6;recordJournalCapped(st,'put_off_debt',['You put off resolving the debt. The overdraft, and the count of months deep in the red, remain.'],'money',3);}}
+ ]};
 }
 export function applyCashShortfallRelief(S){if(S.money.cash>=0||S.year<=S.money.bankruptUntilYear)return{ok:false};const amount=-S.money.cash;S.money.bankruptUntilYear=S.year+7;S.money.creditScore=Math.min(S.money.creditScore,410);walletMove(S,amount,'Cash shortfall relief, seven-year new-credit block','bank');S.money.reliefHistory??=[];const receipt={id:nextId(S,'relief'),amount,country:S.country,year:S.year,creditBlockedUntilYear:S.money.bankruptUntilYear};S.money.reliefHistory.push(receipt);const cleared=formatMoney(amount,S.country);recordJournalCapped(S,'debt_relief_note',[`Debt relief covered the ${cleared} negative balance. Your other debts and your assets are as they were.`,`The ${cleared} overdrawn balance was cleared. Nothing else about your debts changed.`,`Relief cleared the ${cleared} overdrawn balance. The loans and the legal limits you had are still there.`],'money',3);return{ok:true,receipt};}
 

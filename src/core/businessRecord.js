@@ -10,8 +10,40 @@ export function getBusinesses(S) {
   if (Array.isArray(S.career.businesses) && S.career.businesses.length > 0) {
     return S.career.businesses.filter(b => b);
   }
-  if (S.career.business) return [S.career.business];
+  /* A closed business stays closed: a stale mirror of a dead business is
+     history, not a live business the player still owns. */
+  if (S.career.business && !S.career.business.dead) return [S.career.business];
   return [];
+}
+
+/* Live businesses only. Estate/history readers use getBusinesses; every
+   decision screen (relocation, move-home, fate) reads this, so a closed
+   business can never reappear as a choice or be closed/sold twice. */
+export function getLiveBusinesses(S) {
+  return getBusinesses(S).filter(b => b && !b.dead);
+}
+
+/* Slice C: a family/inherited stake is a business holding, listed where
+   businesses are listed. The record is the co-owner entry naming the
+   player on an NPC-owned business; readers derive from that one record. */
+export function playerFamilyStakes(S) {
+  const out = [];
+  for (const owner of Object.values(S?.people || {})) {
+    if (!owner || owner.id === 'player') continue;
+    for (const biz of owner.ownedBusinesses || []) {
+      if (!biz || biz.dead) continue;
+      for (const [source, list] of [['family', biz.familyCoOwners], ['divorce', biz.divorceCoOwners]]) {
+        const entry = (list || []).find(c => c.personId === 'player' && (Number(c.equityPercent) || 0) > 0);
+        if (entry) out.push({ owner, biz, percent: Number(entry.equityPercent), source });
+      }
+    }
+  }
+  return out;
+}
+export function familyStakeBookValue(stake) {
+  const b = stake?.biz || {};
+  const whole = Math.max(0, (Number(b.capitalInvested) || 0) + (Number(b.retainedCash) || 0) - (Number(b.debtLocal) || 0));
+  return Math.round(whole * (Number(stake?.percent) || 0) / 100);
 }
 
 /* One behavior everywhere: no id means no business. The staff copy used to

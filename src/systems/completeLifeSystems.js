@@ -3872,8 +3872,10 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   const res = S.legal.residency.kind;
   if (kind === 'parttime') {
     const auth = canLegallyWorkInCurrentCountry(S);
-    if (!auth.allowed) {
-      addReq('Work permit', false, `${auth.reason} Formal part-time work needs a permit. Cash gigs are the only option without one.`);
+    if (!auth.allowed || auth.sponsorSearch) {
+      addReq('Work permit', false, auth.sponsorSearch
+        ? 'Grace period covers a full-time sponsor job only. Formal part-time work needs a permit first.'
+        : `${auth.reason} Formal part-time work needs a permit. Cash gigs are the only option without one.`);
     } else if (auth.partTimeOnly) {
       const otherHours=careerHours(S),ok = hoursPerWeek+otherHours <= STUDENT_VISA_MAX_HOURS_PER_WEEK;
       addReq(`Student visa: ${STUDENT_VISA_MAX_HOURS_PER_WEEK}h/week max`, ok, ok
@@ -4203,17 +4205,50 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   S.creatorChannel.niche = labels[niche] || labels.tech_finance;
   const activeHome = S.housing.properties.find(p => p.id === S.housing.currentHomeId);
   const studioMult = (activeHome?.remodeledRooms || []).includes('creator_studio') ? 2.2 : 1.0;
-  const gain = Math.round((280 + S.player.vitals.smarts * 9 + S.player.vitals.looks * 5 + (S.skills?.creativity || 40) * 4) * (1 + Math.min(4, S.creatorChannel.followers / 25000)) * studioMult);
+  /* Slice C: an audience is built, not granted. A first post reaches a
+     handful of people; growth compounds from the audience already there
+     (capped), and a long silence loses followers for a named reason.
+     Income is smoothed toward its target, so it cannot collapse from a
+     sponsorship month to nothing in one step. */
+  const nowIdx = S.year * 12 + S.month;
+  const lastIdx = Number(S.creatorChannel.lastPostMonthIndex) || null;
+  let churnNote = '';
+  if (lastIdx != null && nowIdx - lastIdx > 3 && S.creatorChannel.followers > 0) {
+    const silentMonths = nowIdx - lastIdx - 1;
+    const lost = Math.min(S.creatorChannel.followers, Math.round(S.creatorChannel.followers * Math.min(0.5, 0.05 * silentMonths)));
+    if (lost > 0) {
+      S.creatorChannel.followers -= lost;
+      churnNote = ` ${lost.toLocaleString()} followers drifted away during ${silentMonths} quiet month${silentMonths === 1 ? '' : 's'} with no posts.`;
+      recordJournal(S, `Your ${S.creatorChannel.niche} lost ${lost.toLocaleString()} followers after ${silentMonths} months with no posts. Sponsors pay for a living audience, not a silent one.`, 'career');
+    }
+  }
+  const quality = (S.player.vitals.smarts * 0.6 + S.player.vitals.looks * 0.3 + (S.skills?.creativity || 40) * 0.5);
+  const baseReach = 8 + quality * 0.35;
+  const audienceBoost = Math.min(4000, S.creatorChannel.followers * 0.06);
+  const gain = Math.max(1, Math.round((baseReach + audienceBoost) * studioMult));
   S.creatorChannel.followers += gain;
+  S.creatorChannel.posts = (S.creatorChannel.posts || 0) + 1;
+  S.creatorChannel.lastPostMonthIndex = nowIdx;
   const usdPerMo = Math.floor(S.creatorChannel.followers / 1000) * 18;
-  S.creatorChannel.monthlyIncomeLocal = usdPerMo > 0 ? Math.round(convertCurrency(usdPerMo, 'usa', S.country, S.year)) : 0;
+  const targetIncome = usdPerMo > 0 ? Math.round(convertCurrency(usdPerMo, 'usa', S.country, S.year)) : 0;
+  const prevIncome = Number(S.creatorChannel.monthlyIncomeLocal) || 0;
+  let incomeNote = '';
+  if (prevIncome > 0 && targetIncome < prevIncome) {
+    const floor = Math.round(prevIncome * 0.8);
+    S.creatorChannel.monthlyIncomeLocal = Math.max(targetIncome, floor);
+    incomeNote = ` Sponsorship income eased to ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month as the audience shrank; it steps down gradually, not all at once.`;
+  } else if (prevIncome > 0 && targetIncome > prevIncome) {
+    S.creatorChannel.monthlyIncomeLocal = Math.min(targetIncome, Math.round(prevIncome * 1.25) + 1);
+  } else {
+    S.creatorChannel.monthlyIncomeLocal = targetIncome;
+  }
 
   if (S.creatorChannel.followers >= 25000 && S.creatorChannel.followers - gain < 25000) {
     recordJournal(S, `Your ${S.creatorChannel.niche} crossed 25,000 subscribers, brand sponsorships now bring in ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month!`, 'milestone');
   }
   return {
     ok: true,
-    msg: `+${gain.toLocaleString()} followers (${S.creatorChannel.followers.toLocaleString()} total${S.creatorChannel.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/mo` : ''})!`
+    msg: `+${gain.toLocaleString()} followers (${S.creatorChannel.followers.toLocaleString()} total${S.creatorChannel.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/mo` : ''}).${churnNote}${incomeNote}`
   };
 }
 

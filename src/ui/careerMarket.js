@@ -47,7 +47,7 @@ function renderDashboardHtml(S) {
   const promoLine = promo
     ? (() => {
         const need = Math.max(0, promo.threshold - promo.base), rec = Math.round(promo.base);
-        const parts = `Performance ${promo.performance} + manager's respect ${promo.bossRespect} + stepping up ${promo.steppedUpBonus} + reference ${promo.refBonus}${promo.mentorBonus ? ` + mentor's word ${promo.mentorBonus}` : ''}${promo.rivalTerm ? ` ${promo.rivalTerm > 0 ? '+' : '-'} rival ${Math.abs(promo.rivalTerm)}` : ''}`;
+        const parts = `Performance ${promo.performance} + manager's respect ${promo.bossRespect} + stepping up ${promo.steppedUpBonus} + reference ${promo.refBonus}${promo.tenureBonus ? ` + ${promo.yearsAtFirm} years at the firm ${promo.tenureBonus}` : ''}${promo.skillBonus ? ` + practised skills ${promo.skillBonus}` : ''}${promo.mentorBonus ? ` + mentor's word ${promo.mentorBonus}` : ''}${promo.rivalTerm ? ` ${promo.rivalTerm > 0 ? '+' : '-'} rival ${Math.abs(promo.rivalTerm)}` : ''}`;
         const verdict = promo.base >= promo.threshold ? 'You clear the bar before the panel adds anything.' : need <= 20 ? `You need at least ${Math.ceil(need)} from the panel on the day. It adds 0 to 20, so it is not certain.` : 'Even a perfect panel day would not get you there yet. Lift the weakest part above.';
         return `<div style="margin-top:6px">Promotion interview: your record scores <strong class="figs">${rec}</strong>, the bar is <strong class="figs">${promo.threshold}</strong>. <span class="muted">${parts}. ${verdict}</span></div>`;
       })()
@@ -76,19 +76,32 @@ function renderDashboardHtml(S) {
   `;
 }
 
-function renderOfferHtml(S) {
+const MONTH_NAMES_CM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export function offerExpiryLabel(S, offer) {
+  const idx = Number.isFinite(offer?.expiresMonthIndex)
+    ? offer.expiresMonthIndex
+    : (Number.isFinite(offer?.offeredYear) ? offer.offeredYear * 12 + (offer.offeredMonth || 1) + 3 : null);
+  if (idx == null) return 'It stays open for 3 months, then they hire someone else.';
+  const year = Math.floor((idx - 1) / 12);
+  const month = ((idx - 1) % 12) + 1;
+  const monthsLeft = Math.max(0, idx - (S.year * 12 + S.month));
+  return `Answer by ${MONTH_NAMES_CM[month - 1]} ${year} (${monthsLeft} month${monthsLeft === 1 ? '' : 's'} left), then they hire someone else.`;
+}
+
+export function renderRecruiterOfferHtml(S) {
   const m = ensureCareerMarket(S);
   const offer = m.offer;
-  if (!offer) return '';
+  if (!offer || offer.status !== 'open') return '';
   const job = S.career.job;
   const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
   const slip = computePayslip(offer.monthlyGross, S.country, S.year, isCit, 'normal', { household: egyptHouseholdFor(S) });
   const currentSlip = job ? computePayslip(job.monthlyGross, S.country, S.year, isCit, job.workMode, { household: egyptHouseholdFor(S) }) : null;
   const raise = currentSlip ? offer.monthlyGross - job.monthlyGross : 0;
   return `
-    <div style="margin-top:12px">
+    <div class="card card-elevated" data-recruiter-offer="open" style="border:2px solid var(--brand-green, #2F6B4F)">
       <strong>A recruiter called, a real offer is open</strong>
-      <span class="muted">It stays open for 3 months, then they hire someone else.</span>
+      <span class="muted">${esc(offerExpiryLabel(S, offer))}</span>
+      ${job ? `<div class="muted" style="margin-top:4px">You are now ${esc(job.title)} at ${esc(job.employer)}.</div>` : ''}
       <div style="margin-top:6px;font-size:0.86rem">
         <div><strong>${esc(offer.recruiterName)}</strong>, a recruiter, wants you for <strong>${esc(offer.title)}</strong> at <strong>${esc(offer.employer)}</strong>.</div>
         ${offer.achievementLabel ? `<div style="margin-top:4px">They called because of your <strong>${esc(offer.achievementLabel)}</strong>, visible work brings the calls.</div>` : ''}
@@ -100,9 +113,9 @@ function renderOfferHtml(S) {
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
         <button class="btn btn-primary btn-sm" data-action="cm-offer-accept">Accept, move to ${esc(offer.employer)}</button>
         <button class="btn btn-sm" data-action="cm-offer-negotiate">Ask your job to match it</button>
-        <button class="btn btn-sm" data-action="cm-offer-decline">Decline</button>
+        <button class="btn btn-sm" data-action="cm-offer-decline">Refuse</button>
       </div>
-      <div class="muted" style="margin-top:4px">• <strong>Accept:</strong> leave ${esc(job ? job.employer : 'your job')} and start at ${esc(offer.employer)} at this pay. ${offer.city !== S.city ? 'You move for the job. ' : ''}${offer.hasNonCompete ? 'You sign a 2-year promise not to compete. ' : ''}<br>• <strong>Negotiate:</strong> show it to your manager; the offer is used up either way.<br>• <strong>Decline:</strong> nothing changes.</div>
+      <div class="muted" style="margin-top:4px">• <strong>Accept:</strong> leave ${esc(job ? job.employer : 'your job')} and start at ${esc(offer.employer)} at this pay. ${offer.city !== S.city ? 'You move for the job. ' : ''}${offer.hasNonCompete ? 'You sign a 2-year promise not to compete. ' : ''}<br>• <strong>Negotiate:</strong> show it to your manager; the offer is used up either way.<br>• <strong>Refuse:</strong> nothing changes.</div>
     </div>
   `;
 }
@@ -198,9 +211,11 @@ function renderMentorRivalHtml(S) {
    card after Benefits and before the action buttons. */
 export function renderCareerMarketHtml(S) {
   if (!S?.career?.employed || !S.career.job) return '';
+  /* The recruiter offer card lives on the Career landing page
+     (renderRecruiterOfferHtml, drawn by views.js above the current-job
+     fold), never buried inside this section. */
   return `
     ${renderDashboardHtml(S)}
-    ${renderOfferHtml(S)}
     ${renderPensionHtml(S)}
     ${renderMentorRivalHtml(S)}
   `;

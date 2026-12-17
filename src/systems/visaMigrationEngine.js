@@ -826,15 +826,32 @@ export function runRelocationContinuation(S, after) {
 /* ============================================================================
    1. STUDY ABROAD PIPELINE (DEU Sperrkonto / GBR CAS / USA I-20 / CAN GIC)
    ========================================================================== */
+/* Slice C: post-study routes are era law, not a timeless label. The UK
+   Graduate Route opened in 2021; before it, Tier 1 Post-Study Work ran
+   to 2012, then only the Doctorate Extension Scheme for PhDs. A 2019
+   graduate must never be handed a 2021 route. */
+export function postStudyRouteFor(country, year, level = 'bachelor', majorId = 'cs') {
+  const pipe = STUDY_ABROAD_PIPELINES[country];
+  if (country === 'gbr') {
+    if (year >= 2021) return { name: '2-Year Graduate Route (PSW)', months: level === 'phd' ? 36 : year >= 2027 ? 18 : 24 };
+    if (year >= 2013 && level === 'phd') return { name: 'Doctorate Extension Scheme', months: 12 };
+    if (year < 2012) return { name: 'Tier 1 Post-Study Work', months: 24 };
+    return null;
+  }
+  if (country === 'usa') return { name: pipe?.postStudyVisaName || 'F-1 OPT', months: ['cs', 'engineering'].includes(majorId) ? 36 : 12 };
+  return { name: pipe?.postStudyVisaName || 'Post-study work permit', months: pipe?.postStudyMonths || 12 };
+}
 export function grantGameGraduatePermit(S,level='bachelor',majorId='cs'){
  if(S.legal.residency.kind!=='student_visa')return;
- const pipe=STUDY_ABROAD_PIPELINES[S.country];
- let months=pipe?.postStudyMonths||12;
- if(S.country==='gbr')months=level==='phd'?36:S.year>=2027?18:24;
- if(S.country==='usa')months=['cs','engineering'].includes(majorId)?36:12;
- const expiry=S.year*12+S.month-1+months;
- transitionResidency(S,'post_study_work',{permitName:pipe?.postStudyVisaName||'Post-study work permit',expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,force:true});
- recordJournal(S,'Your post-study work permit has started. Check the rules on who can take it up and what work it allows.','visa');
+ const route = postStudyRouteFor(S.country, S.year, level, majorId);
+ if (!route) {
+   transitionResidency(S,'grace_period',{permitName:'Course Ended (60-Day Grace)',graceMonthsLeft:2,force:true});
+   recordJournal(S,`There is no post-study work route in ${getCountry(S.country).name} in ${S.year}. Your student status ends into 60 days of grace: find a sponsor job, switch route, or leave by the date on your Passport page.`,'visa');
+   return;
+ }
+ const expiry=S.year*12+S.month-1+route.months;
+ transitionResidency(S,'post_study_work',{permitName:route.name,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,force:true});
+ recordJournal(S,`Your ${route.name} has started: ${route.months} months. Check the rules on who can take it up and what work it allows.`,'visa');
 }
 /* Batch12: one lock owner per migration desk. The screen disables the
    button with these words and figures; the engine refuses with the same
