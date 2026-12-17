@@ -82,7 +82,7 @@ function play(country, birth, tier, seed, stopYear, siblingCount) {
   return S;
 }
 
-const S = play('egy', 1986, 'rich', 3, 2026, 1) /* seeded life had one older sibling; exact pins below read that family */;
+const S = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older siblings; exact pins below read that family */;
 /* Repin (Elsayed, 2026-12-16): seeded life owns no home now; pin the
    furnish folds on an owned home fixture. */
 S.housing.properties = [{ id: 'own1', name: 'Cairo home', shape: 'apartment',
