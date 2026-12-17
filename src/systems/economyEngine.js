@@ -33,6 +33,7 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
 
 import { clamp, rand, chance } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, runSettlementLedger, settlementCashNet, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
+import { parentsWording } from '../core/stateTruth.js';
 import { householdSeason } from '../data/seasonCalendar.js';
 import { applyOldRentTenancy } from '../data/egyOldRent.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
@@ -1793,7 +1794,7 @@ function settleHouseholdMonthRows(S) {
         const tierMult = FAMILY_TIERS[S.familyTier]?.salaryMult || 1.0;
         const pocketScale = clamp(0.42 + tierMult * 0.45, 0.55, 2.85);
         const pocket = eraLocalCost(cObj.monthlyBasket2026.foodAdult * pocketScale, S.country, S.year);
-        netDelta += addIncome(pocket, 'Pocket money from your parents (university)');
+        netDelta += addIncome(pocket, `Pocket money from ${parentsWording(S)} (university)`);
       }
     }
   }
@@ -2634,11 +2635,11 @@ export function settleChildAllowanceYear(S) {
   const monthly = childPocketMoneyMonthly(S);
   if (monthly <= 0) return 0;
   const annual = Math.round(monthly * 12);
-  walletMove(S, annual, `Pocket money from your parents (${formatMoney(monthly, S.country)}/month × 12)`, 'allowance');
+  walletMove(S, annual, `Pocket money from ${parentsWording(S)} (${formatMoney(monthly, S.country)}/month × 12)`, 'allowance');
   if (!S.money._allowanceExplained) {
     S.money._allowanceExplained = true;
     const tierLabel = (FAMILY_TIERS[S.familyTier]?.birth || 'your family');
-    recordJournal(S, `Your parents give you ${formatMoney(monthly, S.country)} a month as pocket money. That is what ${tierLabel} can give, and it rises if the family does better. It is yours to spend or save; your parents still cover housing, food and school.`, 'money');
+    recordJournal(S, `${parentsWording(S).replace(/^your/, 'Your').replace(/^the family$/, 'The family')} give you ${formatMoney(monthly, S.country)} a month as pocket money. That is what ${tierLabel} can give, and it rises if the family does better. It is yours to spend or save; housing, food and school are still covered for you.`, 'money');
   }
   return annual;
 }

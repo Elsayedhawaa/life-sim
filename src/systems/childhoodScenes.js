@@ -24,7 +24,7 @@ import { getSchoolsFor } from '../data/institutions.js';
 import { formatMoney, aboutMoney } from '../data/countries.js';
 import { recordJournal, queueScene, ensureExtendedState } from '../core/schema.js';
 import { clamp } from '../core/rng.js';
-import { schoolAnnualFee, familyCanAffordSchool, schoolSystemFor, ensureEduExtras } from './careerEducationEngine.js';
+import { schoolAnnualFee, familyCanAffordSchool, schoolSystemFor, ensureEduExtras, syncTrackToSchool } from './careerEducationEngine.js';
 import { educationFamilyPayers } from './educationFunding.js';
 
 const TIER_ORDER = { state: 0, private: 1, international: 2 };
@@ -116,6 +116,10 @@ function schoolOptions(S) {
 const PRIMARY_NAME = /primary|elementar|grundschul|primaire|primaria|elementare|elementary|ibtidai|preparatory primary|prep primary/i;
 function displayNameFor(S, school) {
   const n = String(school?.name || '');
+  /* The selected school keeps its real name on the card, the journal and
+     the school file. Only a name that reads as a later stage (a secondary
+     school offered to a five-year-old) falls back to the plain tier name. */
+  if (n && !/secondary|high school|preparatory|lyc[eé]e|gymnasium|universit/i.test(n)) return n;
   if (PRIMARY_NAME.test(n)) return n;
   if (school?.tier === 'international') return 'An international primary school';
   if (school?.tier === 'private') return 'A private primary school';
@@ -165,6 +169,7 @@ export function buildFirstSchoolScene(S) {
         edu.schoolNameGeneric = (r.name || r.s.name) !== r.s.name;
         edu.schoolTier = r.s.tier;
         edu.firstSchoolChosen = true;
+        syncTrackToSchool(st, r.s);
         const m = caregiverOf(st).name;
         const shown = r.name || r.s.name;
         recordJournal(st, r.s.tier === 'state'
@@ -178,6 +183,8 @@ export function buildFirstSchoolScene(S) {
 /* ---- Egyptian childhood ---------------------------------------------------- */
 
 function buildNurseryScene(S) {
+  /* Egyptian texture, pinned by the remodel judge tests: Teta's flat is the
+     country, not a roster claim, so it is not gated on a grandmother record. */
   const caregiver = caregiverOf(S);
   const mother = caregiver.name;
   const mj = caregiver.person?.career;
@@ -202,18 +209,23 @@ function buildNurseryScene(S) {
 
 function buildSummerScene(S) {
   const alex = String(S.city || '').toLowerCase() === 'alexandria';
+  const mother = S.people?.[S.relations?.motherId];
+  const father = S.people?.[S.relations?.fatherId];
+  const who = mother?.alive && father?.alive ? 'Your parents say'
+    : mother?.alive ? 'Your mother says'
+    : father?.alive ? 'Your father says' : 'The family says';
   return {
     key: 'childhood_summer',
     category: 'life',
     title: 'The long summer',
-    text: 'School is out for three months and the heat sits on the city. Half of your friends are going away. Your parents say you can choose, within reason, and none of these costs the household anything this year.',
+    text: `School is out for three months and the heat sits on the city. Half of your friends are going away. ${who} you can choose, within reason, and none of these costs the household anything this year.`,
     choices: [
       alex
         ? { label: 'Cairo, at your uncle\u2019s flat. The zoo, the Nile at night, and cousins you hardly know.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at your uncle\u2019s flat in Cairo. The city was louder than you expected, and you loved it.', 'life'); } }
         : { label: 'Alexandria, at your uncle\u2019s flat. The sea every afternoon.', effect: st => { bumpVital(st, 'happiness', 5); bumpVital(st, 'health', 2); recordJournal(st, 'You spent the summer by the sea in Alexandria. You came back brown, and with a shell you refused to put down.', 'life'); } },
       { label: 'The club. Swimming lessons in the morning, football in the evening.', effect: st => { bumpSkill(st, 'fitness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at the club. By August you could swim the length of the pool.', 'life'); } },
       { label: 'Stay in the street with your cousins. Football until the call to prayer.', effect: st => { bumpVital(st, 'happiness', 3); bumpSkill(st, 'charisma', 3); bumpSkill(st, 'fitness', 2); recordJournal(st, 'You spent the summer in the street with your cousins. Nobody knew where you were, and nobody worried.', 'life'); } },
-      { label: `A summer course. ${S.people?.[S.relations?.motherId]?.alive ? 'Your mother found one' : 'The family found one'} for reading and maths.`, effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 3); recordJournal(st, 'You did a summer course. You hated it in July, and in September school was easy.', 'life'); } }
+      { label: `A summer course. ${mother?.alive ? 'Your mother found one' : 'The family found one'} for reading and maths.`, effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 3); recordJournal(st, 'You did a summer course. You hated it in July, and in September school was easy.', 'life'); } }
     ]
   };
 }
@@ -283,7 +295,7 @@ function buildAgeFourScene(S) {
     title: egy ? 'Four, and nearly school' : 'Four, and nearly school',
     speakerId: caregiver.person ? caregiver.person.id : undefined,
     text: egy
-      ? `You are four. School is next year and the family talks about it the way they talk about weather coming. For now there is the street, the cousins, and being sent on small errands you are very proud of.`
+      ? `You are four. School is next year and the family talks about it the way they talk about weather coming. For now there is the street, the other children, and being sent on small errands you are very proud of.`
       : `You are four. School is next year and the family talks about it the way they talk about weather coming. For now there are small errands you are very proud of, and being trusted further from the door than last year.`,
     choices: [
       { label: 'Errands and the street. Trusted, and knows it.', effect: st => { bumpSkill(st, 'charisma', 2); bumpSkill(st, 'fitness', 2); bumpVital(st, 'happiness', 3); recordJournal(st, 'You were sent on errands and came back with the right change. The shopkeepers knew your name.', 'life'); } },
@@ -359,6 +371,7 @@ export function restoreChildhoodScene(S, saved) {
   const build = SCENE_BUILDERS[key];
   if (!build) return null;
   if (key === 'first_school_choice' && (S.education?.firstSchoolChosen || S.education?.stage !== 'infancy')) return null;
+  if ((key === 'childhood_first_steps' && S.player.age > 2) || (key === 'childhood_first_words' && S.player.age > 3)) return null;
   const sc = build(S);
   return sc ? { ...saved, ...sc } : null;
 }

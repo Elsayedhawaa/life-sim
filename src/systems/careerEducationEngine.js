@@ -23,6 +23,7 @@ import {canonicalUniversityId,universitySectorLabel} from '../data/institutions.
    ========================================================================== */
 
 import { presentAbroadDestinations, studyAbroadOpen, restoreAbroadDecision } from './studyAbroadScenes.js';
+import { stageSchoolFits, schoolGenderFits, normalizeLanguages } from '../core/stateTruth.js';
 import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
@@ -153,31 +154,26 @@ export function schoolGrowthCauseRows(S) {
 /* A stage is read off the school's own name. "School" alone does not make a school a
    primary one: Tawfikia Secondary School is a school and is not for a six-year-old, so the
    primary test excludes anything that names a later stage. */
-const LATER_STAGE_RE = /secondary|high|preparatory|prep\b|institute|college|academy|lyc[e\u00e9]e|gymnasium|universit/i;
-const STAGE_SCHOOL_RE = {
-  primary: /primary|elementary/i,
-  middle: /preparatory|middle|prep\b/i,
-  high: /secondary|high|institute|college|academy|lyc[e\u00e9]e|gymnasium/i,
-};
-export function stageSchoolFits(name, stage) {
-  const n = String(name || '');
-  if (!n) return false;
-  /* A primary-only school cannot hold a middle or high pupil; any school that is not
-     primary-only can, so a pupil who is already enrolled stays where he is. */
-  const primaryOnly = /primary|elementary/i.test(n) && !LATER_STAGE_RE.test(n);
-  if (stage === 'primary') return !LATER_STAGE_RE.test(n) || /primary|elementary/i.test(n);
-  /* A named high school (Bronx High School of Science) is for the last
-     years, not a 12-year-old; a secondary school can start at 12. */
-  if (stage === 'middle') return !primaryOnly
-    && (!/\bhigh school\b|lyc[e\u00e9]e|gymnasium/i.test(n) || /middle|preparatory|prep\b/i.test(n));
-  if (stage === 'high') return !primaryOnly;
-  return true;
+export { stageSchoolFits, schoolGenderFits } from '../core/stateTruth.js';
+export function schoolFitsPupil(S, school, stage) {
+  return stageSchoolFits(school?.name, stage) && schoolGenderFits(school?.name, S?.player?.gender);
+}
+/* A pending study-abroad application is a real commitment on the record:
+   local enrolment waits for its decision, and every screen names it. */
+export function pendingStudyApplication(S) {
+  const apps = S?.legal?.pendingVisaApplications || [];
+  return apps.find(a => a && (a.key === 'study_abroad' || a.kind === 'study')) || null;
+}
+export function pendingStudyName(S) {
+  const app = pendingStudyApplication(S);
+  if (!app) return null;
+  return app.study?.uniName || app.study?.name || String(app.label || '').replace(/^Study abroad:\s*/, '') || 'a university abroad';
 }
 function schoolForStage(S, stage) {
   const edu = S.education;
   const pool = getSchoolsFor(S.country, S.year) || [];
   if (!pool.length) return null;
-  const fits = (sc) => stageSchoolFits(sc.name, stage);
+  const fits = (sc) => stageSchoolFits(sc.name, stage) && schoolGenderFits(sc.name, S.player?.gender);
   const city = String(S.city || '').toLowerCase();
   const current = pool.find(sc => sc.id === edu.schoolId) || null;
   if (current && fits(current)) return current;
@@ -251,9 +247,8 @@ export function tickEducationYearly(S) {
       if (!edu.schoolNameGeneric) edu.schoolName = chosen.name;
       edu.schoolTier = chosen.tier;
     }
-    if (chosen && chosen.tier === 'international' && !edu.languages.includes('English (Fluent)')) {
-      edu.languages = edu.languages.filter(l => l !== 'English (Basic)');
-      edu.languages.push('English (Fluent)');
+    if (chosen && chosen.tier === 'international') {
+      edu.languages = normalizeLanguages([...edu.languages, 'English (Fluent)']);
     }
     if (chosen) ensureSchoolLanguage(S, chosen);
     recordJournal(S, `Started primary school at ${edu.schoolName}.`, 'milestone');
@@ -946,9 +941,9 @@ export function trackSystemFor(track, countryId) {
   const s = `${String(track.id || '')} ${String(track.label || '')}`.toLowerCase();
   if (/igcse|a-level|alevel/.test(s)) return 'british';
   if (/american/.test(s)) return 'american';
+  if (/\bib\b|international baccalaureate/.test(s)) return 'ib';
   if (/french|baccalaur|coll[eè]ge/.test(s)) return 'french';
   if (/stem/.test(s)) return 'stem';
-  if (/\bib\b/.test(s)) return 'ib';
   if (/german|deo|abitur|gymnasium|realschule/.test(s)) return 'german';
   if (/btec|vocational|cte|\bvet\b|tecnico|polytechnic/.test(s)) return 'vocational';
   return HOME_SYSTEM[countryId] || 'national';
@@ -996,6 +991,20 @@ export function cheapestSchoolForSystem(S, system) {
   return schools.slice().sort((a, b) => (a.annualTuition2026 || 0) - (b.annualTuition2026 || 0))[0];
 }
 
+/* The curriculum follows the school record: an IB school puts the pupil
+   on the IB track, never on Thanaweya framing left over from before. */
+export function syncTrackToSchool(S, school) {
+  const edu = S.education;
+  const sys = schoolSystemFor(school, S.country);
+  const tracks = SCHOOL_TRACKS[S.country] || [];
+  const current = tracks.find(t => t.id === edu.trackId);
+  if (current && trackSystemFor(current, S.country) === sys) return current;
+  if (sys === 'international' && current && ['ib','british','american','french'].includes(trackSystemFor(current, S.country))) return current;
+  const next = tracks.find(t => trackSystemFor(t, S.country) === sys)
+    || (sys === 'international' ? tracks.find(t => ['ib','british','american','french'].includes(trackSystemFor(t, S.country))) : null);
+  edu.trackId = next ? next.id : null;
+  return next;
+}
 export function chooseSchool(S, schoolId) {
   const edu = ensureEduExtras(S);
   if (S.player.age >= 6 && edu.stage !== 'infancy') {
@@ -1005,9 +1014,13 @@ export function chooseSchool(S, schoolId) {
   if (!school) return { ok: false, msg: 'That school is not in this country.' };
   if (!stageSchoolFits(school.name, 'primary'))
     return { ok: false, msg: `${school.name} is not a primary school. Pick one for a child starting school.` };
+  if (!schoolGenderFits(school.name, S.player.gender))
+    return { ok: false, msg: `${school.name} is a ${S.player.gender === 'f' ? "boys'" : "girls'"} school. It is not open to you.` };
   edu.schoolId = school.id;
   edu.schoolName = school.name;
+  edu.schoolNameGeneric = false;
   edu.schoolTier = school.tier;
+  syncTrackToSchool(S, school);
   recordJournal(S, `Your family chose ${school.name} (${school.tier}) for your schooling.`, 'milestone');
   return { ok: true, msg: `School set to ${school.name}.` };
 }
@@ -1020,6 +1033,10 @@ export function changeSchool(S, schoolId) {
   const school = getSchoolsFor(S.country, S.year).find(x => x.id === schoolId);
   if (!school) return { ok: false, msg: 'That school is not in this country.' };
   if (school.id === edu.schoolId) return { ok: false, msg: `You already attend ${school.name}.` };
+  if (!stageSchoolFits(school.name, edu.stage))
+    return { ok: false, msg: `${school.name} does not take pupils at your stage (${edu.stage} school). Pick a school for your age.` };
+  if (!schoolGenderFits(school.name, S.player.gender))
+    return { ok: false, msg: `${school.name} is a ${S.player.gender === 'f' ? "boys'" : "girls'"} school. It is not open to you.` };
   const fee = schoolAnnualFee(S, school);
   const familyPays = familyCanAffordSchool(S, fee);
   if (!familyPays && S.money.cash < fee) {
@@ -1033,6 +1050,7 @@ export function changeSchool(S, schoolId) {
   const oldSys = schoolSystemFor(oldSchool, S.country);
   edu.schoolId = school.id;
   edu.schoolName = school.name;
+  edu.schoolNameGeneric = false;
   edu.schoolTier = school.tier;
   edu.academicSkill = clamp(edu.academicSkill + (school.tier === 'international' ? 2 : school.tier === 'private' ? 1 : 0));
   /* v2.7 — the track follows the school. Moving to a school that teaches a
@@ -1199,6 +1217,8 @@ export function applyInternship(S, intId) {
 export function applyToUniversity(S, uniId, majorId,funding='auto') {
   const edu = ensureEduExtras(S);
   if(S.postgrad?.active||S.pendingRelocation)return {ok:false,msg:'Finish current after your first degree study or your pending move first.'};
+  const pendingStudy = pendingStudyApplication(S);
+  if (pendingStudy) return { ok: false, msg: `Your application to ${pendingStudyName(S)} is still waiting for a decision. Local enrolment opens once that decision lands.` };
   if (edu.university) return { ok: false, msg: 'You are already enrolled at university. Finish or leave first.' };
   if (S.player.age < 18) return { ok: false, msg: 'University opens at 18, after your secondary exam.' };
   if (!['graduated_high', 'completed'].includes(edu.stage)) {

@@ -7,6 +7,7 @@ import {getUniversitiesFor,getSchoolsFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
 import {narrativeLoanQuote} from './narrativeLoans.js';
 import {SCHOOL_INTAKE_MONTH,nextIntake,schoolPlaceOpensNow} from './schoolCalendar.js';
+import {childSchoolStage,stageSchoolFits,schoolGenderFits,parentsWording} from '../core/stateTruth.js';
 
 /* The university record's own country. A legacy record missing it is
    resolved from its university id in the catalogue — never assumed to be
@@ -99,7 +100,7 @@ const u=S.education?.university;if(!u||u.fundingSource!=='scholarship_ended')ret
  const canFamily=familyCoversUniversity(S,annual,universityCountry(S,u));
  const canLoan=!(S.money.loans||[]).some(l=>l.narrativeKind==='student')&&S.player.age>=18;
  const choices=[];
- if(canFamily)choices.push({label:`Ask your parents to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordJournal(st,'Your parents agreed to pay another year of university fees.','money');}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay university fees monthly yourself.','money');}}});
+ if(canFamily)choices.push({label:`Ask ${parentsWording(S)} to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordJournal(st,parentsWording(st).replace(/^your/,'Your')+' agreed to pay another year of university fees.','money');}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay university fees monthly yourself.','money');}}});
  if(canLoan)choices.push({label:`Student loan for the remaining ${yearsLeft} year${yearsLeft===1?'':'s'}: ${formatMoney(annual*yearsLeft,S.country)} at 6%, 60 payments after you finish`,effect:(st)=>{const x=st.education.university;if(!x)return;const q=narrativeLoanQuote(st,'student',annual*yearsLeft);if(!q)return;st.money.loans.push({...q,id:nextId(st,'narrloan'),label:'Student loan, 6% annual',country:st.country,narrativeKind:'student',missedMonths:0});x.fundingSource='loan';recordJournal(st,'You took a student loan to cover the rest of your degree. Payments start after you finish.','money');}});
  choices.push({label:`Pay university fees myself, ${formatMoney(Math.round(annual/12),S.country)} a month`,effect:(st)=>{const x=st.education.university;if(x)x.fundingSource='self';}});
 return({key:`scholarship_lost_${u.name}_${el}`,category:'school',title:'Your scholarship has ended',text:`Your results stayed under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing for two years running, so the award at ${u.name} ends. (Renewal on results is simplified, not any real scheme's policy.) University fees are ${formatMoney(annual,S.country)} a year. How will you pay for the rest of the degree?`,choices});
@@ -122,8 +123,8 @@ export function settleFamilyUniversityMonth(S){
  if(!(u.familyMonthsRemaining>0)){
   // No retroactive free family funding in legacy saves; renew against real funds.
   const renewal=Math.round(convertCurrency(u.annualTuition,universityCountry(S,u)||S.country,S.country,S.year));
-  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal; /* converted amount actually charged, same record the scene writes */if(u.familyTuitionJournalAmount!==renewal){u.familyTuitionJournalAmount=renewal;recordJournal(S,`Your parents paid another year of university fees at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}}
-  else{u.fundingSource='self';u.scholarshipPct=0;recordJournal(S,`Your parents cannot renew university fees at ${u.name}. You now pay monthly university fees yourself.`,'money');return;}
+  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal; /* converted amount actually charged, same record the scene writes */if(u.familyTuitionJournalAmount!==renewal){u.familyTuitionJournalAmount=renewal;recordJournal(S,`${parentsWording(S).replace(/^your/,'Your')} paid another year of university fees at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}}
+  else{u.fundingSource='self';u.scholarshipPct=0;recordJournal(S,`${parentsWording(S).replace(/^your/,'Your')} cannot renew university fees at ${u.name}. You now pay monthly university fees yourself.`,'money');return;}
  }
  u.familyMonthsRemaining--;
 }
@@ -182,15 +183,18 @@ export function childSchoolQuote(S,childId,tier='standard'){
  const systemLabel=tier==='international'?'International school'
   :{egy:'Egyptian national school',gbr:'State school',usa:'Public school',deu:'Staatliche Schule',
     sau:'Saudi national school',uae:'UAE national school'}[country]||'Local school';
- const schools=getSchoolsFor(country,S.year).filter(x=>tier==='international'
-   ?/international/i.test(x.name+x.tier):x.tier!=='international');
+ const stageInfo=childSchoolStage(ch.age);
+ const schools=getSchoolsFor(country,S.year).filter(x=>(tier==='international'
+   ?/international/i.test(x.name+x.tier):x.tier!=='international')
+   &&stageSchoolFits(x.name,stageInfo.stage)&&schoolGenderFits(x.name,ch.gender))
+   .slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))||String(a.id).localeCompare(String(b.id)));
  const citySchools=schools.filter(x=>String(x.city||'').toLowerCase()===String(ch.city||S.city||'').toLowerCase());
  const school=(citySchools.length?citySchools:schools)[0]||null;
  const examLabel=ch.age>=16?({egy:'Thanaweya Amma',gbr:'A-levels',usa:'High-school diploma',
    deu:'Abitur',fra:'Baccalauréat'}[country]||'Final school exams')
   :ch.age>=14?({egy:'Preparatory certificate',gbr:'GCSEs'}[country]||'School exams'):'School exams';
  return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year,
-  systemLabel,schoolName:school?school.name:null,examLabel};
+  systemLabel,schoolName:school?school.name:null,examLabel,stage:stageInfo.stage,stageLabel:stageInfo.label};
 }
 /* THE WAITING LIST (Muse's agenda item 5, second half, relayed 12 Dec 2026). A school place is arranged for the
    intake, and a parent who decides in January should be able to say so and be told when the place comes up, rather
@@ -245,20 +249,26 @@ export function tickChildSchooling(S){
  for(const id of S.relations?.childIds||[]){const ch=S.people?.[id];
   if(!ch?.alive||ch.age<6||ch.age>=18)continue;
   const paid=ch.schoolEnrollment&&ch.schoolEnrollment.until>now;
-  if(paid){ch.schooling={status:'paid',schoolName:ch.schoolEnrollment.schoolName||null,
-    systemLabel:ch.schoolEnrollment.systemLabel||null,examLabel:ch.schoolEnrollment.examLabel||null};continue;}
+  if(paid){const st=childSchoolStage(ch.age);ch.schooling={status:'paid',schoolName:ch.schoolEnrollment.schoolName||null,
+    systemLabel:ch.schoolEnrollment.systemLabel||null,examLabel:ch.schoolEnrollment.examLabel||null,
+    stage:ch.schoolEnrollment.stage||st?.stage||null,stageLabel:ch.schoolEnrollment.stageLabel||st?.label||null};continue;}
   if(ch.schooling?.checkedYear===S.year)continue;
   const country=ch.residenceCountry||S.country;
-  const schools=getSchoolsFor(country,S.year).filter(x=>x.tier==='state'||x.tier==='public');
-  const school=schools[0]||getSchoolsFor(country,S.year)[0]||null;
+  const st=childSchoolStage(ch.age);
+  const fits=x=>stageSchoolFits(x.name,st.stage)&&schoolGenderFits(x.name,ch.gender);
+  const schools=getSchoolsFor(country,S.year).filter(x=>(x.tier==='state'||x.tier==='public')&&fits(x))
+    .slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))||String(a.id).localeCompare(String(b.id)));
+  const school=schools[0]||getSchoolsFor(country,S.year).filter(fits)[0]||null;
   const lapsed=!!ch.schoolEnrollment;
+  const plainName=st.stage==='primary'?'the local primary school':st.stage==='middle'?'the local middle school':'the local secondary school';
   ch.schooling={status:'free_local',checkedYear:S.year,
-    schoolName:school?school.name:null,systemLabel:'Free local school',
+    schoolName:school?school.name:plainName,systemLabel:'Free local school',
+    stage:st.stage,stageLabel:st.label,
     examLabel:ch.age>=16?'Final school exams':'School exams'};
   ch.schoolExamStanding=Math.max(20,(ch.schoolExamStanding??70)-(lapsed?8:3));
   if(ch.vitals)ch.vitals.smarts=Math.max(0,(ch.vitals.smarts||50)-(lapsed?2:1));
   recordJournal(S,lapsed
-    ?`${ch.firstName}'s paid school place was not renewed, so they moved to ${school?school.name:'the free local school'}. Their exam standing slipped.`
-    :`${ch.firstName} goes to ${school?school.name:'the free local school'}.`,'family');
+    ?`${ch.firstName}'s paid school place was not renewed, so they moved to ${ch.schooling.schoolName} for ${st.label}. Their exam standing slipped.`
+    :`${ch.firstName} started ${st.label} at ${ch.schooling.schoolName}.`,'family');
  }
 }

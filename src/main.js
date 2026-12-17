@@ -357,7 +357,7 @@ import { devQuoteText, districtFactsHtml, devDerivationHtml } from './ui/propert
 import { developDistrictQuote, resumeSuspendedBuilds } from './systems/propertyDev.js';
 import { devClosedBuilderAction, DEV_CLOSED_ACTIONS } from './ui/propertyDevView.js';
 import { getMarket } from './data/propertyMarket.js';
-import { repairShopItem, sellShopItemForParts } from './systems/shopWearOut.js'
+import { repairShopItem, sellShopItemForParts, replaceShopItem } from './systems/shopWearOut.js'
 import { buyUsedCar } from './systems/usedCars.js';;
 /* v2.15 W2 — career market: headhunter offers, pension opt-out/in,
    mentor advice/introductions, rival moves, and the pension pot payout
@@ -3111,6 +3111,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'repair-item') {
       handleActionResult(repairShopItem(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'replace-item') {
+      handleActionResult(replaceShopItem(S, btn.dataset.id));
       return;
     }
 

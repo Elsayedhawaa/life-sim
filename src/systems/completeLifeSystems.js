@@ -1,5 +1,6 @@
 import { INK_PORTRAIT_ARCHETYPES, inkArchetypeFits } from '../ui/portraits.js';
 import { egyptHouseholdFor } from '../data/economy.js';
+import { normalizeLanguages, parentsWording, petAgeYears, petLifespanYears } from '../core/stateTruth.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
 import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType, stagePayments, stageMonths, CONTRACTOR_RISK, BUILD_FAILURES, TENANT_ROUTES, PERMIT_MODEL, FINE_MODEL, permitQuoteFor, demolitionQuoteFor, elevatorQuote, elevatorModel, elevatorAgeYears, elevatorBreakdownYearly, elevatorMaintenanceNative, elevatorRepairNative, elevatorEndOfLife, ELEVATOR_ROUTES } from './landSpec.js';
@@ -2415,6 +2416,8 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   if (!item.timeless && (item.noDate === true || typeof item.yearFrom !== 'number' || item.yearFrom > S.year)) return { ok: false, msg: item.brand + ' ' + item.name + ' is not sold in ' + S.year + '.' };
   if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
   if(payMethod!=='cash'&&S.player.age<18)return {ok:false,msg:'Credit purchases require an adult.'};
+  if (S.player.age < 18 && item.category === 'fashion' && /suit|blazer|gala|evening gown|tuxedo|business/i.test(item.name))
+    return { ok: false, msg: `${item.brand} ${item.name} is adult business clothing. It opens at 18; you are ${S.player.age}.` };
 
   /* v413: one era-aware price for card, charge and quotes (economyEngine) */
   const priceLocal = eraPriceLocal(S, item);
@@ -2877,7 +2880,7 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
     }
     S.credentials.languageCerts = S.credentials.languageCerts.filter(c => c.id !== ex.id);
     S.credentials.languageCerts.push({ id: ex.id, label, lang, expiresYear: S.year + ex.validityYears });
-    if (!S.education.languages.includes(lang)) S.education.languages.push(lang);
+    S.education.languages = normalizeLanguages([...S.education.languages, lang]); /* one entry per language */
     recordJournal(S, `Passed ${label}. Your ${lang} is now on record.`, 'milestone');
     return { ok: true, msg: `You passed. Your ${lang} is now on record.` };
   }
@@ -3046,6 +3049,10 @@ export function undergoSurgeryOrFertility(S, kind, id) {
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${surg.label}.` };
 
     walletMove(S, -cost, `Surgical procedure: ${surg.label}`, 'medical');
+    if (/lasik|laser/i.test(surg.id + ' ' + surg.label)) {
+      S.medical.eyesight = { ...(S.medical.eyesight || {}), laserYear: S.year, needsGlasses: false };
+      if (S.player.appearance) S.player.appearance.glasses = false;
+    }
     S.medical.surgeryYears||={};S.medical.surgeryYears[surg.id]=S.year;
     S.medical.surgeryRecoveryUntil=S.year*12+S.month+Math.ceil(surg.recoveryMonths||0);
     if (surg.cures?.length) {
@@ -3462,7 +3469,7 @@ export function doDailyActivity(S, actId) {
   const deltaTxt = deltas.length
     ? deltas.map(d => `${d.label} ${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)}`).join(', ')
     : 'no stat change (already maxed)';
-  return { ok: true, msg: `${act.label || act.name}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? 'Paid from your parents’ savings.' : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}`, deltas, actLabel: act.label || act.name };
+  return { ok: true, msg: `${act.label || act.name}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? `Paid from ${parentsWording(S, { possessive: true })} savings.` : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}`, deltas, actLabel: act.label || act.name };
 }
 
 export function launchCivilLawsuit(S, suitId) {
@@ -4256,7 +4263,7 @@ export function adoptCompanionPet(S, petId, customName = '') {
     name: petName.charAt(0).toUpperCase() + petName.slice(1),
     species: spec.label,
     upkeepUsd: spec.upkeepUsd,
-    adoptedYear: S.year,
+    adoptedYear: S.year, adoptedAgeYears: 1,
     /* v2.12 W5 — pets now carry their own condition (older saves lack it;
        petStats() fills the defaults). */
     health: 80, happiness: 75, obedience: 45
@@ -4275,6 +4282,31 @@ export function adoptCompanionPet(S, petId, customName = '') {
    visit with a real price (scaled to the animal's upkeep) and a real effect.
    ========================================================================== */
 /* Pet condition, with defaults for pets adopted before v2.12. */
+/* Pets age on the record and die at their species' span. Old saves age
+   from adoptedYear; a dead pet leaves the active list, its upkeep and
+   its verbs with it, and the journal says so once. */
+export function tickPetsYearly(S) {
+  if (!Array.isArray(S.pets) || !S.pets.length) return;
+  const survivors = [];
+  for (const pt of S.pets) {
+    petStats(pt);
+    const age = petAgeYears(S, pt);
+    const span = petLifespanYears(pt);
+    if (pt.lastAgedYear !== S.year) {
+      pt.lastAgedYear = S.year;
+      if (age >= span - 2) pt.health = clamp(pt.health - 12);
+      else if (age >= span / 2) pt.health = clamp(pt.health - 4);
+    }
+    if (age >= span || pt.health <= 0) {
+      S.petMemorials = [...(S.petMemorials || []), { name: pt.name, species: pt.species, adoptedYear: pt.adoptedYear, diedYear: S.year, ageYears: age }];
+      recordJournal(S, `${pt.name} died this year, aged about ${age}. ${pt.name} had been with you since ${pt.adoptedYear}.`, 'life');
+      S.player.vitals.happiness = clamp(S.player.vitals.happiness - 6);
+      continue;
+    }
+    survivors.push(pt);
+  }
+  S.pets = survivors;
+}
 export function petStats(pt) {
   if (pt.health == null) pt.health = 80;
   if (pt.happiness == null) pt.happiness = 75;
@@ -4988,9 +5020,9 @@ export const HAIRCUT_STYLES = [
 export const OUTFIT_STYLES = [
   { id: 'thrift', label: 'Vintage Thrift Fit', priceUsd: 40, looks: 1, charisma: 1 },
   { id: 'street', label: 'Streetwear Drop', priceUsd: 120, looks: 2, charisma: 2 },
-  { id: 'smart', label: 'Smart Casual Set', priceUsd: 250, looks: 3, charisma: 2 },
-  { id: 'power', label: 'Business Power Suit', priceUsd: 600, looks: 4, charisma: 3 },
-  { id: 'gala', label: 'Designer Evening Look', priceUsd: 1500, looks: 5, charisma: 4 }
+  { id: 'smart', label: 'Smart Casual Set', priceUsd: 250, looks: 3, charisma: 2, minAge: 14 },
+  { id: 'power', label: 'Business Power Suit', priceUsd: 600, looks: 4, charisma: 3, minAge: 18 },
+  { id: 'gala', label: 'Designer Evening Look', priceUsd: 1500, looks: 5, charisma: 4, minAge: 18 }
 ];
 
 export function getHaircut(S, styleId) {
@@ -5029,6 +5061,8 @@ export function buyOutfit(S, styleId) {
   ensureExtendedState(S);
   const style = OUTFIT_STYLES.find(s => s.id === styleId);
   if (!style) return { ok: false, msg: 'Outfit not offered.' };
+  if (style.minAge && S.player.age < style.minAge)
+    return { ok: false, msg: `The ${style.label} is adult clothing. It opens at ${style.minAge}; you are ${S.player.age}.` };
   const fee = Math.round(eraUsdCost(style.priceUsd, S.country, S.year));
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the ${style.label}.` };
   walletMove(S, -fee, `Outfit: ${style.label}`, 'lifestyle');
@@ -5076,6 +5110,7 @@ export function tickMegaSystemsMonthly(S) {
   for(const prop of [...(S.housing.properties||[])])if(prop.salePending&&S.year*12+S.month>=prop.salePending.dueAt){if(!prop.salePending.accepted){prop.salePending.dueAt=S.year*12+S.month+999;continue;}const res=sellOwnedProperty(S,prop.id,{complete:true});if(!res.ok){prop.salePending.dueAt++;recordJournal(S,`Sale of ${prop.name} delayed: ${res.msg}`,'housing');}}
 
   ensureExtendedState(S);
+  tickPetsYearly(S);
   tickRoomItemsMonthly(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
   if (S.player.age < 18) return;

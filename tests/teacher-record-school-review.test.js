@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createNewLifeState, ensureExtendedState, recordJournal } = await import('../src/core/schema.js');
-const { tickEducationYearly, changeSchool } = await import('../src/systems/careerEducationEngine.js');
+const { tickEducationYearly, changeSchool, stageSchoolFits, schoolGenderFits } = await import('../src/systems/careerEducationEngine.js');
 const { ensureTeacherRecord, latestSchoolReview } = await import('../src/systems/schoolReview.js');
 const { syncWorld, castMembers } = await import('../src/systems/worldRoster.js');
 const { renderEducationTabHtml, renderSchoolReviewHtml } = await import('../src/ui/views.js');
@@ -104,8 +104,10 @@ function nextYear(S, age) {
   const S = pupil();
   nextYear(S, 7);
   const old = S.education.teacher;
-  const other = getSchoolsFor(S.country, S.year).find(sc => sc.id !== S.education.schoolId && sc.tier === 'state');
-  assert.ok(other, 'another state school exists to move to');
+  assert.equal(S.education.stage, 'primary', 'the pupil moving school is primary-stage');
+  const other = getSchoolsFor(S.country, S.year).find(sc => sc.id !== S.education.schoolId && sc.tier === 'state'
+    && stageSchoolFits(sc.name, S.education.stage) && schoolGenderFits(sc.name, S.player.gender));
+  assert.ok(other, 'another state school that takes primary-stage pupils exists to move to');
   const res = changeSchool(S, other.id);
   assert.ok(res.ok, res.msg);
   assert.notEqual(S.education.teacher.id, old.id, 'new teacher on the move');

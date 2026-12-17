@@ -13,6 +13,7 @@ import { completedGoalCount } from './goalFacts.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
 import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId } from '../core/schema.js';
+import { parentsWording, recordCheckup, normalizeConditions, conditionTreated } from '../core/stateTruth.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
@@ -85,9 +86,7 @@ export function visitHospitalCheckup(S, sector = 'public') {
   /* A checkup is also the early-detection record: regular checkups find a
      serious disease at an earlier stage (mortalityModel.assignStage). */
   if (!S.medical) S.medical = {};
-  S.medical.lastCheckupYear = S.year;
-  S.medical.lastCheckupPeriod=period;
-  S.medical.lastCheckupSector = sector;
+  recordCheckup(S, sector);
 
   /* Manage or cure one active condition. Serious diseases are NEVER cured
      by a routine checkup — they need a real treatment course (Medical tab
@@ -223,6 +222,7 @@ export function syncPrescriptionLapses(S) {
       const cover = records.find(r => r !== record && prescriptionStatusAt(r, period) === 'active' && (r.conditionIds || []).includes(cond.id));
       if (cover) { cond.managedByPrescriptionId = cover.id; continue; }
       delete cond.managedByPrescriptionId;
+      if (cond.treatmentStatus === 'managed') delete cond.treatmentStatus; /* stamp left by older normalisation; the lapse owns this state */
       if (!['treated', 'partial'].includes(cond.treatmentStatus)) cond.managed = false;
     }
     const forWhat = (record.conditionLabels || []).length ? ` for ${(record.conditionLabels).join(', ')}` : '';
@@ -1578,6 +1578,8 @@ export function restoreCriticalAdmissionScene(S,saved){return saved?.criticalAdm
 export function buildDiagnosisScene(S,snapshot){
  const q={...snapshot},entry=S.medical.conditions.find(c=>c.id===q.conditionId&&c.sinceYear===q.sinceYear),picked=MEDICAL_CONDITIONS.find(c=>c.id===q.conditionId);
  if(!entry||!picked||S.country!==q.country)return null;
+ normalizeConditions(S);
+ if(conditionTreated(entry))return null; /* treated on the record: no second treatment card, no second charge */
  const hospitals=getHospitalsFor(S.country,S.year),pub=hospitals.find(h=>h.sector==='public')||hospitals[0]||{name:'Public hospital'},priv=hospitals.find(h=>h.sector==='private')||hospitals.at(-1)||{name:'Private hospital'},serious=isSeriousCondition(entry.id);
  q.costs??={private:treatmentCostLocal(S,entry,'private'),public:treatmentCostLocal(S,entry,'public')};q.hospitals??={private:priv.name,public:pub.name};
  const key='diagnosis_'+q.conditionId+'_'+q.sinceYear;
@@ -1586,13 +1588,13 @@ export function buildDiagnosisScene(S,snapshot){
  const record=st=>{st.medical.diagnosisReplies??={};st.medical.diagnosisReplies[key]=true;};
  const minor=(S.player?.age??18)<18;
  if(minor)q.costs={private:0,public:0};
- const choices=['private','public'].map(care=>({label:minor?((care==='private'?'Private':'Public')+' treatment · covered by your parents, no bill for you'):((care==='private'?'Private':'Public')+' treatment · '+formatMoney(q.costs[care],q.country)),available:st=>{const c=current(st);return !!c&&!answered(st)&&(!c.managed||serious)&&c.treatmentStatus!=='treated'&&c.lastTreatmentPeriod!==st.year*12+st.month&&st.money.cash>=q.costs[care]&&treatmentCostLocal(st,c,care)===q.costs[care];},effect:st=>{const c=current(st);if(!c||answered(st)||c.managed&&!serious||c.treatmentStatus==='treated'||c.lastTreatmentPeriod===st.year*12+st.month||st.money.cash<q.costs[care]||treatmentCostLocal(st,c,care)!==q.costs[care])return;
+ const choices=['private','public'].map(care=>({label:minor?((care==='private'?'Private':'Public')+' treatment · covered by ' + parentsWording(S) + ', no bill for you'):((care==='private'?'Private':'Public')+' treatment · '+formatMoney(q.costs[care],q.country)),available:st=>{const c=current(st);return !!c&&!answered(st)&&!conditionTreated(c)&&c.lastTreatmentPeriod!==st.year*12+st.month&&st.money.cash>=q.costs[care]&&treatmentCostLocal(st,c,care)===q.costs[care];},effect:st=>{const c=current(st);if(!c||answered(st)||conditionTreated(c)||c.lastTreatmentPeriod===st.year*12+st.month||st.money.cash<q.costs[care]||treatmentCostLocal(st,c,care)!==q.costs[care])return;
  if(serious){const r=runDiseaseTreatment(st,c.id,care);if(r.ok)record(st);return;}
  moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
  record(st);}}));
  choices.push({label:'Leave it for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'You left the '+picked.label.toLowerCase()+' untreated for now. It stays on your medical record.','health');}});
- return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:minor?('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Your parents cover the treatment; no hospital bill is yours to pay while you are under 18.'):(q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.')),choices};
+ return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:minor?('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Treatment is covered for you; no hospital bill is yours to pay while you are under 18.'):(q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.')),choices};
 }
 export function restoreDiagnosisScene(S,saved){
  if(saved?.diagnosisSnapshot)return buildDiagnosisScene(S,saved.diagnosisSnapshot);
