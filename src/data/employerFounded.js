@@ -479,6 +479,8 @@ export const EMPLOYER_FOUNDED = [
   // retail and education
   ['Jumbo', 1979], // real: Dutch supermarket chain Jumbo founded in 1979
   ['NIT Trichy', 1964], // real: founded in 1964 as the Regional Engineering College, Tiruchirappalli
+  ['Metro', 1998], // safe later year (modelled): the Egyptian Metro supermarket chain is a late-1990s chain; no 1960 board may print it
+  ['Spinneys Egypt', 1924], // real: Spinneys' own integrated report dates Spinneys to 1924 in Alexandria (era-c1 retail test), before the game's first year
 ];
 /* country-gaps-d: every employer name in the pools (EMPLOYERS in institutions.js, V1_COMPANIES_BY_COUNTRY
    and EXTRA_REAL_COMPANIES in megaCareerEduMedical.js - the sources employerCandidates and employerSeedMap
@@ -906,7 +908,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Menarini", 'unverified'],
   ["Mercedes-Benz", 'unverified'],
   ["Merck KGaA", 'unverified'],
-  ["Metro", 'unverified'],
   ["Metropolitan Newspaper Printing Plant", 'unverified'],
   ["Middle East Technical University", 'unverified'],
   ["Miele", 'gated-in-pool'],
@@ -1083,7 +1084,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Sparkasse", 'unverified'],
   ["Spencers", 'gated-in-pool'],
   ["Spinneys", 'unverified'],
-  ["Spinneys Egypt", 'unverified'],
   ["ST Engineering", 'unverified'],
   ["St Vincent's Hospital Melbourne", 'unverified'],
   ["St. Luke's International Hospital", 'unverified'],
@@ -1261,6 +1261,33 @@ export function employerFoundedYear(name) {
   const y = BY_NAME.get(String(name || ''));
   return y == null ? null : y;
 }
+/* Slice E era gates for named employers whose local start is not verified:
+   a MODELLED safe-later year, not a founding claim. The name is withheld
+   before it rather than printed on a 1960/1970 board as if it had always
+   existed. employerFoundedYear stays the founding record; employerEraFrom
+   is the board gate. */
+export const EMPLOYER_ERA_GATE_E = {
+  'Siemens Egypt': 1990, 'Siemens': 1847, 'PepsiCo Egypt': 1990,
+  'As-Salam International': 1990, 'As-Salam International Hospital': 1990,
+  'El Salam International': 1990, 'Cairo British International School': 1990,
+};
+export function employerEraFrom(name) {
+  const n = String(name || '');
+  const y = employerFoundedYear(n);
+  return y != null ? y : (EMPLOYER_ERA_GATE_E[n] ?? null);
+}
+/* Placeholder employers are not firms and are never printed as one: a row
+   whose only employer is a placeholder is withheld, not dressed up. */
+export const PLACEHOLDER_EMPLOYER_RE = /^(Regional|Local|Independent|Marketplace|AI Automation|Web Design Studio|Automotive Service Network|Frontier AI Lab|Generic)\b|Continental .* Partners$| National Group$| Operations Team$| Consultancy$| General Teaching Hospital$| Specialist Medical Center$| Public School$| Modest Apartment$| Standard Apartment$| Upscale Residence$/i;
+export function isPlaceholderEmployer(name) { return PLACEHOLDER_EMPLOYER_RE.test(String(name || '').trim()); }
+/* Employers with a sourced rename chain existed before their present name;
+   the chain itself dates them for pre-1990 boards (era-c1 0044 rule). */
+export const RENAME_CHAIN_EMPLOYERS = new Set(['NUS', 'EPFL', 'EgyptAir', 'BOAC', 'BEA', 'Orange Egypt',
+  'Vodafone Egypt', 'HSBC Egypt', 'Citibank', 'Brookfield', 'Meta', 'New Cairo British International',
+  'Bank of Alexandria', 'Bank of Alexandria (Intesa)', 'AlexBank', 'Al Rayan Bank',
+  'Marriott Mena House Cairo', 'National Commercial Bank', 'Saudi British Bank',
+  'Algemene Bank Nederland', 'Amsterdam-Rotterdam Bank']);
+export function employerHasRenameChain(name) { return RENAME_CHAIN_EMPLOYERS.has(String(name || '').trim()); }
 /* Meta was Facebook until 2021. */
 export function employerDisplayName(name, year) {
   if (BANK_ALIAS.has(name)) name = BANK_ALIAS.get(name); /* era-c1 0019 */

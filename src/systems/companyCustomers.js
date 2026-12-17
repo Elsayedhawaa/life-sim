@@ -1,5 +1,5 @@
 import{walletMove}from'../core/schema.js';import{formatMoney,getCountry}from'../data/countries.js';import{eraSalary,convertCurrency}from'../data/economy.js';
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import{esc}from'../core/htmlEscape.js';
 /* v624 - WHAT A PRICE RISE DOES TO A CLINIC'S VISITS. The company month divided demand by ratio**1.2, so a visit taken from
    162 to 213 EGP lost 28% of its patients: an elasticity near -1.2, five to seven times the published response for primary
    care. Measured out-of-pocket elasticities for a GP office visit are -0.16 to -0.12 (-0.39 to -0.28 for GP home visits,

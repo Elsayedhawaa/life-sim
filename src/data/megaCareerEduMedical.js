@@ -17429,21 +17429,30 @@ export const V1_CASH_JOBS = [
     "label": "Restaurant dishwasher",
     "dailyRateUSD": 15,
     "riskLevel": 1,
-    "desc": "Steady cash under the table."
+    "desc": "Steady cash under the table.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "cleaning",
     "label": "Cleaning crew (night)",
     "dailyRateUSD": 20,
     "riskLevel": 1,
-    "desc": "Hotel and office cleaning."
+    "desc": "Hotel and office cleaning.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "farm",
     "label": "Farm seasonal work",
     "dailyRateUSD": 18,
     "riskLevel": 1,
-    "desc": "Picking fruit and vegetables."
+    "desc": "Picking fruit and vegetables.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "nanny",
@@ -17451,28 +17460,40 @@ export const V1_CASH_JOBS = [
     "dailyRateUSD": 22,
     "riskLevel": 1,
     "desc": "Live-in or daily childcare.",
-    "reqSocial": 40
+    "reqSocial": 40,
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "carwash",
     "label": "Car wash",
     "dailyRateUSD": 12,
     "riskLevel": 0,
-    "desc": "Underpaid but honest."
+    "desc": "Underpaid but honest.",
+    "from": 1965,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "sweatshop",
     "label": "Garment Sweatshop",
     "dailyRateUSD": 10,
     "riskLevel": 2,
-    "desc": "Long hours, terrible conditions, low pay."
+    "desc": "Long hours, terrible conditions, low pay.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "delivery",
     "label": "Delivery rider (cash)",
     "dailyRateUSD": 22,
     "riskLevel": 2,
-    "desc": "Bike or moped delivery for cash."
+    "desc": "Bike or moped delivery for cash.",
+    "from": 1970,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "construction",
@@ -17480,7 +17501,10 @@ export const V1_CASH_JOBS = [
     "dailyRateUSD": 25,
     "riskLevel": 3,
     "requiresPhysical": true,
-    "desc": "Backbreaking work, no questions asked."
+    "desc": "Backbreaking work, no questions asked.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "moving",
@@ -17488,14 +17512,20 @@ export const V1_CASH_JOBS = [
     "dailyRateUSD": 26,
     "riskLevel": 2,
     "requiresPhysical": true,
-    "desc": "Lifting heavy boxes for cash."
+    "desc": "Lifting heavy boxes for cash.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "unlicensed_taxi",
-    "label": "Unlicensed Gypsy Cab",
+    "label": "Unlicensed cab driving",
     "dailyRateUSD": 28,
     "riskLevel": 3,
-    "desc": "Driving passengers off the grid."
+    "desc": "Driving passengers off the grid.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "mechanic",
@@ -17503,14 +17533,20 @@ export const V1_CASH_JOBS = [
     "dailyRateUSD": 22,
     "riskLevel": 2,
     "requiresPhysical": true,
-    "desc": "Oil changes, tire swaps."
+    "desc": "Oil changes, tire swaps.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "street_vendor",
     "label": "Street vendor",
     "dailyRateUSD": 20,
     "riskLevel": 3,
-    "desc": "Sell trinkets to tourists."
+    "desc": "Sell trinkets to tourists.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "nightshift",
@@ -17518,7 +17554,10 @@ export const V1_CASH_JOBS = [
     "dailyRateUSD": 28,
     "riskLevel": 4,
     "requiresPhysical": true,
-    "desc": "Heavy machines, no safety net."
+    "desc": "Heavy machines, no safety net.",
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   },
   {
     "id": "card_dealer",
@@ -17526,7 +17565,10 @@ export const V1_CASH_JOBS = [
     "dailyRateUSD": 45,
     "riskLevel": 5,
     "desc": "High pay, high risk of raids & violence.",
-    "reqSmarts": 50
+    "reqSmarts": 50,
+    "from": 1960,
+    "until": 9999,
+    "eraBasis": "modelled"
   }
 ];
 export const V1_SCHOLARSHIPS = [

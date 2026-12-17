@@ -89,6 +89,23 @@ function pickCar(S, cars, p, wider) {
   }
   return null;
 }
+/* Slice E bounded support (modelled caps, in months of standard rent so they
+   scale with country and era): ultra-rich help arrives as a capped trust, a
+   home, a car and family-business shares - not an unbounded cash allowance
+   or ask. Old saves keep what was already funded or paid (grandfathered);
+   the caps bind new funding, allowance and asks. */
+export function allowanceCapMonthly(S, tier) {
+  const rent = standardRentLocal(S);
+  return Math.round(rent * ({ upper_middle: 1.5, wealthy: 4, very_wealthy: 8 }[tier] ?? 1.5));
+}
+export function trustCapLocal(S, tier) {
+  const rent = standardRentLocal(S);
+  return Math.round(rent * ({ upper_middle: 120, wealthy: 300, very_wealthy: 2400 }[tier] ?? 120));
+}
+export function askCapLocal(S, tier) {
+  const rent = standardRentLocal(S);
+  return Math.round(rent * ({ upper_middle: 6, wealthy: 12, very_wealthy: 60 }[tier] ?? 6));
+}
 function hash01(S, salt) {
   let h = (Math.trunc(Number(S.seed) || 17) ^ Math.imul(salt | 0, 2654435761)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
@@ -322,7 +339,7 @@ export function ensureFamilyFortune(S) {
     if (['wealthy', 'very_wealthy'].includes(f.tier) && f.trust && !(f.trust.fundedLocal > 0) && !(f.trust.releasedTotal > 0)
       && !(f.grants || []).some(g => g.kind === 'trust') && !f.inherited && (S.player?.age ?? 0) >= 18) {
       syncParentHoldings(S, f);
-      const full = Math.min(Math.round(f.netWorthLocal * perChildTrustCapPct(S) * 0.9), Math.round(playerMoneyInFortune(S, parentsHoldLocal(S), f) * DIALS.trustShareOfParentsHold));
+      const full = Math.min(Math.round(f.netWorthLocal * perChildTrustCapPct(S) * 0.9), Math.round(playerMoneyInFortune(S, parentsHoldLocal(S), f) * DIALS.trustShareOfParentsHold), trustCapLocal(S, f.tier));
       if (full > 0) {
         f.trust.fundedLocal = full; f.trust.totalLocal = full;
         f.trust.payouts = Array.isArray(f.trust.payouts) ? f.trust.payouts : [];
@@ -373,7 +390,7 @@ export function ensureFamilyFortune(S) {
   const age = S.player?.age ?? 0;
   if (age >= 18) {
     /* Pro-rated: the trust the family would have funded by 18, carved out of the estate once. Only the stages the player has already reached are paid. */
-    const full = Math.min(Math.round(f.netWorthLocal * perChildTrustCapPct(S) * 0.9), Math.round(playerMoneyInFortune(S, parentsHoldLocal(S), f) * DIALS.trustShareOfParentsHold));
+    const full = Math.min(Math.round(f.netWorthLocal * perChildTrustCapPct(S) * 0.9), Math.round(playerMoneyInFortune(S, parentsHoldLocal(S), f) * DIALS.trustShareOfParentsHold), trustCapLocal(S, f.tier));
     f.trust.fundedLocal = full;
     takeFromEstate(f, full, S);
     f.carGifted = true; f.homeGifted = true; f.inherited = (S.relations?.motherId ? !S.people?.[S.relations.motherId]?.alive : true) && (S.relations?.fatherId ? !S.people?.[S.relations.fatherId]?.alive : true); /* no retroactive gifts for an existing save */
@@ -470,7 +487,7 @@ export function tickFamilyFortuneYearly(S) {
   const age = S.player?.age ?? 0;
   /* Trust funding each childhood year, within the per-child cap. */
   if (age < 18) {
-    const cap = f.netWorthLocal * perChildTrustCapPct(S);
+    const cap = Math.min(f.netWorthLocal * perChildTrustCapPct(S), trustCapLocal(S, f.tier));
     const before = f.trust.fundedLocal;
     f.trust.fundedLocal = Math.round(Math.min(cap, before + f.netWorthLocal * DIALS.trustYearlyPct));
     takeFromEstate(f, f.trust.fundedLocal - before, S); /* trust money is earmarked outside the estate when it is set aside */
@@ -2370,7 +2387,7 @@ function familyAllowanceMonthlyFortune(S, f) {
   const ys = f.yearState && f.yearState.year === S.year ? f.yearState : null;
   if (ys?.kind === 'record' && ys.outcome === 'allowance') monthly = Math.round(monthly * 1.25);
   if (ys?.kind === 'tight' && f.tier !== 'very_wealthy') monthly = Math.round(monthly * 0.6);
-  return monthly;
+  return Math.min(monthly, allowanceCapMonthly(S, f.tier));
 }
 export function familyAllowanceMonthly(S) {
   const f = ensureFamilyFortune(S);
@@ -2423,7 +2440,7 @@ export function askCeiling(S) {
     const rent = c?.monthlyBasket2026?.rentStandard;
     if (rent) v = Math.max(v, Math.round(eraLocalCost(rent * 1.5, S.country, S.year)));
   }
-  return v;
+  return Math.min(v, askCapLocal(S, f.tier));
 }
 
 /* --- one parents' household ---------------------------------------------
@@ -2488,7 +2505,7 @@ function askCapacity(S, hh) {
        ask even when the liquid fund is empty. Other fortune households are
        capped by both the fund and this year's gift room. */
     const capacity = hh.ultra
-      ? Math.max(fortuneInPlayerMoney(S, fund, f), fortuneInPlayerMoney(S, Math.round(f.netWorthLocal || 0), f), standardRentLocal(S) * 12)
+      ? fortuneInPlayerMoney(S, Math.min(Math.max(fund, askCapLocal(S, f.tier)), askCapLocal(S, f.tier) * 1.5), f)
       : fortuneInPlayerMoney(S, Math.min(fund, room), f);
     return { capacity, holdings: Math.max(savings, fortuneInPlayerMoney(S, fund, f)), savings, fortune: f };
   }

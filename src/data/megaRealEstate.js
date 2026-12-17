@@ -2,6 +2,7 @@ import { missingCountry } from './countries.js';
 import {LOCAL_PROPERTY_STYLES} from './localPropertyStyles.js';
 import { eraLocalHouseCost, convertCurrency } from './economy.js';
 import { landFor } from './propertyMarket.js';
+import { EXTRA_DEVELOPERS_E } from './countryDepth.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
    Includes 230+ Compounds, 40 Unit Types, 133 Land Plots, 38 Payment Plans,
@@ -10978,3 +10979,9 @@ export const DEVELOPERS = {
     }
   ]
 };
+
+/* Slice E: developers for the ten countries that had none, more for che/swe/tur. */
+for (const d of EXTRA_DEVELOPERS_E) {
+  const rows = (DEVELOPERS[d.country] ||= []);
+  if (!rows.some(x => x.name === d.name)) rows.push(d);
+}

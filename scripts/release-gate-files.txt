@@ -360,3 +360,7 @@ full-review-d-catalogue.test.js
 full-review-d-estate-continuation.test.js
 full-review-d-text-controls.test.js
 bottom-dock-320.test.js
+full-review-e-country-depth.test.js
+full-review-e-era-boards.test.js
+full-review-e-save-architecture.test.js
+full-review-e-scenes-wealth-exams.test.js

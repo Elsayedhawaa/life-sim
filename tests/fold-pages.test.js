@@ -82,8 +82,8 @@ const egy = play('egy', 1986, 'rich', 3, 2026);
   for (const panel of ['edu-school-file', 'edu-licences']) {
     ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
   }
-  /* Repin (Elsayed, 2026-12-16): Thanaweya rescale, seeded score 80. */
-  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 80/100'),
+  /* Repin (Elsayed, 2026-12-16): Thanaweya rescale, seeded score 78 (E stream). */
+  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 78/100'),
     'school file head carries stage and exam score');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');

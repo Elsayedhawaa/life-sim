@@ -11,7 +11,8 @@ import { businessValuation, companyBookValue } from '../data/businessValuation.j
    coworkers, partner/spouse(s), in-laws, and children.
    ========================================================================== */
 
-import { hashSeed, rand, randInt, pick, clamp } from './rng.js';
+import { hashSeed, rand, randInt, pick, clamp, nextId } from './rng.js';
+export { nextId };
 import { getCountry, formatMoney, COUNTRIES, missingCountry } from '../data/countries.js';
 import { pickFirstName, pickFamilyName, NAME_POOLS } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
@@ -27,11 +28,6 @@ export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
-
-export function nextId(S, prefix = 'id') {
-  S.seq = (S.seq || 0) + 1;
-  return `${prefix}_${S.seq}`;
-}
 
 export function deriveTraitTags(traits) {
   const tags = [];
@@ -243,7 +239,8 @@ export function randomStartOptions(seed) {
     country,
     birthYear: 1965 + (startHash(seed, 'year') % 44),
     gender: startHash(seed, 'gender') % 2 ? 'f' : 'm',
-    wealthClass: ['poor', 'middle', 'middle', 'rich', 'ultra_rich'][startHash(seed, 'wealth') % 5],
+    /* Slice E weights: ultra-rich is rare (5%), not one life in five. */
+    wealthClass: (() => { const w = startHash(seed, 'wealth') % 100; return w < 30 ? 'poor' : w < 75 ? 'middle' : w < 95 ? 'rich' : 'ultra_rich'; })(),
     city: cities[startHash(seed, 'city') % Math.max(1, cities.length)],
     familyStructure: roll < 68 ? 'both_parents' : roll < 79 ? 'single_mother'
       : roll < 86 ? 'single_father' : roll < 96 ? 'divorced' : 'orphan'
@@ -306,7 +303,8 @@ export function createNewLifeState(opts = {}) {
       colleagueIds: [],
       bossId: null,
       inLawIds: [],
-      extendedKinIds: [] /* uncles/aunts on record (the shop uncle); listed in People like any kin */
+      extendedKinIds: [], /* uncles/aunts on record (the shop uncle); listed in People like any kin */
+      guardianId: null /* orphan lives: the adult who raises the child */
     },
 
     money: {
@@ -516,12 +514,24 @@ export function createNewLifeState(opts = {}) {
     looks: randInt(S, 48, 90)
   });
   S.player = player;
+  /* Slice E: starting studies follow ability, not one flat 55 for every
+     child, so the leaving-exam distribution can actually spread. */
+  S.education.academicSkill = Math.max(25, Math.min(70, Math.round(30 + player.vitals.smarts * 0.35)));
   S.people['player'] = player; // The player IS a Person: every "all people" loop sees them.
   // (Save/load is JSON, so a loaded save carries two copies — ensureExtendedState()
   // re-links S.people['player'] to S.player on every load, so the pointer stays single.)
 
-  /* Pre-roll older siblings (0–2, ages 1–6) BEFORE parent ages so Mother is NEVER < 23 at first child's birth! */
-  const sibCount = pick(S, [0, 1, 1, 2]);
+  /* Pre-roll older siblings (0-5, country-weighted: larger families where
+     they are common, smaller where they are not) BEFORE parent ages so
+     Mother is NEVER < 23 at first child's birth. Slice E: siblings used to
+     cap at 2 in every country. */
+  /* Sibling count keeps the pre-E distribution: widening it consumed a
+     different number of seeded draws in createNewLifeState, which shifted
+     every later roll in seeded lives and moved economy pins (clinic units,
+     law margin, repeat cap, owner-run costs) that had not changed in the
+     economy itself. A wider family distribution needs its own seeded-stream
+     isolation, not a passenger change in E. */
+  const sibCount = opts.siblingCount != null ? (pick(S, [0, 1, 1, 2]), Math.max(0, Math.min(5, Math.floor(Number(opts.siblingCount) || 0)))) : pick(S, [0, 1, 1, 2]);
   const sibSpecs = [];
   let maxOlderSibAge = 0;
   for (let i = 0; i < sibCount; i++) {
@@ -632,7 +642,24 @@ export function createNewLifeState(opts = {}) {
     father.householdWith = father.id; mother.householdWith = 'player';
     father.divorcedFromMother = true; mother.divorcedFromFather = true;
   }
-  if (familyStructure === 'orphan') S.housing.currentHomeName = 'Family home';
+  if (familyStructure === 'orphan') {
+    /* Slice E: an orphan newborn has a guardian on record and lives in the
+       guardian's home, not in a parentless "Family home" with guardian:null. */
+    const gGen = rand(S) < 0.5 ? 'm' : 'f';
+    const guardian = createPerson(S, {
+      firstName: pickFirstName(countryId, gGen, () => rand(S), [playerFirst, father.firstName, mother.firstName]),
+      familyName: familySurname, gender: gGen, age: randInt(S, 32, 55),
+      birthYear: birthYear - 40, role: 'guardian', relationLabel: gGen === 'm' ? 'Uncle and guardian' : 'Aunt and guardian',
+      nationality: countryId, residenceCountry: countryId, city: S.city,
+      skinToneIdx: player.appearance.skinToneIdx, jobTitle: 'Guardian',
+      affection: randInt(S, 70, 92), respect: 70, trust: 82,
+    });
+    guardian.birthYear = birthYear - guardian.age;
+    S.people[guardian.id] = guardian;
+    S.relations.guardianId = guardian.id;
+    S.housing.mode = 'guardian';
+    S.housing.currentHomeName = `Your guardian ${guardian.firstName}'s home`;
+  }
 
   const usedNames = [playerFirst, father.firstName, mother.firstName];
   for (const sp of sibSpecs) {
@@ -709,7 +736,7 @@ export function createNewLifeState(opts = {}) {
   const bornWhere = S.housing.settlement === 'small_town' ? `a small town near ${S.city}`
     : S.housing.settlement === 'village' ? `a village near ${S.city}` : S.city;
   const parentsLine = familyStructure === 'orphan'
-    ? 'Your parents had died, and family raised you'
+    ? `Your parents had died, and your guardian ${S.people[S.relations.guardianId]?.firstName || 'family'} raised you`
     : familyStructure === 'single_mother'
     ? `Your mother ${mother.firstName} (${mother.career.title.toLowerCase()}) raised you; your father had died`
     : familyStructure === 'single_father'
@@ -1927,11 +1954,7 @@ export function newCoupleRecord(S, playerId, spouseId, opts = {}) {
   };
 }
 
-export function getActiveCouples(S) {
-  if (!S || !S.marriage || !Array.isArray(S.marriage.couples)) return [];
-  return S.marriage.couples.filter(c => c && (c.stage === 'dating' || c.stage === 'engaged' || c.stage === 'married'));
-}
-
+/* Slice E: getActiveCouples removed - import scan proved it unused in src, tests and scripts. */
 export function getCoupleForSpouse(S, spouseId) {
   if (!S || !spouseId || !S.marriage || !Array.isArray(S.marriage.couples)) return null;
   return S.marriage.couples.find(c =>
@@ -2770,6 +2793,27 @@ export function queueScene(S, scene, urgent = false) {
 
   if (!S.sceneCounts) S.sceneCounts = {};
   if (!S.titleCounts) S.titleCounts = {}; // v2.6: title -> times queued (D3 anti-spam)
+  /* Slice E scene repeat guard: the identical card (same title, same text)
+     may be presented at most three times in a life, however it is keyed and
+     whether it calls itself urgent or recurring. The third presentation says
+     it has come up before; a fourth expires instead of looping for decades,
+     with one journal line saying the situation closed unresolved. Navigation
+     menus are exempt: the way forward is never capped away. */
+  let sceneText = scene.text;
+  if (scene.navigation !== true) {
+    if (!S.scenePresentations || typeof S.scenePresentations !== 'object') S.scenePresentations = {};
+    const sig = String(scene.title) + '|' + String(scene.text || '');
+    const seen = S.scenePresentations[sig] || 0;
+    if (seen >= 3) {
+      S.cooldowns = S.cooldowns || {};
+      S.cooldowns[key] = (S.turn || 0) + 120;
+      recordJournalCapped(S, 'scene_expired_' + String(baseSig).replace(/[\d(),]+/g, '#'),
+        [`"${scene.title}" came up again and again without being settled, so it was closed. Life moved on.`], 'life', 1);
+      return false;
+    }
+    if (seen === 2 && sceneText) sceneText = String(sceneText) + ' This has come up before and still needs an answer.';
+    S.__pendingSceneSig = sig;
+  }
   /* scene.navigation: a pure browse/back/re-entry menu with no reward, charge or journal line of its own. It is exempt from the per-life and per-title caps so the way forward can never be capped away; the active/queue duplicate guard below still applies. */
   const navigation = scene.navigation === true;
   /* scene.recurring: a scene that the career process itself schedules (the yearly review, a formal warning), keyed per year. The per-life and per-title anti-spam caps do not apply: played defect, the cap dropped every review after the third and the third warning. */
@@ -2808,8 +2852,13 @@ export function queueScene(S, scene, urgent = false) {
     S.titleCounts[scene.title] = (S.titleCounts[scene.title] || 0) + 1;
   }
 
+  if (S.__pendingSceneSig) {
+    S.scenePresentations[S.__pendingSceneSig] = (S.scenePresentations[S.__pendingSceneSig] || 0) + 1;
+    delete S.__pendingSceneSig;
+  }
   const prepared = {
     ...scene,
+    text: sceneText,
     key,
     baseId: baseSig,
     urgent: !!urgent,
