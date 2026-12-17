@@ -101,7 +101,7 @@ export function livingBasketParts(S, mode) {
   const coResidentSpouses = (S.relations?.spouseIds || [])
     .map(id => S.people?.[id])
     .filter(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && sp.residenceCountry === S.country); /* mirrors the settlement's coResidentSpouses exactly */
-  const parentsFree = S.housing?.mode === 'parents' && (S.player?.age ?? 0) < 24 && coResidentSpouses.length === 0;
+  const parentsFree = ['parents', 'guardian'].includes(S.housing?.mode) && (S.player?.age ?? 0) < 24 && coResidentSpouses.length === 0;
   const adults = 1 + coResidentSpouses.length + residentAdultChildren(S).length;
   const food2026 = parentsFree ? 0 : cObj.monthlyBasket2026.foodAdult * adults + cObj.monthlyBasket2026.foodChild * childFoodEquivalent(S);
   const util2026 = parentsFree ? 0 : (S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5 : cObj.monthlyBasket2026.utilities);

@@ -52,3 +52,11 @@ export function clamp(val, min = 0, max = 100) {
   if (!Number.isFinite(n)) return min;
   return Math.max(min, Math.min(max, n));
 }
+
+/* One id counter on the state. Moved here from schema.js (Slice E) so leaf
+   modules that only need an id do not import the whole schema and join its
+   import cycle. schema.js re-exports it; behaviour is identical. */
+export function nextId(S, prefix = 'id') {
+  S.seq = (S.seq || 0) + 1;
+  return `${prefix}_${S.seq}`;
+}
