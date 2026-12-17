@@ -104,10 +104,16 @@ export const EVENTS_MEMORY = [
       const amount = eraUsdCost(1200, S.country, S.year);
       const name = nm(person, 'your friend');
       const bond = ['father', 'mother', 'sibling', 'child', 'grandchild', 'nephew', 'niece'].includes(person.role) ? 'relationship' : 'friendship';
+      const favourLine = {
+        helped_money: 'You helped me when money was tight, and I never forgot it.',
+        supported_crisis: 'You stood by me when things were bad, and I never forgot it.',
+        gift: 'You gave me something when I needed it, and I never forgot it.',
+        kept_promise: 'You kept your word to me, and I never forgot it.',
+      }[favour && favour.kind] || 'You stood by me, and I never forgot it.';
       return {
         key: 'ev_memory_favour_returns', category: 'friends',
         title: 'A Favour Comes Back',
-        text: `${name} turns up at your door with an envelope. "You helped me when I needed it," they say. "${favour ? favour.summary.replace(/\bthem\b/g,'me').replace(/\btheir\b/g,'my') : 'You stood by me.'} I have not forgotten. Take this, and if you ever need a hand again, you only have to ask." Inside is ${formatMoney(amount, S.country)}.`,
+        text: `${name} turns up at your door with an envelope. "You helped me when I needed it," they say. "${favourLine} Take this, and if you ever need a hand again, you only have to ask." Inside is ${formatMoney(amount, S.country)}.`,
         choices: [
           { label: `Accept the ${formatMoney(amount, S.country)} and thank them`, effect: (st) => {
             const p = st.people[person.id];
