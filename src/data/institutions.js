@@ -3,6 +3,8 @@
    Compiled cleanly across all 15 countries with era launch-year gates.
    ========================================================================== */
 
+import { EXTRA_HOSPITALS_E, EXTRA_SCHOOLS_E, EXTRA_HOUSING_E } from './countryDepth.js';
+
 export const MAJORS = [
   { id: "medicine", label: "Medicine & Surgery (MBBS)", years: 6, minExam: 91, rigor: 9, tracks: ["medicine"] },
   { id: "dentistry", label: "Oral & Dental Medicine (BDS)", years: 5, minExam: 89, rigor: 8, tracks: ["dentistry"] },
@@ -11305,7 +11307,7 @@ export function getSchoolsFor(countryId, year) {
   // v2.1: no silent wrong-country fallback — an unknown country returns [] (all 18
   // birth countries have real rows; Egypt's schools must never stand in for another country).
   const list = SCHOOLS[countryId] || [];
-  return list.filter(s => (s.founded || 1900) <= year); /* Phase 6: no future-founded fallback */
+  return list.filter(s => (s.founded || s.eraFrom || 1900) <= year); /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
 }
 
 /* The city each listed university really sits in. University rows carry no
@@ -11373,7 +11375,7 @@ export function getHousingFor(countryId, year) {
 export function getHospitalsFor(countryId, year) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = HOSPITALS[countryId] || [];
-  return list.filter(h => (h.founded || 1900) <= year); /* Phase 6: no future-founded fallback */
+  return list.filter(h => (h.founded || h.eraFrom || 1900) <= year); /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
 }
 
 export function getCarsForYear(year) {
@@ -11393,3 +11395,9 @@ export function getEmployersFor(countryId, trackId) {
 export const UNIVERSITY_ID_ALIASES = {"x-uni-kfupm": "sau_kfupm", "x-uni-lmu": "deu_lmu", "x-uni-ubc": "can_ubc", "x-uni-unsw": "aus_unsw", "x-uni-ntu": "sgp_ntu", "x-uni-smu": "sgp_smu"};
 export function canonicalUniversityId(id) { return UNIVERSITY_ID_ALIASES[id] || id; }
 export function universitySectorLabel(u) { return u.sectorLabel || (u.sector === 'public' ? 'Public' : u.sector === 'private' ? 'Private' : 'Independent'); }
+
+/* Slice E country-depth rows join the same catalogues every reader already
+   uses; ids are prefixed e_ so no existing row is shadowed. */
+for (const h of EXTRA_HOSPITALS_E) (HOSPITALS[h.country] ||= []).push(h);
+for (const s of EXTRA_SCHOOLS_E) (SCHOOLS[s.country] ||= []).push(s);
+for (const h of EXTRA_HOUSING_E) (HOUSING_CATALOG[h.country] ||= []).push(h);

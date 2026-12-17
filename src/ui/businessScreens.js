@@ -69,7 +69,7 @@ import { MONTH_NAMES, businessLineLabel, ledgerMarker, ledgerSince, ensureExtend
 import { businessBookCurrency, setBookCurrency, getBookCurrency, businessKindOf, BUSINESS_VOCABULARY } from '../core/businessRecord.js';
 
 /* ---------------------------------------------------------------- words and figures */
-const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { esc } from '../core/htmlEscape.js';
 const code = country => { try { return getCountry(country).currency; } catch (_) { return String(country || '').toUpperCase(); } };
 /* Money on a player screen: whole units, separators, the sign in front, and no decimals anywhere. */
 /* v577 - A SHOP ABROAD PRINTS ITS OWN MONEY. A business keeps its books in its own country's currency, so its screens print

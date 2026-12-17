@@ -283,12 +283,10 @@ export function buildWorldEventScene(S, ev, effect) {
     title: ev.name,
     text: `${eventHeadline(ev, S.country)} ${meansLine}`,
     choices: [
-      {
-        label: 'Carry on',
-        effect: (st) => {
-          recordJournal(st, `${ev.name}: you changed no plans.`, 'world');
-        },
-      },
+      /* Slice E: acknowledging world news the player did nothing about is a
+         non-event and is not journalled. The event itself was already
+         recorded when it fired; "you changed no plans" added nothing. */
+      { label: 'Carry on', effect: (st) => { st.__quietChoice = true; } },
     ],
   };
 }

@@ -32,7 +32,7 @@ const RETAIL_RANGES={
 1:[['Cards & stationery bundle','Fast-selling small gifts and simple packing',.75,.8,1.25],['Local gift hamper','Wrapping, careful assembly and seasonal demand',1.4,1.15,.85],['Premium homeware gift','Higher-priced boxed gift and careful handling',2,1.6,.65]],
 2:[['Cables & charger pack','Small accessories with sells faster from the shelf',.75,.8,1.25],['Headphones & desk kit','Mid-price kit and more return checks',1.4,1.15,.85],['Boxed home electronics','Higher unit cost and sells slower from the shelf',2,1.6,.65]]
 };
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import{esc}from'../core/htmlEscape.js';
 export function operatingSector(b){return b?.enterprise?.sector||(b?.tech?'software':null);}
 export function operatingBase(S,b){const c=b.country||S.country;return convertCurrency(eraSalary(getCountry(c).annualSalaryTiers2026.mid/12,c,S.year),c,b.figuresCurrency||S.country,S.year);}
 export function ensureOperating(b){if(!b.operating)b.operating={supplier:0,variant:0,customer:0,routine:0,month:null,incident:null,history:[]};return b.operating;}

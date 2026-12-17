@@ -7,8 +7,7 @@ import { CARS_MEGA_CATALOG } from './megaCarsAndShop.js';
    not the standard engine. The other 431 rows have no Egyptian engine figure and the card refuses to price their
    registration rather than guess a capacity. */
 
-export const CAR_ENGINE_CC_SOURCE = 'Egyptian engine capacities from hatgebk model pages, read 2 Dec 2026';
-
+/* Slice E: CAR_ENGINE_CC_SOURCE export removed - import scan proved it unused; the source note is the comment above. */
 export const CAR_ENGINE_CC = {
   "car_0": { cc: 1598, options: [1598,1798], basis: 'standard', engines: "1.6L 1ZR-FE 1598cc Petrol; 1.8L Hybrid 1798cc Hybrid" },
   "car_1": { cc: 1490, options: [1490], basis: 'first-listed', engines: "1.5L M15A-FKS 1490cc Petrol" },

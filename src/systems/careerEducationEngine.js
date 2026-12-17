@@ -1,7 +1,8 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import { recordJobStart, recordJobEnd, recordPromotion, recordGraduation } from './deedRecords.js';
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
-import{employerFoundedYear,employerDisplayName}from'../data/employerFounded.js';
+import{employerFoundedYear,employerDisplayName,employerEraFrom,isPlaceholderEmployer,employerHasRenameChain}from'../data/employerFounded.js';
+import { EXTRA_COMPANIES_E } from '../data/countryDepth.js';
 import { islamicBankingEntry } from '../data/islamicBankingBasis.js';
 import { worldEventEffects } from './worldEvents.js';
 import { jobReach } from './commute.js';
@@ -136,7 +137,7 @@ export function schoolGrowthCauseRows(S) {
   rows.push({ label: edu.schoolName || (school ? school.name : 'Your school'), detail: school
     ? `${school.tier === 'state' ? 'State' : school.tier === 'private' ? 'Private' : 'International'} school in ${school.city || 'your city'}, teaching quality ×${Number(school.academicBoost) || 1}. That is +${schoolYearlyBoost(S, school)} a year on its own.`
     : `Tier baseline only: +${schoolYearlyBoost(S, null)} a year.` });
-  rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Hard study: +2.2 a year before the slow-down near the top, and it trains your mind (+stress too).' : edu.studyEffort === 'normal' ? 'Normal effort: +0.8 a year before the slow-down near the top.' : 'Coasting: −1.6 a year. Marks can fall.' });
+  rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Hard study: +2.2 a year before the slow-down near the top, and it trains your mind (+stress too).' : edu.studyEffort === 'normal' ? 'Normal effort: +0.2 a year before the slow-down near the top.' : 'Coasting: −2.6 a year. Marks can fall.' });
   rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? '+1.2 a year while it is paid for.' : 'No tutoring this year.' });
   rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100 moves growth by ${(((S.player.vitals.smarts) - 55) * 0.03).toFixed(2)} a year.` });
   rows.push({ label: 'Where it lands', detail: `Projected leaving-exam score today: ${examProjection(S)}/100 (74% studies, 26% ability, plus effort and tutoring at exam time).` });
@@ -308,7 +309,7 @@ export function tickEducationYearly(S) {
   /* Annual Academic Skill growth during K-12 */
   if (['primary', 'middle', 'high'].includes(edu.stage)) {
     const schoolBoost = schoolYearlyBoost(S, getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId));
-    const effortBoost = edu.studyEffort === 'hard' ? 2.2 : edu.studyEffort === 'normal' ? 0.8 : -1.6;
+    const effortBoost = edu.studyEffort === 'hard' ? 2.2 : edu.studyEffort === 'normal' ? 0.2 : -2.6; /* Slice E: normal effort holds roughly steady; coasting really falls behind */
     const tutorBoost = edu.privateTutoring ? 1.2 : 0;
     /* Marks slow down near the top and can fall when coasting. The slow-down
        starts late on purpose: with the old curve even a tutored pupil who
@@ -360,7 +361,7 @@ export function tickEducationYearly(S) {
       pp.issuedYear = issued;
       pp.expiresYear = issued + valid;
     }
-    const rawScore = edu.academicSkill * 0.74 + S.player.vitals.smarts * 0.26 + (edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -4 : 0) + (edu.privateTutoring ? 2 : 0) + randInt(S, -3, 5);
+    const rawScore = edu.academicSkill * 0.74 + S.player.vitals.smarts * 0.26 + (edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -6 : 0) + (edu.privateTutoring ? 2 : 0) + randInt(S, -6, 6);
     const finalScore = clamp(Math.round(rawScore), 30, 99);
     edu.examFailed = finalScore < 45;
     edu.highSchoolScore = finalScore;
@@ -397,6 +398,20 @@ export function tickEducationYearly(S) {
     );
 
     presentPostHighSchoolCrossroads(S);
+  }
+
+  /* Slice E resit: a failed leaving exam can be sat again at 19 or 20.
+     A year of study moves the score; it is not a free pass and the second
+     result replaces the first on the record. */
+  if ((age === 19 || age === 20) && edu.stage === 'graduated_high' && edu.examFailed && !edu.university) {
+    edu.examAttempts = (edu.examAttempts || 1) + 1;
+    edu.academicSkill = clamp(edu.academicSkill + (edu.studyEffort === 'hard' ? 7 : edu.studyEffort === 'coasting' ? -2 : 4) + (edu.privateTutoring ? 3 : 0), 20, 97);
+    const resit = clamp(Math.round(edu.academicSkill * 0.74 + S.player.vitals.smarts * 0.26 + randInt(S, -5, 5)), 30, 99);
+    edu.highSchoolScore = resit;
+    edu.examFailed = resit < 45;
+    recordJournal(S, edu.examFailed
+      ? `You sat the leaving exam again and scored ${resit}/100. It is still below the pass mark, so university stays shut for now.`
+      : `You sat the leaving exam again and scored ${resit}/100. This time you passed, and university paths are open.`, 'milestone');
   }
 
   /* Strict High-School / Tansik Age-Out Invariant (Fixes M2: never a schoolboy at 21+!) */
@@ -460,7 +475,7 @@ export function examProjection(S) {
   const edu = S.education;
   const skill = edu.academicSkill || 0;
   const smarts = S.player.vitals.smarts || 55;
-  const effortAdj = edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -4 : 0;
+  const effortAdj = edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -6 : 0;
   const tutorAdj = edu.privateTutoring ? 2 : 0;
   return clamp(Math.round(skill * 0.74 + smarts * 0.26 + effortAdj + tutorAdj), 30, 99);
 }
@@ -1551,7 +1566,9 @@ export const ERA_TRACK_START = {
   ecommerce_operations: 1998, bpo: 2003,
   /* v705: a solar installer is not a 1997 Cairo post. The track's own era-pay note
      already called it "a young trade" before 2005; now the row is absent until then. */
-  renewable_energy: 2005
+  renewable_energy: 2005,
+  /* Slice E: software QA as a named occupation is a 1990s job (modelled estimate); a 1960 board printed QA Engineer at firms that did not exist. */
+  qa_engineering: 1995
 };
 /* A country's own first year for a track, where the world estimate above is wrong for it. ev_technician in Egypt: 2018, the year the first public EV
    charging station opened (11 Feb 2018: Ahram Online, english.ahram.org.eg/NewsContentP/1/290785, and Masrawy of the same date); no earlier EV service post is
@@ -1563,6 +1580,20 @@ export const ERA_TRACK_START = {
    Those are rule dates, so a desk may be somewhat later and the year is kept as the first year a source points to. Every other country keeps the catalogue's 1985. */
 const ERA_TRACK_START_BY_COUNTRY = { ev_technician: { egy: 2018 }, quant_risk: { egy: 2009 } };
 const trackStartFor = (id, country) => ERA_TRACK_START_BY_COUNTRY[id]?.[country] ?? ERA_TRACK_START[id];
+/* Slice E: every track carries an explicit era field. Tracks whose data row
+   has no availableFrom are either gated above (ERA_TRACK_START), renamed by
+   era (ERA_TRACK_TITLES), or listed here as all-era because the occupation
+   itself predates 1960. No track is era-silent any more. */
+export const TRACK_ERA_FIELDS = (() => {
+  const out = {};
+  const allEra = ['business','accounting','investment','marketing','sales','hr','consulting','product','medicine','surgery','pediatrics','cardiology','nursing','pharmacy','dentistry','psychology','veterinary','physiotherapy','law','prosecutor','engineering','architect','civil_eng','tech','analytics','product_design','teaching','academia','hospitality','aviation','media','government','trades','entry','software','finance','pharma'];
+  for (const id of allEra) out[id] = { availableFrom: 1960, basis: 'all-era: the occupation predates 1960; era titles rename it where the modern name is younger' };
+  for (const [id, year] of Object.entries(ERA_TRACK_START)) out[id] = { availableFrom: year, basis: 'gated: see ERA_TRACK_START basis notes' };
+  for (const vt of (V1_CAREER_TRACKS || [])) if (vt.availableFrom && !out[vt.id]) out[vt.id] = { availableFrom: Number(vt.availableFrom), availableUntil: vt.availableUntil && vt.availableUntil < 9000 ? Number(vt.availableUntil) : null, basis: 'track data row' };
+  for (const et of (EXTRA_MODERN_TRACKS || [])) if (!out[et.id]) out[et.id] = { availableFrom: Number(et.availableFrom) || 1960, basis: 'track data row' };
+  out.bpo = { availableFrom: 2003, basis: 'gated: see ERA_TRACK_START basis notes' };
+  return out;
+})();
 /* v625 ERA PAY (design calls, mine, disclosed): the era title above changes the job's name but the listing kept pricing it as
    the modern occupation. In 1997 Cairo that put a junior statistician (1,106 EGP) above a junior software engineer (728), a
    computer security operator on the same figure, and a repair technician on 983 - a technician above a graduate engineer.
@@ -1964,24 +1995,43 @@ export function employerCanHold(name, trackId) {
     if (!field) return ['government', 'entry'].includes(t);
     return (GOV_FIELD_TRACKS[field] || []).includes(t);
   }
+  /* Slice E industry pairing sanity: a sector bucket is not a licence to
+     pair any firm in it with any track. Chip work sits at chip firms, farm
+     tech at farm/food firms; where no firm in the pool does that work the
+     row is withheld rather than printed at Spotify or a watchmaker. */
+  if (t === 'semiconductor_vlsi') return /semiconductor|chip|microsystems|u-blox|sensirion|asml|\barm\b|intel|nvidia|tsmc|micron|infineon|stmicro|nxp|broadcom|qualcomm|applied materials|lam research|tokyo electron|renesas|onsemi|microchip|analog devices|texas instruments|si-vision|silex|micronic|samsung/i.test(n);
+  if (t === 'agritech_food') return /syngenta|bayer|corteva|agritech|farm|food|nestl|danone|unilever|bühler|buhler|arla|orkla|ülker|ulker|eti\b|essity/i.test(n);
+  if (t === 'robotics_automation') return /robot|automation|abb|fanuc|kuka|siemens|bosch|hitachi|schindler|atlas copco|sandvik/i.test(n);
   return true;
 }
-const ERA_NEUTRAL_EMPLOYER={accounting:'Local Accounting Practice',banking:'Regional Bank',law:'Local Law Practice',legal:'Local Law Practice',trades:'Local Trades Contractor',consulting:'Independent Consulting Practice',retail:'Regional Retail Chain',fmcg:'Regional Consumer Goods Firm',tech:'Regional Computing Firm'};
 export function employerCandidates(country,year,trackId,industry){
  const sector=JOB_EMPLOYER_SECTORS[trackId]||industry||trackId;
  const pool=V1_COMPANIES_BY_COUNTRY?.[country]?.[sector]||[];
- // Exact catalog track is usable only when its occupation is the same.
- const direct=Object.prototype.hasOwnProperty.call(CAREER_TRACKS,trackId)?getEmployersFor(country,trackId):[]; /* v2.33: hasOwnProperty.call form, absent-ES2022-safe for iOS Safari <15.4 */
- const extra=(EXTRA_REAL_COMPANIES||[]).filter(c=>c.country===country&&(c.industry===sector||c.industry===trackId)&&(!c.founded||c.founded<=year)).map(c=>c.name);
- let names0=[...new Set([...direct,...pool.filter(c=>(!c.founded||c.founded<=year)&&(!c.availableFrom||c.availableFrom<=year)).map(c=>c.name),...extra])].filter(n=>n&&!SLOP_COMPANY_RE.test(n)&&!/^Frontier AI Lab/i.test(n));
- let names=names0.filter(n=>{const f=employerFoundedYear(n);return !f||f<=year;}); const names0pre=names0.length>0; /* v416: neither the static lists nor the V1 pool carry an era for these firms, so a firm is offered only from its real founding year */
- const neutral=ERA_NEUTRAL_EMPLOYER[trackId]||ERA_NEUTRAL_EMPLOYER[sector]; /* era-c1 0033: the track reads first. 'trades' is a track id and never a sector (JOB_EMPLOYER_SECTORS sends it to 'retail'), so its entry was dead and a 1940-1960 uae plumber read "Regional Retail Chain". */
- if(!names.length&&names0pre&&neutral)names=[neutral]; /* v416 DESIGN CALL: when every named firm for a track is too young for the year, offer one plain generic local employer instead of dropping the whole track (a generic label invents no real firm). BPO/call-centre sectors get none: they genuinely did not exist then. */
- names=[...new Set(names.map(n=>employerDisplayName(n,year)))]; /* v416: Meta reads Facebook (Meta) before 2021; era-c1 0019: two spellings of one bank collapse to one name, so a bank is listed once */
- if(['civil_eng','urban_masterplan','real_estate_dev'].includes(trackId)) /* general engineering keeps its industrial employers (Siemens, Bosch); only the building tracks are construction-only */names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t/i.test(n));
+ const direct=Object.prototype.hasOwnProperty.call(CAREER_TRACKS,trackId)?getEmployersFor(country,trackId):[];
+ const extraAll=[...(EXTRA_REAL_COMPANIES||[]),...EXTRA_COMPANIES_E];
+ const extra=extraAll.filter(c=>c.country===country&&(c.industry===sector||c.industry===trackId)&&(!c.founded||c.founded<=year)).map(c=>c.name);
+ /* Dated = a founding/era year on record somewhere for this name in this
+    country (pool row, extra row, or the founding table). Slice E: an
+    undated employer is excluded from pre-1990 boards instead of being
+    printed as if it had always existed; from 1990 it may appear. */
+ const dated=new Set(); const earliest=new Map();
+ const noteYear=(n,y)=>{if(n&&y){dated.add(n);if(!earliest.has(n)||y<earliest.get(n))earliest.set(n,y)}};
+ for(const list of Object.values(V1_COMPANIES_BY_COUNTRY?.[country]||{}))for(const c of list||[])if(c)noteYear(c.name,c.founded||c.availableFrom);
+ for(const c of extraAll)if(c.country===country)noteYear(c.name,c.founded);
+ const isDated=n=>dated.has(n)||employerEraFrom(n)!=null||employerHasRenameChain(n);
+ let names=[...new Set([...direct,...pool.filter(c=>(!c.founded||c.founded<=year)&&(!c.availableFrom||c.availableFrom<=year)).map(c=>c.name),...extra])]
+  .filter(n=>n&&!SLOP_COMPANY_RE.test(n)&&!isPlaceholderEmployer(n))
+  .filter(n=>{const f=employerEraFrom(n);return f==null||f<=year;})
+  .filter(n=>{const e=earliest.get(n);return e==null||e<=year;})
+  .filter(n=>year>=1990||isDated(n));
+ /* No placeholder fallback: when every named firm is too young or undated
+    for the year, the track row is withheld. A generic label printed as a
+    real employer was the placeholder defect. */
+ names=[...new Set(names.map(n=>employerDisplayName(n,year)))].filter(n=>!isPlaceholderEmployer(n));
+ if(['civil_eng','urban_masterplan','real_estate_dev'].includes(trackId))names=names.filter(n=>/construction|bechtel|contract|hassan|orascom|r[oö]nesans|en.?ka|roshn|vinci|bouygues|skanska|aec|arup|tata projects|larsen|obayashi|shimizu|taisei|hyundai.*construct|samsung.*c.?t|implenia|peab|enka|webuld|webuild|heijmans|bam\b|nexity|mattamy|tridel|mirvac|stockland|capitaLand|city developments|dlf|cyrela|mrv/i.test(n));
  if(trackId==='prosecutor')names=names.filter(n=>/prosecut|justice|attorney|court/i.test(n));
  names=names.filter(n=>employerCanHold(n,trackId));
- if(trackId==='islamic_finance')names=names.filter(n=>islamicBankingEntry(n).from<=year); /* era-c1: the Islamic operation must exist in the year (estimates are labelled in islamicBankingBasis.js) */
+ if(trackId==='islamic_finance')names=names.filter(n=>islamicBankingEntry(n).from<=year);
  return names;
 }
 /* An employer that dismissed you after formal warnings does not hire you straight back. GAME DESIGN (not a real-world figure): 5 years after a dismissal, 3 after a redundancy (the length of a crisis). */
