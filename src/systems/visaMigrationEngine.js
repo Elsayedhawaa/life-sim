@@ -1,5 +1,6 @@
 import { MODELLED_MARK } from '../data/provenance.js';
 import { plateFor } from '../core/carPlate.js';
+import { carValueInPlayerMoney } from './carResale.js';
 import {closePlayerLease} from './playerTenancy.js';
 import {recordJobStart, recordJobEnd} from './deedRecords.js';
 import {endTenancy, clearLivedInMarks} from './propertyLandlord.js';
@@ -1641,8 +1642,8 @@ export function moveHomePreview(S) {
     /* Review B: a car stored in a third country is not in the place
        being left; it was asked about again at its converted value. */
     cars: (S.cars || []).filter(car => (car.country || from) === from && car.moveDecision !== 'store').map(car => ({
-      id: car.id, name: car.name, value: Math.round(car.valueLocal || 0),
-      shipCost: Math.max(Math.round(convertCurrency(900, 'usa', from, S.year)), Math.round((car.valueLocal || 0) * 0.08)),
+      id: car.id, name: car.name, value: carValueInPlayerMoney(S, car),
+      shipCost: Math.max(Math.round(convertCurrency(900, 'usa', from, S.year)), Math.round(carValueInPlayerMoney(S, car) * 0.08)),
       loan: Math.round((S.money.loans || []).filter(l => l.carId === car.id).reduce((n, l) => n + (Number(l.balance) || 0), 0))
     })),
     /* Review B: the preview priced the home at its purchase-year

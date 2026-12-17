@@ -6,6 +6,7 @@
    A book value is never blended with a curve figure and never dressed up as a market price. Outside Egypt the Egyptian
    curve says nothing at all, so those cars keep their book value too. */
 import { usedResaleFor } from '../data/egyptUsedCurves.js';
+import { convertCurrency } from '../data/economy.js';
 
 /* The car's model year: a used car carries the year it was made; a new one enters at the year it was bought. */
 export function carModelYear(car) {
@@ -18,9 +19,18 @@ export function carModelName(car) {
   return String(car?.name || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/* Phase A: book value is in the car's own country's money (nativeValue).
-   valueLocal is the player's-money copy and must never be converted
-   again at sale. Old saves are backfilled in ensureExtendedState. */
+/* Book value is in the car's own country's money (nativeValue). For a
+   stored car valueLocal is that same own-country figure, NOT the player's
+   money: every reader that shows or spends it as the player's money must
+   convert at read time (carValueInPlayerMoney), and the sale converts
+   once. Old saves are backfilled in ensureExtendedState. */
+export function carValueInPlayerMoney(S, car) {
+  const v = Math.max(0, Number(car?.valueLocal) || 0);
+  if (car?.moveDecision === 'store' && car.country && S?.country && car.country !== S.country) {
+    return Math.round(convertCurrency(v, car.country, S.country, S.year));
+  }
+  return Math.round(v);
+}
 const bookValue = (car) => Math.max(0, Math.round(Number(car?.nativeValue ?? car?.valueLocal) || 0));
 
 /* Why there is no market figure, in the few words the card can carry next to the number. */

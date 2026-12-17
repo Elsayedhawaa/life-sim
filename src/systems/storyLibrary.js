@@ -15,6 +15,7 @@ import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../d
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed, introduceNpcPartner, npcPartnerRecordOf, firstGrandchildOf, recordFirstGrandchild } from './soulEngine.js';
 import { getAutoInsuranceTier } from './economyEngine.js';
+import { carValueInPlayerMoney } from './carResale.js';
 import { goalIsComplete } from './goalFacts.js';
 
 export function collectExtendedLifeScenes(S, addOnce) {
@@ -463,10 +464,10 @@ export function collectExtendedLifeScenes(S, addOnce) {
   if (age >= 22) {
     if(S.housing.properties.some(p=>p.id===S.housing.currentHomeId))addOnce('st_upstairs_pipe_leak',()=>buildWaterDamageScene(S));
 
-    if (S.cars.length > 0) {
+    if (S.cars.some(c => c.moveDecision !== 'store')) {
       addOnce('st_traffic_fender_bender', () => {
-        const car = S.cars[0];
-        const fixCost = Math.max(80, Math.round(car.valueLocal * 0.08));
+        const car = S.cars.find(c => c.moveDecision !== 'store');
+        const fixCost = Math.max(80, Math.round(carValueInPlayerMoney(S, car) * 0.08));
         const insured = ['compreh', 'compreh_pl'].includes(getAutoInsuranceTier(S)); /* v325: only comprehensive tiers cover own bodywork */
         return {
           key: 'st_traffic_fender_bender',

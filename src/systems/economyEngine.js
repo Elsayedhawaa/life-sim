@@ -1,5 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
-import { carResaleLocal } from './carResale.js';
+import { carResaleLocal, carValueInPlayerMoney } from './carResale.js';
 import { engineCcForCar } from '../data/carEngineCc.js';
 import { comprehensivePremiumFor, serviceCostPerYear } from '../data/egyptCarCosts.js';
 import { repairQuoteFor, repairQuoteForYear, repairBandFor } from '../data/egyptRepairCosts.js';
@@ -239,7 +239,7 @@ export function scaleStoredTurkishLira(S, f) {
       if (pension.paidOut) for (const key of ['pot', 'monthlyTopUp', 'remaining']) pension.paidOut[key] = r(pension.paidOut[key]);
       for (const row of pension.history || []) for (const key of ['employee', 'employer', 'growth', 'pot']) if (Number.isFinite(row[key])) row[key] = r(row[key]);
     }
-    for (const car of S.cars || []) { car.valueLocal = r(car.valueLocal); car.monthlyUpkeep = r(car.monthlyUpkeep); }
+    for (const car of S.cars || []) { if (car.moveDecision === 'store' && car.country !== 'tur') continue; car.valueLocal = r(car.valueLocal); if (car.nativeValue != null) car.nativeValue = car.valueLocal; car.monthlyUpkeep = r(car.monthlyUpkeep); }
     for (const plan of S.bnplPlans || []) { plan.balanceRemaining = r(plan.balanceRemaining); plan.monthlyPay = r(plan.monthlyPay); }
     for (const couple of S.marriage?.couples || []) for (const key of ['mahrPrompt', 'mahrPromptPaid', 'mahrDeferred', 'mahrDeferredPaid', 'qaimaValueLocal']) if (Number.isFinite(couple.money?.[key])) couple.money[key] = r(couple.money[key]);
     for (const contract of S.marriage?.contracts || []) for (const key of ['mahrPrompt', 'mahrPromptPaid', 'mahrDeferred', 'mahrDeferredPaid', 'qaimaValueLocal']) if (Number.isFinite(contract[key])) contract[key] = r(contract[key]);
@@ -2191,7 +2191,7 @@ function settleHouseholdMonthRows(S) {
           const car = S.cars.find(c => c.id === loan.carId);
           if (car) {
             S.cars = S.cars.filter(c => c.id !== loan.carId);
-            const auction=Math.max(0,Math.round((car.valueLocal||0)*.70));
+            const auction=Math.max(0,Math.round(carValueInPlayerMoney(S,car)*.70));
             const auctionNative=recordAmount(S,auction,loanCountry);
             const owed=loan.balance;
             loan.balance=Math.max(0,owed-auctionNative);
