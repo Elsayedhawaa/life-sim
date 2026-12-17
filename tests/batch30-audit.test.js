@@ -71,8 +71,8 @@ function visibleHtml(h) {
 }
 const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
 const panelsOf = h => [...h.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
-function play(country, birth, tier, seed, stopYear) {
-  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
+function play(country, birth, tier, seed, stopYear, siblingCount) {
+  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm', siblingCount });
   ensureExtendedState(S); S.pacing = 'yearly';
   for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
@@ -82,7 +82,7 @@ function play(country, birth, tier, seed, stopYear) {
   return S;
 }
 
-const S = play('egy', 1986, 'rich', 3, 2026);
+const S = play('egy', 1986, 'rich', 3, 2026, 1) /* seeded life had one older sibling; exact pins below read that family */;
 /* Repin (Elsayed, 2026-12-16): seeded life owns no home now; pin the
    furnish folds on an owned home fixture. */
 S.housing.properties = [{ id: 'own1', name: 'Cairo home', shape: 'apartment',
@@ -111,7 +111,7 @@ for (const [name, html] of screens) {
     `${name}: every tap card has its own name (${names.length} cards, none shared)`);
 }
 {
-  const usa = play('usa', 1990, 'middle', 11, 2026);
+  const usa = play('usa', 1990, 'middle', 11, 2026, 2);
   const cars = renderLifestyleTabHtml(usa, { lifeSub: 'cars' });
   const names = panelsOf(cars);
   /* Category-first: no car rows and no kind/brand folds before a

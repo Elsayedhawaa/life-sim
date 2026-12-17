@@ -54,8 +54,8 @@ const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
 const strip = h => String(h).replace(/<title[\s\S]*?<\/title>/g, ' ')
   .replace(/<select[\s\S]*?<\/select>/g, ' ')
   .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ');
-function play(country, birth, tier, seed, stopYear) {
-  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
+function play(country, birth, tier, seed, stopYear, siblingCount) {
+  const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm', siblingCount });
   ensureExtendedState(S); S.pacing = 'yearly';
   for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
@@ -81,7 +81,7 @@ function play(country, birth, tier, seed, stopYear) {
 
 /* Prices pill follows the sign. */
 {
-  const S = play('sau', 1968, 'rich', 38, 2001);
+  const S = play('sau', 1968, 'rich', 38, 2001, 1) /* seeded life had one older sibling; the 1.1% pin reads that family */;
   const txt = strip(renderFinanceTabHtml(S, { finSub: 'cashflow' }));
   ok(txt.includes('Prices falling 1.1% a year') && !/Prices rising -/.test(txt),
     'falling prices are called falling, not rising by a negative');

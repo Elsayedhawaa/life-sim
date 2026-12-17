@@ -521,24 +521,65 @@ export function createNewLifeState(opts = {}) {
   // (Save/load is JSON, so a loaded save carries two copies — ensureExtendedState()
   // re-links S.people['player'] to S.player on every load, so the pointer stays single.)
 
-  /* Pre-roll older siblings (0-5, country-weighted: larger families where
-     they are common, smaller where they are not) BEFORE parent ages so
-     Mother is NEVER < 23 at first child's birth. Slice E: siblings used to
-     cap at 2 in every country. */
-  /* Sibling count keeps the pre-E distribution: widening it consumed a
-     different number of seeded draws in createNewLifeState, which shifted
-     every later roll in seeded lives and moved economy pins (clinic units,
-     law margin, repeat cap, owner-run costs) that had not changed in the
-     economy itself. A wider family distribution needs its own seeded-stream
-     isolation, not a passenger change in E. */
-  const sibCount = opts.siblingCount != null ? (pick(S, [0, 1, 1, 2]), Math.max(0, Math.min(5, Math.floor(Number(opts.siblingCount) || 0)))) : pick(S, [0, 1, 1, 2]);
+  /* Older siblings, 0-5, country- and era-weighted: larger families where
+     and when they are common, smaller where they are not. Rolled BEFORE
+     parent ages so Mother is never under 23 at her first child's birth.
+     The whole sibling roll runs on its OWN seeded stream (a hash of the
+     life seed, like the parent-job draws): widening the distribution in
+     Slice E consumed a different number of main-stream draws, which
+     shifted every later roll in seeded lives and moved economy pins
+     (clinic units, law margin, repeat cap, owner-run costs) that had not
+     changed in the economy itself. So the main stream is advanced by
+     exactly the draws the old 0-2 distribution would have taken (the
+     legacy simulation below and at sibling creation), and nothing about
+     the siblings themselves - count, gender, age, name, traits - touches
+     it. A pin moving after this change is this slice failing. */
+  let sibStreamState = startHash(seedInput, `siblings|${countryId}|${birthYear}`) || 1;
+  const sibRand = () => {
+    sibStreamState = (Math.imul(sibStreamState, 1664525) + 1013904223) >>> 0;
+    return sibStreamState / 4294967296;
+  };
+  const legacyPick = pick(S, [0, 1, 1, 2]);
+  const legacySibCount = opts.siblingCount != null
+    ? Math.max(0, Math.min(5, Math.floor(Number(opts.siblingCount) || 0)))
+    : legacyPick;
+  const legacySibSpecs = [];
+  for (let i = 0; i < legacySibCount; i++) {
+    legacySibSpecs.push({ sGen: rand(S) < 0.5 ? 'm' : 'f', sAge: randInt(S, 1, 6) });
+  }
+  const sibWeights = ['egy', 'sau', 'uae', 'ind'].includes(countryId)
+    ? [10, 22, 30, 21, 11, 6]
+    : ['tur', 'bra'].includes(countryId)
+    ? [14, 26, 30, 18, 8, 4]
+    : ['deu', 'ita', 'jpn', 'sgp'].includes(countryId)
+    ? [30, 38, 23, 7, 1, 1]
+    : [21, 34, 28, 12, 4, 1];
+  let sibCount;
+  if (opts.siblingCount != null) {
+    sibCount = legacySibCount;
+  } else {
+    let roll = sibRand() * 100;
+    sibCount = 0;
+    while (sibCount < 5 && roll >= sibWeights[sibCount]) { roll -= sibWeights[sibCount]; sibCount++; }
+    /* Earlier eras ran larger: before 1980 a quarter of families have one
+       more older sibling than the modern weights give them. */
+    if (birthYear < 1980 && sibCount < 5 && sibRand() < 0.25) sibCount++;
+  }
+  /* The first legacy-count siblings are the old game's siblings exactly
+     (same spec, name and traits from the main stream); only siblings past
+     that count are new, and only they draw on the sibling stream. */
   const sibSpecs = [];
   let maxOlderSibAge = 0;
+  let sibAgeCursor = Math.max(0, ...legacySibSpecs.map(sp => sp.sAge));
   for (let i = 0; i < sibCount; i++) {
-    const sGen = rand(S) < 0.5 ? 'm' : 'f';
-    const sAge = randInt(S, 1, 6);
-    if (sAge > maxOlderSibAge) maxOlderSibAge = sAge;
-    sibSpecs.push({ sGen, sAge });
+    if (i < legacySibSpecs.length) {
+      sibSpecs.push(legacySibSpecs[i]);
+    } else {
+      const sGen = sibRand() < 0.5 ? 'm' : 'f';
+      sibAgeCursor += 1 + Math.floor(sibRand() * 2);
+      sibSpecs.push({ sGen, sAge: Math.min(12, sibAgeCursor) });
+    }
+    if (sibSpecs[i].sAge > maxOlderSibAge) maxOlderSibAge = sibSpecs[i].sAge;
   }
 
   /* Father & Mother with biologically & culturally realistic ages */
@@ -661,32 +702,58 @@ export function createNewLifeState(opts = {}) {
     S.housing.currentHomeName = `Your guardian ${guardian.firstName}'s home`;
   }
 
+  /* Create the legacy-count siblings on the main stream exactly as the
+     old game did (same draws, same people); simulate any legacy sibling
+     the wider distribution dropped, on a throwaway state, so the main
+     stream advances identically either way. Siblings past the legacy
+     count are created on the sibling stream by swapping rngState. Ids:
+     the old siblings consumed seq numbers, and later ids (a business id
+     feeds its street-demand hash) must not shift because a family got
+     bigger, so seq advances by the legacy count and siblings carry their
+     own id space. The life's stream after this block is byte-identical
+     to the pre-widening game for the same seed. */
+  const legacySeqBase = S.seq || 0;
+  S.seq = legacySeqBase + legacySibSpecs.length;
   const usedNames = [playerFirst, father.firstName, mother.firstName];
-  for (const sp of sibSpecs) {
+  const sibOpts = (sp, sFirst, affection, sibIndex) => ({
+    id: sibIndex < legacySibSpecs.length ? `p_${legacySeqBase + sibIndex + 1}` : `sibling_${sibIndex + 1}`,
+    firstName: sFirst, familyName: familySurname, gender: sp.sGen, age: sp.sAge,
+    birthYear: birthYear - sp.sAge, role: 'sibling',
+    relationLabel: sp.sGen === 'm' ? 'Brother' : 'Sister',
+    nationality: countryId, residenceCountry: countryId, city: S.city,
+    skinToneIdx: player.appearance.skinToneIdx, affection, respect: 58, trust: 68
+  });
+  legacySibSpecs.forEach((sp, sibIndex) => {
     let sFirst = pickFirstName(countryId, sp.sGen, () => rand(S), usedNames);
     if (sFirst.toLowerCase() === familySurname.toLowerCase()) {
       sFirst = pickFirstName(countryId, sp.sGen, () => rand(S), [...usedNames, familySurname]);
     }
     usedNames.push(sFirst);
-    const sib = createPerson(S, {
-      firstName: sFirst,
-      familyName: familySurname,
-      gender: sp.sGen,
-      age: sp.sAge,
-      birthYear: birthYear - sp.sAge,
-      role: 'sibling',
-      relationLabel: sp.sGen === 'm' ? 'Brother' : 'Sister',
-      nationality: countryId,
-      residenceCountry: countryId,
-      city: S.city,
-      skinToneIdx: player.appearance.skinToneIdx,
-      affection: randInt(S, 60, 88),
-      respect: 58,
-      trust: 68
-    });
+    const affection = randInt(S, 60, 88);
+    if (sibIndex < sibCount) {
+      const sib = createPerson(S, sibOpts(sp, sFirst, affection, sibIndex));
+      S.people[sib.id] = sib;
+      S.relations.siblingIds.push(sib.id);
+    } else {
+      const legacyState = { seed: S.seed, rngState: S.rngState, seq: 0, people: {}, country: countryId, city: S.city, year: birthYear, turn: 0, month: 1 };
+      createPerson(legacyState, sibOpts(sp, sFirst, affection, sibIndex));
+      S.rngState = legacyState.rngState;
+    }
+  });
+  const mainRngState = S.rngState;
+  S.rngState = sibStreamState;
+  sibSpecs.forEach((sp, sibIndex) => {
+    if (sibIndex < legacySibSpecs.length) return;
+    let sFirst = pickFirstName(countryId, sp.sGen, sibRand, usedNames);
+    if (sFirst.toLowerCase() === familySurname.toLowerCase()) {
+      sFirst = pickFirstName(countryId, sp.sGen, sibRand, [...usedNames, familySurname]);
+    }
+    usedNames.push(sFirst);
+    const sib = createPerson(S, sibOpts(sp, sFirst, 60 + Math.floor(sibRand() * 29), sibIndex));
     S.people[sib.id] = sib;
     S.relations.siblingIds.push(sib.id);
-  }
+  });
+  S.rngState = mainRngState;
 
   /* A BANK AND A SCHOOL BELONG TO AN AGE (v711). A newborn was being given both: the
      country's first bank and a school "preference", so "Your world" listed a school, a

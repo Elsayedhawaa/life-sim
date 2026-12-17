@@ -9,7 +9,7 @@ const kinEvents = ALL_RANDOM_LIFE_EVENTS.filter((e) => KIN.test(e.build?.toStrin
 assert.equal(kinEvents.length, 0, `no cousin/aunt/in-law placeholder scenes left: ${kinEvents.map((e) => e.id)}`);
 
 function life() {
-  const S = createNewLifeState({ country: 'egy', seed: 7 });
+  const S = createNewLifeState({ country: 'egy', seed: 7, siblingCount: 0 }) /* cast is added below; no born siblings */;
   ensureExtendedState(S);
   S.player.age = 35; S.year = 2026; S.month = 3; S.money.cash = 1000;
   S.housing.mode = 'rent'; S.housing.monthlyRent = 100;
