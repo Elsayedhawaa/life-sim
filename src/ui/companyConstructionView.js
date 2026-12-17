@@ -642,7 +642,7 @@ function landCard(S, biz) {
     const shown = fits.length ? fits : priced;
     const cheapest = priced.length ? priced.reduce((a, b) => (a.total <= b.total ? a : b)) : null;
     const rows = shown.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #EDE7DA">
-        <span style="font-size:11px;white-space:nowrap">${esc(x.label)} · <strong class="figs">${esc(rowMoney(x.total))}</strong></span>
+        <span style="font-size:12px;white-space:nowrap">${esc(x.label)} · <strong class="figs">${esc(rowMoney(x.total))}</strong></span>
         <button class="btn btn-sm" data-action="cc-build" data-biz="${esc(biz.id)}" data-plot="${esc(p.id)}" data-kind="${esc(x.id)}" ${x.start > payerMoney ? ' disabled' : ''}>Build</button>
       </div>`).join('');
     const nothing = !priced.length
@@ -713,7 +713,7 @@ function landCard(S, biz) {
     <p class="muted" style="margin:2px 0">The company account holds <strong>${esc(money(S, biz, accountBalance(biz)))}</strong>. A plot bought here is paid from it.</p>
     ${runningRows}
     ${plotRows}
-    <div style="margin-top:8px;font-size:0.7rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND BY DISTRICT · ${esc(String(STANDARD_PLOT.sizeSqm))} M² PLOT · ${esc(String(STANDARD_PLOT.floors))} FLOORS</div>
+    <div style="margin-top:8px;font-size:0.75rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND BY DISTRICT · ${esc(String(STANDARD_PLOT.sizeSqm))} M² PLOT · ${esc(String(STANDARD_PLOT.floors))} FLOORS</div>
     ${body}
   </div>`;
 }

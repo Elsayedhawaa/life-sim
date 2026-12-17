@@ -770,7 +770,9 @@ export function continueAsChild(S, childId) {
     /* v721 THE LEAVING SCORE IS THE ONE HE LEFT WITH. This wrote clamp(smarts,65,95), so an heir whose
        record said 65% came out at 92%. The recorded score wins; smarts only fills an empty record. */
     nextS.education.highSchoolScore = Number(child.education?.highSchoolScore) || clamp(child.vitals.smarts, 65, 95);
-    nextS.education.degrees=child.education?.degree?[child.education.degree]:[];
+    nextS.education.degrees=Array.isArray(child.education?.degrees)&&child.education.degrees.length?structuredClone(child.education.degrees):child.education?.degree?[child.education.degree]:[];
+    if(child.education?.field)nextS.education.field=child.education.field;
+    if(child.education?.university)nextS.education.university=child.education.university;
     nextS.money.parentalAllowanceActive = false;
     /* v721 THE JOB THE SHELF PROMISED. The hand-off read the wage only from career.monthlyIncomeNative,
        so an heir whose wage lives on the job record came out unemployed ("Seeking Next Step", "No
@@ -870,6 +872,28 @@ export function continueAsChild(S, childId) {
 
   for(const biz of nextS.career.businesses||[])if(biz.heirId===childId||biz.heirId==='player')biz.heirId=null;
 
+  /* Prior work and education carry, even when the heir is between jobs:
+     a 53-year-old does not start again as a school leaver. */
+  if (child.career) {
+    if (Array.isArray(child.career.history)) nextS.career.history = structuredClone(child.career.history);
+    if (Array.isArray(child.career.jobHistory)) nextS.career.jobHistory = structuredClone(child.career.jobHistory);
+    if (Number(child.career.yearsExperience) > 0) nextS.career.yearsExperience = Number(child.career.yearsExperience);
+    if (!nextS.career.employed && !childRetired && (child.career.title || child.career.job?.title)) {
+      nextS.career.lastJobTitle = child.career.title || child.career.job.title;
+      nextS.career.history = nextS.career.history?.length ? nextS.career.history
+        : [{ title: nextS.career.lastJobTitle, employer: child.career.employer || child.career.job?.employer || null, untilYear: S.year }];
+    }
+  }
+  /* The previous generation's journal stays readable, labelled. */
+  nextS.previousGenerationJournal = (S.journal || []).slice(0, 200).map(j => ({ ...j, generation: S.generation || 1, previousGeneration: true, ofName: S.player.fullName }));
+  const saleLines = (record.settlement?.estate?.parts || []).filter(x => /home|car|land|business|company|stake|sale of/i.test(x.label) && x.amount > 0);
+  for (const x of saleLines) recordJournal(nextS, `From ${S.player.fullName}'s estate: ${x.label} was sold into the estate for ${formatMoney(x.amount, S.country)} before the shares were paid. It does not pass to you as a thing; your share is the cash.`, 'inheritance');
+  const prevScore = computeLiveLegacyScore(S);
+  const newReasons = legacyScoreReasons(nextS).filter(r => r.points > 0).map(r => `${r.text} (+${r.points})`).join('; ');
+  recordJournal(nextS, `Milestones and Legacy: ${S.player.fullName} finished with a Legacy Score of ${prevScore}/100 and ${completedGoalCount(S)} of ${(S.goals || []).length} life goals finished. The score now scores the life you are living, so it starts again from your own record${newReasons ? `: ${newReasons}` : ''}. The goals list is yours now; the finished life stays in the dynasty history and its journal stays readable as the previous generation.`, 'milestone');
+  if (child.age >= 18 && (child.career?.title || nextS.education.degrees.length)) {
+    recordJournal(nextS, `You carry your own record with you: ${[child.career?.title ? `work as ${child.career.title}` : '', nextS.education.degrees.length ? `a degree (${nextS.education.degrees.map(d => d.name || d.title || d).join(', ')})` : ''].filter(Boolean).join(' and ')}.`, 'milestone');
+  }
   recordJournal(
     nextS,
     `Generation ${nextS.generation} begins: Continuing the ${child.familyName} family legacy as ${child.fullName} (age ${child.age}) in ${nextS.city}, ${getCountry(nextS.country).name} with ${formatMoney(childCashInDest, nextS.country)} inherited.`,
@@ -921,7 +945,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
         category: 'career',
         speakerId: friend.id,
         title: 'Whispered Answers in the Exam Hall',
-        text: `Halfway through a tough math paper at ${S.education.schoolName || 'school'}, ${friend.firstName} taps their shoe twice and gestures helplessly toward question four while the exam watcher turns away.`,
+        text: `Halfway through a tough math paper at ${S.education.schoolName || 'school'}, ${friend.firstName} taps a shoe twice and gestures helplessly toward question four while the exam watcher turns away.`,
         choices: [
           {
             label: `Angle your sheet slightly to help ${friend.firstName} (Risk getting caught)`,

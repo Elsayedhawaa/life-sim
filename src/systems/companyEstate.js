@@ -221,7 +221,7 @@ export function buildPlayerEstateRecord(S) {
      gross, so the column added to more than the whole. */
   const held = split.lifeInterest?.amount || 0;
   for (const l of [...cashLines, ...companyLines]) l.fraction = (distributable + held) > 0 ? l.amount / (distributable + held) : 0;
-  const parts = baseLines.map(l => ({ label: l.id === 'cash' ? 'cash in hand' : l.label.toLowerCase(), amount: l.value }));
+  const parts = baseLines.map(l => ({ label: l.id === 'cash' ? 'cash in hand' : /^(home|car|land):/.test(l.id) ? 'the sale of ' + l.label : l.label.toLowerCase(), amount: l.value }));
   for (const x of sold) parts.push({ label: 'the sale of ' + x.biz.name, amount: x.value });
   if (stakeValue > 0) parts.push({ label: 'your stake in ' + f.company.name + ', sold', amount: stakeValue });
   for (const x of named) parts.push({ label: x.biz.name + ', passing to ' + (x.heir.fullName || x.heir.firstName), amount: x.value });

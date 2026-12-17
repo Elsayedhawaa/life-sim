@@ -2538,7 +2538,18 @@ function estateSentence(S, p, notice) {
   }
   const wholeParts = split.estate.wholeParts || split.estate.parts || [];
   const parts = wholeParts.map(x => money(x.amount) + ' in ' + x.label).join(', ');
-  let text = 'The whole estate is ' + money(split.estate.wholeTotal ?? split.estate.total) + (parts ? ' (' + parts + ')' : '') + '.';
+  const fortuneSeparate = !!notice.fortuneSuccession;
+  const fortuneHeldBack = !fortuneSeparate && (p.role === 'father' || p.role === 'mother')
+    && S.familyFortune && !S.familyFortune.inherited
+    && [S.relations?.fatherId, S.relations?.motherId].some(id => id && id !== p.id && S.people[id]?.alive);
+  let text = (fortuneSeparate || fortuneHeldBack
+    ? 'The personal estate being divided now is '
+    : 'The whole estate is ') + money(split.estate.wholeTotal ?? split.estate.total) + (parts ? ' (' + parts + ')' : '') + '.';
+  if (fortuneHeldBack) {
+    const other = [S.relations?.fatherId, S.relations?.motherId].map(id => S.people[id]).find(x => x && x.id !== p.id && x.alive);
+    text += ' That figure is only ' + p.firstName + '\u2019s personal savings and things. The family fortune and the family home stay with '
+      + (other ? other.fullName : 'the surviving parent') + ' and are not divided now, which is why this estate is small beside the family\u2019s wealth. The fortune is divided when the surviving parent dies.';
+  }
   if (split.estate.debts > 0) {
     text += split.estate.debtsUnpaid > 0
       ? ' Debts of ' + money(split.estate.debts) + ' are owed; only ' + money(split.estate.debtsPaid) + ' can be paid from the estate, and ' + money(split.estate.debtsUnpaid) + ' is left unpaid.'
@@ -2552,7 +2563,7 @@ function estateSentence(S, p, notice) {
   if (split.estate.homeToSpouse) text += ' ' + split.estate.homeToSpouse.spouseName + ' keeps living in ' + split.estate.homeToSpouse.label + '; it is not sold or divided.';
   if (split.lines?.length) {
     const lines = split.lines.map(l => l.name + ', ' + l.relation + ': ' + money(l.amount)).join('. ');
-    text += ' Divided by ' + (split.lawLabel || 'the shares that apply here') + ': ' + lines + '.';
+    text += ' Divided by ' + (split.lawLabel || 'the shares that apply here') + ' from the personal estate: ' + lines + '.';
   } else if (split.disposition > 0) {
     text += ' No heir is recorded, so ' + money(split.disposition) + ' goes to charity and the state.';
   }
@@ -2947,10 +2958,11 @@ export function buildBereavementScene(S, notice) {
   const fortuneLawWords = fortune?.heirShares?.length
     ? `divided by the same inheritance law as the rest of the estate${fortune.lawLabel ? ` (${fortune.lawLabel})` : ''} between ${fortune.n === 1 ? 'you alone' : fortune.n + ' heirs'}`
     : `split equally between ${fortune?.n === 1 ? 'you alone' : (fortune?.n || 0) + ' of you'}`;
+  const personalShare = notice.settlement?.lines?.find(l => l.id === 'player')?.amount || 0;
   const fortuneLine = fortune
     ? fortune.frozen
-      ? ` Separately, the family fortune is not in the probate lines above. Its fund and other assets (${formatMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ` after estate tax of ${formatMoney(fortune.tax, country)}` : ''}${fortune.charity > 0 ? ` and ${formatMoney(fortune.charity, country)} to charity` : ''} — ${formatMoney(fortune.playerCash, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. That settlement pays once, on its own, with probate in ${MONTH_NAMES[((fortune.dueMonth || 1) - 1) % 12]} ${fortune.dueYear}; it is not paid again here.`
-      : ` Separately, the family fortune is not in the probate lines above. When the family accounts close for the year, its fund and other assets (about ${aboutMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ' after estate tax' : ''} — about ${aboutMoney(fortune.cashEach, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by about ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. That settlement pays once, on its own; it is not paid again here.`
+      ? ` The family fortune is the other part of this same settlement; it is not in the personal-estate lines above. Its fund and other assets (${formatMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ` after estate tax of ${formatMoney(fortune.tax, country)}` : ''}${fortune.charity > 0 ? ` and ${formatMoney(fortune.charity, country)} to charity` : ''} — ${formatMoney(fortune.playerCash, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. Altogether probate pays you ${formatMoney(personalShare + fortune.playerCash, country)} in cash: ${formatMoney(personalShare, country)} from the personal estate above and ${formatMoney(fortune.playerCash, country)} from the family fortune. That settlement pays once, on its own, with probate in ${MONTH_NAMES[((fortune.dueMonth || 1) - 1) % 12]} ${fortune.dueYear}; it is not paid again here.`
+      : ` The family fortune is the other part of this same settlement; it is not in the personal-estate lines above. When the family accounts close for the year, its fund and other assets (about ${aboutMoney(fortune.cashAssets, country)}) are ${fortuneLawWords}${fortune.tax > 0 ? ' after estate tax' : ''} — about ${aboutMoney(fortune.cashEach, country)} to you in cash${fortune.n > 1 ? ', and the rest to the other heirs by their shares under that law' : ''}${fortune.companyName && fortune.stakeEachPct > 0 ? `, and your share of ${fortune.companyName} rises by about ${Math.round(fortune.stakeEachPct * 10) / 10}%` : ''}. That settlement pays once, on its own; it is not paid again here.`
     : '';
   /* The fortune home is inside those assets, and what happens to it
      is a choice with its figures printed here, not a sale by default
@@ -3100,7 +3112,10 @@ function payPendingEstate(S, entry) {
           label: 'Estate share from ' + p.firstName, category: 'inheritance'
         });
       } else {
-        recordJournal(S, 'Probate finished on ' + p.fullName + '\u2019s estate. Your share was the things you kept; no cash changed hands.', 'inheritance');
+        const fortuneCash = split.fortune?.playerCash || 0;
+        recordJournal(S, fortuneCash > 0
+          ? 'Probate finished on ' + p.fullName + '\u2019s estate. From the personal estate your share was the things you kept; the family fortune pays you ' + formatMoney(fortuneCash, S.country) + ' in cash at this same probate, so ' + formatMoney(fortuneCash, S.country) + ' in cash changes hands altogether.'
+          : 'Probate finished on ' + p.fullName + '\u2019s estate. Your share was the things you kept; no cash changed hands.', 'inheritance');
       }
       S.money.parentEstateReceipts.push({ personId: p.id, amount: cashPlayer, country: S.country, year: S.year });
     } else {

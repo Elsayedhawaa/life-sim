@@ -48,6 +48,8 @@ export const EVENTS_MEMORY = [
       const friend = liveFriend(S, ctx);
       if (!friend) return null;
       const amount = eraUsdCost(1500, S.country, S.year);
+      /* Money is tight only when liquid cash cannot cover the need. */
+      if ((Number(S.money?.cash) || 0) + (Number(S.money?.savings) || 0) >= amount) return null;
       const favour = findMemory(friend, FAVOUR_MEMORY_KINDS);
       const betrayal = findMemory(friend, BETRAYAL_MEMORY_KINDS);
       const name = nm(friend, 'your friend');
