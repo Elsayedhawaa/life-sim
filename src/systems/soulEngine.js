@@ -14,6 +14,7 @@ import{personMind,canContactPerson}from './personMind.js';
 import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
 import { estateSettlement, estateValue, heirsOf } from './estateShares.js';
 import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple, MONTH_NAMES } from '../core/schema.js';
+import { childActionGate } from '../core/stateTruth.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords, COUNTRY_IDS } from '../data/countries.js';
 import { getMarriageProfile, VISA_FREE_EDGES, TOURIST_VISA_COVERS, GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { SHOP_MEGA_CATALOG, shopAvailableIn } from '../data/megaCarsAndShop.js';
@@ -717,7 +718,7 @@ export function recordFirstGrandchild(S, child) {
     age: 0,
     role: 'grandchild',
     relationLabel: gender === 'f' ? 'Granddaughter' : 'Grandson',
-    nationality: mother.residenceCountry || S.country,
+    nationality: mother.nationality || mother.citizenships?.[0] || S.country, /* names follow the parents' culture, not the hospital's country */
     residenceCountry: mother.residenceCountry || S.country,
     city: mother.city || child.city || S.city,
     familyName: mother.familyName
@@ -968,7 +969,7 @@ export function npcHaveChild(S, mother, father) {
     age: 0,
     role,
     relationLabel: label,
-    nationality: mother.residenceCountry || S.country,
+    nationality: mother.nationality || mother.citizenships?.[0] || S.country, /* names follow the parents' culture, not the hospital's country */
     residenceCountry: mother.residenceCountry || S.country,
     city: mother.city || S.city,
     familyName: mother.familyName
@@ -981,7 +982,7 @@ export function npcHaveChild(S, mother, father) {
   mother.lastNpcBirthYear = S.year;
   const close = !!anchor;
   const youAre = anchor
-    ? (anchor.role === 'sibling' ? (gender === 'f' ? 'an aunt' : 'an uncle') : 'a grandparent')
+    ? (anchor.role === 'sibling' ? (S.player.gender === 'f' ? 'an aunt' : 'an uncle') : 'a grandparent')
     : null;
   recordJournal(
     S,
@@ -1143,9 +1144,10 @@ function npcLeaveHome(S, person) {
      is a different country from the player's; inside one country the line names the city, which is the move that
      happened. When no city is recorded and the move stayed inside the country, the line gives no destination at all
      rather than inventing one. */
-  const sameCountry = (person.residenceCountry || S.country) === S.country;
+  /* Leaving home does not change country here, so the country is never
+     named as a destination: only a real city change is a move. */
   const movedCity = person.city && person.city !== wasCity ? person.city : '';
-  const dest = sameCountry ? movedCity : (person.city ? `${person.city}, ${cObj.name}` : cObj.name);
+  const dest = movedCity;
   if (person.role === 'child') {
     const cObj2 = getCountry(S.country);
     const helpCost = Math.max(1, Math.round(eraLocalCost(cObj2.monthlyBasket2026.rentStandard * 0.15, S.country, S.year)));
@@ -1913,6 +1915,8 @@ function ctxTail(S, p) { const l = generateContextualLine(S, p); return l ? ' ' 
 export function interactWithPerson(S, personId, action, opts = {}) {
   const p = S.people[personId];
   if (!p || !p.alive) return { ok: false, msg: 'Person unavailable.' };
+  const ageGate = childActionGate(S, action === 'ask_for_help' ? 'ask_help' : action === 'financial_support' ? 'send_support' : action);
+  if (!ageGate.ok) return { ok: false, msg: ageGate.reason };
   if(!canContactPerson(S,p))return{ok:false,msg:p.firstName+' is not accepting contact.'};
 
   /* v2.15 W3 — every relationship action costs social energy. Checked up
@@ -2158,6 +2162,8 @@ export function visitTripCostLocal(S, p) {
 export function callPerson(S, personId) {
   const p = S.people[personId];
   if (!p || !p.alive) return { ok: false, msg: 'Person unavailable.' };
+  const ageGate = childActionGate(S, 'call');
+  if (!ageGate.ok) return { ok: false, msg: ageGate.reason };
   if(!canContactPerson(S,p))return{ok:false,msg:p.firstName+' is not accepting contact.'};
   if (p.age < 4) return { ok: false, msg: `${p.firstName} is too young to talk on the phone.` };
   /* v2.15 W3 — a call costs 1 social energy. Checked before the
@@ -2192,6 +2198,8 @@ export function callPerson(S, personId) {
 export function visitPerson(S, personId) {
   const p = S.people[personId];
   if (!p || !p.alive) return { ok: false, msg: 'Person unavailable.' };
+  const ageGate = childActionGate(S, 'visit');
+  if (!ageGate.ok) return { ok: false, msg: ageGate.reason };
   if(!canContactPerson(S,p))return{ok:false,msg:p.firstName+' is not accepting contact.'};
   /* v2.15 W3 — a visit costs 3 social energy. Checked before the
      once-per-turn mark and spent only once the trip is affordable, so a

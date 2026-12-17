@@ -335,10 +335,19 @@ export const EVENTS_EVERYDAY_FAMILY = [
         text: `Your phone slips out of your hand on a busy street and lands face-down. When you pick it up, a spiderweb of cracks runs across the screen. It still works, but every swipe catches your thumb. A repair shop quotes ${formatMoney(repair, S.country)}.`,
         choices: [
           { label: `Pay for the screen repair (${formatMoney(repair, S.country)})`, effect: (st) => {
+              const ph = (st.inventory || []).find(it => it.category === 'phone');
+              if (ph) ph.repairCount = (ph.repairCount || 0) + 1;
               walletMove(st, -repair, 'Phone screen repair', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 3);
               recordJournal(st, `You paid ${formatMoney(repair, st.country)} to fix your cracked phone screen.`, 'life');
+          } },
+          { label: `Replace the phone instead (${formatMoney(repair * 3, S.country)})`, effect: (st) => {
+              const ph = (st.inventory || []).find(it => it.category === 'phone');
+              if (ph) { ph.boughtYear = st.year; ph.boughtMonth = st.month; ph.repairCount = 0; delete ph.repairedYear; delete ph.repairedMonth; }
+              walletMove(st, -repair * 3, 'Replacement phone', 'money');
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
+              recordJournal(st, `You replaced the cracked phone instead of repairing it again.`, 'life');
           } },
           { label: 'Live with the cracked screen', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
