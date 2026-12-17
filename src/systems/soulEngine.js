@@ -281,7 +281,7 @@ export function spawnUniversityPeer(S, uniName, majorLabel) {
    display text is derived, from whether he holds that job now, so an old save and a new one come out the same way and a person
    met after he leaves never reads as a current colleague. */
 export function relationLabelText(S, person) {
-  const raw = String((person && person.relationLabel) || '').trim();
+  let raw = String((person && person.relationLabel) || '').trim(); if(/^Ex-Friend's (Husband|Wife)$/.test(raw)) raw='Acquaintance'; else if(/^Friend's (Husband|Wife)$/.test(raw)) raw='Friend of the family';
   const m = /^(Senior colleague|Colleague|Manager)\s+at\s+(.+)$/i.exec(raw);
   if (!m) return raw;
   const employer = m[2].trim();
@@ -3310,7 +3310,7 @@ export function buildNpcFamilyTransitionScene(S,q){
  const title=moving?p.firstName+' Is Leaving Home':breakup?p.firstName+' and '+otherFirst+' Split Up':p.firstName+' Marriage Ended';
  const text=moving?(q.dest?p.firstName+' is moving to '+q.dest+' for '+q.reason+'.':p.firstName+' is leaving home for '+q.reason+'.')+' Optional support goes to their actual savings.'
    :breakup?p.firstName+' and '+otherFirst+' split up.'+(q.details?' '+q.details:'')
-   :p.firstName+' and '+otherFirst+' divorced. '+q.details;
+   :p.firstName+' and '+otherFirst+' divorced.'+(q.details?' '+q.details:'');
  return{key,category:'family',familyTransitionSnapshot:q,title,text,choices:[{label:moving?'Send support · '+formatMoney(amount,S.country):'Offer support',available:()=>!answered(S)&&(!moving||S.money.cash>=amount),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,true)},{label:'Stay in touch · no payment',effect:st=>reply(st,false)}]};
 }
 export function restoreNpcFamilyTransitionScene(S,saved){return saved?.familyTransitionSnapshot?buildNpcFamilyTransitionScene(S,saved.familyTransitionSnapshot):null;}

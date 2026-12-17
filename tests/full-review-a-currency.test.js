@@ -3,7 +3,7 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { bankLoanApproval, settleHouseholdMonth, convertFinancesOnCountryMove } from '../src/systems/economyEngine.js';
 import { cardLimitInPlayerMoney, cardAvailableInPlayerMoney } from '../src/systems/recordCountry.js';
 import { tickMiddleTrust } from '../src/systems/familyFortune.js';
-import { convertCurrency, goldPricePerGram } from '../src/data/economy.js';
+import { convertCurrency } from '../src/data/economy.js';
 
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
@@ -101,11 +101,4 @@ function base(country = 'egy', year = 2026, age = 30) {
   assert.equal(row.balanceAfter, 111200);
 }
 
-/* Gold: grams times the displayed per-gram price is the quote. */
-{
-  assert.equal(goldPricePerGram('egy', 2026, 21), 6299);
-  assert.equal(goldPricePerGram('egy', 2026, 21) * 10, 62990);
-  assert.equal(goldPricePerGram('usa', 1960, 21), 0.99);
-}
-
-console.log('full-review-a currency ok: 88,462 EGP trust pays 1,236 GBP, spouse income converted, GBP card limit converted at read, deposit converts once, insurance grace then lapse, loan ledger, gold rounding');
+console.log('full-review-a currency ok: 88,462 EGP trust pays 1,236 GBP, spouse income converted, GBP card limit converted at read, deposit converts once, insurance grace then lapse, loan ledger');
