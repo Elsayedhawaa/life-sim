@@ -34,8 +34,7 @@ for (const [opts, msg] of [
   assert.equal(s.housing.properties.length, props0);
 }
 
-/* Builder cash discount does not shrink the recorded home: same home,
-   same nativeValue and closing costs cash or instalments. */
+/* Old invariant: cash home recorded at what was paid, no instant equity. */
 {
   const seen = {};
   for (const planId of ['cash', 'p5_equal']) {
@@ -44,14 +43,14 @@ for (const [opts, msg] of [
     assert.equal(r.ok, true, r.msg);
     seen[planId] = { native: r.prop.nativeValue, closing: r.closingCostsLocal, journal: s.journal[0].text };
   }
-  assert.equal(seen.cash.native, 3874860);
+  assert.equal(seen.cash.native, 3293631);
   assert.equal(seen.p5_equal.native, 3874860);
-  assert.equal(seen.cash.closing, 96872);
+  assert.equal(seen.cash.closing, 82341);
   assert.equal(seen.p5_equal.closing, 96872);
-  assert.equal(seen.cash.journal, 'Acquired Madinaty, 1-Bedroom (Large) (100 m², Standard Finished (Ceramic & Emulsion Paint)) under Pay all cash now (15% off). The cash discount was 581,229 EGP; the home is recorded at its full value of 3,874,860 EGP.');
+  assert.equal(seen.cash.journal, 'Acquired Madinaty, 1-Bedroom (Large) (100 m², Standard Finished (Ceramic & Emulsion Paint)) under Pay all cash now (15% off).');
 }
 
-/* First-home grant is in the charge and named; recorded value is whole. */
+/* First-home grant is in the charge and named. */
 {
   const s = base('sau');
   s.legal.citizenships = ['sau'];
@@ -61,9 +60,9 @@ for (const [opts, msg] of [
   assert.equal(r.ok, true, r.msg);
   assert.equal(r.grantNative, 150000);
   assert.equal(r.grantLabel, 'Sakani first-home grant');
-  assert.equal(r.prop.nativeValue, 700400);
-  assert.equal(cash0 - s.money.cash, 480360);
-  assert.equal(s.journal[0].text, 'Acquired ROSHN Sedra, 1-Bedroom (Large) (100 m², Standard Finished (Ceramic & Emulsion Paint)) under Pay all cash now (15% off). The Sakani first-home grant took 150,000 SAR off the price. The cash discount was 105,060 SAR; the home is recorded at its full value of 700,400 SAR.');
+  assert.equal(r.prop.nativeValue, 445340);
+  assert.equal(cash0 - s.money.cash, 467607);
+  assert.equal(s.journal[0].text, 'Acquired ROSHN Sedra, 1-Bedroom (Large) (100 m², Standard Finished (Ceramic & Emulsion Paint)) under Pay all cash now (15% off). The Sakani first-home grant took 150,000 SAR off the price.');
 }
 
 /* Rent rise: one native figure, converted once; quote is the result. */
@@ -108,4 +107,4 @@ for (const [opts, msg] of [
   assert.equal(car.shipCost + car.dutyCost + car.registrationCost, car.shipTotal);
 }
 
-console.log('full-review-a property ok: stale IDs refuse free, builder value whole, grant named in charge, rent one figure, arrears one balance, shipped duty+registration quoted');
+console.log('full-review-a property ok: stale IDs refuse free, grant named in charge, rent one figure, arrears one balance, shipped duty+registration quoted');

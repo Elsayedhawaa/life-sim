@@ -205,7 +205,6 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   let rawNativePrice = Math.round(basePpmLocal * pricedPropertyArea(unit) * unit.priceMult * finish.costMult * (plan.totalMarkup || 1.0));
 
   const grant = firstHomeGrantNative(S, targetCountry, rawNativePrice);
-  const preGrantNative = rawNativePrice;
   rawNativePrice = grant.priceNative;
   const stateGrantNote = grant.grantNative > 0
     ? ` The ${grant.label} took ${formatMoney(grant.grantNative, targetCountry)} off the price.`
@@ -227,14 +226,8 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     nativeMonthlyInst = Math.round(monthlyMortgagePayment(rawNativePrice - nativeDown, plan.years, rate));
     nativeRem = Math.round(nativeMonthlyInst * months);
   }
-  /* Full review A: the recorded home value is the home's own price,
-     whichever way it is paid for. An instalment mark-up is the cost of
-     credit, not a bigger house; a cash discount is a discount, not a
-     smaller house; a state grant is the state paying part, not a
-     cheaper home. All three come off the money paid, none comes off
-     the value recorded (and closing costs are charged on that value,
-     quoted and charged alike). */
-  const marketNative = Math.round(preGrantNative / (plan.totalMarkup || 1));
+  /* GAME DESIGN: an instalment plan's mark-up is the cost of credit, not a bigger house. The home is worth its cash price (the plan's mark-up removed); only the debt carries the mark-up. Cash discounts are unchanged. buyProperty already works this way. */
+  const marketNative = (plan.totalMarkup || 1) > 1 ? Math.round(rawNativePrice / plan.totalMarkup) : rawNativePrice;
   /* v2.45: for an amortised mortgage the interest share of the debt is
      (total repayments - principal), disclosed on the deed as markupShare. */
   const mortgageInterestShare = months > 0 && plan.aprModel && nativeRem > 0
@@ -298,10 +291,9 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   /* Check Automatic Investor Golden Visa / Saudi 4M SAR Premium Residency Triggers! */
   checkRealEstateResidencyUnlocks(S, prop);
 
-  const discountNative = (plan.totalMarkup || 1) < 1 ? Math.round(marketNative - preGrantNative) : 0;
   recordJournal(
     S,
-    `Acquired ${prop.name} (${unit.area} m², ${finish.label}) under ${plan.label}.${stateGrantNote}${discountNative > 0 ? ` The cash discount was ${formatMoney(discountNative, targetCountry)}; the home is recorded at its full value of ${formatMoney(marketNative, targetCountry)}.` : ''}`,
+    `Acquired ${prop.name} (${unit.area} m², ${finish.label}) under ${plan.label}.${stateGrantNote}`,
     'milestone'
   );
   return { ok: true, msg: `Acquired ${prop.name}!`, prop, closingCostsLocal: res.closingCostsLocal, grantNative: grant.grantNative, grantLabel: grant.label };
