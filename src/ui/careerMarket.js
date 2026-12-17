@@ -97,10 +97,14 @@ export function renderRecruiterOfferHtml(S) {
   const slip = computePayslip(offer.monthlyGross, S.country, S.year, isCit, 'normal', { household: egyptHouseholdFor(S) });
   const currentSlip = job ? computePayslip(job.monthlyGross, S.country, S.year, isCit, job.workMode, { household: egyptHouseholdFor(S) }) : null;
   const raise = currentSlip ? offer.monthlyGross - job.monthlyGross : 0;
+  /* The offer folds like the rest of the jobs page: the head carries the
+     post, the firm, the gross pay and the answer-by date, so the decision
+     and its deadline are visible on opening; the detail and the buttons
+     are one tap inside. Unfolded, this card alone pushed the jobs page
+     from about 330 to 451 visible words. */
   return `
     <div class="card card-elevated" data-recruiter-offer="open" style="border:2px solid var(--brand-green, #2F6B4F)">
-      <strong>A recruiter called, a real offer is open</strong>
-      <span class="muted">${esc(offerExpiryLabel(S, offer))}</span>
+      <details class="tap-section" data-panel="jobs-offer"><summary><span>A recruiter called, a real offer is open</span><span class="hud-pill">${esc(offer.title)} at ${esc(offer.employer)} · ${esc(formatMoney(offer.monthlyGross, S.country))} gross a month · ${esc(offerExpiryLabel(S, offer))}</span></summary>
       ${job ? `<div class="muted" style="margin-top:4px">You are now ${esc(job.title)} at ${esc(job.employer)}.</div>` : ''}
       <div style="margin-top:6px;font-size:0.86rem">
         <div><strong>${esc(offer.recruiterName)}</strong>, a recruiter, wants you for <strong>${esc(offer.title)}</strong> at <strong>${esc(offer.employer)}</strong>.</div>
@@ -116,6 +120,7 @@ export function renderRecruiterOfferHtml(S) {
         <button class="btn btn-sm" data-action="cm-offer-decline">Refuse</button>
       </div>
       <div class="muted" style="margin-top:4px">• <strong>Accept:</strong> leave ${esc(job ? job.employer : 'your job')} and start at ${esc(offer.employer)} at this pay. ${offer.city !== S.city ? 'You move for the job. ' : ''}${offer.hasNonCompete ? 'You sign a 2-year promise not to compete. ' : ''}<br>• <strong>Negotiate:</strong> show it to your manager; the offer is used up either way.<br>• <strong>Refuse:</strong> nothing changes.</div>
+      </details>
     </div>
   `;
 }

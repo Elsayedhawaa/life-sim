@@ -546,16 +546,24 @@ const uiState = {
   toastTimer: null
 };
 
+function clearToast() {
+  uiState.toastMsg = '';
+  clearTimeout(uiState.toastTimer);
+  const el = typeof document !== 'undefined' ? document.getElementById('toast-mount') : null;
+  if (el) el.innerHTML = '';
+}
 function showToast(msg) {
   if (!msg) return;
   uiState.toastMsg = msg;
   const el = document.getElementById('toast-mount');
   if (el) {
-    el.innerHTML = `<div class="toast-banner" role="status">${msg}</div>`;
+    /* The toast carries its own close button and sits above the dock, never
+       over the decision card at the top of the page. The words are text,
+       not markup. */
+    el.innerHTML = '<div class="toast-banner" role="status"><span class="toast-text"></span><button type="button" class="toast-close" data-action="dismiss-toast" aria-label="Dismiss">×</button></div>';
+    el.querySelector('.toast-text').textContent = msg;
     clearTimeout(uiState.toastTimer);
-    uiState.toastTimer = setTimeout(() => {
-      if (el) el.innerHTML = '';
-    }, 3000);
+    uiState.toastTimer = setTimeout(clearToast, 4000);
   }
 }
 
@@ -642,7 +650,10 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
      pinned advance button says "Answer Open Decision Above First"; with the
      Gazette on top that sentence pointed at nothing above it. Only the timeline
      reorders: on another tab the Gazette keeps its place at the top. */
-  const turnCardHtml = renderTurnResultCardHtml(S, uiState);
+  /* While a decision waits, its choices come first: the result card follows
+     the scene on the Timeline and does not follow the player onto other
+     tabs, where it sat above the page saying a decision was at the top. */
+  const turnCardHtml = (S.activeScene && uiState.activeTab !== 'life') ? '' : renderTurnResultCardHtml(S, uiState);
   const sceneOpenOnTimeline = !!S.activeScene && uiState.activeTab === 'life';
 
   root.innerHTML = `
@@ -729,6 +740,9 @@ if (typeof document !== 'undefined') {
     const d = {};
     for (const k of NL_DRAFT_FIELDS) if (fd.has(k)) d[k] = String(fd.get(k));
     uiState.newLifeDraft = d;
+    /* The quick-year chips follow the typed year: typing 2000 must not leave
+       "Born 1998" lit as if it were still the choice. */
+    form.querySelectorAll('.nl-year-chip').forEach(c => c.classList.toggle('on', Number(c.dataset.year) === Number(d.birthYear)));
     if (immediate) flushNewLifeDraft(); else { if (nlSaveTimer) clearTimeout(nlSaveTimer); nlSaveTimer = setTimeout(flushNewLifeDraft, 400); }
     const key = [d.country, d.birthYear, d.familyTier].join('|');
     const pv = document.getElementById('nl-preview'); if (pv && pv.dataset.k !== key) { pv.dataset.k = key; pv.innerHTML = renderNewLifePreviewInnerHtml(d); }
@@ -858,7 +872,9 @@ if (typeof document !== 'undefined') {
       const panel=document.createElement('div');panel.style.cssText='overflow:auto;max-height:80vh';const copy=svg.cloneNode(true);copy.style.width='950px';copy.style.maxWidth='none';panel.append(copy);dialog.append(panel);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();return;
     }
     /* ---- NAVIGATION & SUB-TABS ---- */
+    if (action === 'dismiss-toast') { clearToast(); return; }
     if (action === 'switch-tab') {
+      clearToast(); /* a toast belongs to the screen that raised it, not the next tab */
       uiState.activeTab = btn.dataset.tab || 'life';
       /* Deep links land on the subtab that owns the action, not the tab's
          default screen (courts under Passport, bank loans under Finance). */
@@ -891,6 +907,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'switch-subtab') {
+      clearToast();
       const tab = btn.dataset.tab;
       const sub = btn.dataset.sub;
       if (tab === 'people') uiState.peopleSub = sub;

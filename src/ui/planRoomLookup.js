@@ -175,11 +175,15 @@ export function layoutRoomsForHome(prop, country = '', year = null) {
   /* 0 bedrooms is a studio, not a missing number: the old `|| 2` turned
      every 30 m² studio into a two-bedroom flat with a second bedroom. */
   const rawBedrooms = prop.bedrooms == null ? null : Number(prop.bedrooms);
+  /* Same derivation as flatPlanRooms: a deed with rooms but no bedroom
+     count is rooms - 1 bedrooms (living room counted), not a default
+     two bedrooms and two bathrooms the plan never drew. */
   let bedrooms = rawBedrooms == null || !Number.isFinite(rawBedrooms)
-    ? (kind === 'villa' ? 4 : kind === 'penthouse' ? 3 : 2)
+    ? (kind === 'villa' ? 4 : kind === 'penthouse' ? 3
+      : area < 35 ? 0 : Math.max(0, Math.round(Number(prop.rooms) || 3) - 1))
     : Math.max(0, Math.round(rawBedrooms));
   if (bedrooms < 1 && kind !== 'flat' && kind !== 'studio' && kind !== 'apartment') bedrooms = 1;
-  const bathrooms = Math.max(1, Math.round(Number(prop.bathrooms) || (kind === 'flat' ? 1 : 2)));
+  const bathrooms = Math.max(1, Math.round(Number(prop.bathrooms) || (['flat', 'studio', 'apartment'].includes(kind) ? 1 : 2)));
   const floor = Number(prop.floor) || 0;
   const terrace = Number(prop.terraceM2) || (kind === 'penthouse' ? Math.round(area * 0.25) : 0);
   const finish = FINISH_WORDS[prop.finishing] || 'a plain finish';
@@ -251,10 +255,13 @@ export function layoutRoomsForHome(prop, country = '', year = null) {
   }
   const shareTotal = rows.reduce((a, r) => a + r[3], 0) || 1;
   return rows.map(([no, key, name, share, use]) => {
-    const roomArea = name === 'Terrace' ? terrace : Math.max(4, Math.round(area * share / shareTotal * 0.82));
+    /* Playtest: reception 25 m² here, living 40.4 on the plan. One
+       area truth: share of deed area, no private 0.82 factor; slot
+       sizing still reads the old scaled figure. */
+    const roomArea = name === 'Terrace' ? terrace : Math.max(4, Math.round(area * share / shareTotal * 10) / 10);
     return { no, key, name, areaM2: roomArea,
       desc: `${roomArea} m² ${floorWords(no)}, in ${homeWords} (${bedrooms < 1 ? 'studio' : `${bedrooms} bed`}, ${bathrooms} bath, ${finish}). ${use}${key === 'living' ? positionWords : ''}${eraWords}`,
-      slotKeys: slotKeysFor(key, roomArea, kind, name) };
+      slotKeys: slotKeysFor(key, roomArea * 0.82, kind, name) };
   });
 }
 

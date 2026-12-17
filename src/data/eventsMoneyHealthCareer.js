@@ -2249,27 +2249,28 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const childName = ctx.child ? ctx.child.firstName : 'your child';
       const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
       const A = eraUsdCost(45, S.country, S.year);
+      const salon = S.player.gender === 'f'; /* a girl's hair is cut at a salon, not a barber's */
       const B = eraUsdCost(22, S.country, S.year);
       return {
         key: 'ev_money_haircut_price',
         category: 'money',
-        title: "The Barber Puts His Prices Up",
-        text: `Your usual barber has new prices on the wall: a cut now costs ${formatMoney(A, S.country)}, double what it was. He shrugs, rent, electricity, everything has gone up, and his chair is still full.`,
+        title: salon ? 'The Salon Puts Its Prices Up' : 'The Barber Puts His Prices Up',
+        text: salon ? `Your usual salon has new prices on the wall: a cut now costs ${formatMoney(A, S.country)}, double what it was. Rent, electricity, everything has gone up, and every chair is still full.` : `Your usual barber has new prices on the wall: a cut now costs ${formatMoney(A, S.country)}, double what it was. He shrugs, rent, electricity, everything has gone up, and his chair is still full.`,
         choices: [
           {
             label: "Pay the new price",
             effect: (st) => {
               walletMove(st, -A, 'Pay the new price', 'money');
               st.player.vitals.looks = clamp(st.player.vitals.looks + (+2));
-              recordJournal(st, `You paid the barber’s new price of ${formatMoney(A, S.country)}. The cut is good, as always.`, 'money');
+              recordJournal(st, `You paid the ${salon ? 'salon' : 'barber'}’s new price of ${formatMoney(A, S.country)}. The cut is good, as always.`, 'money');
             },
           },
           {
-            label: "Find a cheaper barber",
+            label: salon ? 'Find a cheaper salon' : 'Find a cheaper barber',
             effect: (st) => {
-              walletMove(st, -B, 'Find a cheaper barber', 'money');
+              walletMove(st, -B, salon ? 'Find a cheaper salon' : 'Find a cheaper barber', 'money');
               st.player.vitals.looks = clamp(st.player.vitals.looks + (-1));
-              recordJournal(st, `You found a cheaper barber for ${formatMoney(B, S.country)}. The cut is fine, mostly.`, 'money');
+              recordJournal(st, `You found a cheaper ${salon ? 'salon' : 'barber'} for ${formatMoney(B, S.country)}. The cut is fine, mostly.`, 'money');
             },
           },
           {
@@ -2338,7 +2339,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_pet_vet',
     category: 'money',
     repeatable: false,
-    gates: {"minAge": 20, "wealth": ["poor", "middle"]},
+    gates: {"minAge": 20, "wealth": ["poor", "middle"], "hasPet": "cat"},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -9859,10 +9860,14 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_exchange',
         category: 'school',
         title: "A Term Abroad",
-        text: `The university offers a term abroad. A partner university, a new country, a term that counts toward your degree. It costs ${formatMoney(A, S.country)}, and it would change how you see the world.`,
+        /* Playtest: Apply for funding charged 11,970 with no price on the
+           choice, so it read as full price. Both paid choices print
+           their figure and lock when cash cannot cover it. */
+        text: `The university offers a term abroad. A partner university, a new country, a term that counts toward your degree. It costs ${formatMoney(A, S.country)}, or ${formatMoney(B, S.country)} if you apply for funding first, and it would change how you see the world.`,
         choices: [
           {
-            label: "Go abroad for the term",
+            label: `Go abroad for the term · ${formatMoney(A, S.country)}`,
+            available: (st) => st.money.cash >= A,
             effect: (st) => {
               walletMove(st, -A, 'Go abroad for the term', 'school');
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+5));
@@ -9872,7 +9877,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Apply for funding first",
+            label: `Apply for funding first · you pay ${formatMoney(B, S.country)} instead of ${formatMoney(A, S.country)}`,
+            available: (st) => st.money.cash >= B,
             effect: (st) => {
               walletMove(st, -B, 'Apply for funding first', 'school');
               st.player.vitals.smarts = clamp(st.player.vitals.smarts + (+3));
@@ -10053,7 +10059,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'school',
     repeatable: true,
     cooldownYears: 2,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } , "universityAway": true},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -10358,7 +10364,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_uni_mental_health',
         category: 'school',
         title: "University talking help",
-        text: `The pressure has built for months. Deadlines, money, being far from home. And the university offers free talking help. The first session is just talking, but the waiting list is long.`,
+        text: `The pressure has built for months. Deadlines, money${S.education?.university && S.housing?.mode !== 'parents' ? ', being far from home' : ''}. And the university offers free talking help. The first session is just talking, but the waiting list is long.`,
         choices: [
           {
             label: "Book the talking help",
@@ -10641,7 +10647,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_uni_dorm_flood',
     category: 'school',
     repeatable: false,
-    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } },
+    gates: { requiredPeople: ['friend'],"minAge": 18, "maxAge": 25, "education": ["inUni"], people: { friend: { minAge: 17, maxAge: 35, sameCountry: true } } , "universityAway": true},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';

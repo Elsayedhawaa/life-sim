@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { fastForwardTurns, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
+import { declineHeadhunterOffer } from '../src/systems/careerMarket.js';
 import { renderEducationTabHtml, renderWorkTabHtml,
   renderLifestyleTabHtml, renderWorldTabHtml } from '../src/ui/views.js';
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -30,6 +31,11 @@ function play(country, birth, tier, seed, stopYear, siblingCount) {
   ensureExtendedState(S); S.pacing = 'yearly';
   for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+    /* A recruiter offer stops the skip by design (it is a decision with
+       a deadline, and its expiry is paused while skipping), so the
+       harness answers it like a player instead of spinning on it for
+       the rest of the loop. Refusing keeps the seeded job and life. */
+    if (S.career?.market?.offer) declineHeadhunterOffer(S);
     fastForwardTurns(S, 12);
   }
   S.activeScene = null; S.sceneQueue = [];
@@ -59,7 +65,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
   }
   ok(/data-panel="cars-insurance" open/.test(html),
     'insurance fold stays open, the cover choice stays visible');
-  ok(vis.includes('Getting around 1 car · You live in a village near Cairo')
+  ok(vis.includes('Getting around 1 car · You live in Upscale, Cairo')
     && vis.includes('The Garage 1 car · Mitsubishi Lancer CS'),
     'fold heads carry their counts');
   ok(vis.includes('Third-party only (required by law)')
@@ -143,5 +149,29 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
     'a job search re-opens the hiring list with its matches');
   uniquePanels(html, 'jobs'); uniquePanels(searched, 'jobs searched');
   plainWords(html, 'jobs');
+
+  /* An open recruiter offer folds too: its head carries the post, firm,
+     pay and answer-by date, the detail and buttons sit inside, and the
+     page still opens under the same guard. Unfolded, this card alone
+     took the page to 451 visible words. */
+  egy.career.market = egy.career.market || {};
+  egy.career.market.offer = { recruiterName: 'Heba Nassar', title: 'Finance Manager',
+    employer: 'QNB Alahli', monthlyGross: 6473, city: egy.city, hasNonCompete: false,
+    tradeoffs: [{ text: 'The manager there is demanding.' }], status: 'open',
+    expiresMonthIndex: egy.year * 12 + egy.month + 3 };
+  const offered = renderWorkTabHtml(egy, { workSub: 'jobs' });
+  const offeredVis = strip(visibleHtml(offered));
+  ok(panelCount(offered, 'jobs-offer') === 1
+    && !/data-panel="jobs-offer" open/.test(offered),
+    'recruiter offer folds, exactly once, closed on opening');
+  ok(offeredVis.includes('A recruiter called, a real offer is open Finance Manager at QNB Alahli')
+    && /Answer by \w+ 2026 \(3 months left\)/.test(offeredVis),
+    'offer head carries post, firm and answer-by date');
+  ok(!offeredVis.includes('Accept, move to QNB Alahli')
+    && strip(offered).includes('Accept, move to QNB Alahli'),
+    'offer buttons inside the fold, still on the page');
+  ok(visibleWords(offered) < 380,
+    `jobs with an open offer opens short: ${visibleWords(offered)} visible words`);
+  uniquePanels(offered, 'jobs with offer'); plainWords(offered, 'jobs with offer');
 }
 console.log('fold-pages cars+education+passports+jobs ok');

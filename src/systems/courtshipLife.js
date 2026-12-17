@@ -48,7 +48,7 @@ export function courtshipAction(S,id,kind,serial=null){
   r.lastDeferredAt=now(S);r.deferrals++;r.pending=null;r.nextAskAt=now(S)+3;
   p.rel.trust=clamp(p.rel.trust-(personMind(S,p).independence>65?5:personMind(S,p).family>65?2:3));note(S,p,S.career.employed&&S.career.job?'work_first':'deferred');
   if(S.career.employed&&S.career.job){S.career.job.performance=clamp((S.career.job.performance||0)+2);S.player.vitals.stress=clamp(S.player.vitals.stress+3);}
-  recordJournal(S,S.career.employed?`You told ${p.firstName} work came first for now. No date was set.`:`You told ${p.firstName} you were not ready to make plans.`,'relationship');
+  recordJournalCapped(S,`courtship_deferred_${p.id}`,[S.career.employed?`You told ${p.firstName} work came first for now. No date was set.`:`You told ${p.firstName} you were not ready to make plans.`],'relationship',3);
   return{ok:true,msg:S.career.employed&&S.career.job?'Work first · performance +2, stress +3. No plans made.':'Not now. No plans made.'};
 }
 export function buildCourtshipScene(S,id,serial){

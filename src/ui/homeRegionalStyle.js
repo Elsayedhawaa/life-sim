@@ -68,7 +68,13 @@ export function roomBelongsToHome(room, shape, totalRooms, furnishedRooms = {}) 
    a bedroom, whatever the area. A room already furnished stays listed, so
    nothing paid for disappears. */
 export function flatPlanRooms(flat, furnishedRooms = {}) {
-  const bedrooms = Math.max(0, Math.round(Number(flat?.bedrooms) || 0));
+  /* Playtest: a bought 90 m², 3-room flat drew bathroom/living/kitchen
+     only. The deed carried rooms but no bedrooms; catalogue room count
+     includes the living room, so missing bedrooms derive as rooms - 1.
+     An explicit 0 stays a studio. */
+  const bedrooms = flat?.bedrooms == null
+    ? ((Number(flat?.areaM2) || 0) < 35 ? 0 : Math.max(0, Math.round(Number(flat?.rooms) || 0) - 1))
+    : Math.max(0, Math.round(Number(flat.bedrooms) || 0));
   const bathrooms = Math.max(1, Math.round(Number(flat?.bathrooms) || 1));
   const area = Number(flat?.areaM2) || 0;
   const rooms = [

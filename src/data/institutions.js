@@ -11372,10 +11372,39 @@ export function getHousingFor(countryId, year) {
   return list.filter(h => (h.launchYear || 1900) <= year); /* Phase 6: no future-launch fallback */
 }
 
-export function getHospitalsFor(countryId, year) {
+/* Hospitals sit in a city, and a screen that names one for a player in
+   another city must say so. Greater-Cairo and a few other metro rows
+   count as local to the city they serve; everywhere else a hospital
+   outside the player's city is a referral, labelled with its own city
+   and never presented as if it were down the road. No distance data
+   exists, so nothing here claims a referral is the nearest. */
+const HOSPITAL_METRO = [
+  ['cairo', 'new cairo', 'sheikh zayed', '6th of october city', '6 october city', 'giza'],
+  ['paris', 'villejuif', 'neuilly-sur-seine'],
+  ['delhi ncr', 'new delhi', 'delhi', 'gurgaon'],
+  ['toronto', 'thornhill']
+];
+export function hospitalIsLocal(hospital, city) {
+  const home = String(city || '').trim().toLowerCase();
+  const there = String(hospital?.city || '').trim().toLowerCase();
+  if (!home || !there) return true; /* no recorded city on either side: nothing to contradict */
+  if (home === there) return true;
+  return HOSPITAL_METRO.some(group => group.includes(home) && group.includes(there));
+}
+export function hospitalNameWithPlace(hospital, city) {
+  if (!hospital?.name) return '';
+  if (hospitalIsLocal(hospital, city) || !hospital.city) return hospital.name;
+  return `${hospital.name}, ${hospital.city} (referral from ${String(city).trim()})`;
+}
+export function getHospitalsFor(countryId, year, city) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = HOSPITALS[countryId] || [];
-  return list.filter(h => (h.founded || h.eraFrom || 1900) <= year); /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
+  const era = list.filter(h => (h.founded || h.eraFrom || 1900) <= year); /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
+  if (!String(city || '').trim()) return era;
+  /* The player's own city first, catalogue order kept inside each group,
+     so the first public and first private rows a screen picks are local
+     where the data has a local hospital at all. */
+  return [...era.filter(h => hospitalIsLocal(h, city)), ...era.filter(h => !hospitalIsLocal(h, city))];
 }
 
 export function getCarsForYear(year) {

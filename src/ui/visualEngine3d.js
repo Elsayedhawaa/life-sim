@@ -743,7 +743,11 @@ export function propertyFloorPlans(shape = 'apartment', country = '', areaM2 = n
   const target = Number(areaM2);
   // A drawing is schematic. Service/traffic boxes must not consume a
   // bedroom-sized allocation merely because the symbol needs space.
-  const weight=r=>r.w*r.h*({corridor:.25,foyer:.45,wc:.22,bathroom:.5,kitchen:.85}[r.key]??1);
+  /* A flat's plan areas are the furnish list's areas, room by room:
+     reception and living room are one room with one size. */
+  const layoutArea = isFlat ? new Map(layoutRoomsForHome(home, country).map(r => [String(r.no), Number(r.areaM2) || 0])) : null;
+  const weight=r=>layoutArea && layoutArea.get(String(r.no)) > 0 ? layoutArea.get(String(r.no))
+    : r.w*r.h*({corridor:.25,foyer:.45,wc:.22,bathroom:.5,kitchen:.85}[r.key]??1);
   const total=rooms.reduce((n,r)=>n+weight(r),0);
   if (target > 0 && total > 0) {
     // Largest-remainder allocation: displayed room areas equal the deed area.

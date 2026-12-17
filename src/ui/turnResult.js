@@ -312,7 +312,7 @@ export function renderTurnResultCardHtml(S, uiState) {
   if (r.wentWithout > 0) noteBits.push(`<div class="trc-note text-bad">You are at your credit limit, so about ${esc(aboutMoney(r.wentWithout, rc))} of this month's costs went unpaid. You went without, and your health, happiness and calm take the hit. This is not added to your debt. ${S.year <= (S.money?.bankruptUntilYear ?? -1) ? `Debt relief is already in use, so new credit is closed until ${esc(String(S.money.bankruptUntilYear + 1))}: only earning or selling something helps.` : 'Cash relief clears the debt but blocks new credit for seven years, and it is offered again each year while you stay this deep. Work and sales are in the Career and Finance tabs.'}</div>`);
   if (r.sceneWaiting) noteBits.push(`<div class="trc-note">A decision is waiting at the top of this page.</div>`);
   if (r.gameOver) noteBits.push(`<div class="trc-note">This life has ended.</div>`);
-  if (quiet) noteBits.push(`<div class="trc-note muted">A quiet year.</div>`);
+  if (quiet) noteBits.push(`<div class="trc-note muted">No decision came up this year; work, school and home ran as they were. The tabs are where you change that.</div>`);
 
   return `
     <section class="turn-result-card gazette" role="status" aria-live="polite">

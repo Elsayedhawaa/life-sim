@@ -46,12 +46,13 @@ function life(country = 'egy', age = 30) {
   assert.equal(views.countWord(1, 'moment'), '1 moment');
   assert.equal(views.countWord(2, 'moment'), '2 moments');
 }
-/* Passport renew button at 12, parent-handled wording. */
+/* Passport renew button at 12: fee shown, parents pay (repin
+   Elsayed, 2026-12-17). */
 {
   const S = life('egy', 12);
   S.legal.passports = [{ country: 'egy', issuedYear: 2018, expiresYear: 2023 }];
   const html = views.renderWorldTabHtml(S, { worldSub: 'passport' });
-  assert.match(html, /data-action="renew-passport"[^>]*>Renew new passport \(your parents handle it\)<\/button>/);
+  assert.match(html, /data-action="renew-passport">Renew new passport · 8,095 EGP \(your parents pay it\)<\/button>/);
 }
 /* Certificate lock disabled after lock, state shown. */
 {

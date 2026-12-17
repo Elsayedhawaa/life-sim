@@ -30,6 +30,7 @@ import { convertCurrency } from '../data/economy.js';
 import { formatMoney, aboutMoney } from '../data/countries.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor } from '../data/megaCarsAndShop.js';
+import { egyAvailabilityFor } from '../data/egyptShowroomAvailability.js';
 import { finalizeCarPurchase, carDepreciationPct } from './economyEngine.js';
 import { recordJournal } from '../core/schema.js';
 
@@ -48,14 +49,40 @@ const MAX_USED_AGE = 25;   /* older than this the model leaves the pool */
    production run (yearFrom..yearTo) and the age window. Hypercars stay off
    the ordinary lot: a limited-run flagship is not parked next to the family
    hatchbacks (reviewer call, mine to implement). */
+/* Hydrogen fuel-cell cars need a hydrogen station network. Egypt has none for
+   private cars, and most markets in the game have none either, so a Mirai or
+   Nexo on an ordinary lot there is a car nobody could fuel. Only the markets
+   that actually sold them with stations keep them. */
+const HYDROGEN_MODELS = /^(Mirai|Nexo)$/;
+const HYDROGEN_MARKETS = ['usa', 'jpn', 'kor', 'deu', 'gbr', 'fra', 'nld', 'che', 'can', 'aus'];
 function usedPool(S) {
   return CARS_MEGA_CATALOG.filter(c => {
     if (c.class === 'hyper') return false;
+    /* The ordinary lot is not a flagship auction: a Bentley, a Maybach or a
+       Ford GT is not parked between the family hatchbacks (same call as the
+       hypercar rule above, extended to the prestige-9 and six-figure rows). */
+    if ((Number(c.prestige) || 0) >= 9 || (Number(c.priceUsd2026) || 0) > 150000) return false;
+    if (HYDROGEN_MODELS.test(String(c.model || '')) && !HYDROGEN_MARKETS.includes(S.country)) return false;
     if (!carSoldInCountry(c, S.country)) return false;
+    /* Egypt: a model the Egyptian evidence says was never sold there does not
+       turn up used there either (the Mirai case). Models with no evidence
+       either way stay, exactly as the showroom keeps them. */
+    if (S.country === 'egy' && egyAvailabilityFor(c.brandName, c.model)?.status === 'not_sold') return false;
     const newest = Math.min(c.yearTo, S.year - 1);
     const oldest = Math.max(c.yearFrom, S.year - MAX_USED_AGE);
     return oldest <= newest;
   });
+}
+
+/* How common a model is on a real used lot, as a pick weight (my tuning, no
+   source): the catalogue lists one row per model, so a uniform pick made
+   sports and luxury rows as common as the hatchbacks people actually trade.
+   Everyday classes and cheaper cars weigh more; a dear sports car still
+   turns up, just rarely. */
+const USED_CLASS_WEIGHT = { econ: 6, compact: 6, mid: 4, suv: 4, minivan: 3, truck: 3, van: 2, full: 2, premium: 1.5, exec: 1, lux: 0.7, luxury: 0.7, sport: 0.7 };
+function usedPickWeight(car) {
+  const price = Number(car.priceUsd2026) || 20000;
+  return (USED_CLASS_WEIGHT[car.class] ?? 2) * (20000 / (20000 + price));
 }
 
 /* One deterministic used listing. Returns null when the model had no sale
@@ -110,7 +137,9 @@ export function usedListingAt(S, car, slot) {
   /* pick the build year INSIDE [oldest, newest]: subtracting a random age
      from the current year overshoots yearTo for models that ended production
      years ago (reviewer recheck, 272/1296 listings). */
-  const manufYear = oldest + Math.floor(ageRoll * (newest - oldest + 1));
+  /* Older examples are the bulk of a used lot, so the build year leans old
+     instead of landing as often on last year's car at near-new money. */
+  const manufYear = oldest + Math.floor(Math.pow(ageRoll, 1.5) * (newest - oldest + 1));
   const age = S.year - manufYear;
   const condRoll = hash01(`${S.seed}|${car.id}|${S.year}|${S.month}|ucond${slot}`);
   const condition = Math.round(42 + condRoll * 46); /* 42..88 */
@@ -157,8 +186,12 @@ export function usedListings(S) {
   const sold = usedLotSales(S).refs;
   const out = [];
   const seen = new Set();
+  const weights = pool.map(usedPickWeight);
+  const totalWeight = weights.reduce((a, w) => a + w, 0);
   for (let slot = 0; slot < USED_COUNT * 3 && out.length < USED_COUNT; slot++) {
-    const pick = Math.floor(hash01(`${S.seed}|${S.year}|${S.month}|uslot${slot}`) * pool.length);
+    let roll = hash01(`${S.seed}|${S.year}|${S.month}|uslot${slot}`) * totalWeight;
+    let pick = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) { roll -= weights[i]; if (roll <= 0) { pick = i; break; } }
     const car = pool[pick];
     const li = usedListingAt(S, car, slot);
     if (!li) continue;

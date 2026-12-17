@@ -524,20 +524,21 @@ export const EVENTS_EVERYDAY_FAMILY = [
     build: (S, ctx) => {
       const p = live(S, ctx);
       const fix = cost(S, 45);
+      const salon = S.player.gender === 'f'; /* a girl of 13 goes to a salon, not a barber */
       return {
         key: 'ev_life_bad_haircut', category: 'life',
         title: 'The Haircut That Went Wrong',
-        text: `You asked for a trim at a new barber in ${S.city}. What you got is uneven on one side and far shorter than you asked for on the other. You stare at the mirror, unsure whether to say something.`,
+        text: `You asked for a trim at a new ${salon ? 'salon' : 'barber'} in ${S.city}. What you got is uneven on one side and far shorter than you asked for on the other. You stare at the mirror, unsure whether to say something.`,
         choices: [
           { label: 'Say so, and ask them to fix it', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.skills.charisma = clamp(st.skills.charisma + 3);
-              recordJournal(st, `A barber in ${st.city} cut your hair badly; you spoke up and they fixed it as best they could.`, 'life');
+              recordJournal(st, `A ${salon ? 'salon' : 'barber'} in ${st.city} cut your hair badly; you spoke up and they fixed it as best they could.`, 'life');
           } },
-          { label: `Pay and go to another barber to repair it (${formatMoney(fix, S.country)})`, effect: (st) => {
+          { label: `Pay and go to another ${salon ? 'salon' : 'barber'} to repair it (${formatMoney(fix, S.country)})`, effect: (st) => {
               walletMove(st, -fix, 'Corrective haircut', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `You paid a second barber to repair a bad haircut in ${st.city}.`, 'life');
+              recordJournal(st, `You paid a second ${salon ? 'salon' : 'barber'} to repair a bad haircut in ${st.city}.`, 'life');
           } },
           { label: 'Wear a hat for two weeks', effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
@@ -6441,7 +6442,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_asks_loan',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 65, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { friend: { minAge: 18, maxAge: 75 } } },
+    gates: { requiredPeople: ['friend'], minAge: 20, maxAge: 65, wealth: ['middle', 'upper_middle', 'wealthy'] , people: { friend: { minAge: 18, maxAge: 75, sameCity: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7291,7 +7292,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_apologises_row',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_politics_row', afterEventMinTurns: 3 },
+    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_politics_row', afterEventMinTurns: 3, people: { friend: { sameCity: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7318,7 +7319,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_friend_childhood_visit',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 65 , people: { friend: { withinYearsOfPlayer: 8, sameCountry: true } } },
+    gates: { requiredPeople: ['friend'], minAge: 25, maxAge: 65 , people: { friend: { withinYearsOfPlayer: 8, sameCountry: true, sameCity: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a childhood friend');
@@ -7562,7 +7563,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
        through the door. All three choices settle the ledger. */
     id: 'ev_friend_disappears_resurface',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_borrows_disappears_l1', afterEventMinTurns: 6, loanOutstanding: { event: 'ev_friend_borrows_disappears', minMonths: 4 } },
+    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_borrows_disappears_l1', afterEventMinTurns: 6, loanOutstanding: { event: 'ev_friend_borrows_disappears', minMonths: 4 }, people: { friend: { sameCity: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');

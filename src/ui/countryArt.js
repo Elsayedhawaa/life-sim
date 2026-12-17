@@ -49,13 +49,55 @@ export const BANNER_PLACES = {
   'uae_city_neighborhood_ink.jpg': ['uae'],
   'uae_apartment_home_ink.jpg': ['uae'],
   'egypt_apartment_evening_ink.jpg': ['egy'],
-  'alexandria_neighborhood_ink.jpg': ['egy']
+  'alexandria_neighborhood_ink.jpg': ['egy'],
+  /* The passport collage draws other countries' landmarks in one frame
+     (the Burj Khalifa, Big Ben, the Brandenburg Gate), so it is no
+     country's own banner: an empty list fits nowhere and every picker
+     falls back to a neutral picture instead. */
+  'passport_world_ink.jpg': []
 };
+/* Banners that draw one recognisable city, not just a country. When the
+   player's city is known and is not the city in the picture, the picture
+   is refused the same way a wrong-country banner is: an Alexandria life
+   must not wear Cairo's pyramids and Nile, Dubai's marina or a Paris
+   boulevard. Neighbourhood streets with no landmark (the Berlin, Toronto
+   and Chicago streets, the terraced rows) stay country scenes, as the
+   comment in views.js records. An unknown city refuses nothing. */
+export const BANNER_CITIES = {
+  'city_mena_cairo.jpg': ['Cairo', 'New Cairo', 'Sheikh Zayed'],
+  'cairo_nile_felucca_ink.jpg': ['Cairo', 'New Cairo', 'Sheikh Zayed'],
+  'alexandria_neighborhood_ink.jpg': ['Alexandria'],
+  'city_gulf_skyline.jpg': ['Dubai'],
+  'uae_city_neighborhood_ink.jpg': ['Dubai'],
+  'autumn_park_boulevard_ink.jpg': ['Paris'],
+  'city_europe_west.jpg': ['London'],
+  'turkey_istanbul_bosphorus_ink.jpg': ['Istanbul'],
+  'sweden_stockholm_archipelago_ink.jpg': ['Stockholm']
+};
+/* The player's own city picture, where one exists. */
+export const CITY_BANNER = {
+  alexandria: 'alexandria_neighborhood_ink.jpg',
+  cairo: 'city_mena_cairo.jpg',
+  'new cairo': 'city_mena_cairo.jpg',
+  dubai: 'uae_city_neighborhood_ink.jpg',
+  paris: 'autumn_park_boulevard_ink.jpg',
+  london: 'city_europe_west.jpg',
+  istanbul: 'turkey_istanbul_bosphorus_ink.jpg',
+  stockholm: 'sweden_stockholm_archipelago_ink.jpg'
+};
+export function cityBannerFor(city) {
+  return CITY_BANNER[String(city || '').trim().toLowerCase()] || null;
+}
+export function bannerFitsCity(file, city) {
+  const cities = BANNER_CITIES[file];
+  if (!cities || !String(city || '').trim()) return true;
+  return cities.some(c => c.toLowerCase() === String(city).trim().toLowerCase());
+}
 /* Every picture in these pools carries no tag: it is an interior, an object or a generic scene, so it fits any country.
    v445 follow-up (design call, mine): the People and Education fallbacks used to be tagged pictures (the mashrabiya family
    courtyard, the Mediterranean campus), which handed a US or Japanese save the wrong region. They are now the newborn
    family interior and the study shelf. */
-const NEUTRAL = { work: ['business_office_ink.jpg', 'career_enterprise_ink.jpg'], finance: ['finance_vault_ink.jpg'], realestate: ['architecture_studio_ink.jpg'], world: ['passport_world_ink.jpg', 'airport_departure_terminal_ink.jpg'], lifestyle: ['finance_vault_ink.jpg'], life: ['era_modern_city_ink.jpg'], people: ['newborn_family_ink.jpg'], education: ['career_enterprise_ink.jpg'] };
+const NEUTRAL = { work: ['business_office_ink.jpg', 'career_enterprise_ink.jpg'], finance: ['finance_vault_ink.jpg'], realestate: ['architecture_studio_ink.jpg'], world: ['airport_departure_terminal_ink.jpg'], lifestyle: ['finance_vault_ink.jpg'], life: ['era_modern_city_ink.jpg'], people: ['newborn_family_ink.jpg'], education: ['career_enterprise_ink.jpg'] };
 /* v445 (design call, mine): the country's own neighbourhood scene replaces a refused banner only on the Timeline. It used to replace it on every tab, which put the same street on Education, People and Finance. Each other tab now falls back to its own neutral picture. */
 export function bannerFitsCountry(file, country) {
   const places = BANNER_PLACES[file];
@@ -63,9 +105,9 @@ export function bannerFitsCountry(file, country) {
 }
 export function fitBannerToCountry(file, country, section, ownScene, rot = 0, opts = {}) {
   if (file === 'pilgrimage_travel.jpg' && !opts.muslim) return 'airport_departure_terminal_ink.jpg';
-  if (bannerFitsCountry(file, country)) return file;
+  if (bannerFitsCountry(file, country) && bannerFitsCity(file, opts.city)) return file;
   if (file === 'era_vintage_street_ink.jpg') return opts.anyEraScene || 'career_enterprise_ink.jpg';
-  if (ownScene && section === 'life' && bannerFitsCountry(ownScene, country)) return ownScene;
+  if (ownScene && section === 'life' && bannerFitsCountry(ownScene, country) && bannerFitsCity(ownScene, opts.city)) return ownScene;
   const pool = NEUTRAL[section] || NEUTRAL.life;
   return pool[Math.abs(rot) % pool.length];
 }

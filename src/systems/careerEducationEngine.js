@@ -128,6 +128,12 @@ export function schoolYearlyBoost(S, school) {
   const base = SCHOOL_TIER_BASE[tier] ?? 0.8;
   return Math.round(base * (Number(school?.academicBoost) || 1) * 100) / 100;
 }
+/* The boost in plain words. A pupil's studies do not grow "+0.96 a year" on
+   any screen a person reads: about a point a year, about two, and so on. */
+export function schoolBoostWords(S, school) {
+  const n = Math.round(schoolYearlyBoost(S, school));
+  return n <= 0 ? 'less than a point a year' : `about ${n} point${n === 1 ? '' : 's'} a year`;
+}
 
 /* The cause chain behind a school year's growth, for the Education tab's
    "what this school does for you": each input in plain words. */
@@ -136,11 +142,11 @@ export function schoolGrowthCauseRows(S) {
   const school = getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId);
   const rows = [];
   rows.push({ label: edu.schoolName || (school ? school.name : 'Your school'), detail: school
-    ? `${school.tier === 'state' ? 'State' : school.tier === 'private' ? 'Private' : 'International'} school in ${school.city || 'your city'}, teaching quality ×${Number(school.academicBoost) || 1}. That is +${schoolYearlyBoost(S, school)} a year on its own.`
-    : `Tier baseline only: +${schoolYearlyBoost(S, null)} a year.` });
-  rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Hard study: +2.2 a year before the slow-down near the top, and it trains your mind (+stress too).' : edu.studyEffort === 'normal' ? 'Normal effort: +0.8 a year before the slow-down near the top.' : 'Coasting: −1.6 a year. Marks can fall.' });
-  rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? '+1.2 a year while it is paid for.' : 'No tutoring this year.' });
-  rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100 moves growth by ${(((S.player.vitals.smarts) - 55) * 0.03).toFixed(2)} a year.` });
+    ? `${school.tier === 'state' ? 'State' : school.tier === 'private' ? 'Private' : 'International'} school in ${school.city || 'your city'}. On its own it adds ${schoolBoostWords(S, school)} to your studies.`
+    : `A school of this kind adds ${schoolBoostWords(S, null)} to your studies.` });
+  rows.push({ label: 'Your effort', detail: edu.studyEffort === 'hard' ? 'Studying hard adds about 2 points a year before the slow-down near the top, and it trains your mind. It adds stress too.' : edu.studyEffort === 'normal' ? 'Steady effort adds about a point a year before the slow-down near the top.' : 'Coasting lets your marks slip by about 2 points a year.' });
+  rows.push({ label: 'Tutoring', detail: edu.privateTutoring ? 'Tutoring adds about a point a year while it is paid for.' : 'No tutoring this year.' });
+  rows.push({ label: 'Your natural ability', detail: `Smarts ${Math.round(S.player.vitals.smarts)}/100: ${S.player.vitals.smarts >= 70 ? 'a quick mind, your studies grow faster' : S.player.vitals.smarts >= 45 ? 'an ordinary pace, neither helping nor holding you back much' : 'studying comes slower, so effort and tutoring matter more'}.` });
   rows.push({ label: 'Where it lands', detail: `Projected leaving-exam score today: ${examProjection(S)}/100 (74% studies, 26% ability, plus effort and tutoring at exam time).` });
   return rows;
 }
@@ -189,14 +195,33 @@ function schoolForStage(S, stage) {
     || candidates[0]
     || current;
 }
-/* v720 A FRENCH-CURRICULUM SCHOOL PUTS FRENCH ON THE CARD. International schools already added
-   English at six; a French school left the card reading Arabic and basic English with no French
-   while its own curriculum line said French. */
-function ensureSchoolLanguage(S, school) {
+/* The language a school teaches, at the level the years in it have reached.
+   A newborn knows only the home language; English arrives with schooling.
+   An Experimental Language School teaches in English from the first year, so
+   by twelve its pupil is past Basic — the card used to still read "English
+   (Basic)" after six years there. Levels by age (game design): English-medium
+   (experimental/international/british/american/stem) Basic at 6, Intermediate
+   at 9, Fluent at 12; a national school teaches English as a subject, Basic
+   at 9, Intermediate at 15. French/German-system schools do the same for
+   French/German. normalizeLanguages keeps the highest, so a certificate is
+   never downgraded by a school year. */
+export function ensureSchoolLanguage(S, school) {
   const edu = S.education;
   if (!school || !Array.isArray(edu.languages)) return;
-  if (schoolSystemFor(school, S.country) !== 'french') return;
-  if (!edu.languages.some(l => /^French/i.test(l))) edu.languages.push('French (Basic)');
+  const age = Number(S.player?.age) || 0;
+  if (age < 6) return;
+  const sys = schoolSystemFor(school, S.country);
+  const experimental = /experimental language/i.test(String(school.name || ''));
+  const englishMedium = experimental || ['international', 'british', 'american', 'stem', 'ib'].includes(sys);
+  const add = entry => { edu.languages = normalizeLanguages([...edu.languages, entry]); };
+  if (sys === 'french') add(age >= 12 ? 'French (Fluent)' : age >= 9 ? 'French (Intermediate)' : 'French (Basic)');
+  if (sys === 'german') add(age >= 12 ? 'German (Fluent)' : age >= 9 ? 'German (Intermediate)' : 'German (Basic)');
+  const homeEnglish = ['gbr', 'usa', 'can', 'aus', 'sgp'].includes(S.country);
+  if (!homeEnglish) {
+    if (englishMedium) add(age >= 12 ? 'English (Fluent)' : age >= 9 ? 'English (Intermediate)' : 'English (Basic)');
+    else if (age >= 15) add('English (Intermediate)');
+    else if (age >= 9) add('English (Basic)');
+  }
 }
 
 /* A school the card could only name plainly ("the local primary school")
@@ -248,9 +273,6 @@ export function tickEducationYearly(S) {
       if (!edu.schoolNameGeneric) edu.schoolName = chosen.name;
       edu.schoolTier = chosen.tier;
     }
-    if (chosen && chosen.tier === 'international') {
-      edu.languages = normalizeLanguages([...edu.languages, 'English (Fluent)']);
-    }
     if (chosen) ensureSchoolLanguage(S, chosen);
     recordJournal(S, `Started primary school at ${edu.schoolName}.`, 'milestone');
   }
@@ -291,7 +313,17 @@ export function tickEducationYearly(S) {
   /* v720 the attended school's own language sits on the record, whichever way he got there
      (chosen at five, changed at ten, or moved by a stage). */
   if(['primary','middle','high'].includes(edu.stage)){
-    ensureSchoolLanguage(S, getSchoolsFor(S.country,S.year).find(sc=>sc.id===edu.schoolId));
+    const attended = getSchoolsFor(S.country,S.year).find(sc=>sc.id===edu.schoolId);
+    ensureSchoolLanguage(S, attended);
+    /* No Thanaweya track at 12: below the choosing age the record holds no
+       track; at that age the school's own track is put on it. */
+    /* A curriculum system (IB, British, American) is the school's own from
+       day one; only the home-system track — Thanaweya in Egypt — waits for
+       the choosing age. */
+    const homeSys = HOME_SYSTEM[S.country] || 'national';
+    const curTrack = (SCHOOL_TRACKS[S.country] || []).find(tr => tr.id === edu.trackId);
+    if (age < trackMinAge(S) && curTrack && trackSystemFor(curTrack, S.country) === homeSys) edu.trackId = null;
+    else if (!edu.trackId && attended) syncTrackToSchool(S, attended);
   }
 
   if(['primary','middle','high'].includes(edu.stage)&&edu.schoolPaidYear!==S.year){
@@ -315,7 +347,16 @@ export function tickEducationYearly(S) {
        low nineties, hard study alone the mid eighties, and normal effort
        the high sixties: clinical majors are hard, not impossible. Game
        design numbers; the cutoffs themselves are the real ones. */
-    const rawGain = schoolBoost + effortBoost + tutorBoost + (S.player.vitals.smarts - 55) * 0.03;
+    /* A child's smarts cannot sit at 99-100 from age 8 to 12: scene and club
+       nudges stacked a gifted seed straight to the ceiling and pinned it
+       there while the school score read 70. The yearly tick caps smarts by
+       age (90 at 8, 94 at 12, 99 at 17 — game design), and ability pulls
+       marks toward it, so a bright child's score cannot lag 30 points
+       behind the mind the card claims. */
+    const smartsCap = Math.min(99, 82 + age);
+    if (S.player.vitals.smarts > smartsCap) S.player.vitals.smarts = smartsCap;
+    const catchUp = Math.max(0, (S.player.vitals.smarts - 18) - edu.academicSkill) * 0.05;
+    const rawGain = schoolBoost + effortBoost + tutorBoost + (S.player.vitals.smarts - 55) * 0.03 + catchUp;
     const gain = rawGain > 0 ? rawGain * clamp((115 - edu.academicSkill) / 60, 0.25, 1) : rawGain;
     edu.academicSkill = clamp(edu.academicSkill + gain, 20, 97);
     if (edu.studyEffort === 'hard') {
@@ -782,8 +823,12 @@ export function settleSchoolFee(S) {
   recordSchoolFeeCharge(S, school, plan.fee, 'waived');
 }
 
-export function schoolAnnualFee(S, school) {
-  return eraLocalCost(school.annualTuition2026 || 0, S.country, S.year);
+/* One fee truth: the fee for a named school year. A choice made before the
+   child starts quotes the starting year, not the year the card was read in,
+   so the school-choice card and the Education tab cannot print two fees for
+   the same first year. */
+export function schoolAnnualFee(S, school, year = S.year) {
+  return eraLocalCost(school.annualTuition2026 || 0, S.country, year);
 }
 
 /* Can the family cover a school fee without the player paying?
@@ -855,8 +900,8 @@ export function internshipLockReason(S, intn) {
 
 /* Who pays for a school move, and whether it is affordable — so the "Move
    here" button never leads to a dead refusal. */
-export function schoolAffordability(S, school) {
-  const fee = schoolAnnualFee(S, school);
+export function schoolAffordability(S, school, year = S.year) {
+  const fee = schoolAnnualFee(S, school, year);
   const familyPays = familyCanAffordSchool(S, fee);
   const youCanPay = S.money.cash >= fee;
   return { fee, familyPays, youCanPay, affordable: familyPays || youCanPay };
@@ -1006,11 +1051,22 @@ export function cheapestSchoolForSystem(S, system) {
   return schools.slice().sort((a, b) => (a.annualTuition2026 || 0) - (b.annualTuition2026 || 0))[0];
 }
 
+/* When a track is actually chosen. Thanaweya Amma Science/Literary is a
+   secondary-school choice (age 15 in Egypt), not a preparatory one at 12;
+   the same holds for Tawjihi and the other final-exam streams. School-type
+   systems that really do split at 12 (Germany, Netherlands, Switzerland)
+   keep 12. */
+export function trackMinAge(S) {
+  return ['deu', 'nld', 'che'].includes(S?.country) ? 12 : 15;
+}
+
 /* The curriculum follows the school record: an IB school puts the pupil
-   on the IB track, never on Thanaweya framing left over from before. */
+   on the IB track, never on Thanaweya framing left over from before. Before
+   the track-choosing age there is no track on the record at all. */
 export function syncTrackToSchool(S, school) {
   const edu = S.education;
   const sys = schoolSystemFor(school, S.country);
+  if ((Number(S.player?.age) || 0) < trackMinAge(S) && sys === (HOME_SYSTEM[S.country] || 'national')) { edu.trackId = null; return null; }
   const tracks = SCHOOL_TRACKS[S.country] || [];
   const current = tracks.find(t => t.id === edu.trackId);
   if (current && trackSystemFor(current, S.country) === sys) return current;
@@ -1096,8 +1152,9 @@ export function changeSchool(S, schoolId) {
 
 export function setTrack(S, trackId) {
   const edu = ensureEduExtras(S);
-  if (S.player.age < 12 || S.player.age > 17 || !['middle', 'high'].includes(edu.stage)) {
-    return { ok: false, msg: 'You pick a school track in secondary school, from age 12 to 17.' };
+  const minAge = trackMinAge(S);
+  if (S.player.age < minAge || S.player.age > 17 || !['middle', 'high'].includes(edu.stage)) {
+    return { ok: false, msg: `You pick a school track in secondary school, from age ${minAge} to 17.` };
   }
   const tracks = SCHOOL_TRACKS[S.country] || [];
   const track = tracks.find(t => t.id === trackId);
@@ -2263,6 +2320,18 @@ export function canLegallyWorkInCurrentCountry(S) {
 /* v395: a degree id shown to the player in plain sentence case ("cs" reads "computer science"), never in capitals. */
 export function degreeLabel(d) { return ({ cs: 'computer science' })[d] || String(d || ''); }
 export function degreeList(arr, joiner = ' or ') { return (arr || []).map(degreeLabel).join(joiner); }
+/* Current study is real study. A final-year computer science student was told
+   developer jobs need programming and to go study computer science, as if the
+   degree he was finishing did not exist. The skill a course teaches counts
+   while he is on it; the degree itself still lands only when he finishes. */
+export function currentStudyIn(S, degreeIds) {
+  const u = S?.education?.university;
+  if (!u || !(degreeIds || []).includes(u.majorId)) return null;
+  const year = Math.max(1, Number(u.yearInProgram) || 1);
+  const total = Math.max(year, Number(u.totalYears) || year);
+  return { uni: u, year, total, finalYear: year >= total,
+    words: year >= total ? `in the final year of ${degreeLabel(u.majorId)} at ${u.name}` : `in year ${year} of ${total} studying ${degreeLabel(u.majorId)} at ${u.name}` };
+}
 /* v395: ONE condition for staff travel, used by the trip price (completeLifeSystems), the job card chip and the benefits perk line,
    so the three can never disagree. Aviation track jobs and any pilot title fly standby. */
 export function hasStaffTravel(job) { return !!job && (job.track === 'aviation' || job.track === 'aviation_pilot' || /pilot/i.test(job.title || '')); }
@@ -2546,7 +2615,10 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   }
   const reqDegrees = track.reqDegrees || [];
   if (S.education.university && reqDegrees.length > 0) {
-    return { ok: false, msg: 'Finish university before taking a degree-track post (or use Part-Time & Side Gigs!).' };
+    const studying = currentStudyIn(S, reqDegrees);
+    return { ok: false, msg: studying
+      ? `You are ${studying.words}. Finish the degree first, then this post opens (or use Part-Time & Side Gigs!).`
+      : 'Finish university before taking a degree-track post (or use Part-Time & Side Gigs!).' };
   }
   const workAuth = canLegallyWorkInCurrentCountry(S);
   if (!workAuth.allowed) {
@@ -2569,6 +2641,7 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   }
   const skillGate = SKILL_GATED_TRACKS[jobOffer.track];
   if (skillGate && !skillGate.degrees.some(d => heldDegrees.includes(d))
+      && !currentStudyIn(S, skillGate.degrees)
       && !skillGate.viaTracks.some(t => (S.career.trackExperience?.[t] || 0) > 0)) {
     return { ok: false, msg: `Needs ${skillGate.need}. Study ${degreeList(skillGate.degrees)} or work a post that writes code first.` };
   }
@@ -2891,12 +2964,15 @@ export function describeJobRequirements(S, job) {
   const degrees = S.education.degrees || [];
   if (job.reqDegrees && job.reqDegrees.length) {
     const held = job.reqDegrees.find(d => degrees.includes(d));
+    const studying = held ? null : currentStudyIn(S, job.reqDegrees);
     rows.push({
       label: `Degree in ${degreeList(job.reqDegrees)}`,
       met: !!held,
       reason: held
         ? `Your ${degreeLabel(held)} degree covers this`
-        : `Needs ${degreeList(job.reqDegrees)}, you hold ${degrees.length ? degreeList(degrees, ', ') : 'no degree yet'}`
+        : studying
+          ? `You are ${studying.words}. The degree is yours when you finish, and this post opens then.`
+          : `Needs ${degreeList(job.reqDegrees)}, you hold ${degrees.length ? degreeList(degrees, ', ') : 'no degree yet'}`
     });
     /* A board is only meaningful once the degree is held (same rule the
        listing used before: missingBoard is only computed when qualified). */
@@ -2921,11 +2997,13 @@ export function describeJobRequirements(S, job) {
   if (gate) {
     const viaDegree = gate.degrees.find(d => degrees.includes(d));
     const viaTrack = gate.viaTracks.find(t => (S.career.trackExperience?.[t] || 0) > 0);
+    const viaStudy = viaDegree || viaTrack ? null : currentStudyIn(S, gate.degrees);
     rows.push({
       label: gate.label,
-      met: !!(viaDegree || viaTrack),
+      met: !!(viaDegree || viaTrack || viaStudy),
       reason: viaDegree ? `Your ${degreeLabel(viaDegree)} degree covers it`
         : viaTrack ? 'You have worked on a track that writes code'
+        : viaStudy ? `Your current study covers it: you are ${viaStudy.words}.`
         : `Needs ${gate.need}. Study ${degreeList(gate.degrees)} or work a post that writes code first`
     });
   }
@@ -2953,7 +3031,7 @@ export function describeJobRequirements(S, job) {
           ? 'Student visa, part-time only, at 45% of the listed pay'
           : 'You may work here'
   });
-  if (S.education.university && job.reqDegrees && job.reqDegrees.length > 0) {
+  if (S.education.university && job.reqDegrees && job.reqDegrees.length > 0 && !currentStudyIn(S, job.reqDegrees)) {
     rows.push({ label: 'Finished university', met: false, reason: 'Finish university before taking a degree-track post' });
   }
   if (S.legal.military.status === 'active_duty') {
