@@ -1812,7 +1812,10 @@ if (typeof document !== 'undefined') {
            year, as before. */
         const firstOwnYear = Number(S.lifeStartYear) || Number(S.player?.birthYear) || S.year;
         for (let y = Math.max(yearBefore, firstOwnYear); y < S.year; y++) {
-          if (!uiState.yearReview.includes(y)) uiState.yearReview.push(y);
+          /* A year with nothing recorded gets no card: repeated quiet-year
+             cards taught the player to skip the review unread. */
+          const recorded = (S.journal || []).some(j => j && j.year === y && j.text);
+          if (recorded && !uiState.yearReview.includes(y)) uiState.yearReview.push(y);
         }
       }
       renderApp();

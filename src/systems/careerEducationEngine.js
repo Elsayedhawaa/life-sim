@@ -904,7 +904,7 @@ export function universityAffordability(S, uni,majorId=null) {
       paths: []
     };
   }
-  if (familyCoversUniversity(S, annualTuition, uni.country)) {
+  if (S.player.age < 30 && familyCoversUniversity(S, annualTuition, uni.country)) {
     return {
       annualTuition, status: 'covered', short: 'parents can pay from savings',
       line: `Your family covers the ${formatMoney(annualTuition, S.country)} for one year from their savings. Later years need renewed funding.`,

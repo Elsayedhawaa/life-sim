@@ -738,9 +738,10 @@ body {
 }
 .npc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(440px,100%), 1fr));
   gap: 12px;
 }
+.npc-grid > details[open] { grid-column: 1 / -1; }
 
 .npc-card {
   background: var(--bg-card);
@@ -2039,6 +2040,7 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .shop-categories{display:flex;flex-wrap:wrap;gap:7px;max-width:100%;padding:0 0 12px;margin:0 0 10px}
 .shop-category{flex:0 0 68px;border:1px solid var(--line-soft);border-radius:12px;background:#f8f4ec;color:#65574a;display:flex;align-items:center;flex-direction:column;gap:6px;padding:10px 4px;cursor:pointer;font:inherit;font-size:0.75rem;text-transform:capitalize}
 .shop-category.selected{background:#182b42;color:#fff;border-color:#182b42}
+.shop-category.selected .muted{color:#dbe4f0}
 /* v677 - an empty category says why it is empty instead of leaving a blank panel under the row. */
 .shop-empty{display:flex;flex-direction:column;gap:4px;margin:10px 0 14px;padding:14px 16px;border:1px dashed var(--line-soft);border-radius:12px;background:#faf7f1}
 .shop-empty strong{font-size:.86rem;color:#3f362c;font-weight:600}
@@ -2062,7 +2064,7 @@ html[data-theme="dark"] .turn-result-card { background: #1b1814; }
 .shop-era{display:inline-block;margin-inline-start:6px;font-size:0.75rem;color:var(--brand-emerald);border:1px solid currentColor;border-radius:8px;padding:0 6px}
 .shop-era-final{color:#84682e}
 .shop-effects{font-size:0.75rem;color:#6b655c;margin:12px 0}
-.shop-primary-actions{display:flex;gap:8px}.shop-primary-actions>.btn:first-child{flex:1}.shop-save{flex-shrink:0}.shop-options{margin-top:12px;font-size:0.75rem;color:#6b655c}.shop-more-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.shop-primary-actions{display:flex;gap:8px}.shop-primary-actions>.btn:first-child{flex:1}.shop-save{flex-shrink:0}.shop-options{margin-top:12px;font-size:0.75rem;color:#6b655c}.shop-more-actions{display:grid;gap:8px;margin-top:10px}.shop-more-actions>.btn{justify-self:start}
 
 .shop-more-actions>span,.shop-more-actions>div{width:100%}.shop-credit-option{display:grid;gap:6px;padding:8px 0;border-block:1px solid var(--line-soft)}
 /* v405: the shop product card keeps its cream paper in Dark (same fix as
