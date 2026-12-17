@@ -657,7 +657,7 @@ export function rollMortality(S) {
     const real = ranked.filter(x => x.p >= 0.01);
     if (real.length) {
       const c = real[0].cond;
-      return { died: true, cause: `of ${c.label.toLowerCase()}${c.stage ? ` (stage ${c.stage})` : ''}` };
+      return { died: true, cause: `of ${c.label.toLowerCase()}` };
     }
     return { died: true, cause: age >= 75 ? 'peacefully of old age' : 'of a sudden illness' };
   }
