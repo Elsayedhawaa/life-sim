@@ -34,14 +34,17 @@
    prices and buttons unchanged; no judge test edited (four batch
    test regexes follow the new panel names).
    Left, named: My Home plan drawing and first furnish room open
-   (plan/furnish-compact pins, so My Home still opens long), shop and
-   travel first shelf/region open (catalogue pin), a pending ask and
+   (plan/furnish-compact pins, so My Home still opens long), a pending ask and
    urgent uninsured cover open (the choice waiting), shop shelf
    ranges exact (real cheapest/dearest item on the shelf), the
    compounds "deposits within reach ... Pay is not checked" line
    (v676 pins), insurance law words "third-party/compulsory" (c23
    pin), and hard words with no plain swap that keeps the fact:
-   Nisab, Gam'iya, hawala, Wasiyyah, gross pay, promotion rungs. */
+   Nisab, Gam'iya, hawala, Wasiyyah, gross pay, promotion rungs.
+   Slice D category-first supersedes the catalogue folds pinned
+   here: shop, travel and cars open on category / region / type
+   cards with zero rows and zero catalogue folds, and a chosen
+   category, region or type pages its rows 12 at a time. */
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { fastForwardTurns, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
@@ -111,30 +114,83 @@ for (const [name, html] of screens) {
   const usa = play('usa', 1990, 'middle', 11, 2026);
   const cars = renderLifestyleTabHtml(usa, { lifeSub: 'cars' });
   const names = panelsOf(cars);
-  /* Main has no cars-by-brand/person folds (batches 25/28); the
-     batch30 invariant on main is: no panel name is shared. */
+  /* Category-first: no car rows and no kind/brand folds before a
+     type is chosen, and no panel name is shared. */
+  const usaTotal = Number((strip(cars).match(/New cars \((\d+) cars?\) · choose a type, or search, to see cars/) || [])[1]);
+  ok(usaTotal > 100 && (cars.match(/data-panel="car-/g) || []).length === 0
+    && !cars.includes('data-panel="cars-by-class-') && !cars.includes('data-panel="cars-by-brand-'),
+    `usa cars: no car rows or kind/brand folds before a type is chosen (${usaTotal} counted)`);
   ok(new Set(names).size === names.length,
     `usa cars: ${names.length} tap cards, each named once`);
+  const usaSuv = Number((cars.match(/data-action="car-class-pick" data-class="suv"><span>SUVs<\/span><span class="muted">(\d+) cars?<\/span>/) || [])[1]);
+  const usaChosen = renderLifestyleTabHtml(usa, { lifeSub: 'cars', carClass: 'suv' });
+  const usaChosenNames = panelsOf(usaChosen);
+  ok(usaSuv > 12 && (usaChosen.match(/data-panel="car-/g) || []).length === 12
+    && usaChosen.includes(`Showing 1–12 of ${usaSuv} cars · page 1 of ${Math.ceil(usaSuv / 12)}`)
+    && new Set(usaChosenNames).size === usaChosenNames.length,
+    'usa cars: choosing SUVs shows one page of 12 cars, each tap card still named once');
   const people = screens[0][1];
   const personPanels = panelsOf(people).filter(n => n.startsWith('person'));
   ok(new Set(personPanels).size === personPanels.length,
     `no shared person panel on main (${personPanels.length} person panels)`);
 }
 
-/* Fold heads read about; the tap inside still names the exact price. */
+/* Category-first catalogues; fold heads that remain read about, and
+   the tap inside still names the exact price. */
 {
   const cars = screens[4][1], vis = strip(visibleHtml(cars)), txt = strip(cars);
-  ok(/cars-by-class-/.test(cars) && /cars-by-brand-/.test(cars),
-    'car kind/brand folds each carry their own name (batch25)');
+  const carTotal = Number((txt.match(/New cars \((\d+) cars?\) · choose a type, or search, to see cars/) || [])[1]);
+  const carTypes = [...cars.matchAll(/data-action="car-class-pick" data-class="([^"]+)"><span>([^<]+)<\/span><span class="muted">(\d+) cars?<\/span>/g)]
+    .map(m => ({ cls: m[1], label: m[2], count: Number(m[3]) }));
+  ok(carTotal > 100 && (cars.match(/data-panel="car-/g) || []).length === 0
+    && !cars.includes('data-panel="cars-by-class-') && !cars.includes('data-panel="cars-by-brand-'),
+    `cars: no car rows or kind/brand folds before a type is chosen (${carTotal} counted)`);
+  ok(carTypes.length >= 5 && carTypes.reduce((a, t) => a + t.count, 0) === carTotal,
+    `cars: type cards first, counts add up: ${carTypes.map(t => t.label).join(', ')}`);
+  const suv = carTypes.find(t => t.cls === 'suv');
+  const carsChosen = renderLifestyleTabHtml(S, { lifeSub: 'cars', carClass: 'suv' });
+  ok(suv.count > 12 && (carsChosen.match(/data-panel="car-/g) || []).length === 12
+    && carsChosen.includes(`Showing 1–12 of ${suv.count} cars · page 1 of ${Math.ceil(suv.count / 12)}`),
+    'cars: choosing SUVs shows one page of 12 cars, pager naming the whole count');
+  const shop = screens[5][1];
+  const shopPill = Number((shop.match(/hud-pill">(\d+) items/) || [])[1]);
+  const shopCats = [...shop.matchAll(/data-action="shop-category" data-cat="([^"]+)">[\s\S]*?<span>([^<]+)<\/span><span class="muted">(\d+) items?<\/span>/g)]
+    .map(m => ({ cat: m[1], label: m[2], count: Number(m[3]) }));
+  ok(shopPill > 500 && (shop.match(/data-shop-item="/g) || []).length === 0
+    && !shop.includes('data-catalogue-group="shop"') && !shop.includes('data-panel="shop-cat-fold'),
+    `shop: no item rows or catalogue folds before a category is chosen (${shopPill} counted)`);
+  ok(shop.includes(`Choose a category, or search, to see items. ${shopPill} items on sale in ${S.year}.`)
+    && shopCats.length >= 10 && shopCats.reduce((a, c) => a + c.count, 0) === shopPill,
+    'shop: category cards first, counts add up to the header count');
+  const furn = shopCats.find(c => c.cat === 'furniture');
+  const shopChosen = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'furniture' });
+  ok(furn.count > 12 && (shopChosen.match(/data-shop-item="/g) || []).length === 12
+    && shopChosen.includes(`Showing 1–12 of ${furn.count} items · page 1 of ${Math.ceil(furn.count / 12)}`),
+    'shop: choosing Furniture shows one page of 12 items, pager naming the whole count');
   ok(txt.includes('Your licence card') && vis.includes('Your licence card No licence yet')
     && !vis.includes('DRIVING LICENCE') && txt.includes('DRIVING LICENCE'),
     'licence card folds with its state on the head, card inside');
   ok(visibleWords(cars) > 0,
     `cars page visible words on main: ${visibleWords(cars)} (fold word-count pin belongs to batches 25-29)`);
-  const travel = strip(visibleHtml(screens[6][1]));
-  ok(/\d+ destinations · from about [\d,]+ EGP/.test(travel)
-    && /Alexandria Weekend \(3 days\) Travel cost: [\d,]+ EGP/.test(strip(screens[6][1])),
-    'travel region head reads about; the trip row keeps its exact price');
+  /* This life is Muslim, so the pilgrimage card prints its own rows;
+     leisure destinations are the ones with a Travel cost. */
+  const travelHtml = screens[6][1];
+  const travelTotal = Number((strip(travelHtml).match(/(\d+) destinations? · calendar/) || [])[1]);
+  const regions = [...travelHtml.matchAll(/data-action="travel-region" data-region="([^"]+)"><span>([^<]+)<\/span><span class="muted">(\d+) destinations?<\/span>/g)]
+    .map(m => ({ region: m[1], label: m[2], count: Number(m[3]) }));
+  ok(travelTotal > 100 && !travelHtml.includes('Travel cost:')
+    && !travelHtml.includes('data-catalogue-group="travel"'),
+    `travel: no destination rows or catalogue folds before a region is chosen (${travelTotal} counted)`);
+  ok(strip(travelHtml).includes('Choose a region, or search, to see destinations.')
+    && regions.length > 5 && regions[0].label === 'At home'
+    && regions.reduce((a, r) => a + r.count, 0) === travelTotal,
+    'travel: region cards first, home leading, counts add up to the header count');
+  const homeRegion = regions[0];
+  const travelChosen = renderLifestyleTabHtml(S, { lifeSub: 'travel', vacRegion: 'home' });
+  ok(homeRegion.count > 12 && (travelChosen.match(/Travel cost:/g) || []).length === 12
+    && travelChosen.includes(`Showing 1–12 of ${homeRegion.count} destinations · page 1 of ${Math.ceil(homeRegion.count / 12)}`)
+    && /Alexandria Weekend \(3 days\) Travel cost: [\d,]+ EGP/.test(strip(travelChosen)),
+    'travel: choosing At home shows one page of 12 destinations, the trip row keeping its exact price');
   const home = strip(screens[3][1]), homeVis = strip(visibleHtml(screens[3][1]));
   ok(/styles from about [\d,]+ EGP · tap to open/.test(homeVis)
     && /about [\d,]+ EGP a year to keep/.test(homeVis)
@@ -146,8 +202,9 @@ for (const [name, html] of screens) {
   ok(!home.includes('data-panel="homes-to-rent"'),
     'main has no homes-to-rent fold head for batch30 to reword');
   const pets = strip(visibleHtml(screens[7][1]));
-  ok(!screens[7][1].includes('data-panel="pets-adopt"') && /Adoption/.test(pets),
-    'main has no pets-adopt fold head; pet rows keep exact fees');
+  ok(!screens[7][1].includes('data-panel="pets-adopt"') && /Adoption/.test(pets)
+    && (screens[7][1].match(/data-action="adopt-pet"/g) || []).length > 0,
+    'pets is not category-first: no pets-adopt fold head, adoption rows print with exact fees');
 }
 
 /* An expired licence is the choice waiting: its card stays open. */

@@ -83,16 +83,27 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   return S;
 }
 
-/* Shop: shelf range about/rounded, card price exact, fold plain. */
+/* Shop (category-first): no item rows until a category is chosen;
+   then the chosen category pages its rows, card price exact, fold
+   plain, price stated once (not repeated on Buy). */
 {
   const S = life('egy', 2026, 40, 5000000);
   const html = renderLifestyleTabHtml(S, { lifeSub: 'shop' });
   const vis = strip(visibleHtml(html));
-  ok(vis.includes('Essentials 33 items · about 279 EGP–8,100 EGP Essentials · 24 items · about 279 EGP–1,450 EGP')
-    && vis.includes('Garbage bags roll 279 EGP Buy · 279 EGP ♡ Save More choices')
-    && vis.includes('Essentials · 9 items · about 1,560 EGP–8,100 EGP')
-    && !vis.includes('8,095 EGP') && !vis.includes('Ways to pay, compared'),
-    `shop range about, card and Buy exact, fold plain: ${visibleWords(html)} visible words on main shape`);
+  ok(count(html, /data-shop-item=/g) === 0
+    && vis.includes('Shop 668 items · 2026 Cash 5,000,000 EGP')
+    && vis.includes('Essentials 33 items Fashion 107 items')
+    && vis.includes('Choose a category, or search, to see items. 668 items on sale in 2026.')
+    && !vis.includes('Garbage bags roll') && !vis.includes('Ways to pay, compared'),
+    `shop category-first, zero item rows initially: ${visibleWords(html)} visible words`);
+  const chosen = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'essentials', shopQuery: '', shopPage: 0 });
+  const chosenVis = strip(visibleHtml(chosen));
+  ok(count(chosen, /data-shop-item=/g) === 12
+    && chosenVis.includes('Shop 33 items · 2026 Cash 5,000,000 EGP')
+    && chosenVis.includes('Previous Showing 1–12 of 33 items · page 1 of 3 Next Home Basics · Essentials Garbage bags roll 279 EGP Buy ♡ Save More choices')
+    && !chosenVis.includes('Buy · 279 EGP')
+    && !chosenVis.includes('8,095 EGP') && !chosenVis.includes('Ways to pay, compared'),
+    `shop chosen category pages 12 rows, card price exact and once, fold plain: ${visibleWords(chosen)} visible words`);
 }
 
 /* Where to live: picked style once, below the fold head. */

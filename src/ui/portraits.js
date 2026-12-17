@@ -333,7 +333,7 @@ export function renderPortraitSvg(person, size = 64, opts = {}) {
       ? `<circle cx="86" cy="86" r="7.5" fill="#A97115" stroke="#FAF6EE" stroke-width="1.5"/><circle cx="86" cy="86" r="3.2" fill="none" stroke="#FAF6EE" stroke-width="1.2"/>`
       : '';
 
-    return `<svg class="wl-portrait wl-portrait-ink" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${esc(person.fullName)}" style="filter:${deadFilter};flex-shrink:0">
+    return `<svg class="wl-portrait wl-portrait-ink" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" focusable="false" style="filter:${deadFilter};flex-shrink:0">
       <defs>
         <clipPath id="inkClip_${uid}">
           <rect x="3" y="3" width="94" height="94" rx="20"/>
@@ -698,7 +698,7 @@ export function renderPortraitSvg(person, size = 64, opts = {}) {
 
   const filterStyle = !person.alive ? ' style="filter:grayscale(0.92);opacity:0.75"' : '';
 
-  return `<svg class="wl-portrait" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${esc(person.fullName)}"${filterStyle}>
+  return `<svg class="wl-portrait" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"${filterStyle}>
     <defs>
       <clipPath id="clip_${uid}">
         <rect x="3" y="3" width="94" height="94" rx="22"/>
