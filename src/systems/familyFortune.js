@@ -8,7 +8,7 @@
    defaults (see DIALS), not constants of the game.
    Tiers: upper_middle, wealthy, very_wealthy. Every other tier is untouched.
    ========================================================================== */
-import { recordJournal, recordJournalCapped, seedJournalCapFromJournal, walletMove, queueScene, wealthClassOf, ensureWealthClass, nextId, MONTH_NAMES } from '../core/schema.js';
+import { recordJournal, recordJournalCapped, seedJournalCapFromJournal, walletMove, recordLedgerEntry, queueScene, wealthClassOf, ensureWealthClass, nextId, MONTH_NAMES } from '../core/schema.js';
 import { parentsWording } from '../core/stateTruth.js';
 import { pruneMemories } from './npcMemory.js';
 import { eraLocalCost, eraLocalHouseCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
@@ -477,6 +477,17 @@ export function tickFamilyFortuneYearly(S) {
   f.yearlyInflowLocal = f.company?.sold ? 0 : Math.max(Math.round(f.baseInflowLocal * 0.3), Math.round(f.baseInflowLocal * (1 + swing)));
   const dep = eraDepositRates(fc, S.year).savings || 0;
   if (!f.inherited) f.fundLocal = Math.max(0, Math.round(f.fundLocal * (1 + dep) + f.yearlyInflowLocal * DIALS.fundRetention));
+  /* Two-lives Slice C (2026-12-18): a family also spends. Homes, staff,
+     tax, school fees and living costs ate none of the inflow before, so
+     60% of profit compounded untouched for decades and estates reached
+     hundreds of millions by retirement. Modelled upkeep: 45% of the
+     year's inflow plus 0.5% of the estate, paid from the fund. */
+  if (!f.inherited) {
+    const estateNow = (f.companyLocal || 0) + (f.otherLocal || 0) + (f.fundLocal || 0);
+    const upkeep = Math.min(f.fundLocal, Math.round(f.yearlyInflowLocal * 0.45 + estateNow * 0.005));
+    f.fundLocal -= upkeep;
+    f.lastFamilyUpkeep = upkeep;
+  }
   /* Cash above the share the family keeps liquid is reinvested: it moves into other assets, so net worth does not change. */
   sync(f);
   { const keep = Math.round(f.netWorthLocal * DIALS.fundMaxShareOfNetWorth); if (f.fundLocal > keep) { f.otherLocal += f.fundLocal - keep; f.fundLocal = keep; } }
@@ -1298,7 +1309,7 @@ export function buildSeedScene(S) {
   if (!o) return null;
   return {
     key: 'family_seed', category: 'family', title: 'Your own door',
-    text: `You have started a company of your own. Your family hears about it and offers you ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)} to help your company start, a one-time gift from the family fund. It is yours, with no strings. Taking your own path changes nothing between you and them.`,
+    text: `You have started a company of your own. Your family hears about it and offers ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)} to help your company start, a one-time gift from the family fund. It goes into the company's reserve, not your personal cash, and clears any unpaid company bills first. It is a gift, with no strings. Taking your own path changes nothing between you and them.`,
     choices: [
       { label: `Accept ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)} to start`, effect: st => resolveSeed(st, true) },
       { label: 'Thank them and do it on your own', effect: st => resolveSeed(st, false) }
@@ -1316,10 +1327,34 @@ export function resolveSeed(S, take) {
   if (amt < o.amount) recordJournal(S, `The family can give only part of what it offered this year: ${formatMoney(fortuneInPlayerMoney(S, amt, f), S.country)} instead of ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)}.`, 'family');
   f.seedDone = true;
   spend(f, amt); f.yearGifts += amt;
-  const paid = payFromFortune(S, f, amt, 'Seed gift from your family');
+  /* The gift is company money: it lands in the newest live company's
+     reserve (clearing its unpaid bills first), never in personal cash.
+     An ordinary business with no reserve keeps it as company cash. */
+  const paid = fortuneInPlayerMoney(S, amt, f);
+  const biz = [...(S.career?.businesses || [])].reverse().find(b => b && !b.dead);
+  let arrearsPaid = 0, reserveAfter = null;
+  if (biz) {
+    const book = biz.figuresCurrency || biz.country || S.country;
+    const inBook = Math.round(convertCurrency(paid, S.country, book, S.year));
+    const pot = biz.tech || biz.enterprise || null;
+    if (pot) {
+      arrearsPaid = Math.min(Math.max(0, Math.round(Number(pot.arrears) || 0)), inBook);
+      pot.arrears = Math.max(0, Math.round(Number(pot.arrears) || 0)) - arrearsPaid;
+      pot.reserve = Math.max(0, Math.round(Number(pot.reserve) || 0)) + (inBook - arrearsPaid);
+      reserveAfter = pot.reserve;
+    } else {
+      biz.retainedCash = Math.max(0, Math.round(Number(biz.retainedCash) || 0)) + inBook;
+      reserveAfter = biz.retainedCash;
+    }
+    recordLedgerEntry(S, paid, `Seed gift from your family into ${biz.name}'s reserve`, 'family', 'business', 0);
+  } else {
+    walletMove(S, paid, 'Seed gift from your family', 'family');
+  }
   addGrant(f, S, 'seed', paid, 'starting money for your own company');
-  recordJournal(S, `Your family put ${formatMoney(paid, S.country)} behind your own company. It is a gift, not a loan.`, 'family');
-  return { ok: true, taken: true, amount: paid };
+  recordJournal(S, biz
+    ? `Your family put ${formatMoney(paid, S.country)} behind ${biz.name}. It went into the company's reserve, not your personal cash${arrearsPaid > 0 ? `; ${formatMoney(convertCurrency(arrearsPaid, biz.figuresCurrency || biz.country || S.country, S.country, S.year), S.country)} of it cleared unpaid company bills first` : ''}, and the reserve now holds ${formatMoney(convertCurrency(reserveAfter, biz.figuresCurrency || biz.country || S.country, S.country, S.year), S.country)}. It is a gift, not a loan.`
+    : `Your family put ${formatMoney(paid, S.country)} behind your own company. It is a gift, not a loan.`, 'family');
+  return { ok: true, taken: true, amount: paid, businessId: biz?.id || null, arrearsPaid, reserveAfter };
 }
 
 /* --- Upper middle: help with the deposit on a first home -----------------

@@ -38,7 +38,7 @@ import { randInt, clamp, hashSeed } from '../core/rng.js';
 import { isSkipAhead } from '../core/skipAhead.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, ensureExtendedState, createPerson } from '../core/schema.js';
 import { getCountry, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
-import { computeMonthlyNetPay, pensionShareFor, EMPLOYER_PENSION_PCT } from '../data/economy.js';
+import { computeMonthlyNetPay, pensionShareFor, employerPensionPctFor, isPensionCitizen } from '../data/economy.js';
 import { getEmployersFor } from '../data/institutions.js';
 import {
   PENSION_SCHEMES,
@@ -64,7 +64,7 @@ import {
   employerCandidates,
   hireIntoJob
 } from './careerEducationEngine.js';
-import { colleaguesOf, bossOf, ensureJobActionState, promotionTenureSkillBonus } from './careerActions.js';
+import { colleaguesOf, bossOf, ensureJobActionState, promotionTenureSkillBonus, recentSteppedUp } from './careerActions.js';
 import { rememberDeed } from './soulEngine.js';
 import { crisisInfo, CRISIS_HEADHUNTER_MULT } from './careerConsequences.js';
 
@@ -206,7 +206,7 @@ export function pensionSlipFor(gross, countryId, year, isCit, household = null) 
   const socialSecurity = Math.max(0, g - incomeTax - net);
   const share = pensionShareFor(countryId, isCit);
   const pensionContribution = Math.round(socialSecurity * share.share);
-  const employerPension = Math.round(g * (EMPLOYER_PENSION_PCT[countryId] || 0));
+  const employerPension = Math.round(g * employerPensionPctFor(countryId, isCit));
   let employee = pensionContribution;
   let employer = employerPension;
   let cashOut = 0;
@@ -240,8 +240,24 @@ export function pensionSlipFor(gross, countryId, year, isCit, household = null) 
 /* Named gap: PENSION_SCHEMES carries all 18 countries, so an unknown code
    (stale save) is never read as the US 401(k). Strict outside the browser;
    in play a plain generic scheme with no opt-out keeps the screen alive. */
-function pensionSchemeFor(countryId) {
+/* Two-lives Slice C (2026-12-18): GPSSA and GOSI are citizen schemes. A
+   permanent resident in the UAE is still an expat for GPSSA, and a citizen
+   must never be told "as an expat you pay no pension" on her own card.
+   One helper decides citizen-or-not for pension, and the scheme text and
+   the amounts both read it. */
+export function pensionCitizenFor(S) { return isPensionCitizen(S); }
+export function pensionSchemeFor(countryId, isCitizen = true) {
   const scheme = PENSION_SCHEMES[countryId];
+  if (scheme && countryId === 'uae') {
+    return isCitizen
+      ? { ...scheme, scheme: 'UAE pension (GPSSA)', note: 'You are an Emirati citizen, so you pay 5% of your pay into GPSSA and your employer pays 12.5% on top of your gross. The end-of-service money is the expat payout, not yours.' }
+      : { ...scheme, scheme: 'UAE pension (GPSSA for Emiratis)', note: 'GPSSA is for Emirati citizens. As an expat you pay no pension here and your employer pays none for you. The end-of-service money is your payout instead.' };
+  }
+  if (scheme && countryId === 'sau') {
+    return isCitizen
+      ? { ...scheme, note: 'You are a Saudi citizen, so the GOSI pension share of your pay is deducted and your employer pays 9% on top of your gross.' }
+      : { ...scheme, note: 'GOSI pension is for Saudi citizens. As an expat you pay nothing in and your employer pays no pension for you. The end-of-service money is your payout instead.' };
+  }
   if (scheme) return scheme;
   if (unknownCountryStrict()) throw new Error(`PENSION_SCHEMES: no row for country code "${countryId}".`);
   warnUnknownCountryOnce(String(countryId || ''), `PENSION_SCHEMES: no row for country code "${countryId}": showing a generic scheme so play keeps running, but this is a bug.`);
@@ -255,9 +271,9 @@ function pensionSchemeFor(countryId) {
 export function pensionMonthPreview(S) {
   const job = S?.career?.job;
   const pen = ensurePension(S);
-  const scheme = pensionSchemeFor(S.country);
+  const isCit = pensionCitizenFor(S);
+  const scheme = pensionSchemeFor(S.country, isCit);
   if (!job) return { scheme, pen, employee: 0, employer: 0, cashOut: 0, monthlyTopUp: Math.round(pen.pot / PENSION_PAYOUT_MONTHS) };
-  const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
   const amounts = pensionSlipFor(job.monthlyGross, S.country, S.year, isCit, egyptHouseholdFor(S));
   return {
     scheme,
@@ -326,7 +342,7 @@ export function applyPensionGrowth(S) {
 export function optOutPension(S) {
   const job = S?.career?.job;
   if (!job) return { ok: false, msg: 'You are not employed. There is no pension to opt out of.' };
-  const scheme = pensionSchemeFor(S.country);
+  const scheme = pensionSchemeFor(S.country, pensionCitizenFor(S));
   if (!scheme.canOptOut) {
     return { ok: false, msg: `${scheme.scheme} is part of your social insurance. The law does not let you opt out.` };
   }
@@ -406,13 +422,14 @@ export function promotionScoreParts(S) {
   const refBonus = st.reference ? Math.min(10, st.reference.strength / 10) : 0;
   const performance = job.performance ?? 65;
   const bossRespect = boss ? boss.rel.respect : 60;
-  const steppedUpBonus = (st.steppedUp?.length || 0) * 3;
+  const stepped = recentSteppedUp(S, st);
+  const steppedUpBonus = stepped.bonus;
   const { tenureBonus, skillBonus, yearsAtFirm, avgSkill } = promotionTenureSkillBonus(S);
   const base = performance + bossRespect + steppedUpBonus + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus;
   return {
     performance: Math.round(performance),
     bossRespect: Math.round(bossRespect),
-    steppedUp: st.steppedUp?.length || 0,
+    steppedUp: stepped.count,
     steppedUpBonus,
     refBonus: Math.round(refBonus),
     mentorBonus,
@@ -458,7 +475,7 @@ export function getPerformanceDashboard(S) {
   const teamAvg = colleagues.length
     ? Math.round(colleagues.reduce((s, p) => s + ((p.rel.affection + p.rel.respect + p.rel.trust) / 3), 0) / colleagues.length)
     : null;
-  const steppedUp = st.steppedUp || [];
+  const steppedUpCount = recentSteppedUp(S, st).count;
   const training = st.training || [];
 
   const bossValue = parts.managerView;
@@ -482,17 +499,17 @@ export function getPerformanceDashboard(S) {
 
   const numbersValue = Math.round((parts.quality + parts.attendance) / 2);
   const numbersLever = job.workMode === 'coast'
-    ? 'You are coasting, quality falls 1.2% a month. Switch your pace to Normal or Overtime and it climbs again.'
+    ? 'You are coasting, so quality slips each month. Switch your pace to Normal or Overtime and it climbs again. Attendance follows your health.'
     : job.workMode === 'overtime'
-    ? 'Overtime is lifting your quality 1.5% a month, at +3 stress a month. A course (+3 performance) would lift it faster.'
-    : 'Steady routine lifts quality 0.4% a month. A course (+3 performance) or overtime (+1.5% a month) would lift it faster.'; /* course count is on the record line below, said once */
+    ? 'Overtime lifts quality faster, at +3 stress a month. Quality follows your practised skills and attendance follows your health.'
+    : 'Quality follows your practised skills and the work you deliver. Attendance follows your health. A course or a hard assignment delivered lifts both.';
 
   return {
     overall: parts.overall,
     bossView: { value: bossValue, boss: boss ? { name: boss.fullName, affection: Math.round(boss.rel.affection), respect: Math.round(boss.rel.respect), trust: Math.round(boss.rel.trust) } : null, lever: bossLever },
     teamView: { value: teamValue, colleagueCount: colleagues.length, lever: teamLever },
     numbers: { value: numbersValue, quality: parts.quality, attendance: parts.attendance, lever: numbersLever },
-    record: { steppedUp: steppedUp.length, training: training.length, workMode: job.workMode },
+    record: { steppedUp: steppedUpCount, training: training.length, workMode: job.workMode },
     promo: promotionScoreParts(S)
   };
 }
@@ -544,6 +561,7 @@ export function headhunterApproachRate(S, opts = {}) {
 export function headhunterEligible(S) {
   const job = S?.career?.job;
   if (!S.career.employed || !job) return { ok: false, reason: 'You are not employed.' };
+  if ((S.player?.age ?? 0) < 18) return { ok: false, reason: 'headhunters do not approach workers under 18' };
   if ((job.performance ?? 0) < 75) return { ok: false, reason: `your performance is ${Math.round(job.performance ?? 0)}%, headhunters call at 75% and above` };
   if ((job.monthsInRole || 0) < 6) return { ok: false, reason: `you have only ${job.monthsInRole || 0} months in this role, headhunters want 6+` };
   const m = ensureCareerMarket(S);

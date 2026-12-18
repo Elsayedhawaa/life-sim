@@ -11354,10 +11354,56 @@ export const UNIVERSITY_CITY = {
 };
 export function universityCity(uni) { return (uni && UNIVERSITY_CITY[uni.id]) || null; }
 
+/* Two-lives Slice C (2026-12-18): 51 rows carried a placeholder
+   founded:1950, so NYU Abu Dhabi (2010), the German University in Cairo
+   (2002) and MBZUAI-era rows stood in 1965 while Harvard (1636) was
+   missing before 1950. Real founding years, by id; Ain Shams (1950)
+   was the one placeholder that was already right. usa_state is a
+   generic row with no city, modelled as a long-standing public
+   university (1885) rather than a named institution. */
+export const UNIVERSITY_FOUNDED = {
+  egy_cairo: 1908, egy_alex: 1938, egy_ain: 1950, egy_auc: 1919,
+  egy_guc: 2002, egy_bue: 2005, egy_aastmt: 1972, egy_miu: 1996,
+  sau_ksu: 1957, sau_kfupm: 1963, sau_kaust: 2009,
+  uae_uaeu: 1976, uae_aus: 1997, uae_nyuad: 2010,
+  usa_state: 1885, usa_uc_berkeley: 1868, usa_harvard: 1636,
+  usa_mit: 1861, usa_stanford: 1885,
+  gbr_ucl: 1826, gbr_imperial: 1907,
+  deu_tum: 1868, deu_heidelberg: 1386, deu_lmu: 1472,
+  can_mcgill: 1821, can_ubc: 1908, can_uoft: 1827,
+  fra_sorbonne: 1257, fra_polytechnique: 1794, fra_hec: 1881,
+  jpn_tokyo: 1877, jpn_kyoto: 1897, jpn_waseda: 1882,
+  ita_sapienza: 1303, ita_polimi: 1863, ita_bocconi: 1902,
+  sgp_nus: 1905, sgp_ntu: 1981, sgp_smu: 2000,
+  bra_usp: 1934, bra_unicamp: 1966, bra_fgv: 1944,
+  ind_iit: 1961, ind_nit: 1964, ind_private_uni: 1957,
+  aus_unsw: 1949, aus_usyd: 1850, aus_unimelb: 1853, anu: 1946,
+  nld_leiden: 1575, nld_amsterdam: 1632, nld_delft: 1842
+};
+export function universityFoundedYear(u) {
+  return UNIVERSITY_FOUNDED[u?.id] || u?.founded || 1900;
+}
+/* A degree subject is named as its era named it: no AI and
+   cybersecurity degree in 1965, no digital comms in 1970. */
+export function majorLabelFor(major, year = 2026) {
+  const id = typeof major === 'string' ? major : major?.id;
+  const label = typeof major === 'string'
+    ? (MAJORS.find(m => m.id === id)?.label || id)
+    : (major?.label || id || '');
+  const y = Number(year) || 2026;
+  if (id === 'cs') return y < 1990 ? 'Computer Science' : y < 2010 ? 'Computer Science & Software' : label;
+  if (id === 'media') return y < 1995 ? 'Journalism & Mass Communication' : y < 2010 ? 'Journalism & Media' : label;
+  if (id === 'pharmacy') return y < 1985 ? 'Pharmacy' : label;
+  if (id === 'psychology') return y < 1980 ? 'Psychology' : label;
+  if (id === 'nursing') return y < 1970 ? 'Nursing' : label;
+  return label;
+}
 export function getUniversitiesFor(countryId, year) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = UNIVERSITIES[countryId] || [];
-  return list.filter(u => u.undergraduate !== false && (u.founded || 1900) <= year);
+  return list
+    .filter(u => u.undergraduate !== false && universityFoundedYear(u) <= year)
+    .map(u => (UNIVERSITY_FOUNDED[u.id] ? { ...u, founded: UNIVERSITY_FOUNDED[u.id] } : u));
 }
 
 export function getBanksFor(countryId, year) {
@@ -11423,6 +11469,32 @@ export function getEmployersFor(countryId, trackId) {
 // Legacy duplicated IDs resolve to the same institution, without rewriting existing enrolments.
 export const UNIVERSITY_ID_ALIASES = {"x-uni-kfupm": "sau_kfupm", "x-uni-lmu": "deu_lmu", "x-uni-ubc": "can_ubc", "x-uni-unsw": "aus_unsw", "x-uni-ntu": "sgp_ntu", "x-uni-smu": "sgp_smu"};
 export function canonicalUniversityId(id) { return UNIVERSITY_ID_ALIASES[id] || id; }
+
+/* Two-lives Slice C (2026-12-18): a university is named for its city and
+   itself, never for its country. Old saves and scene text carried
+   "TU Germany" and "NYU United Arab Emirates"; every reader that shows a
+   stored university name runs it through here so the played screen says
+   TU Munich and NYU Abu Dhabi. */
+const UNIVERSITY_NAME_ALIASES = {
+  'tu germany': 'TU Munich',
+  'technical university of germany': 'TU Munich',
+  'technical university germany': 'TU Munich',
+  'tum germany': 'TU Munich',
+  'nyu uae': 'NYU Abu Dhabi',
+  'nyu united arab emirates': 'NYU Abu Dhabi',
+  'new york university uae': 'NYU Abu Dhabi',
+  'new york university united arab emirates': 'NYU Abu Dhabi',
+  'nyuad uae': 'NYU Abu Dhabi'
+};
+export function canonicalUniversityName(name, uniId = null) {
+  const id = canonicalUniversityId(uniId);
+  if (id === 'deu_tum') return 'TU Munich';
+  if (id === 'uae_nyuad') return 'NYU Abu Dhabi';
+  const raw = String(name || '').trim();
+  if (!raw) return raw;
+  const bare = raw.replace(/,\s*(germany|united arab emirates|uae)$/i, '').trim();
+  return UNIVERSITY_NAME_ALIASES[bare.toLowerCase()] || UNIVERSITY_NAME_ALIASES[raw.toLowerCase()] || raw;
+}
 export function universitySectorLabel(u) { return u.sectorLabel || (u.sector === 'public' ? 'Public' : u.sector === 'private' ? 'Private' : 'Independent'); }
 
 /* Slice E country-depth rows join the same catalogues every reader already

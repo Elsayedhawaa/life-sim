@@ -63,7 +63,8 @@ const fresh = (opts = {}) => {
   const q = weddingCostQuote(S, 'family_home');
   assert.equal(q.totalDue, 45151, 'Family Home total is venue 30,685 plus Gehaz 14,466');
   assert.equal(q.mahrReceived, 21915, 'the quote states the prompt Mahr paid to the bride');
-  assert.equal(q.netCashNeeded, q.cashNeeded - 21915, 'net cash movement is cash needed minus Mahr received');
+  assert.equal(q.guestGifts, 9819, 'guest envelopes are quoted in the net');
+  assert.equal(q.netCashNeeded, q.cashNeeded - 21915 - 9819, 'net cash movement is cash needed minus Mahr received minus guest gifts');
   const res = celebrateWedding(S, 'family_home');
   assert.equal(res.ok, true, res.msg);
   const charged = (S.ledger || []).filter(e => e.label.startsWith('Wedding venue:') || e.label.startsWith('Marital home setup'));

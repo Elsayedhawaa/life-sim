@@ -45,7 +45,7 @@
 
 import { residentialGrossYield } from '../data/residentialYields.js';
 import { rand, randInt, clamp } from '../core/rng.js';
-import { nextId, createPerson, recordJournal, walletMove, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair, MONTH_NAMES } from '../core/schema.js';
+import { nextId, createPerson, recordJournal, walletMove, moveBalance, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair, MONTH_NAMES, propertyDebtPrincipalLocal } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, missingCountry } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor, eraBuildCostPerM2 } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
@@ -68,6 +68,36 @@ import {
 /* v646 - the month-on-month move in a let property's rent that earns a journal line. DESIGN ESTIMATE: 10% is a move a landlord notices
    on a statement; below it the market and condition drift is monthly noise. */
 export const LET_RENT_NOTE_PCT = 10;
+/* The tenant is a person: their name on the tenancy follows the person
+   record, so a surname change (marriage and the like) shows everywhere
+   instead of the name they signed with. */
+export function syncTenantName(S, prop) {
+  const t = prop?.landlord?.tenant;
+  if (!t?.personId) return t?.name || null;
+  const person = S.people?.[t.personId];
+  if (person?.fullName && person.fullName !== t.name) {
+    t.previousName = t.name;
+    t.name = person.fullName;
+  }
+  return t.name;
+}
+/* Selling a tenanted home: the tenant is told, in writing on the record,
+   that the contract transfers to the new owner on the same rent, lease
+   and deposit. Returns the notice line, or '' when there is no tenant. */
+export function notifyTenantOfSale(S, prop, buyerName = null) {
+  const L = prop?.landlord;
+  const t = L?.tenant;
+  if (!t) return '';
+  syncTenantName(S, prop);
+  const monthsLeft = Math.max(0, Math.round(Number(L.lease?.monthsLeft) || 0));
+  const rentLocal = Math.round(Number(L.lease?.signedRentLocal) || 0);
+  const depositLocal = L.deposit?.held ? Math.round(Number(L.deposit.amountLocal) || 0) : 0;
+  t.saleNoticeAt = { year: S.year, month: S.month };
+  t.saleNoticeBuyer = buyerName || null;
+  const line = `${t.name} was notified of the sale of ${prop.unitLabel || prop.name}: the rental contract transfers to ${buyerName || 'the new owner'} unchanged${monthsLeft ? `, with ${monthsLeft} month${monthsLeft === 1 ? '' : 's'} left on the lease` : ''}${rentLocal > 0 ? ` at ${formatMoney(rentLocal, S.country)} a month` : ''}${depositLocal > 0 ? `, and the ${formatMoney(depositLocal, S.country)} deposit held is handed to the new owner, not kept` : ''}.`;
+  recordJournal(S, line, 'housing');
+  return line;
+}
 export function normalizeLandlordState(S, prop) {
   if (!prop || typeof prop !== 'object') return null;
   if (!prop.landlord || typeof prop.landlord !== 'object') prop.landlord = {};
@@ -87,6 +117,7 @@ export function normalizeLandlordState(S, prop) {
   if (!('depositSettlement' in L)) L.depositSettlement = null;
   if (typeof prop.conditionPct !== 'number') prop.conditionPct = 100;
   normalizePropertyInsurance(S, prop);
+  syncTenantName(S, prop);
   return L;
 }
 
@@ -1004,6 +1035,14 @@ export function countryTopOnePercentNative(S, countryId) {
   return tenantTopPayNative(S, countryId || S.country);
 }
 /* The households themselves, one set per country per year, seeded so they do not change under the player between two renders. */
+/* A tenant is not family: candidates never carry the player's or a
+   spouse's family name, so Dana does not become Dana Al-Marri. */
+function tenantFamilyNameExcludes(S) {
+  const out = new Set();
+  if (S?.player?.familyName) out.add(S.player.familyName);
+  for (const id of S?.relations?.spouseIds || []) { const sp = S.people?.[id]; if (sp?.familyName) out.add(sp.familyName); }
+  return [...out];
+}
 export function topTierHouseholds(S, countryId) {
   const cid = countryId || S.country;
   const anchor = countryTopOnePercentNative(S, cid);
@@ -1021,7 +1060,7 @@ export function topTierHouseholds(S, countryId) {
     const gender = rng() < 0.5 ? 'm' : 'f';
     const firstName = pickFirstName(cid, gender, rng, taken);
     taken.push(firstName);
-    const familyName = pickFamilyName(cid, rng);
+    const familyName = pickFamilyName(cid, rng, tenantFamilyNameExcludes(S));
     /* when they are looking: the top household looks in one month of the year, the others in about a quarter of them */
     const lookMonths = [];
     if (i === 0) { const a = 1 + Math.floor(rng() * 12); const b = 1 + Math.floor(rng() * 12); lookMonths.push(a); if (b !== a) lookMonths.push(b); }
@@ -1094,7 +1133,9 @@ export function tenantCandidateList(S, prop, n = 3) {
     const gender = rng() < 0.5 ? 'm' : 'f';
     const firstName = pickFirstName(countryId, gender, rng, taken);
     taken.push(firstName);
-    const familyName = pickFamilyName(countryId, rng);
+    /* A tenant is not family: never hand them the player's or a spouse's
+       surname, which read as the same household name churning through tenants. */
+    const familyName = pickFamilyName(countryId, rng, [firstName, ...tenantFamilyNameExcludes(S)]);
     const sectorList = tenantEmployersFor(countryId, TENANT_TITLE_SECTOR[c.baseTitle || c.title], S.year);
     /* Batch46: no consulting employers on the UK list meant the pool
        fell back to every sector, so the consultant worked at a
@@ -1262,7 +1303,7 @@ export function signTenant(S, prop, cand, opts = {}) {
   L.voidMonths = 0;
   const depositLabel = `Deposit from ${person.fullName}, ${prop.name} (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent, held)`;
   if (opts.postNow) {
-    walletMove(S, depositLocal, depositLabel, 'housing');
+    walletMove(S, depositLocal, `${depositLabel} — held for the tenant, not income`, 'tenant_deposit');
   } else {
     /* P4 item 4 - A HELD DEPOSIT IS NOT INCOME. */
     L.pendingMoves.push({ amount: depositLocal, label: depositLabel, bucket: 'deposit' });
@@ -2633,7 +2674,7 @@ export function endTenancy(S, prop, reason = 'left') {
 
   if (total <= 0) {
     if (depositLocal > 0) {
-      walletMove(S, -depositLocal, `Deposit returned to ${name}. ${prop.name} left in good order`, 'housing');
+      payDepositOut(S, depositLocal, `Deposit returned to ${name}. ${prop.name} left in good order`);
       L.deposit.held = false;
       L.deposit.returnedLocal = depositLocal;
     } else if (arrearsCovered > 0) { L.deposit.held = false; L.deposit.returnedLocal = 0; }
@@ -2662,6 +2703,29 @@ export function endTenancy(S, prop, reason = 'left') {
   return { ok: true, msg: `${name} left. Damage of ${formatMoney(total, S.country)}, decide what happens to the deposit.`, deductions, totalLocal: total, remainderLocal: remainder };
 }
 
+
+/* A deposit going back is the tenant's money, already counted as owed.
+   If the cash was spent, savings cover it next, and any rest stands as
+   a named loan — cash never goes negative to return a deposit. */
+export function payDepositOut(S, amountLocal, label) {
+  const amount = Math.max(0, Math.round(Number(amountLocal) || 0));
+  if (!(amount > 0)) return { paid: 0, fromSavings: 0, borrowed: 0 };
+  const cash = Math.max(0, Math.round(Number(S.money.cash) || 0));
+  const fromSavings = Math.min(amount - Math.min(amount, cash), Math.max(0, Math.round(Number(S.money.savings) || 0)));
+  if (fromSavings > 0) { moveBalance(S, 'savings', -fromSavings, label, 'housing'); walletMove(S, fromSavings, label, 'housing'); }
+  const borrowed = Math.max(0, amount - cash - fromSavings);
+  if (borrowed > 0) {
+    S.money.loans = S.money.loans || [];
+    S.money.loans.push({ id: nextId(S, 'loan'), label: 'Deposit owed back to a tenant', balance: borrowed,
+      monthlyPayment: Math.max(1, Math.ceil(borrowed / 12)), annualRate: 0, remainingMonths: 12,
+      country: S.country, missedMonths: 0 });
+    walletMove(S, borrowed, 'Borrowed to return a tenant deposit', 'housing');
+    recordJournal(S, `The deposit money had been spent, so ${formatMoney(borrowed, S.country)} of it stands as a loan you owe: a tenant's deposit is never paid out of a negative balance.`, 'money');
+  }
+  walletMove(S, -amount, label, 'housing');
+  return { paid: amount, fromSavings, borrowed };
+}
+
 export function settleDeposit(S, propId, choice) {
   ensureExtendedState(S);
   const prop = findPropertyOrUnit(S, propId);
@@ -2674,7 +2738,7 @@ export function settleDeposit(S, propId, choice) {
     st.totalLocal=Math.min(Math.max(0,st.totalLocal||0),Math.max(0,st.depositLocal||0));
     st.remainderLocal=Math.max(0,st.depositLocal-st.totalLocal);
     if (st.remainderLocal > 0) {
-      walletMove(S, -st.remainderLocal, `Deposit returned to ${st.tenantName} after deductions. ${prop.name}`, 'housing');
+      payDepositOut(S, st.remainderLocal, `Deposit returned to ${st.tenantName} after deductions. ${prop.name}`);
     }
     L.deposit.held = false;
     L.deposit.keptLocal = st.totalLocal;
@@ -2685,7 +2749,7 @@ export function settleDeposit(S, propId, choice) {
   }
   if (choice === 'return') {
     if (st.depositLocal > 0) {
-      walletMove(S, -st.depositLocal, `Deposit returned in full to ${st.tenantName}. ${prop.name}`, 'housing');
+      payDepositOut(S, st.depositLocal, `Deposit returned in full to ${st.tenantName}. ${prop.name}`);
     }
     L.deposit.held = false;
     L.deposit.returnedLocal = st.depositLocal;
@@ -2961,7 +3025,7 @@ export function settleDepositOnSale(S, prop, saleNote) {
   if (!t && L.depositSettlement?.status==='pending') {
     const st=L.depositSettlement;
     kept=Math.min(st.totalLocal,st.depositLocal);returned=Math.max(0,st.depositLocal-kept);
-    if(returned>0)walletMove(S,-returned,`Deposit returned on sale of ${prop.name}`,'housing');
+    if(returned>0)payDepositOut(S,returned,`Deposit returned on sale of ${prop.name}`);
     L.deposit.held=false;L.deposit.keptLocal=kept;L.deposit.returnedLocal=returned;st.status='sale-settled';
   }
   if (t && L.deposit.held) {
@@ -2970,7 +3034,7 @@ export function settleDepositOnSale(S, prop, saleNote) {
       .reduce((a, d) => a + d.costLocal, 0);
     kept = Math.min(deductions, L.deposit.amountLocal);
     returned = Math.max(0, L.deposit.amountLocal - kept);
-    if (returned > 0) walletMove(S, -returned, `Deposit returned to ${name}. ${prop.name} ${saleNote}`, 'housing');
+    if (returned > 0) payDepositOut(S, returned, `Deposit returned to ${name}. ${prop.name} ${saleNote}`);
     L.deposit.held = false;
     L.deposit.keptLocal = kept;
     L.deposit.returnedLocal = returned;
@@ -2985,7 +3049,7 @@ export function handDepositToNewOwner(S, prop) {
   if (!prop) return 0;
   const L = normalizeLandlordState(S, prop);
   const held = L.deposit.held ? Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0)) : 0;
-  if (held > 0) walletMove(S, -held, `Deposit for ${prop.name} handed to the new owner`, 'housing');
+  if (held > 0) payDepositOut(S, held, `Deposit for ${prop.name} handed to the new owner`);
   if (L.deposit.held) { L.deposit.held = false; L.deposit.handedLocal = held; }
   return held;
 }
@@ -3007,8 +3071,10 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
     ? prop.units.reduce((n, u) => n + homeSaleQuote(S, u, { withTenant: !!u.landlord?.tenant }).grossSale, 0)
     : Math.round((Number(prop.valueInPlayerMoney) || 0) * condFactor * (withTenant ? 0.9 : 1)));
   const closingFee = Math.round(grossSale * 0.025);
-  const debtPayoff = Math.max(0, Math.round(prop.installmentRemaining || 0))
-    + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + Math.max(0, Math.round(u.installmentRemaining || 0)), 0) : 0);
+  /* Payoff at sale is the principal owed today, not every future
+     instalment with its unearned interest. */
+  const debtPayoff = propertyDebtPrincipalLocal(prop)
+    + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + propertyDebtPrincipalLocal(u), 0) : 0);
   return { grossSale, closingFee, debtPayoff, netProceeds: grossSale - closingFee - debtPayoff };
 }
 
@@ -3209,6 +3275,8 @@ export function acceptSaleOffer(S,id){
   const agreed=prop&&acceptedSaleRefusal(S,prop,L); if(agreed)return agreed;
   if(!prop||!L?.bestOffer)return{ok:false,msg:'There is no buyer offer to accept yet. Wait for a buyer, or lower the asking price.'};
   L.accepted=true;L.grossSale=L.bestOffer.amount;L.dueAt=S.year*12+S.month+1;
+  notifyTenantOfSale(S, prop, L.bestOffer.buyer);
+  for (const u of prop.units || []) notifyTenantOfSale(S, u, L.bestOffer.buyer);
   const fee=Math.round(L.grossSale*0.025);
   const msg=`Accepted ${L.bestOffer.buyer}'s offer of ${formatMoney(L.grossSale, S.country)} for ${prop.name||prop.unitLabel}. Closing fee and seller taxes ${formatMoney(fee,S.country)} (2.5%). It closes next month.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
@@ -3271,8 +3339,11 @@ export function setSaleAsking(S,id,asking){
      about 0. Nothing is repriced; the old asking stands. */
   const next=roundSaleMoney(asking);
   if(!(next>0))return{ok:false,msg:`An asking price above nothing is needed. ${prop.name||prop.unitLabel} stays listed at about ${aboutMoney(L.asking, S.country)}.`};
-  L.asking=next;L.monthsListed=0;
   const est=saleEstimate(S,prop,L.printedGrossSale||L.marketAtListing);
+  /* A stale button carries an old market's figure: outside half to
+     one-and-a-half times today's market it is refused, not listed. */
+  if(est.market>0&&(next<est.market*0.5||next>est.market*1.5))return{ok:false,msg:`That asking price is from an old market. ${prop.name||prop.unitLabel} sells for ${saleRangeWords(S,est)} today and stays listed at about ${aboutMoney(L.asking, S.country)}.`};
+  L.asking=next;L.monthsListed=0;
   const msg=`Asking price for ${prop.name||prop.unitLabel} is now about ${aboutMoney(L.asking, S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)}.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
 }
@@ -3307,6 +3378,8 @@ export function sellWithTenant(S, prop) {
     for (const u of prop.units) handed += u.landlord?.tenant ? handDepositToNewOwner(S, u) : 0;
   }
   if (t) handed += handDepositToNewOwner(S, prop);
+  if (t) notifyTenantOfSale(S, prop);
+  for (const u of prop.units || []) if (u.landlord?.tenant) notifyTenantOfSale(S, u);
   const livedHere = S.housing?.currentHomeId === prop.id
     || (prop.units || []).some(u => u.id === S.housing?.currentHomeUnitId);
   removePropertyOrUnit(S, prop);
@@ -4366,7 +4439,7 @@ function shopCandidate(S, unit, round) {
   const gender = rng() < 0.5 ? 'm' : 'f';
   const taken = Object.values(S.people || {}).filter(x => x && x.alive !== false).map(x => x.firstName);
   const firstName = pickFirstName(countryId, gender, rng, taken);
-  const familyName = pickFamilyName(countryId, rng);
+  const familyName = pickFamilyName(countryId, rng, tenantFamilyNameExcludes(S));
   const reliability = 40 + Math.floor(rng() * 56);
   const rung = reliability >= 80 ? 4 : reliability >= 60 ? 3 : 2;
   const boardPay = boardWageForRung(countryId, S.year, 'business', rung);
@@ -4732,6 +4805,7 @@ export function listUnitForSale(S, unitId, {asking}={}) {
   const cancelledOffer = unit.landlord?.shopOffer || null;
   if (cancelledOffer) unit.landlord.shopOffer = null; /* a shell listed for sale is not also being offered */
   unit.salePending = makeSaleListing(S, unit, asking, q.grossSale);
+  if (tenant) notifyTenantOfSale(S, unit);
   if (building) syncBuildingTotals(S, building);
   const tenantNote = tenant
     ? ` ${tenant.name} stays in ${unit.unitLabel}: the new owner takes over the rental contract, so the price is about 10% less than an empty sale.`
