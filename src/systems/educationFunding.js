@@ -5,7 +5,7 @@ import {recordJournal,recordJournalCapped,walletMove,queueScene,nextId} from '..
 import {formatMoney,COUNTRY_IDS} from '../data/countries.js';
 import {getUniversitiesFor,getSchoolsFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
-import {narrativeLoanQuote} from './narrativeLoans.js';
+import {narrativeLoanQuote,studentLoanOpen} from './narrativeLoans.js';
 import {SCHOOL_INTAKE_MONTH,nextIntake,schoolPlaceOpensNow} from './schoolCalendar.js';
 import {childSchoolStage,stageSchoolFits,schoolGenderFits,parentsWording} from '../core/stateTruth.js';
 
@@ -36,8 +36,9 @@ export function educationFamilyPayers(S){
 /* A poor parent saving 2% left a mother with 360 EGP after twelve years
    while her child's unspent pocket money passed 2,000. Even a tight
    household puts something by; 5% is the floor. */
-const PARENT_SAVE_RATE={very_wealthy:.30,wealthy:.30,upper_middle:.20,middle:.10,working:.08,struggling:.05};
-const FAMILY_RESERVE_YEARS={very_wealthy:8,wealthy:8,upper_middle:3,middle:.5,working:0,struggling:0};
+/* four-lives-b modelled rebalance: saving shares are after rent, food and siblings, not gross-income fantasy; reserves are finite assets, labelled modelled in the UI copy that quotes them. */
+const PARENT_SAVE_RATE={very_wealthy:.25,wealthy:.20,upper_middle:.12,middle:.08,working:.03,struggling:.01};
+const FAMILY_RESERVE_YEARS={very_wealthy:6,wealthy:4,upper_middle:1.5,middle:.5,working:0,struggling:0};
 function priceIndex(S,year){return eraLocalCost(1000,S.country,year)/1000;}
 export function accrueParentalSavings(S){
  if(!S?.education||!S.player)return;
@@ -72,10 +73,35 @@ function familyReserve(S){
  return e.familyReserve;
 }
 export function familyEducationFunds(S){accrueParentalSavings(S);const saved=educationFamilyPayers(S).reduce((n,p)=>n+convertCurrency(Math.max(0,Number(p.career.savingsLocal)||0),p.residenceCountry||S.country,S.country,S.year),0);return saved+(educationFamilyPayers(S).length?reserveIn(S,familyReserve(S).local):0);}
-export function familyCoversUniversity(S,annualTuition,country=S.country){
- if(annualTuition<=0)return false;
- if(hasFortune(S)&&S.player.age>=17&&fortuneEducationRoom(S)>=annualTuition)return true; /* the family fund also pays admitted study abroad or private */
- return country===S.homeCountry&&country===S.country&&familyEducationFunds(S)>=annualTuition;
+export function familyCoversUniversity(S,annualTuition,country=S.country,options=null){
+ if(!(annualTuition>0))return false;
+ const years=Math.max(1,Number(options?.years)||1);
+ const annualLocal=convertCurrency(annualTuition,country||S.country,S.country,S.year);
+ const total=annualLocal*years;
+ if(hasFortune(S)&&S.player.age>=17&&fortuneEducationRoom(S)>=total)return true;
+ const funds=familyEducationFunds(S);
+ const monthlyIncome=educationFamilyPayers(S).reduce((n,p)=>n+convertCurrency(totalMonthlyIncomeLocal(p),p.residenceCountry||S.country,S.country,S.year),0);
+ /* Parents keep a modelled six-month emergency buffer (capped at a quarter of funds): one affordable year that wipes them out is not cover for a degree, at home or abroad. */
+ const buffer=Math.min(funds*.25,monthlyIncome*6);
+ return funds-buffer>=total;
+}
+/* Music lessons are a modelled 12-month course billed monthly, never a one-off charge for a monthly price. */
+export function startMusicLessons(S,monthly){
+ const fee=Math.max(1,Math.round(monthly||0));
+ if(S.education?.musicLessons?.monthsLeft>0)return{ok:false,msg:'Music lessons are already running and billed monthly.'};
+ if(S.money.cash<fee)return{ok:false,msg:`The first month is ${formatMoney(fee,S.country)}; you have ${formatMoney(S.money.cash,S.country)}.`};
+ walletMove(S,-fee,'Music lessons, month 1 of 12 (estimated monthly fee)','education');
+ S.education.musicLessons={monthly:fee,monthsLeft:11,monthsPaid:1,startedYear:S.year,startedMonth:S.month,country:S.country};
+ return{ok:true,monthly:fee,msg:`Music lessons started: ${formatMoney(fee,S.country)} a month for 12 months (estimated fee), first month paid.`};
+}
+export function settleMusicLessons(S){
+ const m=S.education?.musicLessons;if(!m||!(m.monthsLeft>0))return 0;
+ const fee=Math.max(1,Math.round(convertCurrency(m.monthly,m.country||S.country,S.country,S.year)));
+ if(S.money.cash<fee){S.education.musicLessons=null;recordJournal(S,`Music lessons stopped: the ${formatMoney(fee,S.country)} monthly fee could not be paid.`,'money');return 0;}
+ m.monthsLeft--;m.monthsPaid=(m.monthsPaid||0)+1;
+ S.player.vitals.creativity=Math.min(100,(S.player.vitals.creativity||0)+1);
+ if(m.monthsLeft<=0){S.education.musicLessons=null;recordJournal(S,'Your 12 months of music lessons finished; you can play properly now.','school');}
+ return fee;
 }
 /* The charge below, asked without charging: a screen locks a button the
    parents cannot pay for instead of refusing after the tap. */
@@ -123,7 +149,7 @@ export function buildScholarshipEndedScene(S){
 const u=S.education?.university;if(!u||u.fundingSource!=='scholarship_ended')return null;const el=Number(u.elapsedMonths)||0;
  const annual=Math.round(convertCurrency(u.annualTuition,universityCountry(S,u)||S.country,S.country,S.year));const yearsLeft=Math.max(1,(u.totalYears||Math.ceil(el/12)+1)-Math.floor(el/12));
  const canFamily=familyCoversUniversity(S,annual,universityCountry(S,u));
- const canLoan=!(S.money.loans||[]).some(l=>l.narrativeKind==='student')&&S.player.age>=18;
+ const canLoan=studentLoanOpen(S)&&!(S.money.loans||[]).some(l=>l.narrativeKind==='student')&&S.player.age>=18;
  const choices=[];
  if(canFamily)choices.push({label:`Ask ${parentsWording(S)} to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordEducationFeeCharge(st,{amount:annual,payer:'family',institution:x.name,period:`university year ${st.year}`});}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay university fees monthly yourself.','money');}}});
  if(canLoan)choices.push({label:`Student loan for the remaining ${yearsLeft} year${yearsLeft===1?'':'s'}: ${formatMoney(annual*yearsLeft,S.country)} at 6%, 60 payments after you finish`,effect:(st)=>{const x=st.education.university;if(!x)return;const q=narrativeLoanQuote(st,'student',annual*yearsLeft);if(!q)return;st.money.loans.push({...q,id:nextId(st,'narrloan'),label:'Student loan, 6% annual',country:st.country,narrativeKind:'student',missedMonths:0});x.fundingSource='loan';recordJournal(st,'You took a student loan to cover the rest of your degree. Payments start after you finish.','money');}});
@@ -227,7 +253,7 @@ export function childSchoolQuote(S,childId,tier='standard'){
  const school=(citySchools.length?citySchools:schools)[0]||null;
  const examLabel=ch.age>=16?({egy:'Thanaweya Amma',gbr:'A-levels',usa:'High-school diploma',
    deu:'Abitur',fra:'Baccalauréat'}[country]||'Final school exams')
-  :ch.age>=14?({egy:'Preparatory certificate',gbr:'GCSEs'}[country]||'School exams'):'School exams';
+  :ch.age>=14?({egy:'Preparatory certificate',gbr:(S.year>=1988?'GCSEs':'O-levels')}[country]||'School exams'):'School exams';
  return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year,
   systemLabel,schoolName:school?school.name:null,examLabel,stage:stageInfo.stage,stageLabel:stageInfo.label};
 }

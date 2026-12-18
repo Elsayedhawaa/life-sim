@@ -18,64 +18,64 @@ export const SCHOOL_TRACKS = {
   egy: [
     { id: 'egy_science', label: 'Thanaweya Amma: Science', desc: 'Physics, chemistry, biology and maths. The road to medicine, engineering and pharmacy.' },
     { id: 'egy_literary', label: 'Thanaweya Amma: Literary', desc: 'History, geography, languages and philosophy. The road to law, business and media.' },
-    { id: 'egy_stem', label: 'STEM School Track', desc: 'Science, technology, engineering and maths in English at a STEM school. Very competitive entry.' },
-    { id: 'egy_igcse', label: 'British IGCSE / A-Levels', desc: 'Cambridge IGCSE then A-Levels at a British-system school.' },
+    { id: 'egy_stem', availableFrom: 2011, label: 'STEM School Track', desc: 'Science, technology, engineering and maths in English at a STEM school. Very competitive entry.' },
+    { id: 'egy_igcse', availableFrom: 1988, label: 'British IGCSE / A-Levels', desc: 'Cambridge IGCSE then A-Levels at a British-system school.' },
     { id: 'egy_american', label: 'American Diploma', desc: 'US high-school diploma with SAT / ACT at an American-system school.' },
     { id: 'egy_french', label: 'French Baccalaureate', desc: 'Baccalauréat at a French-language school such as Sainte-Famille or Saint-Marc.' },
-    { id: 'egy_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school. Not Thanaweya Amma.' }
+    { id: 'egy_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school. Not Thanaweya Amma.' }
   ],
   sau: [
-    { id: 'sau_science', label: 'Tawjihi: Science Path', desc: 'Science stream plus Qudurat and Tahsili tests for university admission.' },
-    { id: 'sau_literary', label: 'Tawjihi: Literary Path', desc: 'Humanities stream plus Qudurat and Tahsili tests.' },
-    { id: 'sau_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
+    { id: 'sau_science', label: 'Tawjihi: Science Path', desc: 'Science stream for university admission.' },
+    { id: 'sau_literary', label: 'Tawjihi: Literary Path', desc: 'Humanities stream for university admission.' },
+    { id: 'sau_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
     { id: 'sau_american', label: 'American Diploma', desc: 'US diploma with SAT at an American-system school.' }
   ],
   uae: [
-    { id: 'uae_science', label: 'UAE Ministry: Science', desc: 'EmSAT science stream for federal university admission.' },
-    { id: 'uae_arts', label: 'UAE Ministry: Arts', desc: 'EmSAT arts and humanities stream.' },
-    { id: 'uae_alevels', label: 'British A-Levels', desc: 'GCSEs then A-Levels at a British-system school.' },
-    { id: 'uae_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
+    { id: 'uae_science', label: 'UAE Ministry: Science', desc: 'Science stream for federal university admission.' },
+    { id: 'uae_arts', label: 'UAE Ministry: Arts', desc: 'Arts and humanities stream.' },
+    { id: 'uae_alevels', label: 'British A-Levels', desc: 'British exams then A-Levels at a British-system school.' },
+    { id: 'uae_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
     { id: 'uae_american', label: 'American Diploma', desc: 'US diploma with SAT / AP at an American-system school.' }
   ],
   gbr: [
     { id: 'gbr_alevel_science', label: 'A-Levels: Sciences', desc: 'Maths, further maths, physics, chemistry or biology. The road to medicine, engineering and computing.' },
     { id: 'gbr_alevel_humanities', label: 'A-Levels: Humanities', desc: 'History, English, economics, politics or languages.' },
-    { id: 'gbr_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma instead of A-Levels.' },
-    { id: 'gbr_btec', label: 'BTEC practical course', desc: 'Practical job certificates alongside or instead of A-Levels.' }
+    { id: 'gbr_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma instead of A-Levels.' },
+    { id: 'gbr_btec', availableFrom: 1984, label: 'BTEC practical course', desc: 'Practical job certificates alongside or instead of A-Levels.' }
   ],
   usa: [
     { id: 'usa_ap', label: 'AP / Honours', desc: 'Advanced Placement and honours classes, aiming for a high GPA and SAT score.' },
-    { id: 'usa_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' },
+    { id: 'usa_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' },
     { id: 'usa_standard', label: 'Standard Diploma', desc: 'Regular college-prep diploma.' },
     { id: 'usa_cte', label: 'Career & Technical (CTE)', desc: 'Practical job and technical training alongside the diploma.' }
   ],
   deu: [
     { id: 'deu_gymnasium', label: 'Gymnasium: Abitur', desc: 'Academic Gymnasium leading to the Abitur, the university entrance exam.' },
     { id: 'deu_realschule', label: 'Realschule', desc: 'Intermediate school; can lead on to Fachabitur and applied universities.' },
-    { id: 'deu_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
+    { id: 'deu_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ],
   can: [
     { id: 'can_university', label: 'University Preparation (OSSD)', desc: 'University-stream courses under the provincial diploma.' },
     { id: 'can_college', label: 'College Preparation', desc: 'College-stream courses, more applied.' },
-    { id: 'can_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' },
+    { id: 'can_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' },
     { id: 'can_french', label: 'French Immersion', desc: 'Bilingual French-immersion stream.' }
   ],
   aus: [
     { id: 'aus_atar_science', label: 'ATAR: Sciences', desc: 'HSC / VCE science and maths subjects for a high ATAR.' },
     { id: 'aus_atar_humanities', label: 'ATAR: Humanities', desc: 'HSC / VCE humanities subjects for a high ATAR.' },
     { id: 'aus_vet', label: 'Practical job training', desc: 'Practical job training subjects alongside the senior certificate.' },
-    { id: 'aus_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' }
+    { id: 'aus_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' }
   ],
   nld: [
     { id: 'nld_vwo', label: 'VWO: Pre-University', desc: 'The highest Dutch stream, leading directly to research universities.' },
     { id: 'nld_havo', label: 'HAVO: Applied Sciences', desc: 'Senior general secondary, leading to universities of applied sciences.' },
-    { id: 'nld_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
+    { id: 'nld_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ],
   fra: [
     { id: 'fra_bac_general_science', label: 'Bac Général: Scientifique', desc: 'Maths, physics-chemistry and life sciences specialities.' },
     { id: 'fra_bac_general_letters', label: 'Bac Général: Lettres & Sciences Humaines', desc: 'Humanities, languages, history-geography and philosophy.' },
     { id: 'fra_bac_techno', label: 'Bac Technologique', desc: 'Technological baccalaureate (STMG, STI2D and others).' },
-    { id: 'fra_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
+    { id: 'fra_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ],
   jpn: [
     { id: 'jpn_general', label: 'General Course', desc: 'Standard academic course aiming at the Common University Entrance Exam.' },
@@ -86,12 +86,12 @@ export const SCHOOL_TRACKS = {
     { id: 'ita_liceo_classico', label: 'Liceo Classico', desc: 'Latin, Greek and humanities. The classic route to law and letters.' },
     { id: 'ita_liceo_scientifico', label: 'Liceo Scientifico', desc: 'Maths and sciences, the route to medicine, engineering and computing.' },
     { id: 'ita_tecnico', label: 'Istituto Tecnico', desc: 'Technical institute (economic or technological).' },
-    { id: 'ita_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
+    { id: 'ita_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ],
   sgp: [
     { id: 'sgp_science', label: 'GCE A-Levels: Science', desc: 'H2 maths, physics, chemistry or biology.' },
     { id: 'sgp_arts', label: 'GCE A-Levels: Arts', desc: 'H2 humanities, economics and languages.' },
-    { id: 'sgp_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' },
+    { id: 'sgp_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' },
     { id: 'sgp_poly', label: 'Polytechnic Diploma', desc: 'Applied diploma route instead of A-Levels.' }
   ],
   bra: [
@@ -105,22 +105,38 @@ export const SCHOOL_TRACKS = {
   ],
   che: [
     { id: 'che_gymnasium', label: 'Gymnasium: Matura', desc: 'Cantonal Gymnasium leading to the Matura, the university entrance certificate.' },
-    { id: 'che_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
+    { id: 'che_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' },
     { id: 'che_vocational', label: 'Practical job training (EFZ)', desc: 'Swiss route: learn a job by working, with a federal certificate.' }
   ],
   swe: [
     { id: 'swe_natural', label: 'Naturvetenskapsprogrammet', desc: 'Natural science programme, maths, physics, chemistry and biology.' },
     { id: 'swe_social', label: 'Samhällsvetenskapsprogrammet', desc: 'Social science programme, history, civics and languages.' },
     { id: 'swe_economics', label: 'Ekonomiprogrammet', desc: 'Economics programme, business, law and enterprise.' },
-    { id: 'swe_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' }
+    { id: 'swe_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma programme.' }
   ],
   tur: [
     { id: 'tur_science', label: 'Fen Lisesi: Science', desc: 'High school track aiming at the YKS exam for medicine and engineering.' },
     { id: 'tur_anadolu', label: 'Anadolu Lisesi: General', desc: 'Anatolian high school, general academic track with a foreign language.' },
     { id: 'tur_social', label: 'Sosyal Bilimler Lisesi', desc: 'Social sciences high school, history, literature and languages.' },
-    { id: 'tur_ib', label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
+    { id: 'tur_ib', availableFrom: 1968, label: 'International Baccalaureate (IB)', desc: 'IB Diploma at an international school.' }
   ]
 };
+
+/* Four-lives Slice A: a track exists only from its year. Egypt's STEM
+   schools opened in 2011, Cambridge IGCSE in 1988, BTEC in 1984 and
+   the IB in 1968, so a 1986 Egyptian pupil is not offered a STEM
+   track and a 1971 British pupil is not offered BTEC. GCSEs replaced
+   O-levels for courses starting in 1986 (first exams 1988): before
+   that the British exam is named O-levels. */
+export function tracksOpenIn(countryId, year) {
+  return (SCHOOL_TRACKS[countryId] || []).filter(tr => !tr.availableFrom || Number(year) >= tr.availableFrom);
+}
+export function trackOpenIn(track, year) {
+  return !!track && (!track.availableFrom || Number(year) >= track.availableFrom);
+}
+export function britishExamName(year) {
+  return Number(year) >= 1988 ? 'GCSEs' : 'O-levels';
+}
 
 /* ============================================================================
    TANSIK (Egypt) — real national minimums + modelled per-university spread.
@@ -273,7 +289,7 @@ export const CLUBS = [
   { id: 'music', label: 'Music Club', level: 'school', desc: 'Choir, orchestra or band practice after school.', effects: { happiness: 4, smarts: 1 } },
   { id: 'debate', label: 'Debate Club', level: 'school', desc: 'Weekly debates and public-speaking practice.', effects: { smarts: 3, happiness: 2 } },
   { id: 'art', label: 'Art Club', level: 'school', desc: 'Drawing, painting and crafts after school.', effects: { happiness: 4, smarts: 1 } },
-  { id: 'coding', label: 'Coding Club', level: 'school', desc: 'Programming, robots and maths puzzles with the computer teacher.', effects: { smarts: 4, happiness: 1 } },
+  { id: 'coding', availableFrom: 1995, label: 'Coding Club', level: 'school', desc: 'Programming and maths puzzles with the computer teacher.', effects: { smarts: 4, happiness: 1 } },
   { id: 'scouts', label: 'Scouts', level: 'school', desc: 'Camping, knots, first aid and weekend hikes.', effects: { health: 3, happiness: 3 } },
   { id: 'chess', label: 'Chess Club', level: 'school', desc: 'Tournaments against other schools.', effects: { smarts: 3, happiness: 1 } },
   { id: 'drama', label: 'Drama & Theatre', level: 'school', desc: 'School plays and drama workshops.', effects: { happiness: 4, smarts: 1 } },
@@ -296,7 +312,7 @@ export const CLUBS = [
       { from: [2024, 9], label: 'Google Developer Group on Campus' }
     ],
     desc: 'Campus developer club: apps, hackathons, talks.' },
-  { id: 'robotics', label: 'Robotics Team', level: 'university', desc: 'Build robots and compete nationally.', effects: { smarts: 4, happiness: 2 } },
+  { id: 'robotics', availableFrom: 1998, label: 'Robotics Team', level: 'university', desc: 'Build robots and compete nationally.', effects: { smarts: 4, happiness: 2 } },
   { id: 'photography', label: 'Photography Club', level: 'university', desc: 'Photo walks, darkroom and exhibitions.', effects: { happiness: 3 } },
   { id: 'volunteering', label: 'Volunteering', level: 'university', desc: 'Community service and charity work.', effects: { happiness: 4 } },
   { id: 'uni_chess', label: 'Chess Club', level: 'university', desc: 'University chess tournaments.', effects: { smarts: 3, happiness: 1 } },
@@ -306,7 +322,10 @@ export const CLUBS = [
 /* A club as the player sees it in this year and month: its name for the time, or null when it did not exist yet.
    A club with no eraNames is the same in every year. */
 export function clubInYear(club, year, month = 1) {
-  if (!club || !club.eraNames) return club || null;
+  if (!club) return null;
+  /* A school coding club with robots is not a 1986 Egyptian club. */
+  if (club.availableFrom && Number(year) < club.availableFrom) return null;
+  if (!club.eraNames) return club;
   const now = Number(year) * 12 + Number(month || 1);
   let name = null;
   for (const n of club.eraNames) if (now >= n.from[0] * 12 + n.from[1]) name = n;

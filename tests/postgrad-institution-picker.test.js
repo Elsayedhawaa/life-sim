@@ -56,7 +56,7 @@ function grad(country, majorId, university) {
 }
 
 /* 3. Enrolling at the picked institution charges exactly the shown fee
-      and records that institution; a loan borrows exactly that fee. */
+      and records that institution; Egypt's absent student-loan product refuses. */
 {
   const egy = grad('egy', 'business', 'Alexandria University');
   const auc = localPostgradOptions(egy, 'masters_mba').find(o => o.uniName === 'American University in Cairo');
@@ -72,9 +72,13 @@ function grad(country, majorId, university) {
   const borrower = grad('egy', 'business', 'Alexandria University');
   borrower.money.cash = 0;
   const lr = enrollPostgraduateProgram(borrower, 'masters_mba', 'loan', auc.uniId);
-  assert.ok(lr.ok, lr.msg);
-  assert.equal(borrower.money.loans.find(x => x.narrativeKind === 'student').balance, auc.fee,
-    'student loan borrows the picked fee, no more');
+  /* Four-lives repin: Egypt has no student-loan product in 2026, so the
+     loan route refuses in plain words and enrols/charges nothing. */
+  assert.equal(lr.ok, false, 'Egypt student-loan route is refused, not invented');
+  assert.equal(lr.msg, 'There is no student-loan product in Egypt in 2026. Pay from cash, family or a scholarship.');
+  assert.equal(borrower.money.cash, 0, 'refused loan charges nothing');
+  assert.ok(!borrower.money.loans.some(x => x.narrativeKind === 'student'), 'no student loan is created');
+  assert.ok(!borrower.postgrad?.active, 'refused loan does not enrol');
   console.log('picked enrolment OK');
 }
 

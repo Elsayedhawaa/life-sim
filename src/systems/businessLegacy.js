@@ -159,9 +159,20 @@ export function listEligibleHeirs(S) {
   };
 
   for (const id of (rel.spouseIds || [])) push(alive(id), 'spouse');
+  /* A partner on the record (Claire) can be named in a will even where
+     intestacy would give a partner nothing; "no heir" while she lives
+     is the record not being read. */
+  if (rel.partnerId) push(alive(rel.partnerId), 'partner');
+  for (const person of Object.values(S.people || {})) {
+    if (person && person.alive && person.role === 'spouse' && person.maritalStatus !== 'divorced') push(person, 'spouse');
+  }
   const adultChildren = [];
   const allChildren = [];
-  for (const id of (rel.childIds || [])) {
+  const childIds = new Set(rel.childIds || []);
+  for (const person of Object.values(S.people || {})) {
+    if (person && person.alive && ((person.parentIds || []).includes('player') || person.role === 'child')) childIds.add(person.id);
+  }
+  for (const id of childIds) {
     const ch = alive(id);
     if (!ch) continue;
     allChildren.push(ch);
@@ -174,6 +185,10 @@ export function listEligibleHeirs(S) {
   for (const id of (rel.siblingIds || [])) {
     const sib = alive(id);
     if (sib && (Number(sib.age) || 0) >= 18) push(sib, 'sibling');
+  }
+  for (const person of Object.values(S.people || {})) {
+    if (person && person.alive && (Number(person.age) || 0) >= 18
+      && (person.role === 'grandchild' || (person.parentIds || []).some(pid => childIds.has(pid)))) push(person, 'grandchild');
   }
 
   const adults = out.filter(e => e.adult);
@@ -235,7 +250,7 @@ export function primaryHeirEffectText(S, name) {
   const st = rec.settlement;
   const hasBiz = (S.career?.businesses || []).some(b => b && !b.dead && !b.isBranch);
   const who = name || 'The primary heir';
-  if (st?.law === 'will' && S.willPlan?.primaryHeirId) return `${who} takes the whole estate after charity, tax and any deferred mahr, because the law here lets your will decide.`;
+  if ((st?.law === 'will' || st?.law === 'england_wales') && S.willPlan?.primaryHeirId) return `${who} takes the whole estate after charity, tax and any deferred mahr, because ${st.law === 'england_wales' ? 'England and Wales lets your will decide; the statutory shares apply only where there is no will' : 'the law here lets your will decide'}.`;
   const law = st?.lawLabel || 'the inheritance law that applies here';
   if (hasBiz) return `Cash shares are fixed by ${law} and naming ${who} does not change them. Your businesses pass to ${who} when you die, unless a business names its own heir.`;
   return `Cash shares are fixed by ${law} and naming ${who} does not change them. You have no business yet; this records who comes first.`;

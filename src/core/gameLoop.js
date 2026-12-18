@@ -616,7 +616,12 @@ function ageForBirthYear(S, person) {
   /* Opening pass: while a new life is a child (one yearly turn per step) the turn lands on the player's birthday year, so age is always the year minus the
      birth year. Before this, a player born in October to December was age 0 in the second year and everyone else was age 1, for the same birth year.
      Lives started before the rule keep the old arithmetic so no saved child jumps two ages. */
-  if (person === S.player && S.pacing === 'yearly' && S.ageOnYearlyTurn) return Math.max(0, S.year - person.birthYear);
+  /* Four-lives Slice A: the yearly turn now lands in the later of
+     September and the birth month, so the plain calendar formula is
+     the truth in childhood too: a December-born child is not a year
+     older in September. */
+  if (person === S.player && S.pacing === 'yearly' && S.ageOnYearlyTurn)
+    return Math.max(0, S.year - person.birthYear - (S.month < (person.birthMonth || 1) ? 1 : 0));
   const bm = person.birthMonth || 1;
   return Math.max(0, S.year - person.birthYear - (S.month < bm ? 1 : 0));
 }
@@ -687,7 +692,9 @@ export function advanceSingleTurn(S) {
     S.pacing = 'yearly';
     const prevYearChild = S.year;
     S.year += 1;
-    S.month = 9; // School year anchor
+    /* School year anchor, but never before the birthday month: the
+       age on the card must match the date of birth in every month. */
+    S.month = Math.max(9, S.player.birthMonth || 1);
     redenominateTurkishLiraAt2005(S, prevYearChild); /* Law 5083: six zeros drop on crossing into 2005 */
     ageAllPeople(S);
     syncPrescriptionLapses(S); /* a one-month course filled last year is recorded lapsed before the health tick reads managed */

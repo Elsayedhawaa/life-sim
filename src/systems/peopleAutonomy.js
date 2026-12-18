@@ -46,7 +46,7 @@ export function tickPeopleAutonomy(S){
      invisible and expired unseen. Clear any old one with no penalty. */
   if(p.role==='boss'){if(m.pending)m.pending=null;continue;}
   if(p.role==='spouse'||S.relations.spouseIds.includes(p.id)||p.age<4)continue;
-  if(m.pending){if(now-m.pending.at>=3){const kind=m.pending.kind;p.rel.affection=clamp(p.rel.affection-3);rememberChoice(S,p,kind,'unanswered');m.pending=null;m.lastDecision=now+6;recordJournalCapped(S,`people_request_closed_${p.firstName}` /* by printed name: two people can share it */,[`${p.firstName}'s request waited three months without an answer, so it closed unsettled. They will not ask again for a year.`],'relationship',3); /* capped: the same expiry, said for decades, is spam */}continue;}
+  if(m.pending){const expiresAt=m.pending.expiresAt??(m.pending.at+3);if(now>=expiresAt){const kind=m.pending.kind;const waited=now-m.pending.at;p.rel.affection=clamp(p.rel.affection-3);rememberChoice(S,p,kind,'unanswered');m.pending=null;m.lastDecision=now+6;recordJournalCapped(S,`people_request_closed_${p.firstName}` /* by printed name: two people can share it */,[`${p.firstName}'s request waited ${waited>=12?'a year':waited===3?'three months':waited+' month'+(waited===1?'':'s')} without an answer, so it closed unsettled. They will not ask again for a year.`],'relationship',3); /* capped: the same expiry, said for decades, is spam */}continue;}
   if(m.noContactUntil&&now<m.noContactUntil)continue;
   if(m.lastDecision!=null&&now-m.lastDecision<6)continue;
   const roll=hashSeed(`${S.seed}|${p.id}|people|${now}`);
@@ -61,13 +61,17 @@ export function tickPeopleAutonomy(S){
    if(need){const amountPlayer=Math.round(convertCurrency(need.amountLocal,need.country,S.country,S.year));if(playerCanSpare(S,amountPlayer))choices.push('money');else need=null;}
    kind=choices[Math.floor(roll/12)%choices.length];}
   const amount=kind==='money'&&need?need.amountLocal:0;
-  m.pending={kind,at:now,amount,country:kind==='money'?need.country:S.country};m.goal=kind;m.lastDecision=now;slots--;
+  /* Childhood turns are yearly: a three-month request made in one yearly
+     turn expired unseen at the next. A child's request waits until the
+     next yearly turn has passed; an adult's waits three months. */
+  const waitMonths=(S.player?.age??18)<18?13:3;
+  m.pending={kind,at:now,expiresAt:now+waitMonths,amount,country:kind==='money'?need.country:S.country};m.goal=kind;m.lastDecision=now;slots--;
  }
 }
 export function peopleRequestAmount(S,p){const req=p.mind?.pending;return req?.amount&&req.country?Math.round(convertCurrency(req.amount,req.country,S.country,S.year)):0;}
 export function answerPeopleDecision(S,id,accept){
  const p=S.people[id];if(!p?.alive||p.role==='spouse')return{ok:false,msg:'Person unavailable.'};const m=personMind(S,p),req=m.pending;if(!req)return{ok:false,msg:'No request waiting.'};
- if(S.year*12+S.month-req.at>=3){m.pending=null;return{ok:false,msg:`That request from ${p.firstName} is no longer waiting. It closed after three months without an answer.`};}
+ if(S.year*12+S.month>=(req.expiresAt??(req.at+3))){m.pending=null;return{ok:false,msg:`That request from ${p.firstName} is no longer waiting. It closed ${req.expiresAt&&req.expiresAt-req.at>3?'without an answer':'after three months without an answer'}.`};}
  if(accept){const amount=peopleRequestAmount(S,p),energy=req.kind==='call'?1:2;if(req.kind==='money'&&!amount)return{ok:false,msg:'The request holds no country, so the amount cannot be paid honestly.'};if(S.money.cash<amount)return{ok:false,msg:'Not enough cash.'};const e=checkSocialEnergy(S,energy);if(!e.ok)return e;spendSocialEnergy(S,energy);
  if(amount){walletMove(S,-amount,`Help for ${p.firstName}`,'family');
   if(p.residenceCountry)p.career.savingsLocal=(Number(p.career.savingsLocal)||0)+Math.round(convertCurrency(amount,S.country,p.residenceCountry,S.year));

@@ -75,8 +75,9 @@ function uniquePanels(h, label) {
   ok(visibleWords(banks) < 250 && visibleWords(cashflow) < 320 && visibleWords(cards) < 90,
     `finance opens short: banks ${visibleWords(banks)}, cashflow ${visibleWords(cashflow)}, cards ${visibleWords(cards)}`);
   const bvis = strip(visibleHtml(banks)), btxt = strip(banks);
-  ok(bvis.includes("Parents' money") && bvis.includes('trust fund paid out')
-    && bvis.includes('Personal loans (3 sizes)'),
+  /* Four-lives repin: seeded parents/trust sizes moved; head states both. */
+  ok(bvis.includes("Parents' money Rich · parents hold about 953,000 EGP · trust fund 57,552 EGP set aside")
+    && bvis.includes('Personal loans (3 sizes) 17.2% a year · paid back over 36 months'),
     'fold heads carry the fact: parents, trust state, loan sizes');
   ok(btxt.includes('Recent gifts and help') && /Large .*personal loan/.test(btxt),
     'gift history and loan cards still inside the folds');

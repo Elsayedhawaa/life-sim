@@ -16461,6 +16461,7 @@ export const V1_PARTTIME_JOBS = [
     "requiresCar": false,
     "affectsGrades": false,
     "minAge": 16,
+    "countries": ["usa", "gbr", "deu", "can", "aus", "nld", "fra", "ita", "che", "swe", "bra"],
     "from": 1985
   },
   {

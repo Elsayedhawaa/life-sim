@@ -663,6 +663,20 @@ export const COUNTRIES = {
 };
 
 export const COUNTRY_IDS = Object.keys(COUNTRIES);
+/* Four-lives Slice A: a city that did not exist yet is not a birthplace,
+   a move target or a listing city. New Cairo was decreed in 2000 and
+   Sheikh Zayed City founded in 1995; 6 October City dates from 1979.
+   Modelled founding years, stated here once. */
+export const CITY_FOUNDED_YEAR = { 'New Cairo': 2000, 'Sheikh Zayed': 1995, '6 October City': 1979, 'Capital Gardens': 2016 };
+export function cityExistsInYear(city, year) {
+  const from = CITY_FOUNDED_YEAR[String(city || '')];
+  return !from || Number(year) >= from;
+}
+export function citiesInYear(countryId, year) {
+  const c = COUNTRIES[countryId];
+  const list = (c?.cities || []).filter(city => cityExistsInYear(city, year));
+  return list.length ? list : (c?.cities || []).slice(0, 1);
+}
 /* City-country truth: a dateline must never pair London with Egypt.
    Extra cities are university/real cities the short list omits. */
 const EXTRA_CITIES = { deu:['Bochum','Heidelberg','Freiburg','Göttingen','Tübingen'], gbr:['Oxford','Hull','Leeds','Liverpool','Sheffield','Glasgow','Cardiff','Belfast'], egy:['Giza','6 October City','Tanta','Zagazig','Helwan','Menoufia','Port Said','Suez'], usa:['Cambridge','Palo Alto','Ann Arbor','Durham'], can:['Waterloo','Kingston'], aus:['Canberra','Adelaide','Hobart'], nld:['Leiden','Delft','Groningen','Maastricht'], fra:['Strasbourg','Grenoble','Montpellier'], jpn:['Nagoya','Sendai','Sapporo'], ita:['Padua','Pisa','Naples'], bra:['Campinas','Porto Alegre'], ind:['Chennai','Kolkata','Ahmedabad'], che:['St. Gallen'], swe:['Lund','Linköping'], tur:['Eskisehir','Trabzon'], sau:['Dhahran','Tabuk'], uae:['Fujairah','Ras Al Khaimah'] };

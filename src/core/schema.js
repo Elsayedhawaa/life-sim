@@ -13,7 +13,7 @@ import { businessValuation, companyBookValue } from '../data/businessValuation.j
 
 import { hashSeed, rand, randInt, pick, clamp, nextId } from './rng.js';
 export { nextId };
-import { getCountry, formatMoney, COUNTRIES, missingCountry } from '../data/countries.js';
+import { getCountry, formatMoney, COUNTRIES, missingCountry, citiesInYear, cityExistsInYear } from '../data/countries.js';
 import { pickFirstName, pickFamilyName, NAME_POOLS } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
@@ -73,10 +73,25 @@ export function createPerson(S, opts = {}) {
     } else if (!opts.firstName && opts.familyName && (doubled(firstName, familyName) || fullTaken(firstName, familyName))) {
       firstName = pickFirstName(countryId, gender, () => rand(S),
         [familyName, ...alive.map(x => x.firstName)]);
+    } else if (opts.firstName && opts.familyName && doubled(firstName, familyName) && !opts.recordedName) {
+      /* A generator passing both sides (a child inheriting the surname,
+         a wali taking the partner's) could still mint "Mostafa Mostafa".
+         Only a name the caller marks recorded stands doubled. */
+      firstName = pickFirstName(countryId, gender, () => rand(S),
+        [familyName, ...alive.map(x => x.firstName)]);
     }
   }
-  const age = Math.max(0, Number(opts.age ?? 25));
-  const birthYear = opts.birthYear ?? (S.year - age);
+  /* Four-lives Slice A: age and date of birth are one fact. A person
+     created aged 35 with a random birth month still ahead this year
+     read 34 on the calendar and 35 on the card (Dana 35/60, Rosie).
+     The birth month is drawn first and the birth year follows it, so
+     ageForBirthYear and the printed age always agree. */
+  /* The birth month is still drawn at its old place in the record
+     below, so the seeded stream of every existing life is unchanged;
+     age and birth year are reconciled with it after the record is
+     built, before anyone reads them. */
+  let age = Math.max(0, Number(opts.age ?? 25));
+  let birthYear = opts.birthYear ?? (S.year - age);
 
   const traits = {
     warmth: clamp(opts.traits?.warmth ?? randInt(S, 22, 88)),
@@ -99,7 +114,7 @@ export function createPerson(S, opts = {}) {
     ? (gender === 'm' ? rand(S) < 0.82 : rand(S) < 0.78)
     : false;
 
-  return {
+  const person = {
     id: opts.id || nextId(S, 'p'),
     firstName,
     familyName,
@@ -171,6 +186,11 @@ export function createPerson(S, opts = {}) {
       currentWant: null
     }
   };
+  if (opts.birthYear == null)
+    person.birthYear = S.year - person.age - (person.birthMonth > (S.month || 1) ? 1 : 0);
+  else if (opts.age == null)
+    person.age = Math.max(0, S.year - person.birthYear - (person.birthMonth > (S.month || 1) ? 1 : 0));
+  return person;
 }
 
 function defaultSkinToneFor(S, countryId) {
@@ -233,11 +253,12 @@ export const FAMILY_STRUCTURES = ['both_parents', 'single_mother', 'single_fathe
 export function randomStartOptions(seed) {
   const countries = Object.keys(COUNTRIES);
   const country = countries[startHash(seed, 'country') % countries.length];
-  const cities = getCountry(country).cities || [];
+  const birthYear = 1965 + (startHash(seed, 'year') % 44);
+  const cities = citiesInYear(country, birthYear);
   const roll = startHash(seed, 'family') % 100;
   return {
     country,
-    birthYear: 1965 + (startHash(seed, 'year') % 44),
+    birthYear,
     gender: startHash(seed, 'gender') % 2 ? 'f' : 'm',
     /* Slice E weights: ultra-rich is rare (5%), not one life in five. */
     wealthClass: (() => { const w = startHash(seed, 'wealth') % 100; return w < 30 ? 'poor' : w < 75 ? 'middle' : w < 95 ? 'rich' : 'ultra_rich'; })(),
@@ -289,7 +310,12 @@ export function createNewLifeState(opts = {}) {
   const gender = opts.gender === 'f' ? 'f' : 'm';
   const familyStructure = FAMILY_STRUCTURES.includes(opts.familyStructure)
     ? opts.familyStructure : 'both_parents';
-  const startCity = (cObj.cities || []).includes(opts.city) ? opts.city : cObj.cities[0];
+  /* A chosen city that did not exist in the birth year falls back to
+     the country's first city of that year: nobody is born in New
+     Cairo in 1980. */
+  const eraCities = citiesInYear(countryId, birthYear);
+  const startCity = eraCities.includes(opts.city) ? opts.city : eraCities[0];
+  const cityWasChosen = !!(opts.city && eraCities.includes(opts.city));
   const ambition = LIFE_AMBITIONS[opts.ambition] ? opts.ambition : 'balanced';
 
   const S = {
@@ -311,6 +337,7 @@ export function createNewLifeState(opts = {}) {
     homeCountry: countryId,
     city: startCity,
     homeCity: startCity,
+    cityWasChosen,
     familyStructure,
     familyTier: familyTierId,
     wealthClass: wealthClassId,
@@ -376,7 +403,11 @@ export function createNewLifeState(opts = {}) {
       landlordStrictness: 50,
       properties: [],       // { id, catalogId, name, shape, finishing, furnishedRooms:{}, upgrades:[], country, city, rooms, areaM2, nativeValue, valueInPlayerMoney, rentedOut, nativeMonthlyRent, installmentRemaining, nativeInstallmentRemaining, nativeMonthlyInstallment, monthsLeft }
       lands: [],            // { id, catalogId, name, country, city, areaM2, nativeValue, buildProject: null | { typeId, label, shape, finishId, monthsLeft, totalMonths, progressPct } }
+      /* Four-lives Slice A: a city the player chose is where they live,
+         not "a small town near" it. The seeded small-town/village roll
+         only applies when no city was chosen. */
       settlement: (() => { const h = ((Number(seedInput) || 0) * 2654435761 >>> 0) % 100;
+        if (cityWasChosen) return h < 40 ? 'city_centre' : 'suburb';
         return countryId === 'sgp' ? (h < 40 ? 'city_centre' : 'suburb')
           : h < 25 ? 'city_centre' : h < 60 ? 'suburb' : h < 85 ? 'small_town' : 'village'; })(),
       staff: []             // { id, roleKey, name, monthlyCostLocal }
@@ -960,7 +991,7 @@ export function buildStarterGoals(S) {
     {
       id: 'g_home', label: 'Get a home of your own', done: false,
       stages: [
-        { id: 's1', label: 'Own a home', check: 'owns_home' }
+        { id: 's1', label: 'Live in a home of your own, rented or owned', check: 'owns_home' }
       ]
     },
     {
@@ -2929,7 +2960,44 @@ function ensureExtendedStateInner(S, opts) {
     && ['village', 'small_town'].includes(S.housing.settlement)) {
     S.housing.settlement = 'suburb';
   }
-    /* v3 S1 — the living-world roster: index every person, company,
+    /* Four-lives Slice A: the calendar age follows the date of birth on
+     the record, for the player and every NPC. A save whose age field
+     drifted from its birth year (Dana read 35 with a birth year sixty
+     years back) is repaired to the birth year's age, never the other
+     way round: the printed date of birth is the record. The childhood
+     yearly turn lands on/after the birthday month, so the same formula
+     holds there too. */
+  {
+    const ageFromDob = (person) => {
+      if (!person || !person.birthYear) return null;
+      const bm = person.birthMonth || 1;
+      return Math.max(0, S.year - person.birthYear - ((S.month || 1) < bm ? 1 : 0));
+    };
+    /* Only a real drift is repaired. A one-year difference is the
+       birthday-month edge the turn engine owns; Dana's 35 against a
+       birth year sixty years back is the drift this fixes. */
+    const repairAge = (person) => {
+      const a = ageFromDob(person);
+      if (a != null && Math.abs((person.age || 0) - a) > 1) person.age = a;
+    };
+    /* NPCs only: the player's age is owned by the turn engine and its
+       birthday-month rule, and a test or save that stages a year must
+       not have the player aged by this repair. */
+    for (const p of Object.values(S.people || {})) {
+      if (!p || !p.alive || p.id === 'player') continue;
+      repairAge(p);
+    }
+    /* A birthplace city that did not exist in the birth year is
+       repaired to the country's first city of that year, once, while
+       the life is still in its home country and has not moved. */
+    if (S.country === S.homeCountry && S.player && !cityExistsInYear(S.city, S.player.birthYear)
+        && (S.player.age || 0) < 18) {
+      S.city = citiesInYear(S.country, S.player.birthYear)[0];
+      S.homeCity = S.city;
+      if (['small_town', 'village'].includes(S.housing.settlement)) S.housing.settlement = 'suburb';
+    }
+  }
+  /* v3 S1 — the living-world roster: index every person, company,
      school, bank and landlord into S.world (idempotent, additive only). */
   ensureWorld(S);
   if (personIncomeHook) { try { personIncomeHook(S); } catch (_) {} }

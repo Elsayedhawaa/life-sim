@@ -353,3 +353,18 @@ export function renderTurnResultCardHtml(S, uiState) {
       </footer>
     </section>`;
 }
+
+/* Off the Timeline the full paper pushed the tab the player came for below
+   the fold on every advance, so the tabs read as blocked until it was
+   dismissed. There it is one slim strip: what happened, a way to read the
+   paper on the Timeline, and the same dismiss. The paper itself is
+   unchanged and still waits on the Timeline until dismissed. */
+export function renderTurnResultStripHtml(S, uiState) {
+  const r = uiState && uiState.turnResult;
+  if (!r) return '';
+  return `<section class="turn-result-strip" role="status" aria-live="polite">
+    <span class="trs-text"><strong>The Gazette:</strong> ${esc(r.title)}</span>
+    <button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="life">Read it</button>
+    <button type="button" class="btn btn-sm" data-action="dismiss-turn-result">Continue</button>
+  </section>`;
+}

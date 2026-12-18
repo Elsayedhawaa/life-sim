@@ -140,7 +140,7 @@ function life({ year = 2026, age = 24, seed = 7, country = 'egy' } = {}) {
   const css = fs.readFileSync('styles/main.css', 'utf8');
   assert.match(main, /data-action="dismiss-toast"/, 'The toast carries a close button.');
   assert.match(main, /if \(action === 'switch-tab'\) \{\s*\n\s*clearToast\(\)/, 'Switching tab clears the toast.');
-  assert.match(main, /S\.activeScene && uiState\.activeTab !== 'life'\) \? '' : renderTurnResultCardHtml/, 'The result card stays off other tabs while a decision waits.');
+  assert.match(main, /const turnCardHtml = \(S\.activeScene && uiState\.activeTab !== 'life'\) \? ''\s*\n\s*: uiState\.activeTab === 'life' \? renderTurnResultCardHtml\(S, uiState\)\s*\n\s*: renderTurnResultStripHtml\(S, uiState\);/, 'Four-lives repin: full result card only on Timeline, slim strip on other tabs, nothing while a decision waits off-Timeline.');
   assert.match(css, /\.toast-banner \{[^}]*bottom: calc\(96px/, 'The toast sits above the dock.');
   assert.ok(!/\.toast-banner \{[^}]*top: 14px/.test(css), 'The toast no longer sits over the top of the page.');
   assert.match(css, /\.toast-close \{[^}]*pointer-events: auto/, 'The toast close button takes taps.');

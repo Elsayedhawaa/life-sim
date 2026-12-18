@@ -4226,3 +4226,27 @@ div.bd-alert{cursor:default}
 .bottom-dock-inner > button { flex: 1 1 0; min-width: 0; }
 .bottom-dock-inner > button > span { min-width: 0; overflow-wrap: normal; word-break: normal; text-align: center; }
 .bottom-dock-inner > button > svg { flex: none; }
+
+/* four-lives D: one stacking order, and nothing decorative takes a tap.
+   dock 500 < toast 700 < new-life wizard 800 < chapter/year overlay 900
+   < save notice 10000. The toast used to sit at 900 with the year overlay,
+   so its close button could take the tap meant for Continue; the save
+   panel had no z-index of its own inside its notice. */
+.toast-banner { z-index: 700; }
+.save-panel { z-index: 10001; }
+.editorial-banner img, .editorial-banner-caption,
+.nav-tabs-illustrated .nav-tile-art { pointer-events: none; }
+.turn-result-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  background: var(--bg-card); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-card);
+  padding: 8px 12px; margin: 10px 0 12px; font-size: 0.88rem;
+}
+.trs-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+/* Long button labels (the certificate Lock buttons) wrap inside the card
+   instead of running over the next button at phone width. */
+.btn { max-width: 100%; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+.exam-actions .btn { flex: 1 1 180px; }
+.exam-actions .lock-reason { flex: 1 1 100%; max-width: 100%; margin-left: 0; }
+.lock-reason { max-width: min(340px, 100%); }
+.gz-close { min-width: 44px; min-height: 44px; z-index: 1; }

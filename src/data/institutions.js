@@ -7312,9 +7312,9 @@ export const HOUSING_CATALOG = {
       "areaM2": 80,
       "rooms": 2,
       "tier": "modest",
-      "price2026": 341088,
-      "monthlyRent2026": 1078,
-      "monthlyService2026": 54,
+      "price2026": 680000,
+      "monthlyRent2026": 2150,
+      "monthlyService2026": 108,
       "offPlanAvailable": false,
       "downPaymentPct": 0.2,
       "installmentYears": 20,
@@ -7522,12 +7522,12 @@ export const HOUSING_CATALOG = {
       "areaM2": 110,
       "rooms": 3,
       "tier": "standard",
-      "price2026": 702240,
+      "price2026": 1404040,
       /* v462a: rent is the district's published 5.9% gross yield (1,400,000 x
          5.9% / 12 = 6,883), not the popular-Cairo 5.5% used in v461, and the
          service charge stays 5% of the rent (344). */
-      "monthlyRent2026": 3453,
-      "monthlyService2026": 173,
+      "monthlyRent2026": 6883,
+      "monthlyService2026": 344,
       "offPlanAvailable": false,
       "downPaymentPct": 0.2,
       "installmentYears": 20,
@@ -7944,9 +7944,9 @@ export const HOUSING_CATALOG = {
       "areaM2": 120,
       "rooms": 2,
       "tier": "standard",
-      "price2026": 812592,
-      "monthlyRent2026": 3724,
-      "monthlyService2026": 186,
+      "price2026": 1620000,
+      "monthlyRent2026": 7425,
+      "monthlyService2026": 371,
       "offPlanAvailable": false,
       "downPaymentPct": 0.2,
       "installmentYears": 20,
@@ -11303,11 +11303,26 @@ export const HOUSING_CATALOG = {
   ]
 };
 
-export function getSchoolsFor(countryId, year) {
+/* Four-lives Slice A: single-sex schools are not offered to the other
+   sex. Harrow, Eton and Winchester are boys' schools; Westminster
+   took girls into the sixth form from 1973. Modelled from the
+   schools' own histories, stated once here. */
+const SCHOOL_SINGLE_SEX = [
+  { match: /^(Harrow School|Eton College|Winchester College|Queen Elizabeth's School, Barnet)$/, sex: 'm' },
+  { match: /^Westminster School$/, sex: 'm', coedFrom: 1973 }
+];
+export function schoolOpenToGender(school, year, gender) {
+  if (!gender) return true;
+  const row = SCHOOL_SINGLE_SEX.find(r => r.match.test(String(school?.name || '')));
+  if (!row || row.sex === gender) return true;
+  return !!(row.coedFrom && Number(year) >= row.coedFrom);
+}
+export function getSchoolsFor(countryId, year, gender = null) {
   // v2.1: no silent wrong-country fallback — an unknown country returns [] (all 18
   // birth countries have real rows; Egypt's schools must never stand in for another country).
   const list = SCHOOLS[countryId] || [];
-  return list.filter(s => (s.founded || s.eraFrom || 1900) <= year); /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
+  return list.filter(s => (s.founded || s.eraFrom || 1900) <= year
+    && schoolOpenToGender(s, year, gender)); /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
 }
 
 /* The city each listed university really sits in. University rows carry no
@@ -11352,7 +11367,13 @@ export const UNIVERSITY_CITY = {
   tur_ataturk:'Erzurum', tur_istanbul:'Istanbul', tur_metu:'Ankara', tur_bogazici:'Istanbul',
   tur_ankara:'Ankara', tur_itu:'Istanbul', tur_koc:'Istanbul', tur_sabanci:'Istanbul', tur_bilkent:'Ankara'
 };
-export function universityCity(uni) { return (uni && UNIVERSITY_CITY[uni.id]) || null; }
+export function universityCity(uni, year = null) {
+  if (!uni) return null;
+  /* AUC sat in Tahrir, Cairo until its New Cairo campus opened in
+     2008; before that it is a Cairo university, not a New Cairo one. */
+  if (uni.id === 'egy_auc' && year != null && Number(year) < 2008) return 'Cairo';
+  return UNIVERSITY_CITY[uni.id] || null;
+}
 
 /* Two-lives Slice C (2026-12-18): 51 rows carried a placeholder
    founded:1950, so NYU Abu Dhabi (2010), the German University in Cairo
@@ -11398,24 +11419,51 @@ export function majorLabelFor(major, year = 2026) {
   if (id === 'nursing') return y < 1970 ? 'Nursing' : label;
   return label;
 }
-export function getUniversitiesFor(countryId, year) {
+/* Four-lives Slice A: KFUPM admitted its first women undergraduates
+   in 2019; a Saudi woman in 2008 is not offered it. */
+export function universityOpenToGender(uni, year, gender) {
+  if (!gender) return true;
+  if (uni?.id === 'sau_kfupm' && gender === 'f') return Number(year) >= 2019;
+  return true;
+}
+export function getUniversitiesFor(countryId, year, gender = null) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = UNIVERSITIES[countryId] || [];
   return list
-    .filter(u => u.undergraduate !== false && universityFoundedYear(u) <= year)
+    .filter(u => u.undergraduate !== false && universityFoundedYear(u) <= year
+      && universityOpenToGender(u, year, gender))
     .map(u => (UNIVERSITY_FOUNDED[u.id] ? { ...u, founded: UNIVERSITY_FOUNDED[u.id] } : u));
 }
 
+/* Four-lives Slice A: a bank carries the name it traded under that
+   year. SNB was formed in 2021 from National Commercial Bank and
+   Samba; Saudi Awwal was SABB until 2023; HSBC's UK bank was Midland
+   Bank until the HSBC name replaced it in 1999. */
+const BANK_ERA_NAMES = {
+  snb: [[2021, 'Saudi National Bank', 'SNB'], [1953, 'National Commercial Bank (AlAhli)', 'NCB']],
+  sabb: [[2023, 'Saudi Awwal Bank', 'SAB'], [1978, 'Saudi British Bank (SABB)', 'SABB']],
+  hsbc_uk: [[1999, 'HSBC UK', 'HSBC'], [1865, 'Midland Bank', 'Midland']]
+};
+export function bankNameInYear(bank, year) {
+  const rows = BANK_ERA_NAMES[bank?.id];
+  if (!rows) return bank;
+  const hit = rows.find(([from]) => Number(year) >= from) || rows[rows.length - 1];
+  return { ...bank, name: hit[1], shortName: hit[2] };
+}
 export function getBanksFor(countryId, year) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = BANKS[countryId] || [];
-  return list.filter(b => (b.founded || 1900) <= year); /* Phase 6: no future-founded fallback */
+  return list.filter(b => (b.founded || 1900) <= year)
+    .map(b => bankNameInYear(b, year)); /* Phase 6: no future-founded fallback */
 }
 
 export function getHousingFor(countryId, year) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = HOUSING_CATALOG[countryId] || [];
-  return list.filter(h => (h.launchYear || 1900) <= year); /* Phase 6: no future-launch fallback */
+  /* No home is listed in a city that did not exist yet (New Cairo
+     2000, Sheikh Zayed 1995), whatever the row's launch year says. */
+  return list.filter(h => (h.launchYear || 1900) <= year
+    && !({ 'New Cairo': 2000, 'Sheikh Zayed': 1995 }[h.city] > year)); /* Phase 6: no future-launch fallback */
 }
 
 /* Hospitals sit in a city, and a screen that names one for a player in

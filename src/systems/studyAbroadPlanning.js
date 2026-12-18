@@ -37,7 +37,8 @@ export function studyAbroadQuote(S,dest,opts={}){
  let reason='';
  if(!annualUsd[dest]||!uni)reason='Choose an available destination university.';
  else if(!ABROAD_LEVELS.some(x=>x.id===level)||!ABROAD_SUBJECTS.includes(majorId)||!uniSupportsMajor(uni.name,majorId))reason='Choose a supported subject at this university.';
- else if(!['self','parents','scholarship'].includes(funding))reason='Choose a funding route.';
+ else if(!['self','parents','scholarship','loan'].includes(funding))reason='Choose a funding route.';
+ else if(funding==='loan'&&(S.money.loans||[]).some(l=>l.narrativeKind==='student'))reason='You already have a student loan; a second one is not offered.';
  else if(S.player.age<18||!['graduated_high','completed'].includes(S.education.stage))reason='Finish secondary school before studying abroad.';
  else if(S.education.university||S.postgrad?.active)reason='Finish or withdraw from your current course first.';
  else if(S.pendingRelocation)reason='Finish your pending move first.';
@@ -77,7 +78,11 @@ export function studyAbroadQuote(S,dest,opts={}){
  const proofPlayer=Math.round(convertCurrency(tuitionDest+livingDest+costsDest,dest,S.country,S.year));
  /* parents: the same two routes chargeFamilyEducation takes, the family fund's education room first, then living parents' savings and reserve; either one alone must cover it */
  const fundRoom=funding==='parents'&&hasFortune(S)&&S.player.age>=17?fortuneEducationRoom(S):0;
- const available=funding==='parents'?Math.max(fundRoom,familyEducationFunds(S)):Math.max(0,S.money.cash)+Math.max(0,S.money.savings);
- if(!reason&&available<Math.max(totalPlayer,proofPlayer))reason=funding==='parents'?'Your family fund and your parents\' savings do not cover sponsorship and the first-year living buffer.':'Cash and savings do not cover the upfront cost plus first-year living buffer.';
- return {ok:!reason,reason,dest,uni,city,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?.label||majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
+ const annualPlayer=Math.round(convertCurrency(annualDest,dest,S.country,S.year));
+ const loanPrincipalPlayer=funding==='loan'?annualPlayer*years:0;
+ const available=funding==='parents'?Math.max(fundRoom,familyEducationFunds(S)):Math.max(0,S.money.cash)+Math.max(0,S.money.savings)+loanPrincipalPlayer;
+ /* Parents must cover the whole degree plus first-year living proof, not year one alone; the loan route is modelled 6% deferred. */
+ const requiredPlayer=Math.max(totalPlayer,proofPlayer+(funding==='parents'&&level==='bachelor'?annualPlayer*(years-1):0));
+ if(!reason&&available<requiredPlayer)reason=funding==='parents'?'Your family fund and your parents\' estimated savings do not cover the whole degree plus the first-year living buffer.':'Cash, savings and any student loan do not cover the upfront cost plus first-year living buffer.';
+ return {ok:!reason,reason,dest,uni,city,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?.label||majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,requiredPlayer,loanPrincipalPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
 }

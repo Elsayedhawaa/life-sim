@@ -170,7 +170,32 @@ export function inkArchetypeFits(ia, person) {
   if (ia.gender && person?.gender && ia.gender !== person.gender) return false;
   if (ia.minAge != null && age < ia.minAge) return false;
   if (ia.maxAge != null && age > ia.maxAge) return false;
+  /* Four-lives Slice A: Gulf dress is not offered as a default look
+     in the USA or UK. It fits a Gulf national, a Gulf resident, or a
+     person whose record already wears it. */
+  if (['p_man_shemagh', 'p_man_ghutra', 'p_gulf_businessman'].includes(ia.id)) {
+    const nat = String(person?.nationality || '').toLowerCase();
+    const res = String(person?.residenceCountry || '').toLowerCase();
+    const app = person?.appearance || {};
+    if (!['sau', 'uae'].includes(nat) && !['sau', 'uae'].includes(res)
+        && !app.wearsGulfAttire && !['shemagh', 'ghutra'].includes(app.headwearMode))
+      return false;
+  }
+  if (ia.id === 'p_elder_grandfather') {
+    const nat = String(person?.nationality || '').toLowerCase();
+    const res = String(person?.residenceCountry || '').toLowerCase();
+    if (!['egy', 'sau', 'uae'].includes(nat) && !['egy', 'sau', 'uae'].includes(res)) return false;
+  }
   return true;
+}
+/* The wardrobe pool a person draws from by default: no white thobe
+   for a man in Ohio who never chose one. */
+export function wardrobePoolFor(person) {
+  const nat = String(person?.nationality || '').toLowerCase();
+  const res = String(person?.residenceCountry || '').toLowerCase();
+  const app = person?.appearance || {};
+  const gulf = ['sau', 'uae'].includes(nat) || ['sau', 'uae'].includes(res) || !!app.wearsGulfAttire;
+  return WARDROBE_STYLES.filter(w => gulf || w.style !== 'thobe');
 }
 
 /* The style a person has settled on, read from every place it can be
@@ -402,8 +427,10 @@ export function renderPortraitSvg(person, size = 64, opts = {}) {
     : natHair;
 
   const irisSpec = IRIS_COLORS[(app.irisIdx ?? (seed % IRIS_COLORS.length)) % IRIS_COLORS.length];
-  const wardrobeIdx = app.wardrobeIdx !== undefined ? Number(app.wardrobeIdx) : (seed % WARDROBE_STYLES.length);
-  const ward = WARDROBE_STYLES[wardrobeIdx % WARDROBE_STYLES.length];
+  const pool = wardrobePoolFor(person);
+  const ward = app.wardrobeIdx !== undefined
+    ? (pool.find(w => w.id === Number(app.wardrobeIdx)) || pool[seed % pool.length])
+    : pool[seed % pool.length];
   const hijab = HIJAB_PALETTES[seed % HIJAB_PALETTES.length];
 
   /* Headwear resolution (supports explicit customization OR cultural defaults) */

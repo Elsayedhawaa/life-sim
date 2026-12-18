@@ -2,7 +2,7 @@ import {ramadanBeginsNow,eidMonth} from './ramadanDates.js';
 import { holdsDegree } from '../systems/qualifications.js';
 import { schoolPlaceOpensNow } from '../systems/schoolCalendar.js';
 import{ALL_VACATIONS}from'./megaCareerEduMedical.js';
-import{childSchoolQuote,enrollChildSchoolYear}from'../systems/educationFunding.js';
+import{childSchoolQuote,enrollChildSchoolYear,startMusicLessons}from'../systems/educationFunding.js';
 import{permitRenewalQuote,renewCurrentPermit,returnToHomeCountry,premiumResidencyQuote,applyPremiumOrGoldenResidency}from'../systems/visaMigrationEngine.js';
 import{CARS_MEGA_CATALOG,carSoldInCountry,carOnShowroomFloor}from'./megaCarsAndShop.js';
 import{setStudyEffort,computeEndOfService,resignCurrentJob,usdMonthlyPayToLocal,internMonthlyPayToLocal}from'../systems/careerEducationEngine.js';
@@ -1729,32 +1729,34 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       // names the car), and the money is charged through the ledger. The
       // choice says so plainly instead of pretending a shop item exists.
       const carName = (S.cars && S.cars[0]) ? S.cars[0].name : 'your car';
+      const tyre = S.country === 'usa' ? 'tire' : 'tyre';
+      const Tyre = S.country === 'usa' ? 'Tire' : 'Tyre';
       const fitTyre = (st, price, kind) => {
-        walletMove(st, -price, `Buy a ${kind} tyre, fitted to ${carName}`, 'money');
+        walletMove(st, -price, `Buy a ${kind} ${tyre}, fitted to ${carName}`, 'money');
         const car = st.cars && st.cars[0];
         if (car) car.condition = clamp((car.condition ?? 95) + (kind === 'new' ? 12 : 6), 20, 100);
         st.player.vitals.stress = clamp(st.player.vitals.stress + (kind === 'new' ? (+2) : (+4)));
-        recordJournal(st, `You bought a ${kind} tyre for ${formatMoney(price, S.country)} and had it fitted to your ${carName}.`, 'money');
+        recordJournal(st, `You bought a ${kind} ${tyre} for ${formatMoney(price, S.country)} and had it fitted to your ${carName}.`, 'money');
       };
       return {
         key: 'ev_money_flat_tyre',
         category: 'money',
-        title: "A Flat Tyre on the Way Home",
-        text: `The steering pulls hard to one side and the tyre is flat on the rim. The nearest tyre shop charges ${formatMoney(A, S.country)} for a new one, ${formatMoney(B, S.country)} for a used one that will last a while. Either way it is fitted to your ${carName} there and then.`,
+        title: `A Flat ${Tyre} on the Way Home`,
+        text: `The steering pulls hard to one side and the ${tyre} is flat on the rim. The nearest ${tyre} shop charges ${formatMoney(A, S.country)} for a new one, ${formatMoney(B, S.country)} for a used one that will last a while. Either way it is fitted to your ${carName} there and then.`,
         choices: [
           {
-            label: `Buy a new tyre, fitted to your car (${formatMoney(A, S.country)})`,
+            label: `Buy a new ${tyre}, fitted to your car (${formatMoney(A, S.country)})`,
             effect: (st) => { fitTyre(st, A, 'new'); },
           },
           {
-            label: `Buy a used tyre, fitted to your car (${formatMoney(B, S.country)})`,
+            label: `Buy a used ${tyre}, fitted to your car (${formatMoney(B, S.country)})`,
             effect: (st) => { fitTyre(st, B, 'used'); },
           },
           {
             label: "Fit the spare and deal with it tomorrow",
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              recordJournal(st, `You fitted the spare tyre in the dark and promised yourself you would deal with it tomorrow.`, 'money');
+              recordJournal(st, `You fitted the spare ${tyre} in the dark and promised yourself you would deal with it tomorrow.`, 'money');
             },
           },
         ],
@@ -8673,15 +8675,15 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_school_music_lesson',
         category: 'school',
         title: "Music Lessons",
-        text: `The school offers music lessons. An instrument, a teacher, ${formatMoney(A, S.country)} a month. You have always wanted to play, and the teacher says you have a good ear.`,
+        text: `The school offers music lessons. An instrument, a teacher, ${formatMoney(A, S.country)} a month for 12 months (estimated fee). You have always wanted to play, and the teacher says you have a good ear.`,
         choices: [
           {
-            label: "Take the lessons",
+            label: `Take the lessons (${formatMoney(A, S.country)} a month for 12 months)`,
             effect: (st) => {
-              walletMove(st, -A, 'Take the lessons', 'school');
-              if (st.skills) st.skills.creativity = clamp(st.skills.creativity + (+5));
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+4));
-              recordJournal(st, `You took music lessons for ${formatMoney(A, S.country)} a month, and learned to play properly.`, 'school');
+              const r=startMusicLessons(st,A);
+              if(!r.ok){recordJournal(st,r.msg,'money');return;}
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
+              recordJournal(st, r.msg, 'school');
             },
           },
           {

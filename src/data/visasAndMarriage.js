@@ -33,8 +33,17 @@ export const VISA_FREE_EDGES = {
   tur: ['jpn', 'sgp', 'bra'],
   bra: ['gbr', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'jpn', 'sgp', 'tur']
 };
+/* Four-lives Slice A: Schengen membership by year. The area opened
+   in 1995 (Germany, France, Netherlands among the first), Italy
+   joined in 1997, Sweden in 2001 and Switzerland in 2008. A Swiss
+   or Swedish trip before its year is a national visa, and there is
+   no Schengen visa at all before 1995. */
+export const SCHENGEN_FROM = { deu: 1995, fra: 1995, nld: 1995, ita: 1997, swe: 2001, che: 2008 };
+export function schengenCoversInYear(year) {
+  return Object.keys(SCHENGEN_FROM).filter(c => Number(year) >= SCHENGEN_FROM[c]);
+}
 export const TOURIST_VISA_COVERS = {
-  schengen_c: ['deu', 'fra', 'ita', 'nld'],
+  schengen_c: ['deu', 'fra', 'ita', 'nld', 'swe', 'che'],
   us_b1b2: ['usa'],
   uk_visitor: ['gbr'],
   can_trv: ['can'],
