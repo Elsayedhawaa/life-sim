@@ -1396,7 +1396,7 @@ export function buildCareerWarningScene(S,snapshot){
           if (b) rememberDeed(stt, b, 'warning_accepted', 'You accepted a formal warning and committed to improving.', { respect: 2 });
           const gain = stt.career.job.performance < 70 ? 2 : stt.career.job.performance < 85 ? 1 : 0;
           if (stt.career.job) stt.career.job.performance = clamp(stt.career.job.performance + gain, 0, 95);
-          recordJournal(stt, `You accepted the formal warning from ${boss.firstName} and committed to improving.`, 'career');
+          recordJournalCapped(stt, `warning_accepted_${boss.firstName}`, [`You accepted the formal warning from ${boss.firstName} and committed to improving.`], 'career', 3);
         }
       },
       {

@@ -76,7 +76,9 @@ export function openBusinesses(S) { return businessesOf(S).filter((b) => b && !b
 /* A company still being planned, prepared or waiting to open has no stock, staff turnover, customers or trading premises to suffer a fire, a theft or a tax inspection. Legacy businesses with no enterprise record count as trading. */
 export function businessIsOperating(b) {
   const stage = b && b.enterprise && b.enterprise.stage;
-  return !!b && !(stage === 'planning' || stage === 'preparing' || stage === 'ready');
+  /* A closed business is history, not a trading shop: no supplier, fire
+     or staffing event may land on a dead bookstore. */
+  return !!b && !b.dead && !(stage === 'planning' || stage === 'preparing' || stage === 'ready');
 }
 export function operatingBusinessesOf(S) { return businessesOf(S).filter(businessIsOperating); }
 

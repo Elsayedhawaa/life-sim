@@ -46,6 +46,10 @@ import { adjustCreditScore } from './creditScoreScale.js';
    formula is the v670 one below, moved unchanged. */
 export function hospitalVisitCost(S, sector = 'public') {
   if (S.player.age < 18) return 0;
+  /* NHS care in the UK is free at the point of use for a resident; a US
+     public hospital is not the NHS and bills. One "public" price for
+     both countries was wrong in both directions. */
+  if (sector === 'public' && S.country === 'gbr' && (S.legal?.citizenships || []).includes('gbr')) return 0;
   const cObj = getCountry(S.country);
   const consultFee = consultationFeeLocal(S.country, S.year);
   const publicFee = publicConsultationFeeLocal(S.country, S.year);
@@ -82,9 +86,11 @@ export function visitHospitalCheckup(S, sector = 'public') {
   /* v670 - A PUBLIC FEE IS NOT A PERCENTAGE OF A PRIVATE ONE (see hospitalVisitCost). */
   const cost = hospitalVisitCost(S, sector);
 
-  if (!isMinor && S.money.cash < cost) {
+  if (!isMinor && sector !== 'public' && S.money.cash < cost) {
     return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${hospLabel}.` };
   }
+  /* Public care is not turned away for negative cash: the bill is
+     recorded and owed. */
   if (cost > 0) {
     walletMove(S, -cost, `Medical consultation at ${hospLabel}`, 'medical');
   }
@@ -109,11 +115,19 @@ export function visitHospitalCheckup(S, sector = 'public') {
   let curedLabel = null;
   let managedLabel = null;
   let alreadyManagedLabel = null;
+  /* A fracture heals in months. One still on the record a year later is
+     healed history, not a condition to manage for decades or offer
+     repair on. */
+  S.medical.conditions = S.medical.conditions.filter(c => !(c.id === 'fracture' && S.year - (c.sinceYear || S.year) >= 1));
   if (S.medical.conditions.length > 0) {
-    const cond = S.medical.conditions.find(c => !isSeriousCondition(c.id) && !c.managed)
+    /* Hypertension is exactly what a checkup measures: it is reviewed
+       and put under a plan here, never passed over for a lesser row. */
+    const cond = S.medical.conditions.find(c => c.id === 'hypertension' && !c.managed)
+      || S.medical.conditions.find(c => !isSeriousCondition(c.id) && !c.managed)
+      || S.medical.conditions.find(c => c.id === 'hypertension')
       || S.medical.conditions.find(c => !isSeriousCondition(c.id)) || null;
     if (cond && cond.managed) alreadyManagedLabel = cond.label;
-    else if (cond && cond.chronic) {
+    else if (cond && (cond.chronic || cond.id === 'hypertension')) {
       cond.managed = true;
       cond.treatmentStatus = 'managed';
       cond.lastTreatmentPeriod = period;
@@ -166,7 +180,7 @@ export function deliverPendingMedicalResults(S) {
   for (const r of due) {
     const still = (S.medical.conditions || []).filter(c => (r.matchIds || []).includes(c.id));
     for (const c of still) c.lastScreenedPeriod = period;
-    recordJournal(S, `${r.label} result is back. ${still.length ? `Matching recorded conditions reviewed: ${still.map(c => c.label || c.id).join(', ')}.` : 'No matching recorded condition.'} Screening alone does not treat disease.`, 'health');
+    recordJournal(S, `${r.label} result is back. ${still.length ? `Matching recorded conditions reviewed: ${still.map(c => c.label || c.id).join(', ')}.` : 'It found no matching recorded condition; that is not a clean bill of health for everything else.'} Screening alone does not treat disease.`, 'health');
   }
   return due.length;
 }
@@ -363,8 +377,13 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   if(kind==='test'&&(item.waitMonths||0)>0){
     const duePeriod=period+item.waitMonths;
     S.medical.pendingResults=[...(S.medical.pendingResults||[]),{id,label:item.label,takenPeriod:period,duePeriod,matchIds:matches.map(c=>c.id)}];
-    recordJournal(S,`Sample taken for ${item.label}. The lab result is expected in ${medicalPeriodLabel(duePeriod)}.`,'health');
-    return {ok:true,msg:`Sample taken, result expected ${medicalPeriodLabel(duePeriod)}.`};
+    const imaging = /^(ct_|mri_)/.test(id) || /\b(CT|MRI|scan|x-ray|ultrasound)\b/i.test(item.label);
+    const biopsy = /biopsy/i.test(item.label) || /biopsy/.test(id);
+    const doneWords = imaging ? `${item.label} scan done. The images are with the radiologist`
+      : biopsy ? `Biopsy sample taken for ${item.label}. The tissue is with the lab`
+      : `Sample taken for ${item.label}. The lab has it`;
+    recordJournal(S,`${doneWords}; the result is expected in ${medicalPeriodLabel(duePeriod)}.`,'health');
+    return {ok:true,msg:`${imaging ? 'Scan done' : biopsy ? 'Biopsy sample taken' : 'Sample taken'}, result expected ${medicalPeriodLabel(duePeriod)}.`};
   }
   if(kind==='test'){
     for(const c of matches)c.lastScreenedPeriod=period;
@@ -1562,7 +1581,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
       addOnce('ad_midlife_perspective', () => ({
         key: 'ad_midlife_perspective',
         category: 'life',
-        title: age < 50 ? 'Forty Candles & Looking Back' : 'Looking Back',
+        title: age === 40 ? 'Forty Candles & Looking Back' : 'Looking Back',
         text: `At ${age}, a quiet evening brings the years back. You weigh what deserves the best of your remaining energy.`,
         choices: [
           {

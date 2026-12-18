@@ -109,8 +109,14 @@ export function settleChildSupportMonth(S,available){
       const ex=S.people[order.spouseId];ex.career??={};
       const exCountry=ex.residenceCountry||S.country;
       const savings=convertCurrency(Math.max(0,Number(ex.career.savingsLocal)||0),exCountry,S.country,S.year);
+      const income=convertCurrency(Math.max(0,Number(ex.career.monthlyIncomeNative)||0),exCountry,S.country,S.year);
       const due=amount+Math.round(convertCurrency(order.arrears||0,order.country,S.country,S.year));
-      const paid=Math.min(due,savings);ex.career.savingsLocal=Math.max(0,(Number(ex.career.savingsLocal)||0)-convertCurrency(paid,S.country,exCountry,S.year));incoming+=paid;order.lastPaid=paid;
+      /* Support is paid from income as it arrives, not only from a
+         savings pile that runs dry: a wealthy ex does not stop paying
+         before the child is 18 because savingsLocal hit zero. */
+      const paid=Math.min(due,savings+income);
+      const fromSavings=Math.min(paid,savings);
+      ex.career.savingsLocal=Math.max(0,(Number(ex.career.savingsLocal)||0)-convertCurrency(fromSavings,S.country,exCountry,S.year));incoming+=paid;order.lastPaid=paid;
       order.arrears=convertCurrency(due-paid,S.country,order.country,S.year);
     }
   }

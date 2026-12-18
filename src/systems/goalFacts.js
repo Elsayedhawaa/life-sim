@@ -151,7 +151,7 @@ function goalProgressRaw(S, g) {
   }
   if (g.id === 'g_home') {
     if (S.housing.properties.length > 0) return { pct: 100, text: `${S.housing.properties.length} ${S.housing.properties.length === 1 ? 'home' : 'homes'} owned` };
-    if (S.housing.mode === 'rent') return { pct: 50, text: 'Renting a home of your own. Buying would finish this goal' };
+    if (S.housing.mode === 'rent') return { pct: 100, text: 'Renting a home of your own' };
     return { pct: 0, text: ((S.player?.age ?? 0) < 18 ? 'No home of your own yet. You live with your family until you are 18' : 'No home of your own yet. Rent or buy on the Real Estate tab') };
   }
   if (g.id === 'g_family') {
@@ -201,7 +201,7 @@ function goalStageEval(S, g, live) {
       case 'year_in_work': return (S.career.yearsExperience || 0) >= 1 || (S.career.job?.monthsInRole || 0) >= 12;
       case 'has_savings': return (S.money.savings || 0) > 0;
       case 'has_own_home': return ['rent', 'owned'].includes(S.housing.mode) || S.housing.properties.length > 0 || !!S.housing.currentHomeId;
-      case 'owns_home': return S.housing.properties.length > 0;
+      case 'owns_home': return ['rent', 'owned'].includes(S.housing.mode) || (S.housing.properties || []).some(p => !(S.housing.mode === 'rent' && p.id === S.housing.currentHomeId));
       case 'home_furnished': return furnished;
       case 'one_close_bond': return closeCircle >= 1;
       case 'married_or_three_bonds': return isMarried(S) || closeCircle >= 3;
@@ -209,8 +209,8 @@ function goalStageEval(S, g, live) {
       case 'has_passport': return (S.legal.passports || []).length > 0;
       case 'living_abroad': return S.country !== S.homeCountry;
       case 'second_passport': return hasSecondStatusAbroad(S);
-      case 'has_business': return !!S.career.business;
-      case 'team_of_six': return (S.career.business?.employees || 0) >= 6;
+      case 'has_business': return (S.career.businesses || []).some(b => b && !b.dead) || !!(S.career.business && !S.career.business.dead);
+      case 'team_of_six': return Math.max(0, ...(S.career.businesses || []).filter(b => b && !b.dead).map(b => b.employees || (b.staff || []).length || 0), S.career.business && !S.career.business.dead ? (S.career.business.employees || 0) : 0) >= 6;
       case 'is_married': return isMarried(S);
       case 'married_or_widowed': return isMarried(S) || (S.relations.widowedSpouseIds || []).length > 0;
       case 'honored_parents': return hasHonoredParents(S);

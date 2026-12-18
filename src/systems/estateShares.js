@@ -29,12 +29,24 @@ export function heirsOf(S, deceasedId) {
   if (!d) return null;
   const out = { spouse: null, spouses: [], children: [], parents: [], siblings: [] };
   if (deceasedId === 'player') {
-    for (const id of S.relations?.spouseIds || []) {
+    const spouseIdSet = new Set(S.relations?.spouseIds || []);
+    for (const c of S.marriage?.couples || []) {
+      if (c?.stage === 'married') for (const pid of c.partners || []) if (pid !== 'player') spouseIdSet.add(pid);
+    }
+    for (const person of Object.values(S.people || {})) {
+      if (person && person.alive && (person.role === 'spouse')
+        && person.maritalStatus !== 'divorced' && person.maritalStatus !== 'widowed') spouseIdSet.add(person.id);
+    }
+    for (const id of spouseIdSet) {
       const sp = S.people?.[id];
-      if (sp && sp.alive) out.spouses.push(sp);
+      if (sp && sp.alive && sp.role !== 'ex_spouse' && sp.maritalStatus !== 'divorced') out.spouses.push(sp);
     }
     out.spouse = out.spouses[0] || null;
-    for (const id of S.relations?.childIds || []) {
+    const childIdSet = new Set(S.relations?.childIds || []);
+    for (const person of Object.values(S.people || {})) {
+      if (person && person.alive && ((person.parentIds || []).includes('player') || person.role === 'child')) childIdSet.add(person.id);
+    }
+    for (const id of childIdSet) {
       const c = S.people?.[id];
       if (c && c.alive) out.children.push(c);
     }
@@ -59,7 +71,8 @@ export function heirsOf(S, deceasedId) {
     return out;
   }
   /* Spouse: the other parent in this household, or a recorded spouse. */
-  const spouseIds = [...(d.spouseIds || []), ...(d.spouseId ? [d.spouseId] : [])];
+  const spouseIds = [...(d.spouseIds || []), ...(d.spouseId ? [d.spouseId] : []), ...(d.partnerId && d.maritalStatus === 'married' ? [d.partnerId] : [])];
+  if ((d.role === 'spouse' || d.role === 'partner') && d.maritalStatus !== 'divorced') spouseIds.push('player');
   for (const id of spouseIds) {
     const sp = S.people?.[id];
     if (sp && sp.alive && sp.id !== deceasedId && !out.spouses.some(x => x.id === sp.id)) out.spouses.push(sp);
@@ -147,13 +160,29 @@ export function estateValue(S, deceasedId) {
     if (savings > 0) parts.push({ label: 'savings', amount: savings });
     if (certs > 0) parts.push({ label: 'bank certificates', amount: Math.round(certs) });
     if (invs > 0) parts.push({ label: 'investments', amount: Math.round(invs) });
-    const total = Math.max(0, Math.round(computeNetWorthLocal(S)));
+    /* A pension is not estate cash in any of the lives: the pot pays a
+       survivor benefit to a spouse under the pension's own rules, it is
+       not divided among heirs. It leaves the estate total here and is
+       reported separately as survivorPension. */
+    const pen = S.career?.market?.pension;
+    const pensionPot = Math.max(0, Math.round((Number(pen?.pot) || 0) + (Number(pen?.paidOut?.remaining) || 0)));
+    const monthlyPension = Math.max(0, Math.round(Number(S.career?.monthlyPension) || 0));
+    const total = Math.max(0, Math.round(computeNetWorthLocal(S)) - pensionPot);
     const named = parts.reduce((n, p) => n + p.amount, 0);
     const rest = total - named;
-    if (rest > 0) parts.push({ label: 'the rest of what you own: cars, the home, gold, pension, business stakes', amount: rest });
+    if (rest > 0) parts.push({ label: 'the rest of what you own: cars, the home, gold, business stakes', amount: rest });
     else if (rest < 0 && parts.length) parts[parts.length - 1].amount += rest;
     const sum = parts.reduce((n, p) => n + p.amount, 0);
-    return { total: sum, gross: sum, debts: 0, net: sum, parts, country: d.residenceCountry || S.country };
+    const heirs = heirsOf(S, 'player');
+    const survivor = heirs?.spouse || null;
+    return { total: sum, gross: sum, debts: 0, net: sum, parts, country: d.residenceCountry || S.country,
+      survivorPension: (pensionPot > 0 || monthlyPension > 0) ? {
+        pot: pensionPot, monthlyPension,
+        survivorId: survivor?.id || null, survivorName: survivor ? (survivor.fullName || survivor.firstName) : null,
+        note: survivor
+          ? `The pension is not part of the estate. ${survivor.fullName || survivor.firstName} may claim a survivor pension under the pension rules, separate from these shares.`
+          : 'The pension is not part of the estate and no spouse survives to claim a survivor pension.'
+      } : null };
   }
   const country = d.residenceCountry || S.country;
   const inEstateMoney = (amount, from) => {
@@ -227,6 +256,10 @@ export function deferredMahrDebt(S, deceasedId) {
   const wives = [];
   for (const c of S.marriage?.couples || []) {
     if (!c || c.stage !== 'married') continue;
+    /* Four-lives Slice A: deferred mahr is a debt only where the
+       marriage contract carries one. A USA or UK marriage creates no
+       mahr debt on the estate, whatever a stale record holds. */
+    if (!['egy', 'sau', 'uae'].includes(c.country || S.country)) continue;
     const owed = Math.max(0, Math.round((Number(c.money?.mahrDeferred) || 0) - (Number(c.money?.mahrDeferredPaid) || 0)));
     if (owed > 0) wives.push({ wifeId: (c.partners || []).find(pid => pid !== 'player') || null, coupleId: c.id, owed });
   }
@@ -345,6 +378,17 @@ export function estateSettlement(S, deceasedId, opts = {}) {
      the capital is right and it passes to the children, not to her. */
   if (law.law === 'england_wales') {
     const kids = h.children;
+    /* England and Wales has testamentary freedom: a drafted will naming
+       an heir decides (Archie takes all only because the will says so,
+       and the page must say that), the statutory shares below are
+       intestacy and apply only where there is no will. */
+    const namedHeir = willPlan?.draftedYear && willPlan?.primaryHeirId ? (S.people?.[willPlan.primaryHeirId] || null) : null;
+    if (namedHeir && namedHeir.alive && namedHeir.id !== deceasedId) {
+      const relation = namedHeir.id === h.spouse?.id ? (namedHeir.gender === 'f' ? 'wife' : 'husband')
+        : kids.some(c => c.id === namedHeir.id) ? ((namedHeir.gender || 'm') === 'f' ? 'daughter' : 'son') : 'named heir';
+      lines.push({ id: namedHeir.id, name: namedHeir.fullName || namedHeir.firstName, relation, fraction: 1, amount: distributable, byWill: true });
+      return finish({ willHeirId: namedHeir.id, lawLabel: 'the will, as England and Wales lets a will decide' });
+    }
     if (h.spouse && kids.length === 0 && h.parents.length === 0) {
       pushSpouseShare(distributable);
       return finish();

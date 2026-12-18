@@ -16,7 +16,7 @@ import{usStatePension}from './usRetirement.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
 import {degreeProgramFor,programsForCountry} from '../data/degreePrograms.js';
-import {canonicalUniversityId,canonicalUniversityName,universitySectorLabel,universityFoundedYear} from '../data/institutions.js';
+import {canonicalUniversityId,canonicalUniversityName,universitySectorLabel,universityFoundedYear,universityCity} from '../data/institutions.js';
 /* ============================================================================
    World Life 2.0 — Education, National Exams, Conscription, Career & Business
    Strict age-outs, real exam cutoffs (Tansik / UCAS / SAT / Abitur), authentic
@@ -26,6 +26,7 @@ import {canonicalUniversityId,canonicalUniversityName,universitySectorLabel,univ
 import { presentAbroadDestinations, studyAbroadOpen, restoreAbroadDecision } from './studyAbroadScenes.js';
 import { stageSchoolFits, schoolGenderFits, normalizeLanguages } from '../core/stateTruth.js';
 import { familyCoversUniversity,chargeFamilyEducation,recordEducationFeeCharge } from './educationFunding.js';
+import { narrativeLoanQuote } from './narrativeLoans.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
@@ -38,7 +39,7 @@ import {
   getUniversitiesFor,
   getEmployersFor
 } from '../data/institutions.js';
-import { SCHOLARSHIPS, scholarshipName, INTERNSHIPS, CLUBS, clubInYear, SCHOOL_TRACKS, EGY_TANSIK_REAL, EGY_TANSIK_UNI_DELTA, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
+import { SCHOLARSHIPS, scholarshipName, INTERNSHIPS, CLUBS, clubInYear, SCHOOL_TRACKS, tracksOpenIn, trackOpenIn, EGY_TANSIK_REAL, EGY_TANSIK_UNI_DELTA, TRACK_SYSTEM_INFO } from '../data/educationExtras.js';
 import {
   V1_CAREER_TRACKS,
   EXTRA_MODERN_TRACKS,
@@ -68,7 +69,7 @@ export { listAllBusinessVentures };
 
 function buildHighSchoolStrategyScene(S) {
   const cObj = getCountry(S.country);
-    const examName = cObj.examSystem.name;
+    const examName = S.country === 'gbr' && S.year < 1988 ? 'O-levels & A-Levels' : cObj.examSystem.name;
     const tutorLabel = cObj.examSystem.tutoringLabel;
     const tutorBudget=eraLocalCost((cObj.examSystem.tutoringMonthly2026||0)*3,S.country,S.year);
     const canFamilyAffordTutor=familyCanAffordSchool(S,tutorBudget);
@@ -584,7 +585,7 @@ export function eligibleMajorsFor(S, uni, score = null) {
 export function presentPostHighSchoolCrossroads(S) {
   const cObj = getCountry(S.country);
   const score = S.education.highSchoolScore || 65;
-  const unis = getUniversitiesFor(S.country, S.year);
+  const unis = getUniversitiesFor(S.country, S.year, S.player.gender);
 
   /* Full university list: every university in the country is a choice.
      Picking one opens the major picker — the PLAYER picks the major,
@@ -731,7 +732,18 @@ export function enrollInUniversity(S, uniObj, majorId, scholarshipPct = 0) {
 
 
   spawnUniversityPeer(S, uniName, major.label);
-  recordJournal(S, `Matriculated at ${uniName} reading ${major.label} (${major.years}-year program).`, 'milestone');
+  /* Four-lives Slice A: enrolling moves you to the university's city.
+     MIT is in Cambridge, not Chicago; Hull is not Manchester. The
+     move is journalled in the same line, never a silent teleport. */
+  const uniCity = universityCity(uniObj, S.year);
+  let moveNote = '';
+  if (uniCity && uniObj.country === S.country && uniCity !== S.city) {
+    moveNote = ` You moved from ${S.city} to ${uniCity} for university.`;
+    S.city = uniCity;
+    if (S.housing && ['small_town', 'village'].includes(S.housing.settlement)) S.housing.settlement = 'suburb';
+  }
+  S.education.university.city = uniCity || S.city;
+  recordJournal(S, `Matriculated at ${uniName} reading ${major.label} (${major.years}-year program).${moveNote}`, 'milestone');
   /* Two-lives Slice C: enrolling from the Education tab clears the Gazette
      post-school decision, so the same choice is never offered twice and a
      second enrolment cannot be started from a stale card. */
@@ -954,10 +966,11 @@ export function universityAffordability(S, uni,majorId=null) {
       paths: []
     };
   }
-  if (S.player.age < 30 && familyCoversUniversity(S, annualTuition, uni.country)) {
+  const programmeYears=majorId?(degreeProgramFor(S.country,majorId,uni,S.year)?.years||4):4;
+  if (S.player.age < 30 && familyCoversUniversity(S, annualTuition, S.country,{years:programmeYears})) {
     return {
       annualTuition, status: 'covered', short: 'parents can pay from savings',
-      line: `Your family covers the ${formatMoney(annualTuition, S.country)} for one year from their savings. Later years need renewed funding.`,
+      line: `Your family covers ${formatMoney(annualTuition, S.country)} a year for the ${programmeYears}-year degree from savings (estimated family funds, after keeping an emergency buffer).`,
       paths: []
     };
   }
@@ -967,7 +980,7 @@ export function universityAffordability(S, uni,majorId=null) {
     paths.push(`A cheaper university: ${cheap.name} (public, ${formatMoney(annualUniversityBudget(S, cheap), S.country)}/yr).`);
   }
   paths.push('A full scholarship, see Named Scholarships below; winning one pays university fees in full.');
-  paths.push(S.player.age<21?'Personal bank loans open at 21; there is no student-loan product.':'Finance has ordinary personal loans, subject to credit checks and repayments. There is no special student loan.');
+  paths.push(`An estimated student loan can cover the degree at 6% a year, deferred while you study, then 60 monthly payments; one student loan at a time.`);
   paths.push('Work for a year first, save, then reapply.');
   if (cash >= annualTuition) {
     return {
@@ -1096,8 +1109,9 @@ export function chooseSchool(S, schoolId) {
   edu.schoolName = school.name;
   edu.schoolNameGeneric = false;
   edu.schoolTier = school.tier;
+  edu.schoolCity = school.city || S.city;
   syncTrackToSchool(S, school);
-  recordJournal(S, `Your family chose ${school.name} (${school.tier}) for your schooling.`, 'milestone');
+  recordJournal(S, `Your family chose ${school.name} (${school.tier})${edu.schoolCity && edu.schoolCity !== S.city ? ` in ${edu.schoolCity}; you board there in term time and come home to ${S.city}` : ''} for your schooling.`, 'milestone');
   return { ok: true, msg: `School set to ${school.name}.` };
 }
 
@@ -1128,6 +1142,7 @@ export function changeSchool(S, schoolId) {
   edu.schoolName = school.name;
   edu.schoolNameGeneric = false;
   edu.schoolTier = school.tier;
+  edu.schoolCity = school.city || S.city;
   edu.academicSkill = clamp(edu.academicSkill + (school.tier === 'international' ? 2 : school.tier === 'private' ? 1 : 0));
   /* v2.7 — the track follows the school. Moving to a school that teaches a
      different system switches the track with it (and says so); moving
@@ -1151,7 +1166,9 @@ export function changeSchool(S, schoolId) {
   /* A move is a new teacher from the day he arrives, not from the next yearly
      tick: the old record is archived and the new one named here. */
   const newTeacher = ensureTeacherRecord(S);
-  recordJournal(S, `You moved from ${oldName || 'your old school'} to ${school.name} (${school.tier}${familyPays ? ', family covers the fees' : `, you paid ${formatMoney(fee, S.country)}`}).${newTeacher ? ` Your teacher there is ${newTeacher.name}.` : ''}${trackNote}`, 'milestone');
+  const schoolCityNote = edu.schoolCity && edu.schoolCity !== S.city
+    ? ` The school is in ${edu.schoolCity}; you board there in term time and come home to ${S.city}.` : '';
+  recordJournal(S, `You moved from ${oldName || 'your old school'} to ${school.name} (${school.tier}${familyPays ? ', family covers the fees' : `, you paid ${formatMoney(fee, S.country)}`}).${schoolCityNote}${newTeacher ? ` Your teacher there is ${newTeacher.name}.` : ''}${trackNote}`, 'milestone');
   return { ok: true, msg: familyPays ? `Moved to ${school.name}, your family covers the fees.${trackNote}` : `Moved to ${school.name}, you paid ${formatMoney(fee, S.country)} for the first year.${trackNote}` };
 }
 
@@ -1164,6 +1181,8 @@ export function setTrack(S, trackId) {
   const tracks = SCHOOL_TRACKS[S.country] || [];
   const track = tracks.find(t => t.id === trackId);
   if (!track) return { ok: false, msg: 'That track is not offered in this country.' };
+  if (!trackOpenIn(track, S.year))
+    return { ok: false, msg: `The ${track.label} track does not exist in ${S.year}.` };
   if (edu.trackId === trackId) return { ok: false, msg: `You are already on the ${track.label} track.` };
   /* v2.7 — the track follows the school. A cross-system track is not a free
      switch: it needs a school that teaches that system. Say which school,
@@ -1317,9 +1336,11 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   if (!['graduated_high', 'completed'].includes(edu.stage)) {
     return { ok: false, msg: 'Finish secondary school and sit the national exam first.' };
   }
-  const uni = getUniversitiesFor(S.country, S.year).find(u => u.id === canonicalUniversityId(uniId));
+  const uni = getUniversitiesFor(S.country, S.year, S.player.gender).find(u => u.id === canonicalUniversityId(uniId));
   if (!uni) {
     const later = getUniversitiesFor(S.country, 9999).find(u => u.id === canonicalUniversityId(uniId));
+    if (later && canonicalUniversityId(uniId) === 'sau_kfupm' && S.player.gender === 'f' && S.year < 2019)
+      return { ok: false, msg: `King Fahd University of Petroleum and Minerals did not admit women in ${S.year}. Its first women students entered in 2019.` };
     if (later) return { ok: false, msg: `${canonicalUniversityName(later.name, later.id)} did not exist in ${S.year}. It was founded in ${universityFoundedYear(later)}.` };
     return { ok: false, msg: 'That university is not in this country.' };
   }
@@ -1341,11 +1362,13 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   /* Use the same family rule as the admission screen and monthly billing. */
   /* A held scholarship pays first: the family is not also charged for
      the same fees in the same enrolment. */
-  const familyPaysTuition = !hasFullScholarship&&!['self','scholarship'].includes(funding)&&familyCoversUniversity(S, annualTuition, uni.country);
-  if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:'Your parents do not have enough savings for the first year.'};
+  const familyPaysTuition = !hasFullScholarship&&!['self','scholarship','loan'].includes(funding)&&familyCoversUniversity(S, annualTuition, S.country,{years:major.years});
+  if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:`Your parents do not have enough estimated savings for the whole ${major.years}-year degree after keeping an emergency buffer.`};
+  const loanPaysTuition=funding==='loan'&&!hasFullScholarship;
+  if(loanPaysTuition&&(S.money.loans||[]).some(l=>l.narrativeKind==='student'))return {ok:false,msg:'You already have a student loan; a second one is not offered.'};
   if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:'Win an eligible first-degree scholarship first.'};
   const familyCovers = familyPaysTuition;
-  if (!familyCovers && annualTuition > 0 && S.money.cash < annualTuition*(1-heldPct)) {
+  if (!familyCovers && !loanPaysTuition && annualTuition > 0 && S.money.cash < annualTuition*(1-heldPct)) {
     /* v2.7 — the refusal names the total and the parts, and offers the real
        paths, like the wedding refusal: never a dead "you need money". */
     const total = annualTuition * major.years;
@@ -1354,14 +1377,15 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
       msg: `${uni.name} costs ${formatMoney(annualTuition, S.country)} a year, ${formatMoney(total, S.country)} over the ${major.years}-year ${major.label} degree.${heldPct > 0 ? ` Your scholarship covers ${Math.round(heldPct * 100)}% of the fees, paid straight to the institution, so your share is ${formatMoney(Math.round(annualTuition * (1 - heldPct)), S.country)} a year.` : ''} ${cashHoldWords(S.money.cash, S.country, true)} in cash and need at least ${formatMoney(Math.round(annualTuition * (1 - heldPct)), S.country)} in hand to start. ${aff.paths.join(' ')}`
     };
   }
-  const scholarshipPays=hasFullScholarship&&!['self','family'].includes(funding);
+  const scholarshipPays=hasFullScholarship&&!['self','family','loan'].includes(funding);
   if(funding==='self'&&S.money.cash<annualTuition*(1-heldPct))return {ok:false,msg:'You need a first-year cash buffer to self-fund.'};
   const pct = scholarshipPays ? heldPct : 0;
   if(familyPaysTuition&&!chargeFamilyEducation(S,annualTuition))return {ok:false,msg:'Parent savings changed. Choose another funding route.'};
   if (scholarshipPays) edu.awardedScholarship = null;
   const enrolled = enrollInUniversity(S, uni, majorId, pct);
   if (!enrolled.ok || !edu.university) return { ok: false, msg: enrolled.msg || 'Enrolment did not go through. No second enrolment was started.' };
-  edu.university.fundingSource = scholarshipPays ? 'scholarship' : familyPaysTuition ? 'family' : 'self';
+  edu.university.fundingSource = scholarshipPays ? 'scholarship' : familyPaysTuition ? 'family' : loanPaysTuition ? 'loan' : 'self';
+  if(loanPaysTuition){const principal=Math.round(annualTuition*major.years*(1-heldPct));const q=narrativeLoanQuote(S,'student',principal);if(q){S.money.loans.push({...q,id:nextId(S,'narrloan'),label:'Student loan, 6% annual (estimated)',country:S.country,narrativeKind:'student',missedMonths:0});recordJournal(S,`You took a modelled student loan of ${formatMoney(principal,S.country)} for ${uni.name}: 6% a year, payments deferred while you study, then 60 monthly payments.`,'money');}}
   if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;
     recordEducationFeeCharge(S, { amount: annualTuition, payer: 'family', institution: uni.name, period: `university year ${S.year}` });}
   if(scholarshipPays && pct > 0) recordEducationFeeCharge(S, { amount: Math.round(annualTuition * pct), payer: 'scholarship', institution: uni.name, period: `university year ${S.year}` });
@@ -1685,7 +1709,15 @@ export const ERA_TRACK_START = {
    driver found is the Central Bank of Egypt's strategy for implementing the Basel Accords, announced to the banks at an expanded meeting in October 2009
    (cbe.org.eg/en/laws-regulations/regulations/basel/strategy); the Basel II regulations followed on 18 December 2012 (cbe.org.eg/en/laws-regulations/regulations/basel/basel-ii).
    Those are rule dates, so a desk may be somewhat later and the year is kept as the first year a source points to. Every other country keeps the catalogue's 1985. */
-const ERA_TRACK_START_BY_COUNTRY = { ev_technician: { egy: 2018 }, quant_risk: { egy: 2009 } };
+/* Four-lives Slice A: online retail and web work reached Egypt years
+   after the USA. A 1998 Cairo board does not list Online Retail
+   Operations or a Webmaster post; Egyptian e-commerce is a 2010s
+   industry (Jumia Egypt 2012) and web-studio work a 2000s one.
+   Modelled first years, stated here. */
+const ERA_TRACK_START_BY_COUNTRY = { ev_technician: { egy: 2018 }, quant_risk: { egy: 2009 },
+  ecommerce_operations: { egy: 2010, sau: 2005, uae: 2005 },
+  ecommerce_growth: { egy: 2012 },
+  web_development: { egy: 2002, sau: 2000, uae: 2000 } };
 const trackStartFor = (id, country) => ERA_TRACK_START_BY_COUNTRY[id]?.[country] ?? ERA_TRACK_START[id];
 /* Slice E: every track carries an explicit era field. Tracks whose data row
    has no availableFrom are either gated above (ERA_TRACK_START), renamed by
@@ -2274,6 +2306,7 @@ export function listAvailableJobs(S) {
       level: bestRung.level,
       title: titleAtEmployer(bestRung.title, employer),
       employer,
+      city: S.city,
       monthlyGross,
       qualifiedByDegree,
       missingBoard,
@@ -2693,7 +2726,8 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
    verdict, and the weakest area so a rejection can say WHY. */
 export function scoreJobInterview(S, jobOffer) {
   const smarts = S.player.vitals.smarts || 0;
-  const expYears = S.career.yearsExperience || 0;
+  const historyYears = (S.career.jobHistory || []).reduce((n, j) => n + Math.max(0, ((j.endYear || S.year) - (j.startYear || S.year))), 0);
+  const expYears = Math.max(S.career.yearsExperience || 0, historyYears);
   const charisma = S.skills?.charisma || 45;
   const charismaBonus = (charisma - 45) * 0.30;
   const wastaBonus = ((S.skills?.wasta || 35) - 35) * 0.22;
@@ -2802,6 +2836,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
   S.career.job = {
     id: jobOffer.id, /* v2.45.x - keep the offer id: the family company post marker and the country_track_level ids used to be dropped here */
     employer: jobOffer.employer,
+    city: jobOffer.city || S.city,
     title: workAuth.partTimeOnly ? `Part-Time ${jobOffer.title}` : jobOffer.title,
     employmentFraction: workAuth.partTimeOnly ? 0.45 : 1,
     track: jobOffer.track,
@@ -2810,7 +2845,7 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
     /* v625: the week this role keeps, stored on the job so the work model, the warnings and the contract card all read the
        same figure the listing showed. Part-time keeps the 20-hour student-visa week. */
     weeklyHours: workAuth.partTimeOnly ? 20 : weeklyHoursForTrack(jobOffer.track, statutoryWeekFor(S.country)),
-    startYear: S.year, payIndexYear: S.year,
+    startYear: S.year, startedAtAbs: S.year*12+S.month, firstPayFraction: 0.5, payIndexYear: S.year,
     monthsInRole: 0, monthsAtFirm: rehire ? (Number(rehire.monthsAtFirm ?? rehire.monthsInRole) || 0) : 0,
     performance: rehire ? (Number(rehire.performance) || 68) : 68,
     ...(rehire?.performanceParts ? { performanceParts: { ...rehire.performanceParts } } : {}),

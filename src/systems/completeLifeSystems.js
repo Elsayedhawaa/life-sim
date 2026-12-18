@@ -77,6 +77,7 @@ import {
   marketAssetName,
   marketAssetOnOffer,
   marketPositionName,
+  marketAssetYield,
   REMITTANCE_CHANNELS
 } from '../data/megaFinanceAndMarkets.js';
 import {
@@ -2300,6 +2301,16 @@ export function drivingLicenceAgeMin(S) {
   return (CAR_LICENCE_RULES[S.country] || {}).ageMin?.B ?? 18;
 }
 
+/* Four-lives Slice A: women could not hold a Saudi driving licence
+   before 24 June 2018. The ban is a refusal with its reason, on the
+   button and at the counter, not a silent lock. */
+export function drivingBanReason(S) {
+  if (S.country === 'sau' && S.player?.gender === 'f'
+      && (S.year < 2018 || (S.year === 2018 && (S.month || 1) < 6)))
+    return 'Women cannot hold a driving licence in Saudi Arabia yet. The ban ends in June 2018.';
+  return null;
+}
+
 /* What remains, in plain words, after any test outcome. The licence
    record's country is Phase 4's to add; this reads only the record that
    exists and never invents a second one. */
@@ -2311,6 +2322,8 @@ export function drivingLicenceNextStep(S) {
     if (!licenceValidIn(S)) return `Your ${getCountry(licenceCountryOf(S)).name} licence runs to ${lic.expiresYear}, but it is not valid for driving in ${getCountry(S.country).name}. Convert it here before you drive; a checkpoint can fine you.`;
     return `Your licence is valid until ${lic.expiresYear}. Nothing to do until renewal.`;
   }
+  const ban = drivingBanReason(S);
+  if (ban) return ban;
   const ageMin = drivingLicenceAgeMin(S);
   if (S.player.age < ageMin) return `You can take the licence test at ${ageMin}. Until then, do not drive.`;
   const { fee, renewal } = drivingLicenceFee(S);
@@ -2329,6 +2342,8 @@ export function obtainOrRenewDrivingLicence(S) {
      for the whole world. Countries without a row fall back to a disclosed
      GAME DESIGN default (300 local-2026 fee, 60% pass, age 18). */
   const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 }, passBase: 0.6, ageMin: { B: 18 }, gameDefault: true };
+  const ban = drivingBanReason(S);
+  if (ban) return { ok: false, msg: ban };
   const ageMin = drivingLicenceAgeMin(S);
   if (S.player.age < ageMin) return { ok: false, msg: `Minimum driving licence age in ${countryNameInSentence(S.country)} is ${ageMin}.` };
   /* A LICENCE THAT IS STILL VALID IS NOT RENEWED, AND NOT CHARGED FOR. The Cars screen used to offer a button on it that
@@ -2422,7 +2437,9 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   if (!brandStockedIn(item.brand, S.country, S.year)) return { ok: false, msg: 'No shop here stocks ' + item.brand + ' in ' + S.year + '.' };
   /* Phase 6: year guard at the till, not only the shelf. Blocks pre-existence and noDate rows;
      a discontinued row (yearTo past) stays buyable as old stock, as before. */
-  if (!item.timeless && (item.noDate === true || typeof item.yearFrom !== 'number' || item.yearFrom > S.year)) return { ok: false, msg: item.brand + ' ' + item.name + ' is not sold in ' + S.year + '.' };
+  if (!item.timeless && (item.noDate === true || typeof item.yearFrom !== 'number' || item.yearFrom > S.year
+      || (item.monthFrom && S.year === item.yearFrom && (S.month || 1) < item.monthFrom)))
+    return { ok: false, msg: item.brand + ' ' + item.name + ' is not sold yet in ' + S.year + '.' };
   if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
   /* A durable already in the inventory is owned, not buyable again off
      the same row. Consumables are used up and may be restocked. */
@@ -2775,6 +2792,26 @@ export function useCardPerk(S, ccId, itemId) {
   return purchaseShopCatalogItem(S, itemId, 'card', { cardId: ccId, perk: true });
 }
 
+export const BOND_TERM_MONTHS={tbill_egy:12,bond_ust10:120,sukuk_sovereign:60};
+export function settleBondMaturities(S){
+ const now=S.year*12+S.month;let paid=0;
+ for(const pos of [...(S.investments||[])]){
+  const term=BOND_TERM_MONTHS[pos.assetId];if(!term)continue;
+  if(!Array.isArray(pos.lots)||!pos.lots.length){pos.lots=[{principal:pos.costBasisLocal||pos.valueLocal,valueLocal:pos.valueLocal,boughtAbs:now,maturityAbs:now+term,couponPct:0,legacy:true}];continue;}
+  for(const lot of [...pos.lots]){
+   if(now<lot.maturityAbs)continue;
+   const proceeds=Math.max(0,Math.round(lot.valueLocal??lot.principal));
+   pos.lots.splice(pos.lots.indexOf(lot),1);
+   pos.valueLocal=Math.max(0,Math.round(pos.valueLocal-proceeds));
+   pos.costBasisLocal=Math.max(0,Math.round((pos.costBasisLocal||0)-(lot.principal||proceeds)));
+   walletMove(S,proceeds,`Maturity proceeds: ${marketPositionName(S,pos)} (principal returned)`,'investment');
+   recordJournal(S,`${marketPositionName(S,pos)} matured: ${formatMoney(proceeds,S.country)} principal returned. Coupons on that lot stop.`,'money');
+   paid+=proceeds;
+  }
+  if(!pos.lots.length&&pos.valueLocal<=0)S.investments.splice(S.investments.indexOf(pos),1);
+ }
+ return paid;
+}
 export function investInMarketAsset(S, assetId, amountLocal) {
   ensureExtendedState(S);
   const asset0 = GLOBAL_MARKET_ASSETS.find(a => a.id === assetId);
@@ -2787,10 +2824,13 @@ export function investInMarketAsset(S, assetId, amountLocal) {
   if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Not enough cash.' };
 
   { const paid = purchase(S, amt, `Invested in ${asset.name}`, 'cash', { category: 'investment' }); if (!paid.ok) return paid; }
+  const termMonths=BOND_TERM_MONTHS[asset.id]||null;
+  const lot=termMonths?{principal:amt,valueLocal:amt,boughtAbs:S.year*12+S.month,maturityAbs:S.year*12+S.month+termMonths,couponPct:asset.dividendPct||0}:null;
   const existing = S.investments.find(i => i.assetId === asset.id);
   if (existing) {
     existing.valueLocal += amt;
     existing.costBasisLocal += amt;
+    if(lot){existing.lots=existing.lots||[];existing.lots.push(lot);}
   } else {
     S.investments.push({
       assetId: asset.id,
@@ -2798,11 +2838,13 @@ export function investInMarketAsset(S, assetId, amountLocal) {
       kind: asset.kind,
       shariaCompliant: asset.shariaCompliant,
       valueLocal: amt,
-      costBasisLocal: amt
+      costBasisLocal: amt,
+      ...(lot?{lots:[lot]}:{})
     });
   }
-  recordJournal(S, `Invested ${formatMoney(amt, S.country)} into ${asset.name}.`, 'money');
-  return { ok: true, msg: `Invested ${formatMoney(amt, S.country)} in ${asset.name}!` };
+  const maturityNote=lot?` It matures in ${termMonths} months; principal is returned then, coupons stop after maturity.`:'';
+  recordJournal(S, `Invested ${formatMoney(amt, S.country)} into ${asset.name}.${maturityNote}`, 'money');
+  return { ok: true, msg: `Invested ${formatMoney(amt, S.country)} in ${asset.name}!${maturityNote}` };
 }
 
 export function liquidateMarketAsset(S, assetId) {
@@ -3140,7 +3182,9 @@ export function surgeryEligibility(S,surg){
  return {ok:true};
 }
 
-export function fertilityCostLocal(S,ft){return Math.round(convertCurrency((ft.costEGP||0)/55.83,'usa',S.country,S.year));}
+/* Modelled clinic budgets (not quotes): USD-2026 anchors scaled by local cost level, so Egypt stays near its EGP prices and the USA is not Egypt's price at FX. */
+const FERTILITY_USD2026={fert_consult:280,iui_cycle:1500,clomid_course:1100,ivf_cycle:16000,icsi_cycle:26000};
+export function fertilityCostLocal(S,ft){const usd=FERTILITY_USD2026[ft?.id]||Math.round((ft?.costEGP||0)/5.6);return Math.max(1,Math.round(eraUsdCost(usd,S.country,S.year)));}
 
 /* Batch12: fertility treatment matches the era. The first IVF baby was
    born in 1978 and ICSI arrived in 1992; clomiphene reached clinics in
@@ -3268,8 +3312,15 @@ export function tripLeaveImpact(S,dest) {
    patches that one row's country at quote/plan/book/render time; every
    consumer of ALL_VACATIONS rows for a specific life goes through it. */
 export function vacationFor(S, v) {
-  if (v && v.id === 'home' && S?.homeCountry) return { ...v, country: S.homeCountry };
-  return v;
+  if (!v) return v;
+  let out = v;
+  if (v.id === 'home' && S?.homeCountry) out = { ...out, country: S.homeCountry };
+  /* Nusuk is a 2023 platform: before it, name and description alike
+     speak of the operator and the paper, never the platform. */
+  if (S && S.year < NUSUK_YEAR && /Nusuk/.test(`${out.name} ${out.desc || ''}`))
+    out = { ...out, name: eraTripName(out.name, S.year),
+      desc: String(out.desc || '').replace(' via Nusuk', '').replace(/\bNusuk\b\s*/g, '') };
+  return out;
 }
 
 export function tripExecutionQuote(S,dest){
@@ -3300,7 +3351,7 @@ export function planTrip(S, destId) {
   const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
   if (dest.pilgrimage === 'hajj' && S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj. There is nothing left to plan.' };
-  if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${dest.name}. Take that trip instead of planning it twice.` };
+  if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${eraTripName(dest.name, S.year)}. Take that trip instead of planning it twice.` };
   if (S.player.age < 18) return { ok: false, msg: 'Trips are planned from age 18. Minors travel with family.' };
 
   const cost = tripCostLocal(S, dest);
@@ -3342,14 +3393,14 @@ export function planTrip(S, destId) {
     papers.push(hajjSeasonLine(S));
   }
   const plan = {
-    id: nextId(S, 'tpl'), destId: dest.id, name: dest.name, country: dest.country,
+    id: nextId(S, 'tpl'), destId: dest.id, name: eraTripName(dest.name, S.year), country: dest.country,
     costLocal: cost, days, departYear, departMonth, papers,
     visaNeeded: !!visa, visaLabel: visa ? visa.regionLabel : null,
     status: 'planned', createdYear: S.year
   };
   S.tripPlans.push(plan);
-  recordJournal(S, `Planned a ${days}-day trip to ${dest.name} (${formatMoney(cost, S.country)}, departing ${departYear}/${departMonth}).`, 'lifestyle');
-  return { ok: true, msg: `Trip planned: ${dest.name}, ${days} days, ${formatMoney(cost, S.country)}, departing ${departYear}/${departMonth}.` };
+  recordJournal(S, `Planned a ${days}-day trip to ${eraTripName(dest.name, S.year)} (${formatMoney(cost, S.country)}, departing ${departYear}/${departMonth}).`, 'lifestyle');
+  return { ok: true, msg: `Trip planned: ${eraTripName(dest.name, S.year)}, ${days} days, ${formatMoney(cost, S.country)}, departing ${departYear}/${departMonth}.` };
 }
 
 /* Cancelling a plan closes it with no charge: planning never took money,
@@ -3444,10 +3495,10 @@ export function takeVacationOrPilgrimage(S, destId) {
     staffTravelApplied = isStaffTravel;
   }
 
-  if (S.money.cash < totalCostLocal) return { ok: false, msg: `Need ${formatMoney(totalCostLocal, S.country)} for ${dest.name}.` };
+  if (S.money.cash < totalCostLocal) return { ok: false, msg: `Need ${formatMoney(totalCostLocal, S.country)} for ${eraTripName(dest.name, S.year)}.` };
   const execution=tripExecutionQuote(S,dest);if(!execution.ok)return{ok:false,msg:execution.reason};
   S.travelCalendar={at:execution.at,daysUsed:(S.travelCalendar?.at===execution.at?S.travelCalendar.daysUsed:0)+execution.days};
-  walletMove(S, -totalCostLocal, `Trip: ${dest.name}`, 'lifestyle');
+  walletMove(S, -totalCostLocal, `Trip: ${eraTripName(dest.name, S.year)}`, 'lifestyle');
 
   /* v2.12 W6: taking a planned trip executes the plan — one plan per journey. */
   const plan = (S.tripPlans || []).find(p => p.destId === dest.id && p.status === 'planned');
@@ -3498,8 +3549,8 @@ export function takeVacationOrPilgrimage(S, destId) {
 
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 12);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 18);
-  recordJournal(S, `Enjoyed a ${dest.days_typical || 5}-day getaway to ${dest.name} (${formatMoney(totalCostLocal, S.country)}).${staffNote}${leaveNote}`, 'lifestyle');
-  return { ok: true, msg: `Great trip to ${dest.name}!${staffNote}${leaveNote}` };
+  recordJournal(S, `Enjoyed a ${dest.days_typical || 5}-day getaway to ${eraTripName(dest.name, S.year)} (${formatMoney(totalCostLocal, S.country)}).${staffNote}${leaveNote}`, 'lifestyle');
+  return { ok: true, msg: `Great trip to ${eraTripName(dest.name, S.year)}!${staffNote}${leaveNote}` };
 }
 
 /* Activity prices are 2026 EGP amounts, not USD. Use the same price
@@ -3873,20 +3924,33 @@ function gigHistory(S, gigId) {
    a month of hustling. */
 export function gigMonthlyPayLocal(S, gig, kind = 'parttime') {
   const cObj = getCountry(S.country);
+  let raw;
   if (kind === 'cash') {
     const benchmark = eraLocalCost(cObj.monthlyBasket2026.rentModest * 0.85, S.country, S.year);
-    return Math.round(benchmark * ((Number(gig.dailyRateUSD) || 0) / 20));
+    raw = benchmark * ((Number(gig.dailyRateUSD) || 0) / 20);
+  } else {
+    const egyEntryMonthly = getCountry('egy').annualSalaryTiers2026.entry / 12;
+    const ratio = (Number(gig.monthlyEGP) || 0) / egyEntryMonthly;
+    raw = (eraSalary(cObj.annualSalaryTiers2026.entry, S.country, S.year) / 12) * ratio;
   }
-  const egyEntryMonthly = getCountry('egy').annualSalaryTiers2026.entry / 12;
-  const ratio = (Number(gig.monthlyEGP) || 0) / egyEntryMonthly;
-  return Math.round((eraSalary(cObj.annualSalaryTiers2026.entry, S.country, S.year) / 12) * ratio);
+  /* Modelled hourly cap: skilled gigs at most 1.6x the local entry hourly wage, ordinary gigs 1.1x. A 15h/week tutor no longer out-earns a full-time entry job. */
+  const skilled=['tutor','language_tutor_online','freelance_dev','translator','graphic_pt','photographer_pt'].includes(gig.id);
+  const hours=gigHoursPerWeek(gig,kind)*4.33;
+  const cap=entryHourlyWageLocal(S)*(skilled?1.6:1.1)*hours;
+  return Math.max(1,Math.round(Math.min(raw,cap)));
 }
 
 /* c35: the Nusuk platform exists from 2023 (era agent, 4 Dec 2026). Before that a Hajj place went through the country's Hajj authority and a licensed operator, on paper. */
 export const NUSUK_YEAR = 2023;
 export function eraTripName(name, year) {
   if (year >= NUSUK_YEAR) return name;
-  return String(name).replace(' (Nusuk)', '').replace('Official Nusuk Hajj Package', 'Hajj Package');
+  return String(name)
+    .replace(' (Nusuk)', '')
+    .replace('Official Nusuk Hajj Package', 'Hajj Package')
+    .replace('Official Nusuk Umrah Package', 'Umrah Package')
+    .replace('Nusuk Umrah', 'Umrah')
+    .replace('Nusuk Hajj', 'Hajj')
+    .replace(/\bNusuk\b\s*/g, '');
 }
 /* c35: places that were not holidays yet. AlUla opened to tourists in 2019; Ras El Hekma in 1997 was a remote Matrouh beach, not a resort (era agent). The hide date for Ras El Hekma is a conservative gate, not a sourced opening year. */
 export function tripOnOffer(S, v) {
@@ -3969,6 +4033,9 @@ function gigRiskLines(S, gig, kind, hoursPerWeek) {
    when, every requirement with met / not-met and the reason, and every risk
    — stated BEFORE the player takes it. The tab renders this; the take
    function enforces it. Never consumes RNG (render-safe). */
+export function gigOfferedHere(S, gig) {
+  return !Array.isArray(gig?.countries) || gig.countries.includes(S.country);
+}
 export function evaluateGig(S, kind = 'parttime', idx = 0) {
   ensureExtendedState(S);
   const list = kind === 'cash' ? V1_CASH_JOBS : V1_PARTTIME_JOBS;
@@ -3980,6 +4047,10 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   const addReq = (reqLabel, met, reason) => requirements.push({ label: reqLabel, met, reason });
 
   const eraMet = (!gig.from || S.year >= gig.from) && (!gig.until || S.year <= gig.until);
+  /* Four-lives Slice A: paid dog walking is a gig of some places, not
+     1998 Cairo or Riyadh. The catalogue row carries its countries. */
+  if (Array.isArray(gig.countries) && !gig.countries.includes(S.country))
+    addReq('Offered here', false, `${label} is not offered in ${countryNameInSentence(S.country)}`);
   addReq('Available in this era', eraMet, eraMet
     ? `Offered in ${S.year}`
     : (gig.from && S.year < gig.from ? `Did not exist yet in ${S.year} (from ${gig.from})` : `Ended by ${gig.until}`));
@@ -4074,9 +4145,8 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
   S.cooldowns[key] = 999999;
   S.gigWorked = { kind, idx, label: ev.label, year: S.year, month: S.month };
 
-  const before = S.money.cash;
-  walletMove(S, ev.pay, `Gig pay, ${ev.label} (${ev.payer})`, 'money');
-  const paid = Math.round((S.money.cash - before) * 100) / 100;
+  const paid = ev.pay;
+  S.money.pendingGigPay={amount:ev.pay,label:ev.label,payer:ev.payer,dueAbs:S.year*12+S.month+1};
 
   const hist = gigHistory(S, ev.gig.id || ev.label);
   hist.months += 1;
@@ -4158,8 +4228,8 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
     if (hurt) { caughtNote += ' Your parents were told. They trust you less.'; recordJournal(S, `Caught working ${ev.label} while under 18. Your parents were told and trust you less.`, 'family'); }
   }
-  recordJournal(S, `Worked ${ev.label} for the month (${ev.hoursPerWeek}h/week, ${formatMoney(paid, S.country)} from ${ev.payer}).`, 'career');
-  return { ok: true, msg: `Earned +${formatMoney(paid, S.country)} (${ev.label}, ${ev.hoursPerWeek}h/week).${complaintNote}${caughtNote} Stress +${stressAdd}${healthCost ? `, Health −${healthCost}` : ''}.` };
+  recordJournal(S, `Booked ${ev.label} for this month (${ev.hoursPerWeek}h/week, estimated pay ${formatMoney(paid, S.country)} from ${ev.payer}, paid at month end).`, 'career');
+  return { ok: true, msg: `${formatMoney(paid, S.country)} booked for month end (${ev.label}, ${ev.hoursPerWeek}h/week, estimated pay).${complaintNote}${caughtNote} Stress +${stressAdd}${healthCost ? `, Health −${healthCost}` : ''}.` };
 }
 
 /* ============================================================================
@@ -4341,7 +4411,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (S.player.age < 18) return { ok: false, msg: 'Loans open at 18.' };
     if (S.money.loans.some(l => l.narrativeKind === 'student')) return { ok: false, msg: 'Clear your existing student loan before taking another.' };
     const q = narrativeLoanQuote(S, 'student', feeLocal);
-    if (!q) return { ok: false, msg: 'No loan quote for this fee.' };
+    if (!q) return { ok: false, msg: `There is no student-loan product in ${countryNameInSentence(S.country)} in ${S.year}. Pay from cash, family or a scholarship.` };
     S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: `Loan for study after your first degree, 6% annual`, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true });
     /* The loan is paid straight to the university: the money never touches the player's cash. */
     paidBy = 'a student loan';
@@ -4429,6 +4499,25 @@ export const PET_CATALOG = [
   { id: 'horse_arabian', label: 'Purebred Arabian Horse (Stabled)', usd: 14500, upkeepUsd: 380, hap: 15 },
   { id: 'falcon_saker', label: 'Peregrine / Saker Falcon', usd: 6800, upkeepUsd: 190, hap: 12 }
 ];
+/* Four-lives Slice A: the pet shelf speaks the local language. An
+   Egyptian Mau is the cat in Egypt; elsewhere it is a cat. A falcon
+   is a Gulf bird, not a Chicago pet. Names follow the country too:
+   no Faris the cat in Ohio. */
+export function petCatalogFor(S) {
+  const arab = ['egy', 'sau', 'uae'].includes(S.country);
+  return PET_CATALOG
+    .filter(p => p.id !== 'falcon_saker' || arab)
+    .map(p => p.id === 'cat_mau' && S.country !== 'egy'
+      ? { ...p, label: 'Domestic Cat' }
+      : p.id === 'horse_arabian' && !arab
+        ? { ...p, label: 'Horse (Stabled)' }
+        : p);
+}
+export function petNamesFor(S) {
+  if (['egy', 'sau', 'uae'].includes(S.country))
+    return ['Sultan', 'Luna', 'Zaki', 'Simba', 'Noor', 'Bella', 'Faris', 'Milo'];
+  return ['Luna', 'Milo', 'Bella', 'Max', 'Ruby', 'Oliver', 'Daisy', 'Leo'];
+}
 
 /* v321 GAME DESIGN: a new animal lifts the household less when the home
    already has animals: 1st pet the full boost, 2nd half, 3rd and 4th a
@@ -4443,7 +4532,7 @@ export function petAdoptionBoost(S, spec) {
 
 export function adoptCompanionPet(S, petId, customName = '') {
   ensureExtendedState(S);
-  const spec = PET_CATALOG.find(p => p.id === petId);
+  const spec = petCatalogFor(S).find(p => p.id === petId);
   if (!spec) return { ok: false, msg: 'Pet species unavailable.' };
   if (S.pets.length >= 4) return { ok: false, msg: 'Your household already cares for 4 animals.' };
 
@@ -4453,7 +4542,7 @@ export function adoptCompanionPet(S, petId, customName = '') {
   { const paid = purchase(S, cost, `Adopted ${spec.label}`, 'cash', { category: 'lifestyle' }); if (!paid.ok) return paid; }
   /* v321: computed BEFORE the push, from the animals already home. */
   const { nth, dim, hapBoost, stressRelief } = petAdoptionBoost(S, spec);
-  const petName = (customName && customName.trim()) || pick(S, ['Sultan', 'Luna', 'Zaki', 'simba', 'Noor', 'Bella', 'Faris', 'Milo']);
+  const petName = (customName && customName.trim()) || pick(S, petNamesFor(S));
   S.pets.push({
     id: nextId(S, 'pet'),
     specId: spec.id,
@@ -5376,6 +5465,7 @@ export function buyOutfit(S, styleId) {
    6. MONTHLY & ANNUAL MEGA-SYSTEMS TICK (Called from gameLoop.js!)
    ========================================================================== */
 export function tickMegaSystemsMonthly(S) {
+  settleBondMaturities(S);
   /* Batch20: supervised practice months count here; finishing grants
      the licence and is journalled once, at the deed. */
   for (const done of tickRecognitionMonthly(S)) {
@@ -5588,9 +5678,14 @@ export function tickMegaSystemsMonthly(S) {
       const spec = GLOBAL_MARKET_ASSETS.find(a => a.id === pos.assetId);
       if (!spec) continue;
       const shock = (rand(S) - 0.5) * 2 * spec.volatility;
-      const totalRet = Math.max(-0.42, spec.meanReturn + iqAlpha + shock);
-      const divCash = Math.round(pos.valueLocal * (spec.dividendPct || 0));
-      pos.valueLocal = Math.max(10, Math.round(pos.valueLocal * (1 + totalRet - (spec.dividendPct || 0))));
+      /* The year's yield, not the modern row figure (T-Bills 2005). */
+      const meanRet = marketAssetYield(spec, S.year);
+      const divPct = spec.id === 'tbill_egy' ? meanRet : (spec.dividendPct || 0);
+      const totalRet = Math.max(-0.42, meanRet + iqAlpha + shock);
+      const divCash = Math.round(pos.valueLocal * divPct);
+      const beforeValue=pos.valueLocal;
+      pos.valueLocal = Math.max(10, Math.round(pos.valueLocal * (1 + totalRet - divPct)));
+      if(Array.isArray(pos.lots)&&beforeValue>0)for(const lot of pos.lots)lot.valueLocal=Math.round((lot.valueLocal??lot.principal)*pos.valueLocal/beforeValue);
       if (divCash > 0) {
         walletMove(S, divCash, `Annual share of profit paid to owners/coupon: ${marketPositionName(S, pos)}`, 'investment');
       }

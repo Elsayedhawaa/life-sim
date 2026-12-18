@@ -24,7 +24,7 @@ import { returnToWorkPartTime } from './parentRetirement.js';
 import {RURAL_CABIN} from '../data/ruralCabin.js';
 import {shapeForKind} from '../data/propertyShape.js';
 import {settleChildSupportMonth} from './divorceModel.js';
-import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses } from './educationFunding.js';
+import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses,settleMusicLessons } from './educationFunding.js';
 /* ============================================================================
    World Life 2.0 — Household Economy, Banking, Gold, Real Estate & Cars Engine
    Exact monthly accounting, progressive taxes, inflation-linked CDs, physical
@@ -372,14 +372,18 @@ export function autoInsuranceDriverFactor(S) {
    no upkeep, insurance or fuel while it sits there. */
 export function isStoredCar(car) { return car?.moveDecision === 'store'; }
 export function monthlyAutoInsurancePremium(S) {
-  const t = CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)];
+  const tierId=getAutoInsuranceTier(S);
+  const t = CAR_INSURANCE_TIERS[tierId];
   if (!t || !t.mult) return 0;
   const driver = autoInsuranceDriverFactor(S);
+  /* Modelled minimum premium (not an insurer quote): a driven car never insures for 1/month. */
+  const floorUsd={tp:45,tp_fire:55,compreh:90,compreh_pl:105}[tierId]||45;
+  const floor=Math.max(1,Math.round(eraUsdCost(floorUsd,S.country,S.year)));
   let total = 0;
   for (const car of S.cars || []) {
-    if (car.moveDecision === 'store') continue; /* stored abroad, not driven: no premium, as the move-home card promised no upkeep */
+    if (car.moveDecision === 'store') continue;
     const classAdj = (CAR_CLASSES[car.class]?.insurance || 0.035) / 0.035;
-    total += Math.round(carValueInPlayerMoney(S, car) * t.mult * classAdj * driver / 12); /* full review A: premium on the one car value, in the player's money */
+    total += Math.max(floor,Math.round(carValueInPlayerMoney(S, car) * t.mult * classAdj * driver / 12));
   }
   return total;
 }
@@ -559,7 +563,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
    is valid for banking, and there is no debt-relief block. */
 export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) {
   const incomeLocal = Math.round(
-    (Number(S.career?.job?.monthlyGross) || 0)
+    (Number(S.career?.job?.monthlyGross ?? S.career?.job?.salaryLocal) || 0)
     /* Full review A: a spouse's pay is in the spouse's residence country's
        money (monthlyIncomeNative); the bank reads it converted into the
        player's money, never relabelled. 10,000 AED is not 10,000 EGP. */
@@ -573,14 +577,22 @@ export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) 
       ? Math.round(convertCurrency(Number(pr.nativeMonthlyInstallment) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
   const score = creditScore(S);
   const maxMonthlyLocal = Math.max(0, Math.floor(incomeLocal * 0.4) - alreadyLocal);
-  const base = { incomeLocal, alreadyLocal, creditScore: score, maxMonthlyLocal,
+  /* Residual-budget test (modelled): net pay minus essential living basket and current rent must still cover all debt payments. Gross-ratio alone approved instalments into a negative monthly budget. */
+  const netIncomeLocal=Math.round(computeMonthlyNetPay(Math.max(0,Number(S.career?.job?.monthlyGross)||0),S.country,S.year,true).net
+    + (incomeLocal-Math.max(0,Number(S.career?.job?.monthlyGross)||0)));
+  const essentialsLocal=Math.round(livingBasketBreakdown(S,'modest').total);
+  const rentLocal=S.housing?.mode==='rent'?Math.round(Number(S.housing.monthlyRent)||0):0;
+  const residualLocal=netIncomeLocal-essentialsLocal-rentLocal-alreadyLocal-Math.round(monthlyLocal);
+  const base = { incomeLocal, netIncomeLocal, essentialsLocal, rentLocal, residualLocal, alreadyLocal, creditScore: score, maxMonthlyLocal,
     monthlyLocal: Math.round(monthlyLocal), amountLocal: Math.round(amountLocal) };
   if (S.player.age < 18) return { ...base, ok: false, msg: 'The bank does not lend to under-18s.' };
   if (!hasValidResidenceForBanking(S)) return { ...base, ok: false, msg: 'The bank needs a valid residence status first. Regularise your visa, then ask again.' };
   if (S.year <= S.money.bankruptUntilYear) return { ...base, ok: false, msg: `The bank will not lend until ${S.money.bankruptUntilYear}, while the debt-relief block stands.` };
   if (score < 560) return { ...base, ok: false, msg: `The bank said no: credit score ${score} is under 560. Pay debts on time and ask again.` };
-  if (!(monthlyLocal > 0) || monthlyLocal > maxMonthlyLocal) {
-    return { ...base, ok: false, msg: `The bank said no: ${formatMoney(Math.round(monthlyLocal), S.country)} a month is too much on income of ${formatMoney(incomeLocal, S.country)} a month${alreadyLocal ? ` with ${formatMoney(alreadyLocal, S.country)} a month already owed` : ''}. The most the bank allows is ${formatMoney(maxMonthlyLocal, S.country)} a month. Pay more down, borrow less, or take more years.` };
+  if ((S.money.loans||[]).some(l=>l.inCollections||l.missedMonths>0)) return { ...base, ok: false, msg: 'The bank said no: a loan is in collections or arrears. Clear that first.' };
+  if (!(monthlyLocal > 0) || monthlyLocal > maxMonthlyLocal || residualLocal < 0) {
+    if(incomeLocal<=0&&!alreadyLocal)return { ...base, ok: false, msg: `The bank said no: ${formatMoney(Math.round(monthlyLocal), S.country)} a month is too much on income of ${formatMoney(incomeLocal, S.country)} a month. The most the bank allows is ${formatMoney(maxMonthlyLocal, S.country)} a month. Pay more down, borrow less, or take more years.` };
+    return { ...base, ok: false, msg: `The bank said no: ${formatMoney(Math.round(monthlyLocal), S.country)} a month is too much on income of ${formatMoney(incomeLocal, S.country)} a month${alreadyLocal ? ` with ${formatMoney(alreadyLocal, S.country)} a month already owed` : ''}. Net income ${formatMoney(netIncomeLocal, S.country)}, essentials ${formatMoney(essentialsLocal, S.country)}${rentLocal?`, rent ${formatMoney(rentLocal, S.country)}`:''} leaves ${formatMoney(residualLocal, S.country)} a month. The most the bank allows is ${formatMoney(maxMonthlyLocal, S.country)} a month and the budget must not go negative. Pay more down, borrow less, or take more years.` };
   }
   return { ...base, ok: true, msg: `The bank approved it: ${formatMoney(Math.round(monthlyLocal), S.country)} a month on income of ${formatMoney(incomeLocal, S.country)} a month, credit score ${score}.` };
 }
@@ -1544,7 +1556,9 @@ function settleHouseholdMonthRows(S) {
        an oil boom lifts it. The payslip still runs on the adjusted gross,
        so tax and social insurance follow the real pay. */
     const salaryMult = payMultiplierFor(S, job); /* v3.4: sector exposure scales the event cut */
-    const gross = Math.round((job.monthlyGross*duty.payFraction + overtimeGross) * salaryMult);
+    const firstFraction=(job.firstPayFraction&&job.startedAtAbs!=null&&S.year*12+S.month-job.startedAtAbs<=1)?job.firstPayFraction:1;
+    const gross = Math.round((job.monthlyGross*duty.payFraction*firstFraction + overtimeGross) * salaryMult);
+    if(firstFraction<1){job.firstPayFraction=null;recordJournalCapped(S,'first_pay_part_month',[`First pay from ${job.employer} is a part month (estimated mid-month start); full monthly pay starts next month.`],'money',3);}
     const isCit = isPensionCitizen(S); /* same citizen rule as the payslip and pension card */
     const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
 
@@ -1579,6 +1593,7 @@ function settleHouseholdMonthRows(S) {
     }
   }
 
+  if(S.money.pendingGigPay&&S.year*12+S.month>=S.money.pendingGigPay.dueAbs){const g=S.money.pendingGigPay;S.money.pendingGigPay=null;netDelta+=addIncome(g.amount,`Gig pay, ${g.label} (${g.payer})`);recordJournal(S,`Gig pay landed: ${formatMoney(g.amount,S.country)} for ${g.label}.`,'career');}
   /* 2. MILITARY CONSCRIPTION STIPEND */
   if (S.legal.military.status === 'active_duty') {
     const stip = eraSalary(cObj.conscription?.monthlyStipend2026 || 2500, S.country, S.year);
@@ -2243,6 +2258,7 @@ function settleHouseholdMonthRows(S) {
   settleFamilyUniversityMonth(S);
   monthlyLiving += monthlyUniversityTuition(S);
   monthlyLiving += settleChildCourses(S);
+  monthlyLiving += settleMusicLessons(S);
   monthlyLiving += (S.housing.properties||[]).reduce((n,p)=>n+Math.round(convertCurrency((p.outdoorAnnualNative||0)/12,p.country,S.country,S.year)),0);
 
   netDelta -= monthlyLiving;
@@ -2668,7 +2684,7 @@ function settleHouseholdMonthRows(S) {
     const severeThreshold = -eraLocalCost(cObj.monthlyBasket2026.rentStandard * 4, S.country, S.year);
     if (S.money.cash <= severeThreshold) {
       S.money.insolventMonths = (S.money.insolventMonths || 0) + 1;
-      if (S.money.insolventMonths >= 24) {
+      if (S.money.insolventMonths >= 6) {
         applyCollectionsPlan(S, { courtOrdered: true });
       } else if (S.year > S.money.bankruptUntilYear && (S.cooldowns.formal_bankruptcy_filing||0)<=S.turn) {
         queueScene(S, buildInsolvencyScene(S));
@@ -3045,10 +3061,26 @@ export function sellGold21k(S, grams) {
 export function personalLoanGates(S) {
   if (S.player.age < 21) return 'Must be at least 21 for bank credit.';
   if (!hasValidResidenceForBanking(S)) return 'New bank credit requires a valid residence status. Regularise your visa first.';
-  if (S.year <= S.money.bankruptUntilYear) return `Not being able to pay debts flag blocks new credit until ${S.money.bankruptUntilYear}.`;
+  if (S.year <= S.money.bankruptUntilYear||S.money.creditBlocked) return `Debt-relief/credit block stops new credit until ${S.money.bankruptUntilYear}.`;
+  if ((S.money.loans||[]).some(l=>l.inCollections)) return 'A loan is in collections. No new borrowing until it is cleared.';
+  if ((S.money.loans||[]).some(l=>l.missedMonths>0)) return 'A loan payment is in arrears. Catch up before borrowing again.';
+  const now=S.year*12+S.month;
+  if (S.money.lastPersonalLoanAbs!=null&&now-S.money.lastPersonalLoanAbs<6) return `Estimated cooling-off: wait ${6-(now-S.money.lastPersonalLoanAbs)} more month(s) between personal loans.`;
+  if (S.rules?.creditLimit&&Number(S.money.creditCap)>0&&S.money.cash<=-Number(S.money.creditCap)+0.5) return 'You are at your credit limit. No new borrowing until cash is back above it.';
+  if (S.money.cash<0) return `Cash is ${formatMoney(S.money.cash,S.country)}. Clear the overdraft before new borrowing.`;
   if (creditScore(S) < 560) return `Credit score (${creditScore(S)}) is too low for approval.`;
-  if (S.money.loans.length >= 2) return 'Maximum active personal loans reached.';
+  if (S.money.loans.filter(l=>!['student'].includes(l.narrativeKind)).length >= 2) return 'Maximum active personal loans reached.';
   return null;
+}
+export function personalLoanAffordability(S,monthlyPayment){
+ const gross=Math.max(0,Number(S.career?.job?.monthlyGross ?? S.career?.job?.salaryLocal)||0);
+ const net=Math.round(computeMonthlyNetPay(gross,S.country,S.year,true).net+(Number(S.creatorChannel?.monthlyIncomeLocal)||0));
+ const essentials=Math.round(livingBasketBreakdown(S,'modest').total);
+ const rent=S.housing?.mode==='rent'?Math.round(Number(S.housing.monthlyRent)||0):0;
+ const already=(S.money.loans||[]).reduce((n,l)=>n+(Number(l.monthlyPayment)||0),0);
+ const residual=net-essentials-rent-already-Math.round(monthlyPayment);
+ const liquid=Math.max(0,S.money.cash)+Math.max(0,S.money.savings||0);
+ return {ok:residual>=0||liquid>=Math.round(monthlyPayment)*12,net,essentials,rent,already,residual,liquid};
 }
 
 /* v381 - one payment formula for the quote and the booking, so the number the
@@ -3089,6 +3121,8 @@ function bookLoanAtRate(S, amount, years, annualRate, label) {
   if (amt > headroom) return { ok: false, msg: `The bank will lend at most ${formatMoney(headroom, S.country)} on top of what you already owe (ceiling ${formatMoney(ceiling, S.country)}).` };
   const months = years * 12;
   const monthlyPayment = loanMonthlyPayment(amt, annualRate, years);
+  const afford=personalLoanAffordability(S,monthlyPayment);
+  if(!afford.ok)return {ok:false,msg:`The bank said no: ${formatMoney(monthlyPayment,S.country)} a month on net income ${formatMoney(afford.net,S.country)}, essentials ${formatMoney(afford.essentials,S.country)}${afford.rent?`, rent ${formatMoney(afford.rent,S.country)}`:''} leaves ${formatMoney(afford.residual,S.country)} a month (estimated residual-budget test).`};
 
   S.money.loans.push({
     id: nextId(S, 'loan'),
@@ -3101,6 +3135,7 @@ function bookLoanAtRate(S, amount, years, annualRate, label) {
     country: S.country,
     missedMonths: 0
   });
+  S.money.lastPersonalLoanAbs=S.year*12+S.month;
   walletMove(S, amt, `Loan money paid out (${S.money.bankName || 'Bank'})`, 'bank');
   recordJournal(S, `Took a ${formatMoney(amt, S.country)} bank loan at ${(annualRate * 100).toFixed(1)}% (${formatMoney(monthlyPayment, S.country)}/mo for ${years} year${years === 1 ? '' : 's'}).`, 'money');
   return { ok: true, msg: `Approved for ${formatMoney(amt, S.country)}.` };
@@ -3830,6 +3865,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
 }
 
 export function buyRuralCabin(S){
+  if((S.housing?.properties||[]).some(p=>p.catalogId===RURAL_CABIN.id||p.ruralCabin))return{ok:false,msg:'You already own the Woodland Cabin. It is one listing, not a repeat purchase.'};
   if(S.player.age<18)return{ok:false,msg:'Property ownership opens at18.'};
   if(S.country!=='usa')return{ok:false,msg:'The rural cabin listing is available while living in the USA.'};
   const price=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year); // v2.45 house-price factor
