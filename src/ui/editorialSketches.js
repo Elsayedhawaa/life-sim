@@ -515,7 +515,7 @@ export function renderSocialConstellationSvg(S, opts = {}) {
 
       <!-- Player Center Portrait Sun Node -->
       <circle cx="${cx}" cy="${cy}" r="27" fill="${centerFill}" stroke="#C84B31" stroke-width="2.4"/>
-      <image href="assets/portraits/${playerImg}" x="${cx - 24}" y="${cy - 24}" width="48" height="48" clip-path="url(#constPlayerClip)" preserveAspectRatio="xMidYMid slice"/>
+      ${playerImg ? `<image href="assets/portraits/${playerImg}" x="${cx - 24}" y="${cy - 24}" width="48" height="48" clip-path="url(#constPlayerClip)" preserveAspectRatio="xMidYMid slice"/>` : ''}
       <circle cx="${cx}" cy="${cy}" r="24.5" fill="none" stroke="#C84B31" stroke-width="1.8"/>
 
       <!-- Orbiting NPC Portrait Nodes -->
@@ -529,7 +529,7 @@ export function renderSocialConstellationSvg(S, opts = {}) {
         return `
           <g transform="translate(${nd.x.toFixed(1)}, ${nd.y.toFixed(1)})">
             <circle cx="0" cy="0" r="17.5" fill="${nodeFill}" stroke="${ringCol}" stroke-width="2.1"/>
-            <image href="assets/portraits/${pImg}" x="-16" y="-16" width="32" height="32" clip-path="url(#constNodeClip_${idx})" preserveAspectRatio="xMidYMid slice"/>
+            ${pImg ? `<image href="assets/portraits/${pImg}" x="-16" y="-16" width="32" height="32" clip-path="url(#constNodeClip_${idx})" preserveAspectRatio="xMidYMid slice"/>` : ''}
             <circle cx="0" cy="0" r="16.3" fill="none" stroke="${ringCol}" stroke-width="1.6"/>
             <rect x="${(tag.x - nd.x).toFixed(1)}" y="${(tag.y - nd.y).toFixed(1)}" width="${tag.w}" height="${tag.h}" rx="4" fill="${tagFill}" stroke="${frameBorder}" stroke-width="0.7"/>
             <text x="${(tag.x + tag.w / 2 - nd.x).toFixed(1)}" y="${(tag.y + tag.h - 4 - nd.y).toFixed(1)}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="9.2" font-weight="700" fill="${ink}">${esc(fitLabel(labelFor(nd), tag.w))}</text>

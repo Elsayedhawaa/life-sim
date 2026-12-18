@@ -537,12 +537,28 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     rememberDeed(S, wali, 'proud_moment', `Agreed terms respectfully during engagement.`, { respect: 12, trust: 10 });
   }
 
+  /* Itemised, in the journal, whoever the player is: a bride's net worth
+     jumped by the shabka's value with no line saying gold had arrived, and
+     the mahr figures were agreed in silence. Gold received is an asset now;
+     prompt mahr is due at the wedding; deferred mahr is contingent — the
+     journal says which is which instead of leaving the total to explain. */
+  const terms = [];
+  if (prof.hasShabkaGold && shabkaGrams > 0) {
+    terms.push(groomPaysCustom
+      ? `You presented ${shabkaGrams}g of 21K gold shabka, worth ${formatMoney(shabkaCost, S.country)}; it is hers now.`
+      : `${partner.firstName} presented you ${shabkaGrams}g of 21K gold shabka, worth ${formatMoney(shabkaCost, S.country)}; the gold is yours and counts in your net worth.`);
+  }
+  if (mahrPrompt > 0) terms.push(groomPaysCustom
+    ? `Prompt mahr of ${formatMoney(mahrPrompt, S.country)} is agreed and due at the wedding, not paid today.`
+    : `Prompt mahr of ${formatMoney(mahrPrompt, S.country)} is agreed and due to you at the wedding, not paid today.`);
+  if (mahrDeferred > 0) terms.push(`Deferred mahr of ${formatMoney(mahrDeferred, S.country)} is written in the contract and comes due only on divorce or death.`);
+  if (medicalFee > 0) terms.push(`You paid ${formatMoney(medicalFee, S.country)} for the premarital screening.`);
   recordJournal(
     S,
-    `Officially engaged to ${partner.fullName}!${prof.hasShabkaGold && groomPaysCustom ? ` Presented ${shabkaGrams}g of 21K gold Shabka.` : ''}${medicalNote}`,
+    `Officially engaged to ${partner.fullName}! ${terms.join(' ')}${medicalNote}`,
     'milestone'
   );
-  return { ok: true, msg: `Engaged to ${partner.fullName}!` };
+  return { ok: true, msg: `Engaged to ${partner.fullName}! ${terms.join(' ')}` };
 }
 
 /* ============================================================================
@@ -1025,10 +1041,15 @@ export function weddingCostQuote(S, venueId = null) {
   const furnishCost = Math.max(0, rawFurnishNeed - gehazCredit);
   const totalDue = venueCost + mahrPromptDue + furnishCost;
   const familyShare = weddingHelpQuote(S, venueCost, partner.id); /* the family portion settles at payment, so you need only the rest in cash */
+  /* Playtest: Family Home card stated 32,805 and cash looked unchanged.
+     The prompt Mahr is paid TO the bride at the same ceremony, so the
+     quote carries it and the net cash movement, not just the bill. */
+  const mahrReceived = (S.player.gender === 'f' && prof.hasMahr) ? Math.round(eng.mahrPrompt || 0) : 0;
+  const cashNeeded = Math.max(0, totalDue - familyShare);
 
   return {
     venue, venueCost, mahrPromptDue, furnishCost, totalDue, familyShare,
-    cashNeeded: Math.max(0, totalDue - familyShare),
+    cashNeeded, mahrReceived, netCashNeeded: cashNeeded - mahrReceived,
     /* Per venue: the same three parts, totalled, and the cash you need after
        the family's share of THAT venue — the cards show one tap, one total. */
     venues: prof.venues2026.map(v => {
@@ -1040,7 +1061,8 @@ export function weddingCostQuote(S, venueId = null) {
          a total with no way to check it. */
       return {
         id: v.id, label: v.label, venueCost: vc, mahrPromptDue, furnishCost,
-        totalDue: t, familyShare: share, cashNeeded: Math.max(0, t - share)
+        totalDue: t, familyShare: share, cashNeeded: Math.max(0, t - share),
+        mahrReceived, netCashNeeded: Math.max(0, t - share) - mahrReceived
       };
     })
   };
@@ -1092,7 +1114,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
     };
   }
 
-  payWeddingHelp(S, venueCost, partner.id);
+  const familyPaid = payWeddingHelp(S, venueCost, partner.id) || 0;
   // Charge each part on its own ledger line — the ledger can now tell mahr
   // from venue from furniture, and the prompt mahr is recorded as PAID.
   walletMove(S, -venueCost, `Wedding venue: ${venue.label}`, 'family');
@@ -1161,7 +1183,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
 
   recordJournal(
     S,
-    `Married ${partner.fullName} at ${venue.label}!${noqtaCash > 0 ? ` Guests gifted ${formatMoney(noqtaCash, S.country)} in ${['egy', 'sau', 'uae'].includes(S.country) ? 'Noqta' : 'wedding'} envelopes.` : ''}${contract.mahrDeferred > 0 ? ` Contract recorded ${formatMoney(contract.mahrDeferred, S.country)} deferred Mahr${contract.qaimaSigned ? ` and a ${formatMoney(contract.qaimaValueLocal, S.country)} Qa'ima list` : ''}.` : ''}`,
+    `Married ${partner.fullName} at ${venue.label}! The wedding cost ${formatMoney(totalDue, S.country)}${familyPaid > 0 ? `, your family covered ${formatMoney(familyPaid, S.country)}` : ''}${S.player.gender === 'f' && prof.hasMahr && eng.mahrPrompt > 0 ? `, prompt Mahr of ${formatMoney(eng.mahrPrompt, S.country)} was paid to you` : ''}.${noqtaCash > 0 ? ` Guests gifted ${formatMoney(noqtaCash, S.country)} in ${['egy', 'sau', 'uae'].includes(S.country) ? 'Noqta' : 'wedding'} envelopes.` : ''}${contract.mahrDeferred > 0 ? ` Contract recorded ${formatMoney(contract.mahrDeferred, S.country)} deferred Mahr${contract.qaimaSigned ? ` and a ${formatMoney(contract.qaimaValueLocal, S.country)} Qa'ima list` : ''}.` : ''}`,
     'milestone'
   );
 

@@ -50,6 +50,7 @@ import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { fastForwardTurns, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
 import { renderPeopleTabHtml, renderRealEstateTabHtml,
   renderLifestyleTabHtml } from '../src/ui/views.js';
+import { declineHeadhunterOffer } from '../src/systems/careerMarket.js';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
@@ -76,6 +77,10 @@ function play(country, birth, tier, seed, stopYear, siblingCount) {
   ensureExtendedState(S); S.pacing = 'yearly';
   for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+    /* A recruiter offer stops the skip until it is answered, exactly as
+       a scene does; the seeded driver answers it (declines) or the life
+       freezes in the offer month and never reaches the stop year. */
+    if (S.career?.market?.offer) declineHeadhunterOffer(S);
     fastForwardTurns(S, 12);
   }
   S.activeScene = null; S.sceneQueue = [];

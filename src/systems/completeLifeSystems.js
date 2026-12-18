@@ -272,6 +272,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     name: `${dev.name}, ${unit.name}`,
     country: targetCountry,
     city: dev.city || getCountry(targetCountry).cities[0],
+    district: dev.district || dev.name,
     tier: dev.tier,
     rooms: unit.rooms,
     areaM2: unit.area,
@@ -5000,7 +5001,12 @@ export function customizePlayerAppearance(S, field, rawVal) {
   const app = S.player.appearance;
 
   if (field === 'headwearMode') {
-    app.headwearMode = String(rawVal || 'auto');
+    const mode = String(rawVal || 'auto');
+    const fits = mode === 'auto' || mode === 'none'
+      || (mode === 'hijab' && S.player.gender === 'f' && S.player.age >= 12)
+      || ((mode === 'shemagh' || mode === 'ghutra') && S.player.gender === 'm' && S.player.age >= 14);
+    if (!fits) return { ok: false, msg: `That headwear does not fit you at ${S.player.age}. Pick one that matches your age.` };
+    app.headwearMode = mode;
     return { ok: true, msg: 'Updated cultural headwear style.' };
   }
   if (field === 'inkArchetype') {
@@ -5021,6 +5027,9 @@ export function customizePlayerAppearance(S, field, rawVal) {
   const numVal = Number(rawVal || 0);
   const allowedNumeric = new Set(['skinToneIdx', 'faceShapeIdx', 'hairStyleIdx', 'hairColorIdx', 'irisIdx', 'beardStyleIdx', 'eyewearIdx', 'wardrobeIdx']);
   if (!allowedNumeric.has(field)) return { ok: false, msg: 'Invalid appearance attribute.' };
+  if (field === 'beardStyleIdx' && numVal > 0 && !(S.player.gender === 'm' && S.player.age >= 18)) {
+    return { ok: false, msg: `A beard does not fit you at ${S.player.age}. Pick a look that matches your age.` };
+  }
 
   if (field === 'wardrobeIdx' && S.player.age >= 18) {
     const fee = Math.round(convertCurrency(180, 'usa', S.country, S.year));

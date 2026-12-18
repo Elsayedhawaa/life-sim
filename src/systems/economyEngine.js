@@ -33,7 +33,7 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
 
 import { clamp, rand, chance } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, recordLedgerEntry, runSettlementLedger, settlementCashNet, queueScene, FAMILY_TIERS, ensureExtendedState } from '../core/schema.js';
-import { parentsWording } from '../core/stateTruth.js';
+import { parentsWording, parentsSubjectVerb } from '../core/stateTruth.js';
 import { householdSeason } from '../data/seasonCalendar.js';
 import { applyOldRentTenancy } from '../data/egyOldRent.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
@@ -581,6 +581,23 @@ export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) 
   return { ...base, ok: true, msg: `The bank approved it: ${formatMoney(Math.round(monthlyLocal), S.country)} a month on income of ${formatMoney(incomeLocal, S.country)} a month, credit score ${score}.` };
 }
 
+/* Playtest: still "centre of Alexandria" after moving into Agami. The
+   district is read from the home's own name when the spec carries none,
+   and every move-in records city and district on the housing record. */
+export function districtFromHomeName(name, city) {
+  const m = String(name || '').match(/^(.+?)\s+(Apartment|Flat|House|Villa|Studio|Penthouse|Townhouse|Duplex|Chalet|Mansion)$/i);
+  if (!m) return null;
+  const district = m[1].trim();
+  if (district.split(/\s+/).length > 2) return null;
+  if (city && district.toLowerCase() === String(city).toLowerCase()) return null;
+  return district;
+}
+function recordMoveInPlace(S, name, city, district) {
+  if (city) S.city = city;
+  S.housing.currentDistrict = district || districtFromHomeName(name, city) || null;
+  if (S.housing.currentDistrict) S.housing.settlement = 'district';
+}
+
 export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   const downInPlayer = Math.round(spec.downInPlayerLocal || 0);
   if (plan) {
@@ -618,8 +635,14 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     upgrades: [],
     country: spec.country,
     city: spec.city,
+    district: spec.district || districtFromHomeName(spec.name, spec.city),
     tier: spec.tier,
     rooms: spec.rooms,
+    /* The deed states bedrooms and bathrooms, so plan, furnish list and
+       counter read one record. Catalogue rooms include the living room. */
+    bedrooms: spec.bedrooms ?? (['apartment', 'studio', 'flat'].includes(spec.shape || 'apartment')
+      ? ((Number(spec.areaM2) || 0) < 35 ? 0 : Math.max(0, Math.round(Number(spec.rooms) || 0) - 1)) : null),
+    bathrooms: spec.bathrooms ?? (['apartment', 'studio', 'flat'].includes(spec.shape || 'apartment') ? 1 : null),
     areaM2: spec.areaM2,
     gardenM2:spec.gardenM2,poolM2:spec.poolM2,terraceM2:spec.terraceM2,courtyardM2:spec.courtyardM2,parkingM2:spec.parkingM2,footprintM2:spec.footprintM2,plotM2:spec.plotM2,outdoorAnnualNative:spec.outdoorAnnualNative||0,
     unitId: spec.unitId || null,
@@ -658,6 +681,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     S.housing.currentHomeName = prop.name;
     S.housing.currentShape = prop.shape || 'apartment';
     S.housing.monthlyRent = 0;
+    recordMoveInPlace(S, prop.name, prop.city, prop.district);
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + (spec.happinessBoost || 4));
   if (spec.tier === 'upscale' || spec.shape === 'villa' || spec.shape === 'mansion' || spec.shape === 'penthouse') {
@@ -710,20 +734,22 @@ export function tickAssetsAnnually(S) {
        THE EGYPTIAN PATH IS A PROXY AND NOT A MEASUREMENT. Neither the market cycle nor the consumer price path was found
        in a source for Egypt, so nothing about Egyptian value growth is measured; it is the one series the game already
        uses for that country, chosen so that no two screens can disagree. Do not read it as sourced. */
-    const hInf = housePriceGrowth(pCountry, S.year);
-    /* The card's "market" line states what the value really did: the index against inflation. The old hash-drawn cycle (-14%..+7%)
-       moved the price in the tick and in nothing else, so it is no longer drawn here. */
-    const realGain = (1 + hInf) / (1 + inf) - 1;
-    /* P4 item 9 - THE LABEL NAMES HOUSE PRICES. It said "strong housing market" on the property card while the landlord panel said
-       "Market Falling (×0.88)" about the rent cycle: one word for two numbers, read as a contradiction. This one is about the home's
-       value, so it says so. */
-    const label = housingMarketLabel(realGain);
-    prop.lastMarketChange={year:S.year,realChange:Math.round(realGain*1000)/1000,label};
     const oldValue = Math.round(Number(prop.valueInPlayerMoney) || 0);
     const fxBefore = convertCurrency(1, pCountry, S.country, S.year - 1), fxNow = convertCurrency(1, pCountry, S.country, S.year);
     const fxMove = pCountry === S.country || !fxBefore ? 0 : fxNow / fxBefore - 1;
     if(prop.ruralCabin){const ratio=eraLocalCost(10000,pCountry,S.year)/eraLocalCost(10000,pCountry,S.year-1);prop.annualTaxNative=Math.round((prop.annualTaxNative||0)*ratio);prop.annualInsuranceNative=Math.round((prop.annualInsuranceNative||0)*ratio);}
     setPropertyValueLocal(S, prop);
+    /* Playtest: home +33.9% while the journal said prices rose 0.0%.
+       Value rides housePriceFactor (CPI fallback where no series, e.g.
+       Egypt); the headline read the market cycle instead. The headline
+       now derives from the move the value actually took, FX removed. */
+    const movedValue = Math.round(Number(prop.valueInPlayerMoney) || 0);
+    const hInf = oldValue > 0 && movedValue > 0
+      ? (movedValue / oldValue) / (1 + fxMove) - 1
+      : housePriceGrowth(pCountry, S.year);
+    const realGain = (1 + hInf) / (1 + inf) - 1;
+    const label = housingMarketLabel(realGain);
+    prop.lastMarketChange={year:S.year,realChange:Math.round(realGain*1000)/1000,label};
     /* Every move of a home's value is said, in the shape the rent lines use: old figure, new figure, percentage, reason. */
     const newValue = Math.round(Number(prop.valueInPlayerMoney) || 0);
     if (oldValue > 0 && newValue !== oldValue) {
@@ -1809,10 +1835,8 @@ function settleHouseholdMonthRows(S) {
       const mom = S.relations.motherId ? S.people[S.relations.motherId] : null;
       const parentAlive = (dad && dad.alive) || (mom && mom.alive);
       if (parentAlive) {
-        const tierMult = FAMILY_TIERS[S.familyTier]?.salaryMult || 1.0;
-        const pocketScale = clamp(0.42 + tierMult * 0.45, 0.55, 2.85);
-        const pocket = eraLocalCost(cObj.monthlyBasket2026.foodAdult * pocketScale, S.country, S.year);
-        netDelta += addIncome(pocket, `Pocket money from ${parentsWording(S)} (university)`);
+        const pocket = universityPocketMoneyMonthly(S);
+        if (pocket > 0) netDelta += addIncome(pocket, `Pocket money from ${parentsWording(S)} (university)`);
       }
     }
   }
@@ -2597,6 +2621,28 @@ function settleHouseholdMonthRows(S) {
    allowance (nothing is invented). At 18 the adult settlement takes over,
    including the university pocket allowance in §5 above. */
 const CHILD_POCKET_SHARE = { struggling: 0.06, working: 0.10, middle: 0.18, upper_middle: 0.35, wealthy: 0.70, very_wealthy: 0.70 };
+/* University pocket money is transport, food out and small things while the
+   parents already pay fees and the home — not two-thirds of an adult food
+   basket for a poor family, which paid 870 EGP a month at 19 and 1,050 at
+   21 on top of everything else. Shares of the food basket by tier. */
+const UNI_POCKET_SHARE = { struggling: 0.10, working: 0.15, middle: 0.35, upper_middle: 0.70, wealthy: 1.40, very_wealthy: 1.40 };
+
+/* What the living parents actually bring in, in the player's money. Pocket
+   money is capped by it, so a father losing his job cuts the allowance
+   instead of inflation raising it through the job loss. */
+export function parentsMonthlyIncomeLocal(S) {
+  return [S.relations?.fatherId, S.relations?.motherId]
+    .map(id => S.people?.[id])
+    .filter(p => p && p.alive)
+    .reduce((n, p) => n + convertCurrency(
+      Math.max(0, Number(p.career?.monthlyIncomeNative) || 0) + Math.max(0, Number(p.career?.holdingsIncomeLocal) || 0),
+      p.residenceCountry || S.country, S.country, S.year), 0);
+}
+function pocketCappedByIncome(S, basketAmount, incomeShare) {
+  const income = parentsMonthlyIncomeLocal(S);
+  if (!(income > 0)) return 0;
+  return Math.max(0, Math.min(basketAmount, Math.round(income * incomeShare)));
+}
 
 export function childPocketMoneyMonthly(S) {
   if (!S || !S.player) return 0;
@@ -2609,7 +2655,19 @@ export function childPocketMoneyMonthly(S) {
      shown and paid. */
   if (hasFortune(S)) return familyAllowanceMonthly(S) || 0;
   const share = CHILD_POCKET_SHARE[S.familyTier] ?? 0.18;
-  return eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * share, S.country, S.year);
+  const basket = eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * share, S.country, S.year);
+  return pocketCappedByIncome(S, basket, 0.03);
+}
+
+export function universityPocketMoneyMonthly(S) {
+  if (!S || !S.player) return 0;
+  const dad = S.relations?.fatherId ? S.people[S.relations.fatherId] : null;
+  const mom = S.relations?.motherId ? S.people[S.relations.motherId] : null;
+  if (!((dad && dad.alive) || (mom && mom.alive))) return 0;
+  if (hasFortune(S)) return familyAllowanceMonthly(S) || 0;
+  const share = UNI_POCKET_SHARE[S.familyTier] ?? 0.35;
+  const basket = eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * share, S.country, S.year);
+  return pocketCappedByIncome(S, basket, 0.06);
 }
 
 /* Nursery / childcare — a real recurring monthly bill for working parents of
@@ -2668,7 +2726,7 @@ export function settleChildAllowanceYear(S) {
   if (!S.money._allowanceExplained) {
     S.money._allowanceExplained = true;
     const tierLabel = (FAMILY_TIERS[S.familyTier]?.birth || 'your family');
-    recordJournal(S, `${parentsWording(S).replace(/^your/, 'Your').replace(/^the family$/, 'The family')} give you ${formatMoney(monthly, S.country)} a month as pocket money. That is what ${tierLabel} can give, and it rises if the family does better. It is yours to spend or save; housing, food and school are still covered for you.`, 'money');
+    recordJournal(S, `${parentsSubjectVerb(S, 'give', 'gives').replace(/^your/, 'Your').replace(/^the family/, 'The family')} you ${formatMoney(monthly, S.country)} a month as pocket money. That is what ${tierLabel} can give, and it rises if the family does better. It is yours to spend or save; housing, food and school are still covered for you.`, 'money');
   }
   return annual;
 }
@@ -2760,7 +2818,8 @@ export function depositToSavings(S, amount) {
 }
 
 export function withdrawFromSavings(S, amount) {
-  const amt = Math.floor(Number(amount) || 0);
+  /* Exact cents: flooring left 0.16 behind on withdraw-all. */
+  const amt = Math.round((Number(amount) || 0) * 100) / 100;
   if (amt <= 0 || S.money.savings < amt) return { ok: false, msg: 'Insufficient savings balance.' };
   moveBalance(S, 'savings', -amt, `Withdrew from ${S.money.bankName || 'bank'} savings`, 'bank');
   walletMove(S, amt, `Withdrew from ${S.money.bankName || 'bank'} savings`, 'bank');
@@ -3000,6 +3059,7 @@ export function rentHousingUnit(S, catalogId) {
   S.housing.mode = 'rent';
   S.housing.currentHomeId = item.id;
   S.housing.currentHomeName = item.name;
+  recordMoveInPlace(S, item.name, item.city, item.district);
   S.housing.monthlyRent = monthlyRent;
   S.housing.rentIndexedYear = S.year;
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + item.happinessBoost);
@@ -3123,6 +3183,7 @@ export function moveIntoOwnedProperty(S, propId) {
   S.housing.mode = 'owned';
   S.housing.currentHomeId = prop.id;
   S.housing.currentHomeName = prop.name;
+  recordMoveInPlace(S, prop.name, prop.city, prop.district);
   S.housing.monthlyRent = 0;
   recordJournal(S, `Moved into your owned home: ${prop.name}.`, 'life');
   return { ok: true, msg: `Now living in ${prop.name}.` };

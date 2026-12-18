@@ -12,6 +12,7 @@ import { renderFinanceTabHtml, renderWorkTabHtml, renderLifestyleTabHtml,
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const life = (birthYear, age, cash = 2000000) => {
   const S = createNewLifeState({ country: 'egy', birthYear, seed: 3, familyTier: 'middle' });
   ensureExtendedState(S);
@@ -94,8 +95,11 @@ const life = (birthYear, age, cash = 2000000) => {
   ok(re.includes('data-action="toggle-staff"') && !/data-role="nanny"/.test(re),
     'adult can pay for family-home staff, but no childcare with no young child');
   const cars = renderCarInsuranceHtml(S);
-  ok(!cars.includes('data-action="set-auto-insurance"') && cars.includes('No car'),
-    'no car, no car-insurance choice');
+  /* Repin (Elsayed, 2026-12-17): first-car cover is chosen before the
+     sale, so a carless player does get the insurance choice. */
+  ok(cars.includes('data-action="set-auto-insurance"')
+    && strip(cars).includes('You own no car yet. Choose your cover now, before your first car: where cover is compulsory the sale needs a policy first, and the premium only starts once you own the car.'),
+    'no car yet, cover chosen before the first car');
   const people = renderPeopleTabHtml(S, { peopleSub: 'marriage' });
   ok(people.includes('Meet through friends') && !people.includes('Meet Through Work'),
     'unemployed player meets through friends, not through a job they do not have');

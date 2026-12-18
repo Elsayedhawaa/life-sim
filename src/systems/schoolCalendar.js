@@ -36,6 +36,14 @@ export function nextIntake(S) {
 /* The sentence the education card prints: the shape of the year, the next intake, and what that
    means for joining. */
 export function schoolYearLine(S) {
+  /* A baby is not joining at the next intake: before age 5 the line names
+     the September he actually starts, at age 6, not an intake months away
+     while he is still under one. */
+  const age = S?.player && Number.isFinite(Number(S.player.age)) ? Number(S.player.age) : null;
+  if (age !== null && age < 5) {
+    const startYear = (Number(S?.player?.birthYear) || Number(S?.year) || 0) + 6;
+    return `School starts at age 6, in September ${startYear}, and runs ${SCHOOL_TERMS_PER_YEAR} terms a year. There is nothing to choose yet.`;
+  }
   const n = nextIntake(S);
   const when = n.isIntakeNow
     ? `This is the intake month, so a place can start now.`

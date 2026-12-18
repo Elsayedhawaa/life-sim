@@ -366,3 +366,7 @@ full-review-e-save-architecture.test.js
 full-review-e-scenes-wealth-exams.test.js
 visible-nonsense-2026-12-17.test.js
 sibling-distribution.test.js
+playtest-bugs-a.test.js
+playtest-bugs-b.test.js
+playtest-bugs-c.test.js
+playtest-bugs-d.test.js

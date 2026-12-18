@@ -18,7 +18,7 @@ import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../d
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
 import { consultationFeeLocal, publicConsultationFeeLocal } from '../data/consultationFees.js';
-import { MEDICAL_CONDITIONS, getHospitalsFor } from '../data/institutions.js';
+import { MEDICAL_CONDITIONS, getHospitalsFor, hospitalNameWithPlace } from '../data/institutions.js';
 import { V1_MED_TESTS, V1_MED_MEDICATIONS } from '../data/megaCareerEduMedical.js';
 import { buyGold21k, buyBankCertificate } from './economyEngine.js';
 import { staffTreatmentEligible } from './careerEducationEngine.js';
@@ -60,8 +60,9 @@ export function visitHospitalCheckup(S, sector = 'public') {
   const period=S.year*12+S.month;
   if(S.medical.lastCheckupPeriod===period)return {ok:false,msg:'You already had a checkup this month.'};
   const cObj = getCountry(S.country);
-  const hospitals = getHospitalsFor(S.country, S.year);
+  const hospitals = getHospitalsFor(S.country, S.year, S.city);
   const hosp = hospitals.find(h => h.sector === sector) || hospitals[0] || { name: sector === 'private' ? 'Private hospital' : 'Public hospital', sector }; /* Phase 6: generic, never a future named hospital */
+  const hospLabel = hospitalNameWithPlace(hosp, S.city) || hosp.name;
 
   const isMinor = S.player.age < 18;
   /* v670 - THE CONSULTATION IS PRICED AS A CONSULTATION. This used to charge the price of a full check-up with tests
@@ -73,10 +74,10 @@ export function visitHospitalCheckup(S, sector = 'public') {
   const cost = hospitalVisitCost(S, sector);
 
   if (!isMinor && S.money.cash < cost) {
-    return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${hosp.name}.` };
+    return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${hospLabel}.` };
   }
   if (cost > 0) {
-    walletMove(S, -cost, `Medical consultation at ${hosp.name}`, 'medical');
+    walletMove(S, -cost, `Medical consultation at ${hospLabel}`, 'medical');
   }
 
   const heal = sector === 'private' ? 11 : 7;
@@ -90,13 +91,33 @@ export function visitHospitalCheckup(S, sector = 'public') {
 
   /* Manage or cure one active condition. Serious diseases are NEVER cured
      by a routine checkup — they need a real treatment course (Medical tab
-     or the diagnosis scene). Only minor, non-chronic conditions can clear. */
+     or the diagnosis scene). Only minor, non-chronic conditions can clear.
+     A chronic everyday condition (psoriasis and its kind) cannot clear, but
+     a paid specialist visit that leaves it reading "Untreated" has taken
+     money for nothing: the visit starts the treatment plan and the record
+     says Managed. A condition already managed is named as managed, so the
+     player is never charged again to be told the same thing twice. */
   let curedLabel = null;
+  let managedLabel = null;
+  let alreadyManagedLabel = null;
   if (S.medical.conditions.length > 0) {
-    const cond = S.medical.conditions.find(c => !isSeriousCondition(c.id)) || null;
-    if (cond && !cond.chronic && chance(S, sector === 'private' ? 0.85 : 0.62)) {
+    const cond = S.medical.conditions.find(c => !isSeriousCondition(c.id) && !c.managed)
+      || S.medical.conditions.find(c => !isSeriousCondition(c.id)) || null;
+    if (cond && cond.managed) alreadyManagedLabel = cond.label;
+    else if (cond && cond.chronic) {
+      cond.managed = true;
+      cond.treatmentStatus = 'managed';
+      cond.lastTreatmentPeriod = period;
+      managedLabel = cond.label;
+    } else if (cond && chance(S, sector === 'private' ? 0.85 : 0.62)) {
       curedLabel = cond.label;
       S.medical.conditions = S.medical.conditions.filter(c => c !== cond);
+    } else if (cond) {
+      /* Paid, seen, not cleared: it is under care now, not untreated. */
+      cond.managed = true;
+      cond.treatmentStatus = 'managed';
+      cond.lastTreatmentPeriod = period;
+      managedLabel = cond.label;
     }
   }
 
@@ -104,10 +125,17 @@ export function visitHospitalCheckup(S, sector = 'public') {
     S,
     curedLabel
       ? `Treated at ${hosp.name}, fully recovered from ${curedLabel}!`
-      : `Visited ${hosp.name} for a checkup and treatment plan (+${heal} health).`,
+      : managedLabel
+        ? `Seen at ${hosp.name}: ${managedLabel} is now under a treatment plan and managed, not cured. It stays on your record.`
+        : alreadyManagedLabel
+          ? `Checkup at ${hosp.name}. ${alreadyManagedLabel} is already managed; no second treatment was started or charged.`
+          : `Visited ${hosp.name} for a checkup and treatment plan (+${heal} health).`,
     'health'
   );
-  return { ok: true, msg: curedLabel ? `Cured ${curedLabel}!` : `Checkup completed at ${hosp.name}.` };
+  return { ok: true, msg: curedLabel ? `Cured ${curedLabel}!`
+    : managedLabel ? `${managedLabel} is now managed under a treatment plan from ${hosp.name}.`
+    : alreadyManagedLabel ? `Checkup done. ${alreadyManagedLabel} is already managed.`
+    : `Checkup completed at ${hosp.name}.` };
 }
 
 
@@ -545,16 +573,21 @@ export function computeLiveLegacyScore(S) {
 }
 /* The score for a given number of finished goals: the formula, once. The migration that corrects a wrong done flag asks it for the
    score before and after, so the line it writes is the formula's own number. */
+/* The parts add up to the hundred they claim: goals 60, close bonds 10,
+   years lived 20, a degree 5, charity in the will 5. They used to add up to
+   123, so a 24-year-old with every goal ticked read Legacy 96 of 100 before
+   he had lived the life the score is about. Years lived is now a real share
+   of the score, so a young life cannot sit near the top. */
 export function legacyScoreFor(S, completedGoals) {
   const closeBonds = closeBondCount(S);
   return Math.min(
     100,
     Math.round(
       completedGoals * 12 +
-      Math.min(25, closeBonds * 5) +
+      Math.min(10, closeBonds * 2) +
       Math.min(20, Math.floor(S.player.age / 4)) +
-      (S.education.degrees.length ? 10 : 4) +
-      Math.round(((S.willPlan?.charityPct || 0) >= 10) ? 8 : 0)
+      (S.education.degrees.length ? 5 : 2) +
+      (((S.willPlan?.charityPct || 0) >= 10) ? 5 : 0)
     )
   );
 }
@@ -567,11 +600,11 @@ export function legacyScoreReasons(S) {
   const completedGoals = completedGoalCount(S);
   const closeBonds = closeBondCount(S);
   const agePts = Math.min(20, Math.floor((S.player?.age || 0) / 4));
-  const degreePts = (S.education?.degrees || []).length ? 10 : 4;
-  const charityPts = ((S.willPlan?.charityPct || 0) >= 10) ? 8 : 0;
+  const degreePts = (S.education?.degrees || []).length ? 5 : 2;
+  const charityPts = ((S.willPlan?.charityPct || 0) >= 10) ? 5 : 0;
   const reasons = [
     { text: `${completedGoals} of ${(S.goals || []).length} life goals finished`, points: completedGoals * 12, open: completedGoals < (S.goals || []).length },
-    { text: `${closeBonds} close ${closeBonds === 1 ? 'bond' : 'bonds'} (people who trust you deeply)`, points: Math.min(25, closeBonds * 5), open: closeBonds < 5 },
+    { text: `${closeBonds} close ${closeBonds === 1 ? 'bond' : 'bonds'} (people who trust you deeply)`, points: Math.min(10, closeBonds * 2), open: closeBonds < 5 },
     { text: `${S.player?.age || 0} years lived`, points: agePts, open: agePts < 20 },
     { text: (S.education?.degrees || []).length ? 'A degree earned' : 'No degree yet, some schooling done', points: degreePts, open: !(S.education?.degrees || []).length },
     { text: charityPts ? 'Giving 10% or more to charity in your will' : 'No charitable gift in your will yet', points: charityPts, open: !charityPts }
@@ -1604,8 +1637,8 @@ export function buildDiagnosisScene(S,snapshot){
  if(!entry||!picked||S.country!==q.country)return null;
  normalizeConditions(S);
  if(conditionTreated(entry))return null; /* treated on the record: no second treatment card, no second charge */
- const hospitals=getHospitalsFor(S.country,S.year),pub=hospitals.find(h=>h.sector==='public')||hospitals[0]||{name:'Public hospital'},priv=hospitals.find(h=>h.sector==='private')||hospitals.at(-1)||{name:'Private hospital'},serious=isSeriousCondition(entry.id);
- q.costs??={private:treatmentCostLocal(S,entry,'private'),public:treatmentCostLocal(S,entry,'public')};q.hospitals??={private:priv.name,public:pub.name};
+ const hospitals=getHospitalsFor(S.country,S.year,S.city),pub=hospitals.find(h=>h.sector==='public')||hospitals[0]||{name:'Public hospital'},priv=hospitals.find(h=>h.sector==='private')||hospitals.at(-1)||{name:'Private hospital'},serious=isSeriousCondition(entry.id);
+ q.costs??={private:treatmentCostLocal(S,entry,'private'),public:treatmentCostLocal(S,entry,'public')};q.hospitals??={private:hospitalNameWithPlace(priv,S.city)||priv.name,public:hospitalNameWithPlace(pub,S.city)||pub.name};
  const key='diagnosis_'+q.conditionId+'_'+q.sinceYear;
  const current=st=>st.country===q.country&&st.medical.conditions.find(c=>c.id===q.conditionId&&c.sinceYear===q.sinceYear);
  const answered=st=>st.medical.diagnosisReplies?.[key];

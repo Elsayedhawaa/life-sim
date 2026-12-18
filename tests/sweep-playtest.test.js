@@ -125,6 +125,12 @@ for (const [c, birth, tier, seed, stop, gender] of lives) {
   S.relations.siblingIds = []; S.relations.friendIds = [];
   S.relations.colleagueIds = []; S.relations.bossId = null;
   S.relations.inLawIds = []; S.relations.extendedKinIds = [];
+  /* Repin (Elsayed, 2026-12-17): orphan pending asks now stand in
+     People, and spouse/child records join the circle; clear both so
+     the one-person singular fixture is one person again. */
+  S.relations.spouseIds = []; S.relations.childIds = [];
+  S.relations.widowedSpouseIds = [];
+  for (const p of Object.values(S.people)) if (p.mind?.pending) delete p.mind.pending;
   S.cars = S.cars.slice(0, 1);
   /* Repin (Elsayed, 2026-12-16): seeded life owns no home now. */
   if (!S.housing.properties.length) S.housing.properties = [{ id: 'own1',

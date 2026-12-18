@@ -135,22 +135,22 @@ function getFaceContourPath(shapeIdx, gender, isBaby, isChild) {
 export const INK_PORTRAIT_ARCHETYPES = [
   { id: 'auto',                label: 'Match my age' },
   { id: 'p_young_man',         label: 'Young man', gender: 'm', minAge: 18, maxAge: 54 },
-  { id: 'p_ym_curly_scholar',  label: 'Curly hair and glasses', gender: 'm', minAge: 16, maxAge: 54 },
+  { id: 'p_ym_curly_scholar',  label: 'Curly hair and glasses', gender: 'm', minAge: 18, maxAge: 54 },
   { id: 'p_ym_beard_exec',     label: 'Beard and blazer', gender: 'm', minAge: 25, maxAge: 64 },
   { id: 'p_ym_creative_linen', label: 'Olive linen jacket', gender: 'm', minAge: 18, maxAge: 64 },
   { id: 'p_ym_western',        label: 'Tweed jacket', gender: 'm', minAge: 25, maxAge: 74 },
-  { id: 'p_ym_east_asian',     label: 'Glasses, plain shirt', gender: 'm', minAge: 16, maxAge: 54 },
-  { id: 'p_man_shemagh',       label: 'Red shemagh and agal', gender: 'm', minAge: 16 },
-  { id: 'p_man_ghutra',        label: 'White ghutra and kandura', gender: 'm', minAge: 16 },
+  { id: 'p_ym_east_asian',     label: 'Glasses, plain shirt', gender: 'm', minAge: 18, maxAge: 54 },
+  { id: 'p_man_shemagh',       label: 'Red shemagh and agal', gender: 'm', minAge: 18 },
+  { id: 'p_man_ghutra',        label: 'White ghutra and kandura', gender: 'm', minAge: 18 },
   { id: 'p_gulf_businessman',  label: 'Thobe and ghutra', gender: 'm', minAge: 21 },
   { id: 'p_doctor_coat',       label: 'Doctor with stethoscope', gender: 'm', minAge: 23 },
   { id: 'p_young_woman',       label: 'Young woman', gender: 'f', minAge: 18, maxAge: 54 },
   { id: 'p_young_mother_baby', label: 'Young mother with baby', gender: 'f', minAge: 18, maxAge: 49 },
-  { id: 'p_yw_curly_artist',   label: 'Curly hair', gender: 'f', minAge: 16, maxAge: 54 },
+  { id: 'p_yw_curly_artist',   label: 'Curly hair', gender: 'f', minAge: 18, maxAge: 54 },
   { id: 'p_yw_western',        label: 'Camel coat', gender: 'f', minAge: 18, maxAge: 64 },
-  { id: 'p_european_student',  label: 'Student', minAge: 13, maxAge: 35 },
-  { id: 'p_yw_east_asian',     label: 'Terracotta cardigan', gender: 'f', minAge: 16, maxAge: 54 },
-  { id: 'p_woman_hijab',       label: 'Green hijab', gender: 'f', minAge: 13 },
+  { id: 'p_european_student',  label: 'Student', gender: 'f', minAge: 16, maxAge: 35 },
+  { id: 'p_yw_east_asian',     label: 'Terracotta cardigan', gender: 'f', minAge: 18, maxAge: 54 },
+  { id: 'p_woman_hijab',       label: 'Green hijab', gender: 'f', minAge: 18 },
   { id: 'p_yw_hijab_ochre',    label: 'Gold hijab and blazer', gender: 'f', minAge: 21, maxAge: 64 },
   { id: 'p_female_doctor',     label: 'Doctor with stethoscope', gender: 'f', minAge: 23 },
   { id: 'p_teen_boy',          label: 'Teenage boy', gender: 'm', minAge: 10, maxAge: 19 },
@@ -171,6 +171,27 @@ export function inkArchetypeFits(ia, person) {
   if (ia.minAge != null && age < ia.minAge) return false;
   if (ia.maxAge != null && age > ia.maxAge) return false;
   return true;
+}
+
+/* The style a person has settled on, read from every place it can be
+   recorded: the headwear choice, the generated record, or a chosen
+   drawing. A hijab chosen at 25 must not vanish at 12 or 70, and a
+   shemagh must not vanish in the mature pool. */
+export function portraitWearsHijab(person) {
+  const app = person?.appearance || {};
+  if (person?.gender !== 'f') return false;
+  const hw = app.headwearMode || 'auto';
+  if (hw === 'none') return false;
+  return hw === 'hijab' || (hw === 'auto' && (!!app.wearsHijab || /hijab/.test(String(app.inkArchetype || ''))));
+}
+export function portraitWearsGulfHead(person) {
+  const app = person?.appearance || {};
+  if (person?.gender !== 'm') return false;
+  const hw = app.headwearMode || 'auto';
+  if (hw === 'none') return false;
+  return hw === 'shemagh' || hw === 'ghutra'
+    || (hw === 'auto' && (!!app.wearsGulfAttire
+      || ['p_man_shemagh', 'p_man_ghutra', 'p_gulf_businessman'].includes(app.inkArchetype)));
 }
 
 function hashPersonIdentity(person) {
@@ -196,12 +217,26 @@ export function resolveInkPortraitFile(person, opts = {}) {
   const hwPref = app.headwearMode || 'auto';
   const h = hashPersonIdentity(person);
 
-  if (app.inkArchetype && app.inkArchetype !== 'auto') {
-    return `${app.inkArchetype}.jpg`;
+  /* A chosen drawing is honoured only while it fits the person's age
+     and sex. The choice stays on the record and returns when it fits
+     again; until then the age band below draws the person, so a child
+     is never an adult woman because a drawing was picked earlier. */
+  const chosen = INK_PORTRAIT_ARCHETYPES.find(x => x.id === app.inkArchetype);
+  if (chosen && chosen.id !== 'auto' && inkArchetypeFits(chosen, person)) {
+    return `${chosen.id}.jpg`;
   }
   if (age <= 4) return 'p_toddler.jpg';
+  /* No ink plate shows a girl in hijab or a boy in a shemagh at these
+     ages, and the adult plates must not stand in. Null means the drawn
+     portrait, which keeps the headwear on an age-true face. */
+  if (gender === 'f' && age >= 12 && age < 19 && portraitWearsHijab(person)) return null;
+  if (gender === 'm' && age >= 14 && age < 19 && portraitWearsGulfHead(person)) return null;
   if (age < 14) return gender === 'f' ? 'p_child_girl.jpg' : 'p_child_boy.jpg';
   if (age < 19) return gender === 'f' ? 'p_teen_girl.jpg' : 'p_teen_boy.jpg';
+  if (age >= 66 && gender === 'f' && portraitWearsHijab(person)) return 'p_turkish_grandmother.jpg';
+  if (age >= 66 && gender === 'm' && portraitWearsGulfHead(person) && !['sau', 'uae'].includes(nat)) {
+    return (app.headwearMode === 'shemagh' || app.inkArchetype === 'p_man_shemagh') ? 'p_man_shemagh.jpg' : 'p_man_ghutra.jpg';
+  }
   if (age >= 66 && gender === 'f' && nat === 'can' && !app.wearsHijab && ['none','auto'].includes(hwPref) && Number(app.skinToneIdx ?? 2) === 4) return 'p_canada_elder_woman.jpg';
   if (age >= 66 && gender === 'm' && nat === 'deu' && ['none','auto'].includes(hwPref) && Number(app.skinToneIdx ?? 0) <= 1 && Number(app.beardStyleIdx) === 2) return 'p_germany_elder_man.jpg';
   if (age >= 66 && gender === 'm' && nat === 'usa' && ['none','auto'].includes(hwPref) && Number(app.skinToneIdx ?? 2) === 4 && !(Number(app.beardStyleIdx)||0)) return 'p_usa_elder_man.jpg';
@@ -217,19 +252,21 @@ export function resolveInkPortraitFile(person, opts = {}) {
     return elderMenPool[h % elderMenPool.length];
   }
 
-  const wearsHijab = hwPref === 'hijab' || (hwPref === 'auto' && !!app.wearsHijab);
+  const wearsHijab = portraitWearsHijab(person);
   const wearsShemagh = hwPref === 'shemagh' || (hwPref === 'auto' && !!app.wearsGulfAttire && gender === 'm' && nat === 'sau');
   const wearsGhutra = hwPref === 'ghutra' || (hwPref === 'auto' && !!app.wearsGulfAttire && gender === 'm' && nat !== 'sau');
 
-  const isDoctor = (person.career?.track === 'medicine' && age >= 23) || app.wardrobeIdx === 4;
+  const isDoctor = !wearsHijab && ((person.career?.track === 'medicine' && age >= 23) || (app.wardrobeIdx === 4 && age >= 23));
   if (isDoctor) {
     return gender === 'f' ? 'p_female_doctor.jpg' : 'p_doctor_coat.jpg';
   }
   // Gulf businessman in his 40s — employer, business partner, wealthy relative
   if (gender === 'm' && age >= 35 && age < 56 && GULF_NATS.has(nat)) {
-    const gulfPool = nat === 'sau'
-      ? ['p_gulf_businessman.jpg', 'p_man_shemagh.jpg', 'p_mature_man.jpg']
-      : ['p_gulf_businessman.jpg', 'p_man_ghutra.jpg', 'p_mature_man.jpg'];
+    const gulfPool = (wearsShemagh || wearsGhutra)
+      ? (nat === 'sau' ? ['p_gulf_businessman.jpg', 'p_man_shemagh.jpg'] : ['p_gulf_businessman.jpg', 'p_man_ghutra.jpg'])
+      : (nat === 'sau'
+        ? ['p_gulf_businessman.jpg', 'p_man_shemagh.jpg', 'p_mature_man.jpg']
+        : ['p_gulf_businessman.jpg', 'p_man_ghutra.jpg', 'p_mature_man.jpg']);
     return gulfPool[h % gulfPool.length];
   }
   if (gender === 'm' && wearsShemagh && age < 56) return 'p_man_shemagh.jpg';
@@ -239,19 +276,18 @@ export function resolveInkPortraitFile(person, opts = {}) {
   if (age >= 45) {
     if (gender === 'f') {
       if (wearsHijab) return 'p_mw_hijab_mother.jpg';
-      const fMaturePool = ['p_mature_woman.jpg', 'p_mw_hijab_mother.jpg'];
-      return EAST_ASIAN_NATS.has(nat) || WESTERN_NATS.has(nat)
-        ? 'p_mature_woman.jpg'
-        : fMaturePool[h % fMaturePool.length];
+      return 'p_mature_woman.jpg';
     }
-    if (wearsShemagh) return h % 2 === 0 ? 'p_man_shemagh.jpg' : 'p_mm_wali_mustache.jpg';
-    if (wearsGhutra) return h % 2 === 0 ? 'p_man_ghutra.jpg' : 'p_mature_man.jpg';
+    if (wearsShemagh) return 'p_man_shemagh.jpg';
+    if (wearsGhutra) return 'p_man_ghutra.jpg';
     const mMaturePool = ['p_mature_man.jpg', 'p_mm_wali_mustache.jpg'];
     return mMaturePool[h % mMaturePool.length];
   }
 
-  // Young Adults (19–44): rich multi-plate pools + age-band progression for the player
-  const ageShift = person.id === 'player' ? Math.floor((age - 19) / 8) : 0;
+  // Young Adults (19–44): the plate is picked by identity alone, so the
+  // same person keeps the same face across the whole band instead of
+  // becoming someone else every eight years.
+  const ageShift = 0;
   if (gender === 'f') {
     if (wearsHijab) {
       const hijabPool = ['p_woman_hijab.jpg', 'p_yw_hijab_ochre.jpg'];
@@ -304,7 +340,7 @@ export function renderPortraitSvg(person, size = 64, opts = {}) {
   const uid = `${String(person.id || 'p').replace(/[^a-zA-Z0-9_-]/g, '')}_${size}_${h % 9973}`;
 
   /* DEFAULT: Hand-Drawn Fine-Line Fountain-Pen Ink & Watercolor Wash Portrait! */
-  if (app.portraitMode !== 'vector') {
+  if (app.portraitMode !== 'vector' && resolveInkPortraitFile(person, opts)) {
     const imgFile = resolveInkPortraitFile(person, opts);
     const paperFill = PAPER_WASH_TINTS[h % PAPER_WASH_TINTS.length];
     const warmShift = ((h % 5) - 2) * 2; // subtle -4deg..+4deg organic ink wash warmth
@@ -372,9 +408,10 @@ export function renderPortraitSvg(person, size = 64, opts = {}) {
 
   /* Headwear resolution (supports explicit customization OR cultural defaults) */
   const hwPref = app.headwearMode || 'auto';
-  const wearsHijab = age >= 13 && (hwPref === 'hijab' || (hwPref === 'auto' && !!app.wearsHijab));
-  const wearsShemagh = age >= 14 && (hwPref === 'shemagh' || (hwPref === 'auto' && !!app.wearsGulfAttire && gender === 'm' && person.nationality === 'sau'));
-  const wearsGhutra = age >= 14 && (hwPref === 'ghutra' || (hwPref === 'auto' && !!app.wearsGulfAttire && gender === 'm' && person.nationality !== 'sau'));
+  const wearsHijab = age >= 12 && portraitWearsHijab(person);
+  const gulfHead = portraitWearsGulfHead(person);
+  const wearsShemagh = age >= 14 && gulfHead && (hwPref === 'shemagh' || app.inkArchetype === 'p_man_shemagh' || (hwPref === 'auto' && !app.inkArchetype && person.nationality === 'sau'));
+  const wearsGhutra = age >= 14 && gulfHead && !wearsShemagh;
   const wearsAnyGulfHead = wearsShemagh || wearsGhutra;
 
   const resentment = person.rel?.resentment ?? 0;

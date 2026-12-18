@@ -84,11 +84,25 @@ export function migrateGoalDoneFromStages(S) {
       continue;
     }
     latchGoalStages(S, g);
-    if (g.done) for (const st of g.stages) if (!g.latched[st.check]) g.latched[st.check] = g.doneYear || S.year;
+    if (g.done) {
+      /* A stamp keeps what it earned, but it cannot invent a permanent
+         record: no child in childIds means no child was ever had, whatever
+         the stamp says, so that stage does not latch and the stamp clears. */
+      const live = goalStageLiveChecks(S, g);
+      const PERMANENT_CHECKS = new Set(['has_child', 'has_degree', 'exams_taken']);
+      const missing = g.stages.filter(st => PERMANENT_CHECKS.has(st.check) && !live[st.check]);
+      for (const st of g.stages) if (!g.latched[st.check] && !missing.includes(st)) g.latched[st.check] = g.doneYear || S.year;
+      if (missing.length) {
+        g.done = false; delete g.doneYear; delete g.doneAge; delete g.doneMonth;
+        cleared.push({ g, openStep: missing[0].label });
+      }
+    }
   }
   if (!cleared.length) return true;
   const after = legacyScoreFor(S, completedGoalCount(S));
-  const names = cleared.map(({ g, held }) => `${g.label || g.id} (still open: hold a second passport or permanent residency; your only citizenship is ${held.length === 1 ? held[0] : held.join(' and ')})`);
+  const names = cleared.map(({ g, held, openStep }) => held
+    ? `${g.label || g.id} (still open: hold a second passport or permanent residency; your only citizenship is ${held.length === 1 ? held[0] : held.join(' and ')})`
+    : `${g.label || g.id} (still open: ${String(openStep || 'a step it needs').toLowerCase()})`);
   /* v676 - a repair is not a life event: it says its piece in the repair log, never in the month feed. */
   noteRepair(S, `${names.length === 1 ? 'A goal was' : `${names.length} goals were`} counted as finished without the step it needs: ${names.join('; ')}. It now counts only when that step holds. Your Legacy Score is ${after}, down from ${before}.`, 'goal-counted-without-step');
   return true;
@@ -209,7 +223,16 @@ function goalStageEval(S, g, live) {
   };
   /* A stage is done when its own condition holds, not because the goal around it closed: a finished goal used to tick every step, so a single man read "A married household with three close bonds" as done. */
   const latched = (g && g.latched && typeof g.latched === 'object') ? g.latched : {};
-  const stages = (g.stages || []).map(st => ({ ...st, done: !!latched[st.check] || check(st.check), latchedYear: latched[st.check] }));
+  /* Some facts leave a permanent record: a child stays in childIds, a degree
+     stays earned, an exam score stays taken. A latch claiming one of those
+     while the record holds none is false evidence (an old stamp latched
+     every stage, so a married man with no children read "Have a child"
+     done), and the record wins. Reversible facts (a home sold, a team let
+     go) keep their latch, as before. */
+  const PERMANENT_CHECKS = new Set(['has_child', 'has_degree', 'exams_taken']);
+  const stages = (g.stages || []).map(st => ({ ...st,
+    done: PERMANENT_CHECKS.has(st.check) ? check(st.check) : (!!latched[st.check] || check(st.check)),
+    latchedYear: PERMANENT_CHECKS.has(st.check) && !check(st.check) ? undefined : latched[st.check] }));
   let currentSeen = false;
   for (const st of stages) {
     if (st.done) st.state = 'done';
@@ -234,6 +257,11 @@ export function refreshGoalsProgress(S) {
     }
     /* Latch what is true now, then the goal is done when every stage is. The stamp below only records when. */
     latchGoalStages(S, g);
+    /* A stamp its stages do not back is not a finished goal: clear it, so
+       the count, the card and the Legacy Score all read the same truth. */
+    if (g.done && isStagedGoal(g) && !goalIsComplete(S, g)) {
+      g.done = false; delete g.doneYear; delete g.doneAge; delete g.doneMonth;
+    }
     if (g.done) continue;
     if (isStagedGoal(g) && goalIsComplete(S, g)) g.done = true;
     /* v2.12 item 1 — a save-for-this goal is done when the money is saved:

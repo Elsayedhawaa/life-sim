@@ -1082,6 +1082,13 @@ function npcBondDriftAndDivorce(S, person) {
 }
 
 function npcMove(S, person) {
+  /* The city on the record is where he lives: a brother recorded in
+     Alexandria does not "move to Egypt" because a stale residenceCountry
+     said otherwise. Cities belong to one country in this data, so the
+     city settles it. */
+  const cityCountry = person.city
+    ? COUNTRY_IDS.find(id => (getCountry(id).cities || []).includes(person.city)) : null;
+  if (cityCountry) person.residenceCountry = cityCountry;
   const fromCountry = person.residenceCountry || S.country;
   const fromCity = person.city || getCountry(fromCountry).cities[0];
   const kin = npcKinWord(person);

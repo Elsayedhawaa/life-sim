@@ -22,6 +22,12 @@ export function parentsWording(S, { possessive = false } = {}) {
 export function bothParentsAlive(S) {
   return !!(livingParent(S, 'mother') && livingParent(S, 'father'));
 }
+/* Subject + verb agreeing with whoever is actually alive: "your parents
+   cover", "your mother covers", "the family covers" — never "your mother
+   cover" or "the family give". */
+export function parentsSubjectVerb(S, plural, singular) {
+  return `${parentsWording(S)} ${bothParentsAlive(S) ? plural : singular}`;
+}
 
 /* Partner label from status only: wife/husband after marriage, never before. */
 export function partnerLabelFor(S, person) {
@@ -34,6 +40,10 @@ export function partnerLabelFor(S, person) {
     return person.gender === 'f' ? 'fiancée' : 'fiancé';
   }
   if (S?.relations?.partnerId === person.id || person.role === 'partner') {
+    /* A family introduction is a prospective match until an engagement is
+       agreed; calling him her boyfriend (or her his girlfriend) invents a
+       dating relationship the salonat path never had. */
+    if (person.metChannel === 'family_intro') return 'prospective match';
     return person.gender === 'f' ? 'girlfriend' : 'boyfriend';
   }
   return 'partner';

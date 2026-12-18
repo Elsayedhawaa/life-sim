@@ -70,6 +70,14 @@ export function ensurePassportBeforeVisas(S) {
   return changed;
 }
 
+/* One quote for button and charge. Playtest: the button said parents
+   handle it, showed no price, and silently charged the 12-year-old. */
+export function passportRenewalQuote(S, countryId = null) {
+  const target = countryId || S.legal.passports[0]?.country || S.homeCountry;
+  const minor = (S.player?.age ?? 99) < 18;
+  return { target, feeLocal: Math.round(convertCurrency(145, 'usa', S.country, S.year)), minor, payer: minor ? 'parents' : 'you' };
+}
+
 export function renewPassport(S, countryId = null) {
   const target = countryId || S.legal.passports[0]?.country || S.homeCountry;
   if (!S.legal.citizenships.includes(target)) return { ok: false, msg: 'Not a citizen of that country.' };
@@ -79,10 +87,13 @@ export function renewPassport(S, countryId = null) {
   }
 
   const cObj = getCountry(target);
-  const feeLocal = Math.round(convertCurrency(145, 'usa', S.country, S.year));
-  if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} for passport renewal fees. ${MODELLED_MARK}` };
-
-  walletMove(S, -feeLocal, `Renewed ${cObj.adjective} passport`, 'visa');
+  const { feeLocal, minor } = passportRenewalQuote(S, target);
+  if (minor) {
+    if (!chargeFamilyEducation(S, feeLocal)) return { ok: false, msg: `Your parents cannot cover the ${formatMoney(feeLocal, S.country)} passport fee right now, so nothing was charged.` };
+  } else {
+    if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} for passport renewal fees. ${MODELLED_MARK}` };
+    walletMove(S, -feeLocal, `Renewed ${cObj.adjective} passport`, 'visa');
+  }
   const existing = S.legal.passports.find(p => p.country === target);
   const validYrs = cObj.passportValidityYears || 10;
   if (existing) {
@@ -95,10 +106,10 @@ export function renewPassport(S, countryId = null) {
 
   recordJournal(
     S,
-    `Renewed your ${cObj.adjective} passport${S.country !== target ? ` through the ${cObj.adjective} Consulate` : ''}, valid until ${S.year + validYrs}.`,
+    `Renewed your ${cObj.adjective} passport${S.country !== target ? ` through the ${cObj.adjective} Consulate` : ''}, valid until ${S.year + validYrs}; ${minor ? 'your parents' : 'you'} paid the ${formatMoney(feeLocal, S.country)} fee.`,
     'visa'
   );
-  return { ok: true, msg: `Passport renewed until ${S.year + validYrs}!` };
+  return { ok: true, msg: `Passport renewed until ${S.year + validYrs}! ${minor ? 'Your parents' : 'You'} paid the ${formatMoney(feeLocal, S.country)} fee.` };
 }
 
 /* Batch12: the deterministic half of the border check, with no dice in
