@@ -41,6 +41,16 @@ export function annualInternationalBudget(S,uni,majorId){
 export function annualUniversityBudget(S,uni,majorId=null){
  const dest=uni.country||S.country;
  if(Array.isArray(S.legal?.citizenships)&&!S.legal.citizenships.includes(dest))return annualInternationalBudget(S,uni,majorId);
+ /* Four-lives Slice A: a UK home student paid no tuition before
+    fees were introduced in 1998 (the local authority paid the fees
+    and a maintenance grant covered living costs). 1998-2005 the fee
+    was about £1,000-£1,200 a year, era-scaled here; the modern
+    £9,535 figure is not backdated to Hull in 1984. */
+ if(dest==='gbr'&&uni.sector==='public'){
+   if(S.year<1998)return 0;
+   if(S.year<2006)return eraLocalCost(1100,'gbr',S.year);
+   if(S.year<2012)return eraLocalCost(3200,'gbr',S.year);
+ }
  const factor=majorId && !(uni.sector==='public'&&flatPublic.has(uni.country||S.country)) ? (factors[majorId]??1):1;
  if(isCalibratedEgyPublic(S,uni))return Math.round(egyPublicFeeLocal(S.year)*factor);
  return eraLocalCost(Math.round((uni.annualTuition2026||0)*factor),uni.country||S.country,S.year);

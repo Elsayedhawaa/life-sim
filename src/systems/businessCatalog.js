@@ -960,7 +960,8 @@ function supplierLineHtml(biz) {
     if (!now) return '';
     const rows = supplierOptions(inputId).map(sup => {
       const cur = now.id === sup.id;
-      const price = sup.priceMult < 1 ? `${Math.round((1 - sup.priceMult) * 100)}% cheaper` : sup.priceMult > 1 ? `${Math.round((sup.priceMult - 1) * 100)}% dearer` : 'the usual price';
+      const pctOff = Math.round((1 - sup.priceMult) * 100), pctUp = Math.round((sup.priceMult - 1) * 100);
+      const price = pctOff >= 1 ? `${pctOff}% cheaper` : pctUp >= 1 ? `${pctUp}% dearer` : 'about the usual price';
       const misses = Math.max(1, Math.round(100 / Math.max(1, 100 - (Number(sup.reliabilityPct) || 100))));
       const late = misses >= 50 ? 'almost never late' : `misses about 1 delivery in ${misses}`;
       return `<div class="prod-supplier" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;">

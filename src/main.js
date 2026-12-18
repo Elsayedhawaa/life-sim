@@ -322,7 +322,7 @@ import {
   requestCardLimitIncrease,
   investInMarketAsset,
   liquidateMarketAsset,
-  sendInternationalRemittance,
+  sendInternationalRemittance, remittanceQuote,
   payAnnualZakat,
   sitExamOrLicensingBoard,
   applyGermanChancenkarte,
@@ -416,7 +416,7 @@ import {
 import { resetLifeScopedUi } from './ui/lifeScopedUi.js';
 import { chapterCardLifeId, shouldShowChapterCard } from './ui/chapterCard.js';
 import { escapeActionFor } from './ui/keyboard.js';
-import { snapshotTurn, buildTurnResult, renderTurnResultCardHtml } from './ui/turnResult.js';
+import { snapshotTurn, buildTurnResult, renderTurnResultCardHtml, renderTurnResultStripHtml } from './ui/turnResult.js';
 import {
   resolveFurnishTarget,
   migrateFurnishedRoomsToNumbers
@@ -627,8 +627,14 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
      `yearReview.length` alone left the page frozen behind an open decision card: the choices below the fold
      could not be reached and the dock button stayed disabled. A decision card scrolls in the page itself, so
      the lock is off whenever a scene is open. */
-  const reviewOverlay = uiState.yearReview.length > 0 && !S.activeScene;
-  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || !!uiState.chapterOne || reviewOverlay);
+  /* One overlay at a time, in the order the player must answer them: the
+     new-life wizard, then the Chapter One greeting, then a year review.
+     Rendering every queued overlay at once stacked them by DOM order, so a
+     year review could cover the wizard and take its taps. A review also
+     never covers a decision card or the legacy screen. */
+  const chapterOverlay = !uiState.showNewLifeModal && shouldShowChapterCard(uiState, S);
+  const reviewOverlay = !uiState.showNewLifeModal && !chapterOverlay && uiState.yearReview.length > 0 && !S.activeScene && !S.gameOver;
+  document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || chapterOverlay || reviewOverlay);
   recordFinanceHistorySnapshot(S); // v2.13 W4: one net-worth snapshot per year
 
   if (!tabVisibleForAge(uiState.activeTab, S.player?.age)) uiState.activeTab = 'life';
@@ -663,7 +669,9 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
   /* While a decision waits, its choices come first: the result card follows
      the scene on the Timeline and does not follow the player onto other
      tabs, where it sat above the page saying a decision was at the top. */
-  const turnCardHtml = (S.activeScene && uiState.activeTab !== 'life') ? '' : renderTurnResultCardHtml(S, uiState);
+  const turnCardHtml = (S.activeScene && uiState.activeTab !== 'life') ? ''
+    : uiState.activeTab === 'life' ? renderTurnResultCardHtml(S, uiState)
+    : renderTurnResultStripHtml(S, uiState);
   const sceneOpenOnTimeline = !!S.activeScene && uiState.activeTab === 'life';
 
   root.innerHTML = `
@@ -676,8 +684,8 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
     </div>
     ${renderBottomDockHtml(S, uiState.activeTab, uiState)}
     ${uiState.showNewLifeModal ? renderNewLifeModalHtml({ country: S.homeCountry, birthYear: 1998, gender: S.player.gender, ...uiState.newLifeDraft, step: uiState.nlStep }) : ''}
-    ${shouldShowChapterCard(uiState, S) ? renderChapterOneHtml(S) : ''}
-    ${(uiState.yearReview.length && !S.activeScene) ? renderYearReviewHtml(S, uiState.yearReview[0], uiState.yearReviewSeen + 1, uiState.yearReviewSeen + uiState.yearReview.length) : ''}
+    ${chapterOverlay ? renderChapterOneHtml(S) : ''}
+    ${reviewOverlay ? renderYearReviewHtml(S, uiState.yearReview[0], uiState.yearReviewSeen + 1, uiState.yearReviewSeen + uiState.yearReview.length) : ''}
   `;
 
   for(const panel of root.querySelectorAll('details[data-panel]'))if(openPanels.includes(panel.dataset.panel))panel.open=true;
@@ -783,6 +791,19 @@ if (typeof document !== 'undefined') {
   };
   document.addEventListener('change', (e) => { if (e.target?.dataset?.unitFilter) applyUnitFilter(e.target.dataset.unitFilter); if (e.target?.dataset && 'ownedFilter' in e.target.dataset) applyOwnedFilter(); });
   document.addEventListener('input', (e) => {
+    if (e.target?.id==='remit-amount'||e.target?.id==='remit-recipient') {
+      const amt=Number(document.getElementById('remit-amount')?.value);
+      const recipientId=document.getElementById('remit-recipient')?.value||null;
+      document.querySelectorAll('[data-remit-send]').forEach(btn=>{
+        const q=remittanceQuote(S,btn.dataset.ch,amt,recipientId);
+        btn.disabled=!q.ok; btn.dataset.amt=String(amt);
+        const quote=document.querySelector(`[data-remit-quote="${btn.dataset.ch}"]`);
+        if(quote)quote.textContent=q.ok?`${q.recipientName} receives ${formatMoney(q.received,q.recipientCountry)} for ${formatMoney(amt,S.country)} sent at this amount.`:'Enter a positive whole amount you hold in cash to see what arrives.';
+        const lock=document.querySelector(`[data-remit-lock="${btn.dataset.ch}"]`);
+        if(lock)lock.textContent=q.ok?'':(q.msg||'Enter a positive amount you hold in cash.');
+      });
+      return;
+    }
     if (e.target?.dataset?.unitSearch) { applyUnitFilter(e.target.dataset.unitSearch); return; }
     if (e.target?.dataset && 'ownedSearch' in e.target.dataset) { applyOwnedFilter(); return; }
     if (syncNewLifeDraft(e.target)) return;

@@ -2808,7 +2808,12 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
   /* The P&L of a business abroad is kept in the owner's book currency, so the profit is converted into the trading
      country's money before its brackets are applied, and the tax is converted back to the book the month is kept in. */
   const inLocal = book === cId ? p : convertCurrency(p, book, cId, S.year);
-  const pay = computeMonthlyNetPay(inLocal, cId, S.year, isCit, null, { profitTax: true }); /* v651: profit tax is not a wage; it stays outside the Egypt 1994-2004 wage schedule */
+  /* Sole-trade profit stacks on the owner's other income: bands and the personal exemption are not restarted per shop, so a 51-73k wage/profit label cannot read tax 0 beside a salary. */
+  const otherLocal=Math.round((Number(S.career?.job?.monthlyGross)||0)
+    +(S.career?.businesses||[]).filter(b=>b&&!b.dead&&b.lastPL&&b.lastPL.profit>0).reduce((n,b)=>n+convertCurrency(b.lastPL.profit,b.figuresCurrency||b.country||cId,cId,S.year),0));
+  const payTotal = computeMonthlyNetPay(inLocal+otherLocal, cId, S.year, isCit, null, { profitTax: true });
+  const payOther = otherLocal>0?computeMonthlyNetPay(otherLocal, cId, S.year, isCit, null, { profitTax: true }):{incomeTax:0};
+  const pay={incomeTax:Math.max(0,(payTotal.incomeTax||0)-(payOther.incomeTax||0))}; /* v651: profit tax is not a wage; it stays outside the Egypt 1994-2004 wage schedule */
   /* v674i - THE PLAYER'S SHOP IS A SOLE TRADE, NOT A COMPANY. He is one person trading in his own name: the game has no registration
      step and no separate legal entity behind his shops, so the profit takes the progressive personal bands and the personal exemption,
      with no social insurance (insurance is charged on wages). A registered company would instead pay the flat 22.5% corporate rate, and
@@ -2817,7 +2822,7 @@ export function computeBusinessTax(S, profit, countryId = null, bookCurrency = n
      statute, and the printed line says so. */
   const taxLocal = Math.round(pay.incomeTax || 0);
   const tax = book === cId ? taxLocal : Math.round(convertCurrency(taxLocal, cId, book, S.year));
-  const bandsLabel = `Profit tax (${cObj.name} personal bands on the year's profit)`;
+  const bandsLabel = `Profit tax (${cObj.name} personal bands, stacked on your other income)`;
   if (tax <= 0) {
     return { tax: 0, label: `${bandsLabel}, no tax was due on this month's profit` };
   }

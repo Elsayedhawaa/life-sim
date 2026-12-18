@@ -5644,6 +5644,23 @@ export function marketAssetOnOffer(a, S) {
   return (MARKET_ASSET_COUNTRIES[a.id] || [a.country]).includes(S.country);
 }
 export function marketAssetsFor(S) { return GLOBAL_MARKET_ASSETS.filter(a => marketAssetOnOffer(a, S)); }
+/* Four-lives Slice A: Egyptian T-Bills did not yield 22.5% in 2005.
+   The row's meanReturn is the modern figure; the year's yield is
+   modelled from the era's policy-rate path (about 9-10% in the
+   mid-2000s, teens after 2011, twenties after the 2022-24 hikes). */
+export function marketAssetYield(a, year) {
+  if (a?.id !== 'tbill_egy') return a?.meanReturn || 0;
+  const y = Number(year) || 2026;
+  if (y < 2000) return 0.13;
+  if (y < 2008) return 0.095;
+  if (y < 2011) return 0.11;
+  if (y < 2016) return 0.13;
+  if (y < 2020) return 0.18;
+  if (y < 2022) return 0.14;
+  if (y < 2023) return 0.17;
+  if (y < 2024) return 0.24;
+  return 0.26;
+}
 export function marketPositionName(S, pos) {
   const a = GLOBAL_MARKET_ASSETS.find(x => x.id === pos.assetId);
   return a ? marketAssetName(a, S.year) : pos.name;
