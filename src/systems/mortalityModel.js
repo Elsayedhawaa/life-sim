@@ -332,8 +332,12 @@ export function treatmentCostQuote(S, cond, care) {
   let routeUsd = baseUsd, publicPays = 0;
   if (care === 'public') {
     const cObj = getCountry(S.country);
-    routeUsd = baseUsd * 0.22 * (1 - (cObj.healthcare?.publicCoveragePct || 0) * 0.7);
-    publicPays = Math.max(0, fullBill - toLocal(routeUsd));
+    if (S.country === 'gbr' && (S.legal?.citizenships || []).includes('gbr')) {
+      routeUsd = 0; publicPays = fullBill; /* NHS: free at the point of use */
+    } else {
+      routeUsd = baseUsd * 0.22 * (1 - (cObj.healthcare?.publicCoveragePct || 0) * 0.7);
+      publicPays = Math.max(0, fullBill - toLocal(routeUsd));
+    }
   }
   let coverShare = 0, coverLabel = 'no health cover';
   if (S.insurance?.health) { coverShare = 0.75; coverLabel = 'your private health policy'; }
@@ -427,9 +431,10 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
   if(cond.treatmentStatus==='treated')return {ok:false,msg:'This condition is controlled. Continue the ongoing care, no repeat course needed now.'};
   if(cond.lastTreatmentPeriod===S.year*12+S.month)return {ok:false,msg:'This treatment course is already recorded this month. Review another course next month.'};
   const cost = opts.free ? 0 : treatmentCostLocal(S, cond, care);
-  if (cost > 0 && S.money.cash < cost) {
+  if (cost > 0 && care !== 'public' && S.money.cash < cost) {
     return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for this treatment.` };
   }
+  /* Public treatment proceeds with negative cash; the bill is owed. */
   if (cost > 0) {
     walletMove(S, -cost, `${care === 'private' ? 'Private specialist' : 'Public hospital'} treatment: ${cond.label}`, 'medical');
   }

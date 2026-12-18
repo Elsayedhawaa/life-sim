@@ -186,7 +186,7 @@ export function achievementDescFor(S, id) {
       const egp = id === 'first_million' ? 1_000_000 : 10_000_000;
       if (c === 'egy') return `Saved ${egp.toLocaleString('en-US')} EGP.`;
       const local = Math.round(wealthMilestoneThresholdLocal(S, egp));
-      return `Net worth passed about ${aboutMoney(local, c)}. The local purchasing-power equivalent of ${egp / 1_000_000}M EGP.`;
+      return `Net worth passed about ${aboutMoney(local, c)}.`;
     }
     if (id === 'goal_completed') {
       /* opening pass: the line named no goal. It now names the most recent one that counts. */
@@ -196,7 +196,7 @@ export function achievementDescFor(S, id) {
     }
     if (id === 'helped_family' && c && c !== 'egy') {
       const local = Math.round(convertCurrency(500_000, 'egy', c, S?.year));
-      return `Sent home the equivalent of 500,000 EGP (about ${aboutMoney(local, c)}) to family.`;
+      return `Sent about ${aboutMoney(local, c)} home to family over your life.`;
     }
     if (id === 'bought_apartment_egy' && S?.homeCountry && S.homeCountry !== 'egy') {
       return 'Bought property in Egypt.';

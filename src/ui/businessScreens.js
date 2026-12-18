@@ -372,7 +372,7 @@ export function renderBusinessesScreen(S, listed, totals) {
     ${fundingWarn ? `<div class="bd-fund-warn">${fundingWarn}</div>` : ''}
     ${weekLine}
     ${summary}
-    ${rows ? `<div class="bd-biz-list">${rows}</div>` : stakes.length ? '' : '<div class="bd-empty">No businesses</div>'}
+    ${rows ? `<div class="bd-biz-list">${rows}</div>` : stakes.length ? '' : `<div class="bd-empty">${(S.career?.businesses || []).some(b => b && b.dead) ? 'No business trading now. Your closed businesses stay in your history.' : 'No businesses yet'}</div>`}
     ${stakesHtml}
     <button class="bd-cta" data-action="biz-desk" data-desk="start">Open a business</button>
   </div>`;
@@ -382,6 +382,11 @@ export function renderBusinessesScreen(S, listed, totals) {
 export function renderBusinessWorkspace(S, biz, area = 'overview') {
   if (!biz) return '';
   setBookCurrency(S, biz);
+  if (biz.dead || biz.closedYear) {
+    const pl=biz.lastPL||null;
+    const closedWhen=biz.closedYear?`${biz.closedMonth||''}/${biz.closedYear}`:'';
+    return `<div class="bd"><div class="bd-head"><button class="bd-back" data-action="biz-back" aria-label="All businesses">‹ Businesses</button><h2>${esc(businessLineLabel(biz))}</h2><p class="bd-meta">Closed${closedWhen?` ${esc(closedWhen)}`:''}${biz.closeCause?` · ${esc(biz.closeCause)}`:''}</p></div><div class="bd-note"><strong>This business is closed.</strong> No staff, stock, orders or growth actions remain.${pl?` Last settled month ${esc(monthName(pl.year,pl.month))}: revenue ${esc(money(S,pl.revenue||0))}, wages ${esc(money(S,pl.wages||0))}, tax ${esc(money(S,pl.tax||0))}, net ${esc(money(S,pl.net||0))}.`:''}${biz.debtLocal>0?` Exit debt still owed: ${esc(money(S,biz.debtLocal))}.`:''}</div></div>`;
+  }
   const { net, pl, hasPL } = monthOf(S, biz);
   const rw = businessRunway(S, biz);
   const managed = businessIsManaged(S, biz);

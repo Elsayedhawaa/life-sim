@@ -97,7 +97,21 @@ export function bannerFitsCity(file, city) {
    v445 follow-up (design call, mine): the People and Education fallbacks used to be tagged pictures (the mashrabiya family
    courtyard, the Mediterranean campus), which handed a US or Japanese save the wrong region. They are now the newborn
    family interior and the study shelf. */
-const NEUTRAL = { work: ['business_office_ink.jpg', 'career_enterprise_ink.jpg'], finance: ['finance_vault_ink.jpg'], realestate: ['architecture_studio_ink.jpg'], world: ['airport_departure_terminal_ink.jpg'], lifestyle: ['finance_vault_ink.jpg'], life: ['era_modern_city_ink.jpg'], people: ['newborn_family_ink.jpg'], education: ['career_enterprise_ink.jpg'] };
+const NEUTRAL = { work: ['business_office_ink.jpg', 'career_enterprise_ink.jpg'], finance: ['finance_vault_ink.jpg'], realestate: ['architecture_studio_ink.jpg'], world: ['airport_departure_terminal_ink.jpg'], lifestyle: ['family_hearth_home_ink.jpg'], life: ['era_modern_city_ink.jpg'], people: ['newborn_family_ink.jpg'], education: ['career_enterprise_ink.jpg'] };
+/* Each Lifestyle page has its own neutral picture. The section fallback used
+   to be the finance vault, so Pets, Shopping, Cars, Looks and Trips all wore
+   a picture of gold whenever their first-choice banner drew another country.
+   Every picture here is untagged (an interior, an object or a generic scene),
+   so it fits any country; the vault now belongs to Finance alone. */
+const LIFESTYLE_NEUTRAL = {
+  pets: ['family_hearth_home_ink.jpg'],
+  shop: ['architecture_studio_ink.jpg', 'business_office_ink.jpg'],
+  cars: ['showroom_automotive.jpg'],
+  appearance: ['family_hearth_home_ink.jpg'],
+  travel: ['airport_departure_terminal_ink.jpg', 'mountain_lake_ink.jpg', 'tropical_island_ink.jpg', 'safari_savanna_ink.jpg'],
+  medical: ['medical_courts_ink.jpg'],
+  legal: ['medical_courts_ink.jpg']
+};
 /* v445 (design call, mine): the country's own neighbourhood scene replaces a refused banner only on the Timeline. It used to replace it on every tab, which put the same street on Education, People and Finance. Each other tab now falls back to its own neutral picture. */
 export function bannerFitsCountry(file, country) {
   const places = BANNER_PLACES[file];
@@ -108,6 +122,6 @@ export function fitBannerToCountry(file, country, section, ownScene, rot = 0, op
   if (bannerFitsCountry(file, country) && bannerFitsCity(file, opts.city)) return file;
   if (file === 'era_vintage_street_ink.jpg') return opts.anyEraScene || 'career_enterprise_ink.jpg';
   if (ownScene && section === 'life' && bannerFitsCountry(ownScene, country) && bannerFitsCity(ownScene, opts.city)) return ownScene;
-  const pool = NEUTRAL[section] || NEUTRAL.life;
+  const pool = (section === 'lifestyle' && LIFESTYLE_NEUTRAL[opts.sub]) || NEUTRAL[section] || NEUTRAL.life;
   return pool[Math.abs(rot) % pool.length];
 }

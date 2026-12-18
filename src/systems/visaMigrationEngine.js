@@ -7,6 +7,8 @@ import {endTenancy, clearLivedInMarks} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
 import {chargeFamilyEducation} from './educationFunding.js';
+import {narrativeLoanQuote} from './narrativeLoans.js';
+import {nextId} from '../core/schema.js';
 /* ============================================================================
    World Life 2.0 — Passports, Visas, Study Abroad, Gulf Kafala & Migration
    Enforces passport validity, military travel clearance, debt travel bans,
@@ -25,7 +27,7 @@ import {
   GULF_ENTRY_CHANNELS, gulfChannelLabel,
   STUDY_ABROAD_PIPELINES,
   SKILLED_MIGRATION_RULES,
-  VISA_FREE_EDGES, TOURIST_VISA_COVERS
+  VISA_FREE_EDGES, TOURIST_VISA_COVERS, schengenCoversInYear
 } from '../data/visasAndMarriage.js';
 export { VISA_FREE_EDGES };
 import { convertFinancesOnCountryMove, carImportDutyQuote, carRegistrationQuote } from './economyEngine.js';
@@ -954,6 +956,11 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   if(block)return {ok:false,msg:block};
   if(q.funding==='parents'){
     if(!chargeFamilyEducation(S,q.totalPlayer))return {ok:false,msg:'Parent savings changed.'};
+  }else if(q.funding==='loan'){
+    const lq=narrativeLoanQuote(S,'student',q.loanPrincipalPlayer);if(!lq)return {ok:false,msg:'The estimated student loan could not be quoted.'};
+    S.money.loans.push({...lq,id:nextId(S,'narrloan'),label:'Student loan, 6% annual (estimated)',country:S.country,narrativeKind:'student',missedMonths:0});
+    walletMove(S,q.loanPrincipalPlayer,'Estimated student loan disbursement for study abroad','bank');
+    walletMove(S,-q.totalPlayer,'International university fees, living-cost money held aside and estimated relocation budget (reserved while the student visa is decided)','education');
   }else{
     const pull=Math.max(0,q.totalPlayer-S.money.cash);
     if(pull){moveBalance(S,'savings',-pull,'Study abroad savings withdrawal','bank');walletMove(S,pull,'Study abroad savings withdrawal','bank');}
@@ -999,10 +1006,12 @@ export function gulfWastaContact(S, destCountry) {
   return ids.map(id => S.people?.[id]).find(p => p && p.alive && p.residenceCountry === destCountry) || null;
 }
 export function gulfChannelLock(S, destCountry, channelId) {
+  if (!['sau', 'uae'].includes(destCountry)) return 'Gulf work in this game is Saudi Arabia and the UAE only. Qatar and Kuwait are not in the game.';
+  if ((S.legal.citizenships || []).includes(destCountry))
+    return `You are a citizen of ${getCountry(destCountry).name}. You need no kafala sponsor to work there.`;
+  if (destCountry === S.country) return 'You already live here. Pick the other Gulf country above.';
   const border = borderLock(S);
   if (border) return border;
-  if (!['sau', 'uae'].includes(destCountry)) return 'Gulf work in this game is Saudi Arabia and the UAE only. Qatar and Kuwait are not in the game.';
-  if (destCountry === S.country) return 'You already live here. Pick the other Gulf country above.';
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
   if (!ch) return 'Channel not found.';
   if (ch.reqDegree && S.education.degrees.length === 0) {
@@ -2230,6 +2239,17 @@ export function tickVisaAndLegalMonthly(S) {
     queueScene(S, buildMonthlyResidencyScene(S, { type: 'ceremony', country: S.legal.citizenshipCeremony.country, year: S.year, month: S.month }), true);
   }
   const res = S.legal.residency;
+  /* An expired passport has consequences, not just a grey chip: abroad
+     it puts status, work papers and travel at risk until renewed; at
+     home it blocks travel and visas. Said once a year, with stress
+     while it stays expired abroad. */
+  if (!hasValidPassport(S) && (S.legal.passports || []).length) {
+    const abroad = !S.legal.citizenships.includes(S.country);
+    recordJournalCapped(S, 'passport_expired', [abroad
+      ? 'Your passport has expired while you live abroad. Renew it on the Passport & World screen: permit renewals, travel and work papers can be refused until you do.'
+      : 'Your passport has expired. Renew it on the Passport & World screen before any travel or visa application.'], 'visa', 3);
+    if (abroad) S.player.vitals.stress = clamp(S.player.vitals.stress + 2);
+  }
   if (S.legal.citizenships.includes(S.country)) {
     if (res.kind !== 'citizen') {
       transitionResidency(S, 'citizen', { permitName: `${getCountry(S.country).adjective} Citizenship`, silent: true });
@@ -2248,7 +2268,7 @@ export function tickVisaAndLegalMonthly(S) {
      the way out named, instead of a silent zero wage. */
   if (res.kind === 'gulf_iqama' && res.sponsorArchetype === 'ghost') {
     S.legal.ghostSponsor ??= { sponsorName: res.sponsorName, country: S.country, sinceYear: S.year, sinceMonth: S.month };
-    recordJournalCapped(S, 'ghost_sponsor_visible', [`Your permit sponsor is ${res.sponsorName}, a paper sponsor. It pays no wage. A real employer taking over the sponsor is the way out.`], 'visa', 1);
+    recordJournalCapped(S, 'ghost_sponsor_visible', [`Your permit sponsor is ${res.sponsorName}, a paper sponsor. It pays no wage. A real employer taking over the sponsor is the way out.`], 'visa', 3);
   } else if (S.legal.ghostSponsor && res.sponsorArchetype !== 'ghost') {
     S.legal.ghostSponsor = null;
   }
@@ -2419,10 +2439,14 @@ export function consularVisaFor(spec, year) {
 }
 /* A visa desk does not print a product the year did not have. */
 export function consularVisasForYear(year) {
-  return CONSULAR_TOURIST_VISAS.filter(v => {
-    const first = (VISA_ERA[v.id] || {}).firstYear;
-    return !first || year >= first;
-  });
+  return CONSULAR_TOURIST_VISAS
+    .filter(v => {
+      const first = (VISA_ERA[v.id] || {}).firstYear;
+      if (first && year < first) return false;
+      if (v.id === 'schengen_c' && year < 1995) return false;
+      return true;
+    })
+    .map(v => v.id === 'schengen_c' ? { ...v, covers: schengenCoversInYear(year) } : v);
 }
 
 /* v670 - THE DESK ASKS FOR A TRIP, NOT FOR A CONVERTED 2026 DOLLAR FLOOR.
@@ -2446,7 +2470,9 @@ export function consularTripFunds(S, spec) {
   const days = STAY_DAYS[spec.id] || 30;
   const oneWay = Math.max(1, Math.round(convertCurrency(110, 'usa', S.country, S.year)));
   const basket = dest && COUNTRY_IDS.includes(dest) ? ((getCountry(dest) || {}).monthlyBasket2026 || {}) : {};
-  const dailyDest = Math.max(1, Math.round(((Number(basket.foodAdult) || 3000) + (Number(basket.transport) || 1000)) / 30));
+  /* The basket is a 2026 figure: era-scale it before converting, or
+     a Turkey trip is priced in 2026 lira at an old exchange rate. */
+  const dailyDest = Math.max(1, Math.round(eraLocalCost(((Number(basket.foodAdult) || 3000) + (Number(basket.transport) || 1000)) / 30, dest || S.country, S.year)));
   let daily;
   try { daily = dest && COUNTRY_IDS.includes(dest) ? Math.max(1, Math.round(convertCurrency(dailyDest, dest, S.country, S.year))) : Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
   catch (e) { daily = Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
@@ -2570,23 +2596,30 @@ export function visaFreeForSpec(S, spec) {
    pointing at an Embassy Visa Desk that then said the category did not
    exist. */
 const VISIT_ONLY_COUNTRY_NAMES = { lbn: 'Lebanon', qat: 'Qatar', omn: 'Oman', mar: 'Morocco', esp: 'Spain', grc: 'Greece', prt: 'Portugal', aut: 'Austria', cze: 'Czechia', isl: 'Iceland', kor: 'South Korea', tha: 'Thailand', mdv: 'Maldives', idn: 'Indonesia', vnm: 'Vietnam', phl: 'Philippines', mex: 'Mexico', per: 'Peru', nzl: 'New Zealand', fji: 'Fiji', zaf: 'South Africa', ken: 'Kenya', tza: 'Tanzania', mus: 'Mauritius' };
-export function visitVisaSpecFor(destCountry) {
+export function visitVisaSpecFor(destCountry, year = 2026) {
   if (!destCountry || !/^[a-z]{3}$/.test(destCountry)) return null;
   const name = COUNTRY_IDS.includes(destCountry) ? getCountry(destCountry).name : VISIT_ONLY_COUNTRY_NAMES[destCountry];
   if (!name) return null;
-  return CONSULAR_TOURIST_VISAS.find(v => v.covers.includes(destCountry))
+  if (schengenCoversInYear(year).includes(destCountry))
+    return { ...CONSULAR_TOURIST_VISAS.find(v => v.id === 'schengen_c'), covers: schengenCoversInYear(year) };
+  return CONSULAR_TOURIST_VISAS.find(v => v.covers.includes(destCountry) && v.id !== 'schengen_c')
     || { id: `visit_${destCountry}`, regionLabel: `${name} Visit Visa`, covers: [destCountry], feeUsd: 60, validYears: 1, minBankUsd: 2000, ruleCode: 'Visit visa (modelled)' };
 }
 export function embassyDeskSpecs(S) {
   const covered = new Set(CONSULAR_TOURIST_VISAS.flatMap(v => v.covers));
   const generic = COUNTRY_IDS.filter(c => !covered.has(c)).map(c => visitVisaSpecFor(c));
-  return [...consularVisasForYear(S.year), ...generic];
+  /* Four-lives Slice A: nobody applies for a visa to their own
+     country, or to the country they already live in. A spec covering
+     several countries stays while any of them is foreign to you. */
+  const own = new Set([...(S.legal?.citizenships || []), S.country]);
+  return [...consularVisasForYear(S.year), ...generic]
+    .filter(v => v && v.covers.some(c => !own.has(c)));
 }
 export function needsTouristVisaFor(S, destCountry) {
   if (!destCountry || destCountry === S.country) return null;
   if (S.legal.citizenships.includes(destCountry)) return null;
   if (visaFreeWithPassport(S, destCountry)) return null;
-  const reqSpec = visitVisaSpecFor(destCountry);
+  const reqSpec = visitVisaSpecFor(destCountry, S.year);
   if (!reqSpec) return null;
   const active = (S.legal.touristVisas || []).find(tv => tv.id === reqSpec.id && tv.expiresYear > S.year);
   return active ? null : reqSpec;
@@ -2602,7 +2635,7 @@ function lodgeTourist(S, spec, era, feeLocal, key, refusal, sponsorRecord, borde
 export function applyConsularTouristVisa(S, visaId) {
   ensureExtendedState(S);
   const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === visaId)
-    || (String(visaId || '').startsWith('visit_') ? visitVisaSpecFor(String(visaId).slice(6)) : null);
+    || (String(visaId || '').startsWith('visit_') ? visitVisaSpecFor(String(visaId).slice(6), S.year) : null);
   if (!spec) return { ok: false, msg: 'Visa category not found.' };
   if (visaFreeForSpec(S, spec)) return { ok: false, msg: 'Your passport enters with no tourist visa. No fee is due.' };
 

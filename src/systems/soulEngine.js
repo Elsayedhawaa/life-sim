@@ -19,7 +19,7 @@ import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWor
 import { getMarriageProfile, VISA_FREE_EDGES, TOURIST_VISA_COVERS, GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { SHOP_MEGA_CATALOG, shopAvailableIn } from '../data/megaCarsAndShop.js';
 import { indexNpcIncome } from './npcIncomeIndex.js';
-import { eraSalary, eraLocalCost, convertCurrency, goldPricePerGram, computeMonthlyNetPay, egyptHouseholdFor, vacationEntitlementDays } from '../data/economy.js';
+import { eraSalary, eraLocalCost, eraUsdCost, convertCurrency, goldPricePerGram, computeMonthlyNetPay, egyptHouseholdFor, vacationEntitlementDays } from '../data/economy.js';
 /* v2.15 W3 — social energy + friendship decay (src/systems/socialEnergy.js).
    This file charges the energy and stamps the contact; the budget and the
    drift rules live there, so the number on the button and the number
@@ -286,12 +286,32 @@ export function relationLabelText(S, person) {
   /* Husband/wife is a marriage fact, not a dating label: a partner whose
      record is not married (to the player, or to anyone on their own
      record) reads as Partner however an old save labelled them. */
-  if (/^(Husband|Wife)$/.test(raw)) {
+  if (/^(Husband|Wife|Partner)$/.test(raw)) {
     const marriedToPlayer = (S?.relations?.spouseIds || []).includes(person?.id);
     const marriedOnRecord = person?.maritalStatus === 'married'
       && ((person?.spouseIds || []).length > 0 || !!person?.spouseId)
       && person?.partnerRecord?.stage !== 'introduced' && person?.partnerRecord?.stage !== 'engaged';
-    if (!marriedToPlayer && !marriedOnRecord) raw = 'Partner';
+    const engaged = person?.maritalStatus === 'engaged'
+      || person?.partnerRecord?.stage === 'engaged'
+      || S?.marriage?.engagement?.partnerId === person?.id
+      || (S?.marriage?.couples || []).some(c => c?.stage === 'engaged' && (c.partners || []).includes(person?.id));
+    if (!marriedToPlayer && !marriedOnRecord) raw = 'Partner'; /* engaged, never husband/wife before the wedding */
+  }
+  /* "Mohamed's Father" is a possessive, not a title: lower-case the kin
+     word, and once that person is the player's in-law say so plainly.
+     Never "your mohamed's Father". */
+  /* Only the player's own parents read Father/Mother. Another person's
+     mother on the record (Hana) must not take the place of the player's
+     mother (Fatima) on a card. */
+  if (/^(Father|Mother)$/.test(raw)) {
+    const ownId = raw === 'Father' ? S?.relations?.fatherId : S?.relations?.motherId;
+    if (ownId && person?.id !== ownId) raw = 'Family';
+  }
+  const poss = /^(.+)'s (Father|Mother)$/.exec(raw);
+  if (poss) {
+    const kinOf = [...(S?.relations?.spouseIds || []), S?.relations?.partnerId].filter(Boolean)
+      .map(id => S?.people?.[id]).find(x => x && x.firstName === poss[1]);
+    raw = kinOf ? `${poss[2]}-in-law` : `${poss[1]}'s ${poss[2].toLowerCase()}`;
   }
   const m = /^(Senior colleague|Colleague|Manager)\s+at\s+(.+)$/i.exec(raw);
   if (!m) return raw;
@@ -334,7 +354,14 @@ export function spawnManager(S, employerName, track, monthlyGross) {
 
 export function spawnWorkplaceCast(S, employerName, track, monthlyGross) {
   const used = Object.values(S.people).map(p => p.firstName);
-  const boss = spawnManager(S, employerName, track, monthlyGross);
+  /* Same employer, same manager: re-hiring, a sponsor transfer or a
+     promotion inside one firm must not rename the boss. A living manager
+     already recorded at this employer is kept. */
+  const existingBoss = [S.career?.job?.bossId, S.relations?.bossId].filter(Boolean)
+    .map(id => S.people?.[id])
+    .find(b => b && b.alive && b.role === 'boss' && b.career?.employer === employerName && b.career?.title !== 'Retired' && !b.career?.retiredYear);
+  const boss = existingBoss || spawnManager(S, employerName, track, monthlyGross);
+  if (existingBoss) S.relations.bossId = existingBoss.id;
   used.push(boss.firstName);
 
   const colleague = createPerson(S, {
@@ -1754,6 +1781,10 @@ export function handleNpcDeath(S, person) {
      asset folds into savings. */
   if (isFortuneParent(S, person) && S.familyFortune) syncParentHoldings(S, S.familyFortune);
   person.alive = false;
+  /* A dead person's card must not read Health 78: death is recorded on
+     the vitals too, whatever the cause. */
+  if (person.vitals) person.vitals.health = 0;
+  person.deathYear = S.year; person.deathMonth = S.month;
   const estateRecord = (ESTATE_ROLES.includes(person.role) || (person.ownedBusinesses || []).some(b => !b.dead))
     ? buildEstateRecord(S, person) : null;
   if (estateRecord) {
@@ -1832,7 +1863,7 @@ export function handleNpcDeath(S, person) {
     const funeralCountry = person.residenceCountry || S.country;
     const abroad = funeralCountry !== S.country;
     const flightCost = abroad ? Math.round(convertCurrency(650, 'usa', S.country, S.year)) : 0;
-    const funeralTotalNative = Math.round(eraLocalCost(getCountry(funeralCountry).monthlyBasket2026.rentStandard * 2.4, funeralCountry, S.year));
+    const funeralTotalNative = Math.max(1,Math.round(eraLocalCost(getCountry(funeralCountry).monthlyBasket2026.rentStandard * 2.4, funeralCountry, S.year))); /* modelled funeral budget, never zero */
     const payerCount = 1 + livingSibs.length;
     const shareNative = Math.round(funeralTotalNative / payerCount);
     const funeralShare = Math.round(convertCurrency(shareNative, funeralCountry, S.country, S.year));
@@ -2749,7 +2780,8 @@ export function buildBereavementScene(S, notice) {
   const liveCountry = S.country || country;
   const abroad = funeralCountry !== liveCountry;
   const inLiveMoney = v => liveCountry === country ? v : Math.round(convertCurrency(v, country, liveCountry, S.year));
-  const feeLive = inLiveMoney(fee);
+  const feeLive = Math.max(1,inLiveMoney(fee)||0);
+  const localAttendCost = abroad?0:Math.max(1,Math.round(eraUsdCost(25,liveCountry,S.year))); /* modelled local transport/food to attend */
   /* The fare is a return fare: attending is a trip there and back, never
      a move. The player's country, city, home and job stay where they are. */
   const flightCost = abroad ? inLiveMoney(notice.flightCost || Math.round(convertCurrency(650, 'usa', country, S.year))) : 0;
@@ -2929,7 +2961,7 @@ export function buildBereavementScene(S, notice) {
     }
     const flight = attend && abroad ? flightCost : 0;
     const lostPay = attend ? leaveQuote(st).lostPay : 0;
-    const due = flight + lostPay + (payShare ? feeLive : 0);
+    const due = flight + lostPay + (attend?localAttendCost:0) + (payShare ? feeLive : 0);
     if (due > 0 && st.money.cash < due) return;
     let leave = 'none';
     if (attend) {
@@ -2940,10 +2972,12 @@ export function buildBereavementScene(S, notice) {
       }
       if (lostPay > 0) moneyEvent(st, -lostPay, { line: m => `You lost ${m} of pay for the unpaid days away for ${p.fullName}'s funeral.`, label: 'Unpaid leave for a funeral', category: 'career' });
     }
+    if (attend && localAttendCost>0) moneyEvent(st,-localAttendCost,{line:m=>`You paid ${m} for local transport and food around ${p.fullName}'s funeral (estimated).`,label:'Funeral attendance costs',category:'family'});
     if (flight > 0) moneyEvent(st, -flight, { line: m => `You paid ${m} for the return flight to ${getCountry(funeralCountry).name} for ${p.fullName}'s funeral.`, label: 'Return flight for a funeral', category: 'family' });
     if (payShare && feeLive > 0) moneyEvent(st, -feeLive, { line: m => `You paid ${m} as your share of ${p.fullName}'s funeral costs in ${getCountry(funeralCountry).name}.`, label: 'Funeral share for ' + p.firstName, category: 'family' });
     const { funeralCovered, funeralCoverers, funeralUnpaid } = coverFuneral(st,
       siblingShortfallNative + (!payShare ? playerShareNative : 0), false);
+    if(!payShare&&feeLive>0){st.money.funeralDebtLocal=(Number(st.money.funeralDebtLocal)||0)+feeLive;recordJournal(st,`Your unpaid funeral share of ${formatMoney(feeLive,liveCountry)} is recorded as money you owe the family; it does not vanish.`,'family');}
     const relWord = p.role === 'father' ? 'father' : 'mother';
     if (attend && payShare) {
       for (const kin of familyThere) rememberDeed(st, kin, 'visited', `Came for the funeral and paid a share of the costs.`, { affection: 10, trust: 8, resentment: -8 });
@@ -3078,7 +3112,7 @@ export function buildBereavementScene(S, notice) {
     + 'What ' + p.firstName + ' left behind is gone through after the burial, not on this call. '
     + 'The funeral share is a family matter, and your family will remember what you did.';
   const lockFor = due => () => answered(S) ? 'You have already answered this.' : cashShortReason(S, due, liveCountry);
-  const attendDue = share => flightCost + leaveQuote(S).lostPay + (share ? feeLive : 0);
+  const attendDue = share => flightCost + localAttendCost + leaveQuote(S).lostPay + (share ? feeLive : 0);
   const attendLockFor = share => () => answered(S) ? 'You have already answered this.' : travelLockNow() || cashShortReason(S, attendDue(share), liveCountry);
   const choices = abroad ? [
     { label: `Ask work for days, fly there and back and pay your share · ${formatMoney(attendDue(true), liveCountry)}`, available: () => !answered(S) && !travelLockNow() && S.money.cash >= attendDue(true), lockReason: attendLockFor(true), effect: st => reply(st, { attend: true, payShare: true }) },
@@ -3087,7 +3121,7 @@ export function buildBereavementScene(S, notice) {
     { label: 'Stay and send nothing', effect: st => reply(st, { attend: false, payShare: false }) }
   ] : [
     { label: `Go to the burial and pay your share · ${formatMoney(attendDue(true), liveCountry)}`, available: () => !answered(S) && S.money.cash >= attendDue(true), lockReason: lockFor(attendDue(true)), effect: st => reply(st, { attend: true, payShare: true }) },
-    { label: attendQuote.lostPay > 0 ? `Go, but do not pay your share · ${formatMoney(attendDue(false), liveCountry)} of lost pay` : 'Go, but do not pay your share', available: () => !answered(S) && S.money.cash >= attendDue(false), lockReason: lockFor(attendDue(false)), effect: st => reply(st, { attend: true, payShare: false }) },
+    { label: `Go, but do not pay your share · ${formatMoney(attendDue(false), liveCountry)} to attend`, available: () => !answered(S) && S.money.cash >= attendDue(false), lockReason: lockFor(attendDue(false)), effect: st => reply(st, { attend: true, payShare: false }) },
     { label: `Stay away and send your share · ${formatMoney(feeLive, liveCountry)}`, available: () => !answered(S) && S.money.cash >= feeLive, lockReason: lockFor(feeLive), effect: st => reply(st, { attend: false, payShare: true }) },
     { label: 'Stay away and send nothing', effect: st => reply(st, { attend: false, payShare: false }) }
   ];

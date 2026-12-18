@@ -18,7 +18,7 @@ import {
   syncCoupleToLegacy, closeCouple, studentDefermentLapsed
 } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, cashHoldWords } from '../data/countries.js';
-import { eraLocalCost, eraSalary, goldPricePerGram, convertCurrency } from '../data/economy.js';
+import { eraLocalCost, eraUsdCost, eraSalary, goldPricePerGram, convertCurrency } from '../data/economy.js';
 import { payWeddingHelp, weddingHelpQuote } from './familyFortune.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { V1_CHILD_NURSERIES, V1_CHILD_ACTIVITIES } from '../data/megaCareerEduMedical.js';
@@ -85,7 +85,11 @@ export function introducePartnerProspect(S, channel = 'social') {
     gender: targetGender,
     age: partnerAge,
     role: 'partner',
-    relationLabel: channel === 'family_intro' ? 'Prospective Match (Salonat/Family)' : 'Romantic Partner',
+    /* Salonat is the Egyptian/Gulf family-introduction custom; in
+       the USA or UK the same channel is a family introduction. */
+    relationLabel: channel === 'family_intro'
+      ? (['egy', 'sau', 'uae'].includes(S.country) ? 'Prospective Match (Salonat/Family)' : 'Prospective Match (family introduction)')
+      : 'Romantic Partner',
     nationality: partnerCountry,
     citizenships: [partnerCountry],
     residenceCountry: S.country,
@@ -273,7 +277,8 @@ export function engagementQuote(S, tierChoice = 'standard') {
   const shabkaGrams = prof.hasShabkaGold ? (prof.shabkaGramsTiers[tierKey] || 40) : 0;
   const shabkaCost = prof.hasShabkaGold ? Math.round(shabkaGrams * goldPricePerGram(S.country, S.year, 21)) : 0;
   /* Western engagement ring if no Shabka */
-  const ringCost = (!prof.hasShabkaGold && groomPaysCustom)
+  /* The ring is priced whoever proposes; who pays follows custom. A female player receives it, never a 0 ring. */
+  const ringCost = !prof.hasShabkaGold
     ? Math.round(eraLocalCost((getCountry(S.country).monthlyBasket2026.rentStandard || 1500) * (tierKey === 'generous' ? 2.5 : tierKey === 'standard' ? 1.2 : 0.45), S.country, S.year))
     : 0;
   const medicalFee = prof.medicalRequiredNow
@@ -282,13 +287,14 @@ export function engagementQuote(S, tierChoice = 'standard') {
   const mahrPrompt = prof.hasMahr ? eraLocalCost(prof.mahrPrompt2026[tierKey] || 50000, S.country, S.year) : 0;
   const mahrDeferred = prof.hasMahr ? eraLocalCost(prof.mahrDeferred2026[tierKey] || 80000, S.country, S.year) : 0;
   const goldCash = groomPaysCustom ? (shabkaCost + ringCost) : 0;
+  const ringReceivedLocal = (!groomPaysCustom && ringCost>0) ? ringCost : 0;
   return {
     tier: tierKey,
     country: S.country,
     paysGoldInCash: true,
     shabkaGrams,
     shabkaCost,
-    ringCost,
+    ringCost, ringReceivedLocal, ringPayer: groomPaysCustom?'player':'partner',
     medicalFee,
     goldCash,
     upfrontPlayerCost: goldCash + medicalFee,
@@ -513,6 +519,8 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   couple.money.qaimaValueLocal = qaimaVal;
   couple.money.prenupSigned = false;
   couple.money.engagementGoldPaidLocal = quote.goldCash;
+  couple.money.engagementRingCostLocal = ringCost;
+  couple.money.engagementRingReceivedLocal = quote.ringReceivedLocal||0;
   couple.money.engagementMedicalPaidLocal = medicalFee;
   couple.money.engagementGoldReturnedLocal = 0;
   couple.engagementStartedAt = { year: S.year, month: S.month };
@@ -548,6 +556,9 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
       ? `You presented ${shabkaGrams}g of 21K gold shabka, worth ${formatMoney(shabkaCost, S.country)}; it is hers now.`
       : `${partner.firstName} presented you ${shabkaGrams}g of 21K gold shabka, worth ${formatMoney(shabkaCost, S.country)}; the gold is yours and counts in your net worth.`);
   }
+  if (ringCost > 0) terms.push(groomPaysCustom
+    ? `You presented an engagement ring worth ${formatMoney(ringCost, S.country)} (estimated price).`
+    : `${partner.firstName} presented you an engagement ring worth ${formatMoney(ringCost, S.country)} (estimated price); you did not pay for it.`);
   if (mahrPrompt > 0) terms.push(groomPaysCustom
     ? `Prompt mahr of ${formatMoney(mahrPrompt, S.country)} is agreed and due at the wedding, not paid today.`
     : `Prompt mahr of ${formatMoney(mahrPrompt, S.country)} is agreed and due to you at the wedding, not paid today.`);
@@ -647,7 +658,7 @@ export function engagementConsentStanding(S) {
      against the cash and savings actually there. Being short in month one
      is saving; being short years in, with no work, is a broken promise. */
   const quote = weddingCostQuote(S);
-  const cheapestCash = quote ? Math.min(...quote.venues.map(v => v.cashNeeded)) : 0;
+  const cheapestCash = quote ? Math.min(...quote.venues.map(v => Math.max(0,v.netCashNeeded))) : 0;
   const liquid = (S.money.cash || 0) + Math.max(0, S.money.savings || 0);
   let moneyPoints = 0;
   if (S.money.cash < 0) moneyPoints += 2;
@@ -960,8 +971,10 @@ export function setTryingForBaby(S, value, spouseId = null) {
    modelled court/agency cost, quoted and charged as one figure. */
 export function adoptionQuote(S) {
   const kafala = ['egy', 'sau', 'uae'].includes(S.country);
-  const fee = Math.max(50, Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 1.5, S.country, S.year)));
-  return { kafala, fee, word: kafala ? 'kafala guardianship' : 'adoption' };
+  /* Modelled court/agency budget (not a fee quote): private adoption in the USA is five figures; kafala court costs are lower but never a token sum. */
+  const usd2026 = kafala ? 2500 : (S.country==='usa' ? 25000 : 12000);
+  const fee = Math.max(50, Math.round(eraUsdCost(usd2026, S.country, S.year)));
+  return { kafala, fee, word: kafala ? 'kafala guardianship' : 'adoption', modelled:true };
 }
 export function adoptChild(S) {
   if (S.player.age < 25) return { ok: false, msg: 'Adoption opens at 25, with a settled home.' };
@@ -970,7 +983,7 @@ export function adoptChild(S) {
   const reluctant = spouses.find(sp => !spouseMind(S, sp).wantsChildren);
   if (reluctant) return { ok: false, msg: `${reluctant.firstName} does not want children, so no child is placed with you both.` };
   const q = adoptionQuote(S);
-  if (S.money.cash < q.fee) return { ok: false, msg: `${q.word[0].toUpperCase() + q.word.slice(1)} costs ${formatMoney(q.fee, S.country)} in court and agency fees. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  if (S.money.cash < q.fee) return { ok: false, msg: `${q.word[0].toUpperCase() + q.word.slice(1)} costs ${formatMoney(q.fee, S.country)} in estimated court and agency fees. ${cashHoldWords(S.money.cash, S.country, true)}.` };
   const age = randInt(S, 0, 6);
   const child = createPerson(S, {
     role: 'child', relationLabel: q.kafala ? 'Child (kafala)' : 'Child (adopted)',
@@ -1148,7 +1161,8 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
      People tab show exactly what this call charges. */
   const quote = weddingCostQuote(S, venueId);
   const { venue, venueCost, mahrPromptDue, furnishCost, totalDue, familyShare, guestGifts, warmCircle, netCashNeeded } = quote;
-  if (S.money.cash < totalDue - familyShare) {
+  const netGate=Math.max(0,netCashNeeded);
+  if (S.money.cash < netGate) {
     /* Itemise the total so the parts visibly add up to it — each part is
        already inside the total, not extra on top of it. Zero parts are
        left out rather than printed as (0). */
@@ -1157,7 +1171,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
     if (furnishCost > 0) parts.push(`Gehaz setup ${Math.round(furnishCost).toLocaleString('en-US')}`);
     return {
       ok: false,
-      msg: `Need ${formatMoney(totalDue - familyShare, S.country)} in total${familyShare > 0 ? ` after your family's ${formatMoney(familyShare, S.country)}` : ''}: ${parts.join(' + ')}.`
+      msg: `Need ${formatMoney(netGate, S.country)} in cash after gifts and mahr: gross ${formatMoney(totalDue, S.country)} (${parts.join(' + ')})${familyShare > 0 ? `, family covers ${formatMoney(familyShare, S.country)}` : ''}, guest gifts ${formatMoney(guestGifts, S.country)}${quote.mahrReceived?`, mahr received ${formatMoney(quote.mahrReceived, S.country)}`:''}. You hold ${formatMoney(S.money.cash, S.country)}.`
     };
   }
 
@@ -1599,7 +1613,9 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
     const planCouple=getCoupleForSpouse(S,targetId);
     const planContract=(S.marriage.contracts||[]).find(c=>c.spouseId===targetId&&c.active)||{};
     const planPrenup=planCouple?!!planCouple.money.prenupSigned:!!planContract.prenupSigned;
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:(planPrenup?'This agreement, not law everywhere. Your signed prenup is on the marriage record: separate assets stay separate under it, and this settlement reads it. Sell,':'This agreement, not law everywhere. No prenup on the marriage record: homes bought after the wedding (even abroad), cars and cash gains split 50/50 after debts. Sell,')+' or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split. Mahr still owed is settled on its own. Child support runs to the age limit for that country (UK: past 16 only in qualifying education); late payments stay owed. Cheating adds no money penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    const planProf = getMarriageProfile((planCouple && planCouple.country) || S.country, S.year);
+    const planMahr = planProf.hasMahr && ((planCouple?.money?.mahrDeferred || 0) > (planCouple?.money?.mahrDeferredPaid || 0));
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:(planPrenup?'This agreement, not law everywhere. Your signed prenup is on the marriage record: separate assets stay separate under it, and this settlement reads it. Sell,':'This agreement, not law everywhere. No prenup on the marriage record: homes bought after the wedding (even abroad), cars and cash gains split 50/50 after debts. Sell,')+' or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split.'+(planMahr?' Deferred mahr still owed is settled on its own.':'')+' Child support runs to the age limit for that country'+(S.country==='gbr'?' (past 16 only in qualifying education)':'')+'; late payments stay owed. Cheating adds no money penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
     return {ok:true,msg:'Review the agreement and where the children live.'};
   }
 

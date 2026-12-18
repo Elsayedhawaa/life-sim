@@ -28,7 +28,12 @@ function escLock(str) {
  */
 export function lockReason(reason, whatWouldUnlock) {
   const r = String(reason ?? '').trim();
-  const u = String(whatWouldUnlock ?? '').trim();
+  let u = String(whatWouldUnlock ?? '').trim();
+  /* A zero-cost gate is not a gate: "Need 0 EGP more" (or a negative
+     shortfall from a rounded cost) names no missing money, so that clause
+     is dropped and the real reason, if any, stands alone. */
+  if (/^need\s+-?0(?:\.0+)?\s*(?:[A-Z]{3}\s*)?more\b/i.test(u)) u = '';
+  if (!u && /^not enough cash\b/i.test(r) && /\b0\s*[A-Z]{3}\b/.test(String(whatWouldUnlock ?? ''))) return '';
   if (!r && !u) return '';
   const joiner = /[.!?]$/.test(r) ? ' ' : (/^[A-Z][a-z]/.test(u) && !/^(Egypt|UK|USA|EGP|SAR|AED|GBP|USD)\b/.test(u) ? '. ' : ', ');
   return `<span class="lock-reason">${escLock(r)}${u ? `${joiner}${escLock(u)}` : ''}</span>`;

@@ -955,7 +955,8 @@ function chapterBeats(S, id) {
   const hasDegree = (S.education?.degrees || []).length > 0;
   const score = S.education?.highSchoolScore;
   const employed = !!(S.career?.employed || S.career?.job);
-  const hasBusiness = !!S.career?.business;
+  const liveBiz = (S.career?.businesses || []).find(b => b && !b.dead) || (S.career?.business && !S.career.business.dead ? S.career.business : null);
+  const hasBusiness = !!liveBiz;
   const married = (S.relations?.spouseIds || []).length > 0;
   const kids = (S.relations?.childIds || []).length;
   const livingKids = (S.relations?.childIds || []).map(k => S.people?.[k]).filter(c => c && c.alive).length;
@@ -1003,8 +1004,9 @@ function chapterBeats(S, id) {
   if (id === 'building') {
     if(!employed&&!hasBusiness&&hasWorkHistory(S))open('Find your next job');
     if (employed) done(`Working${S.career.job?.title ? ` as ${S.career.job.title}` : ''}`);
-    if (hasBusiness) done(`Running ${S.career.business.name || 'your business'}${S.career.business.employees ? ` with ${S.career.business.employees} employees` : ''}`);
+    if (hasBusiness) done(`Running ${liveBiz.name || 'your business'}${liveBiz.employees ? ` with ${liveBiz.employees} employees` : ''}`);
     if (homes > 0) done(`${homes} ${homes === 1 ? 'home' : 'homes'} owned`);
+    else if (S.housing?.mode === 'rent') done('Renting a home of your own');
     else open('Get a home of your own');
     /* v624 - ONE COUNT, ONE PHRASE. closeCircle is every living person the player is close to (affection 75 or more):
        family, a spouse, friends. The beat said "4 close bonds, a circle you can rely on" and the same number was described

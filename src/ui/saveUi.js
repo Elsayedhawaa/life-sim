@@ -7,27 +7,39 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const cap = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 const store = () => { try { return localStorage; } catch (_) { return null; } };
 
-export function saveNoticeHtml() {
-  const st = getSaveStatus();
-  let banner = '';
-  if (st.load === 'unreadable') banner = `<div class="save-banner bad" role="alert"><strong>Your life could not be opened, it is still stored.</strong> Reason: ${esc(st.reason)}. Nothing was deleted and starting a new life will not erase it: the stored text is kept in this browser. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
-  else if (st.load === 'blocked') banner = `<div class="save-banner bad" role="alert"><strong>This browser will not let this page look for your life.</strong> ${esc(st.reason)}. It cannot keep a life here. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
-  else if (st.writeError) banner = `<div class="save-banner bad" role="alert"><strong>This browser is not keeping your life.</strong> ${esc(cap(st.writeError))}. Export your life now so it is not lost. <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
-  let panel = '';
-  if (panelOpen) {
-    const keep = st.persisted === true ? 'This browser has agreed to keep your life\'s storage.' : st.persisted === false ? 'This browser did not agree to keep your life\'s storage, so it may clear it. An exported file is the safe copy.' : 'This browser does not say whether it will keep your life\'s storage. An exported file is the safe copy.';
-    const saved = st.lastSavedAt ? 'Last saved ' + new Date(st.lastSavedAt).toLocaleTimeString() + '.' : 'Not saved yet in this visit.';
-    panel = `<div class="save-panel" role="dialog" aria-label="Save and export"><div class="save-card">
+/* One status, one sentence, in the order that matters: a life this browser
+   cannot open or cannot write is never described underneath as kept, agreed
+   to keep, or last saved. The banner and the panel read the same line, so
+   they cannot contradict each other. */
+export function saveStatusSentence(st) {
+  if (st.load === 'future') return esc(st.reason);
+  if (st.load === 'unreadable') return `Your life could not be opened, it is still stored. Reason: ${esc(st.reason)}. Nothing was deleted and starting a new life will not erase it: the stored text is kept in this browser.`;
+  if (st.load === 'blocked') return `This browser will not let this page look for your life. ${esc(cap(st.reason))}. It cannot keep a life here, so export your life to a file.`;
+  if (st.writeError) return `This browser is not keeping your life. ${esc(cap(st.writeError))}. Export your life now so it is not lost.`;
+  const saved = st.lastSavedAt ? 'Last saved ' + new Date(st.lastSavedAt).toLocaleTimeString() + '.' : 'Not saved yet in this visit.';
+  const keep = st.persisted === true ? 'This browser has agreed to keep your life\'s storage.' : st.persisted === false ? 'This browser did not agree to keep your life\'s storage, so it may clear it. An exported file is the safe copy.' : 'This browser does not say whether it will keep your life\'s storage. An exported file is the safe copy.';
+  return `Your life is kept in this browser only. ${esc(saved)} ${esc(keep)}${st.quotaWarning ? ' ' + esc(st.quotaWarning) : ''}`;
+}
+export function saveBannerHtml(st) {
+  const bad = st.load === 'unreadable' || st.load === 'blocked' || st.load === 'future' || !!st.writeError;
+  if (!bad && !st.quotaWarning) return '';
+  return `<div class="save-banner${bad ? ' bad' : ''}" role="alert"><strong>${saveStatusSentence(st)}</strong> <button type="button" class="btn btn-sm" data-save="open">Save &amp; export</button></div>`;
+}
+export function savePanelHtml(st, opts = {}) {
+  const noteHtml = opts.note ? `<p class="${opts.noteBad ? 'save-bad' : 'save-ok'}" role="status">${esc(opts.note)}</p>` : '';
+  return `<div class="save-panel" role="dialog" aria-modal="true" aria-label="Save and export"><div class="save-card">
       <h3>Save &amp; export</h3>
-      <p>Your life is kept in this browser only. ${esc(saved)} ${esc(keep)}</p>
+      <p>${saveStatusSentence(st)}</p>
       <div class="save-row"><button type="button" class="btn btn-primary" data-save="export">Export my life to a file</button> <button type="button" class="btn" data-save="copy">Copy it as text</button></div>
       <div class="save-row"><label class="btn" for="save-file">Import a life from a file</label><input id="save-file" type="file" accept=".json,application/json,text/plain" data-save-file="1" style="position:absolute;left:-9999px"> <button type="button" class="btn" data-save="paste">Import pasted text</button></div>
-      ${pasteBox ? `<textarea id="save-paste" rows="5" style="width:100%" placeholder="Paste the exported text here"></textarea><div class="save-row"><button type="button" class="btn btn-primary" data-save="import-paste">Import this text</button></div>` : ''}
-      ${note ? `<p class="${noteBad ? 'save-bad' : 'save-ok'}" role="status">${esc(note)}</p>` : ''}
+      ${opts.pasteBox ? `<textarea id="save-paste" rows="5" style="width:100%" placeholder="Paste the exported text here"></textarea><div class="save-row"><button type="button" class="btn btn-primary" data-save="import-paste">Import this text</button></div>` : ''}
+      ${noteHtml}
       <p class="muted">Importing replaces the life shown now. The life stored now is copied aside first, so nothing is lost.</p>
       <div class="save-row"><button type="button" class="btn" data-save="close">Close</button></div></div></div>`;
-  }
-  return banner + panel;
+}
+export function saveNoticeHtml() {
+  const st = getSaveStatus();
+  return saveBannerHtml(st) + (panelOpen ? savePanelHtml(st, { note, noteBad, pasteBox }) : '');
 }
 export function renderSaveNotice() { const el = typeof document !== 'undefined' && document.getElementById('save-notice'); if (el) el.innerHTML = saveNoticeHtml(); }
 
