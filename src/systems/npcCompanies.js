@@ -32,7 +32,7 @@ import { CAREER_TRACKS, getEmployersFor, EMPLOYERS } from '../data/institutions.
 import { V1_COMPANIES_BY_COUNTRY, EXTRA_REAL_COMPANIES } from '../data/megaCareerEduMedical.js';
 import { employerFoundedYear } from '../data/employerFounded.js';
 import { worldEventEffects } from './worldEvents.js';
-import { makeRedundant } from './careerConsequences.js';
+import { makeRedundant, jobLossDampener } from './careerConsequences.js';
 
 const ROSTER_VERSION = 1;
 
@@ -280,10 +280,12 @@ export function tickCompaniesMonthly(S) {
 
       /* Layoff pressure on the player's own role. */
       if (playerCo && c.id === playerCo.id && !c.dead && c.health < 35 && (S.career.job?.monthsInRole || 0) >= 3) {
-        const p = ((35 - c.health) / 35) * 0.25;
+        /* Two-lives Slice C: a new hire, or someone just made redundant
+           elsewhere, is not the first cut again (jobLossDampener). */
+        const p = ((35 - c.health) / 35) * 0.25 * jobLossDampener(S);
         if (rand(S) < p) {
           recordJournal(S, `${c.name} cannot carry its wage bill any more. The firm is cutting staff, and your role is one of them.`, 'career');
-          makeRedundant(S, { force: true });
+          makeRedundant(S, { force: true, reason: `${c.name} could not carry its wage bill and cut your role` });
           continue;
         }
       }
@@ -294,7 +296,7 @@ export function tickCompaniesMonthly(S) {
         c.deathYear = S.year;
         if (playerCo && c.id === playerCo.id && S.career?.employed) {
           recordJournal(S, `${c.name} has folded. The doors are shut and everyone is let go, you included.`, 'career');
-          makeRedundant(S, { force: true });
+          makeRedundant(S, { force: true, reason: `${c.name} folded, so every role went, yours included` });
         } else if (country === S.country) {
           recordJournal(S, `${c.name} has folded in ${countryNameInSentence(country) || country}.`, 'world');
         }

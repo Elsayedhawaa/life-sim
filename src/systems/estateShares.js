@@ -38,9 +38,17 @@ export function heirsOf(S, deceasedId) {
       const c = S.people?.[id];
       if (c && c.alive) out.children.push(c);
     }
-    for (const p of Object.values(S.people || {})) {
-      if (!p || !p.alive || !isParentRole(p)) continue;
-      out.parents.push(p);
+    /* The player's parents are the two people on the relations record.
+       Anyone else carrying a father/mother role (a father-in-law, a
+       child's other parent) is not the player's parent: counting them
+       named the wrong father at the death and let a living in-law shut
+       a sister out of her share. */
+    for (const [slot, id] of [['father', S.relations?.fatherId], ['mother', S.relations?.motherId]]) {
+      let p = id ? S.people?.[id] : null;
+      /* Only when the relations record itself is gone does a lone
+         father/mother-role person stand in for that parent. */
+      if (id && !p) p = Object.values(S.people || {}).find(x => x && x.alive && x.role === slot) || null;
+      if (p && p.alive && !out.parents.some(x => x.id === p.id)) out.parents.push(p);
     }
     /* The save records the player's brothers and sisters as the children of the same father and mother, so each is a full
        sibling (Law 77/1943 arts 13, 17, 19, 20). Half-siblings are not recorded. */

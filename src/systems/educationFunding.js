@@ -1,7 +1,7 @@
 import { totalMonthlyIncomeLocal } from './personIncome.js';
 import {convertCurrency,eraLocalCost} from '../data/economy.js';
 import {indexNpcIncome} from './npcIncomeIndex.js';
-import {recordJournal,walletMove,queueScene,nextId} from '../core/schema.js';
+import {recordJournal,recordJournalCapped,walletMove,queueScene,nextId} from '../core/schema.js';
 import {formatMoney,COUNTRY_IDS} from '../data/countries.js';
 import {getUniversitiesFor,getSchoolsFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
@@ -96,6 +96,28 @@ export function chargeFamilyEducation(S,amount){
  if(left>.01&&educationFamilyPayers(S).length){const r=familyReserve(S);const have=reserveIn(S,r.local);const d=Math.min(left,have);r.local=Math.max(0,r.local-(have>0?r.local*(d/have):0));r.drawn=true;left-=d;}
  return left<=.01;
 }
+/* One fee record for every education charge, whoever pays: family- and
+   scholarship-paid fees never touch the player's cash, but they are
+   still money spent on his education and belong on the statement. */
+export function recordEducationFeeCharge(S, { amount, payer, institution, period }) {
+  const edu = S.education;
+  if (!edu || !(Number(amount) > 0)) return null;
+  if (!Array.isArray(edu.feeCharges)) edu.feeCharges = [];
+  const row = { year: S.year, month: Math.max(1, Math.min(12, Number(S.month) || 1)),
+    amount: Math.round(Number(amount)), payer, school: institution,
+    schoolYear: period || S.year, country: S.country };
+  edu.feeCharges.push(row);
+  edu.feeCharges = edu.feeCharges.slice(-24);
+  const money = formatMoney(row.amount, S.country);
+  /* The fee-charge record above is the ledger for every year; the
+     journal line is capped so a five-year degree does not repeat it. */
+  recordJournalCapped(S, `education_fees_${payer}_${institution}`, [payer === 'family'
+    ? `Education fees: ${money} for ${institution} (${row.schoolYear}), paid from your family's savings, not your cash.`
+    : payer === 'scholarship'
+      ? `Education fees: ${money} for ${institution} (${row.schoolYear}), paid by your scholarship straight to the institution, not into your cash.`
+      : `Education fees: ${money} for ${institution} (${row.schoolYear}), paid from your own money.`], 'money', 3);
+  return row;
+}
 export const SCHOLARSHIP_RENEWAL_MIN_SKILL=60;
 export function buildScholarshipEndedScene(S){
 const u=S.education?.university;if(!u||u.fundingSource!=='scholarship_ended')return null;const el=Number(u.elapsedMonths)||0;
@@ -103,7 +125,7 @@ const u=S.education?.university;if(!u||u.fundingSource!=='scholarship_ended')ret
  const canFamily=familyCoversUniversity(S,annual,universityCountry(S,u));
  const canLoan=!(S.money.loans||[]).some(l=>l.narrativeKind==='student')&&S.player.age>=18;
  const choices=[];
- if(canFamily)choices.push({label:`Ask ${parentsWording(S)} to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordJournal(st,parentsWording(st).replace(/^your/,'Your')+' agreed to pay another year of university fees.','money');}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay university fees monthly yourself.','money');}}});
+ if(canFamily)choices.push({label:`Ask ${parentsWording(S)} to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordEducationFeeCharge(st,{amount:annual,payer:'family',institution:x.name,period:`university year ${st.year}`});}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay university fees monthly yourself.','money');}}});
  if(canLoan)choices.push({label:`Student loan for the remaining ${yearsLeft} year${yearsLeft===1?'':'s'}: ${formatMoney(annual*yearsLeft,S.country)} at 6%, 60 payments after you finish`,effect:(st)=>{const x=st.education.university;if(!x)return;const q=narrativeLoanQuote(st,'student',annual*yearsLeft);if(!q)return;st.money.loans.push({...q,id:nextId(st,'narrloan'),label:'Student loan, 6% annual',country:st.country,narrativeKind:'student',missedMonths:0});x.fundingSource='loan';recordJournal(st,'You took a student loan to cover the rest of your degree. Payments start after you finish.','money');}});
  choices.push({label:`Pay university fees myself, ${formatMoney(Math.round(annual/12),S.country)} a month`,effect:(st)=>{const x=st.education.university;if(x)x.fundingSource='self';}});
 return({key:`scholarship_lost_${u.name}_${el}`,category:'school',title:'Your scholarship has ended',text:`Your results stayed under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing for two years running, so the award at ${u.name} ends. (Renewal on results is simplified, not any real scheme's policy.) University fees are ${formatMoney(annual,S.country)} a year. How will you pay for the rest of the degree?`,choices});
@@ -126,7 +148,7 @@ export function settleFamilyUniversityMonth(S){
  if(!(u.familyMonthsRemaining>0)){
   // No retroactive free family funding in legacy saves; renew against real funds.
   const renewal=Math.round(convertCurrency(u.annualTuition,universityCountry(S,u)||S.country,S.country,S.year));
-  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal; /* converted amount actually charged, same record the scene writes */if(u.familyTuitionJournalAmount!==renewal){u.familyTuitionJournalAmount=renewal;recordJournal(S,`${parentsWording(S).replace(/^your/,'Your')} paid another year of university fees at ${u.name}: ${formatMoney(renewal,S.country)}.`,'money');}}
+  if(chargeFamilyEducation(S,renewal)){u.familyMonthsRemaining=12;u.familyPaidTotal=(u.familyPaidTotal||0)+renewal;recordEducationFeeCharge(S,{amount:renewal,payer:'family',institution:u.name,period:`university year ${S.year}`});}
   else{u.fundingSource='self';u.scholarshipPct=0;recordJournal(S,`${parentsWording(S).replace(/^your/,'Your')} cannot renew university fees at ${u.name}. You now pay monthly university fees yourself.`,'money');return;}
  }
  u.familyMonthsRemaining--;
@@ -140,26 +162,36 @@ export function monthlyUniversityTuition(S){
 
 /* Opt-in fictional four-year local course. Not every adult child attends.
    Fund is restricted education money, not a gift back to the parent. */
-const CHILD_DEGREES=['BSc Computer Science','BEng Civil Engineering','MBBS Medicine',
+export const CHILD_DEGREES=['BSc Computer Science','BEng Civil Engineering','MBBS Medicine',
  'BCom Accounting','BA Law','BSc Pharmacy','BEd Education','BA Business Administration',
  'BSc Nursing','BA Architecture'];
-export function childCourseQuote(S,childId){
+/* The degree is chosen, never rolled: the quote names the chosen degree
+   (the child's recorded choice, or the one picked on the screen), and
+   enrolment records exactly that degree through to graduation. */
+export function childCourseQuote(S,childId,degreeChoice=null){
  const ch=S.people[childId];if(!ch?.alive||!S.relations.childIds.includes(childId)||ch.age<18||ch.age>30)return null;
  const country=ch.residenceCountry||S.country;
  const annual=convertCurrency(6000,'usa',country,S.year);
  const unis=getUniversitiesFor(country,S.year);
  const uni=unis.length?unis[Math.abs((S.seed||0)+childId.length)%unis.length]:null;
- const degree=CHILD_DEGREES[Math.abs((S.seed||0)*7+childId.length*13)%CHILD_DEGREES.length];
+ const wanted=degreeChoice||ch.chosenDegree||ch.education?.intendedDegree||null;
+ if(wanted&&!CHILD_DEGREES.includes(wanted))return null;
+ const degree=wanted||CHILD_DEGREES[0];
  return{annual:Math.round(annual),monthly:Math.round(annual/12),country,
   degree,university:uni?uni.name:null};
 }
-export function enrollChildCourse(S,childId){
- const ch=S.people[childId],q=childCourseQuote(S,childId);if(!q)return{ok:false,msg:'This course is available for your living children aged 18 to 30.'};
+export function enrollChildCourse(S,childId,degreeChoice=null){
+ const ch=S.people[childId];
+ if(degreeChoice&&!CHILD_DEGREES.includes(degreeChoice))return{ok:false,msg:'Choose a degree from the list; no degree is picked at random.'};
+ const q=childCourseQuote(S,childId,degreeChoice);if(!q)return{ok:false,msg:'This course is available for your living children aged 18 to 30.'};
  if(ch.parentFundedCourse)return{ok:false,msg:'A course is already active or completed.'};
  const fund=convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||q.country,S.country,S.year);
  const bill=convertCurrency(q.monthly,q.country,S.country,S.year);
  if(fund+Math.max(0,S.money.cash)<bill)return{ok:false,msg:'The education fund and cash cannot cover the first month.'};
- ch.parentFundedCourse={monthsRemaining:48,monthlyTuition:q.monthly,country:q.country,paid:0,paused:false,degree:q.degree,university:q.university};return{ok:true,msg:`Enrolled for ${q.degree}${q.university?' at '+q.university:''}. The education fund pays first, then your cash; unpaid fees pause study.`};
+ ch.chosenDegree=q.degree;
+ ch.parentFundedCourse={monthsRemaining:48,monthlyTuition:q.monthly,country:q.country,paid:0,paused:false,degree:q.degree,chosenDegree:q.degree,university:q.university};
+ recordJournal(S,`${ch.firstName} enrolled for ${q.degree}${q.university?' at '+q.university:''}, the degree chosen for the course.`,'family');
+ return{ok:true,msg:`Enrolled for ${q.degree}${q.university?' at '+q.university:''}. The education fund pays first, then your cash; unpaid fees pause study.`};
 }
 export function settleChildCourses(S){
  let cashCost=0;
@@ -207,7 +239,20 @@ export function childSchoolQuote(S,childId,tier='standard'){
 export function schoolWaitingListFor(S,ch){
  const w=ch&&ch.schoolWaitingList;if(!w)return null;
  const now=(Number(S.year)||0)*12+(Number(S.month)||1),at=(Number(w.intakeYear)||0)*12+SCHOOL_INTAKE_MONTH;
- return{...w,offered:at<=now,monthsUntil:Math.max(0,at-now)};
+ /* Months count down as time passes. A waiting place belongs to one
+    intake: once that month has passed it no longer prints as a live
+    waiting list, and after the intake term (or past school age) it is
+    expired, so expireSchoolWaitingLists removes and journals it. */
+ const expired=now>at+3||(ch.age!=null&&ch.age>19);
+ if(expired)return{...w,offered:false,expired:true,monthsUntil:0};
+ if(now>at||!ch.alive||ch.age>=18||(ch.schoolEnrollment&&ch.schoolEnrollment.until>now))return null;
+ return{...w,offered:at<=now,expired:false,monthsUntil:Math.max(0,at-now)};
+}
+export function expireSchoolWaitingLists(S){
+ for(const id of S.relations?.childIds||[]){const ch=S.people?.[id];if(!ch?.schoolWaitingList)continue;
+  const w=schoolWaitingListFor(S,ch);
+  if(w?.expired){delete ch.schoolWaitingList;
+   recordJournal(S,ch.firstName+"'s waiting-list place for the "+(w.intakeMonth||'September')+' '+w.intakeYear+' intake expired after the intake term passed without enrolment.','family');}}
 }
 export function joinSchoolWaitingList(S,childId,tier='standard'){
  const q=childSchoolQuote(S,childId,tier);
@@ -248,6 +293,7 @@ export function enrollChildSchoolYear(S,childId,tier='standard'){
    and does not keep the paid place free: they move to the free local
    school, named, and their exam standing takes the hit once a year. */
 export function tickChildSchooling(S){
+ expireSchoolWaitingLists(S);
  const now=S.year*12+(S.month||1);
  for(const id of S.relations?.childIds||[]){const ch=S.people?.[id];
   if(!ch?.alive||ch.age<6||ch.age>=18)continue;

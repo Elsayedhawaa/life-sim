@@ -29,7 +29,11 @@ export const COMMUTE_MIN = {
   village: { walk: null, bus: 55, car: 25, taxi: 25 },
 };
 export const COMMUTE_LABEL = { walk: 'on foot', bus: 'by bus or train', car: 'in your own car', taxi: 'by taxi' };
-const settlementOf = S => S.housing?.settlement || 'suburb';
+const SETTLEMENTS = ['city_centre', 'suburb', 'small_town', 'village'];
+const settlementOf = S => SETTLEMENTS.includes(S.housing?.settlement) ? S.housing.settlement : 'suburb';
+export function validCommute(c) {
+  return !!(c && COMMUTE_LABEL[c.mode] && Number.isFinite(Number(c.minutesEach)) && Number(c.minutesEach) > 0);
+}
 /* v394 PER-LIFE SPREAD. DESIGN CALLS (mine, tuning numbers, not statistics about any country):
    - The table above is the middle of a range. Each life and each job gets its own spread of -20% to +20% per mode, from a hash of
      the life's seed, the job's id, the place type and the mode. It is a hash, so no draw is taken from the life's random stream
@@ -73,7 +77,10 @@ export function taxiMonthly(S) {
 export function buildCommuteScene(S) {
   const modes = commuteModes(S);
   const line = m => `${COMMUTE_LABEL[m]}, about ${commuteMinutes(S, m)} minutes each way${m === 'taxi' ? `, ${formatMoney(taxiMonthly(S), S.country)} a month` : ''}`;
-  const where = { city_centre: 'in the city centre', suburb: 'in a suburb', small_town: 'in a small town', village: 'in a village' }[settlementOf(S)];
+  /* Minutes fall back to suburb for an unknown settlement, but the
+     words must not invent one: name the city instead. */
+  const where = { city_centre: 'in the city centre', suburb: 'in a suburb', small_town: 'in a small town', village: 'in a village' }[S.housing?.settlement]
+    || (S.city ? `in ${S.city}` : 'where you live');
   const choose = m => st => {
     const j = st.career?.job; if (!j) return;
     const min = commuteMinutes(st, m);
@@ -91,7 +98,11 @@ export function tickCommute(S) {
   const j = S.career?.job;
   if (!S.career?.employed || !j) return;
   const c = j.commute;
-  if (c && c.mode === 'car' && !((S.cars || []).length > 0 && licenceOk(S))) { j.commute = null; }
+  /* A stored commute with no mode or no minutes (an old save shape)
+     printed "undefined" wherever it was read; it is cleared and asked
+     again instead. */
+  if (c && !validCommute(c)) j.commute = null;
+  if (j.commute && j.commute.mode === 'car' && !((S.cars || []).length > 0 && licenceOk(S))) { j.commute = null; }
   if (!j.commute) {
     const pending = S.activeScene?.key === 'commute_choice' || (S.sceneQueue || []).some(x => x && x.key === 'commute_choice');
     if (!pending && S.player.age >= 16) queueScene(S, buildCommuteScene(S));

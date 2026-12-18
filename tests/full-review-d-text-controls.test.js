@@ -52,7 +52,7 @@ function life(country = 'egy', age = 30) {
   const S = life('egy', 12);
   S.legal.passports = [{ country: 'egy', issuedYear: 2018, expiresYear: 2023 }];
   const html = views.renderWorldTabHtml(S, { worldSub: 'passport' });
-  assert.match(html, /data-action="renew-passport">Renew new passport · 8,095 EGP \(your parents pay it\)<\/button>/);
+  assert.match(html, /data-action="renew-passport" data-country="egy" >Renew Egyptian new passport · 8,095 EGP · valid to 2033 \(your parents pay it\)<\/button>/); /* two-lives repin: booklet named, validity stated, per-booklet renew */
 }
 /* Certificate lock disabled after lock, state shown. */
 {

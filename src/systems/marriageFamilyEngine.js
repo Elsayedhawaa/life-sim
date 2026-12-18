@@ -954,6 +954,44 @@ export function setTryingForBaby(S, value, spouseId = null) {
   return { ok: true, msg: 'Paused family planning.' };
 }
 
+/* Adoption / kafala: a child can join the family without a pregnancy.
+   Egypt, Saudi and the UAE use kafala guardianship (the child keeps
+   their own family name); elsewhere it is adoption. The fee is the
+   modelled court/agency cost, quoted and charged as one figure. */
+export function adoptionQuote(S) {
+  const kafala = ['egy', 'sau', 'uae'].includes(S.country);
+  const fee = Math.max(50, Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard * 1.5, S.country, S.year)));
+  return { kafala, fee, word: kafala ? 'kafala guardianship' : 'adoption' };
+}
+export function adoptChild(S) {
+  if (S.player.age < 25) return { ok: false, msg: 'Adoption opens at 25, with a settled home.' };
+  if (S.player.age > 60) return { ok: false, msg: 'Agencies place young children with parents under 60 in this game.' };
+  const spouses = (S.relations.spouseIds || []).map(id => S.people[id]).filter(x => x?.alive);
+  const reluctant = spouses.find(sp => !spouseMind(S, sp).wantsChildren);
+  if (reluctant) return { ok: false, msg: `${reluctant.firstName} does not want children, so no child is placed with you both.` };
+  const q = adoptionQuote(S);
+  if (S.money.cash < q.fee) return { ok: false, msg: `${q.word[0].toUpperCase() + q.word.slice(1)} costs ${formatMoney(q.fee, S.country)} in court and agency fees. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  const age = randInt(S, 0, 6);
+  const child = createPerson(S, {
+    role: 'child', relationLabel: q.kafala ? 'Child (kafala)' : 'Child (adopted)',
+    age, birthYear: S.year - age,
+    familyName: q.kafala ? undefined : S.player.familyName,
+    nationality: S.country, residenceCountry: S.country, city: S.city,
+    affection: 75, respect: 60, trust: 70
+  });
+  child.adopted = true; child.adoptionKind = q.kafala ? 'kafala' : 'adoption';
+  child.adoptedYear = S.year;
+  child.parentIds = ['player', ...spouses.map(sp => sp.id)];
+  child.householdWith = 'player';
+  S.people[child.id] = child;
+  S.relations.childIds.push(child.id);
+  walletMove(S, -q.fee, `${q.kafala ? 'Kafala' : 'Adoption'} court and agency fees for ${child.firstName}`, 'family');
+  recordJournal(S, q.kafala
+    ? `${child.firstName} joined your family under kafala guardianship, aged ${age}. ${child.gender === 'f' ? 'She' : 'He'} keeps the family name ${child.familyName}; you raise ${child.gender === 'f' ? 'her' : 'him'} as your own. Fees were ${formatMoney(q.fee, S.country)}.`
+    : `You adopted ${child.firstName}, aged ${age}. ${child.fullName} is your ${child.gender === 'f' ? 'daughter' : 'son'} now. Fees were ${formatMoney(q.fee, S.country)}.`, 'family');
+  return { ok: true, msg: `${child.firstName} joined your family (${q.word}, ${formatMoney(q.fee, S.country)}).`, child };
+}
+
 export function cycleHouseholdSplit(S) {
   const order = ['traditional_provider', 'shared_50_50', 'proportional'];
   S.marriage.householdSplit = order[(order.indexOf(S.marriage.householdSplit) + 1) % order.length];
@@ -1046,10 +1084,18 @@ export function weddingCostQuote(S, venueId = null) {
      quote carries it and the net cash movement, not just the bill. */
   const mahrReceived = (S.player.gender === 'f' && prof.hasMahr) ? Math.round(eng.mahrPrompt || 0) : 0;
   const cashNeeded = Math.max(0, totalDue - familyShare);
+  /* Guest envelopes are part of the quote, not a surprise after it: a
+     fixed share of the venue cost from the warm circle on record, the
+     same figure celebrateWedding pays in. Quoted share and cash fall
+     therefore reconcile to the unit. */
+  const warmCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && (p.rel?.affection || 0) >= 55).length;
+  const guestGiftPct = Math.min(0.45, 0.20 + warmCircle * 0.03);
+  const guestGiftsFor = vc => Math.round(vc * guestGiftPct);
+  const guestGifts = guestGiftsFor(venueCost);
 
   return {
     venue, venueCost, mahrPromptDue, furnishCost, totalDue, familyShare,
-    cashNeeded, mahrReceived, netCashNeeded: cashNeeded - mahrReceived,
+    cashNeeded, mahrReceived, guestGifts, warmCircle, netCashNeeded: cashNeeded - mahrReceived - guestGifts,
     /* Per venue: the same three parts, totalled, and the cash you need after
        the family's share of THAT venue — the cards show one tap, one total. */
     venues: prof.venues2026.map(v => {
@@ -1062,7 +1108,8 @@ export function weddingCostQuote(S, venueId = null) {
       return {
         id: v.id, label: v.label, venueCost: vc, mahrPromptDue, furnishCost,
         totalDue: t, familyShare: share, cashNeeded: Math.max(0, t - share),
-        mahrReceived, netCashNeeded: Math.max(0, t - share) - mahrReceived
+        mahrReceived, guestGifts: guestGiftsFor(vc), warmCircle,
+        netCashNeeded: Math.max(0, t - share) - mahrReceived - guestGiftsFor(vc)
       };
     })
   };
@@ -1100,7 +1147,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   /* v376: the parts come from weddingCostQuote so the venue cards on the
      People tab show exactly what this call charges. */
   const quote = weddingCostQuote(S, venueId);
-  const { venue, venueCost, mahrPromptDue, furnishCost, totalDue, familyShare } = quote;
+  const { venue, venueCost, mahrPromptDue, furnishCost, totalDue, familyShare, guestGifts, warmCircle, netCashNeeded } = quote;
   if (S.money.cash < totalDue - familyShare) {
     /* Itemise the total so the parts visibly add up to it — each part is
        already inside the total, not extra on top of it. Zero parts are
@@ -1125,10 +1172,9 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
     walletMove(S, -furnishCost, 'Marital home setup (Gehaz)', 'family');
   }
 
-  /* Authentic Noqta / Wedding Cash Envelope Gifts from Family & Circle! */
-  const warmCircle = Object.values(S.people).filter(p => p && p.alive && p.id !== 'player' && (p.rel?.affection || 0) >= 55).length;
-  const noqtaPct = Math.min(0.45, 0.20 + warmCircle * 0.03 + rand(S) * 0.08);
-  const noqtaCash = Math.round(venueCost * noqtaPct);
+  /* Guest envelopes: exactly the quoted figure, from the warm circle
+     on record — no random top-up after the card printed its price. */
+  const noqtaCash = guestGifts;
   if (noqtaCash > 0) {
     const giftWord = ['egy', 'sau', 'uae'].includes(S.country) ? 'Noqta cash envelopes' : 'wedding gift envelopes';
     walletMove(S, noqtaCash, `Received ${giftWord} from ${warmCircle + 25} guests`, 'family');
@@ -1183,7 +1229,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
 
   recordJournal(
     S,
-    `Married ${partner.fullName} at ${venue.label}! The wedding cost ${formatMoney(totalDue, S.country)}${familyPaid > 0 ? `, your family covered ${formatMoney(familyPaid, S.country)}` : ''}${S.player.gender === 'f' && prof.hasMahr && eng.mahrPrompt > 0 ? `, prompt Mahr of ${formatMoney(eng.mahrPrompt, S.country)} was paid to you` : ''}.${noqtaCash > 0 ? ` Guests gifted ${formatMoney(noqtaCash, S.country)} in ${['egy', 'sau', 'uae'].includes(S.country) ? 'Noqta' : 'wedding'} envelopes.` : ''}${contract.mahrDeferred > 0 ? ` Contract recorded ${formatMoney(contract.mahrDeferred, S.country)} deferred Mahr${contract.qaimaSigned ? ` and a ${formatMoney(contract.qaimaValueLocal, S.country)} Qa'ima list` : ''}.` : ''}`,
+    `Married ${partner.fullName} at ${venue.label}! The wedding cost ${formatMoney(totalDue, S.country)}${familyPaid > 0 ? `, your family covered ${formatMoney(familyPaid, S.country)}` : ''}, so your cash ${netCashNeeded >= 0 ? `fell by ${formatMoney(netCashNeeded, S.country)}` : `rose by ${formatMoney(-netCashNeeded, S.country)}`} in all${S.player.gender === 'f' && prof.hasMahr && eng.mahrPrompt > 0 ? `, prompt Mahr of ${formatMoney(eng.mahrPrompt, S.country)} was paid to you` : ''}.${noqtaCash > 0 ? ` Guests gifted ${formatMoney(noqtaCash, S.country)} in ${['egy', 'sau', 'uae'].includes(S.country) ? 'Noqta' : 'wedding'} envelopes.` : ''}${contract.mahrDeferred > 0 ? ` Contract recorded ${formatMoney(contract.mahrDeferred, S.country)} deferred Mahr${contract.qaimaSigned ? ` and a ${formatMoney(contract.qaimaValueLocal, S.country)} Qa'ima list` : ''}.` : ''}`,
     'milestone'
   );
 
@@ -1223,7 +1269,8 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
     }, true);
   }
 
-  return { ok: true, msg: `Married ${partner.fullName}!`, contract };
+  const netCash = totalDue - familyPaid - noqtaCash - (S.player.gender === 'f' && prof.hasMahr ? (eng.mahrPrompt || 0) : 0);
+  return { ok: true, msg: `Married ${partner.fullName}! Wedding ${formatMoney(totalDue, S.country)}${familyPaid > 0 ? `, family covered ${formatMoney(familyPaid, S.country)}` : ''}${noqtaCash > 0 ? `, guests gifted ${formatMoney(noqtaCash, S.country)}` : ''}: your cash ${netCash >= 0 ? `fell by ${formatMoney(netCash, S.country)}` : `rose by ${formatMoney(-netCash, S.country)}`}.`, contract, netCash, noqtaCash, familyPaid };
 }
 
 /* Slice C: other people start things too. A single adult may be offered

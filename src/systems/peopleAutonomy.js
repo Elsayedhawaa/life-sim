@@ -1,5 +1,5 @@
 import {hashSeed,clamp} from '../core/rng.js';
-import {walletMove,recordJournal} from '../core/schema.js';
+import {walletMove,recordJournal,recordJournalCapped} from '../core/schema.js';
 import {eraLocalCost,convertCurrency} from '../data/economy.js';
 import {getCountry} from '../data/countries.js';
 import {personMind,rememberChoice} from './personMind.js';
@@ -31,7 +31,14 @@ function recentMoneyAnswer(S,p,now){
  return (m.history||[]).find(h=>h.kind==='money'&&now-h.at<12)||null;
 }
 export function tickPeopleAutonomy(S){
- const now=S.year*12+S.month;let slots=2-Object.values(S.people).filter(p=>p?.mind?.pending&&p.role!=='spouse'&&p.role!=='boss').length;
+ const now=S.year*12+S.month;
+ /* A dead or absent person's unanswered ask is closed, not left holding
+    a slot or reading as a fresh card from someone who is gone. */
+ for(const p of Object.values(S.people)){if(p&&!p.alive&&p.mind?.pending)p.mind.pending=null;}
+ let slots=2-Object.values(S.people).filter(p=>p?.alive&&p?.mind?.pending&&p.role!=='spouse'&&p.role!=='boss').length;
+ /* One fresh ask at a time across the whole circle: a new card every
+    month from a different person read as the same card repeating. */
+ const freshAsk=Object.values(S.people).some(p=>p?.alive&&p?.mind?.pending&&now-p.mind.pending.at<2);
  for(const p of Object.values(S.people)){
   if(!p?.alive||p.id==='player')continue;const m=personMind(S,p);
   /* A boss is a work relationship, handled by career scenes; the people
@@ -39,13 +46,13 @@ export function tickPeopleAutonomy(S){
      invisible and expired unseen. Clear any old one with no penalty. */
   if(p.role==='boss'){if(m.pending)m.pending=null;continue;}
   if(p.role==='spouse'||S.relations.spouseIds.includes(p.id)||p.age<4)continue;
-  if(m.pending){if(now-m.pending.at>=3){p.rel.affection=clamp(p.rel.affection-3);rememberChoice(S,p,m.pending.kind,'unanswered');m.pending=null;}continue;}
+  if(m.pending){if(now-m.pending.at>=3){const kind=m.pending.kind;p.rel.affection=clamp(p.rel.affection-3);rememberChoice(S,p,kind,'unanswered');m.pending=null;m.lastDecision=now+6;recordJournalCapped(S,`people_request_closed_${p.firstName}` /* by printed name: two people can share it */,[`${p.firstName}'s request waited three months without an answer, so it closed unsettled. They will not ask again for a year.`],'relationship',3); /* capped: the same expiry, said for decades, is spam */}continue;}
   if(m.noContactUntil&&now<m.noContactUntil)continue;
   if(m.lastDecision!=null&&now-m.lastDecision<6)continue;
   const roll=hashSeed(`${S.seed}|${p.id}|people|${now}`);
   if(roll%12!==0)continue;
   if(p.age>=16&&p.rel.trust<20&&p.rel.respect<25&&m.independence>55){m.noContactUntil=now+6;rememberChoice(S,p,'no_contact','six month boundary');recordJournal(S,`${p.firstName} asked for six months without contact.`,'relationship');continue;}
-  if(slots<=0)continue;
+  if(slots<=0||freshAsk)continue;
   let kind,need=null;
   if(p.rel.trust<40||p.rel.respect<35)kind='fallout';
   else if(p.vitals.health<40)kind='illness';
@@ -60,6 +67,7 @@ export function tickPeopleAutonomy(S){
 export function peopleRequestAmount(S,p){const req=p.mind?.pending;return req?.amount&&req.country?Math.round(convertCurrency(req.amount,req.country,S.country,S.year)):0;}
 export function answerPeopleDecision(S,id,accept){
  const p=S.people[id];if(!p?.alive||p.role==='spouse')return{ok:false,msg:'Person unavailable.'};const m=personMind(S,p),req=m.pending;if(!req)return{ok:false,msg:'No request waiting.'};
+ if(S.year*12+S.month-req.at>=3){m.pending=null;return{ok:false,msg:`That request from ${p.firstName} is no longer waiting. It closed after three months without an answer.`};}
  if(accept){const amount=peopleRequestAmount(S,p),energy=req.kind==='call'?1:2;if(req.kind==='money'&&!amount)return{ok:false,msg:'The request holds no country, so the amount cannot be paid honestly.'};if(S.money.cash<amount)return{ok:false,msg:'Not enough cash.'};const e=checkSocialEnergy(S,energy);if(!e.ok)return e;spendSocialEnergy(S,energy);
  if(amount){walletMove(S,-amount,`Help for ${p.firstName}`,'family');
   if(p.residenceCountry)p.career.savingsLocal=(Number(p.career.savingsLocal)||0)+Math.round(convertCurrency(amount,S.country,p.residenceCountry,S.year));

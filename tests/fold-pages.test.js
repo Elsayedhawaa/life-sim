@@ -65,7 +65,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
   }
   ok(/data-panel="cars-insurance" open/.test(html),
     'insurance fold stays open, the cover choice stays visible');
-  ok(vis.includes('Getting around 1 car · You live in Upscale, Cairo')
+  ok(vis.includes('Getting around 1 car · You live in a village near Cairo') /* two-lives repin: seeded trajectory home */
     && vis.includes('The Garage 1 car · Mitsubishi Lancer CS'),
     'fold heads carry their counts');
   ok(vis.includes('Third-party only (required by law)')
@@ -89,7 +89,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
     ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
   }
   /* Repin (Elsayed, 2026-12-16): Thanaweya rescale, seeded score 78 (E stream). */
-  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 78/100'),
+  ok(vis.includes('Your school file and reviews 40 years old · 2026 · Studies completed · secondary exam 78/100'),
     'school file head carries stage and exam score');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');
@@ -165,7 +165,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
     && !/data-panel="jobs-offer" open/.test(offered),
     'recruiter offer folds, exactly once, closed on opening');
   ok(offeredVis.includes('A recruiter called, a real offer is open Finance Manager at QNB Alahli')
-    && /Answer by \w+ 2026 \(3 months left\)/.test(offeredVis),
+    && offeredVis.includes('Answer by February 2027 (3 months left)'), /* two-lives repin: seeded month */
     'offer head carries post, firm and answer-by date');
   ok(!offeredVis.includes('Accept, move to QNB Alahli')
     && strip(offered).includes('Accept, move to QNB Alahli'),

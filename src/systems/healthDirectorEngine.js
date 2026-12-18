@@ -29,7 +29,7 @@ import { collectDeedCallbacks } from './deedCallbacks.js';
 import { collectRandomLifeEvents, pickRandomLifeEvent } from './eventEngine.js';
 import {
   agingYearlyDecline, rollMortality,
-  assignStage, isSeriousCondition, treatmentCostLocal,
+  assignStage, isSeriousCondition, treatmentCostLocal, treatmentQuoteLine,
   treatmentSuccessProb, oddsInWords, runDiseaseTreatment,
   maybeProgressHypertension, progressUntreatedDiseases,
   dementiaOnsetProb, maybeQueueAgingSign, mortChance, mortPickWeighted,
@@ -50,9 +50,18 @@ export function hospitalVisitCost(S, sector = 'public') {
   const consultFee = consultationFeeLocal(S.country, S.year);
   const publicFee = publicConsultationFeeLocal(S.country, S.year);
   const baseFee = consultFee != null ? consultFee : eraLocalCost(cObj.healthcare.checkup2026, S.country, S.year);
-  return sector === 'public'
+  const list = sector === 'public'
     ? (publicFee != null ? Math.round(publicFee) : Math.round(baseFee * (1 - cObj.healthcare.publicCoveragePct)))
     : (consultFee != null ? Math.round(baseFee) : Math.round(baseFee * 1.65));
+  /* Cover cuts the bill the player actually pays, here as in treatment:
+     a private policy leaves about a quarter, employer/public-plan cover
+     about 55%. The button quotes this same figure, so the discount is
+     visible before the tap, not promised in text and absent at the till. */
+  if (sector === 'private') {
+    if (S.insurance?.health) return Math.round(list * 0.25);
+    if (S.insurance?.employerHealth || S.medical?.healthInsurance) return Math.round(list * 0.55);
+  }
+  return list;
 }
 
 export function visitHospitalCheckup(S, sector = 'public') {
@@ -1645,7 +1654,7 @@ export function buildDiagnosisScene(S,snapshot){
  const record=st=>{st.medical.diagnosisReplies??={};st.medical.diagnosisReplies[key]=true;};
  const minor=(S.player?.age??18)<18;
  if(minor)q.costs={private:0,public:0};
- const choices=['private','public'].map(care=>({label:minor?((care==='private'?'Private':'Public')+' treatment · covered by ' + parentsWording(S) + ', no bill for you'):((care==='private'?'Private':'Public')+' treatment · '+formatMoney(q.costs[care],q.country)),available:st=>{const c=current(st);return !!c&&!answered(st)&&!conditionTreated(c)&&c.lastTreatmentPeriod!==st.year*12+st.month&&st.money.cash>=q.costs[care]&&treatmentCostLocal(st,c,care)===q.costs[care];},effect:st=>{const c=current(st);if(!c||answered(st)||conditionTreated(c)||c.lastTreatmentPeriod===st.year*12+st.month||st.money.cash<q.costs[care]||treatmentCostLocal(st,c,care)!==q.costs[care])return;
+ const choices=['private','public'].map(care=>({label:minor?((care==='private'?'Private':'Public')+' treatment · covered by ' + parentsWording(S) + ', no bill for you'):((care==='private'?'Private':'Public')+' treatment · '+treatmentQuoteLine(S,entry,care,n=>formatMoney(n,q.country))),available:st=>{const c=current(st);return !!c&&!answered(st)&&!conditionTreated(c)&&c.lastTreatmentPeriod!==st.year*12+st.month&&st.money.cash>=q.costs[care]&&treatmentCostLocal(st,c,care)===q.costs[care];},effect:st=>{const c=current(st);if(!c||answered(st)||conditionTreated(c)||c.lastTreatmentPeriod===st.year*12+st.month||st.money.cash<q.costs[care]||treatmentCostLocal(st,c,care)!==q.costs[care])return;
  if(serious){const r=runDiseaseTreatment(st,c.id,care);if(r.ok)record(st);return;}
  moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}

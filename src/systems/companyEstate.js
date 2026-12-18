@@ -174,9 +174,10 @@ export function buildPlayerEstateRecord(S) {
   if (frozen && frozen.deathYear === S.year && frozen.settlement
     && Array.isArray(frozen.settlement.cashLines) && Array.isArray(frozen.named)
     && Array.isArray(frozen.sold) && Array.isArray(frozen.companies)) return frozen;
-  const named = [], sold = [];
+  const named = [], sold = [], closedExcluded = [];
   for (const biz of getBusinesses(S)) {
-    if (!biz || biz.dead) continue;
+    if (!biz) continue;
+    if (biz.dead || biz.closedYear) { closedExcluded.push({ biz, name: biz.name }); continue; }
     const trustBeneficiary = biz.trustPlan?.beneficiaries?.find(x => S.people[x.personId]?.alive);
     if (trustBeneficiary) {
       named.push({ biz, heir: S.people[trustBeneficiary.personId], trust: true, value: inheritedCompanyValue(S, biz) });
@@ -236,12 +237,13 @@ export function buildPlayerEstateRecord(S) {
     mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
     widowTotal: mahrPaid + wifeLines.reduce((n, l) => n + l.amount, 0),
     primaryHeirName: split.primaryHeirName || null,
+    closedExcluded: closedExcluded.map(x => x.name),
     lifeInterest: split.lifeInterest || null
   };
   const record = {
     deathYear: S.year, deathMonth: S.month, country: S.country,
     gross, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax,
-    cashCharge, distributableCash, named, sold, settlement,
+    cashCharge, distributableCash, named, sold, closedExcluded: closedExcluded.map(x => x.name), closedExcludedBusinesses: closedExcluded, settlement,
     companies: named.map(x => ({ id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, equity: x.biz.equityOwned ?? 100, value: x.value, charge: x.charge }))
   };
   if (S.gameOver || S.player.alive === false) S.playerEstateRecord = record;

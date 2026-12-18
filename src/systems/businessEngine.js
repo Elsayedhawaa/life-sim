@@ -2397,7 +2397,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     biz.enterprise.reserve = Math.round(Number(biz.capitalInvested) || 0);
     biz.monthlyCost = biz.enterprise.fixed + (biz.premises?.monthlyRentLocal || 0);
     biz.monthlyRev = 0;
-  }else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;}else seedStartingStaff(S, biz, (isCounterTrade(bp.id) || isOwnerOperated(bp.id) || !!launchPlan.shop) ? 0 : starterCount, { noManager: true });
+  }else if(bp.id==='tech_founder'){initTech(S,biz);biz.staff=[];biz.employees=0;/* Startup capital is the company's reserve from day one, as with an enterprise: revenue and costs settle through it, never straight out of personal cash. */biz.tech.reserve=Math.round(Number(biz.capitalInvested)||0);biz.monthlyRev=0;biz.monthlyCost=biz.tech.fixed;}else seedStartingStaff(S, biz, (isCounterTrade(bp.id) || isOwnerOperated(bp.id) || !!launchPlan.shop) ? 0 : starterCount, { noManager: true });
   /* v680 - A SHOP THAT PAYS FOR ITS STOCK FROM A SHARE OF ITS TAKINGS SAYS SO AT LAUNCH (ventureCatalog.stockShareFor), so
      a shop opened before the goods line existed keeps the overhead lump it was launched on and no save moves. */
   if (!settlesFromCatalog(bp.id) && stockShareFor(bp.id) > 0) biz.stockLineV680 = true;

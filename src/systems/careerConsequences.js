@@ -257,6 +257,21 @@ export function warnCrisisYear(S, info) {
 /* Redundancy — only after the warning, only in a crisis year.        */
 /* ------------------------------------------------------------------ */
 
+/* Two-lives Slice C (2026-12-18): losing a job soon after hiring, again and
+   again, is dampened. A firm that just hired you does not cut you first in
+   month two, and a worker who was just made redundant is not the first cut
+   at the next firm either. The loss can still happen; it is rarer, and
+   when it happens the journal names the reason and the tenure. */
+export function jobLossDampener(S) {
+  const job = S?.career?.job;
+  if (!job) return 1;
+  const tenure = Number(job.monthsAtFirm ?? job.monthsInRole) || 0;
+  let factor = tenure < 6 ? 0.25 : tenure < 12 ? 0.5 : tenure < 24 ? 0.75 : 1;
+  const recentLosses = (S.career.dismissedFrom || []).filter(d => Number.isFinite(d?.year) && S.year - d.year < 2 && S.year >= d.year).length;
+  if (recentLosses > 0) factor *= Math.pow(0.6, Math.min(3, recentLosses));
+  return factor;
+}
+
 export function redundancyChance(S, info) {
   if (!S?.career?.employed || !S.career.job) return 0;
   if (!info || !info.crisis) return 0;
@@ -278,7 +293,7 @@ export function redundancyChance(S, info) {
   let p = 0.03;
   if (perf < 60) p += 0.02;
   if (perf < 45) p += 0.02;
-  return Math.min(0.08, p);
+  return Math.min(0.08, p) * jobLossDampener(S);
 }
 
 export function makeRedundant(S, opts = {}) {
@@ -330,7 +345,13 @@ export function makeRedundant(S, opts = {}) {
   settleWageArrears(S);
   sponsoredJobEndedGrace(S, employer, 'being made redundant');
   shiftVitals(S, { stress: 10, happiness: -8 });
-  recordJournal(S, `Made redundant from ${employer} (${title}) in the crisis, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay (${severanceMonths} month${severanceMonths === 1 ? "'s" : "s'"} pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
+  const tenureMonths = Number(job.monthsAtFirm ?? job.monthsInRole) || 0;
+  const perfNow = Math.round(Number(job.performance) || 65);
+  const whyCut = opts.reason
+    || (info.crisis
+      ? `The crisis cut your role${perfNow < 60 ? `, and your performance (${perfNow}%) put you early in the selection` : ''}`
+      : 'The firm cut your role');
+  recordJournal(S, `Made redundant from ${employer} (${title}) after ${tenureMonths} month${tenureMonths === 1 ? '' : 's'} at the firm. ${whyCut}. ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay (${severanceMonths} month${severanceMonths === 1 ? "'s" : "s'"} pay)` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'No leaving pay or notice pay is owed under local rules'} paid.${redundancyBurdens(S)}`, 'career');
   const scene=buildRedundancyScene(S,{employer,title,severance,severanceMonths,noticePay,noticeMonths,country:S.country,year:S.year,month:S.month});
   /* Same employer, same year, second redundancy: the scene has a
      fixed title ("Made Redundant at X"), so a second queue would

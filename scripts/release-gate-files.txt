@@ -370,3 +370,7 @@ playtest-bugs-a.test.js
 playtest-bugs-b.test.js
 playtest-bugs-c.test.js
 playtest-bugs-d.test.js
+two-lives-a-2026-12-18.test.js
+two-lives-b-money.test.js
+two-lives-c-career-education-wealth.test.js
+two-lives-d-family-death-life.test.js

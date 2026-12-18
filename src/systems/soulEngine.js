@@ -283,6 +283,16 @@ export function spawnUniversityPeer(S, uniName, majorLabel) {
    met after he leaves never reads as a current colleague. */
 export function relationLabelText(S, person) {
   let raw = String((person && person.relationLabel) || '').trim(); if(/^Ex-Friend's (Husband|Wife)$/.test(raw)) raw='Acquaintance'; else if(/^Friend's (Husband|Wife)$/.test(raw)) raw='Friend of the family';
+  /* Husband/wife is a marriage fact, not a dating label: a partner whose
+     record is not married (to the player, or to anyone on their own
+     record) reads as Partner however an old save labelled them. */
+  if (/^(Husband|Wife)$/.test(raw)) {
+    const marriedToPlayer = (S?.relations?.spouseIds || []).includes(person?.id);
+    const marriedOnRecord = person?.maritalStatus === 'married'
+      && ((person?.spouseIds || []).length > 0 || !!person?.spouseId)
+      && person?.partnerRecord?.stage !== 'introduced' && person?.partnerRecord?.stage !== 'engaged';
+    if (!marriedToPlayer && !marriedOnRecord) raw = 'Partner';
+  }
   const m = /^(Senior colleague|Colleague|Manager)\s+at\s+(.+)$/i.exec(raw);
   if (!m) return raw;
   const employer = m[2].trim();
@@ -1081,7 +1091,7 @@ function npcBondDriftAndDivorce(S, person) {
   if (p > 0 && npcChance(S, p)) npcDivorce(S, person);
 }
 
-function npcMove(S, person) {
+export function npcMove(S, person) {
   /* The city on the record is where he lives: a brother recorded in
      Alexandria does not "move to Egypt" because a stale residenceCountry
      said otherwise. Cities belong to one country in this data, so the
@@ -1103,13 +1113,20 @@ function npcMove(S, person) {
     const sponsored = income > 0 && person.traits.ambition > 75;
     if (!spouseAbroad && monthsCover < 6 && !sponsored) return false;
     const dests = COUNTRY_IDS.filter(id => id !== fromCountry && !(id === 'uae' && S.year < 1971));
-    const dest = npcPick(S, dests);
+    /* Joining a spouse abroad means their country, not a random third
+       country; and a move to the country (or city) already lived in is
+       no move at all, so it is refused rather than announced. */
+    const dest = spouseAbroad && spouse.residenceCountry !== fromCountry
+      ? spouse.residenceCountry : npcPick(S, dests);
+    if (!dest || dest === fromCountry) return false;
     if (!dest) return false;
     const dCountry = getCountry(dest);
     const reason = spouseAbroad ? 'to join their spouse' : npcPick(S, ['a job offer', 'lower living costs', 'a fresh start', 'a company transfer']);
     npcRelocateMoney(S, person, fromCountry, dest);
     person.residenceCountry = dest;
-    person.city = npcPick(S, dCountry.cities) || dCountry.cities[0];
+    const destCities = (dCountry.cities || []).filter(c => c !== fromCity);
+    person.city = (spouseAbroad && spouse.city && spouse.city !== fromCity)
+      ? spouse.city : (npcPick(S, destCities.length ? destCities : dCountry.cities) || dCountry.cities[0]);
     recordJournal(S, spouseAbroad ? `Your ${kin} ${person.firstName} moved to ${countryNameInSentence(dCountry.name)} to join ${person.gender === 'f' ? 'her' : 'his'} spouse after a work visa came through.` : `Your ${kin} ${person.firstName} moved to ${countryNameInSentence(dCountry.name)} after a work visa came through. The reason was ${reason}.`, 'relationship');
     return true;
   } else {
@@ -1141,7 +1158,10 @@ function npcLeaveHome(S, person) {
   const cObj = getCountry(person.residenceCountry || S.country);
   const cities = cObj.cities.filter(c => c !== person.city);
   const wasCity = person.city; /* v643 - needed below: the city they came from, so a move that changed nothing is not announced */
-  person.city = spouse ? (spouse.city || person.city) : (cities.length ? npcPick(S, cities) : person.city);
+  /* A spouse in the same city (or the same country) is not a move to
+     announce: only a different city is named as a destination below. */
+  person.city = spouse ? (spouse.city && spouse.city !== person.city ? spouse.city : person.city)
+    : (cities.length ? npcPick(S, cities) : person.city);
   person.leftHome = true;
   person.householdWith = person.id;
   if (reason === 'work' && person.age >= 22 && !(Number(person.career.monthlyIncomeNative) > 0)) npcGiveJob(S, person);
@@ -1270,8 +1290,50 @@ export function npcJobChange(S, person) {
 }
 
 /* Annual NPC Autonomy: every NPC ages once per year, progresses in career/life, and checks promises! */
+/* Younger siblings are born during the life, not only older ones at
+   creation: while both parents live and mother is of childbearing age,
+   a baby brother or sister can arrive, spaced from the last birth and
+   capped so a family does not grow without end. Rates are game tuning
+   by country group and era, not statistics. */
+export function maybeYoungerSibling(S) {
+  const mother = S.people?.[S.relations?.motherId];
+  const father = S.people?.[S.relations?.fatherId];
+  if (!mother?.alive || !father?.alive) return null;
+  if (mother.age < 20 || mother.age > 42) return null;
+  const siblings = (S.relations.siblingIds || []).map(id => S.people[id]).filter(Boolean);
+  if (siblings.length >= 7) return null;
+  const lastBirth = Math.max(S.player.birthYear || S.year,
+    ...siblings.map(x => x.birthYear || 0), S.familyLastBirthYear || 0);
+  if (S.year - lastBirth < 2) return null;
+  if (S.familyLastBirthYear === S.year) return null;
+  const group = ['egy', 'sau', 'uae', 'ind'].includes(S.country) ? 0.16
+    : ['tur', 'bra'].includes(S.country) ? 0.12
+    : ['deu', 'ita', 'jpn', 'sgp'].includes(S.country) ? 0.06 : 0.09;
+  const era = S.year < 1980 ? 1.5 : S.year < 2000 ? 1.15 : 1;
+  const ageFactor = mother.age < 30 ? 1 : mother.age < 36 ? 0.7 : 0.35;
+  const countFactor = Math.max(0.25, 1 - siblings.length * 0.12);
+  /* Hash draw, not the NPC stream: a baby in the family must not shift
+     every other NPC outcome in a seeded life. */
+  const draw = (hashSeed(`${S.seed}|younger-sibling|${S.year}|${mother.id}`) % 10000) / 10000;
+  if (draw >= group * era * ageFactor * countFactor) return null;
+  const baby = npcCreatePerson(S, {
+    role: 'sibling', relationLabel: 'Sibling', age: 0, birthYear: S.year,
+    familyName: S.player.familyName, nationality: S.country,
+    residenceCountry: mother.residenceCountry || S.country, city: mother.city || S.city,
+    affection: 80, respect: 60, trust: 80
+  });
+  baby.career.title = 'Infant / Preschool';
+  baby.youngerSibling = true;
+  S.people[baby.id] = baby;
+  S.relations.siblingIds.push(baby.id);
+  S.familyLastBirthYear = S.year;
+  recordJournal(S, `Your mother gave birth to your baby ${baby.gender === 'f' ? 'sister' : 'brother'} ${baby.firstName}. The family is one bigger.`, 'family');
+  return baby;
+}
+
 export function tickNpcAutonomyYearly(S) {
   const cObj = getCountry(S.country);
+  maybeYoungerSibling(S);
 
   /* A save from before estate settlement existed may hold a dead shop
      uncle with the stake still open; settle it once, from the same
@@ -1543,7 +1605,8 @@ export function npcDeathCause(S, person) {
    The name leads, the relationship follows it the way an obituary sets it,
    and a death with no recorded cause says so instead of trailing off. */
 export function deathSentence(person, roleLabel) {
-  const name = String(person?.fullName || person?.firstName || 'Someone close').trim();
+  const recordName = [person?.firstName, person?.familyName].filter(Boolean).join(' ').trim();
+  const name = recordName || String(person?.fullName || 'Someone close').trim();
   const label = String(roleLabel || '').trim().replace(/^your\s+/i, '');
   /* "Recruiter, Acme" reads "recruiter at Acme"; "Your mother" reads "mother" */
   const words = label ? label.replace(/^([^,]+), (.+)$/, '$1 at $2') : '';

@@ -838,6 +838,22 @@ export function eraSalary(salary2026Local, countryId, year) {
   return Math.round(raw / 10) * 10;
 }
 
+/* UAE Nafis private-sector salary top-up for an Emirati employee
+   (2021+): the one formula the settlement pays and the payslip prints,
+   so salary + top-up reconciles on both screens. */
+export function nafisTopUpLocal({ hasDegree = false, childCount = 0, year } = {}) {
+  if (!(Number(year) >= 2021)) return 0;
+  return eraSalary((hasDegree ? 6000 : 4000) + Math.max(0, Number(childCount) || 0) * 800, 'uae', year);
+}
+/* A card limit that grows with the holder: months of gross pay, more
+   for an older holder with a stronger score, inside the card's own
+   floor and cap (both already era-priced by the caller). */
+export function creditCardLimitLocal({ monthlyGross = 0, age = 21, score = 650, floor = 0, cap = Infinity } = {}) {
+  const months = 1 + Math.min(2, Math.max(0, (Number(age) || 21) - 21) / 15)
+    + Math.min(1, Math.max(0, ((Number(score) || 650) - 650) / 200));
+  const byIncome = Math.round(Math.max(0, Number(monthlyGross) || 0) * months);
+  return Math.max(Math.round(floor) || 0, Math.min(Math.round(cap) || Infinity, byIncome || Math.round(floor) || 0));
+}
 export function goldUsdPerOz(year) {
   const y = Number(year) || REFERENCE_YEAR;
   if (y <= REFERENCE_YEAR) return interpolateCurve(GOLD_USD_OZ, y);
@@ -1604,6 +1620,16 @@ const PENSION_SHARE_OF_SOCIAL = {
   tur: { citizen: 0.6, expat: 0.6, modelled: true }
 };
 
+/* Who counts as a citizen for pension: GPSSA (UAE) and GOSI (Saudi)
+   are citizen schemes, so a permanent resident there is still an
+   expat for pension; everywhere else a permanent resident counts.
+   One owner, so the payslip, the settlement and the pension card
+   can never disagree about the same worker. */
+export function isPensionCitizen(S) {
+  const citizen = (S?.legal?.citizenships || []).includes(S?.country);
+  if (S?.country === 'uae' || S?.country === 'sau') return citizen;
+  return citizen || S?.legal?.residency?.kind === 'permanent_resident';
+}
 export function pensionShareFor(countryId, isCitizenOrPR = true) {
   const s = economyRow(PENSION_SHARE_OF_SOCIAL, countryId, 'PENSION_SHARE_OF_SOCIAL');
   return { share: isCitizenOrPR ? s.citizen : s.expat, modelled: s.modelled };
@@ -1614,6 +1640,18 @@ export function pensionShareFor(countryId, isCitizenOrPR = true) {
    minimum (3%). Everywhere else the employer's pension share is inside the
    payroll system, not a separate visible top-up. */
 export const EMPLOYER_PENSION_PCT = { aus: 0.12, gbr: 0.03 };
+
+/* Two-lives Slice C (2026-12-18): citizen-only schemes also have an employer
+   side, and it was missing, so an Emirati citizen's GPSSA pot held only her
+   own 5% while the card told her she was an expat. GPSSA private-sector
+   employer share is modelled at 12.5% of gross and Saudi GOSI employer
+   pension at 9%; an expat in either country gets no employer pension, the
+   end-of-service money is the expat payout instead. */
+const EMPLOYER_PENSION_PCT_CITIZEN_ONLY = { uae: 0.125, sau: 0.09 };
+export function employerPensionPctFor(countryId, isCitizenOrPR = true) {
+  if (EMPLOYER_PENSION_PCT[countryId]) return EMPLOYER_PENSION_PCT[countryId];
+  return isCitizenOrPR ? (EMPLOYER_PENSION_PCT_CITIZEN_ONLY[countryId] || 0) : 0;
+}
 
 /* ============================================================================
    v2.8 — THE PAYSLIP. One source of truth: the monthly ledger
@@ -1651,7 +1689,7 @@ export function computePayslip(monthlyGross, countryId, year = REFERENCE_YEAR, i
   const incomeTax = Math.round(pay.incomeTax);
   const socialSecurity = Math.max(0, gross - incomeTax - net);
   const pensionContribution = Math.round(socialSecurity * pension.share);
-  const employerPension = Math.round(gross * (EMPLOYER_PENSION_PCT[countryId] || 0));
+  const employerPension = Math.round(gross * employerPensionPctFor(countryId, isCitizenOrPR));
   return {
     baseGross,
     overtimePay,

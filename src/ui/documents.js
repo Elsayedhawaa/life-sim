@@ -861,7 +861,7 @@ export function computeMonthlyStatement(S) {
     incomeLines, depositHeld, incomeTotal,
     payrollDeductions: sum.payrollDeductions, businessTax: bizLegacy ? legacyTax : sum.businessTax,
     taxNote: sum.tax > 0 && sum.payrollDeductions == null,
-    housing: sum.housing, household, businesses,
+    housing: sum.housing, housingLines: Array.isArray(sum.housingParts) ? sum.housingParts.map(l => ({ label: String(l.label || 'Housing'), amount: Math.round(Number(l.amount) || 0) })) : [], household, businesses,
     support: sum.support, debt: sum.debt, serviceCharge, propTax, propIns, remainder, netTotal, outside, feeCharges
   };
 }
@@ -955,7 +955,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       ${st.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Wage bill tax &amp; social insurance: already kept back, NOT charged again</span><span class="figs">${money(st.payrollDeductions)}</span></div>` : ''}
       ${st.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">\u2212${money(st.businessTax)}</strong></div>` : ''}
       ${st.taxNote ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate wage bill and business breakdown.</div>` : ''}
-      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(st.country)} / Mortgage / Staff)</span><strong class="figs">${st.housing > 0 ? '\u2212' : ''}${money(st.housing)}</strong></div>
+      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(st.country)} / Mortgage / Staff)</span><strong class="figs">${st.housing > 0 ? '\u2212' : ''}${money(st.housing)}</strong></div>${(Array.isArray(st.housingLines) ? st.housingLines : []).map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.label)}</span><span class="figs">${l.amount > 0 ? '\u2212' : '+'}${money(Math.abs(l.amount))}</span></div>`).join('')}
       <div class="doc-slip-row"><span>${hasShape ? 'Your household' : 'Your household: living basket, university fees, insurance &amp; vehicles'}</span><strong class="figs">${hh > 0 ? '\u2212' : ''}${money(hh)}</strong></div>${shapeRows}${bizRows}
       ${st.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="figs">\u2212${money(st.support)}</strong></div>` : ''}
       ${st.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split instalments</span><strong class="figs">\u2212${money(st.debt)}</strong></div>` : ''}
@@ -970,9 +970,9 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       ${(() => {
         const charges = st.feeCharges;
         if (!charges.length) return '';
-        return `<div class="doc-slip-total" style="border-top:none"><span>School fees this month</span><span></span></div>`
-          + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))} (school year ${esc(String(c.schoolYear))}), ${c.payer === 'family' ? "paid from your family's savings" : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : money(Math.round(Number(c.amount) || 0), c.country)}</strong></div>`).join('')
-          + `<div class="muted" style="margin-top:4px">The school fee is charged once, in the month the school year rolls over, so it is not divided into monthly amounts. Anything taken from your own money has already left your cash.</div>`;
+        return `<div class="doc-slip-total" style="border-top:none"><span>Education fees this month</span><span></span></div>`
+          + charges.map(c => `<div class="doc-slip-row"><span>${esc(String(c.school))}${c.schoolYear ? ` (${esc(String(c.schoolYear))})` : ''}, ${c.payer === 'family' ? "paid from your family's savings, not your cash" : c.payer === 'scholarship' ? 'paid by your scholarship straight to the institution, not into your cash' : c.payer === 'self' ? 'paid from your own money' : 'waived: neither you nor your family could pay it'}</span><strong class="figs">${c.payer === 'waived' ? 'waived' : money(Math.round(Number(c.amount) || 0), c.country)}</strong></div>`).join('')
+          + `<div class="muted" style="margin-top:4px">Education fees are charged once for the period named, not divided into monthly amounts. Anything taken from your own money has already left your cash; family- and scholarship-paid fees never touched it.</div>`;
       })()}
       ${(st.outside && st.outside.length) ? `<div class="muted" style="padding:8px 0 2px">Your cash also moved ${st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) > 0 ? '+' : '\u2212'}${money(Math.abs(Math.round(st.outside.reduce((n, i) => n + (Number(i.amount) || 0), 0) * 100) / 100))} this month, outside this bill: ${st.outside.map(i => `${esc(String(i.label))}${i.count > 1 ? ` (${i.count} lines)` : ''} ${i.amount > 0 ? '+' : '\u2212'}${money(Math.abs(i.amount))}`).join('; ')}. ${st.outside.every(i => i.notARow !== true) ? 'Every line is in the money record.' : 'The money record holds the rows.'}</div>` : opts.held ? `<div class="muted" style="padding:8px 0 2px">Payments you made during the month, and deposits returned, are in the money record, not on this statement.</div>` : (() => {
         /* P4 - WHAT MOVED YOUR NET WORTH, by component, under the statement. Each row is one of the named parts net worth is made of,

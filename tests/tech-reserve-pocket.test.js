@@ -34,18 +34,17 @@ function month(reserve, cash) {
   assert.equal(r.delta, 0, 'the household moves by zero');
   assert.equal(r.reserveBefore - r.reserveLeft, -pl.net, 'the reserve gave up exactly the loss');
 }
-{ /* the reserve covers part: it drains to nothing and the household pays the uncovered remainder; no arrears are written */
+{ /* two-lives repin: the reserve covers part, drains to nothing, and the uncovered remainder stands as company arrears; personal cash does not move */
   const r = month(2000), pl = r.pl;
   assert.equal(pl.fundingUsed, 2000); assert.equal(pl.unfunded, -pl.net - 2000);
-  assert.equal(r.delta, -pl.unfunded, 'the household is charged exactly what the reserve did not cover');
-  assert.equal(r.delta, pl.net + pl.fundingUsed, 'net + draw is the identity');
+  assert.equal(r.delta, 0, 'the household is not charged what the reserve did not cover');
   assert.equal(r.reserveLeft, 0);
-  assert.ok(!(r.a.career.businesses[0].tech.arrears > 0), 'he paid it, so nothing is owed');
+  assert.equal(r.a.career.businesses[0].tech.arrears, pl.unfunded, 'the uncovered remainder is company arrears, recorded once');
 }
-{ /* no reserve: the owner pays the month once, and nothing is also written as arrears */
+{ /* two-lives repin: no reserve, the whole loss stands as company arrears and personal cash does not move */
   const r = month(0), pl = r.pl;
-  assert.equal(r.delta, pl.net, 'an unfunded month is the owner bill');
-  assert.ok(!(r.a.career.businesses[0].tech.arrears > 0), 'one loss is recorded once');
+  assert.equal(r.delta, 0, 'an unfunded month is not the owner bill');
+  assert.equal(r.a.career.businesses[0].tech.arrears, pl.unfunded, 'one loss is recorded once, as arrears');
 }
 { /* he genuinely cannot pay: arrears are the shortfall below his floor and nothing else */
   const r = month(0, 1000), pl = r.pl, b = r.a.career.businesses[0];

@@ -70,7 +70,7 @@ import { monthIndex } from '../core/monthIndex.js';
    ========================================================================== */
 
 import { V1_ACHIEVEMENTS, ALL_VACATIONS } from '../data/megaCareerEduMedical.js';
-import { computeNetWorthLocal, recordJournal, isMarried } from '../core/schema.js';
+import { computeNetWorthLocal, recordJournal, isMarried, propertyDebtPrincipalLocal, propertyInstalmentsTotalLocal } from '../core/schema.js';
 import { conditionTreated, checkupGapYears } from '../core/stateTruth.js';
 import { formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency, costLevelVsUsa } from '../data/economy.js';
@@ -617,8 +617,8 @@ export function computeStakes(S) {
     const missed = Number(prop.missedMonths) || 0;
     stakes.push({
       section: 'Money',
-      title: `${prop.name || 'Your home'}, ${moneyFmt(left)} left to pay`,
-      detail: `Still paying it off in instalments${missed > 0 ? `, already missed ${missed} payment${missed > 1 ? 's' : ''}` : ''}.`,
+      title: `${prop.name || 'Your home'}, ${moneyFmt(propertyDebtPrincipalLocal(prop))} principal still owed`,
+      detail: `Total of the instalments still to pay, including interest not yet due: ${moneyFmt(propertyInstalmentsTotalLocal(prop))}${missed > 0 ? `, already missed ${missed} payment${missed > 1 ? 's' : ''}` : ''}.`,
       consequence: 'Miss one instalment and there is a late fee. Miss twice and you get a warning. Miss three times and the lender can foreclose. The home is sold and any shortfall becomes a loan you still owe.'
     });
   }

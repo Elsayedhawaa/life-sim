@@ -499,6 +499,7 @@ function missWork(S, work) {
   job.performance = clamp((job.performance ?? 65) - 3, 0, 100);
   job.performanceParts.quality = clamp(job.performanceParts.quality - 3, 0, 100);
   job.performanceParts.managerView = clamp(job.performanceParts.managerView - 3, 0, 100);
+  job.performanceParts.attendance = clamp(job.performanceParts.attendance - 2, 0, 100);
   const boss = bossOf(S);
   if (boss?.rel) { boss.rel.respect = clamp(boss.rel.respect - 4, 0, 100); boss.rel.trust = clamp(boss.rel.trust - 3, 0, 100); }
   S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) + 4, 0, 100);
@@ -609,7 +610,7 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
     const success = opts.force === 'success' ? true : opts.force === 'fail' ? false : cwChance(S, p);
     if (owedValid) { owed.used = true; S.career.workHelpOwed = null; }
     if (success) {
-      moveParts(S, { perf: 4, quality: 4, managerView: 4 });
+      moveParts(S, { perf: 4, quality: 4, attendance: 1, managerView: 4 });
       moveBoss(S, { respect: 5, trust: 2 });
       useSkill(S, work.skillId, 5);
       recordAchievement(S, work);
@@ -619,7 +620,7 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
       return finishWork(S, work, 'delivered',
         `You delivered “${work.title}”, on time, done properly. ${bossName} noticed: performance +4, and a visible win for your record.`);
     }
-    moveParts(S, { perf: -2, quality: -2, managerView: -2 });
+    moveParts(S, { perf: -2, quality: -2, attendance: -1, managerView: -2 });
     moveBoss(S, { respect: -3 });
     useSkill(S, work.skillId, 2);
     countTowardPromotion(S, work, 'attempted, it slipped');
@@ -667,7 +668,7 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
     const success = opts.force === 'success' ? true : opts.force === 'fail' ? false : cwChance(S, p);
     if (owedValid) { owed.used = true; S.career.workHelpOwed = null; }
     if (success) {
-      moveParts(S, { perf: 6, quality: 5, managerView: 6 });
+      moveParts(S, { perf: 6, quality: 5, attendance: 1, managerView: 6 });
       moveBoss(S, { respect: 7, trust: 3 });
       useSkill(S, work.skillId, 6);
       recordAchievement(S, work);

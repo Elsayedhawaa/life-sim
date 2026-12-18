@@ -859,12 +859,23 @@ export const DEVELOPMENT_NAMES = [
   'Nile Gardens', 'Palm Court', 'El Zahraa', 'Sunrise Residence', 'Green Valley',
   'Cedar Court', 'Noor Gardens', 'Al Masah', 'Rose Garden', 'Gardenia'
 ];
+/* A development is named for where it stands: Nile and El Zahraa are
+   Egyptian names and do not appear on a Dubai or Riyadh villa. */
+export const DEVELOPMENT_NAMES_BY_COUNTRY = {
+  egy: DEVELOPMENT_NAMES,
+  uae: ['Palm Court', 'Noor Gardens', 'Al Barsha Heights', 'Marina View', 'Falcon Court', 'Oasis Residence', 'Pearl Gardens', 'Safa Court'],
+  sau: ['Noor Gardens', 'Palm Court', 'Al Nakheel', 'Wadi View', 'Falcon Court', 'Oasis Residence', 'Rimal Gardens', 'Diriyah Court'],
+};
+export function developmentNamesFor(country) {
+  return DEVELOPMENT_NAMES_BY_COUNTRY[country]
+    || ['Sunrise Residence', 'Green Valley', 'Cedar Court', 'Rose Garden', 'Gardenia', 'Palm Court', 'Hill View', 'Park Residence'];
+}
 
-function projectName(S, cityName, district, seed) {
+function projectName(S, cityName, district, seed, country = null) {
   const place = district || cityLabel(cityName) || 'City';
   const taken = new Set((S.propertyDev.projects || []).map(p => p.name));
   const pick = rng(seed);
-  const order = DEVELOPMENT_NAMES.map((n, i) => ({ n, k: pick() + i * 1e-9 })).sort((a, b) => a.k - b.k).map(x => x.n);
+  const order = developmentNamesFor(country || S.country).map((n, i) => ({ n, k: pick() + i * 1e-9 })).sort((a, b) => a.k - b.k).map(x => x.n);
   for (const n of order) {
     const candidate = n + ', ' + place;
     if (!taken.has(candidate)) return candidate;
@@ -951,7 +962,7 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     floors: plot.floors, district: plot.district || market.district || null,
     name: buildKind === 'supermarket'
       ? `${plot.district || plot.city || 'City'} Supermarket`
-      : projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name')),
+      : projectName(S, plot.city, market.district, hash32(String(S.seed) + '|' + String(plot.id) + '|name'), plot.country),
     mixSeed: hash32(String(S.seed) + '|' + String(plot.id) + '|' + String(S.propertyDev.projects.length)),
     unitTypeId: unitType.id, unitSizeSqm, buildKind: buildKind || null,
     buildArea, buildCostTotal: total, paidSoFar: upfront, cashOut: upfront, startYear: S.year || plot.era || 2026,
