@@ -70,6 +70,21 @@ export function eidAlAdha(year) {
   return scanYear('en-u-ca-islamic-umalqura', 12, 10, y);
 }
 
+/* The Hajj season: the rites fall on 8-13 Dhu al-Hijjah, the month Eid
+   al-Adha (10 Dhu al-Hijjah) falls in. Returns that Gregorian month, or
+   null when the calendar is unavailable. */
+export function hajjSeasonMonth(year) {
+  const d = eidAlAdha(year);
+  return d ? d.month : null;
+}
+export function nextHajjSeason(year, month) {
+  for (let y = Number(year) || 0; y <= (Number(year) || 0) + 2; y++) {
+    const m = hajjSeasonMonth(y);
+    if (m && (y > year || m >= month)) return { year: y, month: m };
+  }
+  return null;
+}
+
 export function isMuslimFaith(faith) {
   const f = String(faith || '').toLowerCase();
   return f === 'muslim' || f === 'islam' || f === 'sunni' || f === 'shia';

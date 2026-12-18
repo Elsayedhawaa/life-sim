@@ -1,5 +1,6 @@
 import { INK_PORTRAIT_ARCHETYPES, inkArchetypeFits } from '../ui/portraits.js';
 import { egyptHouseholdFor } from '../data/economy.js';
+import { hajjSeasonMonth, nextHajjSeason } from '../data/feastDates.js';
 import { normalizeLanguages, parentsWording, petAgeYears, petLifespanYears } from '../core/stateTruth.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
@@ -11,7 +12,7 @@ import {closePlayerLease} from './playerTenancy.js';
 import{careerHours}from'./careerSchedule.js';
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
 import{personMind}from './personMind.js';
-import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition,familyCanCover} from './educationFunding.js';
+import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition,familyCanCover,recordEducationFeeCharge} from './educationFunding.js';
 import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/propertyAreas.js';
 /* ============================================================================
    World Life Complete Edition — Deep Systems & Causal Chain Wiring
@@ -30,13 +31,13 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
 
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
-import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene } from '../core/schema.js';
+import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene , propertyDebtPrincipalLocal } from '../core/schema.js';
 import { sendToPrison } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
-import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
+import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, registerCertificate, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
 import { getCountry, countryNameInSentence, formatMoney, cashHoldWords, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
-import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
+import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, creditCardLimitLocal, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { setPropertyValueLocal, addPropertyGrowthNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
 import { NAME_POOLS } from '../data/names.js';
 import { ONLINE_BIKE } from '../data/supermarketOnline.js';
@@ -99,7 +100,7 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, handDepositToNewOwner, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney, clearLivedInMarks, saleStatePhrase, soldPlaceRefusal, convertingPlaceRefusal } from './propertyLandlord.js';
+import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTenantName, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney, clearLivedInMarks, saleStatePhrase, soldPlaceRefusal, convertingPlaceRefusal } from './propertyLandlord.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
@@ -193,6 +194,10 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   const unit = PROPERTY_UNITS.find(u => u.id === opts.unitId);
   if (!unit) return { ok: false, msg: 'That property type is not on the market any more. Nothing was bought and nothing was charged.' };
   if(unit.countries&&!unit.countries.includes(targetCountry))return {ok:false,msg:'That property style is not offered in this country.'};
+  /* A repeat press in the same month is the same purchase, not a second
+     identical home: buying another like it is next month's decision. */
+  if ((S.housing.properties || []).some(p => p.catalogId === dev.id && p.unitId === unit.id && p.boughtYear === S.year && p.boughtMonth === S.month))
+    return { ok: false, msg: `You already bought a ${unit.name} at ${dev.name} this month. Nothing was signed and nothing was charged again.` };
   /* Full review A: stale finish and payment-plan ids refuse the same
      way; a plan from another country is not on this market. */
   const finish = opts.finishId ? FINISHING_TIERS.find(f => f.id === opts.finishId) : FINISHING_TIERS[2];
@@ -2237,14 +2242,14 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null, opts 
   if (neighbourUpfront) walletMove(S, -neighbourUpfront, `Dust screens and neighbours told first at ${land.name}`, 'housing');
   land.buildProject = {
     typeId: q.type.id, label: q.type.label, shape: q.type.shape, finishId: q.finish.id, spec: q.spec,
-    builtArea: q.builtArea, monthsLeft: q.months, totalMonths: q.months, monthlyDrawPlayer: q.monthly,
+    builtArea: q.builtArea, monthsLeft: q.months + 1, totalMonths: q.months + 1, monthlyDrawPlayer: q.monthly,
     totalCostPlayer: q.total, remainingDrawPlayer: q.total - q.upfront,
-    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 8, unpermitted: land.permit?.state==='without', fineBasePlayer: q.total, stages: buildStagesFor(q.total,q.months), stageIndex: 0, failure: null, court: null, defectAccepted: false, qualityMult: 1, loan
+    totalInvestedNative: Math.round(convertCurrency(q.total, S.country, land.country, S.year)), progressPct: 0, mobilisingMonthsLeft: 1, unpermitted: land.permit?.state==='without', fineBasePlayer: q.total, stages: buildStagesFor(q.total,q.months), stageIndex: 0, failure: null, court: null, defectAccepted: false, qualityMult: 1, loan
   };
-  recordJournal(S, `Build stage Mobilisation paid at ${land.name}: ${formatMoney(q.upfront, S.country)}.`,'housing');
-  recordJournal(S, `Tower cranes and excavation started on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months} months).${loan ? ` Bank construction loan ${formatMoney(loan.amountLocal, S.country)} at ${(loan.annualRate * 100).toFixed(1)}%/yr: the bank pays each stage, you repay ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} year${loan.years === 1 ? '' : 's'} after it is finished, and the bank holds the title until the last payment.` : ''}${q.neighbours ? ` Neighbours ${q.neighbours.neighbours.map(n => n.name).join(' and ')} hear noise and dust for about ${q.months} months, ${q.neighbours.hours === 'long' ? 'long hours' : 'day hours only'}.` : ''}`, 'milestone');
+  recordJournal(S, `Build stage Mobilisation paid at ${land.name}: ${formatMoney(q.upfront, S.country)}. The contractor is setting up the site; cranes and excavation follow once mobilisation is done.`,'housing');
+  recordJournal(S, `Work is to start on ${land.name}: building a ${q.builtArea} m² ${q.type.label} (${q.months + 1} months including mobilisation).${loan ? ` Bank construction loan ${formatMoney(loan.amountLocal, S.country)} at ${(loan.annualRate * 100).toFixed(1)}%/yr: the bank pays each stage, you repay ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} year${loan.years === 1 ? '' : 's'} after it is finished, and the bank holds the title until the last payment.` : ''}${q.neighbours ? ` Neighbours ${q.neighbours.neighbours.map(n => n.name).join(' and ')} hear noise and dust for about ${q.months + 1} months, ${q.neighbours.hours === 'long' ? 'long hours' : 'day hours only'}.` : ''}`, 'milestone');
   if (q.neighbours) startNeighbourWorks(S, land, q.neighbours, { journal: false });
-  return { ok: true, msg: `Construction started (${q.months} months)!${loan ? ` Bank loan approved: ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} year${loan.years === 1 ? '' : 's'} after it is finished.` : ''}${q.neighbours ? ' ' + q.neighbours.line : ''}`, quote: q, loan };
+  return { ok: true, msg: `Construction started (${q.months + 1} months including mobilisation)!${loan ? ` Bank loan approved: ${formatMoney(loan.monthlyLocal, S.country)} a month for ${loan.years} year${loan.years === 1 ? '' : 's'} after it is finished.` : ''}${q.neighbours ? ' ' + q.neighbours.line : ''}`, quote: q, loan };
 }
 /* A build already under way takes its spec here: what is paid stays paid, the rest is re-priced. */
 export function respecLandBuild(S, ownedLandId, spec) {
@@ -2283,7 +2288,10 @@ export function drivingLicenceFee(S) {
     const total = egyLicenceCounterTotal(S.year);
     if (total != null) return { fee: Math.round(total), renewal };
   }
-  return { fee: Math.round(eraLocalCost(rule.costs.B, S.country, S.year)), renewal };
+  const bundle = Math.round(eraLocalCost(rule.costs.B, S.country, S.year));
+  /* A renewal is a counter fee, not the first licence's whole bundle of
+     lessons, tests, medical and issuance again: a fifth of the bundle. */
+  return { fee: renewal ? Math.max(1, Math.round(bundle * 0.2)) : bundle, renewal };
 }
 
 /* Batch12: the minimum licence age has one owner, so the screen locks
@@ -2416,6 +2424,10 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
      a discontinued row (yearTo past) stays buyable as old stock, as before. */
   if (!item.timeless && (item.noDate === true || typeof item.yearFrom !== 'number' || item.yearFrom > S.year)) return { ok: false, msg: item.brand + ' ' + item.name + ' is not sold in ' + S.year + '.' };
   if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
+  /* A durable already in the inventory is owned, not buyable again off
+     the same row. Consumables are used up and may be restocked. */
+  if (!isConsumableItem(item) && (S.inventory || []).some(inv => inv.catalogId === item.id))
+    return { ok: false, msg: `You already own the ${item.brand} ${item.name}. It is in your possessions, so nothing was charged.` };
   if(payMethod!=='cash'&&S.player.age<18)return {ok:false,msg:'Credit purchases require an adult.'};
   if (S.player.age < 18 && item.category === 'fashion' && /suit|blazer|gala|evening gown|tuxedo|business/i.test(item.name))
     return { ok: false, msg: `${item.brand} ${item.name} is adult business clothing. It opens at 18; you are ${S.player.age}.` };
@@ -2639,19 +2651,26 @@ export function openCreditCard(S, cardId) {
     return { ok: false, msg: `Requires ${spec.reqScore} credit score (yours: ${creditScore(S)}).` };
   }
 
-  const limitLocal = eraLocalCost(spec.maxLimit ? Math.round((spec.minLimit + spec.maxLimit) / 2) : 25000, S.country, S.year);
+  const floorLocal = eraLocalCost(spec.minLimit || 5000, S.country, S.year);
+  const capLocal = eraLocalCost(spec.maxLimit || 50000, S.country, S.year);
+  const limitLocal = creditCardLimitLocal({ monthlyGross: S.career?.job?.monthlyGross || 0,
+    age: S.player.age, score: creditScore(S), floor: floorLocal, cap: capLocal });
   S.creditCards.push({
     id: nextId(S, 'cc'),
     catalogId: spec.id,
     name: spec.name,
     tier: spec.tier || 'classic',
     limit: limitLocal,
+    limitFloor: floorLocal,
+    limitCap: capLocal,
+    openedYear: S.year, openedMonth: S.month,
+    lastLimitReviewYear: S.year,
     balance: 0,
     country: S.country,
     apr: spec.apr || 0.24,
     cashbackRate: spec.cashbackRate ?? 0.01
   });
-  recordJournal(S, `Approved for ${spec.name} (${spec.tier.toUpperCase()}) with a ${formatMoney(limitLocal, S.country)} limit.`, 'money');
+  recordJournal(S, `Approved for ${spec.name} (${spec.tier.toUpperCase()}) with a ${formatMoney(limitLocal, S.country)} limit, set from your pay, age and credit score. The bank reviews it each year and raises it as your income and record grow, up to ${formatMoney(capLocal, S.country)} on this card.`, 'money');
   return { ok: true, msg: `Approved for ${spec.name}!` };
 }
 
@@ -2663,13 +2682,46 @@ export function payCreditCard(S, ccId, full = true) {
   const cardCountry = countryOfRecord(S, cc);
   const targetCard = full ? cc.balance : Math.min(cc.balance, Math.max(10, Math.round(cc.balance * 0.10)));
   const targetPlayer = Math.round(convertCurrency(targetCard, cardCountry, S.country, S.year));
+  if (full && S.money.cash < targetPlayer) return { ok: false, msg: `Paying ${cc.name} in full needs ${formatMoney(targetPlayer, S.country)} and you hold ${formatMoney(Math.max(0, Math.round(S.money.cash)), S.country)} in cash, so nothing was paid. Pay the minimum, or move money from savings first.` };
   const pay = Math.min(S.money.cash, targetPlayer);
   if (pay <= 0) return { ok: false, msg: 'Not enough cash to pay this bill.' };
   const payCard = Math.min(cc.balance, Math.round(convertCurrency(pay, S.country, cardCountry, S.year)));
   walletMove(S, -pay, `Credit card payment: ${cc.name}`, 'bank');
   cc.balance = Math.max(0, Math.round(cc.balance - payCard));
   if (cc.balance === 0) adjustCreditScore(S, 8);
-  return { ok: true, msg: `Paid ${formatMoney(pay, S.country)} toward ${cc.name}.` };
+  return { ok: true, msg: full ? `Paid ${cc.name} in full: ${formatMoney(pay, S.country)}, balance now ${formatMoney(0, S.country)}.` : `Paid the minimum on ${cc.name}: ${formatMoney(pay, S.country)} toward it, ${formatMoney(Math.round(convertCurrency(cc.balance, cardCountry, S.country, S.year)), S.country)} still owed.` };
+}
+
+/* Closing a card needs a zero balance; the record goes, the score takes
+   the small hit a closed account carries, and the same card can be
+   applied for again later. */
+export function closeCreditCard(S, ccId) {
+  ensureExtendedState(S);
+  const idx = S.creditCards.findIndex(c => c.id === ccId);
+  if (idx < 0) return { ok: false, msg: 'Card not found in your wallet.' };
+  const cc = S.creditCards[idx];
+  if ((Number(cc.balance) || 0) > 0) return { ok: false, msg: `${cc.name} still owes ${formatMoney(Math.round(convertCurrency(cc.balance, countryOfRecord(S, cc), S.country, S.year)), S.country)}. Pay it in full first; a card with a balance cannot be closed.` };
+  S.creditCards.splice(idx, 1);
+  adjustCreditScore(S, -5);
+  recordJournal(S, `Closed ${cc.name} at a zero balance. Its limit is gone and your credit score took the small dip a closed account carries.`, 'money');
+  return { ok: true, msg: `Closed ${cc.name}.` };
+}
+
+/* Asking for a higher limit between yearly reviews: once a year, judged
+   on the same pay, age and score the review uses, never above the cap. */
+export function requestCardLimitIncrease(S, ccId) {
+  ensureExtendedState(S);
+  const cc = S.creditCards.find(c => c.id === ccId);
+  if (!cc) return { ok: false, msg: 'Card not found in your wallet.' };
+  if (cc.limitRequestYear === S.year) return { ok: false, msg: `${cc.name} already judged a limit request this year. Ask again next year.` };
+  cc.limitRequestYear = S.year;
+  const cardCountry = countryOfRecord(S, cc);
+  const target = creditCardLimitLocal({ monthlyGross: Math.round(convertCurrency(S.career?.job?.monthlyGross || 0, S.country, cardCountry, S.year)),
+    age: S.player.age, score: creditScore(S), floor: cc.limit, cap: cc.limitCap || Math.round(cc.limit * 2) });
+  if (!(target > cc.limit)) return { ok: false, msg: `${cc.name} kept your limit at ${formatMoney(Math.round(convertCurrency(cc.limit, cardCountry, S.country, S.year)), S.country)}: on your pay, age and credit score that is what it will carry today. The yearly review looks again.` };
+  const was = cc.limit; cc.limit = target; cc.lastLimitReviewYear = S.year;
+  recordJournal(S, `${cc.name} raised your credit limit from ${formatMoney(Math.round(convertCurrency(was, cardCountry, S.country, S.year)), S.country)} to ${formatMoney(Math.round(convertCurrency(target, cardCountry, S.country, S.year)), S.country)} on your request, on your income, age and payment record.`, 'money');
+  return { ok: true, msg: `${cc.name} raised your limit to ${formatMoney(Math.round(convertCurrency(target, cardCountry, S.country, S.year)), S.country)}.` };
 }
 
 /* ============================================================================
@@ -2770,40 +2822,67 @@ export function liquidateMarketAsset(S, assetId) {
    corridor: InstaPay is Egyptian rails, and the parallel-market hawala
    bonus models Egypt's official/parallel FX gap, so both are Egypt-bound
    only. SWIFT and a licensed exchange house work anywhere. */
-export function remittanceRecipient(S) {
-  const parent = [S?.people?.[S?.relations?.motherId], S?.people?.[S?.relations?.fatherId]].find(p => p?.alive);
+export function remittanceRecipients(S) {
+  const ids = [S?.relations?.motherId, S?.relations?.fatherId,
+    ...(S?.relations?.spouseIds || []), ...(S?.relations?.siblingIds || []),
+    ...(S?.relations?.childIds || [])];
+  return [...new Set(ids)].map(id => S?.people?.[id])
+    .filter(p => p?.alive && (p.age == null || p.age >= 18))
+    .map(p => ({ parent: p, country: p.residenceCountry || S.country }));
+}
+export function remittanceRecipient(S, recipientId = null) {
+  /* The transfer desk needs a named person, not only a parent abroad:
+     a parent, spouse, sibling or adult child, abroad first, then at
+     home. With nobody alive to receive it there is no transfer to sell,
+     and the card says so instead of vanishing from the subtab. */
+  const ids = [S?.relations?.motherId, S?.relations?.fatherId,
+    ...(S?.relations?.spouseIds || []), ...(S?.relations?.siblingIds || []),
+    ...(S?.relations?.childIds || [])];
+  const people = [...new Set(ids)].map(id => S?.people?.[id])
+    .filter(p => p?.alive && (p.age == null || p.age >= 18));
+  const chosen = recipientId ? people.find(p => p.id === recipientId) : null;
+  if (recipientId && !chosen) return null;
+  const parent = chosen || people.find(p => (p.residenceCountry || S.country) !== S.country) || people[0] || null;
   if (!parent) return null;
   return { parent, country: parent.residenceCountry || S.country };
 }
-export function remittanceChannelsFor(S) {
-  const rec = remittanceRecipient(S);
-  if (!rec || rec.country === S.country) return { show: false, recipient: rec, channels: [] };
+export function remittanceChannelsFor(S, recipientId = null) {
+  const rec = remittanceRecipient(S, recipientId);
+  if (!rec) return { show: false, recipient: rec, channels: [] };
   const channels = REMITTANCE_CHANNELS.filter(ch => {
     if (ch.availableFrom && S.year < ch.availableFrom) return false; /* Phase 6: do not list a channel before it exists */
-    if (ch.id === 'instapay_official') return rec.country === 'egy';
-    if (ch.id === 'informal_hawala') return rec.country === 'egy';
+    if (ch.id === 'instapay_official') return rec.country === 'egy' && S.country !== 'egy';
     return true;
-  }).map(ch => ch.id === 'exchange_house' ? { ...ch, label: 'Licensed Exchange House / Western Union' } : ch);
+  }).map(ch => {
+    if (ch.id === 'exchange_house') return { ...ch, label: 'Licensed Exchange House / Western Union' };
+    /* The parallel-market bonus is Egypt's official/parallel FX gap; a
+       hawala transfer anywhere else, or at home, earns no bonus. */
+    if (ch.id === 'informal_hawala' && rec.country !== 'egy')
+      return { ...ch, label: 'Informal Hawala Broker (scam and legal risk)', fxBonusPct: 0 };
+    return ch;
+  });
   return { show: true, recipient: rec, channels };
 }
 
-export function remittanceQuote(S,channelId,amountLocal){
+export function remittanceQuote(S,channelId,amountLocal,recipientId=null){
   const ch=REMITTANCE_CHANNELS.find(c=>c.id===channelId),amount=Number(amountLocal);
   if(!ch||S.year<ch.availableFrom||!Number.isSafeInteger(amount)||amount<=0||S.money.cash<amount)return{ok:false,msg:'You cannot move that money, or there is not enough cash.'};
-  const recipient=[S.people[S.relations.motherId],S.people[S.relations.fatherId]].find(p=>p?.alive);
-  if(!recipient)return{ok:false,msg:'No living parent to receive the transfer.'};
-  const recipientCountry=recipient.residenceCountry||S.country;
+  const rec=remittanceRecipient(S,recipientId),recipient=rec?.parent;
+  if(!recipient)return{ok:false,msg:'No living family member to receive the transfer.'};
+  const recipientCountry=rec.country;
   /* v2.42 — corridor check: Egypt-only channels (InstaPay, parallel-market
      hawala) refuse non-Egypt-bound transfers, same rule as the panel. */
-  if(!remittanceChannelsFor(S).channels.some(c=>c.id===ch.id))return{ok:false,msg:'That channel does not serve this corridor.'};
+  if(!remittanceChannelsFor(S,recipientId).channels.some(c=>c.id===ch.id))return{ok:false,msg:'That channel does not serve this corridor.'};
   const fee=amount*ch.feePct;
-  const received=Math.round(convertCurrency((amount-fee)*(1+ch.fxBonusPct),S.country,recipientCountry,S.year));
+  const fxBonus=ch.id==='informal_hawala'&&recipientCountry!=='egy'?0:ch.fxBonusPct;
+  const received=Math.round(convertCurrency((amount-fee)*(1+fxBonus),S.country,recipientCountry,S.year));
   return{ok:true,amount,fee,received,recipientId:recipient.id,recipientName:recipient.firstName,recipientCountry,channelId:ch.id};
 }
-export function sendInternationalRemittance(S,channelId,amountLocal){
-  const q=remittanceQuote(S,channelId,amountLocal);if(!q.ok)return q;
-  const ch=REMITTANCE_CHANNELS.find(c=>c.id===channelId),recipient=S.people[q.recipientId];
-  walletMove(S,-q.amount,'Money sent home by '+ch.label,'family');
+export function sendInternationalRemittance(S,channelId,amountLocal,recipientId=null){
+  const q=remittanceQuote(S,channelId,amountLocal,recipientId);if(!q.ok)return q;
+  const ch0=REMITTANCE_CHANNELS.find(c=>c.id===channelId),recipient=S.people[q.recipientId];
+  const ch=ch0.id==='informal_hawala'&&q.recipientCountry!=='egy'?{...ch0,label:'Informal Hawala Broker'}:ch0;
+  walletMove(S,-q.amount,'Money sent by '+ch.label,'family');
   S.money.remittanceHistory??=[];
   const receipt={...q,year:S.year,month:S.month,status:'delivered'};
   if(ch.scamRisk>0&&chance(S,ch.scamRisk)){
@@ -2820,14 +2899,35 @@ export function sendInternationalRemittance(S,channelId,amountLocal){
   return{ok:true,msg:'Transfer delivered.',receipt};
 }
 
-/* Authentic 2.5% Annual Zakat above 85g Gold Nisab */
+/* 2.5% annual zakat above the 85g gold nisab, on a stated basis: cash,
+   savings, certificates, gold and investments, less debts owed (loans,
+   card balances, buy-now-pay-later and rent arrears). The home you live
+   in, your car and business stock are not counted. This is the game's
+   estimate, not a personal ruling; it does not track how long each
+   amount has been held (hawl). One payment per calendar year, in any
+   month you choose; the next falls due the following calendar year. */
 export function computeZakatDueLocal(S) {
-  const nisabLocal = goldPricePerGram(S.country, S.year, 24) * 85;
-  const zakatable = Math.max(0, S.money.cash) + Math.max(0, S.money.savings) +
-    (S.money.goldGrams21k * goldPricePerGram(S.country, S.year, 21)) +
-    (S.investments || []).reduce((sum, i) => sum + (Number(i.valueLocal) || 0), 0);
-  if (zakatable < nisabLocal) return { eligible: false, nisabLocal: Math.round(nisabLocal), due: 0 };
-  return { eligible: true, nisabLocal: Math.round(nisabLocal), due: Math.round(zakatable * 0.025) };
+  const nisabLocal = Math.round(goldPricePerGram(S.country, S.year, 24) * 85);
+  const basis = {
+    cash: Math.round(Math.max(0, Number(S.money.cash) || 0)),
+    savings: Math.round(Math.max(0, Number(S.money.savings) || 0)),
+    certificates: Math.round((S.money.certificates || []).reduce((n, cd) => n + Math.max(0, Number(cd.principal) || 0), 0)),
+    gold: Math.round(Math.max(0, Number(S.money.goldGrams21k) || 0) * goldPricePerGram(S.country, S.year, 21)),
+    investments: Math.round((S.investments || []).reduce((sum, i) => sum + Math.max(0, Number(i.valueLocal) || 0), 0)),
+  };
+  const debts = Math.round(
+    (S.money.loans || []).reduce((n, l) => n + Math.max(0, convertCurrency(Number(l.balance) || 0, l.country || S.country, S.country, S.year)), 0)
+    + (S.money.creditCards || []).reduce((n, c) => n + Math.max(0, convertCurrency(Number(c.balance) || 0, c.country || S.country, S.country, S.year)), 0)
+    + (S.money.instalments || []).reduce((n, i) => n + Math.max(0, convertCurrency(Number(i.remaining) || 0, i.country || S.country, S.country, S.year)), 0)
+    + Math.max(0, Number(S.housing?.rentArrears) || 0));
+  const zakatable = Math.max(0, basis.cash + basis.savings + basis.certificates + basis.gold + basis.investments - debts);
+  const paidThisYear = S.credentials?.zakatLastYearPaid === S.year;
+  return { eligible: zakatable >= nisabLocal, nisabLocal, due: zakatable >= nisabLocal ? Math.round(zakatable * 0.025) : 0,
+    basis, debts, zakatable, paidThisYear, nextDueYear: paidThisYear ? S.year + 1 : S.year };
+}
+export function zakatBasisLine(S, z = computeZakatDueLocal(S)) {
+  const m = n => formatMoney(n, S.country);
+  return `Basis: cash ${m(z.basis.cash)}, savings ${m(z.basis.savings)}, certificates ${m(z.basis.certificates)}, gold ${m(z.basis.gold)}, investments ${m(z.basis.investments)}, less debts owed ${m(z.debts)} = ${m(z.zakatable)} zakatable; nisab ${m(z.nisabLocal)} (85g of 24K gold); 2.5% is ${m(z.due)}. Paid once a calendar year, in any month you choose${z.paidThisYear ? `; paid for ${S.year}, next due in ${z.nextDueYear}` : ''}. The game does not track how long each amount has been held, so this is an estimate, not a personal ruling.`;
 }
 
 export function payAnnualZakat(S) {
@@ -2839,12 +2939,13 @@ export function payAnnualZakat(S) {
 
   walletMove(S, -z.due, `Paid 2.5% Annual Zakat Al-Mal (${S.year})`, 'family');
   S.credentials.zakatLastYearPaid = S.year;
+  S.credentials.zakatLastPaidAt = { year: S.year, month: S.month };
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 10);
   /* one clause, and only when an inheritance landed this year: the base is the
      wealth held now, which includes it, and saying so is what makes the figure read right. */
   const inheritedThisYear = (S.money.parentEstateReceipts || []).some(r => r && r.year === S.year && Number(r.amount) > 0);
-  recordJournal(S, `Calculated and distributed ${formatMoney(z.due, S.country)} in 2.5% Zakat Al-Mal to families in need.`
+  recordJournal(S, `Calculated and distributed ${formatMoney(z.due, S.country)} in 2.5% Zakat Al-Mal to families in need. ${zakatBasisLine(S, z)}`
     + (inheritedThisYear ? ' It was charged on the wealth you hold now, including what you inherited this year.' : ''), 'milestone');
   return { ok: true, msg: `Fulfilled Zakat (${formatMoney(z.due, S.country)})!` };
 }
@@ -2930,8 +3031,9 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
   const passProb = tier1Exempt ? 1.0 : Math.min(0.95, lic.passBase + (S.player.vitals.smarts - lic.minSmarts) * 0.01);
   if (!chance(S, passProb)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
-    recordJournal(S, `Did not pass ${label} this time (${formatMoney(fee, S.country)} spent).`, 'career');
-    return { ok: false, msg: `Did not pass ${label} this time.` };
+    const levelWord = lic.id === 'lic_cfa_cpa' ? ` Level ${['I', 'II', 'III'][Math.min(2, Number(S.credentials.cfaLevelsPassed) || 0)]}` : '';
+    recordJournal(S, `Did not pass ${label}${levelWord} this time (${formatMoney(fee, S.country)} spent).`, 'career');
+    return { ok: false, msg: `Did not pass ${label}${levelWord} this time.` };
   }
 
   /* Exam passed is not licensed yet when supervised practice is
@@ -2948,6 +3050,17 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
   }
   if (recog.needed && S.credentials.recognition?.[lic.id]) {
     S.credentials.recognition[lic.id].stage = 'done';
+  }
+  if (lic.id === 'lic_cfa_cpa') {
+    const passed = Math.min(3, (Number(S.credentials.cfaLevelsPassed) || 0) + 1);
+    S.credentials.cfaLevelsPassed = passed;
+    if (passed < 3) {
+      const roman = ['I', 'II', 'III'][passed - 1];
+      const next = ['I', 'II', 'III'][passed];
+      registerCertificate(S, { id: `cfa:level-${passed}`, label: `CFA Level ${roman} passed`, year: S.year, country: S.country, kind: 'exam' });
+      recordJournal(S, `Passed CFA Level ${roman}. ${passed} of 3 levels done; Level ${next} is next, and the charter comes only after Level III.`, 'milestone');
+      return { ok: true, stage: `cfa_level_${passed}`, feePaid: fee, msg: `Passed CFA Level ${roman} (${passed} of 3). The charter comes after Level III.` };
+    }
   }
   S.credentials.licenses.push(lic.id);
   recordLicenceEarned(S, lic);
@@ -3167,8 +3280,19 @@ export function tripExecutionQuote(S,dest){
  const plan=(S.tripPlans||[]).find(p=>p.destId===dest.id&&p.status==='planned');
  const early=plan&&now<plan.departYear*12+plan.departMonth;
  const total=tripCostLocal(S,dest)+tripLeaveImpact(S,dest).lostPay;
- const reason=!tripOnOffer(S,dest)?'That trip is not on offer to you.':early?'Planned departure is '+plan.departYear+'/'+plan.departMonth+'.':used+days>calendarDays?'Not enough travel days left this month.':S.money.cash<total?'Need '+formatMoney(total,S.country)+' cash including unpaid leave.':null;
+ const reason=!tripOnOffer(S,dest)?'That trip is not on offer to you.':dest.pilgrimage==='hajj'&&!hajjInSeasonNow(S)?hajjSeasonLine(S):early?'Planned departure is '+plan.departYear+'/'+plan.departMonth+'.':used+days>calendarDays?'Not enough travel days left this month.':S.money.cash<total?'Need '+formatMoney(total,S.country)+' cash including unpaid leave.':null;
  return{ok:!reason,reason,total,days,daysLeft:Math.max(0,calendarDays-used),at:now};
+}
+
+const MONTH_NAMES_HAJJ = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+export function hajjSeasonLine(S) {
+  const next = nextHajjSeason(S.year, S.month || 1);
+  return next ? `Hajj falls in Dhu al-Hijjah: the next season is ${MONTH_NAMES_HAJJ[next.month - 1]} ${next.year}.` : 'Hajj falls in Dhu al-Hijjah each year.';
+}
+export function hajjInSeasonNow(S) {
+  if (S.pacing === 'yearly') return true;
+  const m = hajjSeasonMonth(S.year);
+  return !m || m === (S.month || 1);
 }
 
 export function planTrip(S, destId) {
@@ -3211,6 +3335,12 @@ export function planTrip(S, destId) {
   let departMonth = S.month + 1;
   let departYear = S.year;
   if (departMonth > 12) { departMonth = 1; departYear += 1; }
+  if (dest.pilgrimage === 'hajj') {
+    /* Hajj is scheduled to its season, never the month after planning. */
+    const season = nextHajjSeason(S.year, S.month || 1);
+    if (season) { departYear = season.year; departMonth = season.month; }
+    papers.push(hajjSeasonLine(S));
+  }
   const plan = {
     id: nextId(S, 'tpl'), destId: dest.id, name: dest.name, country: dest.country,
     costLocal: cost, days, departYear, departMonth, papers,
@@ -3222,6 +3352,17 @@ export function planTrip(S, destId) {
   return { ok: true, msg: `Trip planned: ${dest.name}, ${days} days, ${formatMoney(cost, S.country)}, departing ${departYear}/${departMonth}.` };
 }
 
+/* Cancelling a plan closes it with no charge: planning never took money,
+   so nothing is refunded and the destination can be planned again. */
+export function cancelTripPlan(S, planId) {
+  ensureExtendedState(S);
+  const plan = (S.tripPlans || []).find(p => p.id === planId || (p.destId === planId && p.status === 'planned'));
+  if (!plan || plan.status !== 'planned') return { ok: false, msg: 'That trip plan is no longer open, so there is nothing to cancel.' };
+  plan.status = 'cancelled';
+  plan.cancelledYear = S.year; plan.cancelledMonth = S.month;
+  recordJournal(S, `Cancelled the planned trip to ${plan.name}. No money had been paid for the plan, so nothing was refunded.`, 'lifestyle');
+  return { ok: true, msg: `Cancelled the planned trip to ${plan.name}. No money had been paid, so nothing was refunded.` };
+}
 export function compareTrips(S, destId, otherId) {
   ensureExtendedState(S);
   const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
@@ -3261,6 +3402,7 @@ export function takeVacationOrPilgrimage(S, destId) {
   const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
   if(S.player.age<18)return {ok:false,msg:'Independent trips start at age 18. Minors travel with family.'};
+  if (dest.pilgrimage === 'hajj' && !S.credentials.hajjCompleted && !hajjInSeasonNow(S)) return { ok: false, msg: `Hajj is not this month. ${hajjSeasonLine(S)} Plan it and travel in its season.` };
 
   if (dest.country !== S.country) {
     const border = checkCanCrossBorder(S);
@@ -3280,6 +3422,7 @@ export function takeVacationOrPilgrimage(S, destId) {
   let staffTravelApplied = false;
   if (dest.pilgrimage === 'hajj') {
     if (S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj!' };
+    if (!hajjInSeasonNow(S)) return { ok: false, msg: `Hajj is not this month. ${hajjSeasonLine(S)} Plan it and travel in its season.` };
     if (S.country === 'sau') {
       totalCostLocal = eraLocalCost(dest.domesticSar || 9500, 'sau', S.year);
     } else {
@@ -3331,6 +3474,10 @@ export function takeVacationOrPilgrimage(S, destId) {
 
   if (dest.pilgrimage === 'hajj') {
     S.credentials.hajjCompleted = true;
+    /* The honorific is a title on its own record, never appended to the
+       person's name: fullName stays exactly what it was. */
+    S.credentials.hajjTitle = S.player.gender === 'f' ? 'Hajja' : 'Hajj';
+    S.player.honorific = S.credentials.hajjTitle;
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 22);
     S.player.vitals.stress = clamp(S.player.vitals.stress - 35);
     for (const pid of [S.relations.fatherId, S.relations.motherId, ...S.relations.spouseIds]) {
@@ -3910,7 +4057,11 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
     monthsWorked: hist.months,
     reputation: hist.reputation,
     complaints: hist.complaints,
-    alreadyWorkedThisMonth: !!S.cooldowns[key]
+    alreadyWorkedThisMonth: !!S.cooldowns[key],
+    /* The month's one gig is named on the record, so only that gig reads
+       WORKED; every other gig is simply closed until next month. */
+    workedThisGig: !!(S.gigWorked && S.gigWorked.year === S.year && S.gigWorked.month === S.month
+      && S.gigWorked.kind === kind && S.gigWorked.idx === idx)
   };
 }
 
@@ -3921,6 +4072,7 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
   const key = `side_gig_${S.year}_${S.month}`;
   if (S.cooldowns[key]) return { ok: false, msg: 'You already worked a gig this month. One gig at a time. Come back next month.' };
   S.cooldowns[key] = 999999;
+  S.gigWorked = { kind, idx, label: ev.label, year: S.year, month: S.month };
 
   const before = S.money.cash;
   walletMove(S, ev.pay, `Gig pay, ${ev.label} (${ev.payer})`, 'money');
@@ -4026,6 +4178,8 @@ export function gamiyaQuote(S, tier = 'standard', slotType = 'early') {
 
 export function joinGamiyaCircle(S, tier = 'standard', slotType = 'early') {
   ensureExtendedState(S);
+  if (!['standard', 'wedding', 'property'].includes(tier) || !['early', 'late'].includes(slotType))
+    return { ok: false, msg: 'That savings circle is not on offer any more. Nothing was joined and nothing was charged.' };
   if (S.player.age < 18) return { ok: false, msg: `Must be 18+ to join a ${savingsCircleWord(S.country)} savings circle.` };
   if (S.gamiya && S.gamiya.active) return { ok: false, msg: `Finish your current 10-month ${S.gamiya.name} first (${10 - S.gamiya.currentMonth}m left).` };
 
@@ -4091,11 +4245,16 @@ export function registerProfessionalSyndicate(S) {
    so once. Old saves keep the programme they are already on; nothing
    here rewrites a running or finished record. */
 const LOCAL_MASTERS_YEARS = { gbr: 1, nld: 1, sgp: 1, uae: 1 };
-export function localPostgradQuote(S, tier = 'masters_mba', uniId = null) {
+export function localPostgradQuote(S, tier = 'masters_mba', uniId = null, subjectId = null) {
   const isDoc = tier === 'fellowship_phd';
   const records = Array.isArray(S?.education?.degreeRecords) ? S.education.degreeRecords : [];
   const last = [...records].reverse().find(r => r && r.majorId) || null;
-  const majorId = last?.majorId || S?.education?.degrees?.[0] || null;
+  /* Two-lives Slice C: the subject is the player's choice, not silently
+     their first degree. An MBA is the business subject; any other
+     subject is a master's in that subject. No pick keeps the degree
+     subject, as before. */
+  const picked = subjectId && MAJORS.some(m => m.id === subjectId) ? subjectId : null;
+  const majorId = picked || last?.majorId || S?.education?.degrees?.[0] || null;
   const major = MAJORS.find(m => m.id === majorId) || null;
   const subject = major ? major.label.replace(/\s*\([^)]*\)\s*$/, '') : null;
   const unis = getUniversitiesFor(S.country, S.year).filter(u => universityCity(u));
@@ -4146,7 +4305,7 @@ export function postgradScholarshipAward(S) {
   if (sch.country !== 'eu' && sch.country !== S.country) return null;
   return sch;
 }
-export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'cash', uniId = null) {
+export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'cash', uniId = null, subjectId = null) {
   ensureExtendedState(S);
   if(S.pendingRelocation)return {ok:false,msg:'Finish your pending move first.'};
   if (S.education.degrees.length === 0) return { ok: false, msg: 'Complete a bachelor’s degree before enrolling in after your first degree study.' };
@@ -4157,7 +4316,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   if(!['masters_mba','fellowship_phd'].includes(tier))return {ok:false,msg:'Unknown after your first degree programme.'};
   const isDoc = tier === 'fellowship_phd';
   if(isDoc&&!S.postgrad.completed.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'Complete the master’s qualification first.'};
-  const quote = localPostgradQuote(S, tier, uniId);
+  const quote = localPostgradQuote(S, tier, uniId, subjectId);
   const label = quote.label;
   const totalMonths = quote.totalMonths;
   const feeLocal = quote.fee;
@@ -4190,6 +4349,8 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (S.money.cash < feeLocal) return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} upfront university fees for ${label}.` };
     walletMove(S, -feeLocal, `After your first degree signing up: ${label}`, 'career');
   }
+  if (funding === 'family') recordEducationFeeCharge(S, { amount: feeLocal, payer: 'family', institution: quote.uniName || label, period: label });
+  else if (funding === 'scholarship') recordEducationFeeCharge(S, { amount: feeLocal - partialRest, payer: 'scholarship', institution: quote.uniName || label, period: label });
   S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId };
   recordJournal(S, `Enrolled in ${quote.feeLine}. Fees paid by ${paidBy}.`, 'career');
   return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)})` : ''}!` };
@@ -4321,11 +4482,98 @@ export function adoptCompanionPet(S, petId, customName = '') {
 /* Pets age on the record and die at their species' span. Old saves age
    from adoptedYear; a dead pet leaves the active list, its upkeep and
    its verbs with it, and the journal says so once. */
+/* A home lived in for years is not pristine and empty: condition wears
+   with residence and the basic rooms carry lived-in furniture on the
+   record (no resale value is invented for it). Only the current home,
+   only after two years there. */
+export function saneHomeAfterResidence(S) {
+  const home = (S.housing?.properties || []).find(p => p.id === S.housing?.currentHomeId);
+  if (!home) return null;
+  home.conditionPct = clamp(Number(home.conditionPct ?? 100), 0, 100);
+  const since = Number(home.movedInYear || home.purchaseYear || home.boughtYear || 0);
+  const years = since > 0 ? Math.max(0, (Number(S.year) || 0) - since) : 0;
+  if (years >= 2) {
+    if (home.conditionPct >= 98) home.conditionPct = Math.max(72, 100 - 2 * years);
+    const furnishedCount = Object.values(home.furnishedRooms || {}).filter(Boolean).length;
+    if (!furnishedCount) {
+      home.furnishedRooms = { ...(home.furnishedRooms || {}), living: 'Basic, lived-in', bedroom: 'Basic, lived-in', kitchen: 'Basic, lived-in' };
+      home.furnishedBasicsYear = S.year;
+    }
+    if (home.conditionPct < 40 && home.conditionNoteYear !== S.year) {
+      home.conditionNoteYear = S.year;
+      recordJournal(S, `${home.name} is worn down to ${Math.round(home.conditionPct)}% condition after years of living there. Repairs on the Real Estate tab bring it back; left alone it keeps wearing.`, 'housing');
+    }
+  }
+  return home;
+}
+
+/* Old-age care: a real choice with a monthly price, not a thin text.
+   Family care needs family in the country; a home carer comes to you;
+   a care home is full board. Charged monthly, lapses honestly when
+   the money runs out, and the record says which you chose. */
+export function oldAgeCareQuote(S) {
+  const rent = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year);
+  const family = [...(S.relations.spouseIds || []), ...(S.relations.childIds || []), ...(S.relations.siblingIds || [])]
+    .map(id => S.people?.[id]).find(x => x?.alive && x.age >= 18 && (x.residenceCountry || S.country) === S.country);
+  return {
+    eligible: S.player.age >= 65 || (S.player.vitals?.health ?? 100) < 40,
+    family: family ? { personId: family.id, name: family.firstName, monthly: 0 } : null,
+    homeCarer: { monthly: Math.round(rent * 0.8) },
+    careHome: { monthly: Math.round(rent * 1.6) }
+  };
+}
+export function chooseOldAgeCare(S, kind) {
+  const q = oldAgeCareQuote(S);
+  if (!q.eligible) return { ok: false, msg: 'Care plans open at 65, or sooner if your health falls below 40%.' };
+  if (kind === 'none') {
+    S.oldAgeCare = null;
+    recordJournal(S, 'You ended your care arrangement and manage on your own again.', 'health');
+    return { ok: true, msg: 'Care arrangement ended.' };
+  }
+  if (kind === 'family' && !q.family) return { ok: false, msg: 'No adult spouse, child or sibling lives in this country to care for you.' };
+  const monthly = kind === 'family' ? 0 : kind === 'home_carer' ? q.homeCarer.monthly : kind === 'care_home' ? q.careHome.monthly : null;
+  if (monthly == null) return { ok: false, msg: 'Choose family care, a home carer, or a care home.' };
+  if (monthly > 0 && S.money.cash < monthly) return { ok: false, msg: `That care costs ${formatMoney(monthly, S.country)} a month. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  S.oldAgeCare = { kind, monthly, sinceYear: S.year, sinceMonth: S.month, carerId: kind === 'family' ? q.family.personId : null };
+  recordJournal(S, kind === 'family'
+    ? `${q.family.name} now looks in on you every day and helps with meals, medicine and appointments.`
+    : kind === 'home_carer'
+    ? `A home carer now comes daily, ${formatMoney(monthly, S.country)} a month, so you can stay in your own home.`
+    : `You moved into a care home, ${formatMoney(monthly, S.country)} a month for room, meals and nursing.`, 'health');
+  return { ok: true, msg: 'Care arranged.' };
+}
+export function tickOldAgeCareMonthly(S) {
+  const care = S.oldAgeCare;
+  if (!care) return;
+  if (care.kind === 'family') {
+    const carer = S.people?.[care.carerId];
+    if (!carer?.alive) {
+      S.oldAgeCare = null;
+      recordJournal(S, 'Your family carer is gone, so the daily care has ended. Choose a new arrangement on the Medical tab.', 'health');
+      return;
+    }
+    S.player.vitals.happiness = clamp(S.player.vitals.happiness + 1);
+    return;
+  }
+  const monthly = Math.max(0, Number(care.monthly) || 0);
+  if (monthly > 0 && S.money.cash < monthly) {
+    S.oldAgeCare = null;
+    recordJournal(S, `The ${care.kind === 'care_home' ? 'care home' : 'home carer'} bill of ${formatMoney(monthly, S.country)} could not be paid, so the arrangement ended.`, 'health');
+    return;
+  }
+  if (monthly > 0) walletMove(S, -monthly, care.kind === 'care_home' ? 'Care home, room meals and nursing' : 'Home carer, daily visits', 'health');
+  S.player.vitals.health = clamp(S.player.vitals.health + 1);
+  S.player.vitals.stress = clamp(S.player.vitals.stress - 1);
+}
+
 export function tickPetsYearly(S) {
   if (!Array.isArray(S.pets) || !S.pets.length) return;
   const survivors = [];
   for (const pt of S.pets) {
     petStats(pt);
+    /* A pet with no adoptedYear was immortal (age never moved). Age it
+       from when this record first saw it, at a grown animal's age. */
+    if (!pt.adoptedYear) { pt.adoptedYear = S.year; if (pt.adoptedAgeYears == null) pt.adoptedAgeYears = 5; }
     const age = petAgeYears(S, pt);
     const span = petLifespanYears(pt);
     if (pt.lastAgedYear !== S.year) {
@@ -4334,8 +4582,8 @@ export function tickPetsYearly(S) {
       else if (age >= span / 2) pt.health = clamp(pt.health - 4);
     }
     if (age >= span || pt.health <= 0) {
-      S.petMemorials = [...(S.petMemorials || []), { name: pt.name, species: pt.species, adoptedYear: pt.adoptedYear, diedYear: S.year, ageYears: age }];
-      recordJournal(S, `${pt.name} died this year, aged about ${age}. ${pt.name} had been with you since ${pt.adoptedYear}.`, 'life');
+      S.petMemorials = [...(S.petMemorials || []), { name: pt.name, species: pt.species, adoptedYear: pt.adoptedYear, diedYear: S.year, diedMonth: S.month || null, ageYears: age, cause: pt.health <= 0 && age < span ? 'ill health' : 'old age' }];
+      recordJournal(S, `${pt.name} died this year, aged about ${age}. ${pt.name} had been with you since ${pt.adoptedYear}.`, 'family');
       S.player.vitals.happiness = clamp(S.player.vitals.happiness - 6);
       continue;
     }
@@ -4372,6 +4620,8 @@ export function feedPet(S, petId) {
   petStats(pt);
   const cost = petFeedCostLocal(S, pt);
   if (S.money.cash < cost) return { ok: false, msg: `Feeding ${pt.name} costs ${formatMoney(cost, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  const usedFeed = petOncePerTurn(S, `pet_feed_${pt.id}`, pt);
+  if (usedFeed) return { ok: false, msg: usedFeed };
   walletMove(S, -cost, `Fed ${pt.name} (${pt.species})`, 'lifestyle');
   pt.health = clamp(pt.health + 6);
   pt.happiness = clamp(pt.happiness + 4);
@@ -4416,6 +4666,8 @@ export function takePetToVet(S, petId) {
   if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health. No vet visit needed.` };
   const cost = petVetCostLocal(S, pt);
   if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  const usedVet = petOncePerTurn(S, `pet_vet_${pt.id}`, pt);
+  if (usedVet) return { ok: false, msg: usedVet };
   walletMove(S, -cost, `Vet visit for ${pt.name} (${pt.species})`, 'health');
   pt.health = clamp(pt.health + 20);
   pt.happiness = clamp(pt.happiness + 3);
@@ -4582,6 +4834,8 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
     const cancelledOffers=(prop.units||[]).filter(u=>u.landlord?.shopOffer).map(u=>({label:u.unitLabel,name:u.landlord.shopOffer.fullName,trade:String(u.landlord.shopOffer.tradeLabel||'business').toLowerCase()}));
     for(const u of (prop.units||[])) if(u.landlord?.shopOffer) u.landlord.shopOffer=null;
     prop.salePending=makeSaleListing(S,prop,asking,grossSale);
+    if (prop.landlord?.tenant) notifyTenantOfSale(S, prop);
+    for (const u of prop.units || []) if (u.landlord?.tenant) notifyTenantOfSale(S, u);
     const tenants=(prop.units||[]).filter(u=>u.landlord?.tenant);
     const tenantNote=tenants.length
       ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
@@ -4603,7 +4857,7 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
      still ends its tenancy, as before. */
   const stayingTenants=[]; let depositHanded=0;
   for (const u of (prop.units || [])) {
-    if (u.landlord?.tenant) { stayingTenants.push(u.landlord.tenant.name); depositHanded += handDepositToNewOwner(S, u); }
+    if (u.landlord?.tenant) { if (!u.landlord.tenant.saleNoticeAt) notifyTenantOfSale(S, u); stayingTenants.push(syncTenantName(S, u)); depositHanded += handDepositToNewOwner(S, u); }
     else settleDepositOnSale(S, u, 'sold');
   }
   let depNote='';
@@ -4711,8 +4965,8 @@ export function redevelopmentQuote(S, propId, { neighbourPlan = 'normal' } = {})
       depositHeld: prop.landlord.deposit?.held ? Math.round(Number(prop.landlord.deposit.amountLocal) || 0) : 0 });
   }
   const tenantCost = tenants.reduce((n, x) => n + x.compensation + x.depositHeld, 0);
-  const loanPayoff = Math.max(0, Math.round(prop.installmentRemaining || 0))
-    + (prop.units || []).reduce((n, u) => n + Math.max(0, Math.round(u.installmentRemaining || 0)), 0)
+  const loanPayoff = propertyDebtPrincipalLocal(prop)
+    + (prop.units || []).reduce((n, u) => n + propertyDebtPrincipalLocal(u), 0)
     + (S.money.loans || []).filter(l => l.propertyId === prop.id).reduce((n, l) => n + Math.max(0, Math.round(l.balance || 0)), 0);
   const country = prop.country || S.country;
   const perM2 = eraBuildCostPerM2(country, S.year);
@@ -5155,6 +5409,8 @@ export function tickMegaSystemsMonthly(S) {
 
   ensureExtendedState(S);
   tickPetsYearly(S);
+  saneHomeAfterResidence(S);
+  tickOldAgeCareMonthly(S);
   tickRoomItemsMonthly(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
   if (S.player.age < 18) return;
@@ -5195,6 +5451,7 @@ export function tickMegaSystemsMonthly(S) {
       const done = S.postgrad.active;
       S.postgrad.active = null;
       S.postgrad.completed.push({ tier: done.tier, label: done.label, year: S.year,country:done.country,uniId:done.uniId,uniName:done.uniName||null,city:done.city||null,majorId:done.majorId||null });
+      registerCertificate(S, { id: `postgrad:${done.tier}`, label: done.label, institution: done.uniName || null, year: S.year, country: done.country, kind: 'postgraduate' });
       if(done.international)grantGameGraduatePermit(S,done.tier==='fellowship_phd'?'phd':'masters',done.majorId);
       S.player.vitals.smarts = clamp(S.player.vitals.smarts + (done.tier === 'fellowship_phd' ? 9 : 6));
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 12);
@@ -5246,6 +5503,7 @@ export function tickMegaSystemsMonthly(S) {
       if (bp.court) { bp.court.monthsLeft-=1; if(bp.court.monthsLeft<=0){const risk=CONTRACTOR_RISK[bp.court.tier]||CONTRACTOR_RISK.standard;const won=rand(S)<risk.courtWin;const rec=won?Math.round(bp.court.advance/2):0;if(rec)walletMove(S,rec,`Court recovery: contractor case at ${land.name}`,'housing');recordJournal(S,`Court case decided at ${land.name}: ${won?'won':'lost'}, recovered ${formatMoney(rec,S.country)}.`,'housing');bp.court=null;} continue; }
       if (bp.failure) { bp.failure.ageMonths=(bp.failure.ageMonths||0)+1; if(bp.failure.kind==='late'&&bp.failure.ageMonths>1) resolveBuildFailure(S,land.id,'accept_delay'); continue; }
       const stage=bp.stages[bp.stageIndex];
+      if(bp.mobilisingMonthsLeft>0){bp.mobilisingMonthsLeft-=1;bp.progressPct=0;if(bp.mobilisingMonthsLeft<=0)recordJournal(S,`Mobilisation finished at ${land.name}: cranes are up and excavation has started.`,'housing');continue;}
       stage.monthsLeft-=1; bp.monthsLeft-=1;
       bp.progressPct=Math.min(100,Math.round(((bp.totalMonths-bp.monthsLeft)/Math.max(1,bp.totalMonths))*100));
       if(stage.monthsLeft>0) continue;
@@ -5301,7 +5559,7 @@ export function tickMegaSystemsMonthly(S) {
           contractorQuality: qual, defectAccepted: !!bp.defectAccepted,
           elevators: sp&&sp.liftCount?Array.from({length:sp.liftCount},(_,i)=>{const eq=elevatorQuote(sp,eraBuildCostPerM2(land.country,S.year));return{id:nextId(S,'elev'),model:sp.elevatorModel,capacity:sp.liftCapacity,finish:sp.elevatorFinish,floors:sp.floors,installedYear:S.year,installedMonth:S.month,ageMonths:0,priceNative:eq.eachNative,repairs:[],state:'working',downMonths:0};}):[],
           serviceBaseNative: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).serviceMonthlyNative-Math.round(specQuote(sp,land.areaM2,specRates(S,land,sp)).elevatorMonthlyNative/Math.max(1,specQuote(sp,land.areaM2,specRates(S,land,sp)).households)):0,
-          serviceHouseholds: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).households:1, buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];if(q.guardWageNative)out.push({roleKey:'security',name:'Gate Guard (Bawab)',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:'Man at the door (Bawab)',monthlyCostNative:q.doormanWageNative});return out;})() : [],
+          serviceHouseholds: sp?specQuote(sp,land.areaM2,specRates(S,land,sp)).households:1, buildingStaff: sp ? (()=>{const q=specQuote(sp, land.areaM2, specRates(S, land, sp));const out=[];const bawab=land.country==='egy';if(q.guardWageNative)out.push({roleKey:'security',name:bawab?'Gate Guard (Bawab)':'Gate guard',monthlyCostNative:q.guardWageNative});if(q.doormanWageNative)out.push({roleKey:'security',name:bawab?'Man at the door (Bawab)':'Man at the door',monthlyCostNative:q.doormanWageNative});return out;})() : [],
           specRentMult: sp ? (specQuote(sp, land.areaM2, specRates(S, land, sp)).rentMult / Math.max(0.0001, fin.rentMult || 1)) : 1, /* v646 - set below from the one rent owner; was a typed 7.5% x the finish */
           rentedOut: land.country !== S.country,
           nativeInstallmentRemaining: bp.loan ? Math.round(convertCurrency(bp.loan.monthlyLocal * bp.loan.months, S.country, land.country, S.year)) : 0,

@@ -247,9 +247,37 @@ export function randomStartOptions(seed) {
   };
 }
 
+/* Older-sibling weights by country group, 0-5. One owner: the setup
+   screen's suggestion and the generated family both read this table, so
+   the words on the form can never promise a family the roll cannot make. */
+export function siblingWeightsFor(countryId) {
+  return ['egy', 'sau', 'uae', 'ind'].includes(countryId)
+    ? [10, 22, 30, 21, 11, 6]
+    : ['tur', 'bra'].includes(countryId)
+    ? [14, 26, 30, 18, 8, 4]
+    : ['deu', 'ita', 'jpn', 'sgp'].includes(countryId)
+    ? [30, 38, 23, 7, 1, 1]
+    : [21, 34, 28, 12, 4, 1];
+}
+export function siblingCountSuggestion(countryId, birthYear = 1998) {
+  const w = siblingWeightsFor(countryId);
+  /* The typical range is the shortest run of counts covering at least
+     four families in five on these weights; before 1980 a quarter of
+     families have one more, so the range shifts up with the roll. */
+  let best = [0, 5];
+  for (let lo = 0; lo <= 5; lo++) for (let hi = lo; hi <= 5; hi++) {
+    const cover = w.slice(lo, hi + 1).reduce((a, b) => a + b, 0);
+    if (cover >= 80 && hi - lo < best[1] - best[0]) best = [lo, hi];
+  }
+  const eraUp = Number(birthYear) < 1980 ? 1 : 0;
+  const lo = Math.min(5, best[0] + eraUp), hi = Math.min(5, best[1] + eraUp);
+  return { min: 0, max: 5, typicalMin: lo, typicalMax: hi,
+    text: `Random gives 0 to 5 older siblings, most often ${lo} to ${hi} here. Choose a number and exactly that many are born before you.` };
+}
+
 export function createNewLifeState(opts = {}) {
   const seedInput = opts.seed ?? 20261118;
-  if (opts.randomizeAll) opts = { ...opts, ...randomStartOptions(seedInput), randomizeAll: false };
+  if (opts.randomizeAll) opts = { ...opts, ...randomStartOptions(seedInput), randomizeAll: false, siblingCount: undefined };
   const countryId = opts.country || 'egy';
   const cObj = getCountry(countryId);
   const birthYear = clamp(Number(opts.birthYear || 1998), 1960, 2015);
@@ -546,13 +574,7 @@ export function createNewLifeState(opts = {}) {
   for (let i = 0; i < legacySibCount; i++) {
     legacySibSpecs.push({ sGen: rand(S) < 0.5 ? 'm' : 'f', sAge: randInt(S, 1, 6) });
   }
-  const sibWeights = ['egy', 'sau', 'uae', 'ind'].includes(countryId)
-    ? [10, 22, 30, 21, 11, 6]
-    : ['tur', 'bra'].includes(countryId)
-    ? [14, 26, 30, 18, 8, 4]
-    : ['deu', 'ita', 'jpn', 'sgp'].includes(countryId)
-    ? [30, 38, 23, 7, 1, 1]
-    : [21, 34, 28, 12, 4, 1];
+  const sibWeights = siblingWeightsFor(countryId);
   let sibCount;
   if (opts.siblingCount != null) {
     sibCount = legacySibCount;
@@ -1670,6 +1692,7 @@ export function isHeldStatement(x) {
   if (b != null && (typeof b !== 'object' || !num(b.total) || !rows(b.lines) || (b.other != null && (typeof b.other !== 'object' || !num(b.other.amount))))) return false;
   if (x.outside != null && !(Array.isArray(x.outside) && x.outside.every(i => i && typeof i === 'object'
     && typeof i.label === 'string' && num(i.amount) && (i.count == null || (Number.isInteger(i.count) && i.count > 0))))) return false;
+  if (x.housingLines != null && !rows(x.housingLines)) return false;
   if (!Array.isArray(x.feeCharges)) return false;
   return num(x.incomeTotal) && num(x.depositHeld) && num(x.serviceCharge) && num(x.remainder) && num(x.netTotal);
 }
@@ -1679,6 +1702,18 @@ export function repairHouseholdStatements(S) {
   if (!Number.isFinite(S.money.householdStatementFailures)) S.money.householdStatementFailures = 0;
 }
 
+/* What is still owed on a home loan today: the principal, not the sum of
+   every future instalment (which includes interest not yet accrued).
+   installmentRemaining is that instalment sum; installmentMarkupShare is
+   the unaccrued-interest share of it, recorded at purchase. */
+export function propertyDebtPrincipalLocal(prop) {
+  const total = Math.max(0, Number(prop?.installmentRemaining) || 0);
+  const share = Math.min(0.9, Math.max(0, Number(prop?.installmentMarkupShare) || 0));
+  return Math.round(total * (1 - share));
+}
+export function propertyInstalmentsTotalLocal(prop) {
+  return Math.max(0, Math.round(Number(prop?.installmentRemaining) || 0));
+}
 export function netWorthLines(S) {
   const lines = [];
   if (!S) return lines;
@@ -1720,7 +1755,7 @@ export function netWorthLines(S) {
   }
   for (const prop of S.housing.properties) {
     /* GAME DESIGN: the unaccrued mark-up of an instalment plan is a future cost paid through the instalments, not a debt today. installmentMarkupShare (set at purchase, 0 on old saves) is its share of the remaining balance. */
-    const equity = (Number(prop.valueInPlayerMoney) || 0) - Math.max(0,Number(prop.installmentRemaining)||0) * (1 - Math.min(0.9, Math.max(0, Number(prop.installmentMarkupShare) || 0)));
+    const equity = (Number(prop.valueInPlayerMoney) || 0) - propertyDebtPrincipalLocal(prop);
     put('home:' + prop.id, prop.name || 'A home', equity);
   }
   for (const land of (S.housing.lands || [])) {
@@ -1748,6 +1783,8 @@ export function netWorthLines(S) {
   for(const t of S.companyTrusts||[]){if(t.status!=='active')continue;const fraction=t.beneficiaries.filter(x=>x.personId==='player').reduce((n,x)=>n+x.fraction,0);put('trust:' + (t.id || t.company?.id), (t.company && t.company.name) || 'A company trust', convertCurrency((ownedCompanyNetValue(t.company,companyBookValue(S,t.company))+t.cash-(t.estateDebt||0))*fraction,t.currency,S.country,S.year)); /* v767 - a trust holding a company carries that company at its books, the same as the stake he holds himself: the sale multiple is what a buyer would pay, and it is not counted until the company is sold. */}
   { let owed = 0; for(const order of S.marriage?.divorceOrders||[])if(order.payer==='player')owed+=convertCurrency(Math.max(0,order.arrears||0),order.country,S.country,S.year); put('divorceArrears','Divorce payments you owe',-owed); }
   put('creditCards', 'Credit cards', -(S.creditCards || []).reduce((n, cc) => n + Math.max(0, Math.round(convertCurrency(Number(cc.balance) || 0, cc.country || S.country, S.country, S.year))), 0));
+  { let mahr = 0; for (const c of S.marriage?.couples || []) { if (c.stage === 'married' && (c.partners || []).includes('player') && S.player.gender === 'm') mahr += Math.max(0, (Number(c.money?.mahrDeferred) || 0) - (Number(c.money?.mahrDeferredPaid) || 0)); } put('mahrDeferred', 'Deferred mahr you owe', -mahr); }
+  { let arrears = 0; for (const biz of (S.career?.businesses || [])) { if (biz.dead) continue; const book = biz.figuresCurrency || biz.country || S.country; arrears += Math.max(0, Math.round(convertCurrency(Math.max(0, Number(biz.tech?.arrears) || 0) + Math.max(0, Number(biz.enterprise?.arrears) || 0), book, S.country, S.year))); } put('businessArrears', 'Business bills unpaid', -arrears); }
   put('instalments', 'Buy-now-pay-later', -(S.bnplPlans || []).reduce((n, plan) => n + Math.max(0, Math.round(convertCurrency(Number(plan.balanceRemaining??plan.monthlyPay*plan.monthsLeft)||0, plan.country || S.country, S.country, S.year))), 0));
   return lines;
 }
@@ -1771,7 +1808,7 @@ export function netWorthComponentOf(id) {
   if (key === 'savings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold') return 'savings';
   if (key === 'receivables') return 'owedToYou';
   if (key === 'gamiya') return 'gamiya';
-  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits') return 'debt';
+  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears') return 'debt';
   if (key === 'deposit' || key === 'collectibles' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:')) return 'property';
   if (key === 'familyStake' || key.startsWith('company:') || key.startsWith('trust:')) return 'companies';
   return 'everythingElse';
@@ -2841,9 +2878,56 @@ function ensureExtendedStateInner(S, opts) {
      against undefined arrays. Init them empty; renderers already show 'none' for empty lists. */
   if (!Array.isArray(S.legal.passports)) S.legal.passports = [];
   if (!Array.isArray(S.legal.citizenships)) S.legal.citizenships = [];
-  for (const pr of (S.housing.properties || [])) {
-    if (pr.conditionPct === undefined) pr.conditionPct = 100;
+  /* Real Estate must open on any save shape: a null entry, a property
+     with no country, or a missing list crashed the whole tab. Records
+     are repaired to the life's own country/city, never invented homes. */
+  if (!Array.isArray(S.housing.properties)) S.housing.properties = [];
+  if (!Array.isArray(S.housing.lands)) S.housing.lands = [];
+  S.housing.properties = S.housing.properties.filter(pr => pr && typeof pr === 'object');
+  S.housing.lands = S.housing.lands.filter(l => l && typeof l === 'object');
+  for (const pr of S.housing.properties) {
+    if (!COUNTRIES[pr.country]) pr.country = S.country;
+    if (!pr.city) pr.city = S.city;
+    if (!pr.name) pr.name = 'Home';
+    if (!Number.isFinite(Number(pr.conditionPct))) pr.conditionPct = 100;
+    if (!pr.furnishedRooms || typeof pr.furnishedRooms !== 'object') pr.furnishedRooms = {};
     if (!pr.tenantMode) pr.tenantMode = 'long_term';
+    /* A tenant's name is the tenant person's name, one record: a stale
+       landlord copy must not rename Dana into someone else. */
+    const tenantPerson = pr.landlord?.tenant?.personId ? S.people?.[pr.landlord.tenant.personId] : null;
+    if (tenantPerson && pr.landlord.tenant.name !== tenantPerson.fullName) pr.landlord.tenant.name = tenantPerson.fullName;
+    if (Array.isArray(pr.units)) {
+      pr.units = pr.units.filter(u => u && typeof u === 'object');
+      for (const u of pr.units) {
+        if (!COUNTRIES[u.country]) u.country = pr.country;
+        if (!u.city) u.city = pr.city;
+        if (!u.name) u.name = u.unitLabel || pr.name;
+        if (!Number.isFinite(Number(u.conditionPct))) u.conditionPct = pr.conditionPct;
+      }
+    }
+  }
+  for (const land of S.housing.lands) {
+    if (!COUNTRIES[land.country]) land.country = S.country;
+    if (!land.city) land.city = S.city;
+    if (!land.name) land.name = 'Plot of land';
+    if (land.buildProject && typeof land.buildProject !== 'object') land.buildProject = null;
+  }
+  /* One person, one name: fullName follows first+family on the record,
+     so nobody is renamed between screens (the father Stefan/Maximilian
+     split) and no absent person's name churns on load. */
+  for (const p of Object.values(S.people || {})) {
+    if (!p || typeof p !== 'object') continue;
+    if (p.firstName && p.familyName) {
+      const recordName = `${p.firstName} ${p.familyName}`.trim();
+      if (p.fullName !== recordName) p.fullName = recordName;
+    }
+  }
+  /* A home moved into in a city outranks the seeded village/small-town
+     settlement: living in a Dubai flat is not "a village near Dubai",
+     and village job/commute rules stop applying once you live in town. */
+  if (['owned', 'rent'].includes(S.housing.mode)
+    && ['village', 'small_town'].includes(S.housing.settlement)) {
+    S.housing.settlement = 'suburb';
   }
     /* v3 S1 — the living-world roster: index every person, company,
      school, bank and landlord into S.world (idempotent, additive only). */
@@ -2853,6 +2937,26 @@ function ensureExtendedStateInner(S, opts) {
 }
 
 const MONEY_ASK_SCENE_KEYS = new Set(['ev_money_friend_loan', 'ev_friend_asks_loan', 'ev_money_sibling_loan', 'ev_family_sib_borrows_money', 'ev_family_dad_loan_request', 'ev_back_friend_repays_l2', 'ev_friend_borrows_disappears']);
+/* Two-lives Slice C (2026-12-18): a decision the player has already made
+   elsewhere must not stay on screen. Enrolling from the Education tab
+   left the Gazette post-school decision active, so the same choice was
+   offered twice. Clearing removes matching active/queued scenes and
+   advances the queue, so the next real decision shows instead. */
+export function clearScenesByKey(S, match) {
+  if (!S || typeof match !== 'function') return 0;
+  let cleared = 0;
+  if (Array.isArray(S.sceneQueue)) {
+    const before = S.sceneQueue.length;
+    S.sceneQueue = S.sceneQueue.filter(q => !match(q));
+    cleared += before - S.sceneQueue.length;
+  }
+  if (S.activeScene && match(S.activeScene)) {
+    cleared += 1;
+    S.activeScene = Array.isArray(S.sceneQueue) && S.sceneQueue.length ? S.sceneQueue.shift() : null;
+  }
+  return cleared;
+}
+
 export function queueScene(S, scene, urgent = false) {
   if (!S || !scene || !scene.title || !Array.isArray(scene.choices) || !scene.choices.length) return false;
   const key = scene.key || scene.id || scene.title;
@@ -2868,6 +2972,10 @@ export function queueScene(S, scene, urgent = false) {
      with one journal line saying the situation closed unresolved. Navigation
      menus are exempt: the way forward is never capped away. */
   let sceneText = scene.text;
+  /* The presentation count belongs to this card only. It used to sit on
+     the state before the cap/duplicate/cooldown refusals below, so a
+     refused card's signature was counted against the next card queued. */
+  let pendingSig = null;
   if (scene.navigation !== true) {
     if (!S.scenePresentations || typeof S.scenePresentations !== 'object') S.scenePresentations = {};
     /* Amounts and years change between presentations of the same card, so
@@ -2883,7 +2991,7 @@ export function queueScene(S, scene, urgent = false) {
       return false;
     }
     if (seen === 2 && sceneText) sceneText = String(sceneText) + ' This has come up before and still needs an answer.';
-    S.__pendingSceneSig = sig;
+    pendingSig = sig;
   }
   /* scene.navigation: a pure browse/back/re-entry menu with no reward, charge or journal line of its own. It is exempt from the per-life and per-title caps so the way forward can never be capped away; the active/queue duplicate guard below still applies. */
   const navigation = scene.navigation === true;
@@ -2923,10 +3031,10 @@ export function queueScene(S, scene, urgent = false) {
     S.titleCounts[scene.title] = (S.titleCounts[scene.title] || 0) + 1;
   }
 
-  if (S.__pendingSceneSig) {
-    S.scenePresentations[S.__pendingSceneSig] = (S.scenePresentations[S.__pendingSceneSig] || 0) + 1;
-    delete S.__pendingSceneSig;
+  if (pendingSig) {
+    S.scenePresentations[pendingSig] = (S.scenePresentations[pendingSig] || 0) + 1;
   }
+  delete S.__pendingSceneSig; /* clear any stale signature an old save carries */
   const prepared = {
     ...scene,
     text: sceneText,

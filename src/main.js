@@ -86,6 +86,7 @@ import {
   togglePropertyRental,
   buyVehicle,
   sellVehicle,
+  repayPropertyDebtEarly,
   renewCarRegistration,
   payCarInsurance,
   payCarService,
@@ -140,7 +141,9 @@ import {
   returnToHomeCountry,
   recordRelocationBusinessDecision,
   askEmployerSponsorship,
-  requestSponsorTransfer
+  requestSponsorTransfer,
+  renewCurrentPermit,
+  withdrawVisaApplication
 } from './systems/visaMigrationEngine.js';
 import {
   setBusinessHeir,
@@ -159,6 +162,7 @@ import {
   takeChildOut,
   helpChildWithHomework,
   setTryingForBaby,
+  adoptChild,
   cycleHouseholdSplit
 } from './systems/marriageFamilyEngine.js';
 import {
@@ -182,7 +186,9 @@ import {
 } from './systems/businessRoles.js';
 import {
   takeBusinessLoan,
-  payExtraOnBusinessLoan
+  payExtraOnBusinessLoan,
+  businessLoanChoiceAmount,
+  businessLoanExtraChoiceAmount
 } from './systems/businessLoans.js';
 /* v2.11 W3: business premises handlers (rent / run from home / repair /
    rent review) — see businessPremises.js. */
@@ -303,6 +309,7 @@ import {
   compareShopItems,
   askShopkeeperAboutItem,
   planTrip,
+  cancelTripPlan,
   compareTrips,
   cardLimitBenefit,
   payWithCard,
@@ -311,6 +318,8 @@ import {
   buyOutfit,
   openCreditCard,
   payCreditCard,
+  closeCreditCard,
+  requestCardLimitIncrease,
   investInMarketAsset,
   liquidateMarketAsset,
   sendInternationalRemittance,
@@ -328,6 +337,7 @@ import {
   enrollPostgraduateProgram,
   growCreatorOrExpertChannel,
   adoptCompanionPet,
+  chooseOldAgeCare,
   feedPet,
   playWithPet,
   trainPet,
@@ -476,7 +486,7 @@ ensureExtendedState(S); migrateBuildingUnits(S); /* an old save's building becom
 /* New-life form draft: what the player has picked so far survives any
    re-render (theme toggle, toast) and a page reload, until a life starts. */
 const NL_DRAFT_KEY = 'world_life_newlife_draft_v1';
-const NL_DRAFT_FIELDS = ['country', 'birthYear', 'gender', 'familyTier', 'firstName', 'familyName', 'ambition', 'city', 'familyStructure', 'randomizeAll'];
+const NL_DRAFT_FIELDS = ['country', 'birthYear', 'gender', 'familyTier', 'firstName', 'familyName', 'ambition', 'city', 'familyStructure', 'siblingCount', 'randomizeAll'];
 function loadNewLifeDraft() {
   try { const d = JSON.parse(localStorage.getItem(NL_DRAFT_KEY) || '{}'); return d && typeof d === 'object' ? d : {}; } catch (_) { return {}; }
 }
@@ -1278,12 +1288,13 @@ if (typeof document !== 'undefined') {
       /* Empty data-biz = a launch loan (no business yet); do not fall back
          to the first existing business. */
       const loanBiz = btn.dataset.biz ? findBusiness(S, btn.dataset.biz) : null;
-      handleActionResult(takeBusinessLoan(S, loanBiz, Number(btn.dataset.amount) || 0, { typeId: btn.dataset.type || undefined }));
+      handleActionResult(takeBusinessLoan(S, loanBiz, businessLoanChoiceAmount(S, loanBiz, btn.dataset.choice), { typeId: btn.dataset.type || undefined }));
       return;
     }
 
     if (action === 'biz-loan-extra') {
-      handleActionResult(payExtraOnBusinessLoan(S, findBusiness(S, btn.dataset.biz), Number(btn.dataset.amount) || 0));
+      const extraBiz = findBusiness(S, btn.dataset.biz);
+      handleActionResult(payExtraOnBusinessLoan(S, extraBiz, businessLoanExtraChoiceAmount(S, extraBiz, btn.dataset.choice)));
       return;
     }
 
@@ -1786,8 +1797,16 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'pick-postgrad-subject') {
+      const tier = btn.dataset.tier || 'masters_mba';
+      uiState.postgradSubject = { ...(uiState.postgradSubject || {}), [tier]: btn.dataset.subject || null };
+      S.education.postgradSubjectPick = { ...(S.education.postgradSubjectPick || {}), [tier]: btn.dataset.subject || null };
+      renderApp();
+      return;
+    }
+
     if (action === 'enroll-postgrad') {
-      handleActionResult(enrollPostgraduateProgram(S, btn.dataset.tier || 'masters_mba', btn.dataset.funding || 'cash', btn.dataset.uid || null));
+      handleActionResult(enrollPostgraduateProgram(S, btn.dataset.tier || 'masters_mba', btn.dataset.funding || 'cash', btn.dataset.uid || null, btn.dataset.subject || null));
       return;
     }
 
@@ -1798,6 +1817,7 @@ if (typeof document !== 'undefined') {
 
     /* ---- TURN ADVANCEMENT & SCENES ---- */
     if (action === 'advance-one') {
+      clearToast(); /* last month's toast does not sit over this month's Gazette */
       const before = snapshotTurn(S);
       const yearBefore = S.year;
       const yearlyStep = S.pacing === 'yearly';
@@ -1840,6 +1860,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'fast-forward-year') {
+      clearToast();
       const before = snapshotTurn(S);
       const pacingBefore = S.pacing;
       let res;
@@ -1892,6 +1913,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'choose-scene') {
+      clearToast();
       const idx = Number(btn.dataset.idx || 0);
       S._sceneAmountInput = document.getElementById(S.activeScene?.amountInput?.id || 'scene-amount-input')?.value;
       const before = snapshotTurn(S);
@@ -2031,6 +2053,16 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'adopt-child') {
+      handleActionResult(adoptChild(S));
+      return;
+    }
+
+    if (action === 'old-age-care') {
+      handleActionResult(chooseOldAgeCare(S, btn.dataset.kind));
+      return;
+    }
+
     if (action === 'cycle-split') {
       cycleHouseholdSplit(S);
       saveGameToStorage(S);
@@ -2045,7 +2077,7 @@ if (typeof document !== 'undefined') {
 
     if (action === 'divorce') {
       uiState.activeTab='life';
-      handleActionResult(initiateDivorce(S, null, btn.dataset.mode,{assetMode:btn.dataset.assets||'sell'}));
+      handleActionResult(initiateDivorce(S, btn.dataset.spouse||null, btn.dataset.mode,{assetMode:btn.dataset.assets||'sell'}));
       return;
     }
 
@@ -2079,6 +2111,11 @@ if (typeof document !== 'undefined') {
     /* ---- CAREER, EDUCATION, LICENSING BOARDS, VENTURES & GIGS ---- */
     if (action === 'toggle-job-qual') {
       uiState.jobShowAll = !uiState.jobShowAll;
+      renderApp();
+      return;
+    }
+    if (action === 'clear-job-search') {
+      uiState.jobQuery = '';
       renderApp();
       return;
     }
@@ -2147,9 +2184,16 @@ if (typeof document !== 'undefined') {
          tab, and the scene's choices resolve through the same interview
          scorer applyForJob uses. If a scene cannot be queued, fall back to
          the immediate path so the application is never silently lost. */
+      /* Two-lives Slice C: resolve by the listing's own id, never by
+         position in a recomputed list — a stale card must not apply
+         for a different job. Employer and track must still match. */
       const jobs = listAvailableJobs(S);
-      const chosen = jobs[Number(btn.dataset.idx || 0)];
-      if (!chosen) return;
+      const chosen = jobs.find(j => j.id === btn.dataset.jid
+        && j.employer === btn.dataset.employer && j.track === btn.dataset.track);
+      if (!chosen) {
+        handleActionResult({ ok: false, msg: 'That listing has changed since the page loaded. Refresh the job board and apply from the current listing.' });
+        return;
+      }
       const pre = checkJobApplication(S, chosen);
       if (!pre.ok) {
         handleActionResult(pre);
@@ -2190,7 +2234,8 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'sponsor-transfer') {
-      handleActionResult(requestSponsorTransfer(S, S.career?.job?.employer));
+      const newEmployer = document.getElementById('sponsor-transfer-employer')?.value?.trim();
+      handleActionResult(requestSponsorTransfer(S, newEmployer));
       return;
     }
     if (action === 'job-transfer') {
@@ -2335,7 +2380,7 @@ if (typeof document !== 'undefined') {
     if(action==='child-school-year'){handleActionResult(enrollChildSchoolYear(S,btn.dataset.cid,btn.dataset.tier));return;}
     if(action==='child-school-waitlist'){handleActionResult(joinSchoolWaitingList(S,btn.dataset.cid,btn.dataset.tier));return;}
     if(action==='child-school-waitlist-leave'){handleActionResult(leaveSchoolWaitingList(S,btn.dataset.cid));return;}
-    if(action==='child-course'){handleActionResult(enrollChildCourse(S,btn.dataset.cid));return;}
+    if(action==='child-course'){const sel=document.querySelector(`[data-child-degree="${btn.dataset.cid}"]`);handleActionResult(enrollChildCourse(S,btn.dataset.cid,sel?sel.value:null));return;}
     if(action==='support-review'){handleActionResult(requestSupportReview(S,btn.dataset.id));return;}
     if(action==='buy-rural-cabin'){handleActionResult(buyRuralCabin(S));return;}
     if (action === 'buy-compound-unit') {
@@ -2942,7 +2987,7 @@ if (typeof document !== 'undefined') {
     if (action === 'buy-cd') {
       const cObj = getCountry(S.country);
       const amt = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2, S.country, S.year);
-      handleActionResult(buyBankCertificate(S, amt, 1));
+      handleActionResult(buyBankCertificate(S, amt, [1, 3, 5].includes(Number(btn.dataset.term)) ? Number(btn.dataset.term) : 1));
       return;
     }
 
@@ -2971,6 +3016,21 @@ if (typeof document !== 'undefined') {
 
     if (action === 'pay-card') {
       handleActionResult(payCreditCard(S, btn.dataset.id, btn.dataset.full === '1'));
+      return;
+    }
+
+    if (action === 'close-card') {
+      handleActionResult(closeCreditCard(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'card-limit-request') {
+      handleActionResult(requestCardLimitIncrease(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'repay-home-debt') {
+      handleActionResult(repayPropertyDebtEarly(S, btn.dataset.id, btn.dataset.mode === 'all' ? null : undefined));
       return;
     }
 
@@ -3011,7 +3071,9 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'send-remittance') {
-      handleActionResult(sendInternationalRemittance(S, btn.dataset.ch, Number(btn.dataset.amt || 0)));
+      const amt = Number(document.getElementById('remit-amount')?.value) || Number(btn.dataset.amt || 0);
+      const recipientId = document.getElementById('remit-recipient')?.value || null;
+      handleActionResult(sendInternationalRemittance(S, btn.dataset.ch, amt, recipientId));
       return;
     }
 
@@ -3126,10 +3188,15 @@ if (typeof document !== 'undefined') {
       const stake=biz?playerFamilyStakes(S).find(st=>st.biz===biz&&st.owner===owner):null;
       if(!stake){showToast('That stake is no longer on the record.');renderApp();return;}
       const value=familyStakeBookValue(stake);
+      /* The owner pays from money the owner actually holds: a stake is
+         never sold for money minted because the owner could not pay. */
+      const ownerCountry=owner.residenceCountry||S.country;
+      const ownerSavingsPlayer=Math.round(convertCurrency(Math.max(0,Number(owner.career?.savingsLocal)||0),ownerCountry,S.country,S.year));
+      if(value>ownerSavingsPlayer){showToast(`${owner.firstName||'The owner'} holds ${formatMoney(ownerSavingsPlayer,S.country)} and cannot pay the ${formatMoney(value,S.country)} book value of your stake today. The stake stays yours; nothing was sold.`);renderApp();return;}
       const listName=stake.source==='divorce'?'divorceCoOwners':'familyCoOwners';
       biz[listName]=(biz[listName]||[]).filter(c=>c.personId!=='player');
       biz.equityOwned=Math.min(100,(Number(biz.equityOwned)||0)+stake.percent);
-      if(owner.career)owner.career.savingsLocal=Math.max(0,(Number(owner.career.savingsLocal)||0)-value);
+      if(owner.career)owner.career.savingsLocal=Math.max(0,(Number(owner.career.savingsLocal)||0)-convertCurrency(value,S.country,ownerCountry,S.year));
       if(value>0)walletMove(S,value,`Sold your ${stake.percent}% stake in ${biz.name} to ${owner.firstName||'the owner'}`,'business');
       recordJournal(S,`You sold your ${stake.percent}% stake in ${biz.name} to ${owner.fullName||owner.firstName} for ${formatMoney(value,S.country)}. The monthly profit share from it ends.`,'business');
       showToast(`Stake sold for ${formatMoney(value,S.country)}.`);
@@ -3216,6 +3283,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'cancel-trip') {
+      handleActionResult(cancelTripPlan(S, btn.dataset.id));
+      return;
+    }
+
     if (action === 'compare-trip') {
       handleActionResult(compareTrips(S, btn.dataset.id, btn.dataset.with || null));
       return;
@@ -3253,7 +3325,17 @@ if (typeof document !== 'undefined') {
 
     /* ---- PASSPORT, GULF KAFALA, IQAMA MUMAYAZA & CHANCENKARTE ---- */
     if (action === 'renew-passport') {
-      handleActionResult(renewPassport(S));
+      handleActionResult(renewPassport(S, btn.dataset.country || null));
+      return;
+    }
+
+    if (action === 'renew-permit') {
+      handleActionResult(renewCurrentPermit(S));
+      return;
+    }
+
+    if (action === 'withdraw-visa') {
+      handleActionResult(withdrawVisaApplication(S, btn.dataset.key));
       return;
     }
 
@@ -3317,6 +3399,8 @@ if (typeof document !== 'undefined') {
       const ambition = String(fd.get('ambition') || 'global_passport');
       const city = String(fd.get('city') || '').trim();
       const familyStructure = String(fd.get('familyStructure') || '').trim();
+      const siblingRaw = String(fd.get('siblingCount') || 'random').trim();
+      const siblingCount = ['0','1','2','3','4','5'].includes(siblingRaw) ? Number(siblingRaw) : undefined;
       const randomizeAll = String(fd.get('randomizeAll') || '') === '1';
 
       // The seed itself comes from one OS-entropy draw (crypto), then the
@@ -3338,6 +3422,7 @@ if (typeof document !== 'undefined') {
         ambition,
         city: city || undefined,
         familyStructure: familyStructure || undefined,
+        siblingCount,
         randomizeAll
       });
       ensureExtendedState(S);

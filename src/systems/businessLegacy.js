@@ -521,6 +521,8 @@ export function resolveBusinessHeir(S, biz) {
    continueAsChild. */
 export function describeBusinessDeathOutcome(S) {
   return getBusinesses(S).map(biz => {
+    if (biz.dead || biz.closedYear) return { biz, heir: null, closed: true,
+      text: `${biz.name} had already closed before your death, so it passes to no heir and adds nothing to the estate.` };
     const { heir } = resolveBusinessHeir(S, biz);
     if (heir) return { biz, heir, text: `Your will names ${heir.fullName || heir.firstName} as heir to ${biz.name}.` };
     return { biz, heir: null, text: `No heir is named for ${biz.name}. It will be sold and the money will go to your estate.` };
@@ -541,6 +543,14 @@ export function transferBusinessesOnDeath(S, continuingChildId = null) {
   const outcome = { inherited: [], soldToEstate: [] };
   const businesses = [...getBusinesses(S)];
   for (const biz of businesses) {
+    /* A closed business is not inherited and not sold again: it is
+       named as closed and excluded, whoever the will names. */
+    if (biz.dead || biz.closedYear) {
+      removeBusinessFromList(S, biz);
+      outcome.closedExcluded = [...(outcome.closedExcluded || []), { biz }];
+      recordJournal(S, `${biz.name} had already closed, so no heir takes it and nothing from it joins the estate.`, 'milestone');
+      continue;
+    }
     const trust=activateCompanyTrust(S,biz);if(trust){const heir=S.people[trust.beneficiaries[0].personId];removeBusinessFromList(S,biz);outcome.inherited.push({biz,heir,trust});continue;}
     let { heir } = resolveBusinessHeir(S, biz);
     if(!heir&&(biz.familyCoOwners||[]).length&&continuingChildId)heir=S.people[continuingChildId];
@@ -579,7 +589,11 @@ export function deliverInheritedBusinesses(nextS, outcome, continuingChildId, de
   const delivered = [];
   const toldAbout = [];
   const parentWord = deadPlayerGender === 'f' ? 'mother' : 'father';
+  for (const { biz } of (outcome.closedExcluded || [])) {
+    recordJournal(nextS, `${biz.name} had already closed before the death, so it was not inherited.`, 'milestone');
+  }
   for (const { biz, heir, trust } of (outcome.inherited || [])) {
+    if (biz.dead || biz.closedYear) continue;
     if(trust)continue;
     if (heir && heir.id === continuingChildId) {
       if (!Array.isArray(nextS.career.businesses)) nextS.career.businesses = [];
@@ -625,6 +639,7 @@ export function deliverInheritedBusinesses(nextS, outcome, continuingChildId, de
    the biz-set-heir action (data-person + data-biz) handled in main.js. */
 export function renderBusinessWillSection(S, biz) {
   if (!biz) return '';
+  if (biz.dead || biz.closedYear) return `<div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px"><div class="muted"><strong>Will &amp; heir:</strong> ${esc(biz.name)} is closed. A closed business passes to no heir and adds nothing to the estate.</div></div>`;
   const { heir } = resolveBusinessHeir(S, biz);
   const eligible = listEligibleHeirs(S);
   const heirLine = biz.trustPlan?'Company trust plan overrides the individual heir for this company.':heir
