@@ -117,7 +117,7 @@ export function normalizeConditions(S) {
     if (keep.sinceYear === 9999) keep.sinceYear = other.sinceYear ?? keep.sinceYear;
     byId.set(key, keep);
   }
-  med.conditions = [...byId.values()];
+  med.conditions = [...byId.values()].filter(c => !(c.id === 'fracture' && (S?.year || 0) - (c.sinceYear || S?.year || 0) >= 1));
   for (const c of med.conditions) {
     /* A prescription-managed condition keeps no treatmentStatus stamp:
        the prescription record owns that state, and its lapse must be

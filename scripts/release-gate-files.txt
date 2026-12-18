@@ -374,3 +374,7 @@ two-lives-a-2026-12-18.test.js
 two-lives-b-money.test.js
 two-lives-c-career-education-wealth.test.js
 two-lives-d-family-death-life.test.js
+four-lives-a-era-culture-age-location.test.js
+four-lives-b-economy.test.js
+four-lives-c-2026-12-18.test.js
+four-lives-d-2026-12-18.test.js

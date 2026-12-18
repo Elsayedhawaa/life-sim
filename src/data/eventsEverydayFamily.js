@@ -276,21 +276,23 @@ export const EVENTS_EVERYDAY_FAMILY = [
     build: (S, ctx) => {
       const p = live(S, ctx);
       const fix = cost(S, 40);
+      const tyre = S.country === 'usa' ? 'tire' : 'tyre';
+      const Tyre = S.country === 'usa' ? 'Tire' : 'Tyre';
       return {
         key: 'ev_life_puncture', category: 'life',
-        title: 'A Flat Tyre on the Way Home',
-        text: `Halfway home across your city your bicycle tyre goes soft, then flat. You are still a long walk from home, and a repair stand by the roadside will patch it for ${formatMoney(fix, S.country)}.`,
+        title: `A Flat ${Tyre} on the Way Home`,
+        text: `Halfway home across your city your bicycle ${tyre} goes soft, then flat. You are still a long walk from home, and a repair stand by the roadside will patch it for ${formatMoney(fix, S.country)}.`,
         choices: [
           { label: `Pay for the patch (${formatMoney(fix, S.country)})`, effect: (st) => {
               walletMove(st, -fix, 'Bicycle puncture repair', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `You paid ${formatMoney(fix, st.country)} to patch a flat bicycle tyre on the way home.`, 'life');
+              recordJournal(st, `You paid ${formatMoney(fix, st.country)} to patch a flat bicycle ${tyre} on the way home.`, 'life');
           } },
           { label: 'Walk the bike all the way home', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
-              recordJournal(st, `You walked your bicycle with a flat tyre all the way home across ${st.city}.`, 'life');
+              recordJournal(st, `You walked your bicycle with a flat ${tyre} all the way home across ${st.city}.`, 'life');
           } },
         ],
       };
