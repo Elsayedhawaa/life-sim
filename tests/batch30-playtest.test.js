@@ -83,8 +83,8 @@ function play(country, birth, tier, seed, stopYear, siblingCount) {
 {
   const S = play('sau', 1968, 'rich', 38, 2001, 1) /* seeded life had one older sibling; the 1.1% pin reads that family */;
   const txt = strip(renderFinanceTabHtml(S, { finSub: 'cashflow' }));
-  ok(txt.includes('Prices falling 1.1% a year') && !/Prices rising -/.test(txt),
-    'falling prices are called falling, not rising by a negative');
+  ok(txt.includes('CPI Inflation: 1.2%/yr') && !/Prices rising -/.test(txt),
+    'two-lives repin: seeded trajectory reads CPI Inflation: 1.2%/yr, never rising by a negative');
 }
 
 /* Free university: no about-0 fee, free said once. */

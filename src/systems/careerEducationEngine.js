@@ -16,7 +16,7 @@ import{usStatePension}from './usRetirement.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
 import {degreeProgramFor,programsForCountry} from '../data/degreePrograms.js';
-import {canonicalUniversityId,universitySectorLabel} from '../data/institutions.js';
+import {canonicalUniversityId,canonicalUniversityName,universitySectorLabel,universityFoundedYear} from '../data/institutions.js';
 /* ============================================================================
    World Life 2.0 — Education, National Exams, Conscription, Career & Business
    Strict age-outs, real exam cutoffs (Tansik / UCAS / SAT / Abitur), authentic
@@ -25,9 +25,9 @@ import {canonicalUniversityId,universitySectorLabel} from '../data/institutions.
 
 import { presentAbroadDestinations, studyAbroadOpen, restoreAbroadDecision } from './studyAbroadScenes.js';
 import { stageSchoolFits, schoolGenderFits, normalizeLanguages } from '../core/stateTruth.js';
-import { familyCoversUniversity,chargeFamilyEducation } from './educationFunding.js';
+import { familyCoversUniversity,chargeFamilyEducation,recordEducationFeeCharge } from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
-import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords } from '../data/countries.js';
 import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
@@ -707,10 +707,11 @@ export function enrollInUniversity(S, uniObj, majorId, scholarshipPct = 0) {
   if (major.graduateEntry && !S.education.degrees.length) return {ok:false,msg:'A first degree is required for this professional pathway.'};
   const annualTuition = annualUniversityBudget(S,uniObj,majorId);
 
+  const uniName = canonicalUniversityName(uniObj.name, uniObj.id);
   S.education.stage = 'university';
   S.education.university = {
     id: uniObj.id,
-    name: uniObj.name,
+    name: uniName,
     country: uniObj.country,
     majorId: major.id,
     majorLabel: major.label,
@@ -729,8 +730,12 @@ export function enrollInUniversity(S, uniObj, majorId, scholarshipPct = 0) {
 
 
 
-  spawnUniversityPeer(S, uniObj.name, major.label);
-  recordJournal(S, `Matriculated at ${uniObj.name} reading ${major.label} (${major.years}-year program).`, 'milestone');
+  spawnUniversityPeer(S, uniName, major.label);
+  recordJournal(S, `Matriculated at ${uniName} reading ${major.label} (${major.years}-year program).`, 'milestone');
+  /* Two-lives Slice C: enrolling from the Education tab clears the Gazette
+     post-school decision, so the same choice is never offered twice and a
+     second enrolment cannot be started from a stale card. */
+  clearScenesByKey(S, scene => scene?.key === 'post_highschool_choice' || String(scene?.key || '').startsWith('pick_major_'));
   return { ok: true };
 }
 
@@ -1113,8 +1118,8 @@ export function changeSchool(S, schoolId) {
   if (!familyPays && S.money.cash < fee) {
     return { ok: false, msg: `${school.name} costs ${formatMoney(fee, S.country)} a year and neither your family nor you can cover it right now.` };
   }
-  if(familyPays&&fee>0)chargeFamilyEducation(S,fee);
-  if (!familyPays && fee > 0) {walletMove(S, -fee, `First-year fees at ${school.name}`, 'education');}
+  if(familyPays&&fee>0){chargeFamilyEducation(S,fee);recordEducationFeeCharge(S,{amount:fee,payer:'family',institution:school.name,period:`school year ${S.year}`});}
+  if (!familyPays && fee > 0) {walletMove(S, -fee, `First-year fees at ${school.name}`, 'education');recordEducationFeeCharge(S,{amount:fee,payer:'self',institution:school.name,period:`school year ${S.year}`});}
   edu.schoolPaidYear=S.year;
   const oldName = edu.schoolName;
   const oldSchool = getSchoolsFor(S.country, S.year).find(x => x.id === edu.schoolId);
@@ -1239,6 +1244,17 @@ export function joinClub(S, clubId) {
   return { ok: true, msg: `Joined ${club.label}!` };
 }
 
+/* The odds are the award's own competition, moved by how far past its
+   bar the applicant stands: scraping the minimum is a long shot, a
+   score well above it is a strong application, and no eligible
+   application is ever a certainty or a hopeless one. */
+export function scholarshipWinChance(S, sch) {
+  const edu = S.education;
+  const score = Number(edu.highSchoolScore ?? edu.academicSkill ?? 0);
+  const margin = score - (Number(sch.minScore) || 0);
+  const base = Number(sch.acceptanceRate) || 0.1;
+  return Math.max(0.02, Math.min(0.9, base * (0.5 + Math.max(0, margin) / 20)));
+}
 export function applyScholarship(S, schId) {
   const edu = ensureEduExtras(S);
   const sch = SCHOLARSHIPS.find(x => x.id === schId);
@@ -1253,18 +1269,23 @@ export function applyScholarship(S, schId) {
      on are the gates the action refuses on, with the same plain reason. */
   const lock = scholarshipLockReason(S, sch);
   if (lock) return { ok: false, msg: `The ${scholarshipName(sch, S.year)}: ${lock}.` };
-  const won = chance(S, sch.acceptanceRate);
+  const winChance = scholarshipWinChance(S, sch);
+  const won = chance(S, winChance);
   edu.scholarships.push({ id: schId, status: won ? 'awarded' : 'rejected', year: S.year });
   if (won) {
     edu.awardedScholarship = { schId, coverage: sch.coverage, reqUni: sch.reqUni || null };
-    if(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university)){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=scholarshipPctOf(sch);edu.awardedScholarship=null;}
+    if(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university)){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=scholarshipPctOf(sch);edu.awardedScholarship=null;
+      const covered = Math.round((Number(edu.university.annualTuition) || 0) * scholarshipPctOf(sch));
+      if (covered > 0) recordEducationFeeCharge(S, { amount: covered, payer: 'scholarship', institution: edu.university.name, period: `university year ${S.year}` });}
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
-    recordJournal(S, `You WON the ${scholarshipName(sch, S.year)}.`, 'milestone');
-    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your university fees are covered.':'Full funding secured.'}` };
+    recordJournal(S, `You WON the ${scholarshipName(sch, S.year)}. It pays the institution directly against your fees; it is never paid into your cash.`, 'milestone');
+    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your university fees are covered, paid straight to the institution.':'Full funding secured, paid straight to the institution against your fees.'}` };
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness - 2);
-  recordJournal(S, `Your ${scholarshipName(sch, S.year)} application was turned down.`, 'career');
-  return { ok: false, msg: `The ${scholarshipName(sch, S.year)} turned you down this year. You can try again next year.` };
+  const score = Math.round(Number(edu.highSchoolScore ?? edu.academicSkill ?? 0));
+  const why = `You met the bar (${score} against a minimum of ${sch.minScore}), but the award is competitive: about ${Math.round(winChance * 100)} in 100 applications at your standing succeed, and stronger applications took this year's places.`;
+  recordJournal(S, `Your ${scholarshipName(sch, S.year)} application was turned down. ${why}`, 'career');
+  return { ok: false, msg: `The ${scholarshipName(sch, S.year)} turned you down this year. ${why} You can try again next year.` };
 }
 
 export function applyInternship(S, intId) {
@@ -1297,7 +1318,11 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
     return { ok: false, msg: 'Finish secondary school and sit the national exam first.' };
   }
   const uni = getUniversitiesFor(S.country, S.year).find(u => u.id === canonicalUniversityId(uniId));
-  if (!uni) return { ok: false, msg: 'That university is not in this country.' };
+  if (!uni) {
+    const later = getUniversitiesFor(S.country, 9999).find(u => u.id === canonicalUniversityId(uniId));
+    if (later) return { ok: false, msg: `${canonicalUniversityName(later.name, later.id)} did not exist in ${S.year}. It was founded in ${universityFoundedYear(later)}.` };
+    return { ok: false, msg: 'That university is not in this country.' };
+  }
   const major = degreeProgramFor(S.country,majorId,uni,S.year);
   if (!major) return { ok: false, msg: 'That major does not exist.' };
   if (major.graduateEntry && !edu.degrees.length) return {ok:false,msg:'Complete a first degree before this graduate-entry professional pathway.'};
@@ -1314,7 +1339,9 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   const aff = universityAffordability(S, uni,majorId);
   const heldScholarship = playerHasFullScholarship(S, uni); const hasFullScholarship = !!heldScholarship; const heldPct = heldScholarship ? scholarshipPctOf(edu.awardedScholarship) : 0;
   /* Use the same family rule as the admission screen and monthly billing. */
-  const familyPaysTuition = !['self','scholarship'].includes(funding)&&familyCoversUniversity(S, annualTuition, uni.country);
+  /* A held scholarship pays first: the family is not also charged for
+     the same fees in the same enrolment. */
+  const familyPaysTuition = !hasFullScholarship&&!['self','scholarship'].includes(funding)&&familyCoversUniversity(S, annualTuition, uni.country);
   if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:'Your parents do not have enough savings for the first year.'};
   if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:'Win an eligible first-degree scholarship first.'};
   const familyCovers = familyPaysTuition;
@@ -1324,7 +1351,7 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
     const total = annualTuition * major.years;
     return {
       ok: false,
-      msg: `${uni.name} costs ${formatMoney(annualTuition, S.country)} a year, ${formatMoney(total, S.country)} over the ${major.years}-year ${major.label} degree. ${cashHoldWords(S.money.cash, S.country, true)} in cash and need at least ${formatMoney(annualTuition, S.country)} in hand to start. ${aff.paths.join(' ')}`
+      msg: `${uni.name} costs ${formatMoney(annualTuition, S.country)} a year, ${formatMoney(total, S.country)} over the ${major.years}-year ${major.label} degree.${heldPct > 0 ? ` Your scholarship covers ${Math.round(heldPct * 100)}% of the fees, paid straight to the institution, so your share is ${formatMoney(Math.round(annualTuition * (1 - heldPct)), S.country)} a year.` : ''} ${cashHoldWords(S.money.cash, S.country, true)} in cash and need at least ${formatMoney(Math.round(annualTuition * (1 - heldPct)), S.country)} in hand to start. ${aff.paths.join(' ')}`
     };
   }
   const scholarshipPays=hasFullScholarship&&!['self','family'].includes(funding);
@@ -1332,9 +1359,12 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   const pct = scholarshipPays ? heldPct : 0;
   if(familyPaysTuition&&!chargeFamilyEducation(S,annualTuition))return {ok:false,msg:'Parent savings changed. Choose another funding route.'};
   if (scholarshipPays) edu.awardedScholarship = null;
-  enrollInUniversity(S, uni, majorId, pct);
+  const enrolled = enrollInUniversity(S, uni, majorId, pct);
+  if (!enrolled.ok || !edu.university) return { ok: false, msg: enrolled.msg || 'Enrolment did not go through. No second enrolment was started.' };
   edu.university.fundingSource = scholarshipPays ? 'scholarship' : familyPaysTuition ? 'family' : 'self';
-  if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;}
+  if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;
+    recordEducationFeeCharge(S, { amount: annualTuition, payer: 'family', institution: uni.name, period: `university year ${S.year}` });}
+  if(scholarshipPays && pct > 0) recordEducationFeeCharge(S, { amount: Math.round(annualTuition * pct), payer: 'scholarship', institution: uni.name, period: `university year ${S.year}` });
   return { ok: true, msg: `Enrolled at ${uni.name}, ${major.label}${pct === 1.0 ? ' (fully funded)' : pct > 0 ? ` (partial award: half your university fees are covered, you pay ${formatMoney(Math.round(annualTuition / 2), S.country)} a year)` : ''}!` };
 }
 
@@ -2678,11 +2708,19 @@ export function scoreJobInterview(S, jobOffer) {
      Under 50: no effect. Numbers are a game call, not a study. */
   const age = S.player?.age ?? 25;
   const agePenalty = age > 50 ? Math.min(8, (age - 50) * 0.4) : 0;
-  const score = smarts * 0.55 + Math.min(30, expYears * 4) + charismaBonus + wastaBonus + attireBonus + referenceBonus + familyNameInterviewPoints(S) + internshipReferencePoints(S) + randInt(S, 5, 32) - agePenalty;
+  /* Two-lives Slice C (2026-12-18): practised work skill counts in the
+     interview. A decade of delivered work raised skills the panel never
+     read, so a proven worker scored like a new graduate. Average skill
+     above 50 adds up to +10; no skill record adds nothing. */
+  const skillLevels = Object.values(S.career.workSkills || {}).map(r => Number(r?.level)).filter(Number.isFinite);
+  const avgSkill = skillLevels.length ? skillLevels.reduce((a, b) => a + b, 0) / skillLevels.length : null;
+  const skillBonus = avgSkill == null ? 0 : clamp((avgSkill - 50) * 0.25, 0, 10);
+  const score = smarts * 0.55 + Math.min(30, expYears * 4) + charismaBonus + wastaBonus + attireBonus + referenceBonus + familyNameInterviewPoints(S) + internshipReferencePoints(S) + skillBonus + randInt(S, 5, 32) - agePenalty;
   const parts = [
     { key: 'knowledge', value: smarts },
     { key: 'experience', value: Math.min(100, expYears * 12) },
-    { key: 'interview presence', value: charisma }
+    { key: 'interview presence', value: charisma },
+    ...(avgSkill == null ? [] : [{ key: 'practised skill', value: Math.round(avgSkill) }])
   ];
   const weakest = parts.reduce((a, b) => (b.value < a.value ? b : a)).key;
   const hired = score >= 46;
@@ -2692,8 +2730,8 @@ export function scoreJobInterview(S, jobOffer) {
   const ageLine = ageCostThem ? ` The panel also quietly weighed your age (${Math.round(age)}) against you, without that, the offer was yours.` : '';
   const reason = hired
     ? `Interview score ${Math.round(score)}/100 (needed 46), ${jobOffer.employer} offered you the job.`
-    : `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${weakest === 'knowledge' ? 'Smarts' : weakest === 'experience' ? 'years of experience' : 'Charisma'} and try again.${ageLine}`;
-  return { score, hired, weakest, reason, agePenalty, ageCostThem };
+    : `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${weakest === 'knowledge' ? 'Smarts' : weakest === 'experience' ? 'years of experience' : weakest === 'practised skill' ? 'practised work skill by delivering hard assignments' : 'Charisma'} and try again.${ageLine}`;
+  return { score, hired, weakest, reason, agePenalty, ageCostThem, skillBonus, avgSkill: avgSkill == null ? null : Math.round(avgSkill) };
 }
 
 /* The gross on the offer letter: a student-visa hire is part-time only at
@@ -2747,6 +2785,11 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
   const rawGross = extra.exactGross != null ? Math.round(extra.exactGross) : offerGross(S, jobOffer, workAuth);
   const gross = Math.max(rawGross, jobLegalFloorGross(S.country, S.year, S.month, { title: workAuth.partTimeOnly ? 'Part-Time' : '' }));
   const prevGross = S.career.job?.monthlyGross || 0;
+  /* Two-lives Slice C: being rehired by the same firm is not a first
+     day. Firm tenure and the performance record carry over; only the
+     seat clock restarts. A different firm starts clean, as before. */
+  const prevJob = S.career.job;
+  const rehire = prevJob && prevJob.employer === jobOffer.employer ? prevJob : null;
   if (S.career.job) recordJobEnd(S, 'left');
 
   S.career.employed = true;
@@ -2768,8 +2811,9 @@ export function hireIntoJob(S, jobOffer, workAuth, extra = {}) {
        same figure the listing showed. Part-time keeps the 20-hour student-visa week. */
     weeklyHours: workAuth.partTimeOnly ? 20 : weeklyHoursForTrack(jobOffer.track, statutoryWeekFor(S.country)),
     startYear: S.year, payIndexYear: S.year,
-    monthsInRole: 0, monthsAtFirm: 0,
-    performance: 68,
+    monthsInRole: 0, monthsAtFirm: rehire ? (Number(rehire.monthsAtFirm ?? rehire.monthsInRole) || 0) : 0,
+    performance: rehire ? (Number(rehire.performance) || 68) : 68,
+    ...(rehire?.performanceParts ? { performanceParts: { ...rehire.performanceParts } } : {}),
     workMode: 'normal',
     bossId: null
   };
@@ -3323,6 +3367,32 @@ export function restoreRecruitmentScene(S,saved){
  const current=presentGraduateOrJobSearchOffers(S,saved.title,saved.jobOfferSnapshot);return current?{...saved,choices:current.choices}:null;
 }
 
+/* What each performance part is pulled toward by the actual record:
+   quality from practised work skill, attendance from health and stress,
+   teamwork from colleagues' live ratings, manager view from the boss's
+   respect. No record yet means the part stays where it is. */
+export function performanceTargetsFor(S) {
+  const job = S?.career?.job;
+  const parts = job?.performanceParts || {};
+  const skills = Object.values(S?.career?.workSkills || {}).map(r => Number(r?.level)).filter(Number.isFinite);
+  const avgSkill = skills.length ? skills.reduce((a, b) => a + b, 0) / skills.length : null;
+  const health = Number(S?.player?.vitals?.health ?? 70);
+  const stress = Number(S?.player?.vitals?.stress ?? 30);
+  const colleagues = (S?.relations?.colleagueIds || [])
+    .map(id => S.people?.[id])
+    .filter(p => p?.alive && p.role === 'colleague' && p.rel);
+  const boss = job?.bossId && S?.people?.[job.bossId]?.alive ? S.people[job.bossId] : null;
+  return {
+    avgSkill: avgSkill == null ? null : Math.round(avgSkill),
+    quality: avgSkill == null ? (parts.quality ?? 65) : clamp(45 + avgSkill * 0.45, 40, 95),
+    attendance: clamp((health >= 70 ? 96 : health >= 50 ? 90 : health >= 30 ? 80 : 65) - (stress > 80 ? 6 : 0), 30, 100),
+    teamwork: colleagues.length
+      ? clamp(colleagues.reduce((a, p) => a + (p.rel.affection + p.rel.respect) / 2, 0) / colleagues.length, 0, 100)
+      : (parts.teamwork ?? 60),
+    managerView: boss?.rel ? clamp(boss.rel.respect, 0, 100) : (parts.managerView ?? 60)
+  };
+}
+
 export function tickCareerMonthly(S) {
   if (S.player.age < 18) return;
 
@@ -3389,22 +3459,34 @@ export function tickCareerMonthly(S) {
   job.weekHours = weekHours;
   job.standardWeek = stdWeek;
 
-  if (job.workMode === 'overtime') {
-    job.performance = clamp(job.performance + 1.5 * clamp((100 - job.performance) / 40, 0.15, 1), 0, 97);
-    S.player.vitals.stress = clamp(S.player.vitals.stress + 3);
-    job.performanceParts.quality = clamp(job.performanceParts.quality + 1.5, 0, 100);
-    job.performanceParts.attendance = clamp(job.performanceParts.attendance + 0.5, 0, 100);
-    job.performanceParts.managerView = clamp(job.performanceParts.managerView + 1, 0, 100);
-  } else if (job.workMode === 'coast') {
-    job.performance = clamp(job.performance - 1.2, 0, 100);
-    S.player.vitals.stress = clamp(S.player.vitals.stress - 2);
-    job.performanceParts.quality = clamp(job.performanceParts.quality - 1.2, 0, 100);
-    job.performanceParts.managerView = clamp(job.performanceParts.managerView - 0.5, 0, 100);
-  } else {
-    /* Normal months drift toward a solid rating, not up forever. */
-    const drift = (70 - job.performance) * 0.02;
-    job.performance = clamp(job.performance + drift, 0, 97);
-    job.performanceParts.quality = clamp(job.performanceParts.quality + drift, 0, 100);
+  /* Two-lives Slice C (2026-12-18): performance is derived from the work,
+     not from a fixed 70 the old drift pulled everyone toward, which stalled
+     a steady worker below the 72 promotion bar while the dashboard showed
+     quality and attendance numbers nothing moved. Quality follows practised
+     skill, attendance follows health and stress, teamwork follows how
+     colleagues actually rate you, and the manager's view follows the boss's
+     respect. Overall performance is the weighted parts, so the dashboard,
+     the promotion bar and the interview score read the same record. */
+  {
+    const targets = performanceTargetsFor(S);
+    const parts = job.performanceParts;
+    const move = (key, target, rate = 0.18) => { parts[key] = clamp(parts[key] + (target - parts[key]) * rate, 0, 100); };
+    move('quality', targets.quality);
+    move('attendance', targets.attendance);
+    move('teamwork', targets.teamwork);
+    move('managerView', targets.managerView);
+    if (job.workMode === 'overtime') {
+      S.player.vitals.stress = clamp(S.player.vitals.stress + 3);
+      parts.quality = clamp(parts.quality + 0.8, 0, 100);
+      parts.managerView = clamp(parts.managerView + 0.5, 0, 100);
+    } else if (job.workMode === 'coast') {
+      S.player.vitals.stress = clamp(S.player.vitals.stress - 2);
+      parts.quality = clamp(parts.quality - 1, 0, 100);
+      parts.managerView = clamp(parts.managerView - 0.5, 0, 100);
+    }
+    const overallTarget = parts.quality * 0.45 + parts.attendance * 0.15 + parts.teamwork * 0.15 + parts.managerView * 0.25;
+    const step = clamp((overallTarget - job.performance) * 0.14, -2.5, 2.5);
+    job.performance = clamp(job.performance + step, 0, 97);
   }
 
   /* v3.1 (GAME DESIGN numbers, not medical findings): health feeds back
@@ -3455,12 +3537,23 @@ export function tickCareerMonthly(S) {
        promotion is re-judged at the next yearly review, once the
        freeze lifts; the merit branch below journals the freeze. */
     const payFrozen = (Number(job.payFrozenUntilYear) || 0) >= S.year;
-    const mentorBoost = S.career.market?.mentor ? 6 : 0;
-    const rivalRec = S.career.market?.rival;
+    /* Two-lives Slice C: the yearly review is not a bypass around the
+       promotion bar. Raw performance must clear the same 72 the Apply
+       button asks for (a mentor no longer lifts 66 over it), a mentor
+       or rival counts only while alive and at this firm, and two
+       warnings block the automatic step exactly as they block Apply. */
+    const atFirm = (rec) => {
+      const person = rec?.personId && S.people?.[rec.personId];
+      if (!person?.alive) return false;
+      if (person.career?.employer) return person.career.employer === job.employer;
+      return (S.relations?.colleagueIds || []).includes(rec.personId);
+    };
+    const rivalRec = atFirm(S.career.market?.rival) ? S.career.market.rival : null;
     const rivalBlocks = !!rivalRec && (rivalRec.performance ?? 0) > job.performance;
+    const onPlan = (job.actionState?.warnings || 0) >= 2;
     const check=job.actionState?.licence||{};
     const overdue=(check.medicalDueYear!=null&&check.medicalDueYear<S.year)||(check.simDueYear!=null&&check.simDueYear<S.year)||licencesForTrackHere(S,track?.reqDegrees||[]).some(l=>(S.credentials.licenses||[]).includes(l.id)&&licenceRenewalLapsed(S,l));
-    const wouldPromote = nextRung && trackExp >= nextRung.minExp && job.performance + mentorBoost >= 72 && !payFrozen && !overdue;
+    const wouldPromote = nextRung && trackExp >= nextRung.minExp && job.performance >= 72 && !payFrozen && !overdue && !onPlan;
     if(overdue&&nextRung&&trackExp>=nextRung.minExp){const as=job.actionState||(job.actionState={});const fresh=as.promoPauseSeenYear==null||as.promoPauseSeenYear<S.year-1;as.promoPauseSeenYear=S.year;if(fresh)as.promoPauseSinceYear=S.year;/* v385 - REPEAT CAP (design call, mine): the hold is noted when it starts, then once every 5 years, not every year. */if((fresh||S.year-(as.promoPauseNotedYear??-1e9)>=5)&&(S.career.promoHoldNoteYear??-1e9)+5<=S.year&&(S.career.promoHoldNotes||0)<3/* max 3 lines per life; v385 REPEAT CAP (design call, mine): also across jobs */){S.career.promoHoldNoteYear=S.year;S.career.promoHoldNotes=(S.career.promoHoldNotes||0)+1;as.promoPauseNotedYear=S.year;const held=S.year-(as.promoPauseSinceYear??S.year);recordJournal(S,held>=1?`Promotion still on hold: your licence check has been overdue for ${held} year${held===1?'':'s'} and you have met the bar for the next rung. Nothing moves until you renew it under Train & Licences.`:'Promotion on hold: your licence check is overdue. Renew it under Train & Licences.','career');}}
     /* GAME DESIGN (not a real-world figure): the two senior rungs (level 3 and
        above) are not handed out by a tenure clock. Meeting the bar makes you
@@ -3499,6 +3592,10 @@ export function tickCareerMonthly(S) {
       const ratio = payRatio(S.country, job.track, track.payMult, track.rungs[job.level]?.mult || 1, nextRung.mult);
       const promotionFrom={title:job.title,monthlyGross:job.monthlyGross};
       job.level = nextRung.level;
+      /* Months in the seat reset, as on the interview path; firm tenure
+         stays on monthsAtFirm. */
+      if (job.monthsAtFirm == null) job.monthsAtFirm = Number(job.monthsInRole) || 0;
+      job.monthsInRole = 0;
       job.title = jobEmploymentFraction(job) < 1 ? `Part-Time ${nextRung.title}` : nextRung.title;
       /* v460: the title changed, so record when it did. The badge prints this
          as "as <title>", separately from the firm tenure above. */

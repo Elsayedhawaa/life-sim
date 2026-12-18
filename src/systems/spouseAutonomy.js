@@ -36,9 +36,9 @@ export function tickSpouseUntoldSpending(S){
 export function tickSpouseAutonomy(S){
  tickSpouseUntoldSpending(S);
  const now=S.year*12+S.month;
- for(const id of S.relations.spouseIds||[]){const sp=S.people[id];if(!sp?.alive)continue;const m=personMind(S,sp),r=sp.relationshipProgress??={stage:'together'};
+ for(const id of S.relations.spouseIds||[]){const sp=S.people[id];if(!sp?.alive){if(sp?.mind?.pending)sp.mind.pending=null;continue;}const m=personMind(S,sp),r=sp.relationshipProgress??={stage:'together'};
  if(m.pending?.kind==='boundary'&&m.pending.reason==='distance'&&monthsSinceContact(S,sp)<3){m.pending=null;continue;}
- if(m.pending){if(now-m.pending.at>=3){sp.rel.trust=clamp(sp.rel.trust-4);rememberChoice(S,sp,m.pending.kind,'unanswered');m.pending=null;}continue;}
+ if(m.pending){if(now-m.pending.at>=3){const kind=m.pending.kind;sp.rel.trust=clamp(sp.rel.trust-4);rememberChoice(S,sp,kind,'unanswered');m.pending=null;m.lastDecision=now+6;recordJournal(S,`${sp.firstName} waited three months for an answer about ${kind.replaceAll('_',' ')}, so it closed unsettled. It will not come up again for a year.`,'family');}continue;}
  if(m.lastDecision!=null&&now-m.lastDecision<6)continue;
  const hash=hashSeed(`${S.seed}|${sp.id}|spouse|${now}`);
  // Spread initiative over time rather than asking every spouse on one date.
@@ -77,7 +77,8 @@ export function tickSpouseAutonomy(S){
  }
 }
 export function answerSpouseDecision(S,id,accept){
- const sp=S.people[id];if(!sp?.alive||!S.relations.spouseIds.includes(id))return{ok:false,msg:'Spouse unavailable.'};const m=personMind(S,sp),p=m.pending;if(!p)return{ok:false,msg:'No request waiting.'};const kind=p.kind;
+ const sp=S.people[id];if(!sp?.alive||!S.relations.spouseIds.includes(id))return{ok:false,msg:'Spouse unavailable.'};const m=personMind(S,sp),p=m.pending;if(!p)return{ok:false,msg:'No request waiting.'};
+ if(S.year*12+S.month-p.at>=3){m.pending=null;return{ok:false,msg:`That request from ${sp.firstName} is no longer waiting. It closed after three months without an answer.`};}const kind=p.kind;
  if(accept&&['boundary','reconcile'].includes(kind)){
   if(kind==='reconcile'&&(sp.relationshipProgress?.courtCase||sp.relationshipProgress?.stage!=='separated'))return{ok:false,msg:'Making peace is not possible now.'};
   const e=checkSocialEnergy(S,3);if(!e.ok)return e;spendSocialEnergy(S,3);noteSocialContact(S,sp);

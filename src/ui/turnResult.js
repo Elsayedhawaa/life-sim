@@ -197,6 +197,8 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
   return {
     title,
     kind,
+    builtYear: S.year,
+    builtMonth: S.month,
     /* v2.31: freeze the currency at build time. A card built before a
        country move used to re-render its old-currency amounts with the new
        country's symbol (July UK payslip shown as EUR after landing in DE). */
@@ -251,9 +253,14 @@ export function renderTurnResultCardHtml(S, uiState) {
      - Fraunces (--font-display, vendored for the storybook theme) sets the
        masthead and headline; body text keeps the UI font. */
   const dateline = [cityBelongsToCountry(S.city, rc) ? S.city : null, getCountry(rc).name].filter(Boolean).join(', '); /* never London, Egypt */
+  /* The paper is dated the month it reports, not whatever month the
+     player reopens it in; cash on hand and a waiting decision are
+     today's facts and read live, so neither goes stale under it. */
   const issueDate = S.pacing === 'monthly'
-    ? `${MONTH_NAMES[(S.month - 1) % 12]} ${S.year}`
-    : `The Year ${S.year}`;
+    ? `${MONTH_NAMES[((r.builtMonth || S.month) - 1) % 12]} ${r.builtYear || S.year}`
+    : `The Year ${r.builtYear || S.year}`;
+  const cashNow = rc === S.country ? num(S.money && S.money.cash) : num(r.cashBalance);
+  const sceneWaitingNow = !!S.activeScene;
 
   const headline = r.storyLines.length ? countryLevelNarrative(r.storyLines[0], S) : '';
   const briefs = r.storyLines.slice(1);
@@ -282,7 +289,7 @@ export function renderTurnResultCardHtml(S, uiState) {
     marketsInner.push(`<div class="trc-note">Inside this month: no pay came in.</div>`);
   }
   if (S.player.age >= 18) {
-    marketsInner.push(`<div class="trc-note">Cash on hand: <strong class="figs ${r.cashBalance < 0 ? 'text-bad' : ''}">${esc(formatMoney(num(r.cashBalance), rc))}</strong></div>`);
+    marketsInner.push(`<div class="trc-note">Cash on hand: <strong class="figs ${cashNow < 0 ? 'text-bad' : ''}">${esc(formatMoney(cashNow, rc))}</strong></div>`);
   }
   const marketsBit = marketsInner.length
     ? `<div class="gz-markets"><div class="gz-box-label">${r.kind === 'month' ? 'Money this month' : r.kind === 'year' ? 'Money this year' : 'Money'}</div>${marketsInner.join('')}</div>`
@@ -298,19 +305,19 @@ export function renderTurnResultCardHtml(S, uiState) {
     ? `<details class="trc-details" ${r.kind === 'choice' ? 'open' : ''}><summary>Skills & relationships (${extraChanges.length})</summary><div class="trc-vitals">${extraChanges.map(item => `<span class="trc-chip ${item.delta > 0 ? 'text-good' : 'text-bad'}">${esc(item.label)} ${item.delta > 0 ? '+' : '−'}${Math.abs(item.delta)}</span>`).join('')}</div></details>`
     : '';
 
-  const quiet = r.cashDelta === 0 && !r.vitalDeltas.length && !r.storyLines.length && !extraChanges.length && !r.sceneWaiting && !r.gameOver;
+  const quiet = r.cashDelta === 0 && !r.vitalDeltas.length && !r.storyLines.length && !extraChanges.length && !sceneWaitingNow && !r.gameOver;
 
   const noteBits = [];
-  if (S.player.age >= 18 && num(r.cashBalance) <= 0) {
-    noteBits.push(`<div class="trc-note text-bad">${r.cashBalance < 0
-      ? `Cash shortfall: ${esc(formatMoney(Math.abs(r.cashBalance), rc))}. Being overdrawn lowers your credit score and raises stress each month. Cut costs, earn money or sell assets.`
+  if (S.player.age >= 18 && cashNow <= 0) {
+    noteBits.push(`<div class="trc-note text-bad">${cashNow < 0
+      ? `Cash shortfall: ${esc(formatMoney(Math.abs(cashNow), rc))}. Being overdrawn lowers your credit score and raises stress each month. Cut costs, earn money or sell assets.`
       : 'No cash left. Paid activities need cash; free activities are still available.'}</div>`);
   }
   if (r.moneyLines.some(l => /Monthly (housing|living costs|debt payments|family support)/.test(l.label))) {
     noteBits.push('<span title="Bills already deducted." aria-label="Information">ⓘ</span>');
   }
   if (r.wentWithout > 0) noteBits.push(`<div class="trc-note text-bad">You are at your credit limit, so about ${esc(aboutMoney(r.wentWithout, rc))} of this month's costs went unpaid. You went without, and your health, happiness and calm take the hit. This is not added to your debt. ${S.year <= (S.money?.bankruptUntilYear ?? -1) ? `Debt relief is already in use, so new credit is closed until ${esc(String(S.money.bankruptUntilYear + 1))}: only earning or selling something helps.` : 'Cash relief clears the debt but blocks new credit for seven years, and it is offered again each year while you stay this deep. Work and sales are in the Career and Finance tabs.'}</div>`);
-  if (r.sceneWaiting) noteBits.push(`<div class="trc-note">A decision is waiting at the top of this page.</div>`);
+  if (sceneWaitingNow) noteBits.push(`<div class="trc-note">A decision is waiting at the top of this page.</div>`);
   if (r.gameOver) noteBits.push(`<div class="trc-note">This life has ended.</div>`);
   if (quiet) noteBits.push(`<div class="trc-note muted">No decision came up this year; work, school and home ran as they were. The tabs are where you change that.</div>`);
 

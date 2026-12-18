@@ -2,14 +2,14 @@ import{maritalCompanyValue,companyMaritalShare}from'./companyMarital.js';
 /* Asset split is a simplified game settlement. Child support comes from
    the per-country table in data/childSupportTables.js, labelled there as
    sourced (published rates) or modelled from local salary/rent data. */
-import {nextId,recordJournal,walletMove,moveBalance,getCoupleForSpouse} from '../core/schema.js';
+import {nextId,recordJournal,walletMove,moveBalance,getCoupleForSpouse,propertyDebtPrincipalLocal} from '../core/schema.js';
 import {getCountry,formatMoney} from '../data/countries.js';
 import {eraLocalCost,convertCurrency} from '../data/economy.js';
 import {carValueInPlayerMoney} from './carResale.js';
 import {childSupportQuote,supportEligible,supportDurationText} from '../data/childSupportTables.js';
 export function recordMarriageAssets(S,couple){
   couple.assetBaseline={year:S.year,country:S.country,liquid:S.money.cash+S.money.savings,
-    propertyIds:(S.housing.properties||[]).map(p=>p.id),carIds:(S.cars||[]).map(p=>p.id),investments:(S.investments||[]).map(i=>({assetId:i.assetId,valueLocal:i.valueLocal||0})),businesses:(S.career.businesses||[]).map(b=>({id:b.id,equityOwned:b.equityOwned??100,netValue:maritalCompanyValue(b),currency:b.figuresCurrency||b.country||S.country})),pensionPot:S.career.market?.pension?.pot||0};
+    propertyIds:(S.housing.properties||[]).map(p=>p.id),landIds:(S.housing.lands||[]).map(p=>p.id),carIds:(S.cars||[]).map(p=>p.id),certificates:(S.money.certificates||[]).reduce((n,c)=>n+Math.max(0,Number(c.principal)||0),0),goldGrams21k:Math.max(0,Number(S.money.goldGrams21k)||0),investments:(S.investments||[]).map(i=>({assetId:i.assetId,valueLocal:i.valueLocal||0})),businesses:(S.career.businesses||[]).map(b=>({id:b.id,equityOwned:b.equityOwned??100,netValue:maritalCompanyValue(b),currency:b.figuresCurrency||b.country||S.country})),pensionPot:S.career.market?.pension?.pot||0};
 }
 /* Children a support order can cover: the order country's table decides
    (UK past 16 only in qualifying education on the record), not a flat 18. */
@@ -22,6 +22,7 @@ function payCost(S,amount,label){
 }
 export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=false,prenup=false,assetMode='sell'}={}){
   S.marriage.divorceOrders??=[];
+  if(couple?.divorceSettledAt)return S.marriage.divorceOrders.find(o=>o.id===couple.divorceSettledAt.orderId)||{alreadySettled:true,spouseAward:0,soldAssets:[],keptAssets:[]};
   const baseline=couple?.assetBaseline;
   const fee=eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest*(contested?3:1),S.country,S.year);
   payCost(S,fee,'Divorce legal fees');
@@ -30,11 +31,23 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
     S.housing.properties=(S.housing.properties||[]).filter(p=>{
       if(baseline?.propertyIds?.includes(p.id))return true;
       const value=Math.max(0,Number(p.valueInPlayerMoney)||convertCurrency(p.nativeValue||0,p.country||S.country,S.country,S.year));
-      const debt=p.nativeInstallmentRemaining!=null?convertCurrency(p.nativeInstallmentRemaining,p.country||S.country,S.country,S.year):Number(p.installmentRemaining)||0;
+      const debt=propertyDebtPrincipalLocal(p)+(p.units||[]).reduce((n,u)=>n+propertyDebtPrincipalLocal(u),0);
       if(assetMode==='buyout'){buyoutEquity+=Math.max(0,value-debt);kept.push({id:p.id,name:p.name,country:p.country,value,debt,kind:'property'});return true;}
       const closingFee=Math.round(value*.025);assetProceeds+=value-closingFee-debt;sold.push({id:p.id,name:p.name,country:p.country,value,debt,closingFee,kind:'property'});
+      /* A sold home leaves nothing behind: its mortgage loan is cleared
+         from the proceeds (the debt above), and a tenant's held deposit
+         is returned to the tenant, not kept as settlement money. */
+      S.money.loans=(S.money.loans||[]).filter(l=>l.propertyId!==p.id);
+      const heldDeposit=p.landlord?.deposit?.held?Math.max(0,Number(p.landlord.deposit.amountLocal)||0):0;
+      if(heldDeposit>0){assetProceeds-=heldDeposit;sold[sold.length-1].tenantDepositReturned=heldDeposit;if(p.landlord?.tenant)p.landlord.tenant=null;p.landlord.deposit.held=false;}
       if(S.housing.currentHomeId===p.id){S.housing.mode='rent';S.housing.currentHomeId=null;S.housing.currentHomeName='Post-divorce modest rental';S.housing.monthlyRent=eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest,S.country,S.year);S.housing.rentIndexedYear=S.year;}
       return false;
+    });
+    S.housing.lands=(S.housing.lands||[]).filter(land=>{
+      if(baseline?.landIds?.includes(land.id))return true;
+      const value=Math.max(0,Number(land.valueInPlayerMoney)||convertCurrency(land.nativeValue||0,land.country||S.country,S.country,S.year));
+      if(assetMode==='buyout'){buyoutEquity+=value;kept.push({id:land.id,name:land.name,country:land.country,value,debt:0,kind:'land'});return true;}
+      const closingFee=Math.round(value*.025);assetProceeds+=value-closingFee;sold.push({id:land.id,name:land.name,country:land.country,value,debt:0,closingFee,kind:'land'});return false;
     });
     S.cars=(S.cars||[]).filter(car=>{
       if(baseline?.carIds?.includes(car.id))return true;
@@ -50,13 +63,14 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
     for(const cd of S.money.certificates||[])walletMove(S,Math.max(0,Number(cd.principal)||0),'Certificate liquidated for divorce','family');
     S.money.certificates=[];
   }
-  const protectedLiquid=baseline?convertCurrency(baseline.liquid,baseline.country,S.country,S.year):0;
+  const protectedLiquid=baseline?convertCurrency((baseline.liquid||0)+(baseline.certificates||0),baseline.country,S.country,S.year):0;
   const divisible=prenup?0:Math.max(0,S.money.cash+S.money.savings-protectedLiquid);
   const spouseAward=Math.round((divisible+buyoutEquity)*.5);payCost(S,spouseAward,`Divorce share paid to ${spouse.firstName}`);
   if(spouse.career)spouse.career.savingsLocal=(spouse.career.savingsLocal||0)+convertCurrency(spouseAward,S.country,spouse.residenceCountry||S.country,S.year);
   if(!prenup){
     for(const inv of S.investments||[]){const base=convertCurrency(baseline?.investments?.find(x=>x.assetId===inv.assetId)?.valueLocal||0,baseline?.country||S.country,S.country,S.year);const transfer=Math.max(0,(inv.valueLocal||0)-base)*.5;if(transfer>0){const old=inv.valueLocal;inv.valueLocal-=transfer;inv.costBasisLocal=(inv.costBasisLocal||0)*(inv.valueLocal/old);spouse.divorceInvestments??=[];spouse.divorceInvestments.push({assetId:inv.assetId,value:transfer,country:S.country});financialTransfers.push({kind:'investment',name:inv.name||inv.assetId,value:transfer});}}
     for(const biz of S.career.businesses||[]){if(biz.dead)continue;const share=companyMaritalShare(S,biz,couple);if(share<=0)continue;biz.equityOwned=(biz.equityOwned??100)-share;biz.divorceCoOwners??=[];biz.divorceCoOwners.push({personId:spouse.id,equityPercent:share});financialTransfers.push({kind:'business-equity',name:biz.name,percent:share});}
+    {const excessGold=Math.max(0,(Number(S.money.goldGrams21k)||0)-(baseline?Number(baseline.goldGrams21k)||0:0));const transferGrams=Math.round(excessGold*5)/10;if(transferGrams>0){S.money.goldGrams21k=Math.round(((Number(S.money.goldGrams21k)||0)-transferGrams)*10)/10;spouse.goldGrams21k=Math.round(((Number(spouse.goldGrams21k)||0)+transferGrams)*10)/10;financialTransfers.push({kind:'gold',name:'21K gold',grams:transferGrams});}}
     const pen=S.career.market?.pension;if(pen){const transfer=Math.max(0,(pen.pot||0)-convertCurrency(baseline?.pensionPot||0,baseline?.country||S.country,S.country,S.year))*.5;pen.pot-=transfer;spouse.divorcePension={balance:(spouse.divorcePension?.balance||0)+transfer,country:S.country};if(transfer)financialTransfers.push({kind:'private-pension',value:transfer});}
   }
   const children=divorceChildren(S,spouse.id);
@@ -72,6 +86,7 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   const monthly=support.monthly;
   const order={id:nextId(S,'divorce'),spouseId:spouse.id,year:S.year,month:S.month,country:S.country,legalFees:fee,spouseAward,soldAssets:sold,keptAssets:kept,financialTransfers,assetMode,custody:result,childIds:children.map(c=>c.id),payer,monthlySupport:monthly,arrears:0,contested,baselineKnown:!!baseline,supportBasis:support.basis,supportLaw:support.law,supportLabel:support.label,supportSource:support.source,supportDerivation:support.derivation,supportAgeLimit:support.ageLimit,supportEducationExtensionToAge:support.educationExtensionToAge,supportTier:support.tier,supportBasisLabel:support.basisLabel};
   S.marriage.divorceOrders.push(order);
+  if(couple)couple.divorceSettledAt={year:S.year,month:S.month,orderId:order.id};
   for(const ch of children){ch.custody={orderId:order.id,arrangement:result,otherParentId:spouse.id,playerNightsPer14:result==='shared'?7:result==='player'?11:3};ch.householdWith=result==='spouse'?spouse.id:'player';}
   spouse.householdWith=spouse.id;spouse.maritalStatus='divorced';spouse.spouseIds=(spouse.spouseIds||[]).filter(id=>id!=='player');spouse.role='ex_spouse';spouse.relationLabel='Ex-spouse';
   recordJournal(S,`Divorce settled: ${sold.length} marital properties/cars sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Who the children live with ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer} under ${support.basisLabel}, ${supportDurationText(support)}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} No automatic fault penalty for infidelity.`,'family');
@@ -131,7 +146,7 @@ export function completeSupportReviews(S){
 export function divorceBuyoutRequired(S,spouseId){
  const couple=getCoupleForSpouse(S,spouseId);
  const base=couple?.assetBaseline;
- const homes=(S.housing.properties||[]).filter(p=>!base?.propertyIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,(p.valueInPlayerMoney||0)-(p.installmentRemaining||0)),0);
+ const homes=(S.housing.properties||[]).filter(p=>!base?.propertyIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,(p.valueInPlayerMoney||0)-propertyDebtPrincipalLocal(p)-(p.units||[]).reduce((m,u)=>m+propertyDebtPrincipalLocal(u),0)),0);
  const cars=(S.cars||[]).filter(p=>!base?.carIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,carValueInPlayerMoney(S,p)-(S.money.loans||[]).filter(l=>l.carId===p.id).reduce((a,l)=>a+(l.balance||0),0)),0);
  const liquid=Math.max(0,S.money.cash+S.money.savings-(base?convertCurrency(base.liquid,base.country,S.country,S.year):0));
  return Math.ceil((homes+cars+liquid)*.5)+eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest,S.country,S.year);

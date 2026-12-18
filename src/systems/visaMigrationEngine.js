@@ -16,7 +16,7 @@ import {chargeFamilyEducation} from './educationFunding.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
-import { getCountry, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce, aboutMoney } from '../data/countries.js';
+import { getCountry, COUNTRY_IDS, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce, aboutMoney } from '../data/countries.js';
 import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
 import { licenceById, licenceLabel, licenceLock, uaeTier1Exempt } from './professionalLicences.js';
 import { getUniversitiesFor, CAREER_TRACKS } from '../data/institutions.js';
@@ -75,7 +75,10 @@ export function ensurePassportBeforeVisas(S) {
 export function passportRenewalQuote(S, countryId = null) {
   const target = countryId || S.legal.passports[0]?.country || S.homeCountry;
   const minor = (S.player?.age ?? 99) < 18;
-  return { target, feeLocal: Math.round(convertCurrency(145, 'usa', S.country, S.year)), minor, payer: minor ? 'parents' : 'you' };
+  const existing = (S.legal.passports || []).find(p => p.country === target);
+  const validYrs = getCountry(target).passportValidityYears || 10;
+  const newExpiry = Math.max(S.year, Number(existing?.expiresYear) || 0) + validYrs;
+  return { target, feeLocal: Math.round(convertCurrency(145, 'usa', S.country, S.year)), minor, payer: minor ? 'parents' : 'you', newExpiry, currentExpiry: existing?.expiresYear || null, alreadyRenewedThisYear: existing?.renewedYear === S.year };
 }
 
 export function renewPassport(S, countryId = null) {
@@ -87,6 +90,11 @@ export function renewPassport(S, countryId = null) {
   }
 
   const cObj = getCountry(target);
+  const existingBook = (S.legal.passports || []).find(p => p.country === target);
+  /* One renewal a year per booklet: a second click in the same year used
+     to charge the full fee again and stack another validity period. */
+  if (existingBook?.renewedYear === S.year)
+    return { ok: false, msg: `Your ${cObj.adjective} passport was already renewed in ${S.year} and runs to ${existingBook.expiresYear}. Renewing it again this year would only charge the fee twice, so nothing was charged.` };
   const { feeLocal, minor } = passportRenewalQuote(S, target);
   if (minor) {
     if (!chargeFamilyEducation(S, feeLocal)) return { ok: false, msg: `Your parents cannot cover the ${formatMoney(feeLocal, S.country)} passport fee right now, so nothing was charged.` };
@@ -96,20 +104,24 @@ export function renewPassport(S, countryId = null) {
   }
   const existing = S.legal.passports.find(p => p.country === target);
   const validYrs = cObj.passportValidityYears || 10;
+  /* Renewing early adds the new validity to the years already paid for:
+     a booklet valid to 2030 renewed in 2025 runs to 2040, not 2035.
+     Charging the fee and handing back the same expiry was the defect. */
+  const newExpiry = Math.max(S.year, Number(existing?.expiresYear) || 0) + validYrs;
   if (existing) {
     existing.issuedYear = S.year;
-    existing.expiresYear = S.year + validYrs;
+    existing.expiresYear = newExpiry;
     existing.renewedYear = S.year;
   } else {
-    S.legal.passports.push({ country: target, issuedYear: S.year, expiresYear: S.year + validYrs, renewedYear: S.year });
+    S.legal.passports.push({ country: target, issuedYear: S.year, expiresYear: newExpiry, renewedYear: S.year });
   }
 
   recordJournal(
     S,
-    `Renewed your ${cObj.adjective} passport${S.country !== target ? ` through the ${cObj.adjective} Consulate` : ''}, valid until ${S.year + validYrs}; ${minor ? 'your parents' : 'you'} paid the ${formatMoney(feeLocal, S.country)} fee.`,
+    `Renewed your ${cObj.adjective} passport${S.country !== target ? ` through the ${cObj.adjective} Consulate` : ''}, valid until ${newExpiry}; ${minor ? 'your parents' : 'you'} paid the ${formatMoney(feeLocal, S.country)} fee.`,
     'visa'
   );
-  return { ok: true, msg: `Passport renewed until ${S.year + validYrs}! ${minor ? 'Your parents' : 'You'} paid the ${formatMoney(feeLocal, S.country)} fee.` };
+  return { ok: true, msg: `Passport renewed until ${newExpiry}! ${minor ? 'Your parents' : 'You'} paid the ${formatMoney(feeLocal, S.country)} fee.` };
 }
 
 /* Batch12: the deterministic half of the border check, with no dice in
@@ -170,6 +182,18 @@ export function visaApplicationBlock(S, key, label) {
    the same waiting record, so the clock on the passport screen and the
    monthly decision are one system, not a second timer. */
 export function lodgeWaitingApplication(S, app) { return lodgeVisaApplication(S, app); }
+/* Withdrawing a waiting application closes it at once; the lodged fee is
+   the embassy's, as the application card said, and no refusal cooldown is
+   recorded for a withdrawal the player chose. */
+export function withdrawVisaApplication(S, key) {
+  const apps = visaApps(S);
+  const idx = apps.findIndex(a => a.key === key);
+  if (idx < 0) return { ok: false, msg: 'That application is no longer waiting, so there is nothing to withdraw.' };
+  const [app] = apps.splice(idx, 1);
+  const label = app.label || 'visa';
+  recordJournal(S, `Withdrew the ${label} application before a decision. The fee already paid is not returned.`, 'visa');
+  return { ok: true, msg: `Withdrew the ${label} application. The fee already paid is not returned.` };
+}
 function lodgeVisaApplication(S, app) {
   const interview = app.interviewChance != null ? chance(S, app.interviewChance) : false;
   /* An interview adds about a month, and the printed weeks must say so:
@@ -2421,10 +2445,10 @@ export function consularTripFunds(S, spec) {
   }
   const days = STAY_DAYS[spec.id] || 30;
   const oneWay = Math.max(1, Math.round(convertCurrency(110, 'usa', S.country, S.year)));
-  const basket = dest ? ((getCountry(dest) || {}).monthlyBasket2026 || {}) : {};
+  const basket = dest && COUNTRY_IDS.includes(dest) ? ((getCountry(dest) || {}).monthlyBasket2026 || {}) : {};
   const dailyDest = Math.max(1, Math.round(((Number(basket.foodAdult) || 3000) + (Number(basket.transport) || 1000)) / 30));
   let daily;
-  try { daily = dest ? Math.max(1, Math.round(convertCurrency(dailyDest, dest, S.country, S.year))) : Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
+  try { daily = dest && COUNTRY_IDS.includes(dest) ? Math.max(1, Math.round(convertCurrency(dailyDest, dest, S.country, S.year))) : Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
   catch (e) { daily = Math.max(1, Math.round(convertCurrency(60, 'usa', S.country, S.year))); }
   return { days, oneWay, daily, total: oneWay * 2 + daily * days };
 }
@@ -2540,12 +2564,30 @@ export function visaFreeForSpec(S, spec) {
   return (spec?.covers || []).some(c => (S.legal.citizenships || []).includes(c) || visaFreeWithPassport(S, c));
 }
 
+/* Every destination has a desk. The five named consular products cover
+   eight countries; the rest get their own modelled visit-visa desk with
+   the same fee, funds and decision machinery, instead of a travel block
+   pointing at an Embassy Visa Desk that then said the category did not
+   exist. */
+const VISIT_ONLY_COUNTRY_NAMES = { lbn: 'Lebanon', qat: 'Qatar', omn: 'Oman', mar: 'Morocco', esp: 'Spain', grc: 'Greece', prt: 'Portugal', aut: 'Austria', cze: 'Czechia', isl: 'Iceland', kor: 'South Korea', tha: 'Thailand', mdv: 'Maldives', idn: 'Indonesia', vnm: 'Vietnam', phl: 'Philippines', mex: 'Mexico', per: 'Peru', nzl: 'New Zealand', fji: 'Fiji', zaf: 'South Africa', ken: 'Kenya', tza: 'Tanzania', mus: 'Mauritius' };
+export function visitVisaSpecFor(destCountry) {
+  if (!destCountry || !/^[a-z]{3}$/.test(destCountry)) return null;
+  const name = COUNTRY_IDS.includes(destCountry) ? getCountry(destCountry).name : VISIT_ONLY_COUNTRY_NAMES[destCountry];
+  if (!name) return null;
+  return CONSULAR_TOURIST_VISAS.find(v => v.covers.includes(destCountry))
+    || { id: `visit_${destCountry}`, regionLabel: `${name} Visit Visa`, covers: [destCountry], feeUsd: 60, validYears: 1, minBankUsd: 2000, ruleCode: 'Visit visa (modelled)' };
+}
+export function embassyDeskSpecs(S) {
+  const covered = new Set(CONSULAR_TOURIST_VISAS.flatMap(v => v.covers));
+  const generic = COUNTRY_IDS.filter(c => !covered.has(c)).map(c => visitVisaSpecFor(c));
+  return [...consularVisasForYear(S.year), ...generic];
+}
 export function needsTouristVisaFor(S, destCountry) {
   if (!destCountry || destCountry === S.country) return null;
   if (S.legal.citizenships.includes(destCountry)) return null;
   if (visaFreeWithPassport(S, destCountry)) return null;
-  const reqSpec = CONSULAR_TOURIST_VISAS.find(v => v.covers.includes(destCountry));
-  if (!reqSpec) return { id: `visit_${destCountry}`, regionLabel: `${getCountry(destCountry)?.name || destCountry} Visit Visa`, covers: [destCountry], feeUsd: 60, validYears: 1, minBankUsd: 2000, ruleCode: 'Visit visa (modelled)' };
+  const reqSpec = visitVisaSpecFor(destCountry);
+  if (!reqSpec) return null;
   const active = (S.legal.touristVisas || []).find(tv => tv.id === reqSpec.id && tv.expiresYear > S.year);
   return active ? null : reqSpec;
 }
@@ -2553,13 +2595,14 @@ export function needsTouristVisaFor(S, destCountry) {
 
 function lodgeTourist(S, spec, era, feeLocal, key, refusal, sponsorRecord, borderline) {
   const interviewChance = { us_b1b2: 0.7, uk_visitor: 0.35, schengen_c: 0.3, can_trv: 0.35, jpn_evisa: 0.1 }[spec.id] ?? 0.3;
-  const app = lodgeVisaApplication(S, { key, kind: 'tourist', visaId: spec.id, feeLocal, refusal, sponsorRecord, borderline, interviewChance });
+  const app = lodgeVisaApplication(S, { key, kind: 'tourist', visaId: spec.id, label: era.label, feeLocal, refusal, sponsorRecord, borderline, interviewChance });
   recordJournal(S, `Applied for the ${era.label}. ${app.interview ? 'The embassy wants an interview. ' : ''}A decision takes about ${app.weeks} weeks.`, 'visa');
   return { ok: true, pending: true, msg: `Application sent. ${app.interview ? 'Interview first. ' : ''}A decision is due in about ${app.weeks} weeks.` };
 }
 export function applyConsularTouristVisa(S, visaId) {
   ensureExtendedState(S);
-  const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === visaId);
+  const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === visaId)
+    || (String(visaId || '').startsWith('visit_') ? visitVisaSpecFor(String(visaId).slice(6)) : null);
   if (!spec) return { ok: false, msg: 'Visa category not found.' };
   if (visaFreeForSpec(S, spec)) return { ok: false, msg: 'Your passport enters with no tourist visa. No fee is due.' };
 
@@ -2591,10 +2634,12 @@ export function applyConsularTouristVisa(S, visaId) {
   if (S.money.cash < feeLocal) {
     return { ok: false, msg: `Need ${formatMoney(feeLocal, S.country)} ${feeWord} ${MODELLED_MARK}.` };
   }
+  /* The funds the desk sees are counted before its own fee leaves the
+     account: exactly-enough money used to become short by the fee. */
+  const liquidTotal = Math.max(0, S.money.cash) + Math.max(0, S.money.savings);
   walletMove(S, -feeLocal, `Embassy fee: ${era.label}`, 'visa');
 
   // Consular Officer Adjudication: Financial Solvency + Home Ties (Job / Uni / Enterprise / Real Estate / Spouse)
-  const liquidTotal = Math.max(0, S.money.cash) + Math.max(0, S.money.savings);
   const trip = consularTripFunds(S, spec);
   const reqBankLocal = trip.total;
   const hasHomeTies = !!(S.career.employed&&S.career.job) || getBusinesses(S).some(b=>b&&b.status!=='closed'&&!b.closed&&b.country===S.country) || !!S.education.university || S.housing.properties.some(p=>p.country===S.country) || S.relations.spouseIds.some(id=>S.people[id]?.alive&&S.people[id]?.residenceCountry===S.country);
