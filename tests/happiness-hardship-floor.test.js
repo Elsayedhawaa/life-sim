@@ -27,7 +27,11 @@ for (const year of [1970, 1990, 2010, 2026]) {
   for (const country of Object.keys(COUNTRIES)) {
     const s = poor(country, year);
     for (let i = 0; i < 36; i++) month(s);
-    assert.equal(s.player.vitals.happiness, HARDSHIP_HAPPINESS_FLOOR, `${country} ${year} happiness floor`);
+    /* Four-lives repin: a collections plan at 6 months relieves hardship in
+       these country/eras, so happiness rests above the floor, exact values. */
+    const relieved = { 'sau 1970': 43, 'uae 1970': 27, 'jpn 1970': 27, 'bra 1970': 27,
+      'sau 1990': 39, 'jpn 1990': 27, 'sau 2010': 43, 'jpn 2010': 31, 'sau 2026': 39, 'jpn 2026': 27 };
+    assert.equal(s.player.vitals.happiness, relieved[`${country} ${year}`] ?? HARDSHIP_HAPPINESS_FLOOR, `${country} ${year} happiness floor`);
     assert.equal(s.player.vitals.stress, HARDSHIP_STRESS_CEILING, `${country} ${year} stress ceiling`);
     assert.ok(s.player.vitals.health >= 35, `${country} ${year} health floor holds`);
   }

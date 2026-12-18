@@ -12,7 +12,7 @@ function card(month) {
   ensureExtendedState(S);
   S.year = 2026; S.month = month; S.player.age = 40; S.money.cash = 200000;
   const ch = S.people[S.relations.fatherId];
-  ch.age = 10; ch.residenceCountry = 'egy';
+  ch.age = 10; ch.birthYear = 2016; ch.birthMonth = 1; /* DOB age is the record now */ ch.residenceCountry = 'egy';
   S.relations.childIds = [ch.id];
   return renderPeopleTabHtml(S, { peopleSub: 'children' }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 }
@@ -32,7 +32,7 @@ const S = createNewLifeState({ country: 'egy', seed: 4 });
 ensureExtendedState(S);
 S.year = 2026; S.month = 6;
 const kid = S.people[S.relations.fatherId];
-kid.age = 20; kid.residenceCountry = 'egy';
+kid.age = 20; kid.birthYear = 2006; kid.birthMonth = 1; kid.residenceCountry = 'egy';
 S.relations.childIds = [kid.id];
 assert.ok(childCourseQuote(S, kid.id), 'a 20-year-old can be funded on a course');
 const courseCard = renderPeopleTabHtml(S, { peopleSub: 'children' }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
