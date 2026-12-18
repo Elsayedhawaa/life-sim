@@ -320,38 +320,42 @@ export function assignStage(S, cond) {
    (x0.95 success — JUDGMENT CALL, deprivation-gap mechanism), private is
    immediate and full. Insurance cuts the private bill.
    -------------------------------------------------------------------------- */
-export function treatmentCostLocal(S, cond, care) {
-  /* A child is never billed: parents/guardians and the public system carry
-     a minor's treatment. The adult bill is never offered to a child. */
-  if ((S.player?.age ?? 18) < 18) return 0;
+export function treatmentCostQuote(S, cond, care) {
+  /* The bill, itemised: full price, what the public system carries,
+     what your cover pays, and what you pay. Cover applies on both
+     routes — a policy that only discounted private care read as no
+     discount at all on the public route. */
+  const minor = (S.player?.age ?? 18) < 18;
   const baseUsd = cond.treatmentUsd2026 ?? MEDICAL_CONDITIONS.find(c=>c.id===cond.id)?.treatmentUsd2026 ?? 8500;
-  let usd = baseUsd;
+  const toLocal = usd => Math.max(0, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
+  const fullBill = toLocal(baseUsd);
+  let routeUsd = baseUsd, publicPays = 0;
   if (care === 'public') {
     const cObj = getCountry(S.country);
-    usd = baseUsd * 0.22 * (1 - (cObj.healthcare?.publicCoveragePct || 0) * 0.7);
-  } else {
-    /* v2.9 — the charge follows the cover you actually hold, and the
-       Medical tab states exactly this rule: a private policy
-       (S.insurance.health) pays about a quarter of the private bill; any
-       other confirmed cover — an employer plan or the public system
-       (S.medical.healthInsurance, the ONE cover flag) — pays about 45%
-       off; with no confirmed cover (typical cover in the USA, limited
-       cover in Egypt, or unemployed) the bill is charged IN FULL. Being
-       merely employed gives no discount.
-       v2.12 — hospital staff are the one exception to "merely employed
-       gives no discount": staff treatment at your own hospital
-       (staffTreatmentEligible — medicine / nursing jobs) cuts your own
-       private bill to about a quarter, the same depth as a private
-       policy, and it is checked before the employer-plan rate so staff
-       are never charged the worse rate. The Medical tab states this too,
-       and the diagnosis scene charges the same factor. */
-    if (S.insurance?.health) usd *= 0.25;
-    else if (staffTreatmentEligible(S)) usd *= 0.25;
-    else if (S.medical?.healthInsurance) usd *= 0.55;
+    routeUsd = baseUsd * 0.22 * (1 - (cObj.healthcare?.publicCoveragePct || 0) * 0.7);
+    publicPays = Math.max(0, fullBill - toLocal(routeUsd));
   }
-  return Math.max(0, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
+  let coverShare = 0, coverLabel = 'no health cover';
+  if (S.insurance?.health) { coverShare = 0.75; coverLabel = 'your private health policy'; }
+  else if (staffTreatmentEligible(S)) { coverShare = 0.75; coverLabel = 'staff treatment at your own hospital'; }
+  else if (S.medical?.healthInsurance) { coverShare = 0.45; coverLabel = 'your health cover'; }
+  const routeBill = toLocal(routeUsd);
+  const youPay = minor ? 0 : Math.round(routeBill * (1 - coverShare));
+  const coverPays = minor ? routeBill : routeBill - youPay;
+  return { care, fullBill, publicPays, routeBill, coverPays: minor ? 0 : coverPays,
+    coverShare, coverLabel: minor ? 'parents and the public system' : coverLabel, youPay };
 }
-
+export function treatmentCostLocal(S, cond, care) {
+  return treatmentCostQuote(S, cond, care).youPay;
+}
+export function treatmentQuoteLine(S, cond, care, money) {
+  const q = treatmentCostQuote(S, cond, care);
+  const parts = [`full bill ${money(q.fullBill)}`];
+  if (q.publicPays > 0) parts.push(`the public system carries ${money(q.publicPays)}`);
+  if (q.coverPays > 0) parts.push(`${q.coverLabel} pays ${money(q.coverPays)} (${Math.round(q.coverShare * 100)}% of the rest)`);
+  parts.push(`you pay ${money(q.youPay)}`);
+  return parts.join(', ');
+}
 export function treatmentSuccessProb(S, cond, care) {
   const age = S.player.age;
   const fitness = S.skills?.fitness ?? 50;
@@ -395,6 +399,7 @@ export function treatmentOptions(S, cond) {
   return ['private', 'public'].map(care => ({
     care,
     cost: treatmentCostLocal(S, cond, care),
+    quote: treatmentCostQuote(S, cond, care),
     successProb: treatmentSuccessProb(S, cond, care)
   }));
 }

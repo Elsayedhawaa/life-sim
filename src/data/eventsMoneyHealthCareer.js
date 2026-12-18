@@ -4351,15 +4351,15 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_health_allergy_season',
         category: 'health',
         title: "Allergy Season Arrives",
-        text: `Every spring the same thing: streaming eyes, endless sneezing, and a nose that will not stop running. The pollen count is high, and your body reacts like it is under attack.`,
+        text: `Every spring the same thing: streaming eyes, endless sneezing, and a nose that will not stop running. The pollen count is high, and your body reacts like it is under attack. A month of allergy medicine costs ${formatMoney(A, S.country)}.`,
         choices: [
           {
-            label: "Take allergy medicine daily",
+            label: `Take allergy medicine daily for a month, ${formatMoney(A, S.country)}`,
             effect: (st) => {
               walletMove(st, -A, 'Take allergy medicine daily', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
-              recordJournal(st, `You took allergy medicine daily, ${formatMoney(A, S.country)} a month, and the spring became bearable.`, 'health');
+              recordJournal(st, `You took allergy medicine daily for a month, ${formatMoney(A, S.country)} in all, and the spring became bearable.`, 'health');
             },
           },
           {

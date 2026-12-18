@@ -68,8 +68,27 @@ function applyResaleCaps(S, car, value) {
   }
   const paid = Math.round(Number(car?.ledger?.price) || 0);
   const boughtYear = Number(car?.boughtYear) || 0;
+  const heldYears = boughtYear > 0 && Number(S?.year) > 0 ? Number(S.year) - boughtYear : 0;
+  const modelYear = carModelYear(car);
+  const carAge = modelYear && Number(S?.year) > 0 ? Number(S.year) - modelYear : heldYears;
   if (paid > 0 && boughtYear > 0 && Number(S?.year) > 0 && boughtYear >= Number(S.year) && v > paid) {
     v = paid; capped = 'bought-this-year';
+  } else if (paid > 0 && (heldYears >= 15 || carAge >= 20) && v > paid) {
+    /* A car held for decades, or decades old, does not sell above what
+       was paid for it: depreciation and condition have had their years,
+       whatever a floor or a curve says in nominal money. */
+    v = paid; capped = 'old-car-purchase-price';
+  }
+  /* Outside the Egyptian curve, a book value is depreciation, not
+     appreciation: next year it cannot flip above what was paid, and an
+     aged car cannot climb back over its purchase price on an inflation
+     floor. The cap steps down with years held. */
+  if (country !== 'egy' && paid > 0 && boughtYear > 0 && Number(S?.year) > boughtYear) {
+    const held = Number(S.year) - boughtYear;
+    const cap = Math.round(paid * Math.max(0.15, Math.pow(0.88, held)));
+    /* The stepped cap still sets the value for an old car, but the
+       old-car cap is the reason named: it is the stricter story. */
+    if (v > cap) { v = cap; if (capped !== 'old-car-purchase-price') capped = 'held-years'; }
   }
   return { value: v, capped };
 }
@@ -82,7 +101,7 @@ export function carResaleLocal(S, car) {
   const country = car.country || S?.country || null;
   if (country !== 'egy') {
     const { value, capped } = applyResaleCaps(S, car, bookValue(car));
-    return { ok: true, value, source: 'book', label: capped ? 'book value, capped at the price paid this year' : 'book value', note: null, ...(capped ? { capped } : {}) };
+    return { ok: true, value, source: 'book', label: capped === 'held-years' ? 'book value, capped below the price paid for the years held' : capped === 'old-car-purchase-price' ? 'book value, capped below the price paid for it after all these years' : capped ? 'book value, capped at the price paid this year' : 'book value', note: null, ...(capped ? { capped } : {}) };
   }
   const modelYear = carModelYear(car);
   const curve = modelYear ? usedResaleFor(carModelName(car), modelYear) : { ok: false, reason: 'no_year' };
@@ -92,6 +111,8 @@ export function carResaleLocal(S, car) {
     return { ...curve, value, capped,
       label: capped === 'new-list'
         ? 'median asking price, capped below the new list price of the same model'
+        : capped === 'old-car-purchase-price'
+        ? 'median asking price, capped at the price paid for it'
         : 'median asking price, capped at the price paid this year',
       note: capped === 'new-list'
         ? `median asking price of ${curve.listings} adverts, capped below the new list price of the same model so a used car never resells above the new one. Asking prices, not completed sales.`

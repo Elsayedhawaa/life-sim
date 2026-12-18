@@ -123,7 +123,7 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const html = renderFinanceTabHtml(S, { finSub: 'banks' });
   const vis = strip(visibleHtml(html));
   ok(vis.includes('Savings Account used first if a bill would leave your cash short EMPTY APY 9.16% BALANCE 0 EGP Why this rate Where it came from: nothing saved here yet.')
-    && vis.includes('Bank certificate that pays high interest Locked away for 1 year NEED CASH APY 16.7% Lock 22,000 EGP for 1 year')
+    && vis.includes('Bank certificate that pays high interest Locked away for 1, 3 or 5 years; interest paid monthly, principal back at maturity NEED CASH APY 16.7% Lock 22,000 EGP for 1 year at 16.7%/yr Lock 22,000 EGP for 3 years at 14.7%/yr Lock 22,000 EGP for 5 years at 14.7%/yr')
     && count(vis, /Commercial International Bank/g) === 2
     && !vis.includes('What this rate is made of'),
     `bank named on passbook and head only, lock amount exact: ${visibleWords(html)} visible words on main shape`);
@@ -134,7 +134,7 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const S = life('egy', 2026, 40, 5000000);
   const html = renderFinanceTabHtml(S, { finSub: 'markets' });
   const vis = strip(visibleHtml(html));
-  ok(vis.includes("Gold (21K gold, today's price 6,299 EGP a gram) Your gold is worth: 0 EGP Buy 5g · 31,495 EGP Buy 20g · 125,978 EGP")
+  ok(vis.includes("Gold (21K gold, today's price 6,299 EGP a gram) Your gold is worth: 0 EGP before the dealer's 1.5% spread on a sale. Buy 1g · 6,299 EGP Buy 5g · 31,495 EGP Buy 20g · 125,978 EGP Buy 100g Bar · 629,892 EGP")
     && count(vis, /Your gold is worth/g) === 1
     && !vis.includes('0g of 21K gold held') && !vis.includes('You hold no gold yet'),
     `zero gold said once, buy prices exact: ${visibleWords(html)} visible words on main shape`);

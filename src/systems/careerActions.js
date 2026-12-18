@@ -792,6 +792,32 @@ export function promotionTenureSkillBonus(S) {
   const skillBonus = avgSkill == null ? 0 : Math.max(0, Math.min(10, Math.round((avgSkill - 60) / 4)));
   return { tenureBonus, skillBonus, yearsAtFirm, avgSkill: avgSkill == null ? null : Math.round(avgSkill) };
 }
+
+/* Two-lives Slice C (2026-12-18): stepping up counts when it is recent.
+   The old sum multiplied every stepped-up entry in a whole career by 3,
+   so a long record swamped the panel while a newly eligible performer
+   could not reach the bar at all. The last 24 months count, capped at
+   +15, and the dashboard and the decision read this one helper. */
+export function recentSteppedUp(S, st = null) {
+  const state = st || ensureJobActionState(S);
+  const now = (Number(S?.year) || 0) * 12 + (Number(S?.month) || 0);
+  const recent = (state?.steppedUp || []).filter(x => {
+    const at = (Number(x?.year) || 0) * 12 + (Number(x?.month) || 0);
+    return at > 0 && now - at < 24 && now >= at;
+  });
+  return { count: recent.length, bonus: Math.min(15, recent.length * 3) };
+}
+
+/* A mentor or rival from a previous firm does not sit on this panel.
+   Mirrors liveMentor/liveRival in careerMarket.js, which cannot be
+   imported here without a cycle. */
+function atThisFirm(S, personId) {
+  const job = S?.career?.job;
+  const person = personId && S.people?.[personId];
+  if (!job || !person?.alive) return false;
+  if (person.career?.employer) return person.career.employer === job.employer;
+  return (S.relations?.colleagueIds || []).includes(personId);
+}
 function buildPromotionInterviewScene(S, nextRung) {
   const job = S.career.job;
   const boss = bossOf(S);
@@ -809,7 +835,7 @@ function buildPromotionInterviewScene(S, nextRung) {
     recurring: true,
     title: `Promotion interview, ${nextRung.title}`,
     category: 'career',
-    text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it, but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}%, you have ${st.steppedUp.length} time${st.steppedUp.length === 1 ? '' : 's'} on record stepping up for the team, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
+    text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it, but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}%, you stepped up ${recentSteppedUp(S, st).count} time${recentSteppedUp(S, st).count === 1 ? '' : 's'} in the last two years, your practised skills average ${promotionTenureSkillBonus(S).avgSkill ?? 'unrecorded'}%, you have ${promotionTenureSkillBonus(S).yearsAtFirm} year${promotionTenureSkillBonus(S).yearsAtFirm === 1 ? '' : 's'} at the firm, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
     choices: [
       {
         label: 'Talk through the numbers, what you delivered this year',
@@ -911,17 +937,21 @@ function decidePromotion(S, approach) {
   const rung = nextRung || (getMergedCareerTracks(S.year)[job.track]?.rungs?.[job.level + 1]);
   if (!rung) return;
   const boss = bossOf(S);
-  const steppedUp = st.steppedUp.length;
+  const stepped = recentSteppedUp(S, st);
+  const steppedUp = stepped.count;
   const refBonus = st.reference ? Math.min(10, st.reference.strength / 10) : 0;
   /* v2.15 W2 — a mentor's word in the room (+12) and a rival for the
      same seat (−10 if they are ahead of you, +5 if you are ahead).
-     promotionScoreParts in careerMarket.js mirrors this sum exactly. */
-  const mentorBonus = S.career.market?.mentor ? 12 : 0;
-  const rivalRec = S.career.market?.rival;
+     promotionScoreParts in careerMarket.js mirrors this sum exactly,
+     including that only a mentor/rival at THIS firm counts. */
+  const mentorRec = S.career.market?.mentor;
+  const mentorBonus = mentorRec && atThisFirm(S, mentorRec.personId) ? 12 : 0;
+  const rivalRaw = S.career.market?.rival;
+  const rivalRec = rivalRaw && atThisFirm(S, rivalRaw.personId) ? rivalRaw : null;
   const rivalTerm = !rivalRec ? 0 : (rivalRec.performance ?? 0) > job.performance ? -10 : 5;
   const rivalPerson = rivalRec ? S.people[rivalRec.personId] : null;
   const { tenureBonus, skillBonus, yearsAtFirm } = promotionTenureSkillBonus(S);
-  const score = job.performance + (boss ? boss.rel.respect : 60) + steppedUp * 3 + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus + randInt(S, 0, 20);
+  const score = job.performance + (boss ? boss.rel.respect : 60) + stepped.bonus + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus + randInt(S, 0, 20);
   /* A freeze can delay a borderline case; it does not strand a proven
      senior performer for decades. Strong reviews (88+) with five years
      at the firm always get a real decision. */
@@ -959,7 +989,7 @@ function decidePromotion(S, approach) {
   st.promotion = { rungTitle: rung.title, stage: 'rejected', appliedYear: S.year };
   let reason;
   if (rivalRec && rivalTerm < 0) reason = `${rivalPerson ? rivalPerson.firstName : 'Your rival'} had the panel's ear this time. Their performance is ${Math.round(rivalRec.performance)}% against your ${Math.round(job.performance)}%`;
-  else if (job.performance < 78) reason = `your performance (${Math.round(job.performance)}%) dipped below what the panel wanted this year`;
+  else if (job.performance < 78) reason = `your performance (${Math.round(job.performance)}%) cleared the 72% bar to apply, but the panel wanted a stronger record this year`;
   else if (steppedUp === 0) reason = 'the other candidate had led more projects and stepped up more visibly than you';
   else if (boss && boss.rel.respect < 70) reason = `${boss.firstName} could not argue your case strongly enough in the room. Their respect for you is ${Math.round(boss.rel.respect)}%`;
   else reason = 'the other candidate had more years in the grade than you';
@@ -1202,8 +1232,12 @@ export function tickCareerActionsMonthly(S) {
   }
 
   /* Warning process: three months under 45% performance earns a warning;
-     three warnings earn dismissal — never a random firing. */
-  if (job.performance < 45) st.lowPerfMonths += 1;
+     three warnings earn dismissal — never a random firing. Two-lives
+     Slice C: the first six months at a firm are probation, so a new hire
+     driven down by health or events is coached, not warned, unless
+     performance collapses under 30%. */
+  const tenureMonths = Number(job.monthsAtFirm ?? job.monthsInRole) || 0;
+  if (job.performance < 45 && (tenureMonths >= 6 || job.performance < 30)) st.lowPerfMonths += 1;
   else st.lowPerfMonths = 0;
   let justWarned = false;
   if (st.lowPerfMonths >= 3 && st.warnings < 3) {

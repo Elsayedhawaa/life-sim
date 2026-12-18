@@ -323,7 +323,8 @@ export function renderBusinessesScreen(S, listed, totals) {
      came out of nowhere. Any business on its first or second funding warning is named here, on the list, with what it loses a
      month, before he advances anything. Tapping the line opens the business where the decision is. */
   const fundingWarn = figures
-    .filter(f => f.biz && !f.biz.dead && (Number(f.biz.fundingStage) || 0) > 0 && (Number(f.biz.fundingStage) || 0) < 3)
+    .filter(f => f.biz && !f.biz.dead && (Number(f.biz.fundingStage) || 0) > 0 && (Number(f.biz.fundingStage) || 0) < 3
+      && f.m.hasPL && f.m.net < 0 && settledTense(S, f.biz.lastPL, true).word !== 'Last settled month')
     .map(f => {
       const loss = Math.max(0, Math.round(-(Number(f.m.net) || 0)));
       const second = (Number(f.biz.fundingStage) || 0) === 2;
@@ -406,6 +407,9 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
     const cover = biz.distressCoverMonths;
     const cost = Math.round(Number(biz.distressCoverCost) || 0);
     if (stage < 1 && !(typeof cover === 'number' && cover < 3)) return '';
+    /* Stored distress from an old losing month does not print over a
+       profitable settled month. */
+    if (hasPL && net.net >= 0) return '';
     const book = biz.figuresCurrency || biz.country || country;
     const coverWords = typeof cover === 'number' ? coverMonthsWords(cover) : 'none';
     const what = stage >= 2 ? 'This business is close to closing' : 'This business is losing money faster than you can carry it';
@@ -439,7 +443,7 @@ export function renderBusinessWorkspace(S, biz, area = 'overview') {
   if (!biz.dead && blockedRoleParts(biz).length) alerts.push([capFirst(blockedRoleParts(biz).join(', and ')), 'team']);
   /* v576 - the funding warning sits at the top of the business's own screen, not only inside the Money tab: it is the one
      thing on the business that needs him to decide something. */
-  if (!biz.dead && (biz.fundingStage || 0) > 0) {
+  if (!biz.dead && (biz.fundingStage || 0) > 0 && hasPL && net.net < 0 && (isLastMonth || isThisMonth)) {
     const burn = Math.max(0, Math.round(-(Number(biz.lastPL && biz.lastPL.net) || 0)));
     alerts.push([`No runway: it loses ${money(S, burn)} a month and its ${biz.tech ? 'reserve' : 'account'} does not cover it. Fund it or shut it down`, 'money']);
   }

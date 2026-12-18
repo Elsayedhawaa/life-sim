@@ -56,7 +56,7 @@ import { creditScore } from './familyName.js';
 import { clamp } from '../core/rng.js';
 import { nextId, recordJournal, walletMove } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
-import { eraDepositRates, eraLocalCost } from '../data/economy.js';
+import { eraDepositRates, eraLocalCost, convertCurrency } from '../data/economy.js';
 import { V1_LOAN_PRODUCTS } from '../data/megaFinanceAndMarkets.js';
 import { hasValidResidenceForBanking } from './economyEngine.js';
 /* v2.12 Worker 3 — the one central disabled-button reason helper. */
@@ -108,8 +108,10 @@ export function businessLoanTerms(S, amountLocal, opts = {}) {
   const monthlyPayment = r > 0
     ? Math.round((amt * r) / (1 - Math.pow(1 + r, -months)))
     : Math.round(amt / months);
-  const minAmount = product ? Math.round(eraLocalCost(product.minAmount, countryId, S.year)) : 0;
-  const maxAmount = product ? Math.round(eraLocalCost(product.maxAmount, countryId, S.year)) : 0;
+  /* No dedicated product still means a bank will lend: the fallback
+     carries era-priced amounts, so the card is never a dead end. */
+  const minAmount = Math.round(eraLocalCost(product ? product.minAmount : 10000, countryId, S.year));
+  const maxAmount = Math.round(eraLocalCost(product ? product.maxAmount : 250000, countryId, S.year));
   const reqScore = product ? Number(product.reqScore) || FALLBACK_REQ_SCORE : FALLBACK_REQ_SCORE;
   const reqIncome = product && product.reqIncome
     ? Math.round(eraLocalCost(product.reqIncome, countryId, S.year))
@@ -146,6 +148,7 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
      monthly across countries (Egypt personal 8,000 reads monthly, USA SBA
      75,000 reads annual), and the existing loan gate (takePersonalLoan)
      checks credit score only. The score + the 2-loan cap are the gates. */
+  if (biz && getBusinessLoan(S, biz)) return { ok: false, msg: `${biz.name} already carries a business loan. Clear it before borrowing again; a second loan would leave the first one orphaned.` };
   const bizName = biz?.name || (typeId ? `your planned ${typeId.replace(/_/g, ' ')}` : 'your business');
   const loan = {
     id: nextId(S, 'loan'),
@@ -166,8 +169,26 @@ export function takeBusinessLoan(S, biz, amountLocal, opts = {}) {
     biz.loanId = loan.id;
     loan.businessId = biz.id;
   }
-  walletMove(S, amt, `Business loan money paid out, ${bizName}`, 'bank');
-  recordJournal(S, `Took a ${formatMoney(amt, S.country)} business loan for ${bizName} at ${(terms.annualRate * 100).toFixed(1)}% (${formatMoney(terms.monthlyPayment, S.country)}/mo for ${terms.termYears} year${terms.termYears === 1 ? '' : 's'}). The payments run through your normal debts. Miss one and the usual fee, warning, then collections follow.`, 'money');
+  /* Borrowed for a running business, the money lands in that business's
+     own reserve, not personal cash the month then cannot find. A launch
+     loan with no business yet pays out to cash and is linked at launch. */
+  let reserveNote = '';
+  if (biz && (biz.tech || biz.enterprise)) {
+    const pot = biz.tech || biz.enterprise;
+    const book = biz.figuresCurrency || biz.country || S.country;
+    const inBook = Math.round(convertCurrency(amt, S.country, book, S.year));
+    const arrearsPaid = Math.min(Math.max(0, Math.round(Number(pot.arrears) || 0)), inBook);
+    if (arrearsPaid > 0) pot.arrears -= arrearsPaid;
+    pot.reserve = Math.max(0, Math.round(Number(pot.reserve) || 0)) + (inBook - arrearsPaid);
+    reserveNote = ` The money went into ${bizName}'s reserve${arrearsPaid > 0 ? `, clearing ${formatMoney(Math.round(convertCurrency(arrearsPaid, book, S.country, S.year)), S.country)} of unpaid company bills first` : ''}, not your personal cash.`;
+  } else if (biz) {
+    const book = biz.figuresCurrency || biz.country || S.country;
+    biz.retainedCash = Math.max(0, Math.round(Number(biz.retainedCash) || 0)) + Math.round(convertCurrency(amt, S.country, book, S.year));
+    reserveNote = ` The money went into ${bizName}'s own cash, not your personal cash.`;
+  } else {
+    walletMove(S, amt, `Business loan money paid out, ${bizName}`, 'bank');
+  }
+  recordJournal(S, `Took a ${formatMoney(amt, S.country)} business loan for ${bizName} at ${(terms.annualRate * 100).toFixed(1)}% (${formatMoney(terms.monthlyPayment, S.country)}/mo for ${terms.termYears} year${terms.termYears === 1 ? '' : 's'}).${reserveNote} The payments run through your normal debts. Miss one and the usual fee, warning, then collections follow. If the business closes, the loan stays yours.`, 'money');
   return { ok: true, msg: `Business loan approved: ${formatMoney(amt, S.country)} at ${(terms.annualRate * 100).toFixed(1)}%.`, loan, terms };
 }
 
@@ -222,6 +243,22 @@ function escHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/* The buttons carry a choice, never an amount: the figure is re-quoted
+   from today's terms at the press, so a stale button cannot borrow or
+   pay yesterday's number. */
+export function businessLoanChoiceAmount(S, biz, choice) {
+  const terms = businessLoanTerms(S, 0, { typeId: biz?.typeId || null });
+  if (!(terms.maxAmount > 0)) return 0;
+  const sample = [terms.minAmount, Math.round((terms.minAmount + terms.maxAmount) / 2), terms.maxAmount];
+  return sample[Number(choice)] || 0;
+}
+export function businessLoanExtraChoiceAmount(S, biz, choice) {
+  const loan = getBusinessLoan(S, biz);
+  if (!loan) return 0;
+  const extraOne = Math.min(loan.balance, Math.round(loan.monthlyPayment));
+  return choice === 'ten' ? Math.min(loan.balance, Math.max(extraOne, Math.round(loan.balance * 0.1))) : extraOne;
+}
+
 export function renderBusinessLoanSection(S, biz) {
   const countryId = S.country;
   const loan = biz ? getBusinessLoan(S, biz) : null;
@@ -234,8 +271,8 @@ export function renderBusinessLoanSection(S, biz) {
     <div>${escHtml(loan.label)}</div>
     <div class="muted">Balance ${formatMoney(loan.balance, countryId)} · ${formatMoney(loan.monthlyPayment, countryId)}/month · ${(loan.annualRate * 100).toFixed(1)}% APR · ${loan.remainingMonths} months left${loan.missedMonths > 0 ? ` · <strong style="color:#b3261e;">${loan.missedMonths} missed payment${loan.missedMonths === 1 ? '' : 's'}</strong>` : ''}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-      <button class="btn btn-sm" data-action="biz-loan-extra" data-biz="${escHtml(biz.id)}" data-amount="${extraOne}">Pay extra ${formatMoney(extraOne, countryId)}</button>
-      <button class="btn btn-sm" data-action="biz-loan-extra" data-biz="${escHtml(biz.id)}" data-amount="${extraTen}">Pay extra ${formatMoney(extraTen, countryId)}</button>
+      <button class="btn btn-sm" data-action="biz-loan-extra" data-biz="${escHtml(biz.id)}" data-choice="one">Pay extra ${formatMoney(extraOne, countryId)}</button>
+      <button class="btn btn-sm" data-action="biz-loan-extra" data-biz="${escHtml(biz.id)}" data-choice="ten">Pay extra ${formatMoney(extraTen, countryId)}</button>
     </div>
     <div class="muted" style="font-size:12px;margin-top:4px;">If ${escHtml(biz.name)} closes or fails, this loan stays. You still owe it, as a personal debt.</div>
   </div>`;
@@ -248,7 +285,7 @@ export function renderBusinessLoanSection(S, biz) {
   const canBorrow = creditScore(S) >= terms.reqScore && (S.money.loans || []).length < MAX_ACTIVE_LOANS;
   const buttons = sample.map(amt => {
     const t = businessLoanTerms(S, amt, { typeId: biz?.typeId || null });
-    return `<button class="btn btn-sm" data-action="biz-loan-take" data-biz="${biz ? escHtml(biz.id) : ''}" data-type="${biz ? escHtml(biz.typeId) : ''}" data-amount="${amt}" ${canBorrow ? '' : 'disabled'}>Borrow ${formatMoney(amt, countryId)} (${formatMoney(t.monthlyPayment, countryId)}/mo)</button>`;
+    return `<button class="btn btn-sm" data-action="biz-loan-take" data-biz="${biz ? escHtml(biz.id) : ''}" data-type="${biz ? escHtml(biz.typeId) : ''}" data-choice="${sample.indexOf(amt)}" ${canBorrow ? '' : 'disabled'}>Borrow ${formatMoney(amt, countryId)} (${formatMoney(t.monthlyPayment, countryId)}/mo)</button>`;
   }).join(' ');
   /* v2.18 W3 — the lock reason next to the disabled buttons (above) is
      the one statement of why borrowing is blocked; the second copy of
