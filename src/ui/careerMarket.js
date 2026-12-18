@@ -70,7 +70,7 @@ function renderDashboardHtml(S) {
       ${row('boss', 'Your manager', bv.boss ? bv.value : null, bossBody, bv.boss ? bv.lever : '', true)}
       ${row('team', 'Your team', teamHas ? tv.value : null, teamBody, tv.colleagueCount > 0 ? tv.lever : '')}
       ${row('numbers', 'Your numbers', nv.value, `Quality ${nv.quality}%, attendance ${nv.attendance}%.`, nv.lever)}
-      <div style="${sub};font-size:0.78rem;border-top:1px solid rgba(20,20,19,0.14);padding-top:8px">On your record: ${dash.record.steppedUp ? `stepped up ${n(dash.record.steppedUp, 'time', 'times')}` : 'never stepped up yet'}, ${dash.record.training ? n(dash.record.training, 'course', 'courses') : 'no courses yet'}${dash.record.workMode ? `, pace ${esc(dash.record.workMode)}` : ''}.</div>
+      <div style="${sub};font-size:0.78rem;border-top:1px solid rgba(20,20,19,0.14);padding-top:8px">On your record: ${dash.record.steppedUp ? `stepped up ${n(dash.record.steppedUp, 'time', 'times')} in the last two years` : 'not stepped up in the last two years'}, ${dash.record.training ? n(dash.record.training, 'course', 'courses') : 'no courses yet'}${dash.record.workMode ? `, pace ${esc(dash.record.workMode)}` : ''}.</div>
       ${promoLine ? `<div style="${sub};font-size:0.8rem;line-height:1.4;padding-top:6px">${promoLine.replace(/class="muted"/g, `style="${sub};font-size:0.8rem"`).replace('margin-top:6px', 'margin:0')}</div>` : ''}
     </div>
   `;

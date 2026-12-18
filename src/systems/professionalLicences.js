@@ -138,6 +138,12 @@ export function licenceLock(S, lic) {
   return null;
 }
 
+/* The CFA charter is three exams, not one click: Level I, II and III,
+   in order. The record counts levels passed; the licence, certificate
+   and pay rise land only after Level III. */
+export function cfaLevelsPassed(S) {
+  return Math.min(3, Math.max(0, Number(S?.credentials?.cfaLevelsPassed) || 0));
+}
 export function licenceNeedText(S, lic) {
   const parts = [];
   if (lic.reqDegree) parts.push(`${degreeWord(lic.reqDegree)} degree`);
@@ -153,7 +159,10 @@ export function licenceNeedText(S, lic) {
   const scope = lic.scope === 'global' ? 'Works in any country'
     : lic.country === 'local' ? `Only for work in ${countryNameInSentence(S.country)}`
     : `Only for work in ${countryNameInSentence(lic.country)}`;
-  return `${parts.length ? `Needs ${parts.join(', ')}. ` : ''}${scope}.${recognitionNeedText(S, lic)}`;
+  const levels = lic.id === 'lic_cfa_cpa'
+    ? ` Three exams in order, Level I, II and III; you have passed ${cfaLevelsPassed(S)} of 3. The charter and its pay rise come only after Level III, and the fee is per level.`
+    : '';
+  return `${parts.length ? `Needs ${parts.join(', ')}. ` : ''}${scope}.${levels}${recognitionNeedText(S, lic)}`;
 }
 
 /* The UAE accepts a UK or US medical licence instead of its own exam
@@ -169,8 +178,32 @@ export function licenceRenewalLapsed(S, lic) {
   const rec = S.credentials?.licenceRenewals?.[lic.id];
   return !!rec && rec.validUntilYear < S.year;
 }
+/* Two-lives Slice C (2026-12-18): a finished qualification registers a
+   certificate on the record, so an MBA or a CFA charter is on the
+   Certificates wall with its institution and year, not only in a journal
+   line. One entry per qualification; re-registering updates nothing. */
+export function registerCertificate(S, cert) {
+  if (!S.credentials) S.credentials = { licenses: [], languageCerts: [] };
+  if (!Array.isArray(S.credentials.certificates)) S.credentials.certificates = [];
+  const id = String(cert?.id || cert?.label || '').trim();
+  if (!id) return null;
+  const existing = S.credentials.certificates.find(c => c.id === id);
+  if (existing) return existing;
+  const entry = {
+    id,
+    label: cert.label || id,
+    institution: cert.institution || null,
+    year: cert.year || S.year,
+    country: cert.country || S.country,
+    kind: cert.kind || 'certificate'
+  };
+  S.credentials.certificates.push(entry);
+  return entry;
+}
+
 export function recordLicenceEarned(S, lic) {
   if (!S.credentials) S.credentials = { licenses: [], languageCerts: [] };
+  registerCertificate(S, { id: `licence:${lic.id}`, label: licenceLabel(lic, S), year: S.year, country: lic.country === 'local' ? S.country : lic.country, kind: 'licence' });
   if (!S.credentials.licenceCountries) S.credentials.licenceCountries = {};
   S.credentials.licenceCountries[lic.id] = lic.country === 'local' ? S.country : lic.country;
   if (lic.renewalYears) {

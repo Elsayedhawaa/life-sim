@@ -1,4 +1,4 @@
-import { egyptHouseholdFor } from '../data/economy.js';
+import { egyptHouseholdFor, nafisTopUpLocal } from '../data/economy.js';
 import { businessBookCurrency } from '../core/businessRecord.js';
 export { businessBookCurrency };
 /* ============================================================================
@@ -37,7 +37,8 @@ import {
   computeMonthlyNetPay,
   computeOvertimePay,
   pensionShareFor,
-  EMPLOYER_PENSION_PCT,
+  employerPensionPctFor,
+  isPensionCitizen,
   jobLegalFloorGross
 } from '../data/economy.js';
 import { worldEventEffects, crisisSalaryMultForTrack } from './worldEvents.js';
@@ -153,6 +154,13 @@ export function payFreezeInfo(S) {
    salary line already showed. withheld is true when the employer
    cannot legally pay at all: the net is 0, exactly as the Finance
    tab shows no salary line that month. */
+/* The Nafis top-up the settlement will pay this month, or 0. Same
+   eligibility and formula as settleRecurringHouseholdItems. */
+export function nafisTopUpFor(S) {
+  if (!(S?.country === 'uae' && S.year >= 2021 && (S.legal?.citizenships || []).includes('uae') && S.career?.employed && S.career?.job)) return 0;
+  return nafisTopUpLocal({ hasDegree: (S.education?.degrees || []).length > 0,
+    childCount: (S.relations?.childIds || []).filter(id => S.people?.[id]?.alive && S.people[id].age < 21).length, year: S.year });
+}
 export function salaryNetFor(S) {
   const job = S?.career?.job;
   const empty = {
@@ -160,10 +168,10 @@ export function salaryNetFor(S) {
     net: 0, incomeTax: 0, socialSecurity: 0, pensionContribution: 0,
     employerPension: 0, effectiveRate: 0, taxBands: [], socialPct: 0,
     taxFree: false, salaryMult: 1, payFrozen: false, freezeNote: '',
-    workMode: 'normal'
+    workMode: 'normal', nafisTopUp: 0, totalTakeHome: 0
   };
   if (!S?.career?.employed || !job) return empty;
-  const isCit = (S.legal?.citizenships || []).includes(S.country) || S.legal?.residency?.kind === 'permanent_resident';
+  const isCit = isPensionCitizen(S); /* GPSSA/GOSI: a permanent resident is still an expat */
   const frozen = isPayFrozen(S);
   const freezeNote = frozen
     ? payFreezeSentence(job)
@@ -198,7 +206,7 @@ export function salaryNetFor(S) {
     socialSecurity,
     pensionContribution: Math.round(socialSecurity * pension.share),
     pensionModelled: pension.modelled,
-    employerPension: Math.round(gross * (EMPLOYER_PENSION_PCT[S.country] || 0)),
+    employerPension: Math.round(gross * employerPensionPctFor(S.country, isCit)),
     effectiveRate: pay.effectiveRate,
     taxBands: pay.taxBands,
     developmentDuty: pay.developmentDuty || 0,
@@ -211,7 +219,9 @@ export function salaryNetFor(S) {
     salaryEventNames: wEff.activeNames || [],
     payFrozen: frozen,
     freezeNote,
-    workMode: job.workMode || 'normal'
+    workMode: job.workMode || 'normal',
+    nafisTopUp: nafisTopUpFor(S),
+    totalTakeHome: net + nafisTopUpFor(S)
   };
 }
 

@@ -253,7 +253,16 @@ export const INTERNSHIPS = [
   { id: 'hospital_imtyaz', availableFrom: 1960, label: 'Imtyaz (medical training year)', company: 'Public Hospital', country: 'egy', paid: true, monthlyPayUsd2026: 73, months: 12, requiresMajor: ['medicine', 'dentistry', 'nursing', 'physiotherapy', 'pharmacy'] }, // timeless: the medical internship year predates the floor; 1960 is the game's first year, not a founding year
   { id: 'google_intern', availableFrom: 1998, label: 'Google Software Engineering Intern', company: 'Google', country: 'usa', paid: true, monthlyPayUsd2026: 7000, months: 3, requiresMajor: ['cs', 'engineering'], modelled: true },
   { id: 'goldman_intern', availableFrom: 1960, label: 'Goldman Sachs Summer Analyst', company: 'Goldman Sachs', country: 'usa', paid: true, monthlyPayUsd2026: 5500, months: 3, requiresMajor: ['business'], modelled: true }, // real: Goldman Sachs founded in 1869; 1960 is the game's first year, stated as the floor
-  { id: 'airbus_intern', availableFrom: 1970, label: 'Airbus Engineering Intern', company: 'Airbus', country: 'deu', paid: true, monthlyPayUsd2026: 1800, months: 6, requiresMajor: ['engineering', 'architecture'], modelled: true } // real: Airbus founded in 1970
+  { id: 'airbus_intern', availableFrom: 1970, label: 'Airbus Engineering Intern', company: 'Airbus', country: 'deu', paid: true, monthlyPayUsd2026: 1800, months: 6, requiresMajor: ['engineering', 'architecture'], modelled: true }, // real: Airbus founded in 1970
+  /* Two-lives Slice C (2026-12-18): the UAE had no training jobs at all, so a
+     student in Abu Dhabi or Dubai saw only locked foreign rows. Pay is
+     modelled near the UAE intern figure the pay engine already cites
+     (Indeed Dubai 3,793 AED a month, about 1,030 USD). */
+  { id: 'adnoc_intern', availableFrom: 1971, label: 'ADNOC summer training job', company: 'ADNOC', country: 'uae', paid: true, monthlyPayUsd2026: 1000, months: 3, requiresMajor: ['engineering', 'business'], modelled: true }, // real: ADNOC founded in 1971
+  { id: 'emirates_intern', availableFrom: 1985, label: 'Emirates airline training job', company: 'Emirates', country: 'uae', paid: true, monthlyPayUsd2026: 900, months: 3, requiresMajor: ['business', 'media', 'engineering'], modelled: true }, // real: Emirates founded in 1985
+  { id: 'careem_intern', availableFrom: 2012, label: 'Careem product training job', company: 'Careem', country: 'uae', paid: true, monthlyPayUsd2026: 950, months: 3, requiresMajor: ['cs', 'business', 'engineering'], modelled: true }, // real: Careem founded in Dubai in 2012
+  { id: 'talabat_intern', availableFrom: 2004, label: 'Talabat operations training job', company: 'Talabat', country: 'uae', paid: true, monthlyPayUsd2026: 850, months: 3, requiresMajor: [], modelled: true }, // real: Talabat founded in 2004
+  { id: 'noon_intern', availableFrom: 2016, label: 'Noon commerce training job', company: 'Noon', country: 'uae', paid: true, monthlyPayUsd2026: 900, months: 3, requiresMajor: ['business', 'cs', 'media'], modelled: true } // real: Noon launched in 2016
 ];
 
 /* Clubs. School clubs are open at ages 6–17, university clubs while

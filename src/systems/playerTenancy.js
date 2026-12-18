@@ -1,6 +1,7 @@
 import{playerDepositValue}from'../core/playerDeposit.js';
 export{playerDepositValue};
 import{walletMove,recordJournal,moneyEvent}from'../core/schema.js';
+import{formatMoney}from'../data/countries.js';
 import{chance}from'../core/rng.js';
 import{convertCurrency}from'../data/economy.js';
 import{recordCivilLoss}from'./civilClaims.js';
@@ -17,12 +18,24 @@ export function closePlayerLease(S,{disputed=false}={}){
  if(arrears>0){lease.deductedForRent=arrears;lease.rentArrears-=arrears;recordJournal(S,'Your rental deposit was used against the unpaid rent. No new cash came in.','housing');}
  lease.status=disputed?'disputed':'ended';lease.endedAt=S.year*12+S.month;
  if(disputed){const loss=recordCivilLoss(S,'deposit',remaining,lease.landlord,{frozenLocal:remaining,defendantName:lease.landlord});lease.lossId=loss?.id;recordJournal(S,'Your paid rental deposit is disputed. Traced funds are reserved for settlement or a separate paid court claim.','housing');}
- else{if(remaining>0)walletMove(S,remaining,'Refund of paid rental deposit','housing');lease.refundedLocal=remaining;lease.refundCountry=S.country;}
+ else{if(remaining>0)walletMove(S,remaining,'Refund of paid rental deposit','housing');lease.refundedLocal=remaining;lease.refundCountry=S.country;
+  /* The refund is named with its parts, so a cash rise on moving day
+     (buying a home, signing a new lease) is never unexplained. */
+  if(local>0)recordJournal(S,`Your rental deposit came back: ${formatMoney(local,S.country)} was held${arrears>0?`, ${formatMoney(arrears,S.country)} went against unpaid rent`:''}${damageDeduction>0?`, ${formatMoney(damageDeduction,S.country)} was kept for damage`:''}, and ${formatMoney(remaining,S.country)} was refunded to your cash.`,'housing');}
  for(const d of damages)d.status='settled';
  const damageRemainder=Math.max(0,damageTotal-damageDeduction);
  if(damageRemainder>0)lease.rentArrears=(lease.rentArrears||0)+damageRemainder;
  if(lease.rentArrears>0){S.money.loans.push({id:'rentarrears_'+lease.id,label:'Rental money still owed after the deposit',balance:lease.rentArrears,monthlyPayment:Math.max(1,Math.ceil(lease.rentArrears/12)),annualRate:0,remainingMonths:12,country:S.country,missedMonths:0});lease.rentArrears=0;}
- S.housing.leaseHistory??=[];S.housing.leaseHistory.push({...lease});S.housing.playerLease=null;return{ok:true,msg:disputed?'The deposit is now under dispute.':'Rental deposit returned.'};
+ S.housing.leaseHistory??=[];S.housing.leaseHistory.push({...lease});S.housing.playerLease=null;return{ok:true,msg:disputed?'The deposit is now under dispute.':'Rental deposit returned.',depositHeldLocal:local,arrearsDeducted:arrears,damageDeducted:damageDeduction,refundedLocal:disputed?0:remaining};
+}
+/* What closing the lease would refund today, without closing it. */
+export function playerLeaseRefundPreview(S){
+ const lease=S.housing?.playerLease;if(!lease||lease.status!=='active')return{depositHeldLocal:0,arrearsDeducted:0,damageDeducted:0,refundedLocal:0};
+ const local=Math.max(0,Math.floor(convertCurrency(lease.deposit,lease.country,S.country,S.year)));
+ const arrears=Math.min(local,Math.max(0,Math.floor(Number(lease.rentArrears)||0)));
+ const damageTotal=(lease.damage||[]).filter(x=>x.status==='open'&&x.playerCaused&&x.recorded).reduce((n,x)=>n+Math.max(0,Number(x.cost)||0),0);
+ const damageDeduction=Math.min(local-arrears,damageTotal);
+ return{depositHeldLocal:local,arrearsDeducted:arrears,damageDeducted:damageDeduction,refundedLocal:local-arrears-damageDeduction};
 }
 export function reconcilePlayerLease(S){const l=S.housing?.playerLease;if(l?.status==='active'&&(S.housing.mode!=='rent'||S.housing.currentHomeId!==l.homeId||S.country!==l.country))closePlayerLease(S);}
 

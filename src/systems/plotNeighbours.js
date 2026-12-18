@@ -18,7 +18,9 @@ import { formatMoney, aboutMoney } from '../data/countries.js';
 import { districtStanding } from './landSpec.js';
 
 const NAME_POOLS = {
-  arab: [['Hajja Fatma', 'Hassan'], ['Umm Ahmed', 'Salem'], ['Haj Mahmoud', 'Naguib'], ['Mrs Samira', 'Rashad'], ['Mr Adel', 'Kamel'], ['Hajja Mona', 'Sorour'], ['Mr Fikry', 'Habib'], ['Mrs Hoda', 'Sharaf']],
+  egyptian: [['Hajja Fatma', 'Hassan'], ['Umm Ahmed', 'Salem'], ['Haj Mahmoud', 'Naguib'], ['Mrs Samira', 'Rashad'], ['Mr Adel', 'Kamel'], ['Hajja Mona', 'Sorour'], ['Mr Fikry', 'Habib'], ['Mrs Hoda', 'Sharaf']],
+  emirati: [['Mrs Mariam', 'Al Suwaidi'], ['Mr Khalid', 'Al Mansoori'], ['Mrs Latifa', 'Al Falasi'], ['Mr Rashid', 'Al Ghurair'], ['Mrs Aisha', 'Al Ketbi'], ['Mr Saif', 'Al Shamsi'], ['Mrs Hessa', 'Al Blooshi'], ['Mr Majid', 'Al Futtaim']],
+  saudi: [['Mrs Noura', 'Al Qahtani'], ['Mr Fahad', 'Al Otaibi'], ['Mrs Sara', 'Al Harbi'], ['Mr Turki', 'Al Dosari'], ['Mrs Lama', 'Al Shammari'], ['Mr Badr', 'Al Mutairi'], ['Mrs Reem', 'Al Ghamdi'], ['Mr Sultan', 'Al Anazi']],
   english: [['Mrs Parker', 'Parker'], ['Mr Thompson', 'Thompson'], ['Mrs Ellis', 'Ellis'], ['Mr Carter', 'Carter'], ['Mrs Hughes', 'Hughes'], ['Mr Bennett', 'Bennett'], ['Mrs Doyle', 'Doyle'], ['Mr Fraser', 'Fraser']],
   german: [['Frau Weber', 'Weber'], ['Herr Schneider', 'Schneider'], ['Frau Fischer', 'Fischer'], ['Herr Wagner', 'Wagner'], ['Frau Koch', 'Koch'], ['Herr Braun', 'Braun']],
   french: [['Mme Moreau', 'Moreau'], ['M. Laurent', 'Laurent'], ['Mme Petit', 'Petit'], ['M. Girard', 'Girard'], ['Mme Fontaine', 'Fontaine']],
@@ -29,7 +31,7 @@ const NAME_POOLS = {
   brazilian: [['Dona Maria', 'Silva'], ['Seu Carlos', 'Santos'], ['Dona Ana', 'Costa'], ['Seu Paulo', 'Almeida']],
   italian: [['Signora Rossi', 'Rossi'], ['Signor Bianchi', 'Bianchi'], ['Signora Romano', 'Romano'], ['Signor Greco', 'Greco']],
 };
-const POOL_FOR = { egy: 'arab', sau: 'arab', uae: 'arab', gbr: 'english', usa: 'english', can: 'english', aus: 'english', sgp: 'english', deu: 'german', che: 'german', swe: 'english', fra: 'french', nld: 'dutch', jpn: 'japanese', tur: 'turkish', ind: 'indian', bra: 'brazilian', ita: 'italian' };
+const POOL_FOR = { egy: 'egyptian', sau: 'saudi', uae: 'emirati', gbr: 'english', usa: 'english', can: 'english', aus: 'english', sgp: 'english', deu: 'german', che: 'german', swe: 'english', fra: 'french', nld: 'dutch', jpn: 'japanese', tur: 'turkish', ind: 'indian', bra: 'brazilian', ita: 'italian' };
 
 /* The people either side of this plot or building, from its own record. */
 export function neighboursFor(S, rec) {
