@@ -23,6 +23,7 @@ const promotionSpouse = {
       text: `Your spouse, ${n}, knows you were promoted${q.newTitle ? ` to ${q.newTitle}` : ''}${q.employer ? ` at ${q.employer}` : ''}.`,
       choices: [
         { label: 'Take an evening to celebrate together', effect: (st) => { noteSocialContact(st, p); rememberDeed(st, p, 'proud_moment', 'Celebrated the promotion together.', { affection: 6, trust: 3 }); stress(st, -2); recordJournal(st, `You spent an evening with ${n} marking your promotion.`, 'family'); } },
+        { label: 'Mark it small at home tonight', effect: (st) => { noteSocialContact(st, p); rememberDeed(st, p, 'proud_moment', 'Marked the promotion small at home.', { affection: 3, trust: 2 }); stress(st, -1); recordJournal(st, `You marked the promotion small at home with ${n} instead of waiting for a grand occasion.`, 'family'); } },
         { label: 'Say you will celebrate once things calm down', effect: (st) => { rememberDeed(st, p, 'neglected', 'Put off celebrating the promotion.', { affection: -2, resentment: 2 }); recordJournal(st, `You put off celebrating the promotion with ${n}.`, 'family'); } },
       ],
     };
@@ -40,6 +41,7 @@ const promotionWorkload = {
       text: `You have held the promotion${j.employer ? ` at ${j.employer}` : ''} for a few weeks. How much effort you put into it now is up to you.`,
       choices: [
         { label: 'Take on the extra responsibility fully', effect: (st) => { if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 0) + 3); stress(st, 4); recordJournal(st, 'You took on the extra responsibility of the new role.', 'career'); } },
+        { label: 'Ask your manager what matters most first', effect: (st) => { if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 0) + 1); stress(st, 1); recordJournal(st, 'You asked your manager what mattered most in the new role before taking on everything at once.', 'career'); } },
         { label: 'Keep to what the role strictly requires', effect: (st) => { recordJournal(st, 'You kept to the strict requirements of the new role.', 'career'); } },
       ],
     };
@@ -56,6 +58,7 @@ function childAfter(kind, id, title, text, minMonths, maxMonths) {
         key: id, category: 'family', title: title(n, x), text: text(n, x),
         choices: [
           { label: 'Sit down and answer honestly, without blaming anyone', effect: (st) => { if (c) { noteSocialContact(st, c); rememberDeed(st, c, 'supported_crisis', 'Explained the family change honestly.', { affection: 8, trust: 8 }); } recordJournal(st, `You talked honestly with ${n} about the change at home.`, 'family'); } },
+          { label: 'Ask what they have heard, and listen first', effect: (st) => { if (c) { noteSocialContact(st, c); rememberDeed(st, c, 'supported_crisis', 'Listened to what they had heard about the family change.', { affection: 4, trust: 5 }); } stress(st, 1); recordJournal(st, `You asked ${n} what they had heard about the change at home and listened before answering.`, 'family'); } },
           { label: 'Tell them it is an adult matter', effect: (st) => { if (c) rememberDeed(st, c, 'neglected', 'Was told the family change was not for them.', { trust: -5, resentment: 4 }); recordJournal(st, `You told ${n} it was an adult matter.`, 'family'); } },
         ],
       };
@@ -79,6 +82,7 @@ function siblingAfterParentDeath(lost, word) {
         text: `Your sibling, ${n}, calls after the death of ${word} and asks whether you can talk about it.`,
         choices: [
           { label: 'Talk for as long as they need', effect: (st) => { noteSocialContact(st, p); rememberDeed(st, p, 'supported_crisis', `Talked after ${word} died.`, { affection: 8, trust: 7 }); stress(st, -2); recordJournal(st, `You talked with ${n} about ${word}.`, 'family'); } },
+          { label: 'Message tonight, talk properly at the weekend', effect: (st) => { noteSocialContact(st, p); rememberDeed(st, p, 'contact', `Messaged after ${word} died and named a time to talk.`, { affection: 3, trust: 3 }); recordJournal(st, `You messaged ${n} that night and named a time to talk properly about ${word}.`, 'family'); } },
           { label: 'Say you cannot talk about it yet', effect: (st) => { rememberDeed(st, p, 'neglected', `Could not talk after ${word} died.`, { trust: -3, resentment: 2 }); recordJournal(st, `You told ${n} you could not talk about ${word} yet.`, 'family'); } },
         ],
       };
@@ -98,6 +102,7 @@ function parentAfterSiblingDeath(role) {
         text: `${role === 'mom' ? 'Your mother' : 'Your father'}, ${n}, has lost a child. You can visit, or keep your distance.`,
         choices: [
           { label: 'Visit and just be there', effect: (st) => { noteSocialContact(st, p); rememberDeed(st, p, 'supported_crisis', 'Stayed close after losing a child.', { affection: 10, trust: 8 }); recordJournal(st, `You spent time with ${n} while they grieved.`, 'family'); } },
+          { label: 'Call often, and name a day to visit', effect: (st) => { noteSocialContact(st, p); rememberDeed(st, p, 'contact', 'Called often after losing a child and named a day to visit.', { affection: 5, trust: 4 }); stress(st, 1); recordJournal(st, `You called ${n} often and named a day to visit. Not there yet, and not absent either.`, 'family'); } },
           { label: 'Keep your distance, it is too painful', effect: (st) => { rememberDeed(st, p, 'neglected', 'Kept distance after losing a child.', { trust: -4, resentment: 3 }); recordJournal(st, `You kept your distance from ${n} after the loss.`, 'family'); } },
         ],
       };
@@ -116,6 +121,7 @@ const friendAfterJobLoss = {
       text: `Your friend, ${n}, heard you are out of work and offers to meet and help you go over your CV and applications.`,
       choices: [
         { label: 'Meet up and accept the help', effect: (st) => { noteSocialContact(st, p); rememberDeed(st, p, 'supported_crisis', 'Accepted help after the job loss.', { affection: 5, trust: 5 }); stress(st, -2); recordJournal(st, `You met ${n} and went through your applications together.`, 'social'); } },
+        { label: 'Ask for introductions instead of a CV session', effect: (st) => { noteSocialContact(st, p); rememberDeed(st, p, 'supported_crisis', 'Asked for introductions after the job loss.', { affection: 3, trust: 3 }); stress(st, 1); recordJournal(st, `You asked ${n} for introductions rather than a CV session. It was the harder ask, and the more useful one.`, 'social'); } },
         { label: 'Thank them but say you are handling it', effect: (st) => { recordJournal(st, `You thanked ${n} and said you were handling the search yourself.`, 'social'); } },
       ],
     };
@@ -167,6 +173,7 @@ const crashInjury = {
             if (!r.ok) { recordJournal(st, `You wanted the crash injury checked, but it did not happen: ${r.msg}`, 'health'); return { ok: false, msg: `Not checked: ${r.msg}` }; }
             return r;
         } },
+        { label: 'Phone a clinic and ask what to watch for', effect: (st) => { stress(st, -1); recordJournal(st, 'You phoned a clinic about the crash injury and asked what symptoms meant coming in at once. Advice is not a checkup, and you knew the difference.', 'health'); } },
         { label: 'Rest and wait for it to settle', effect: (st) => { recordJournal(st, 'You chose to rest rather than have the crash injury checked.', 'health'); } },
       ],
     };

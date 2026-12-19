@@ -82,6 +82,7 @@ import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierF
 /* v2.15 W2 — career market: the pension pot accrues in the settlement. */
 import { accruePensionMonth, pensionSlipFor, pensionCitizenFor } from './careerMarket.js';
 import { adjustCreditScore } from './creditScoreScale.js';
+import { moneySinkQuote, applyMoneySinkEffects } from './moneySinks.js';
 
 const LIFESTYLE_MULTS = {
   frugal: 0.74,
@@ -1434,21 +1435,79 @@ export const HAPPINESS_HIGH_SETTLE = 70;
    Work, a close marriage, living children lift it; poor health and a
    distant marriage lower it. Recovery climbs toward it and the settle
    line sits 20 above it, so a good life rests higher and keeps its peaks
-   longer, and losing the job or the spouse moves the resting level. */
-export function happinessRestingFor(S) {
-  let resting = HAPPINESS_RESTING;
-  if (S.career?.employed || S.career?.retired) resting += 3;
+   longer, and losing the job or the spouse moves the resting level.
+   Weak-area slice B: the resting level is now built from named causes,
+   each with its points, so the screen can print the maths instead of one
+   unexplained number — and the causes cover the standing states that
+   actually hold a life down (long unemployment, debt against income,
+   crowding, sustained stress, unmanaged serious illness) and two that
+   lift it (close friends, a home of your own), which the old four-term
+   sum ignored: a debt-buried, crowded, year-unemployed life rested at
+   the same 50 as a comfortable single one. Every term is a standing
+   state, not an event; events still move happiness itself, and recovery
+   climbs toward this level. Points are game design, disclosed here. */
+export function happinessCausesFor(S) {
+  const rows = [{ label: 'Base', points: HAPPINESS_RESTING, detail: 'where an ordinary settled life rests' }];
+  const add = (label, points, detail) => { if (points) rows.push({ label, points, detail }); };
+  const adult = (S.player?.age ?? 0) >= 18;
+  if (S.career?.employed) add('Work', 3, 'steady work of your own');
+  else if (S.career?.retired) add('Pension', 3, 'retired on a pension');
+  else if (adult && !S.education?.university) {
+    const months = Number(S.career?.unemployedMonths) || 0;
+    if (months >= 12) add('Long unemployment', -4, `${months} months without work`);
+    else if (months >= 6) add('Unemployment', -2, `${months} months without work`);
+  }
   const spouseId = (S.relations?.spouseIds || [])[0] || S.marriage?.spouseId;
   const spouse = spouseId ? S.people?.[spouseId] : null;
   if (spouse && spouse.alive !== false) {
     const aff = Number(spouse.rel?.affection ?? 50);
-    resting += aff >= 70 ? 5 : aff >= 40 ? 2 : -3;
+    add('Marriage', aff >= 70 ? 5 : aff >= 40 ? 2 : -3,
+      aff >= 70 ? `close to ${spouse.firstName || 'your spouse'} (${Math.round(aff)}% affection)`
+        : aff >= 40 ? `steady with ${spouse.firstName || 'your spouse'} (${Math.round(aff)}% affection)`
+        : `distant from ${spouse.firstName || 'your spouse'} (${Math.round(aff)}% affection)`);
   }
-  if ((S.relations?.childIds || []).some(id => S.people?.[id]?.alive)) resting += 2;
-  /* Only severe frailty lowers it: the hardship health floor is 35, and
-     poverty must not be charged twice through the resting level. */
-  if ((Number(S.player?.vitals?.health) || 0) < 25) resting -= 5;
-  return Math.max(42, Math.min(62, resting));
+  if ((S.relations?.childIds || []).some(id => S.people?.[id]?.alive)) add('Children', 2, 'living children in your life');
+  const closeFriends = (S.relations?.friendIds || [])
+    .map(id => S.people?.[id])
+    .filter(p => p && p.alive !== false && Number(p.rel?.affection ?? 0) >= 70).length;
+  if (closeFriends >= 2) add('Close friends', 2, `${closeFriends} close friends`);
+  else if (closeFriends === 1) add('Close friends', 1, 'one close friend');
+  if (S.housing?.mode === 'owned') add('Your own home', 2, 'a home of your own');
+  const crowding = S.housing?.crowdingTier;
+  if (crowding === 'heavy') add('Crowded home', -3, 'too many of you in too few rooms');
+  else if (crowding && crowding !== 'none') add('Crowded home', -1, 'the home is crowded');
+  /* Debt against income: the same loan is a nuisance on a salary and a
+     weight with no income. Collections standing is its own term. */
+  const loans = (S.money?.loans || []).filter(l => (Number(l.balance) || 0) > 0);
+  const debt = loans.reduce((a, l) => a + (Number(l.balance) || 0), 0);
+  const liquid = (Number(S.money?.cash) || 0) + (Number(S.money?.savings) || 0);
+  if (debt > 0 && liquid < debt) {
+    /* A debt the liquid money already covers is a bill waiting to be paid,
+       not a weight on the life; it bites when it cannot be cleared. */
+    const monthlyIncome = Number(S.career?.job?.monthlyGross) || Number(S.career?.monthlyPension) || 0;
+    if (loans.some(l => l.inCollections)) add('Debt in collections', -4, 'a debt is with collectors');
+    else if (monthlyIncome <= 0 || debt > monthlyIncome * 12) add('Heavy debt', -4, 'debts over a year of income');
+    else if (debt > monthlyIncome * 3) add('Debt', -2, 'debts over three months of income');
+  }
+  const stress = Number(S.player?.vitals?.stress ?? 0);
+  if (stress >= 85) add('Sustained strain', -4, `stress at ${Math.round(stress)}%`);
+  else if (stress >= 70) add('Strain', -2, `stress at ${Math.round(stress)}%`);
+  const SERIOUS = ['breast_cancer', 'lung_cancer', 'colon_cancer', 'cervical_cancer', 'prostate_cancer', 'leukemia', 'heart_disease', 'heart_attack', 'stroke_recovery', 'copd', 'ckd', 'dementia', 'depression', 'severe_depression', 'bipolar'];
+  const unmanaged = (S.medical?.conditions || []).filter(c => SERIOUS.includes(c.id) && !c.managed && c.treatmentStatus !== 'treated');
+  if (unmanaged.length) add('Untreated illness', -Math.min(6, unmanaged.length * 3),
+    unmanaged.map(c => String(c.label || c.id).toLowerCase()).join(', ') + ' untreated');
+  /* Only severe frailty lowers it much: the hardship health floor is 35,
+     and poverty must not be charged twice through the resting level. */
+  const health = Number(S.player?.vitals?.health) || 0;
+  if (health < 25) add('Poor health', -5, `health at ${Math.round(health)}%`);
+  else if (health < 50) add('Health', -2, `health at ${Math.round(health)}%`);
+  const raw = rows.reduce((a, r) => a + r.points, 0);
+  const resting = Math.max(32, Math.min(66, raw));
+  if (resting !== raw) rows.push({ label: 'Limits', points: resting - raw, detail: 'a resting level stays between 32 and 66' });
+  return { resting, rows };
+}
+export function happinessRestingFor(S) {
+  return happinessCausesFor(S).resting;
 }
 /* Two-lives Slice C (2026-12-18): a good life does not sit at 3% happiness
    for years. Event hits bypass the hardship floor, and light crowding or a
@@ -1509,7 +1568,7 @@ function settleHouseholdMonthRows(S) {
   }
 
   const cObj = getCountry(S.country);
-  const summary = { income: 0, tax: 0, housing: 0, housingParts: [], living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0, bizLiving: 0, propTax: 0, propIns: 0 };
+  const summary = { income: 0, tax: 0, housing: 0, housingParts: [], living: 0, debt: 0, support: 0, net: 0, incomeParts: [], payrollDeductions: 0, businessTax: 0, service: 0, autoIns: 0, carFuel: 0, bizLiving: 0, propTax: 0, propIns: 0, sinkTotal: 0, moneySinks: [] };
   let netDelta = 0;
   /* v2.15 W2 — this month's pension amounts, captured in §1 from the
      pay that actually landed and accrued into the pot at the end of
@@ -1642,6 +1701,11 @@ function settleHouseholdMonthRows(S) {
      one monthly living lump. */
   let bizSettleCosts = 0;
   let bizSettlePLs = [];
+  /* Businesses whose month settled through the household (not a
+     startup's or construction company's own books), with what the
+     owner kept, in household money: only these can fund the money
+     sinks' equipment reserve, and only up to that kept amount. */
+  const bizReserveCapById = {};
   /* v652 - each settled P&L keeps the book it was made in, so the line that posts it can convert it where it is posted. */
   const plBook = new WeakMap();
   /* Severance already paid out of personal cash by W2's fireAllStaff
@@ -1786,6 +1850,7 @@ function settleHouseholdMonthRows(S) {
         summary.businessTax += toHome(pl.tax);
         bizSettleCosts += toHome(pl.costs);
         bizSettlePLs.push(pl);
+        bizReserveCapById[biz.id] = toHome(Math.max(0, Number(pl.ownerCash ?? pl.householdPaid) || 0));
         /* v2.20 I3 — a profitable month pays its old debt from its own
            profit first. Misses reset only when the debt is gone (the
            helper does it); a profitable month with debt still standing
@@ -2487,6 +2552,59 @@ function settleHouseholdMonthRows(S) {
      ONE settlement, so lastMonthSummary is written once and reconciles. */
   netDelta += settleRecurringHouseholdItems(S, summary, netDelta);
 
+  /* 16. MONEY SINKS — the carrying cost of wealth (moneySinks.js):
+     home upkeep reserve, wealth administration fees, a business
+     equipment reserve from profitable months, family help a wealthy
+     adult is expected to give, charitable giving the will already
+     chose, and lifestyle creep beyond the chosen standard. Settled
+     last, after rent, living costs and loan payments, and capped by
+     the cash and savings actually there, so a sink never creates
+     debt. Each line posts to the ledger by name below, so the
+     statement net is still the sum of its rows. */
+  {
+    const available = Math.max(0, (Number(S.money.cash) || 0) + netDelta + Math.max(0, Number(S.money.savings) || 0));
+    /* Creep and giving follow money the household actually keeps:
+       a shop's gross takings and a maturing certificate's principal
+       are not income to creep on. Business profit (takings less the
+       costs and tax already settled) is. */
+    const bizRevenue = (summary.incomeParts || [])
+      .filter(p => String(p.label || '').startsWith('Money taken in by the business: '))
+      .reduce((n, p) => n + (Number(p.amount) || 0), 0);
+    const capitalBack = (summary.incomeParts || [])
+      .filter(p => String(p.label || '').startsWith('Bank certificate matured, '))
+      .reduce((n, p) => n + (Number(p.amount) || 0), 0);
+    const bizProfit = Math.max(0, bizRevenue - (Number(summary.bizLiving) || 0) - (Number(summary.businessTax) || 0));
+    const sinkIncome = Math.max(0, summary.income - bizRevenue - capitalBack + bizProfit);
+    /* Liquid wealth is measured at the START of the month — cash and
+       savings as they stood, certificates still held plus any that
+       matured this month (their principal was liquid wealth all
+       month, and is capitalBack above). Measuring after the month's
+       net would let paying a loan, or an investor taking a share,
+       shrink this same month's fees/family help/creep, and would
+       break the settlement's own conservation identities by the
+       sink difference. What is PAID is still capped by `available`
+       after essentials, so a sink never creates debt. */
+    const quote = moneySinkQuote(S, {
+      incomeMonthly: sinkIncome,
+      liquidLocal: Math.max(0, Number(S.money.cash) || 0)
+        + Math.max(0, Number(S.money.savings) || 0)
+        + (S.money.certificates || []).reduce((n, c) => n + Math.max(0, Number(c.principal) || 0), 0)
+        + capitalBack,
+      basketMonthly: livingBasketPreview(S, S.money.lifestyleMode),
+      available,
+      reserveBizIds: Object.keys(bizReserveCapById),
+      reserveCapByBizId: bizReserveCapById,
+    });
+    if (quote.total > 0 || quote.unpaidMaintenance > 0) {
+      applyMoneySinkEffects(S, quote);
+      netDelta -= quote.total;
+      summary.sinkTotal = quote.total;
+      summary.moneySinks = quote.lines.map(l => ({ id: l.id, label: l.label, amount: l.amount, detail: l.detail }));
+      if (quote.unpaidMaintenance > 0)
+        summary.moneySinks.push({ id: 'maintenance_backlog', label: 'Repairs put off, carried to next month', amount: 0, detail: `${formatMoney(quote.unpaidMaintenance, S.country)} of upkeep could not be paid; the home's condition falls while it waits` });
+    }
+  }
+
   /* APPLY NET MONTHLY SETTLEMENT */
   summary.net = Math.round(netDelta);
   /* v670 (connections doc, item 1): his money card reported living 260,976 when his household's own living was 740, because
@@ -2554,6 +2672,9 @@ function settleHouseholdMonthRows(S) {
   if (ccSettle) walletMove(S, -ccSettle.amount, `Nursery / childcare for ${ccSettle.kids} child${ccSettle.kids > 1 ? 'ren' : ''} under 6. Both parents working (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.debt - bizSettleSeverancePaid) walletMove(S, -(summary.debt - bizSettleSeverancePaid), `Monthly debt payments (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.support) walletMove(S, -summary.support, `Monthly family support (${S.month}/${S.year})`, 'monthly_settlement');
+  for (const sink of (summary.moneySinks || [])) {
+    if (sink.amount > 0) walletMove(S, -sink.amount, `${sink.label} (${S.month}/${S.year})`, 'monthly_settlement');
+  }
 
   /* v676q - THE STATEMENT'S NET IS THE SUM OF THE ROWS THE SETTLEMENT POSTED.
      The rows are the money: walletMove rounds a line to the cent, moves cash by exactly that amount and records it, so a

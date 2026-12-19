@@ -758,6 +758,7 @@ function overviewHtml(S, biz, net, pl, hasPL, rw, managed) {
     ${row('Run by', (() => { const m = rosterManager(biz); return m ? esc(m.name) : (biz.manager ? esc(biz.manager.name) : (managed ? 'You' : 'Nobody')); })())}
     ${runFromNoteHtml(S, biz)}
     ${rosterManager(biz) || biz.manager ? '' : row('Hours a week', biz.mode === 'full_time' ? String(BUSINESS_FULL_TIME_HOURS) : String(BUSINESS_PART_TIME_HOURS))}
+    ${rosterManager(biz) || biz.manager || biz.isBranch ? '' : `<div class="bd-person"><span>${biz.mode === 'full_time' ? 'Part-time is 18 hours a week and money taken in ×0.6.' : 'Full-time is about 40 hours a week and full money taken in.'}</span><span></span><button class="bd-mini" data-action="biz-mode" data-biz="${esc(biz.id)}" data-mode="${biz.mode === 'full_time' ? 'part_time' : 'full_time'}">${biz.mode === 'full_time' ? 'Run it part-time' : 'Run it full-time'}</button></div>`}
     ${capacity.length ? sectionHead('What stopped a sale') + capacity.map(c => row(c.role, `needs ${num(c.neededHours)} h · has ${num(c.availableHours)} h`, 'warn')).join('') : ''}
     ${shelfStory.speaks ? '' : shelfEmpty ? `<button class="bd-alert" data-action="biz-tab" data-area="products">The shelf is empty: this month sells nothing and costs you about ${aboutMoney(shelfMonthWorth, country || getBookCurrency() || S.country)} of takings. Order stock on Products before the month ends.</button>` : stockOut ? `<button class="bd-alert" data-action="biz-tab" data-area="products">Nothing sold last month: no stock</button>` : shelfLine}
     ${expiredLine}
@@ -2182,6 +2183,7 @@ function renderOwnership(S, biz) {
     `<div class="bd-person"><span><input type="text" id="biz-name-${esc(biz.id)}" value="${esc(biz.name || '')}" maxlength="48" aria-label="Business name" class="bd-name-input"></span><span></span><button class="bd-mini" data-action="biz-rename" data-biz="${esc(biz.id)}">Rename</button></div>`;
   return `${nameRow}
     ${row('Registered owner', owner ? esc(owner) : 'You')}
+    ${owner ? `<div class="bd-person"><span>Registered in ${esc(owner)}'s name while your status did not allow you to hold it. Once your residency is valid, it can move into your name.</span><span></span><button class="bd-mini" data-action="biz-regularise" data-biz="${esc(biz.id)}">Move registration to me</button></div>` : ''}
     ${row('Heir', heirValue)}
     ${row('Founded', `${monthShort(biz.foundedMonth || 1)} ${biz.foundedYear || S.year}`)}
     ${row('Capital in', money(S, capitalIn(S, biz), biz.country || S.country))}`;

@@ -11551,7 +11551,17 @@ export function canonicalUniversityName(name, uniId = null) {
 export function universitySectorLabel(u) { return u.sectorLabel || (u.sector === 'public' ? 'Public' : u.sector === 'private' ? 'Private' : 'Independent'); }
 
 /* Slice E country-depth rows join the same catalogues every reader already
-   uses; ids are prefixed e_ so no existing row is shadowed. */
-for (const h of EXTRA_HOSPITALS_E) (HOSPITALS[h.country] ||= []).push(h);
-for (const s of EXTRA_SCHOOLS_E) (SCHOOLS[s.country] ||= []).push(s);
+   uses; ids are prefixed e_ so no existing row is shadowed. Weak-area
+   slice B: a row whose name and city already stand in the catalogue is
+   not pushed again — Singapore General Hospital was listed twice, once
+   in the base catalogue and once in the depth pack, so a Singapore
+   player was offered the same hospital as two different choices. */
+for (const h of EXTRA_HOSPITALS_E) {
+  const list = (HOSPITALS[h.country] ||= []);
+  if (!list.some(x => x.name === h.name && (x.city || '') === (h.city || ''))) list.push(h);
+}
+for (const s of EXTRA_SCHOOLS_E) {
+  const list = (SCHOOLS[s.country] ||= []);
+  if (!list.some(x => x.name === s.name && (x.city || '') === (s.city || ''))) list.push(s);
+}
 for (const h of EXTRA_HOUSING_E) (HOUSING_CATALOG[h.country] ||= []).push(h);

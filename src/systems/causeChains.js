@@ -26,6 +26,7 @@ import { fitnessBand } from './mortalityModel.js';
 import { salaryNetFor } from './moneyTruth.js';
 import { entityFor } from './worldRoster.js';
 import { driftGapMonths, quietSpan } from './socialEnergy.js';
+import { happinessCausesFor } from './economyEngine.js';
 
 function journalThisYear(S, categories, match) {
   return (S.journal || [])
@@ -70,8 +71,12 @@ export function vitalCauseRows(S, key) {
     if ((p.age ?? 0) >= 18 && p.vitals.happiness > 70) {
       rows.push({ label: 'A high stretch', detail: 'A very happy stretch settles down a point or two a month. Fresh joys lift it again; no lift lasts for good.' });
     }
-    if ((p.age ?? 0) >= 18 && p.vitals.happiness < 62 && (S.money?.cash ?? 0) >= 0) {
-      rows.push({ label: 'Recovery', detail: 'With money not in the red, happiness climbs about 2 a month. Steady work, a close marriage and good health help it climb higher. A bad year is not permanent.' });
+    if ((p.age ?? 0) >= 18) {
+      /* Weak-area slice B: the resting level with its maths printed, cause
+         by cause, from the same sum the settlement recovers toward. */
+      const { resting, rows: causes } = happinessCausesFor(S);
+      const maths = causes.map(r => r.label === 'Base' ? `${r.points} base` : `${r.points > 0 ? '+' : ''}${r.points} ${r.detail}`).join(', ');
+      rows.push({ label: 'Where it settles', detail: `Happiness settles toward about ${resting}% for a life like yours: ${maths}. Peaks fade toward it and hard months recover toward it, a point or two a month; a bad year is not permanent.` });
     }
     if ((S.money?.cash ?? 0) < 0) {
       rows.push({ label: 'Money', detail: 'Being in the red wears on your mood each month, but only so far. Getting back above zero lets happiness climb again.' });

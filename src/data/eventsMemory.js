@@ -86,6 +86,21 @@ export const EVENTS_MEMORY = [
               recordJournal(st, `${name} lent you ${formatMoney(half, st.country)}, half of what you asked for. No history between you, no full trust.`, 'friends');
             }
           } },
+          { label: `Ask for half, ${formatMoney(Math.round(amount / 2), S.country)}, with a date to repay`, effect: (st) => {
+            const fr = st.people[friend.id];
+            if (!fr) return;
+            const half = Math.round(amount / 2);
+            if (betrayal) {
+              recordMemory(st, fr, 'refused_help', `They said no to even half in ${st.year}. They still remember being let down themselves.`, { affection: -5, trust: -5, resentment: 5 });
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
+              recordJournal(st, `You asked ${name} for half, with a date to repay, and they still said no. "${betrayal.summary}", that was the reason.`, 'friends');
+            } else {
+              walletMove(st, half, `${name} lent you half, with a repayment date named`, 'family');
+              recordMemory(st, fr, 'helped_money', `They lent you ${formatMoney(half, st.country)} in ${st.year} after you named a date to repay it.`, { affection: 5, trust: 6 });
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+              recordJournal(st, `${name} lent you ${formatMoney(half, st.country)}. Half covered the worst of it; the repayment date you named now has to be kept.`, 'friends');
+            }
+          } },
           { label: 'Do not ask, handle it alone', effect: (st) => {
             st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
             recordJournal(st, `Money was tight and you did not ask ${name} for help. You handled it alone.`, 'friends');
@@ -124,6 +139,14 @@ export const EVENTS_MEMORY = [
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
             recordJournal(st, `${name} came to your door and repaid an old favour with ${formatMoney(amount, st.country)}. Good turns come back.`, 'friends');
           } },
+          { label: `Accept half, ${formatMoney(Math.round(amount / 2), S.country)}, and ask them to keep the rest`, effect: (st) => {
+            const p = st.people[person.id];
+            const half = Math.round(amount / 2);
+            walletMove(st, half, `${name} repaid part of an old favour in cash`, 'family');
+            if (p) recordMemory(st, p, 'supported_crisis', `You accepted half their repayment in ${st.year} and asked them to keep the rest for themselves.`, { affection: 10, trust: 8, respect: 4, resentment: -8 });
+            st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
+            recordJournal(st, `${name} repaid an old favour and you accepted half, ${formatMoney(half, st.country)}, asking them to keep the rest. The ${bond} came out ahead of the arithmetic.`, 'friends');
+          } },
           { label: 'Refuse the money, the help was freely given', effect: (st) => {
             const p = st.people[person.id];
             if (p) recordMemory(st, p, 'supported_crisis', `You refused repayment for your old favour in ${st.year}. They respect you more for it.`, { affection: 12, trust: 8, respect: 6 });
@@ -157,6 +180,12 @@ export const EVENTS_MEMORY = [
             if (p) recordMemory(st, p, 'made_amends', `You apologised properly in ${st.year} for letting them down, and meant it.`, { affection: 10, trust: 12, resentment: -25 });
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
             recordJournal(st, `You apologised properly to ${name} for what happened, and meant it. The ${bond} has a chance again.`, 'friends');
+          } },
+          { label: 'Ask for time, and name a day to talk properly', effect: (st) => {
+            const p = st.people[person.id];
+            if (p) recordMemory(st, p, 'contact', `You asked for time in ${st.year} and named a day to talk properly, instead of answering on the spot.`, { affection: 2, trust: 2, resentment: -5 });
+            st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+            recordJournal(st, `You asked ${name} for time and named a day to talk properly. The ${bond} was neither healed nor ended; it was waiting on that day.`, 'friends');
           } },
           { label: kin ? 'Let it go, the relationship is over' : 'Let it go, the friendship is over', effect: (st) => {
             const p = st.people[person.id];

@@ -729,6 +729,12 @@ export function computeMonthlyStatement(S) {
   /* Batch13: property tax and home insurance have their own rows, like service charges. */
   const propTax = Math.round(Number(sum.propTax) || 0);
   const propIns = Math.round(Number(sum.propIns) || 0);
+  /* Money sinks (upkeep reserve, wealth fees, family help, giving,
+     lifestyle creep, business reserve) each carry their own row, so
+     the carrying cost of wealth never hides in the remainder. */
+  const moneySinks = (Array.isArray(sum.moneySinks) ? sum.moneySinks : [])
+    .map(l => ({ label: String(l.label || 'Money sink'), amount: Math.round(Number(l.amount) || 0), detail: String(l.detail || '') }));
+  const sinkTotal = Math.round(Number(sum.sinkTotal) || moneySinks.reduce((n, l) => n + l.amount, 0));
   /* v225 - the cost side carries the full running costs, and the credit above carries what came back: the two cancel, so
      the net below does not move by a unit. A statement without the flag adds nothing here. */
   /* P4 item 4 - a held deposit is cash in, and it is not income: it has its own row and it is counted in the net cashflow. */
@@ -737,9 +743,9 @@ export function computeMonthlyStatement(S) {
      money line for line and the tax prints once (the lines above carry costs only now). */
   const printedOut = bizLegacy
     ? legacyTax + (Number(sum.housing) || 0) + (Number(sum.living) || 0) - legacyBizBook + bizLegacy.costs
-      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge + propTax + propIns
+      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge + propTax + propIns + sinkTotal
     : (Number(sum.businessTax) || 0) + (Number(sum.housing) || 0) + (Number(sum.living) || 0) + (bizTruth ? bizTruth.credit : 0)
-      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge + propTax + propIns;
+      + (Number(sum.support) || 0) + (Number(sum.debt) || 0) + serviceCharge + propTax + propIns + sinkTotal;
   const printedNet = Math.round(incomeTotal + depositHeld - printedOut);
   /* v676q4 - the stored net is the settlement's own home-money figure, so a month whose cost side is read in home money does not
      add the revenue conversion to it a second time (that double count was 17,952 on 5/1998). */
@@ -878,7 +884,7 @@ export function computeMonthlyStatement(S) {
     payrollDeductions: sum.payrollDeductions, businessTax: bizLegacy ? legacyTax : sum.businessTax,
     taxNote: sum.tax > 0 && sum.payrollDeductions == null,
     housing: sum.housing, housingLines: Array.isArray(sum.housingParts) ? sum.housingParts.map(l => ({ label: String(l.label || 'Housing'), amount: Math.round(Number(l.amount) || 0) })) : [], household, businesses,
-    support: sum.support, debt: sum.debt, serviceCharge, propTax, propIns, remainder, netTotal, outside, feeCharges
+    support: sum.support, debt: sum.debt, serviceCharge, propTax, propIns, moneySinks, sinkTotal, remainder, netTotal, outside, feeCharges
   };
 }
 
@@ -978,6 +984,9 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       ${st.serviceCharge > 0 ? `<div class="doc-slip-row"><span>Home monthly building costs</span><strong class="figs">\u2212${money(st.serviceCharge)}</strong></div>` : ''}
       ${st.propTax > 0 ? `<div class="doc-slip-row"><span>Property tax on homes you own (estimate)</span><strong class="figs">\u2212${money(st.propTax)}</strong></div>` : ''}
       ${st.propIns > 0 ? `<div class="doc-slip-row"><span>Insurance on homes you own</span><strong class="figs">\u2212${money(st.propIns)}</strong></div>` : ''}
+      ${(Array.isArray(st.moneySinks) ? st.moneySinks : []).map(l => l.amount > 0
+        ? `<div class="doc-slip-row"><span>${esc(l.label)}${l.detail ? ` <span class="muted">(${esc(l.detail)})</span>` : ''}</span><strong class="figs">\u2212${money(l.amount)}</strong></div>`
+        : `<div class="doc-slip-row muted-row"><span>${esc(l.label)}${l.detail ? `: ${esc(l.detail)}` : ''}</span><span class="figs">${money(0)}</span></div>`).join('')}
       ${st.remainder !== 0 ? `<div class="doc-slip-row"><span>Other settled items</span><strong class="figs">${st.remainder > 0 ? '+' : '\u2212'}${money(Math.abs(st.remainder))}</strong></div>` : ''}
       <div class="doc-slip-total">
         <span>Left over this month</span>

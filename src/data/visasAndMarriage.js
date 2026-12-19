@@ -582,6 +582,46 @@ const WL_NO_FAULT_DIVORCE_YEAR = {
    no-fault divorce for non-Muslims with Federal Decree-Law 41/2022. */
 const WL_NO_FAULT_DIVORCE_YEAR_EXPLICIT = { egy: null, sau: null, uae: 2022 };
 
+/* Weak-area slice B: the 7875 leaves price eleven venue tiers per country,
+   but the flat profile exposed only three, with the same three labels in
+   every derived country — an Indian, Brazilian, Australian, Singaporean
+   and Japanese wedding all read "Family Home Celebration / Four-Star Hotel
+   Reception / Luxury Hotel Gala". Every priced tier is now offered, named
+   for how that country actually marries. Labels are presentation; costs
+   stay the leaves' modelled figures. */
+const WL_VENUE_ORDER = ['registry', 'elopement', 'family_home', 'restaurant', 'local_hall', 'traditional', 'garden', 'hotel_4star', 'resort', 'destination', 'hotel_5star'];
+const WL_VENUE_PRESTIGE = { registry: 2, elopement: 2, family_home: 3, restaurant: 4, local_hall: 5, traditional: 6, garden: 6, hotel_4star: 7, resort: 8, destination: 8, hotel_5star: 9 };
+const WL_VENUE_LABELS = {
+  registry: 'Registry Office & Family Dinner', elopement: 'Elopement, Just the Two of You',
+  family_home: 'Family Home Celebration', restaurant: 'Restaurant Reception',
+  local_hall: 'Local Hall Reception', traditional: 'Traditional Ceremony & Feast',
+  garden: 'Garden Wedding', hotel_4star: 'Four-Star Hotel Reception',
+  resort: 'Resort Wedding', destination: 'Destination Wedding', hotel_5star: 'Luxury Hotel Gala',
+};
+const WL_VENUE_LABELS_BY_COUNTRY = {
+  ind: { registry: 'Marriage Officer Registration & Family Dinner', family_home: 'Home Mandap & Family Feast', local_hall: 'Banquet Hall Baraat & Reception', traditional: 'Full Traditional Ceremony, Baraat to Vidaai', garden: 'Lawns & Mandap Under the Sky', hotel_4star: 'Four-Star Hotel Sangeet & Reception', resort: 'Resort Wedding Weekend', destination: 'Palace Destination Wedding', hotel_5star: 'Luxury Hotel Gala, Two Days of Functions' },
+  bra: { registry: 'Cartório Ceremony & Family Lunch', family_home: 'Festa em Casa com a Família', local_hall: 'Salão de Festas com Churrasco', traditional: 'Igreja e Recepção Tradicional', garden: 'Casamento no Campo', hotel_4star: 'Hotel Quatro Estrelas com Banda', resort: 'Resort na Praia', destination: 'Destination Wedding em Fernando de Noronha', hotel_5star: 'Gala em Hotel de Luxo' },
+  aus: { registry: 'Registry Office & Pub Dinner', family_home: 'Backyard Celebration with Family', local_hall: 'Surf Club / Community Hall Reception', traditional: 'Church Ceremony & Reception', garden: 'Garden Ceremony with a Celebrant', hotel_4star: 'Four-Star Hotel Reception', resort: 'Beach Resort Wedding', destination: 'Vineyard Destination Wedding', hotel_5star: 'Luxury Harbour Hotel Gala' },
+  sgp: { registry: 'Registry of Marriages & Family Dinner', family_home: 'Void Deck / Home Celebration', local_hall: 'Community Club Banquet', traditional: 'Tea Ceremony & Traditional Banquet', garden: 'Garden Wedding at the Botanic Gardens', hotel_4star: 'Four-Star Hotel Banquet, Ten Courses', resort: 'Sentosa Resort Wedding', destination: 'Destination Wedding in Bali', hotel_5star: 'Five-Star Hotel Ballroom Gala' },
+  jpn: { registry: 'Municipal Office Registration & Family Dinner', family_home: 'Family Home Celebration', local_hall: 'Local Wedding Hall', traditional: 'Shinto Shrine Ceremony & Reception', garden: 'Garden Wedding', hotel_4star: 'Four-Star Hotel Reception', resort: 'Onsen Resort Wedding', destination: 'Okinawa Destination Wedding', hotel_5star: 'Luxury Hotel Gala' },
+};
+
+function wlDivorceFlat(merged) {
+  const d = (k) => wlLeafValue(merged, 'divorce', k);
+  const cost = d('cost');
+  return {
+    grounds: d('grounds') || [],
+    process: d('process') || '',
+    waitingPeriodDays: Number(d('waitingPeriodDays')) || 0,
+    costEstimate2026: cost && typeof cost.estimate === 'number' ? cost.estimate : null,
+    assetSplit: d('assetSplit') || '',
+    custodyDefault: d('custodyDefault') || '',
+    supportDefault: d('supportDefault') || '',
+    remarriageRules: d('remarriageRules') || '',
+    stigma: d('stigma') || '',
+  };
+}
+
 /* Derive the flat engine fields for a country that has no explicit flat
    entry, from its era-resolved 7875 leaves. */
 function wlDeriveFlatProfile(countryId, year, merged) {
@@ -616,12 +656,26 @@ function wlDeriveFlatProfile(countryId, year, merged) {
     noFaultDivorceFromYear: WL_NO_FAULT_DIVORCE_YEAR[countryId] ?? 1960,
     propertyRegime: money('propertyRegime'),
     inheritanceModel: /sharia/i.test(religiousLaw) ? 'sharia_faraid' : 'civil_statutory',
-    venues2026: [
-      { id: 'family_home', label: 'Family Home Celebration', cost: venuePrice('family_home') ?? 3000, prestige: 3 },
-      { id: 'hotel_4star', label: 'Four-Star Hotel Reception', cost: venuePrice('hotel_4star') ?? venuePrice('local_hall') ?? 18000, prestige: 7 },
-      { id: 'hotel_5star', label: 'Luxury Hotel Gala', cost: venuePrice('hotel_5star') ?? 48000, prestige: 9 }
-    ]
+    venues2026: WL_VENUE_ORDER
+      .filter(id => venuePrice(id) !== undefined)
+      .map(id => ({
+        id,
+        label: WL_VENUE_LABELS_BY_COUNTRY[countryId]?.[id] || WL_VENUE_LABELS[id],
+        cost: venuePrice(id),
+        prestige: WL_VENUE_PRESTIGE[id],
+      })),
+    /* Divorce depth on the flat profile, from the same leaves the full
+       profile carries: the engine (waiting time, legal fee) and the plan
+       card read these instead of one rent-based fee for every country. */
+    divorce: wlDivorceFlat(merged)
   };
+  if (!flat.venues2026.length) {
+    flat.venues2026 = [
+      { id: 'family_home', label: 'Family Home Celebration', cost: 3000, prestige: 3 },
+      { id: 'hotel_4star', label: 'Four-Star Hotel Reception', cost: 18000, prestige: 7 },
+      { id: 'hotel_5star', label: 'Luxury Hotel Gala', cost: 48000, prestige: 9 }
+    ];
+  }
   if (hasShabkaGold) flat.shabkaGramsTiers = { modest: 16, standard: 40, generous: 85 };
   if (hasMahr && mahr && typeof mahr.rangeLow === 'number' && typeof mahr.rangeHigh === 'number') {
     const low = mahr.rangeLow, high = mahr.rangeHigh;
@@ -668,7 +722,8 @@ export function getMarriageProfile(countryId, year = 2026) {
       noFaultDivorceFromYear: p.noFaultDivorceFromYear ?? WL_NO_FAULT_DIVORCE_YEAR_EXPLICIT[countryId] ?? null,
       // (was `false || undefined` = undefined for egy/sau; coerce to a real boolean — same falsy meaning)
       cohabitationAllowedNow: !!(p.cohabitationLegal || (p.cohabitationDecriminalizedYear && year >= p.cohabitationDecriminalizedYear)),
-      medicalRequiredNow: !!(p.requiresPremaritalMedical && year >= (p.medicalScreeningStartYear || 1960))
+      medicalRequiredNow: !!(p.requiresPremaritalMedical && year >= (p.medicalScreeningStartYear || 1960)),
+      divorce: wlDivorceFlat(merged)
     };
   }
   if (full) {

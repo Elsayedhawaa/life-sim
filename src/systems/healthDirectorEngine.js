@@ -1738,7 +1738,10 @@ export function buildDiagnosisScene(S,snapshot){
  moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
  record(st);}}));
- choices.push({label:'Leave it for now',effect:st=>{if(answered(st))return;record(st);recordJournal(st,'You left the '+picked.label.toLowerCase()+' untreated for now. It stays on your medical record.','health');}});
+ /* Weak-A repetition cap: the same condition can onset more than three
+   times in a long life; the journal says it at most three times, in
+   rotating words, instead of the identical line every onset. */
+ choices.push({label:'Leave it for now',effect:st=>{if(answered(st))return;record(st);const cond=picked.label.toLowerCase();recordJournalCapped(st,'diagnosis_left_'+q.conditionId,['You left the '+cond+' untreated for now. It stays on your medical record.','You decided against treating the '+cond+' this time. It stays on your medical record.','The '+cond+' went untreated again, by your choice. It stays on your medical record.'],'health',3);}});
  return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:minor?('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Treatment is covered for you; no hospital bill is yours to pay while you are under 18.'):(q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+entry.stage+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.')),choices};
 }
 export function restoreDiagnosisScene(S,saved){

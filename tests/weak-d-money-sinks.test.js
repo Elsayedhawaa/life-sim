@@ -1,0 +1,142 @@
+/* Weak-area slice D: balance probes + money sinks.
+   Own test file, deliberately NOT in scripts/release-gate-files.txt
+   (slice instruction: tests own, no gate, no push). Run directly:
+   node tests/weak-d-money-sinks.test.js */
+import assert from 'node:assert/strict';
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {}, removeItem() {} };
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+const econ = await import('../src/systems/economyEngine.js');
+const sinks = await import('../src/systems/moneySinks.js');
+const hunt = await import('../scripts/bug-hunt-lib.mjs');
+const { computeMonthlyStatement } = await import('../src/ui/documents.js');
+
+function adult(country = 'egy', year = 2025, wealth = 'rich') {
+  const S = createNewLifeState({ country, birthYear: year - 35, seed: 99, wealthClass: wealth });
+  ensureExtendedState(S);
+  S.player.age = 35; S.year = year; S.month = 6;
+  S.legal.citizenships = [country];
+  S.housing.mode = 'parents'; S.housing.monthlyRent = 0;
+  return S;
+}
+
+/* 1. A poor household with no property, business or surplus quotes
+   zero on every sink — sinks never tax poverty. */
+{
+  const S = adult('egy', 2025, 'poor');
+  S.money.cash = 500; S.money.savings = 0;
+  const q = sinks.moneySinkQuote(S, { incomeMonthly: 3000, basketMonthly: 5159, available: 500 });
+  assert.equal(q.total, 0, `poor household sink total is 0, got ${JSON.stringify(q.lines)}`);
+}
+
+/* 2. Rich idle household: every applicable sink fires, lines sum to
+   the total, and the total is capped by available cash. */
+{
+  const S = adult();
+  const basket = econ.livingBasketPreview(S, 'comfortable');
+  S.money.cash = basket * 12 * 20; S.money.savings = basket * 12 * 10;
+  S.willPlan = { charityPct: 10, primaryHeirId: null, draftedYear: 2025 };
+  S.housing.properties = [{ id: 'h1', name: 'Home', country: 'egy', valueInPlayerMoney: basket * 12 * 15, nativeValue: basket * 12 * 15, conditionPct: 90 }];
+  const q = sinks.moneySinkQuote(S, { incomeMonthly: basket * 6, basketMonthly: basket, available: 100000000 });
+  const ids = q.lines.map(l => l.id);
+  for (const id of ['maintenance', 'wealth_fees', 'family_obligations', 'charity', 'lifestyle_creep'])
+    assert.ok(ids.includes(id), `rich quote includes ${id}: ${ids.join(',')}`);
+  assert.equal(q.lines.reduce((n, l) => n + l.amount, 0), q.total, 'sink lines sum to sink total');
+  const capped = sinks.moneySinkQuote(S, { incomeMonthly: basket * 6, basketMonthly: basket, available: 100 });
+  assert.equal(capped.total, 100, 'sink total is capped by available cash, never creates debt');
+  assert.ok(capped.unpaidMaintenance > 0, 'unpaid maintenance is named, not forgiven');
+}
+
+/* 3. No will percentage, no forced charity. Frugal creeps less. */
+{
+  const S = adult();
+  const basket = econ.livingBasketPreview(S, 'comfortable');
+  S.money.cash = basket * 12 * 20;
+  const noWill = sinks.moneySinkQuote(S, { incomeMonthly: basket * 6, basketMonthly: basket, available: 1e9 });
+  assert.ok(!noWill.lines.some(l => l.id === 'charity'), 'no charity sink without a will percentage');
+  S.money.lifestyleMode = 'frugal';
+  const frugal = sinks.moneySinkQuote(S, { incomeMonthly: basket * 6, basketMonthly: basket, available: 1e9 });
+  const creep = q => q.lines.find(l => l.id === 'lifestyle_creep')?.amount || 0;
+  assert.ok(creep(frugal) < creep(noWill), `frugal creep ${creep(frugal)} < comfortable creep ${creep(noWill)}`);
+}
+
+/* 4. Settlement integration: sink lines post to the ledger by name,
+   settlement rows sum to the statement net, cash moves by the net,
+   family money lands in a recipient's savings, charity totals. */
+{
+  const S = adult();
+  const basket = econ.livingBasketPreview(S, 'comfortable');
+  S.money.cash = basket * 12 * 20; S.money.savings = 0;
+  S.willPlan = { charityPct: 10, primaryHeirId: null, draftedYear: 2025 };
+  S.housing.properties = [{ id: 'h1', name: 'Home', country: 'egy', valueInPlayerMoney: basket * 12 * 15, nativeValue: basket * 12 * 15, conditionPct: 90 }];
+  const parent = S.people[S.relations.motherId] || S.people[S.relations.fatherId];
+  const parentSavingsBefore = parent?.career?.savingsLocal || 0;
+  const cashBefore = S.money.cash;
+  econ.settleHouseholdMonth(S);
+  const sum = S.money.lastMonthSummary;
+  assert.ok(sum.sinkTotal > 0, 'settlement charges money sinks');
+  assert.equal(sum.moneySinks.reduce((n, l) => n + l.amount, 0), sum.sinkTotal, 'summary sink lines sum to sinkTotal');
+  const ledgerNet = (S.ledger || []).filter(r => r.settlement && r.month === 6 && r.year === 2025)
+    .reduce((n, r) => n + r.delta, 0);
+  assert.equal(Math.round(ledgerNet), Math.round(sum.net), 'settlement ledger rows sum to statement net');
+  assert.equal(Math.round(S.money.cash - cashBefore), Math.round(sum.net), 'cash moves by exactly the net');
+  for (const l of sum.moneySinks.filter(l => l.amount > 0))
+    assert.ok((S.ledger || []).some(r => r.delta === -l.amount && r.label.startsWith(l.label)),
+      `ledger names sink line "${l.label}"`);
+  if (parent && parent.alive)
+    assert.ok((parent.career.savingsLocal || 0) > parentSavingsBefore, 'family obligation lands in recipient savings');
+  assert.ok((S.money.charityGivenTotal || 0) > 0, 'charitable giving is totalled');
+  const st = computeMonthlyStatement(S);
+  assert.equal(st.sinkTotal, sum.sinkTotal, 'statement carries the sink total');
+  assert.equal(st.remainder, 0, `statement remainder is 0 with sink rows printed, got ${st.remainder}`);
+}
+
+/* 5. Unpaid maintenance becomes a backlog and wears the home down;
+   next month's quote carries it. */
+{
+  const S = adult();
+  S.money.cash = 0; S.money.savings = 0;
+  S.housing.properties = [{ id: 'h1', name: 'Home', country: 'egy', valueInPlayerMoney: 1200000, nativeValue: 1200000, conditionPct: 90 }];
+  econ.settleHouseholdMonth(S);
+  assert.ok(S.money.maintenanceBacklogLocal > 0, `backlog recorded: ${S.money.maintenanceBacklogLocal}`);
+  assert.ok(S.housing.properties[0].conditionPct <= 89, `condition falls while repairs wait: ${S.housing.properties[0].conditionPct}`);
+  const q = sinks.moneySinkQuote(S, { incomeMonthly: 0, basketMonthly: 5159, available: 1e9 });
+  const maint = q.lines.find(l => l.id === 'maintenance');
+  assert.ok(maint.due > 1200000 * 0.008 / 12, 'next quote carries the backlog on top of the monthly reserve');
+}
+
+/* 6. Business reserve: profitable month only, less reinvestment
+   already charged, into capital whose salvage is half (no printer). */
+{
+  const S = adult();
+  const basket = econ.livingBasketPreview(S, 'comfortable');
+  S.money.cash = basket * 12 * 5;
+  S.career.businesses = [{ id: 'b1', name: 'Cafe', country: 'egy', capitalInvested: 360000, lastPL: { net: 50000, reinvest: 4000 } }];
+  const q = sinks.moneySinkQuote(S, { incomeMonthly: 50000, basketMonthly: basket, available: 1e9 });
+  const reserve = q.lines.find(l => l.id === 'business_reserve');
+  assert.equal(reserve.amount, 1000, `reserve is 10% of net less reinvest already charged: ${reserve.amount}`);
+  sinks.applyMoneySinkEffects(S, q);
+  assert.equal(S.career.businesses[0].capitalInvested, 361000, 'reserve becomes equipment capital');
+  S.career.businesses[0].lastPL = { net: -5000, reinvest: 0 };
+  const losing = sinks.moneySinkQuote(S, { incomeMonthly: 0, basketMonthly: basket, available: 1e9 });
+  assert.ok(!losing.lines.some(l => l.id === 'business_reserve'), 'a losing month reserves nothing');
+}
+
+/* 7. Balance probes across countries/eras: snowball, rent,
+   insurance, tuition and sink-ledger all pass; business ROI is
+   measured and its failures are named, not hidden. */
+{
+  const probes = hunt.runBalanceProbes();
+  assert.equal(probes.length, 123, `123 balance probes, got ${probes.length}`);
+  for (const name of ['wealth-snowball', 'rent-floor', 'insurance-floor', 'tuition', 'money-sink-ledger']) {
+    const rows = probes.filter(p => p.name === name);
+    const failing = rows.filter(p => !p.pass);
+    assert.equal(failing.length, 0, `${name} all pass; failing: ${JSON.stringify(failing)}`);
+  }
+  const roi = probes.filter(p => p.name === 'business-roi');
+  assert.equal(roi.length, 24, 'business ROI probed in 8 countries x 3 eras');
+  for (const p of roi) assert.ok(Number.isFinite(p.value), `ROI measured for ${p.country} ${p.year}`);
+  const egy2025 = probes.find(p => p.name === 'wealth-snowball' && p.country === 'egy' && p.year === 2025);
+  assert.ok(egy2025.value < 0, `Egypt idle rich no longer grows doing nothing: ${egy2025.value}%/yr`);
+}
+
+console.log('weak-d-money-sinks: all assertions passed');

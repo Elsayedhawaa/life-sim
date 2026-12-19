@@ -385,3 +385,7 @@ six-lives-d-2026-12-19.test.js
 bug-hunt-system.test.js
 bug-hunt-ledger-fixes.test.js
 bug-hunt-72-fixes.test.js
+weak-a-choice-depth.test.js
+weak-b-country-parity-models.test.js
+weak-c-pacing-dead-catalogue.test.js
+weak-d-money-sinks.test.js

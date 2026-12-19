@@ -241,6 +241,21 @@ export function settleChildCourses(S){
  return Math.round(cashCost);
 }
 
+/* WHAT THE TIER BUYS (weak-area slice C, catalogue). Before this, a paid
+   year at either tier did the same thing: it avoided the free-local slip
+   (-3 exam standing, -1 smarts a year) and nothing more, so the
+   international year at 3.75x the standard price bought literally
+   nothing extra and the cheap option was always right. Now the tiers
+   differ in the open, once per school year, capped at 100: standard
+   steadies exam standing, international adds smarts on top (English-
+   medium teaching, smaller classes - modelled, my tuning, no source).
+   The quote carries the same line the tick applies, so the button and
+   the outcome cannot drift apart. */
+export const CHILD_SCHOOL_TIER_EFFECT={
+ standard:{examStanding:2,smarts:0,line:'Exam standing +2 over the year.'},
+ international:{examStanding:4,smarts:1,line:'Exam standing +4 and smarts +1 over the year.'},
+};
+
 export function childSchoolQuote(S,childId,tier='standard'){
  const ch=S.people[childId];if(!ch?.alive||!S.relations.childIds.includes(childId)||ch.age<6||ch.age>=18||!['standard','international'].includes(tier))return null;
  const country=ch.residenceCountry||S.country,annual=Math.round(convertCurrency(tier==='international'?9000:2400,'usa',country,S.year));
@@ -266,7 +281,8 @@ export function childSchoolQuote(S,childId,tier='standard'){
    deu:'Abitur',fra:'Baccalauréat'}[country]||'Final school exams')
   :ch.age>=14?({egy:'Preparatory certificate',gbr:(S.year>=1988?'GCSEs':'O-levels')}[country]||'School exams'):'School exams';
  return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year,
-  systemLabel,schoolName:school?school.name:null,examLabel,stage:stageInfo.stage,stageLabel:stageInfo.label};
+  systemLabel,schoolName:school?school.name:null,examLabel,stage:stageInfo.stage,stageLabel:stageInfo.label,
+  effectLine:CHILD_SCHOOL_TIER_EFFECT[tier].line};
 }
 /* THE WAITING LIST (Muse's agenda item 5, second half, relayed 12 Dec 2026). A school place is arranged for the
    intake, and a parent who decides in January should be able to say so and be told when the place comes up, rather
@@ -337,7 +353,14 @@ export function tickChildSchooling(S){
   const paid=ch.schoolEnrollment&&ch.schoolEnrollment.until>now;
   if(paid){const st=childSchoolStage(ch.age);ch.schooling={status:'paid',schoolName:ch.schoolEnrollment.schoolName||null,
     systemLabel:ch.schoolEnrollment.systemLabel||null,examLabel:ch.schoolEnrollment.examLabel||null,
-    stage:ch.schoolEnrollment.stage||st?.stage||null,stageLabel:ch.schoolEnrollment.stageLabel||st?.label||null};continue;}
+    stage:ch.schoolEnrollment.stage||st?.stage||null,stageLabel:ch.schoolEnrollment.stageLabel||st?.label||null};
+   /* The tier effect lands once per school year, in the intake term,
+      never once per monthly tick. */
+   if(ch.schoolEffectYear!==S.year&&now>=ch.schoolEnrollment.from){ch.schoolEffectYear=S.year;
+    const eff=CHILD_SCHOOL_TIER_EFFECT[ch.schoolEnrollment.tier]||CHILD_SCHOOL_TIER_EFFECT.standard;
+    ch.schoolExamStanding=Math.min(100,(ch.schoolExamStanding??70)+eff.examStanding);
+    if(eff.smarts&&ch.vitals)ch.vitals.smarts=Math.min(100,(ch.vitals.smarts||50)+eff.smarts);}
+   continue;}
   if(ch.schooling?.checkedYear===S.year)continue;
   const country=ch.residenceCountry||S.country;
   const st=childSchoolStage(ch.age);

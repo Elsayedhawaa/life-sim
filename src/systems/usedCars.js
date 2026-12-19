@@ -31,7 +31,7 @@ import { formatMoney, aboutMoney } from '../data/countries.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor } from '../data/megaCarsAndShop.js';
 import { egyAvailabilityFor } from '../data/egyptShowroomAvailability.js';
-import { finalizeCarPurchase, carDepreciationPct } from './economyEngine.js';
+import { finalizeCarPurchase, carDepreciationPct, autoLoanTerms, carRegistrationQuote } from './economyEngine.js';
 import { recordJournal } from '../core/schema.js';
 
 /* FNV-1a, same pattern as carBreakdowns: deterministic, no random-stream draw. */
@@ -214,10 +214,49 @@ export function usedPriceNote(S, li) {
   return `${li.age}-year-old ${li.label}: new it ${newWords}. Loses about ${Math.round((1 - usedBookFraction(1, dep)) * 100)}% in year one, then about ${Math.round((1 - usedBookFraction(2, dep) / usedBookFraction(1, dep)) * 100)}% a year; its condition (${li.condition}/100) ${li.condition >= 65 ? 'lifts it a little above' : 'pulls it below'} the usual price.`;
 }
 
-export function buyUsedCar(S, ref) {
+/* FINANCE ON THE LOT (weak-area slice C, catalogue). The lot was cash
+   only, so the cheap car was also the only car a cash-poor player could
+   reach and the showroom loan never competed with it. A used car can now
+   be financed on the same auto-loan terms as the showroom (down payment,
+   markup, months, bank approval, repossession link - all in
+   finalizeCarPurchase), but lenders do not finance a worn-out or old
+   car: condition at least 55 and age at most 12 years (modelled, my
+   tuning, no source). That is the trade-off in the open: the cheapest
+   worn car is cash-only and breaks down more; a younger, sounder car
+   costs more and can be spread. usedLoanQuote prints the same figures
+   the charge uses. */
+export const USED_LOAN_MIN_CONDITION = 55;
+export const USED_LOAN_MAX_AGE = 12;
+export function usedLoanQuote(S, li) {
+  if (!li) return null;
+  const terms = autoLoanTerms(S);
+  const registrationFee = carRegistrationQuote(S, li.priceLocal).feeLocal;
+  const downBeforeFees = Math.round(li.priceLocal * terms.downPct);
+  const principal = li.priceLocal - downBeforeFees;
+  const balance = Math.round(principal * terms.markup);
+  return {
+    eligible: li.condition >= USED_LOAN_MIN_CONDITION && li.age <= USED_LOAN_MAX_AGE,
+    reason: li.condition < USED_LOAN_MIN_CONDITION
+      ? `Lenders will not finance a car at condition ${li.condition}/100 (they want ${USED_LOAN_MIN_CONDITION} or better), so this one is cash only.`
+      : li.age > USED_LOAN_MAX_AGE
+        ? `Lenders will not finance a ${li.age}-year-old car (they stop at ${USED_LOAN_MAX_AGE} years), so this one is cash only.`
+        : '',
+    down: downBeforeFees + registrationFee,
+    monthly: Math.round(balance / terms.months),
+    months: terms.months,
+    total: downBeforeFees + registrationFee + balance,
+    cashTotal: li.priceLocal + registrationFee,
+  };
+}
+
+export function buyUsedCar(S, ref, opts = {}) {
   const li = usedListings(S).find(x => x.ref === ref);
   if (!li || li.sold) return { ok: false, msg: 'That car was sold. The lot changes month to month.' };
   if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ to register a vehicle.' };
+  if (opts.loan) {
+    const q = usedLoanQuote(S, li);
+    if (!q.eligible) return { ok: false, msg: q.reason };
+  }
   const res = finalizeCarPurchase(S, {
     catalogId: li.car.id,
     name: `${li.label} (${li.manufYear}, used)`,
@@ -230,7 +269,7 @@ export function buyUsedCar(S, ref) {
     fullPrice: li.priceLocal,
     monthlyUpkeep: li.upkeepLocal,
     happinessBoost: Math.max(1, (li.car.hap || 2)), /* no new-car smell bonus */
-  }, { useAutoLoan: false, usedCondition: li.condition, usedValue: li.priceLocal, manufYear: li.manufYear });
+  }, { useAutoLoan: !!opts.loan, usedCondition: li.condition, usedValue: li.priceLocal, manufYear: li.manufYear });
   if (!res.ok) return res;
   usedLotSales(S).refs.push(li.ref);
   recordJournal(S, `Bought a used ${li.manufYear} ${li.label} for ${formatMoney(li.priceLocal, S.country)} plus ${formatMoney(res.registrationFee || 0, S.country)} registration and tax (condition ${li.condition}/100).`, 'lifestyle');

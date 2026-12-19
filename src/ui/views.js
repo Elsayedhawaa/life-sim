@@ -149,7 +149,7 @@ import {
   CAR_LICENCE_RULES,
   shopAvailableIn, brandStockedIn,
 } from '../data/megaCarsAndShop.js';
-import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor } from '../systems/shopWearOut.js';
+import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor, effectiveDurabilityMonths } from '../systems/shopWearOut.js';
 import {
   V1_CERTIFICATES,
   V1_CREDIT_CARDS,
@@ -307,7 +307,7 @@ import {
   renderHome3dAndFloorplanHtml,
 } from './visualEngine3d.js';
 /* v399 - used-car lot, per-listing price note and household fit. v463: no car pictures anywhere (the user dropped car art and photos); every car is a name-and-specs row. */
-import { usedListings, usedPriceNote, householdRidingSize } from '../systems/usedCars.js';
+import { usedListings, usedPriceNote, householdRidingSize, usedLoanQuote } from '../systems/usedCars.js';
 import {
   furnishablePlanRooms,
   layoutRoomsForHome,
@@ -2834,7 +2834,7 @@ function renderChildrenSubtabHtml(S) {
               ${(() => { const rec = ch.partnerRecord; const partner = rec && ['introduced', 'engaged', 'married'].includes(rec.stage) ? S.people[rec.partnerId] : (ch.spouseIds || []).map(id => S.people[id]).find(p => p?.alive); if (!partner?.alive) return ''; const stage = rec && rec.partnerId === partner.id ? rec.stage : 'married'; const since = stage === 'married' ? (rec?.marriedYear || ch.marriageYear) : stage === 'engaged' ? rec?.engagedYear : rec?.introducedYear; const words = stage === 'married' ? `Married to ${partner.fullName}` : stage === 'engaged' ? `Engaged to ${partner.fullName}` : `Partner: ${partner.fullName}`; return `<div class="muted">${esc(words)}${since ? ` since ${since}` : ''}.</div>`; })()}
               <div class="ui-cluster"><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="visit">Visit / spend time</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="gift">Buy a gift</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="education">Add to education fund</button></div>
               ${ch.schoolEnrollment?`<p>School: ${esc(ch.schoolEnrollment.label)} · ${ch.schoolEnrollment.from>S.year*12+S.month?`Starts ${esc(ch.schoolEnrollment.intakeMonth||'September')} ${ch.schoolEnrollment.intakeYear||''}, prepaid 12 months from the intake`:ch.schoolEnrollment.until>S.year*12+S.month?'Prepaid '+(ch.schoolEnrollment.until-S.year*12-S.month)+' months left':'Paid year ended; no automatic renewal'}</p>`:''}
-              ${ch.age>=6&&ch.age<18?`<button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="standard" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>Local year · ${esc(formatMoney(childSchoolQuote(S,ch.id).cost,S.country))}</button><button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="international" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>International year · ${esc(formatMoney(childSchoolQuote(S,ch.id,"international").cost,S.country))}</button>${(() => {
+              ${ch.age>=6&&ch.age<18?`<button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="standard" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>Local year · ${esc(formatMoney(childSchoolQuote(S,ch.id).cost,S.country))} · exam standing +2</button><button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="international" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>International year · ${esc(formatMoney(childSchoolQuote(S,ch.id,"international").cost,S.country))} · exam standing +4, smarts +1</button>${(() => {
                   /* THE WAITING LIST (item 5, second half, 12 Dec 2026): a parent who decides mid-year can say so and
                      hold a date instead of only being told to come back. It costs nothing and moves no figure. */
                   const it = nextIntake(S);
@@ -7480,10 +7480,13 @@ export function renderUsedCarsHtml(S) {
           <strong style="${ink}">${esc(li.manufYear + ' ' + li.label)} <span style="font-weight:600;font-size:0.78rem;${sub}">(${li.age} yr old · condition ${li.condition}/100)</span></strong>
           <span style="${sub}"><span class="figs ui-nowrap">${esc(formatMoney(totalLocal, S.country, true))}</span> cash with registration · running cost about <span class="figs ui-nowrap">${esc(formatMoney(li.upkeepLocal, S.country))}</span>/mo${seats ? ` · seats ${seats}${riders > seats ? ' (your household is ' + riders + ')' : ''}` : ''}</span>
           <details style="margin-top:2px"><summary style="font-size:0.75rem;${sub};cursor:pointer">How this was priced</summary><div style="font-size:0.78rem;${sub};padding-top:2px">${esc(usedPriceNote(S, li))}</div></details>
+          ${(() => { const q = usedLoanQuote(S, li); return q.eligible
+            ? `<span style="${sub}">Or finance it: <span class="figs ui-nowrap">${esc(formatMoney(q.down, S.country, true))}</span> down, then <span class="figs ui-nowrap">${esc(formatMoney(q.monthly, S.country))}</span>/mo for ${q.months} months (<span class="figs ui-nowrap">${esc(formatMoney(q.total, S.country, true))}</span> all in, against <span class="figs ui-nowrap">${esc(formatMoney(q.cashTotal, S.country, true))}</span> cash).</span>`
+            : `<span style="${sub}">${esc(q.reason)}</span>`; })()}
           </div>
         </div>
         <div style="display:flex;gap:5px;align-items:center">
-          ${li.sold ? `<span class="doc-stamp doc-stamp-bad" style="font-size:0.75rem">SOLD</span>` : `<button class="btn btn-sm btn-primary" data-action="buy-used-car" data-ref="${esc(li.ref)}" aria-label="Buy the ${esc(li.manufYear + ' ' + li.label)}" ${afford ? '' : 'disabled'}>Buy</button>
+          ${li.sold ? `<span class="doc-stamp doc-stamp-bad" style="font-size:0.75rem">SOLD</span>` : `<button class="btn btn-sm btn-primary" data-action="buy-used-car" data-ref="${esc(li.ref)}" aria-label="Buy the ${esc(li.manufYear + ' ' + li.label)}" ${afford ? '' : 'disabled'}>Buy cash</button>${usedLoanQuote(S, li).eligible && S.player.age >= 18 ? `<button class="btn btn-sm" data-action="buy-used-car" data-ref="${esc(li.ref)}" data-loan="1" aria-label="Finance the ${esc(li.manufYear + ' ' + li.label)}">Finance it</button>` : ''}
           ${S.player.age < 18 ? lockReason('Buying a car opens at 18', `You are ${S.player.age}`) : (S.money.cash < totalLocal ? lockReason('Not enough cash for this car and registration', `Need ${esc(formatMoney(Math.round(totalLocal - S.money.cash), S.country)).replace(/ /g, '\u00A0')} more`) : '')}`}
         </div>
       </div>`;
@@ -8220,7 +8223,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
             <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(shopCategoryLabel(it.category))}</div><h3>${esc(S.year > 2035 && Number(it.yearTo) >= 9999 && !it.timeless ? `${it.brand} ${shopCategoryLabel(it.category).replace(/s$/,'').toLowerCase()} (current model)` : it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${shopLaunchedIn(it,S.year)?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
             <div class="shop-primary-actions">${ownedItem ? '<button class="btn" disabled>Owned</button><span class="muted">You already own this. It is in your possessions above.</span>' : `<button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy</button>`}<button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more in cash</div>`:''}
-            ${variant?`<div class="shop-variant"><span>Better finish:</span> <strong class="figs">${esc(formatMoney(vPrice,S.country))}</strong> <button class="btn btn-sm" data-action="buy-shop-item" data-id="${variant.id}" data-pay="cash" ${S.money.cash>=vPrice?'':'disabled'}>Buy better finish</button></div>`:''}
+            ${variant?`<div class="shop-variant"><span>Better finish:</span> <strong class="figs">${esc(formatMoney(vPrice,S.country))}</strong>${(() => { const bd = effectiveDurabilityMonths(it), vd = effectiveDurabilityMonths(variant); return bd > 0 && bd < 9999 ? `<span class="muted">Working life about ${Math.round(bd / 12 * 10) / 10} years against ${Math.round(vd / 12 * 10) / 10} for the better finish: ${esc(formatMoney(Math.round(pLocal / (bd / 12)), S.country))} a year against ${esc(formatMoney(Math.round(vPrice / (vd / 12)), S.country))}.</span>` : ''; })()} <button class="btn btn-sm" data-action="buy-shop-item" data-id="${variant.id}" data-pay="cash" ${S.money.cash>=vPrice?'':'disabled'}>Buy better finish</button></div>`:''}
             <details class="shop-options"><summary>More choices</summary><div class="shop-more-actions">
               <span>Cash · paid now</span>
               ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(cardAvailableInPlayerMoney(S,cc),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${cardAvailableInPlayerMoney(S,cc)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):'<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards">Cards</button></div>'}
@@ -9018,7 +9021,7 @@ export function renderBottomDockHtml(S, activeTab = 'life', uiState = null) {
   const jump = blocked && activeTab !== 'life';
   const mainLabel = S.pacing === 'yearly'
     ? `Advance +1 Year (Age ${S.player.age + 1})`
-    : `Next Month (${MONTH_NAMES[S.month % 12].slice(0, 3)})`;
+    : `Advance up to 3 quiet months (from ${MONTH_NAMES[S.month % 12].slice(0, 3)})`;
   const receipt = skipReceiptText(uiState && uiState.skipReceipt);
 
   return `

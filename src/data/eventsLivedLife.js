@@ -21,7 +21,7 @@ function story(id, title, gates, text, options, extra = {}) {
         key: id, category: extra.category || 'life', title,
         speakerId: person?.id,
         text: typeof text === 'function' ? text(S, name) : text,
-        choices: options.map(([label, outcome, deltas = {}, bond = null]) => ({
+        choices: [...options, ...(THIRD_OPTIONS[id] || [])].map(([label, outcome, deltas = {}, bond = null]) => ({
           label,
           effect(st) {
             for (const [field, amount] of Object.entries(deltas)) change(st, field, amount);
@@ -44,6 +44,48 @@ const localPlace = S => ({
   jpn: 'a quiet neighbourhood cafe', ind: 'a tea stall', gbr: 'a local cafe',
   usa: 'a neighbourhood diner', bra: 'a corner bakery', ita: 'a neighbourhood coffee bar',
 }[S.country] || 'a small neighbourhood cafe');
+
+/* Weak-A (2026-12-19): a third way through each lived-life scene, with a
+   cost attached — slower, smaller, more awkward, or more honest than the
+   first two. No option here is the free win. Keyed by story id; story()
+   appends it. The grief entry serves both parent variants. */
+const THIRD_OPTIONS = {
+  ev_can_winter_entry: [['Dry only what tomorrow needs and rest', 'You dried only what tomorrow needed and left the rest. The entrance was still crowded; the evening was still yours.', { 'vitals.stress': -1, 'vitals.happiness': 1 }]],
+  ev_can_neighbour_help: [['Offer to carry one bag to the door', 'You carried one bag to the door and left the rest to them. Help, in the amount that was actually wanted.', { 'vitals.happiness': 2, 'vitals.stress': 1 }]],
+  ev_deu_stairwell: [['Leave a short note saying the box moves tonight', 'You left a note with a time on it, then kept the time. The stairwell was clear by night.', { 'skills.charisma': 1, 'vitals.stress': 1 }]],
+  ev_deu_first_meeting: [['Read the agenda twice and mark what you can answer', 'You marked the items you could answer and the one you could not. Knowing the shape of your ignorance helped.', { 'vitals.smarts': 1, 'vitals.stress': 1 }]],
+  ev_usa_offer_commute: [['Ask whether some days can be worked from home', 'You asked whether part of the week could be worked from home. The answer would decide whether the journey was a price or a wall.', { 'skills.charisma': 2, 'vitals.stress': 1 }]],
+  ev_usa_shared_laundry: [['Knock once, gently, then decide', 'You knocked once and waited. Whether or not anyone came, you had asked like a neighbour instead of stewing like one.', { 'skills.charisma': 1, 'vitals.stress': 1 }]],
+  ev_gbr_damp_report: [['Ask a neighbour whether theirs does the same', 'You asked a neighbour whether the same wall wept in their flat. A pattern is harder for anyone to wave away.', { 'skills.charisma': 2, 'vitals.stress': 1 }]],
+  ev_gbr_commute_options: [['Keep the departure, move one morning task to the train', 'You kept your sleep and moved one small task onto the journey. The delay risk stayed; the morning got lighter.', { 'vitals.smarts': 1, 'vitals.happiness': 1 }]],
+  ev_uae_offer_allowances: [['Ask what happens to pay if the role ends early', 'You asked what happened to the package if the role ended early. The pause before the answer told you something too.', { 'vitals.smarts': 2, 'vitals.stress': 1 }]],
+  ev_uae_rental_terms: [['Decide what must stay untouched, whatever the listing', 'You named the sum that stayed untouched whatever the listing promised. Some doors closed; the reserve stayed real.', { 'vitals.stress': -1, 'vitals.happiness': -1 }]],
+  ev_sau_offer_details: [['Ask who you would actually report to', 'You asked who you would report to and how the team was set up. A salary is one number; a manager is every day.', { 'skills.charisma': 2, 'vitals.stress': 1 }]],
+  ev_sau_guest_space: [['Host fewer people, properly', 'You suggested fewer people and a time that worked for the house. A smaller evening, honestly offered.', { 'vitals.happiness': 2 }, { affection: 3 }]],
+  ev_egy_rental_inventory: [['Photograph the hinge and stain with the date visible', 'You photographed the hinge and the stain with the date showing. Memory argues; a dated photo mostly does not.', { 'vitals.smarts': 1, 'vitals.stress': -1 }]],
+  ev_egy_family_job_advice: [['Ask to speak to the contact yourself', 'You asked to speak to the contact yourself instead of through the family. It felt forward; it was also how adults get hired.', { 'skills.charisma': 2, 'vitals.stress': 1 }, { trust: 2 }]],
+  ev_lived_interview_practice: [['Cut the answer in half and keep the true part', 'You cut the answer in half. What was left was smaller, truer, and easier to say out loud.', { 'vitals.smarts': 2, 'vitals.stress': 1 }]],
+  ev_lived_interview_after: [['Write down what the next application needs', 'You wrote down what the next application needed while this one was fresh. No reply had come; the list was still progress.', { 'vitals.smarts': 2, 'vitals.stress': 1 }]],
+  ev_lived_comparison: [['Close the app and finish one thing of your own', 'You closed the app and finished one small thing of your own. Their announcements were real; so was the finished thing.', { 'vitals.happiness': 2, 'vitals.stress': -2 }]],
+  ev_lived_friend_news: [['Ask them how it happened, and really listen', 'You asked how it happened and listened all the way through. Envy got quieter when it had details to sit with.', { 'skills.charisma': 2, 'vitals.stress': 1 }, { affection: 4, trust: 3 }]],
+  ev_lived_mom_tea: [['Make the tea yourself this time', 'You made the tea yourself and brought it to her. Being cared for and caring back took turns, as they should.', { 'vitals.happiness': 3 }, { affection: 5 }]],
+  ev_lived_dad_skill: [['Ask who taught him, and whether they are remembered', 'You asked who had taught him. A name you had never heard joined the family story that afternoon.', { 'vitals.happiness': 2, 'vitals.stress': 1 }, { affection: 4, respect: 3 }]],
+  ev_lived_grief_dad: [['Tell someone the small thing instead', 'You told someone living the small thing you had wanted to share. It was not the same ear; it was still heard.', { 'vitals.stress': -2, 'vitals.happiness': 1 }]],
+  ev_lived_grief_mom: [['Tell someone the small thing instead', 'You told someone living the small thing you had wanted to share. It was not the same ear; it was still heard.', { 'vitals.stress': -2, 'vitals.happiness': 1 }]],
+  ev_lived_sibling_paths: [['Ask what they needed back then that nobody saw', 'You asked what they had needed back then that nobody saw. The answer rearranged a few old rooms.', { 'skills.charisma': 2, 'vitals.stress': 1 }, { trust: 6 }]],
+  ev_lived_cafe_notebook: [['Write the idea badly, on purpose, to start', 'You wrote the idea badly on purpose. A bad draft can be fixed; a perfect one in your head cannot.', { 'skills.creativity': 3, 'vitals.stress': 1 }]],
+  ev_lived_small_project: [['Write the six features down and close the list', 'You wrote the six features down and closed the list for the week. The crooked button survived; so did your focus.', { 'vitals.smarts': 2, 'vitals.stress': -1 }]],
+  ev_lived_project_followup: [['Show the better detail to someone who saw the first version', 'You showed the improved detail to someone who remembered the first version. Their surprise measured the distance for you.', { 'vitals.happiness': 3, 'skills.charisma': 1 }]],
+  ev_lived_work_credit: [['Thank the team and name your part in one line', 'You thanked the team and named your part in one line. Credit, claimed without a quarrel attached.', { 'skills.charisma': 2, 'vitals.stress': 1 }]],
+  ev_lived_study_wrong_page: [['Teach the paragraph to an imaginary student', 'You taught the paragraph out loud to nobody. The sentence where you stumbled was the sentence you had not understood.', { 'vitals.smarts': 3, 'vitals.stress': 1 }]],
+  ev_lived_abroad_home: [['Cook something from home for someone here', 'You cooked something from home for someone here. Homesickness, served warm, became company instead.', { 'vitals.happiness': 3, 'skills.charisma': 1 }]],
+  ev_lived_friend_walk: [['Walk half the way and turn back together', 'You walked half the way and turned back together. A shorter walk, honestly sized, beat a cancelled one.', { 'vitals.happiness': 3, 'vitals.health': 1 }, { affection: 4 }]],
+  ev_lived_partner_team: [['Name one thing each of you will not give up', 'You each named one thing you would not give up. The plan got narrower and much more honest.', { 'vitals.stress': 1 }, { trust: 6 }]],
+  ev_lived_rooftop_sky: [['Show someone else where to look', 'You showed someone else where to look. Wonder is one of the few things that grows by being given away.', { 'vitals.happiness': 3, 'skills.charisma': 1 }]],
+  ev_lived_repair_table: [['Bring the broken thing from home next time', 'You promised yourself the broken thing from home would come next time. A small debt to your future self, with a date.', { 'vitals.smarts': 1, 'vitals.stress': 1 }]],
+  ev_lived_future_letter: [['Answer one line and leave the rest', 'You answered one line of the old page and left the rest. Not every promise from a younger self deserves a verdict today.', { 'vitals.stress': -2, 'skills.creativity': 1 }]],
+  ev_lived_child_question: [['Admit which part you still want', 'You admitted which part of the old dream you still wanted. It was not too late for all of it, and saying so mattered.', { 'vitals.happiness': 2, 'vitals.stress': 1 }, { trust: 5, affection: 3 }]],
+};
 
 export const EVENTS_LIVED_LIFE = [
   story('ev_can_winter_entry', 'A Place for Wet Boots', {minAge:18,countries:['can'],months:[10,11,12,1,2,3,4]}, /* R1-1: wet-cold season only */

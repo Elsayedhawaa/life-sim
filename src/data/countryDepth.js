@@ -244,9 +244,19 @@ export const EXTRA_HOSPITALS_E = [
   ...hosp('nld', [['Amsterdam UMC', 'Amsterdam'], ['Erasmus MC', 'Rotterdam'], ['UMC Utrecht', 'Utrecht']]),
 ];
 
+/* Modelled tuition by country and tier, local currency (weak-area slice B:
+   the flat 20,000 below is nonsense in yen and rupees). */
+const SCHOOL_TUITION_B = {
+  ind: { private: 180000, international: 900000 },
+  bra: { private: 60000, international: 120000 },
+  aus: { private: 35000, international: 45000 },
+  sgp: { private: 15000, international: 45000 },
+  jpn: { private: 1200000, international: 2500000 },
+};
+
 const school = (country, rows) => rows.map(([name, city, tier, founded]) => ({
   id: `e_sch_${country}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`,
-  name, country, city, tier, annualTuition2026: tier === 'state' ? 0 : 20000,
+  name, country, city, tier, annualTuition2026: tier === 'state' ? 0 : (SCHOOL_TUITION_B[country]?.[tier] ?? 20000),
   academicBoost: tier === 'international' ? 1.15 : tier === 'private' ? 1.08 : 1,
   modelled: true, ...(founded ? { founded } : { eraFrom: 1990 }),
 }));
@@ -261,6 +271,198 @@ export const EXTRA_SCHOOLS_E = [
   ...school('bra', [['Colégio Bandeirantes', 'São Paulo', 'private', 1944], ['Graded School São Paulo', 'São Paulo', 'international', 1920]]),
   ...school('ind', [['Delhi Public School RK Puram', 'New Delhi', 'private', 1972], ['The Doon School', 'Dehradun', 'private', 1935]]),
 ];
+
+/* --- Weak-area slice B (2026-12-19): country parity pack for the five
+   thinnest catalogues (ind/bra/aus/sgp/jpn). Before this each held 5 schools
+   (2 real-named + 3 generic placeholders; sgp 4 hospitals with Singapore
+   General Hospital listed twice) against Egypt's 15 schools / 9 hospitals,
+   and 22-28 employer-pool rows in 8-12 industries against Egypt's 40 rows
+   in 19. This pack adds, per country, 7 real-named schools across the
+   country's own city list and all three tiers, 5 real-named hospitals in
+   those cities, and employers in the industries the pool never had
+   (tech/pharma/schools/universities/hotels/aviation/government/logistics/
+   accounting/fmcg/manufacturing/oil_gas/architecture as each country
+   lacked them). Founding years only where well established; undated rows
+   keep the eraFrom 1990 gate. Tuition, quality and cost multipliers are
+   MODELLED, in local currency — the flat 20,000 the older school() helper
+   writes is a plausible fee in reais and nonsense in yen, so this pack
+   prices by country and tier instead. --- */
+const schoolB = (country, rows) => rows.map(([name, city, tier, founded]) => ({
+  id: `e_sch_${country}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`,
+  name, country, city, tier,
+  annualTuition2026: tier === 'state' ? 0 : SCHOOL_TUITION_B[country][tier],
+  academicBoost: tier === 'international' ? 1.15 : tier === 'private' ? 1.08 : 1,
+  modelled: true, ...(founded ? { founded } : { eraFrom: 1990 }),
+}));
+EXTRA_SCHOOLS_E.push(
+  ...schoolB('ind', [
+    ['Kendriya Vidyalaya', 'Delhi NCR', 'state', 1963],
+    ['Jawahar Navodaya Vidyalaya', 'Bengaluru', 'state', 1986],
+    ["The Mother's International School", 'Delhi NCR', 'private', 1956],
+    ['Cathedral and John Connon School', 'Mumbai', 'private', 1860],
+    ['Delhi Public School Nacharam', 'Hyderabad', 'private', 2003],
+    ['Mallya Aditi International School', 'Bengaluru', 'international', 1984],
+    ['Symbiosis International School', 'Pune', 'international'],
+  ]),
+  ...schoolB('bra', [
+    ['Colégio Pedro II', 'Rio de Janeiro', 'state', 1837],
+    ['Colégio Militar de Brasília', 'Brasília', 'state', 1978],
+    ['Colégio Santo Américo', 'São Paulo', 'private', 1951],
+    ['Colégio Positivo', 'Curitiba', 'private', 1972],
+    ['The British School Rio de Janeiro', 'Rio de Janeiro', 'international', 1924],
+    ['Escola Americana de Brasília', 'Brasília', 'international', 1960],
+    ['Colégio Miguel de Cervantes', 'São Paulo', 'international', 1978],
+  ]),
+  ...schoolB('aus', [
+    ['Melbourne High School', 'Melbourne', 'state', 1905],
+    ['Brisbane State High School', 'Brisbane', 'state', 1921],
+    ['Perth Modern School', 'Perth', 'state', 1911],
+    ['Wesley College Melbourne', 'Melbourne', 'private', 1866],
+    ['Haileybury Melbourne', 'Melbourne', 'private', 1892],
+    ['Redlands Sydney', 'Sydney', 'private', 1884],
+    ['International Grammar School Sydney', 'Sydney', 'international', 1984],
+  ]),
+  ...schoolB('sgp', [
+    ['Hwa Chong Institution', 'Singapore', 'state', 1919],
+    ['National Junior College', 'Singapore', 'state', 1969],
+    ['Dunman High School', 'Singapore', 'state', 1956],
+    ['Anglo-Chinese School (Independent)', 'Singapore', 'private', 1886],
+    ['Singapore American School', 'Singapore', 'international', 1956],
+    ['Tanglin Trust School', 'Singapore', 'international', 1925],
+    ['Dulwich College Singapore', 'Singapore', 'international', 2014],
+  ]),
+  ...schoolB('jpn', [
+    ['Hibiya High School', 'Tokyo', 'state', 1878],
+    ['Osaka Prefectural Kitano High School', 'Osaka', 'state', 1873],
+    ['Kyoto Prefectural Rakuhoku High School', 'Kyoto', 'state'],
+    ['Musashi High School', 'Tokyo', 'private', 1922],
+    ['Yokohama International School', 'Yokohama', 'international', 1924],
+    ['Nishimachi International School', 'Tokyo', 'international', 1949],
+    ['Kyoto International School', 'Kyoto', 'international', 1957],
+  ]),
+);
+const HOSPITAL_MODEL_B = {
+  ind: { public: { quality: 72, costMult: 0.3 }, private: { quality: 88, costMult: 1.2 } },
+  bra: { public: { quality: 74, costMult: 0.35 }, private: { quality: 90, costMult: 1.2 } },
+  aus: { public: { quality: 88, costMult: 0.4 }, private: { quality: 90, costMult: 1.1 } },
+  sgp: { public: { quality: 92, costMult: 0.45 }, private: { quality: 94, costMult: 1.3 } },
+  jpn: { public: { quality: 90, costMult: 0.4 }, private: { quality: 91, costMult: 1.1 } },
+};
+const hospB = (country, rows) => rows.map(([name, city, founded, sector = 'public']) => ({
+  id: `e_hosp_${country}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`,
+  name, country, city, sector, ...HOSPITAL_MODEL_B[country][sector], modelled: true,
+  ...(founded ? { founded } : { eraFrom: 1990 }),
+}));
+EXTRA_HOSPITALS_E.push(
+  ...hospB('ind', [
+    ['Safdarjung Hospital', 'Delhi NCR', 1942],
+    ['KEM Hospital', 'Mumbai', 1926],
+    ['Osmania General Hospital', 'Hyderabad'],
+    ['Narayana Health City', 'Bengaluru', 2000, 'private'],
+    ['Ruby Hall Clinic', 'Pune', 1959, 'private'],
+  ]),
+  ...hospB('bra', [
+    ['Hospital Municipal Souza Aguiar', 'Rio de Janeiro'],
+    ['Hospital de Clínicas de Curitiba', 'Curitiba', 1961],
+    ['Hospital de Base do Distrito Federal', 'Brasília', 1960],
+    ['Hospital Israelita Albert Einstein', 'São Paulo', 1971, 'private'],
+    ['Hospital Samaritano São Paulo', 'São Paulo', 1894, 'private'],
+  ]),
+  ...hospB('aus', [
+    ["Royal Brisbane and Women's Hospital", 'Brisbane', 1867],
+    ['Princess Alexandra Hospital', 'Brisbane', 1956],
+    ['Fiona Stanley Hospital', 'Perth', 2014],
+    ["St Vincent's Hospital Sydney", 'Sydney', 1857],
+    ['Epworth Richmond', 'Melbourne', 1920, 'private'],
+  ]),
+  ...hospB('sgp', [
+    ['Tan Tock Seng Hospital', 'Singapore', 1844],
+    ['National University Hospital', 'Singapore', 1985],
+    ['Changi General Hospital', 'Singapore'],
+    ['Khoo Teck Puat Hospital', 'Singapore', 2010],
+    ['Raffles Hospital', 'Singapore', 2001, 'private'],
+    ['Gleneagles Hospital Singapore', 'Singapore', 1957, 'private'],
+  ]),
+  ...hospB('jpn', [
+    ['National Cancer Center Hospital', 'Tokyo', 1962],
+    ['Osaka City General Hospital', 'Osaka', 1993],
+    ['Kyoto City Hospital', 'Kyoto'],
+    ['Yokohama City University Medical Center', 'Yokohama'],
+    ['Juntendo University Hospital', 'Tokyo', 1838, 'private'],
+  ]),
+);
+EXTRA_COMPANIES_E.push(
+  /* India: pool had no tech/pharma/schools/universities/hotels/aviation/
+     government/logistics/accounting/fmcg/manufacturing/oil_gas rows. */
+  ...co('ind', 'tech', [['Infosys', 1981], ['Tata Consultancy Services', 1968], ['Wipro', 1945]]),
+  ...co('ind', 'pharma', [['Sun Pharma', 1983], ['Cipla', 1935]]),
+  ...co('ind', 'healthcare', [['Apollo Hospitals', 1983], ['Fortis Healthcare', 1996]]),
+  ...co('ind', 'schools', [['Delhi Public School RK Puram', 1972], ['The Doon School', 1935]]),
+  ...co('ind', 'universities', [['University of Delhi', 1922], ['IIT Bombay', 1958]]),
+  ...co('ind', 'hotels', [['Taj Hotels', 1903], ['Oberoi Hotels & Resorts', 1934]]),
+  ...co('ind', 'aviation', [['Air India', 1932], ['IndiGo', 2006]]),
+  ...co('ind', 'government', [['Reserve Bank of India', 1935], ['Indian Railways', 1853]]),
+  ...co('ind', 'logistics', [['Delhivery', 2011], ['Blue Dart', 1983]]),
+  ...co('ind', 'accounting', [['EY India'], ['Grant Thornton Bharat']]),
+  ...co('ind', 'fmcg', [['Hindustan Unilever', 1933], ['ITC Limited', 1910]]),
+  ...co('ind', 'manufacturing', [['Tata Motors', 1945], ['Mahindra & Mahindra', 1945]]),
+  ...co('ind', 'oil_gas', [['Indian Oil Corporation', 1959], ['Oil and Natural Gas Corporation', 1956]]),
+  /* Brazil: no pharma/healthcare/schools/universities/hotels/aviation/
+     government/logistics/accounting/fmcg/manufacturing/oil_gas. */
+  ...co('bra', 'pharma', [['EMS Pharma', 1964], ['Eurofarma', 1972]]),
+  ...co('bra', 'healthcare', [['Rede D\'Or São Luiz', 1977], ['Hapvida', 1979]]),
+  ...co('bra', 'schools', [['Colégio Bandeirantes', 1944], ['Graded School São Paulo', 1920]]),
+  ...co('bra', 'universities', [['Universidade de São Paulo', 1934], ['Unicamp', 1966]]),
+  ...co('bra', 'hotels', [['Hotel Fasano São Paulo'], ['Belmond Copacabana Palace', 1923]]),
+  ...co('bra', 'aviation', [['LATAM Airlines Brasil', 1976], ['Gol Linhas Aéreas', 2001]]),
+  ...co('bra', 'government', [['Banco Central do Brasil', 1964], ['Correios', 1969]]),
+  ...co('bra', 'logistics', [['Rumo Logística'], ['Localiza', 1973]]),
+  ...co('bra', 'accounting', [['EY Brazil'], ['BDO Brazil']]),
+  ...co('bra', 'fmcg', [['Natura', 1969], ['Ambev', 1999]]),
+  ...co('bra', 'manufacturing', [['Embraer', 1969], ['WEG', 1961]]),
+  ...co('bra', 'oil_gas', [['Petrobras', 1953], ['Raízen', 2011]]),
+  ...co('bra', 'tech', [['Nubank', 2013], ['iFood', 2011]]),
+  /* Australia: no banking/pharma/healthcare/universities/aviation/
+     government/logistics/accounting/fmcg/manufacturing/engineering. */
+  ...co('aus', 'banking', [['Commonwealth Bank', 1911], ['Westpac', 1817], ['ANZ', 1835]]),
+  ...co('aus', 'pharma', [['CSL', 1916], ['Mayne Pharma', 1845]]),
+  ...co('aus', 'healthcare', [['Ramsay Health Care', 1964], ['Healthscope', 1985]]),
+  ...co('aus', 'universities', [['University of Melbourne', 1853], ['UNSW Sydney', 1949]]),
+  ...co('aus', 'aviation', [['Qantas', 1920], ['Virgin Australia', 2000]]),
+  ...co('aus', 'government', [['Reserve Bank of Australia', 1960], ['Australia Post', 1809]]),
+  ...co('aus', 'logistics', [['Toll Group', 1888], ['Linfox', 1956]]),
+  ...co('aus', 'accounting', [['EY Australia'], ['Grant Thornton Australia']]),
+  ...co('aus', 'fmcg', [['Woolworths Group', 1924], ['Bega Group', 1899]]),
+  ...co('aus', 'manufacturing', [['BlueScope', 2002], ['Cochlear', 1981]]),
+  ...co('aus', 'engineering', [['BHP', 1885], ['Rio Tinto', 1873]]),
+  ...co('aus', 'tech', [['Atlassian', 2002], ['Canva', 2013]]),
+  /* Singapore: no pharma/healthcare/schools/hotels/logistics/accounting/
+     fmcg/manufacturing/architecture. */
+  ...co('sgp', 'pharma', [['GSK Singapore'], ['MSD Singapore']]),
+  ...co('sgp', 'healthcare', [['Raffles Medical Group', 1976], ['IHH Healthcare Singapore']]),
+  ...co('sgp', 'schools', [['Raffles Institution', 1823], ['United World College of South East Asia', 1971]]),
+  ...co('sgp', 'hotels', [['Raffles Hotel Singapore', 1887], ['Marina Bay Sands', 2010]]),
+  ...co('sgp', 'logistics', [['PSA International', 1964], ['Singapore Post', 1858]]),
+  ...co('sgp', 'accounting', [['EY Singapore'], ['BDO Singapore']]),
+  ...co('sgp', 'fmcg', [['Fraser and Neave', 1883], ['Yeo Hiap Seng', 1900]]),
+  ...co('sgp', 'manufacturing', [['Venture Corporation', 1984], ['Flextronics Singapore']]),
+  ...co('sgp', 'architecture', [['DP Architects', 1967], ['WOHA', 1994]]),
+  ...co('sgp', 'tech', [['Grab', 2012], ['Sea Group', 2009]]),
+  /* Japan: no tech/pharma/healthcare/schools/universities/hotels/aviation/
+     government/logistics/accounting/fmcg/engineering. */
+  ...co('jpn', 'tech', [['Rakuten', 1997], ['Nintendo', 1889]]),
+  ...co('jpn', 'pharma', [['Takeda', 1781], ['Astellas Pharma', 2005]]),
+  ...co('jpn', 'healthcare', [['Tokushukai Medical Group', 1973], ['IMS Group']]),
+  ...co('jpn', 'schools', [['Kaisei Academy', 1871], ['American School in Japan', 1902]]),
+  ...co('jpn', 'universities', [['University of Tokyo', 1877], ['Kyoto University', 1897]]),
+  ...co('jpn', 'hotels', [['Imperial Hotel Tokyo', 1890], ['Hoshino Resorts', 1904]]),
+  ...co('jpn', 'aviation', [['All Nippon Airways', 1952], ['Japan Airlines', 1951]]),
+  ...co('jpn', 'government', [['Bank of Japan', 1882], ['Japan Post', 1871]]),
+  ...co('jpn', 'logistics', [['Yamato Transport', 1919], ['Nippon Express', 1937]]),
+  ...co('jpn', 'accounting', [['EY Japan'], ['Deloitte Japan']]),
+  ...co('jpn', 'fmcg', [['Kao Corporation', 1887], ['Shiseido', 1872]]),
+  ...co('jpn', 'engineering', [['Mitsubishi Heavy Industries', 1884], ['Obayashi Corporation', 1892]]),
+);
 
 /* Housing: real district names; every price is modelled from the country's
    existing modest-apartment anchor, scaled by area and tier. */
