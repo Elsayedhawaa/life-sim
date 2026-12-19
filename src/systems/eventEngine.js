@@ -77,13 +77,15 @@ import {
 } from '../systems/threadResolution.js';
 import { EVENTS_MAJOR_FOLLOWUPS } from '../data/eventsMajorFollowups.js';
 import { EVENTS_CONSEQUENCES, illRelative, illMonths } from '../data/eventsConsequences.js';
+import { EVENTS_CONSEQUENCE_CHAINS } from '../data/eventsConsequenceChains.js';
+import { repetitionBlock, memoryCallbackFor, REPEATABLE_MAX_PER_LIFE } from './choiceDepth.js';
 import { loanOutstanding } from '../systems/familyLoans.js';
 import { universityCity } from '../data/institutions.js';
 import { findPeopleWithMemory, recordMemory, getMemories } from '../systems/npcMemory.js';
 import { rememberChoice } from '../systems/personMind.js';
 import { recordJournal } from '../core/schema.js';
 
-export const ALL_RANDOM_LIFE_EVENTS = [...EVENTS_HARD_LIFE,...EVENTS_WORKPLACE_HARD,...EVENTS_EMPLOYMENT_DISPUTE,...EVENTS_EVERYDAY_FAMILY, ...EVENTS_MONEY_HEALTH_CAREER, ...BUSINESS_EVENTS, ...EVENTS_MEMORY, ...EVENTS_LIVED_LIFE, ...EVENTS_MAJOR_FOLLOWUPS, ...EVENTS_CONSEQUENCES];
+export const ALL_RANDOM_LIFE_EVENTS = [...EVENTS_HARD_LIFE,...EVENTS_WORKPLACE_HARD,...EVENTS_EMPLOYMENT_DISPUTE,...EVENTS_EVERYDAY_FAMILY, ...EVENTS_MONEY_HEALTH_CAREER, ...BUSINESS_EVENTS, ...EVENTS_MEMORY, ...EVENTS_LIVED_LIFE, ...EVENTS_MAJOR_FOLLOWUPS, ...EVENTS_CONSEQUENCES, ...EVENTS_CONSEQUENCE_CHAINS];
 
 /* v2.15 W5 — the chain graph for the whole pool: event id -> root id,
    and root id -> { members, terminals }. A resolved chain refuses every
@@ -485,6 +487,9 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
     const abroad = S.country !== S.homeCountry;
     if (abroad !== !!g.abroad) return false;
   }
+  /* Weak-A chains: a permit-clock scene needs a permit that can run out.
+     Citizens and permanent residents never see it. */
+  if (g.residencyKindIn && !g.residencyKindIn.includes(S.legal?.residency?.kind)) return false;
 
   if (g.gender !== undefined) {
     const allowed = asList(g.gender);
@@ -585,6 +590,11 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
   const seen = (S.sceneCounts || {})[ev.id] || 0;
   if (!ev.repeatable && seen >= 1) return false;
   if (ev.repeatable && S.cooldowns && S.cooldowns[ev.id] && S.turn < S.cooldowns[ev.id]) return false;
+  /* Weak-A repetition caps: a repeatable card fires at most
+     REPEATABLE_MAX_PER_LIFE times in a life, and a category that filled
+     the last resolved scenes sits out unless this card is a recorded
+     consequence. See choiceDepth.js. */
+  if (repetitionBlock(S, ev)) return false;
 
   /* Burnout spam guard (coherence cap: at most 5 burnout-titled scenes
      in a 68-year life; the random pool holds one, once per life). */
@@ -810,6 +820,23 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
       scene.eventBuildRngState = buildRngState;
       scene.eventRelevance=eventRelevance(S,ev);
       scene.eventParticipantIds = namedParticipants(S, ev, scene, ctx);
+      /* Weak-A NPC memory callback: a named person carrying a defining,
+         favour or betrayal memory says so in the scene text, once, in
+         their own recorded words — unless the scene already quotes it
+         or it was callbacked in the last few resolved scenes. */
+      {
+        const named = Object.values(scene.eventParticipantIds).map(id => S.people?.[id]).filter(Boolean);
+        const cb = memoryCallbackFor(S, ev, scene, named);
+        if (cb) {
+          const before = sceneContradictions(S, scene, ev).length;
+          const withCallback = { ...scene, text: `${scene.text} ${cb.line}` };
+          /* A quoted memory must never make the scene contradict the
+             life (a role named in the summary who has since died). */
+          if (sceneContradictions(S, withCallback, ev).length <= before) {
+            scene.text = withCallback.text; scene.memoryCallbackId = cb.memoryId;
+          }
+        }
+      }
       {
         const said = [scene.title, scene.text, ...(scene.choices || []).map(c => c.label)].join(' ');
         const req = ev.gates?.requiredPeople || [];
@@ -886,16 +913,18 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
             const who=participants[0]?.firstName;
             recordJournal(st,who?`${who} asked, and you decided: ${label}.`:`${scene.title}: ${label}.`,ev.category==='money'?'money':'life');
           }
-          const record={eventId:ev.id,resolutionKey,year:st.year,month:st.month,turn:st.turn,choiceIndex,choiceLabel:label,participants:{...scene.eventParticipantIds},cashDelta:(Number(st.money?.cash)||0)-before};
+          const record={eventId:ev.id,category:ev.category||scene.category||null,memoryCallbackId:scene.memoryCallbackId||null,resolutionKey,year:st.year,month:st.month,turn:st.turn,choiceIndex,choiceLabel:label,participants:{...scene.eventParticipantIds},cashDelta:(Number(st.money?.cash)||0)-before};
           st.eventOutcomes??={};st.eventOutcomes[ev.id]=record;
           st.eventHistory??=[];st.eventHistory.push(record);if(st.eventHistory.length>240)st.eventHistory.splice(0,st.eventHistory.length-240);
           if(st.eventPending)delete st.eventPending[ev.id];
           return result;
         }};
       });
-      /* queueScene defaults to 2 per life; repeatable events need room
-         to come back after their cooldown, once-per-life events need 1. */
-      scene.maxPerLife = ev.repeatable ? 99 : 1;
+      /* queueScene defaults to 2 per life. Weak-A: a repeatable event
+         may return after its cooldown but at most
+         REPEATABLE_MAX_PER_LIFE times in one life (its own declared
+         maxPerLife wins); once-per-life events need 1. */
+      scene.maxPerLife = ev.repeatable ? (Number.isFinite(ev.maxPerLife) ? ev.maxPerLife : REPEATABLE_MAX_PER_LIFE) : 1;
       return scene;
 }
 

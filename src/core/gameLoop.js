@@ -941,6 +941,28 @@ export function fastForwardTurns(S, maxSteps = 12) {
     stopTitle: stoppedForOffer ? `Recruiter offer from ${stoppedForOffer.employer}` : S.activeScene?.title || null };
 }
 
+/* QUIET-MONTH AGGREGATION (weak-area slice C, pacing). The adult advance
+   button used to move one month per press: a life to 85 is about 800
+   presses before any scene is answered, and most of those months hold no
+   decision. One press now runs up to QUIET_MONTHS_CAP months and stops at
+   the first beat: a scene with a real choice, a recruiter offer with a
+   deadline, or the end of the life. Plain notice cards are answered and
+   journalled on the way, exactly as Skip ahead already did; the same
+   skip-ahead protections apply (offer expiry paused, job tasks auto-worked
+   at the usual pace), because this is fastForwardTurns with a shorter cap,
+   not a second time engine. Childhood is unchanged: one year per press.
+   Measured on seeded lives in tests/weak-c-pacing-dead-catalogue.test.js:
+   presses plus scene answers per life, before and after. */
+export const QUIET_MONTHS_CAP = 3;
+export function advanceQuietMonths(S, cap = QUIET_MONTHS_CAP) {
+  if (!S || S.gameOver) return { stepsRun: 0, pausedForScene: false, stopReason: 'gameover', stopTitle: null };
+  if (S.player.age < 18) {
+    const res = advanceSingleTurn(S);
+    return { stepsRun: 1, pausedForScene: !!S.activeScene, stopReason: S.gameOver ? 'gameover' : S.activeScene ? 'scene' : 'child', stopTitle: S.activeScene?.title || null, ...res };
+  }
+  return fastForwardTurns(S, Math.max(1, cap));
+}
+
 /* A card whose every option has gone unavailable is a dead end: the dock is disabled by S.activeScene alone, so the
    month could not advance and the only way out was a reload. Both helpers below keep that from happening. */
 function sceneHasAnswerableChoice(S, scene) {

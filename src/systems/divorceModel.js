@@ -7,6 +7,7 @@ import {getCountry,formatMoney} from '../data/countries.js';
 import {eraLocalCost,convertCurrency} from '../data/economy.js';
 import {carValueInPlayerMoney} from './carResale.js';
 import {childSupportQuote,supportEligible,supportDurationText} from '../data/childSupportTables.js';
+import {getMarriageProfile} from '../data/visasAndMarriage.js';
 export function recordMarriageAssets(S,couple){
   couple.assetBaseline={year:S.year,country:S.country,liquid:S.money.cash+S.money.savings,
     propertyIds:(S.housing.properties||[]).map(p=>p.id),landIds:(S.housing.lands||[]).map(p=>p.id),carIds:(S.cars||[]).map(p=>p.id),certificates:(S.money.certificates||[]).reduce((n,c)=>n+Math.max(0,Number(c.principal)||0),0),goldGrams21k:Math.max(0,Number(S.money.goldGrams21k)||0),investments:(S.investments||[]).map(i=>({assetId:i.assetId,valueLocal:i.valueLocal||0})),businesses:(S.career.businesses||[]).map(b=>({id:b.id,equityOwned:b.equityOwned??100,netValue:maritalCompanyValue(b),currency:b.figuresCurrency||b.country||S.country})),pensionPot:S.career.market?.pension?.pot||0};
@@ -24,7 +25,19 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   S.marriage.divorceOrders??=[];
   if(couple?.divorceSettledAt)return S.marriage.divorceOrders.find(o=>o.id===couple.divorceSettledAt.orderId)||{alreadySettled:true,spouseAward:0,soldAssets:[],keptAssets:[]};
   const baseline=couple?.assetBaseline;
-  const fee=eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest*(contested?3:1),S.country,S.year);
+  /* Weak-area slice B: the legal fee is the marriage country's own modelled
+     divorce-cost estimate (contested in full, an agreed divorce at 40% of
+     it — the estimates describe lawyer-heavy cases), era-scaled and
+     converted into the player's money. It used to be one month's modest
+     rent (three contested) in every country: 15,000 INR in India against a
+     modelled 100,000, 85,000 JPY in Japan against 500,000. Countries whose
+     profile carries no numeric estimate (Egypt, UK court-fee-only) keep
+     the rent-based fee exactly. */
+  const lawCountry=couple?.country||S.country;
+  const estimate=getMarriageProfile(lawCountry,S.year).divorce?.costEstimate2026;
+  const fee=estimate!=null
+    ?Math.round(convertCurrency(eraLocalCost(estimate*(contested?1:0.4),lawCountry,S.year),lawCountry,S.country,S.year))
+    :eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest*(contested?3:1),S.country,S.year);
   payCost(S,fee,'Divorce legal fees');
   const sold=[];const kept=[];let assetProceeds=0;let buyoutEquity=0;const financialTransfers=[];
   if(!prenup){

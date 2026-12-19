@@ -622,24 +622,78 @@ export function dementiaOnsetProb(age) {
    -------------------------------------------------------------------------- */
 const ACCIDENT_ANNUAL_PROB = 0.0006; /* JUDGMENT CALL: small accident baseline. */
 
+/* Weak-area slice B — THE DOUBLE COUNT, measured. The baseline above is
+   an ALL-CAUSE life-table probability, calibrated so a sex-averaged life
+   dies between 15 and 60 at the WHO adult rate (India 164/1000, Brazil
+   128, USA 105, Japan 49 — tests/v221-mortality-matches-who-adult-rate).
+   rollMortality then rolled every disease's annual death probability,
+   a flat accident chance and a 10% critical-health chance ON TOP of that
+   all-cause baseline, so the same deaths were counted twice. Simulated
+   yearly health ticks (300 lives/country, age 18-105, conditions managed
+   on diagnosis): India died 15-60 at 217/1000 against the WHO 164, Brazil
+   187 against 128, USA 157 against 105, Japan 113 against 49; untreated,
+   India reached 297/1000 with 8.3% of all lives ending at 30-47. That is
+   the India 30-47 deaths in the hunt lives: not an India table error —
+   the baseline alone gives 159/1000 sex-averaged, on target — but the
+   disease layer added again, worst where the baseline multiplier is
+   largest and a generic chronic condition capped at "the ordinary risk"
+   therefore added a second ordinary risk.
+   The fix is competing risks done once: a disease's annual probability
+   is an all-cause rate for a patient with that condition (cancer rows
+   derive from all-cause survival), so only its EXCESS over the baseline
+   is rolled separately; the accident chance is carved out of the
+   baseline, not added to it; critical health likewise rolls only the
+   excess over baseline. Two exceptions keep their meaning: dementia's
+   row already returns an excess (see diseaseAnnualDeathProb), and a
+   residual 0.1% acute risk is already an excess, not an all-cause rate.
+   A healthy or well-managed life now dies at the calibrated baseline;
+   an untreated serious disease still lifts the total far above it. */
+export function annualDeathProbBreakdown(S) {
+  const baseline = baselineAnnualDeathProb(S);
+  const conds = S.medical?.conditions || [];
+  const ranked = [...conds]
+    .filter(c => c.sinceYear !== S.year)
+    .map(c => {
+      const p = diseaseAnnualDeathProb(S, c);
+      /* The disease rows are US/European survival figures. In a country
+         whose all-cause table runs at half the US rate (Japan, Singapore,
+         Australia), applying them unscaled made a fully managed life die
+         15-60 at twice the WHO rate (Japan 97/1000 against 49, simulated
+         as above): incidence and case fatality there are plainly lower.
+         The excess is scaled by the country's adult factor, capped at 1 —
+         India/Brazil/Egypt already land on their WHO rates managed
+         (167/140/133 against 164/128/135), so their excess is not scaled
+         up. Calibration, disclosed, not a sourced case-fatality table. */
+      const careScale = Math.min(1, countryMortalityMultiplier(S.country, S.player.age));
+      const excess = c.id === 'dementia' || p <= 0.0015 ? p : Math.max(0, p - baseline) * careScale;
+      return { cond: c, p, excess };
+    })
+    .filter(x => x.p > 0)
+    .sort((a, b) => b.p - a.p);
+  const accident = Math.min(ACCIDENT_ANNUAL_PROB, baseline);
+  const criticalExcess = (S.player.vitals?.health ?? 100) <= 2 ? Math.max(0, 0.10 - baseline) : 0;
+  const baselineResidual = Math.max(0, baseline - accident);
+  const survive = (1 - accident)
+    * ranked.reduce((acc, x) => acc * (1 - Math.min(1, x.excess)), 1)
+    * (1 - criticalExcess)
+    * (1 - baselineResidual);
+  return { baseline, accident, ranked, criticalExcess, baselineResidual, total: 1 - survive };
+}
+
 export function rollMortality(S) {
   const age = S.player.age;
   if (age < 20 || S.gameOver) return null;
-  const conds = S.medical?.conditions || [];
-  /* Accident first — rare, specific cause. */
-  if (mortChance(S, ACCIDENT_ANNUAL_PROB)) {
+  const { accident, ranked, criticalExcess, baselineResidual } = annualDeathProbBreakdown(S);
+  /* Accident first — rare, specific cause, carved out of the baseline. */
+  if (mortChance(S, accident)) {
     return { died: true, cause: 'in a car accident' };
   }
-  /* Disease: each condition rolls independently; the worst one that hits
-     is the cause. (Independent rolls, highest-risk first.) */
-  /* GAME DESIGN: a condition diagnosed this same year cannot kill this year. The diagnosis scene is only just queued, so the player must get a turn to respond first. */
-  const ranked = [...conds]
-    .filter(c => c.sinceYear !== S.year)
-    .map(c => ({ cond: c, p: diseaseAnnualDeathProb(S, c) }))
-    .filter(x => x.p > 0)
-    .sort((a, b) => b.p - a.p);
-  for (const { cond, p } of ranked) {
-    if (mortChance(S, p)) {
+  /* Disease excess: each condition rolls only the risk it adds over the
+     all-cause baseline, highest first. A condition diagnosed this same
+     year cannot kill this year (filtered in the breakdown): the diagnosis
+     scene is only just queued, so the player must get a turn to respond. */
+  for (const { cond, excess } of ranked) {
+    if (excess > 0 && mortChance(S, excess)) {
       const cause = cond.id === 'heart_attack' ? 'of a heart attack'
         : cond.id === 'stroke_recovery' ? 'of a stroke'
         : `of ${cond.label.toLowerCase()}`;
@@ -649,18 +703,17 @@ export function rollMortality(S) {
   /* Critical health: the body gives out — worst condition or organ failure.
      Only a condition carrying a real risk (>=1%/yr) is named as the cause;
      a 0.1% residual risk (e.g. an old hernia) must never be blamed. */
-  if (S.player.vitals.health <= 2) {
-    if (mortChance(S, 0.10)) {
-      const real = ranked.filter(x => x.p >= 0.01);
-      if (real.length) {
-        const c = real[0].cond;
-        return { died: true, cause: `of ${c.label.toLowerCase()} after years of failing health` };
-      }
-      return { died: true, cause: 'of organ failure after years of failing health' };
+  if (criticalExcess > 0 && mortChance(S, criticalExcess)) {
+    const real = ranked.filter(x => x.p >= 0.01);
+    if (real.length) {
+      const c = real[0].cond;
+      return { died: true, cause: `of ${c.label.toLowerCase()} after years of failing health` };
     }
+    return { died: true, cause: 'of organ failure after years of failing health' };
   }
-  /* Baseline old age, from the real life table. */
-  if (mortChance(S, baselineAnnualDeathProb(S))) {
+  /* Baseline old age, from the real life table, less the accident share
+     already rolled above. */
+  if (mortChance(S, baselineResidual)) {
     if (age >= 85) return { died: true, cause: 'peacefully of old age' };
     const real = ranked.filter(x => x.p >= 0.01);
     if (real.length) {

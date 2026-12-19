@@ -53,10 +53,26 @@ export function ownedMonths(S, inv) {
 /* 0-100. Permanent items (durability 9999), appreciating assets and
    consumables never wear; items without a catalog entry (event gifts,
    custom rows) stay at 100 because we have no honest working life for them. */
+/* BETTER FINISH LASTS LONGER (weak-area slice C, catalogue). All 421
+   "_sig" better-finish variants carried the base item's exact
+   durabilityMonths at 1.35x the price, so on working life the dearer
+   finish was never right - only its happiness bump differed, unprinted.
+   A better finish now wears over 1.5x the months (modelled, my tuning):
+   dearer today, cheaper per year of use, and the shop row prints both
+   working lives and both costs per year so the trade is read, not
+   guessed. One helper, every reader: condition, the failing scene. */
+export const BETTER_FINISH_DURABILITY_MULT = 1.5;
+export function effectiveDurabilityMonths(cat) {
+  if (!cat) return 0;
+  const dur = Number(cat.durabilityMonths) || 0;
+  if (dur >= 9999) return dur;
+  return /_sig$/.test(String(cat.id || '')) ? Math.round(dur * BETTER_FINISH_DURABILITY_MULT) : dur;
+}
+
 export function shopItemCondition(S, inv) {
   const cat = catalogEntryFor(inv);
   if (!cat || cat.durabilityMonths >= 9999 || inv?.appreciates || isConsumableItem(cat)) return 100;
-  const dur = Math.max(1, cat.durabilityMonths);
+  const dur = Math.max(1, effectiveDurabilityMonths(cat));
   /* a repaired item comes back at 70% and wears from there, so the player
      can read the row the same way before and after a repair */
   const start = inv?.repairedYear ? REPAIR_TO_CONDITION : 100;
@@ -228,7 +244,7 @@ export function tickShopWearOut(S) {
     if (!cat || cat.durabilityMonths >= 9999 || inv.appreciates || isConsumableItem(cat)) continue;
     const now = shopItemCondition(S, inv);
     if (now > 25 || now <= 0) continue; /* the failing band only; worn-out items act through the row buttons */
-    const dur = Math.max(1, cat.durabilityMonths);
+    const dur = Math.max(1, effectiveDurabilityMonths(cat));
     const start = inv.repairedYear ? REPAIR_TO_CONDITION : 100;
     const was = Math.max(0, Math.min(100, Math.round(start - ((ownedMonths(S, inv) - 1) / dur) * 100)));
     if (was <= 25) continue; /* already failing last month - not a new crossing */

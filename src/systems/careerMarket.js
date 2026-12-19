@@ -64,7 +64,7 @@ import {
   employerCandidates,
   hireIntoJob
 } from './careerEducationEngine.js';
-import { colleaguesOf, bossOf, ensureJobActionState, promotionTenureSkillBonus, recentSteppedUp } from './careerActions.js';
+import { colleaguesOf, bossOf, ensureJobActionState, promotionTenureSkillBonus, recentSteppedUp, recentAchievements, promotionEvidenceParts } from './careerActions.js';
 import { rememberDeed } from './soulEngine.js';
 import { crisisInfo, CRISIS_HEADHUNTER_MULT } from './careerConsequences.js';
 
@@ -424,13 +424,22 @@ export function promotionScoreParts(S) {
   const bossRespect = boss ? boss.rel.respect : 60;
   const stepped = recentSteppedUp(S, st);
   const steppedUpBonus = stepped.bonus;
+  const achievements = recentAchievements(S);
+  const evidence = promotionEvidenceParts(S);
   const { tenureBonus, skillBonus, yearsAtFirm, avgSkill } = promotionTenureSkillBonus(S);
-  const base = performance + bossRespect + steppedUpBonus + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus;
+  const base = performance + bossRespect + steppedUpBonus + achievements.bonus + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus;
   return {
     performance: Math.round(performance),
+    quality: evidence.quality,
+    attendance: evidence.attendance,
+    teamwork: evidence.teamwork,
+    managerView: evidence.managerView,
+    evidence: evidence.evidence,
     bossRespect: Math.round(bossRespect),
     steppedUp: stepped.count,
     steppedUpBonus,
+    achievements: achievements.count,
+    achievementsBonus: achievements.bonus,
     refBonus: Math.round(refBonus),
     mentorBonus,
     rivalTerm,

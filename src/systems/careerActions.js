@@ -808,6 +808,37 @@ export function recentSteppedUp(S, st = null) {
   return { count: recent.length, bonus: Math.min(15, recent.length * 3) };
 }
 
+/* Weak-area slice B: visible achievements are promotion evidence too.
+   A completed piece of work already counts as stepped-up (+3, capped);
+   a visible win on the record (S.career.workAchievements, the same list
+   headhunters read) adds +2 each over the last 24 months, capped at +10,
+   so the panel reads pieces delivered AND wins other people saw. One
+   helper; decidePromotion and promotionScoreParts both read it. */
+export function recentAchievements(S) {
+  const now = (Number(S?.year) || 0) * 12 + (Number(S?.month) || 0);
+  const recent = (S?.career?.workAchievements || []).filter(a => {
+    const at = (Number(a?.year) || 0) * 12 + (Number(a?.month) || 0);
+    return at > 0 && now - at < 24 && now >= at;
+  });
+  return { count: recent.length, bonus: Math.min(10, recent.length * 2) };
+}
+
+/* The evidence behind the performance number, with the maths: quality
+   45%, attendance 15%, teamwork 15%, manager's view 25% — the weights
+   tickCareerMonthly moves performance toward. The dashboard and the
+   interview print this sum; performance itself is the record as it has
+   moved month by month, so the two can differ by a point or two. */
+export function promotionEvidenceParts(S) {
+  const job = S?.career?.job;
+  const parts = job?.performanceParts || {};
+  const quality = Math.round(Number(parts.quality ?? job?.performance ?? 65));
+  const attendance = Math.round(Number(parts.attendance ?? job?.performance ?? 65));
+  const teamwork = Math.round(Number(parts.teamwork ?? 60));
+  const managerView = Math.round(Number(parts.managerView ?? 60));
+  const evidence = Math.round(quality * 0.45 + attendance * 0.15 + teamwork * 0.15 + managerView * 0.25);
+  return { quality, attendance, teamwork, managerView, evidence };
+}
+
 /* A mentor or rival from a previous firm does not sit on this panel.
    Mirrors liveMentor/liveRival in careerMarket.js, which cannot be
    imported here without a cycle. */
@@ -835,7 +866,7 @@ function buildPromotionInterviewScene(S, nextRung) {
     recurring: true,
     title: `Promotion interview, ${nextRung.title}`,
     category: 'career',
-    text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it, but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}%, you stepped up ${recentSteppedUp(S, st).count} time${recentSteppedUp(S, st).count === 1 ? '' : 's'} in the last two years, your practised skills average ${promotionTenureSkillBonus(S).avgSkill ?? 'unrecorded'}%, you have ${promotionTenureSkillBonus(S).yearsAtFirm} year${promotionTenureSkillBonus(S).yearsAtFirm === 1 ? '' : 's'} at the firm, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
+    text: `${bossName} sits you down about the ${nextRung.title} opening. “We have one seat and three names on the list. Yours is on it, but I need to hear why it should be you.” Your performance is ${Math.round(job.performance)}% (quality ${promotionEvidenceParts(S).quality}% at 45%, attendance ${promotionEvidenceParts(S).attendance}% at 15%, teamwork ${promotionEvidenceParts(S).teamwork}% at 15%, manager's view ${promotionEvidenceParts(S).managerView}% at 25%), you stepped up ${recentSteppedUp(S, st).count} time${recentSteppedUp(S, st).count === 1 ? '' : 's'} and put ${recentAchievements(S).count} visible win${recentAchievements(S).count === 1 ? '' : 's'} on the record in the last two years, your practised skills average ${promotionTenureSkillBonus(S).avgSkill ?? 'unrecorded'}%, you have ${promotionTenureSkillBonus(S).yearsAtFirm} year${promotionTenureSkillBonus(S).yearsAtFirm === 1 ? '' : 's'} at the firm, and ${boss ? `${boss.firstName}’s respect for you is ${Math.round(boss.rel.respect)}%` : 'management is watching'}. What do you say?`,
     choices: [
       {
         label: 'Talk through the numbers, what you delivered this year',
@@ -951,7 +982,8 @@ function decidePromotion(S, approach) {
   const rivalTerm = !rivalRec ? 0 : (rivalRec.performance ?? 0) > job.performance ? -10 : 5;
   const rivalPerson = rivalRec ? S.people[rivalRec.personId] : null;
   const { tenureBonus, skillBonus, yearsAtFirm } = promotionTenureSkillBonus(S);
-  const score = job.performance + (boss ? boss.rel.respect : 60) + stepped.bonus + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus + randInt(S, 0, 20);
+  const achievements = recentAchievements(S);
+  const score = job.performance + (boss ? boss.rel.respect : 60) + stepped.bonus + achievements.bonus + refBonus + mentorBonus + rivalTerm + tenureBonus + skillBonus + randInt(S, 0, 20);
   /* A freeze can delay a borderline case; it does not strand a proven
      senior performer for decades. Strong reviews (88+) with five years
      at the firm always get a real decision. */
@@ -991,6 +1023,7 @@ function decidePromotion(S, approach) {
   if (rivalRec && rivalTerm < 0) reason = `${rivalPerson ? rivalPerson.firstName : 'Your rival'} had the panel's ear this time. Their performance is ${Math.round(rivalRec.performance)}% against your ${Math.round(job.performance)}%`;
   else if (job.performance < 78) reason = `your performance (${Math.round(job.performance)}%) cleared the 72% bar to apply, but the panel wanted a stronger record this year`;
   else if (steppedUp === 0) reason = 'the other candidate had led more projects and stepped up more visibly than you';
+  else if (achievements.count === 0) reason = 'the other candidate had visible wins on the record from the last two years, and you had none the panel could point to';
   else if (boss && boss.rel.respect < 70) reason = `${boss.firstName} could not argue your case strongly enough in the room. Their respect for you is ${Math.round(boss.rel.respect)}%`;
   else reason = 'the other candidate had more years in the grade than you';
   recordJournalCapped(S, 'passed_over', [`Passed over for ${rung.title} at ${job.employer}: ${reason}. The application stays on your record. Fix it and apply again.`], 'career', 3);
