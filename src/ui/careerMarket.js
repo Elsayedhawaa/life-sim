@@ -91,7 +91,10 @@ export function offerExpiryLabel(S, offer) {
 export function renderRecruiterOfferHtml(S) {
   const m = ensureCareerMarket(S);
   const offer = m.offer;
-  if (!offer || offer.status !== 'open') return '';
+  if (!offer) return '';
+  if (offer.status !== 'open') {
+    return `<div class="card" data-recruiter-offer="lapsed"><strong>A recruiter offer has lapsed</strong><p class="muted">The offer from ${esc(offer.employer || 'a recruiter')} is no longer open. Closing this clears it; nothing else changes.</p><button class="btn btn-sm" data-action="cm-offer-decline">Close it</button></div>`;
+  }
   const job = S.career.job;
   const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
   const slip = computePayslip(offer.monthlyGross, S.country, S.year, isCit, 'normal', { household: egyptHouseholdFor(S) });

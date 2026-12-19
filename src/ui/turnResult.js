@@ -349,7 +349,7 @@ export function renderTurnResultCardHtml(S, uiState) {
             control, never the world: "Go to the decision" only when the
             record says a decision is open (r.sceneWaiting). */ ''}
       <footer class="gz-foot">
-        <button type="button" class="btn gz-foot-btn" data-action="dismiss-turn-result">${r.sceneWaiting ? 'Go to the decision' : 'Continue'}</button>
+        <button type="button" class="btn gz-foot-btn" data-action="dismiss-turn-result">${sceneWaitingNow ? 'Close the paper, the decision is above it' : 'Continue'}</button>
       </footer>
     </section>`;
 }
@@ -362,6 +362,9 @@ export function renderTurnResultCardHtml(S, uiState) {
 export function renderTurnResultStripHtml(S, uiState) {
   const r = uiState && uiState.turnResult;
   if (!r) return '';
+  /* Six-lives D: while a decision waits, the paper does not follow the
+     player onto other tabs at all; the Timeline badge leads to it. */
+  if (S.activeScene) return '';
   return `<section class="turn-result-strip" role="status" aria-live="polite">
     <span class="trs-text"><strong>The Gazette:</strong> ${esc(r.title)}</span>
     <button type="button" class="btn btn-sm" data-action="switch-tab" data-tab="life">Read it</button>

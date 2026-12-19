@@ -89,6 +89,6 @@ function life(country = 'egy') {
   S2.people[child2.id] = child2; S2.relations.childIds = [child2.id];
   S2.willPlan = { charityPct: 0, primaryHeirId: child2.id, draftedYear: 2026 };
   const willText = primaryHeirEffectText(S2, child2.fullName);
-  assert.match(willText, /takes the whole estate after charity, tax and any deferred mahr/);
+  assert.match(willText, /takes the whole estate after charity and tax, because the law here lets your will decide\./);
 }
 console.log('ok full-review-d estate continuation');

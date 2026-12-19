@@ -5,7 +5,7 @@
    Gazette, year review or skip receipt from that life covers this one.
    Theme and the new-life draft are the player's, not a life's, and stay. */
 export const LIFE_SCOPED_UI_DEFAULTS = {
-  peopleSub: 'circle', workSub: null, reSub: 'myhome', finSub: 'cashflow',
+  peopleSub: 'circle', peopleSubChosen: false, workSub: null, reSub: 'myhome', finSub: 'cashflow',
   lifeSub: 'cars', worldSub: 'passports',
   journalType: 'all', journalQuery: '', journalYear: 'all', journalShowAll: false,
   ledgerFilter: 'all', stmtMonth: null,
@@ -27,7 +27,15 @@ export const LIFE_SCOPED_UI_DEFAULTS = {
   turnResult: null, skipReceipt: null, statFlash: null, toastMsg: '',
   yearReview: [], yearReviewSeen: 0,
   chapterOne: false, chapterOneLife: null,
-  _lastRenderedTab: null, _lastSceneKey: null
+  _lastRenderedTab: null, _lastSceneKey: null,
+  /* Six-lives D: the last life's confirm-arm and 3D/architecture view
+     picks are that life's too. A write-off armed on the old life's
+     project, or a cutaway/night view of its home, must not greet the
+     next life. */
+  devWriteOff: null,
+  vis3dTilt: 0, vis3dNight: false, vis3dCutaway: false,
+  archViewMode: 'elevation', solarTime: 'noon',
+  cadCyanotype: false, cadShowMep: false
 };
 /* Per-business launch picks are keyed by the old life's business types
    (bizRunBy_<type>, bizLaunchMgr_<type>, bizLaunchDistrict_<type>,
