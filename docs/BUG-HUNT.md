@@ -14,6 +14,7 @@ node scripts/bug-hunt.mjs                 # 18 lives, one per country, wealth/er
 node scripts/bug-hunt.mjs --lives 72      # 18 countries x 4 wealth classes (era rotated)
 node scripts/bug-hunt.mjs --countries egy,usa --wealth poor,ultra_rich --eras 1965,2005
 node scripts/bug-hunt.mjs --actions-only  # action matrix only, seconds
+node scripts/bug-hunt.mjs --balance --actions-only  # + 123 balance probes
 node scripts/bug-hunt.mjs --seed 12345 --out /tmp/hunt
 ```
 
@@ -98,8 +99,12 @@ fix, add the regression test named in the ledger, re-run the hunt.
 - The action matrix is curated, not all 430 rendered actions; extend
   `runActionMatrix` when a new money/state action lands.
 - Invariants are necessary, not sufficient: plausible-but-wrong
-  economics (rent 68/month, insurance 1/month) need balance probes,
-  not consistency checks.
+  economics need balance probes, not consistency checks. Those now
+  exist (`--balance`, 123 probes: wealth snowball, rent/insurance
+  floors, tuition, business ROI, money-sink ledger, eight countries
+  × 1965/1995/2025; design and numbers in
+  `docs/BALANCE-MONEY-SINKS.md`). They are not gated, and business
+  ROI failures stay reported until that model is rebalanced.
 
 ## Gate
 

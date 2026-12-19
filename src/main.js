@@ -58,7 +58,7 @@ import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
 import { createNewLifeState, ensureExtendedState, queueScene, createSaveGoal, setJournalReaction, walletMove, recordJournal } from './core/schema.js';
 import { playerFamilyStakes, familyStakeBookValue } from './core/businessRecord.js';
 import {
-  advanceSingleTurn,
+  advanceSingleTurn, advanceQuietMonths,
   fastForwardTurns,
   resolveActiveSceneChoice,
   focusOpenedScene,
@@ -80,11 +80,9 @@ import {
   repayBusinessDebt,
   fundBusinessFromOwner,
   rentHousingUnit,
-  buyProperty,
   moveIntoOwnedProperty,
   moveOutAndLeaseProperty,
   togglePropertyRental,
-  buyVehicle,
   sellVehicle,
   repayPropertyDebtEarly,
   renewCarRegistration,
@@ -110,10 +108,8 @@ import {
   staffLoanTerms,
   buildJobInterviewScene,
   requestRaiseOrPromotion,
-  resignCurrentJob,
   retireFromCareer,
   launchSmallBusiness,
-  expandSmallBusiness,
   sellSmallBusiness,
   setBusinessMode
 } from './systems/careerEducationEngine.js';
@@ -141,7 +137,6 @@ import {
   applyFamilyRoute,
   applyCitizenship,
   returnToHomeCountry,
-  recordRelocationBusinessDecision,
   askEmployerSponsorship,
   requestSponsorTransfer,
   renewCurrentPermit,
@@ -289,7 +284,6 @@ import { resolveNeighbourComplaint } from './systems/plotNeighbours.js';
 import { hireTenantAtShop, letTenantGoFromShop } from './systems/tenantShopHiring.js';
 import {
   buyCompoundOrDistrictUnit,
-  checkRealEstateResidencyUnlocks,
   upgradePropertyFinishing,
   furnishPropertyRoom,
   askTenantWorkConsent, fitOutCommercialUnit,
@@ -361,7 +355,7 @@ import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, 
 import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket, launchOnline, takeOnlineDown, setAdsLevel, addScoLane, growFloor, buildNewFloor } from './systems/supermarketBusiness.js';
 import { repairGearLot, replaceGearLot } from './systems/supermarketGear.js';
 import {
-  companyById, moveIntoCompany, moveOutOfCompany, hireSiteStaff, fireSiteStaff, formCrew, disbandCrew,
+  companyById, moveIntoCompany, moveOutOfCompany, fireSiteStaff, formCrew, disbandCrew,
   setSupplier, buySiteGear, repairSiteGear, ensureConstruction, bidTender, rollTenders, hireApplicant,
   coverCompanyShortfall, cutWages, sellAllGear, sellGearLot, loanCoverShortfall, closeCompany,
   listCompanyForSale, sellCompany, takeLastResortLoan, setStaffingBrief, SITE_ROLES, isConstructionCompany
@@ -1107,22 +1101,8 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'preview-shape') {
-      uiState.previewShape = btn.dataset.shape || 'apartment';
-      uiState.cadFloor = -1;
-      renderApp();
-      return;
-    }
-
     if (action === 'apply-tourist-visa') {
       handleActionResult(applyConsularTouristVisa(S, btn.dataset.id));
-      return;
-    }
-
-    if (action === 'open-appearance-studio') {
-      uiState.activeTab = 'lifestyle';
-      uiState.lifeSub = 'appearance';
-      renderApp();
       return;
     }
 
@@ -1255,17 +1235,6 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'biz-launch-dup') {
-      uiState[`bizAllowDup_${btn.dataset.type}`] = true;
-      renderApp();
-      return;
-    }
-
-    if (action === 'expand-business') {
-      handleActionResult(expandSmallBusiness(S, btn.dataset.biz));
-      return;
-    }
-
     if (action === 'sell-business') {
       handleActionResult(sellSmallBusiness(S, btn.dataset.biz));
       return;
@@ -1371,15 +1340,6 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'biz-premises-move-cancel') { S.career._movePreview = null; renderApp(); return; }
-
-    if (action === 'biz-premises-home') {
-      const hBiz = findBusiness(S, btn.dataset.biz);
-      const hRes = setBusinessHomePremises(S, hBiz);
-      if (hRes && hRes.needsMoveConfirm) { S.career._movePreview = { bizId: hBiz.id, kind: 'home', preview: hRes.preview }; }
-      else if (hRes && hRes.ok) { S.career._movePreview = null; }
-      handleActionResult(hRes);
-      return;
-    }
 
     if (action === 'biz-premises-repair') {
       handleActionResult(repairBusinessPremises(S, findBusiness(S, btn.dataset.biz)));
@@ -1574,15 +1534,6 @@ if (typeof document !== 'undefined') {
       } else {
         handleActionResult(setWillPrimaryHeir(S, personId));
       }
-      return;
-    }
-
-    if (action === 'biz-relocate-keep' || action === 'biz-relocate-sell' || action === 'biz-relocate-close') {
-      /* The relocation decision scenes call recordRelocationBusinessDecision
-         directly from their effects; these buttons are the same decision
-         from any card the coordinator renders them on. */
-      const decision = action === 'biz-relocate-keep' ? 'keep' : action === 'biz-relocate-sell' ? 'sell' : 'close';
-      handleActionResult(recordRelocationBusinessDecision(S, btn.dataset.biz, decision));
       return;
     }
 
@@ -1850,9 +1801,13 @@ if (typeof document !== 'undefined') {
       const yearBefore = S.year;
       const yearlyStep = S.pacing === 'yearly';
       uiState.skipReceipt = null; /* v364: the receipt belongs to the skip that produced it */
-      const res = advanceSingleTurn(S);
+      const res = advanceQuietMonths(S);
       try { evaluateProgress(S); } catch (e) { console.warn('[world-life] progress evaluation failed', e); }
-      uiState.turnResult = buildTurnResult(S, before, S.pacing === 'monthly' ? 'month' : 'year');
+      /* Quiet-month aggregation: an adult press that ran more than one
+         month reports as the aggregated span it was, never as one month. */
+      uiState.turnResult = (!yearlyStep && res.stepsRun > 1)
+        ? buildTurnResult(S, before, 'fastforward', res.stepsRun)
+        : buildTurnResult(S, before, S.pacing === 'monthly' ? 'month' : 'year');
       if (res.pausedForScene || res.gameOver) uiState.activeTab = 'life';
       /* v2.49 W118 — the year-in-review card: only on a single advance that
          turned the calendar. v375: the year is queued even when that advance
@@ -2203,10 +2158,6 @@ if (typeof document !== 'undefined') {
       handleActionResult(applyToUniversity(S, btn.dataset.uid, btn.dataset.major,btn.dataset.funding||'auto'));
       return;
     }
-
-    if (action === 'enroll-local-uni') {
-      handleActionResult(applyToUniversity(S,btn.dataset.uid,btn.dataset.major||'business'));return;
-    }
     if (action === 'sit-exam') {
       handleActionResult(sitExamOrLicensingBoard(S, btn.dataset.kind, btn.dataset.id));
       return;
@@ -2307,11 +2258,6 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'resign-job') {
-      handleActionResult(resignCurrentJob(S));
-      return;
-    }
-
     if (action === 'retire') {
       /* v2.15 W2 — the pension pot pays out at retirement: it becomes a
          monthly top-up on top of the state pension (pot / 240 months),
@@ -2379,16 +2325,6 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'expand-biz') {
-      handleActionResult(expandSmallBusiness(S));
-      return;
-    }
-
-    if (action === 'sell-biz') {
-      handleActionResult(sellSmallBusiness(S));
-      return;
-    }
-
     if (action === 'side-gig') {
       handleActionResult(takeSideOrStudentGig(S, btn.dataset.kind, Number(btn.dataset.idx || 0)));
       return;
@@ -2427,21 +2363,6 @@ if (typeof document !== 'undefined') {
         finishId: btn.dataset.finish || uiState.reFinishId || 'standard',
         planId: btn.dataset.plan || uiState.rePlanId || 'cash'
       }));
-      return;
-    }
-
-    if (action === 'open-furnish-home') {
-      /* Open the compact furnish menu on that home's card, in place.
-         A sold or stale id opens nothing and crashes nothing. */
-      uiState.furnishHomeId = uiState.furnishHomeId === btn.dataset.id ? null : btn.dataset.id;
-      renderApp();
-      return;
-    }
-
-    if (action === 'open-consent-home') {
-      /* Open the ask menu on that place's card, in place. */
-      uiState.consentHomeId = uiState.consentHomeId === btn.dataset.id ? null : btn.dataset.id;
-      renderApp();
       return;
     }
 
@@ -2737,26 +2658,17 @@ if (typeof document !== 'undefined') {
       handleActionResult(repairSiteGear(S, biz, btn.dataset.lot));
       return;
     }
-    if (action === 'cc-hire' || action === 'cc-fire' || action === 'cc-crew-form' || action === 'cc-crew-disband' || action === 'cc-supplier' || action === 'cc-gear') {
+    if (action === 'cc-fire' || action === 'cc-crew-form' || action === 'cc-crew-disband' || action === 'cc-supplier' || action === 'cc-gear') {
       const biz = companyById(S, btn.dataset.biz);
       if (!biz) { showToast('That company is not yours.'); return; }
       ensureConstruction(S, biz);
-      if (action === 'cc-hire') handleActionResult(hireSiteStaff(S, biz, btn.dataset.role));
-      else if (action === 'cc-fire') handleActionResult(fireSiteStaff(S, biz, btn.dataset.employee));
+      if (action === 'cc-fire') handleActionResult(fireSiteStaff(S, biz, btn.dataset.employee));
       else if (action === 'cc-crew-form') handleActionResult(formCrew(S, biz));
       else if (action === 'cc-crew-disband') handleActionResult(disbandCrew(S, biz, btn.dataset.crew));
       else if (action === 'cc-supplier') handleActionResult(setSupplier(S, biz, btn.dataset.supplier));
       else handleActionResult(buySiteGear(S, biz, btn.dataset.type, btn.dataset.tier || 'standard', btn.dataset.lease === '1'));
       return;
-    }
-    if (action === 'show-realestate-companies') {
-      uiState.activeTab = 'realestate';
-      uiState.reSub = 'companies';
-      renderApp();
-      window.scrollTo(0, 0);
-      return;
-    }
-    if (action === 'open-company') {
+    }    if (action === 'open-company') {
       uiState.activeTab = 'work';
       uiState.workSub = 'ventures';
       uiState.bizDesk = 'owned';
@@ -2957,15 +2869,6 @@ if (typeof document !== 'undefined') {
       return;
     }
 
-    if (action === 'buy-prop') {
-      const useInst = btn.dataset.inst === '1';
-      const mktCountry = btn.dataset.country || S.country;
-      const res = buyProperty(S, btn.dataset.id, mktCountry, useInst, mktCountry === S.country);
-      if (res.ok && res.prop) checkRealEstateResidencyUnlocks(S, res.prop);
-      handleActionResult(res);
-      return;
-    }
-
     if (action === 'move-into-prop') {
       handleActionResult(moveIntoOwnedProperty(S, btn.dataset.id));
       return;
@@ -3135,12 +3038,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'buy-used-car') { /* v399 - second-hand lot */
-      handleActionResult(buyUsedCar(S, btn.dataset.ref));
-      return;
-    }
-
-    if (action === 'buy-car') {
-      handleActionResult(buyVehicle(S, btn.dataset.id));
+      handleActionResult(buyUsedCar(S, btn.dataset.ref, { loan: btn.dataset.loan === '1' }));
       return;
     }
 

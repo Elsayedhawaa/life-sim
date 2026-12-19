@@ -20,7 +20,8 @@ const biz = await import('../src/systems/businessEngine.js');
 const fam = await import('../src/systems/marriageFamilyEngine.js');
 const health = await import('../src/systems/healthDirectorEngine.js');
 const debt = await import('../src/systems/recordedDebtPayments.js');
-const { getHousingFor } = await import('../src/data/institutions.js');
+const { getHousingFor, getUniversitiesFor } = await import('../src/data/institutions.js');
+const { annualUniversityBudget } = await import('../src/data/universityCosts.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
 
@@ -472,9 +473,14 @@ export function runActionMatrix() {
     for (const X of [A, B]) { X.year = 2026; X.month = 6; X.player.age = 36; }
     econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
     const coupon = Math.round(100000 * cd.annualRate / 12);
+    /* Money sinks scale with liquid wealth, so the buyer keeps the
+       coupon less a few units of wealth fees/creep on it. The coupon
+       itself must still land exact in the ledger. */
+    const couponLine = (A.ledger || []).find(l => String(l.label || '').startsWith('Bank certificate interest'));
+    const drag = coupon - (A.money.cash - B.money.cash);
     return { pass: r.ok && cd.principal === 100000 && !A.money.certificates.length
-        && A.money.cash - B.money.cash === coupon,
-      detail: `rate ${cd.annualRate}, at maturity cert gone, cash vs never-bought clone +${A.money.cash - B.money.cash} (final coupon ${coupon}, principal back)` };
+        && couponLine?.delta === coupon && drag >= 0 && drag <= Math.max(10, coupon * 0.01),
+      detail: `rate ${cd.annualRate}, at maturity cert gone, coupon line ${couponLine?.delta} exact, cash vs never-bought clone +${A.money.cash - B.money.cash} (coupon ${coupon} less ${drag} money-sink drag on the extra wealth, principal back)` };
   });
   /* insurance: buy health cover, claim = discounted hospital bill */
   probe('toggleInsurancePolicy', 'health-buy+claim', () => {
@@ -862,6 +868,131 @@ export function runActionMatrix() {
       detail: `cash ${C.money.cash} savings ${C.money.savings} invariant findings ${checkInvariants(C).length}` };
   });
   return probes;
+}
+
+/* ---------------- balance probes ----------------
+   Plausible-but-wrong economics, measured across countries and eras
+   (the weak-area audit's naive models: wealth snowball, insurance
+   and rent floors, business projections, tuition). Each probe
+   carries its measured number and the band it is judged against, so
+   a failure names the country, era and figure — not a vibe. These
+   are NOT part of the gated action matrix: run them with
+   `node scripts/bug-hunt.mjs --balance --actions-only`. Bands are
+   design judgements, stated here so they can be argued with:
+   - idle rich (20 years of living basket in cash+savings, no job)
+     must not GROW liquid wealth faster than +2%/yr doing nothing;
+   - cheapest rent should sit between a quarter and 2.5x the monthly
+     living basket (below that rent is free, above it nobody housed);
+   - private health premium between 5% and 25% of the basket;
+   - cheapest university year at most 2x a year of living basket
+     (free public tuition is a pass, not a bug);
+   - a cafe's first year must not return more than 65% of launch
+     capital to a rich owner (payback under ~18 months is a printer;
+     the same cafe starves on a poor owner's cash, which the detail
+     does not hide);
+   - money sinks reconcile: sink lines sum to the summary total and
+     the month's settlement ledger rows sum to the statement net. */
+export const BALANCE_COUNTRIES = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
+export const BALANCE_ERAS = [1965, 1995, 2025];
+function balanceAdult(country, year) {
+  const S = createNewLifeState({ country, birthYear: year - 35, seed: 99, wealthClass: 'rich' });
+  ensureExtendedState(S);
+  S.player.age = 35; S.year = year; S.month = 1;
+  S.legal.citizenships = [country];
+  S.legal.passports = [{ country, issuedYear: year - 2, expiresYear: year + 8, renewals: 1 }];
+  S.housing.mode = 'parents'; S.housing.monthlyRent = 0;
+  return S;
+}
+function settleYearNet(S) {
+  let net = 0;
+  for (let i = 0; i < 12; i++) { S.month = i + 1; econ.settleHouseholdMonth(S); net += S.money.lastMonthSummary?.net || 0; }
+  return net;
+}
+export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_ERAS) {
+  const probes = [];
+  const probe = (name, country, year, fn) => {
+    try { const r = fn(); probes.push({ name, country, year, pass: !!r.pass, value: r.value, detail: r.detail }); }
+    catch (e) { probes.push({ name, country, year, pass: false, value: null, detail: `threw: ${e.message}` }); }
+  };
+  for (const year of eras) for (const country of countries) {
+    probe('wealth-snowball', country, year, () => {
+      const S = balanceAdult(country, year);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      const liquid = basket * 12 * 20;
+      S.money.cash = liquid / 2; S.money.savings = liquid / 2;
+      settleYearNet(S);
+      const pct = Math.round(1000 * ((S.money.cash + S.money.savings) - liquid) / liquid) / 10;
+      return { pass: pct <= 2, value: pct, detail: `idle rich liquid ${Math.round(liquid)} -> ${Math.round(S.money.cash + S.money.savings)} in 12 months (${pct}%/yr, band <= +2%)` };
+    });
+    probe('rent-floor', country, year, () => {
+      const S = balanceAdult(country, year);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      const unit = getHousingFor(country, year)[0];
+      const rent = econ.rentalMoveInQuote(S, unit).monthlyRent;
+      const ratio = Math.round(100 * rent / basket) / 100;
+      return { pass: ratio >= 0.25 && ratio <= 2.5, value: ratio, detail: `cheapest rent ${rent}/mo vs living basket ${basket}/mo (ratio ${ratio}, band 0.25-2.5)` };
+    });
+    probe('insurance-floor', country, year, () => {
+      const S = balanceAdult(country, year);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      const prem = cls.insurancePremiumLocal(S, 'health');
+      const pct = Math.round(1000 * prem / basket) / 10;
+      return { pass: pct >= 5 && pct <= 25, value: pct, detail: `health premium ${Math.round(prem)}/mo is ${pct}% of basket ${basket} (band 5-25%)` };
+    });
+    probe('tuition', country, year, () => {
+      const S = balanceAdult(country, year);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      const fees = getUniversitiesFor(country, year).map(u => annualUniversityBudget(S, u));
+      const cheapest = fees.length ? Math.min(...fees) : null;
+      const ratio = cheapest == null ? null : Math.round(100 * cheapest / (basket * 12)) / 100;
+      return { pass: ratio != null && ratio <= 2, value: ratio, detail: cheapest == null ? 'no universities listed' : `cheapest university year ${Math.round(cheapest)} is ${ratio}x a year of living basket (band <= 2, free public passes)` };
+    });
+    probe('business-roi', country, year, () => {
+      const S = balanceAdult(country, year);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      S.money.cash = basket * 12 * 30;
+      const c0 = S.money.cash;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const capital = c0 - S.money.cash;
+      const net = settleYearNet(S);
+      const roi = Math.round(1000 * net / capital) / 1000;
+      return { pass: roi <= 0.65, value: roi, detail: `cafe capital ${Math.round(capital)}, first-year household net ${Math.round(net)} for a rich owner (ROI ${roi}, band <= 0.65)` };
+    });
+  }
+  /* Sink reconciliation, once per era on a rich Egyptian household
+     with a home, a will percentage and family to help. */
+  for (const year of eras) {
+    probe('money-sink-ledger', 'egy', year, () => {
+      const S = balanceAdult('egy', year);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      S.money.cash = basket * 12 * 20; S.money.savings = basket * 12 * 10;
+      S.willPlan = { charityPct: 10, primaryHeirId: null, draftedYear: year };
+      S.housing.properties = [{ id: 'probe_home', name: 'Probe home', country: 'egy', valueInPlayerMoney: basket * 12 * 15, nativeValue: basket * 12 * 15, conditionPct: 90 }];
+      S.month = 6;
+      const cashBefore = S.money.cash;
+      econ.settleHouseholdMonth(S);
+      const sum = S.money.lastMonthSummary;
+      const linesSum = (sum.moneySinks || []).reduce((n, l) => n + l.amount, 0);
+      const ledgerNet = (S.ledger || []).filter(r => r.settlement && r.month === 6 && r.year === year)
+        .reduce((n, r) => n + (r.delta || 0), 0);
+      const pass = sum.sinkTotal > 0 && linesSum === sum.sinkTotal
+        && Math.round(ledgerNet) === Math.round(sum.net)
+        && Math.round(S.money.cash - cashBefore) === Math.round(sum.net);
+      return { pass, value: sum.sinkTotal, detail: `sinks ${(sum.moneySinks || []).map(l => `${l.id} ${l.amount}`).join(', ')}; lines sum ${linesSum} = sinkTotal ${sum.sinkTotal}; settlement ledger ${Math.round(ledgerNet)} = net ${sum.net} = cash move ${Math.round(S.money.cash - cashBefore)}` };
+    });
+  }
+  return probes;
+}
+export function balanceMarkdown(probes) {
+  const lines = [`## Balance probes: ${probes.filter(p => p.pass).length}/${probes.length} pass`, ''];
+  for (const name of [...new Set(probes.map(p => p.name))]) {
+    const rows = probes.filter(p => p.name === name);
+    lines.push(`### ${name} (${rows.filter(p => p.pass).length}/${rows.length})`, '');
+    for (const p of rows) lines.push(`- ${p.pass ? 'PASS' : 'FAIL'} ${p.country} ${p.year}: ${p.detail}`);
+    lines.push('');
+  }
+  return lines.join('\n');
 }
 
 /* ---------------- bug ledger ----------------
