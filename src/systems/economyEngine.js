@@ -36,7 +36,7 @@ import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, re
 import { parentsWording, parentsSubjectVerb } from '../core/stateTruth.js';
 import { householdSeason } from '../data/seasonCalendar.js';
 import { applyOldRentTenancy } from '../data/egyOldRent.js';
-import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney, homePlaceForRegion } from '../data/countries.js';
 import {
   eraLocalCost,
   eraUsdCost,
@@ -635,6 +635,10 @@ export function districtFromHomeName(name, city) {
   return district;
 }
 function recordMoveInPlace(S, name, city, district) {
+  /* A region label (North Coast) is not a city: stamp the real city
+     it sits in and keep the region as the district. */
+  const region = homePlaceForRegion(city);
+  if (region) { district = region.district; city = region.city; }
   if (city) S.city = city;
   S.housing.currentDistrict = district || districtFromHomeName(name, city) || null;
   if (S.housing.currentDistrict) S.housing.settlement = 'district';

@@ -35,7 +35,7 @@ if (!argv.includes('--actions-only')) {
     const t = Date.now();
     const r = runLife(spec, { maxAge });
     results.push(r);
-    console.log(`${spec.country} ${spec.wealthClass} b${spec.birthYear} seed${spec.seed}: died ${r.diedAge ?? 'alive@' + maxAge}, steps ${r.steps}, scenes ${r.scenes}, findings ${r.findings.length} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
+    console.log(`${spec.country} ${spec.wealthClass} b${spec.birthYear} seed${spec.seed}: ${r.diedAge != null ? 'died ' + r.diedAge : 'alive@' + r.finalAge + ' (' + r.endedBy + ')'}, steps ${r.steps}, scenes ${r.scenes}, findings ${r.findings.length} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
   }
 }
 const ledger = buildLedger(results.flatMap(r => r.findings), probes);
@@ -47,7 +47,7 @@ const summary = {
   probesTotal: probes.length,
 };
 writeFileSync(resolve(outDir, 'bug-ledger.md'), ledgerMarkdown(ledger, summary));
-writeFileSync(resolve(outDir, 'bug-ledger.json'), JSON.stringify({ summary, probes, lives: results.map(r => ({ ...r.spec, diedAge: r.diedAge, steps: r.steps, scenes: r.scenes, netWorth: r.netWorth })), ledger }, null, 2));
+writeFileSync(resolve(outDir, 'bug-ledger.json'), JSON.stringify({ summary, probes, lives: results.map(r => ({ ...r.spec, diedAge: r.diedAge, finalAge: r.finalAge, endedBy: r.endedBy, steps: r.steps, scenes: r.scenes, netWorth: r.netWorth })), ledger }, null, 2));
 const bySev = s => ledger.filter(e => e.severity === s).length;
 console.log(`\nbug-hunt: ${summary.lives} lives, ${summary.deaths} deaths, probes ${summary.probesPass}/${summary.probesTotal} pass`);
 console.log(`distinct bugs: ${ledger.length} (critical ${bySev('critical')}, high ${bySev('high')}, medium ${bySev('medium')}, low ${bySev('low')})`);

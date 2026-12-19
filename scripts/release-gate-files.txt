@@ -383,3 +383,5 @@ six-lives-b-2026-12-19.test.js
 six-lives-c-2026-12-19.test.js
 six-lives-d-2026-12-19.test.js
 bug-hunt-system.test.js
+bug-hunt-ledger-fixes.test.js
+bug-hunt-72-fixes.test.js

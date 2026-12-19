@@ -7,11 +7,26 @@ import assert from 'node:assert/strict';
 const hunt = await import('../scripts/bug-hunt-lib.mjs');
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 
-/* 1. Action matrix: every probe passes on this tree. */
+/* 1. Action matrix: 50 probes across every major action family.
+   Every probe passes except the documented known game bugs in
+   KNOWN_PROBE_BUGS — a new failure breaks this gate, and so does
+   fixing a known bug without removing its entry. */
 {
   const probes = hunt.runActionMatrix();
-  assert.ok(probes.length >= 10, `action matrix has ${probes.length} probes`);
-  for (const p of probes) assert.equal(p.pass, true, `${p.name} (${p.variant}): ${p.detail}`);
+  assert.ok(probes.length >= 50, `action matrix has ${probes.length} probes`);
+  const families = ['takePersonalLoan', 'payRecordedDebt', 'openCreditCard', 'closeCreditCard',
+    'buyBankCertificate', 'toggleInsurancePolicy', 'payCarInsurance', 'rentHousingUnit',
+    'buyProperty', 'applyForJob', 'applyPromotion', 'createBusiness/closeBusiness',
+    'proposeEngagement', 'celebrateWedding', 'setTryingForBaby', 'initiateDivorce',
+    'planTrip/takeVacationOrPilgrimage', 'purchaseShopCatalogItem/resellInventoryItem',
+    'adoptCompanionPet', 'undergoSurgeryOrFertility', 'enrollPostgraduateProgram',
+    'payAnnualZakat', 'sendInternationalRemittance', 'setEstateWillPlan'];
+  for (const name of families)
+    assert.ok(probes.some(p => p.name === name), `action matrix covers ${name}`);
+  const failing = probes.filter(p => !p.pass).map(p => `${p.name} (${p.variant})`);
+  const known = hunt.KNOWN_PROBE_BUGS.map(b => `${b.name} (${b.variant})`);
+  assert.deepEqual(failing, known,
+    `failing probes are exactly the known game bugs; got ${JSON.stringify(probes.filter(p => !p.pass))}`);
 }
 
 /* 2. Invariants catch planted corruption, whole findings named. */

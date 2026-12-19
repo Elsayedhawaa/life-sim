@@ -13,7 +13,7 @@ import{personMind,canContactPerson}from './personMind.js';
 
 import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
 import { estateSettlement, estateValue, heirsOf } from './estateShares.js';
-import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple, MONTH_NAMES } from '../core/schema.js';
+import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple, closePartnerOnDeath, MONTH_NAMES } from '../core/schema.js';
 import { childActionGate } from '../core/stateTruth.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords, COUNTRY_IDS } from '../data/countries.js';
 import { getMarriageProfile, VISA_FREE_EDGES, TOURIST_VISA_COVERS, GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
@@ -1848,6 +1848,12 @@ export function handleNpcDeath(S, person) {
       closeMarriageWithoutCouple(S, person, 'widowed');
     }
   }
+
+  /* A non-spouse partner's death ends the couple here, in the same
+     death that closes their record: partnerId/engagement clear, the
+     couple stage ends, status back to single — never widowhood, and
+     never a dead partner still active (72-life hunt finding). */
+  if (person.role !== 'spouse') closePartnerOnDeath(S, person);
 
   /* A parent's death: ONE settlement. The card prints these lines and
      probate pays these lines, to every heir named, after the wait. There

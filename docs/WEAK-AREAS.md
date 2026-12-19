@@ -6,19 +6,38 @@ a system can be bug-free and still cheap.
 
 ## Evidence snapshot
 
-- 311 source files, ~201k lines; 432 distinct player actions, 668 render sites
-- 1,503 test files, 385 in the release gate (25.6%)
-- 660 scene choice blocks, average 2.51 choices, 332 with ≤2 choices (50%)
-- 22 handler-only actions (dispatched, never rendered — dead content)
-- Catalogue mentions in src/data: egy 583, usa 477, sau 390 … ind 126,
-  bra/aus 129, sgp 130 — Egypt has 4.6× India's catalogue depth
-- Thinnest systems are 2–8 line re-export shims (companyGroup,
-  companyRestock, businessImprovements…) — breadth on paper, one real
-  implementation behind many names
-- God files: views.js 9,484 lines / 242 actions; megaCareerEduMedical
-  22,606 lines; completeLifeSystems 5,797 / 170 exports
-- 2,451 "modelled" markers — honest labelling, but a measure of how
-  much of the economy is invented rather than sourced
+Verified 2026-12-19 by running the script and by independent grep
+counts (`find`/`wc`/`grep -rhoE`); where they disagreed, the script
+was fixed and the numbers below are the corrected ones.
+
+- 311 source files, 201,192 lines (wc-style; `find src -name '*.js'
+  -exec cat {} + | wc -l` reads 201,191 — one file has no trailing
+  newline); 430 distinct rendered actions (428 literal
+  `data-action="…"` names + file-lawsuit/commit-crime rendered via an
+  `action:` field), 662 literal render sites + 6 dynamic
+  `data-action="${…}"` sites
+- 1,504 test files, 386 in the release gate (25.7%)
+- 758 labelled scene choice blocks (of 769 `choices:[…]` arrays; 11
+  build their choices by map/spread with no literal `label:`, and 26
+  further `choices:` values are not array literals — neither is
+  counted), average 2.52 choices, 376 with ≤2 choices (49.6%)
+- 20 handler-only actions (dispatched in main.js, never rendered —
+  dead content; file-lawsuit/commit-crime were false positives)
+- Catalogue mentions in src/data by the script's regex proxy
+  (quoted code, `: code`, or `code:`): egy 583, usa 477, sau 390 …
+  ind 126, bra/aus 129, sgp 130 — Egypt 4.6× India by that proxy.
+  The exact ratio is method-dependent (quoted codes only: egy 518,
+  ind 84, 6.2×); the direction is not.
+- Thinnest systems by lines are NOT re-export shims: companyGroup,
+  companyRestock, businessImprovements… are dense one-line modules,
+  1–7 lines but 989–7,463 bytes each. Line count alone misreads
+  them; judge thinness by bytes/exports, which the audit now prints.
+- God files: views.js 9,483 lines / 240 literal actions;
+  megaCareerEduMedical 22,606 lines; completeLifeSystems 5,796 /
+  170 exports
+- 2,451 "modelled" markers (case-insensitive; 2,338 lower-case
+  exact) — honest labelling, but a measure of how much of the
+  economy is invented rather than sourced
 
 ## Scoring rubric (per system, 0–5 each, evidence required)
 
@@ -40,18 +59,20 @@ an opinion; the audit script supplies the counts.
 
 - **Strong**: Egypt/Gulf marriage, kafala/iqama, zakat/gam'iya,
   property/landlord, estate law — depth 4, breadth 3 (Egypt-heavy).
-- **Cheap**: scene choices — half the cards are binary, average 2.51;
-  consequences often end at the toast. Text repetition is the felt
-  result: same card, name swapped.
+- **Cheap**: scene choices — half the cards are binary (376 of 758
+  labelled blocks ≤2 choices), average 2.52; consequences often end
+  at the toast. Text repetition is the felt result: same card, name
+  swapped.
 - **Naive models**: happiness/peace settling bands, promotion
   performance, business projections, rich-allowance/wealth snowball,
   insurance/rent floors — single-curve models where life is multi-cause.
 - **Thin breadth**: ind/bra/aus/sgp/jpn catalogues ~¼ of Egypt's;
   Switzerland/Sweden/Turkey shells in earlier audits; schools/hospitals
   missing for Osaka/Rio/Toulouse in play.
-- **Dead content**: 22 handler-only actions; business shim modules
-  (2–8 lines) promise systems that are one engine; hawala/Embassy-desk
-  style titled-but-absent UI was the player-facing version.
+- **Dead content**: 20 handler-only actions; hawala/Embassy-desk
+  style titled-but-absent UI was the player-facing version. (The
+  dense one-line business modules are real implementations, not
+  shims — see the snapshot.)
 - **Pacing**: adult monthly cards make a full life ~800–1,000 steps
   headless and impractical manually; childhood yearly is right.
   Quiet-month aggregation exists but low-stakes repeats still dominate.
@@ -71,8 +92,8 @@ an opinion; the audit script supplies the counts.
    attendance) with the maths printed.
 5. **Pacing**: adult quiet months auto-aggregate; cards only at beats
    (offer, illness, family, money threshold) — target ≤300 decisions/life.
-6. **Dead-content sweep**: render or remove the 22 handler-only
-   actions; collapse shim modules or give them real rules.
+6. **Dead-content sweep**: render or remove the 20 handler-only
+   actions.
 7. **Catalogue as decisions**: condition/era/finance terms that make
    the cheap car sometimes wrong and the expensive school sometimes right.
 8. **Text generation**: journal/cards from state (who, wants, history)
