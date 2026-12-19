@@ -1,7 +1,7 @@
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {annualUniversityBudget,annualInternationalBudget} from '../data/universityCosts.js';
 /* Static full-time overseas game routes, not admission or immigration advice. */
-import {getUniversitiesFor,MAJORS} from '../data/institutions.js';
+import {getUniversitiesFor,MAJORS,majorLabelFor,universityCity as institutionCity} from '../data/institutions.js';
 import {degreeProgramFor} from '../data/degreePrograms.js';
 import {eraLocalCost,convertCurrency} from '../data/economy.js';
 import {STUDY_ABROAD_PIPELINES} from '../data/visasAndMarriage.js';
@@ -21,6 +21,7 @@ export function abroadLanguageReady(S){return ['gbr','usa','can','aus'].includes
 export function universityCity(uni){
  if(!uni)return null;
  if(uni.city)return uni.city;
+ const mapped=institutionCity(uni); if(mapped)return mapped;
  const n=String(uni.name||'');
  const known=[[/Ruhr University Bochum/,'Bochum'],[/TU Munich|Technical University of Munich|LMU Munich/,'Munich'],[/Heidelberg University/,'Heidelberg'],[/UCL|King's College London|Imperial|LSE|London School/,'London'],[/ETH Zurich|University of Zurich/,'Zurich'],[/NUS|National University of Singapore|Singapore Management|SMU/,'Singapore'],[/American University in Cairo|German University in Cairo|British University in Egypt|Misr International|Modern Sciences|Misr University|6 October|Arab Academy|Nile University/,'Cairo'],[/Harvard|MIT/,'Cambridge'],[/Oxford/,'Oxford'],[/Cambridge/,'Cambridge']];
  for(const [re,c] of known)if(re.test(n))return c;
@@ -84,5 +85,5 @@ export function studyAbroadQuote(S,dest,opts={}){
  /* Parents must cover the whole degree plus first-year living proof, not year one alone; the loan route is modelled 6% deferred. */
  const requiredPlayer=Math.max(totalPlayer,proofPlayer+(funding==='parents'&&level==='bachelor'?annualPlayer*(years-1):0));
  if(!reason&&available<requiredPlayer)reason=funding==='parents'?'Your family fund and your parents\' estimated savings do not cover the whole degree plus the first-year living buffer.':'Cash, savings and any student loan do not cover the upfront cost plus first-year living buffer.';
- return {ok:!reason,reason,dest,uni,city,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?.label||majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,requiredPlayer,loanPrincipalPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
+ return {ok:!reason,reason,dest,uni,city,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?majorLabelFor(major,S.year):majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,requiredPlayer,loanPrincipalPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
 }

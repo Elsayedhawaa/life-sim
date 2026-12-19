@@ -55,9 +55,12 @@ export function yourPartnerLabel(S, person) { return `your ${partnerLabelFor(S, 
 export function schoolStageTruth(S) {
   const age = S?.player?.age ?? 0;
   const edu = S?.education || {};
+  /* Six-lives D: age wins over a stale stage. A two-year-old carrying a
+     completed/university stage from another life read as finished
+     primary school; nobody under six has finished any school. */
+  if (age < 6) return { stage: 'early', label: 'Not at school yet', inSchool: false };
   if (edu.university || edu.stage === 'university') return { stage: 'university', label: 'At university', inSchool: false };
   if ((edu.degrees || []).length || edu.stage === 'completed') return { stage: 'completed', label: 'Studies completed', inSchool: false };
-  if (age < 6) return { stage: 'early', label: 'Not at school yet', inSchool: false };
   if (age <= 11) return { stage: 'primary', label: 'Primary school', inSchool: true };
   if (age <= 14) return { stage: 'middle', label: 'Middle school', inSchool: true };
   if (age <= 17) return { stage: 'high', label: 'Secondary school', inSchool: true };

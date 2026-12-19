@@ -974,7 +974,12 @@ function moneyHtml(S, biz, net, pl, hasPL) {
     return `<div class="bd-note">Takings here swing by about a fifth either way from month to month with nothing having changed. A low month is just the month, not a fault in the shop.</div>`;
   })();
   const supplierNote = pl && pl.supplierLine ? `<div class="bd-note">${esc(String(pl.supplierLine))}</div>` : '';
-  const lines = blockedNote + (legacy
+  /* Six-lives: profit on the tile while the cash behind it is negative
+     read as a lie. Name the difference: profit is the month's trading,
+     cash is what is actually held after bills, tax and stock. */
+  const profitCashNote = ((Number(pl.profit != null ? pl.profit : net.net) || 0) > 0 && ((Number(biz.retainedCash) || 0) < 0 || (Number(S.money?.cash) || 0) < 0))
+    ? `<div class="bd-note">This month traded at a profit, but the cash behind it is still negative: earlier bills, tax and stock took more than this month made. Profit is the month; cash is what is held.</div>` : '';
+  const lines = blockedNote + profitCashNote + (legacy
     ? `<div class="bd-note">This month predates the item record: it has no goods line and its wage bill is not the wage bill on the Team tab.</div>`
     : '') + businessCostLines(pl).map(l => row(l.label, cost(S, l.amount, country), '', l.detail || '')).join('');
   const profit = Number(pl.profit != null ? pl.profit : net.net) || 0;

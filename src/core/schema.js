@@ -190,6 +190,11 @@ export function createPerson(S, opts = {}) {
     person.birthYear = S.year - person.age - (person.birthMonth > (S.month || 1) ? 1 : 0);
   else if (opts.age == null)
     person.age = Math.max(0, S.year - person.birthYear - (person.birthMonth > (S.month || 1) ? 1 : 0));
+  /* Six-lives D: the title was picked from the pre-reconciliation age
+     (25 by default), so a person created by birth year alone could
+     arrive a toddler titled for an adult stage. Re-pick it from the
+     reconciled age when no title was named. */
+  if (!opts.jobTitle) person.career.title = defaultCareerTitleForAge(person.age);
   return person;
 }
 
@@ -726,10 +731,10 @@ export function createNewLifeState(opts = {}) {
   S.relations.fatherId = father.id;
   S.relations.motherId = mother.id;
   if (familyStructure === 'single_mother' || familyStructure === 'orphan') {
-    father.alive = false; father.deathYear = birthYear; father.career.monthlyIncomeNative = 0;
+    father.alive = false; father.absent = true; father.deathYear = birthYear; father.career.monthlyIncomeNative = 0;
   }
   if (familyStructure === 'single_father' || familyStructure === 'orphan') {
-    mother.alive = false; mother.deathYear = birthYear; mother.career.monthlyIncomeNative = 0;
+    mother.alive = false; mother.absent = true; mother.deathYear = birthYear; mother.career.monthlyIncomeNative = 0;
   }
   if (familyStructure === 'divorced') {
     father.householdWith = father.id; mother.householdWith = 'player';
@@ -1786,7 +1791,9 @@ export function netWorthLines(S) {
   }
   for (const prop of S.housing.properties) {
     /* GAME DESIGN: the unaccrued mark-up of an instalment plan is a future cost paid through the instalments, not a debt today. installmentMarkupShare (set at purchase, 0 on old saves) is its share of the remaining balance. */
-    const equity = (Number(prop.valueInPlayerMoney) || 0) - propertyDebtPrincipalLocal(prop);
+    const propValue = Number(prop.valueInPlayerMoney) > 0 ? Number(prop.valueInPlayerMoney)
+      : Math.max(0, convertCurrency(Number(prop.nativeValue) || 0, prop.country || S.country, S.country, S.year));
+    const equity = propValue - propertyDebtPrincipalLocal(prop);
     put('home:' + prop.id, prop.name || 'A home', equity);
   }
   for (const land of (S.housing.lands || [])) {
