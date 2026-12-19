@@ -201,4 +201,28 @@ function engagedAdult() {
   assert.equal(capped.finalAge, 1, 'the capped life stops at the cap age');
   assert.ok(!capped.findings.some(f => f.kind === 'no-death'), 'the age cap working is not a no-death bug');
 }
+/* 8. Picker parity + ledger dedupe: alternating cards must not share
+   salt parity (UAE study-abroad loop: "who pays?" always picked back,
+   parents-pay never chosen), one A/B loop is one ledger entry in
+   either order, and that exact UAE life now dies clean. */
+{
+  const S = adult('uae', 100000);
+  const whoPays = { title: 'Study abroad: who pays?', choices: [{ label: 'Parents pay' }, { label: 'Back' }] };
+  const picked = new Set();
+  for (let salt = 1; salt < 40; salt += 2) picked.add(hunt.pickSceneChoiceIndex(S, whoPays, salt));
+  assert.deepEqual([...picked].sort(), [0, 1],
+    'odd salts on the same 2-choice card reach both choices, not always back');
+
+  const ledger = hunt.buildLedger([
+    { kind: 'scene-repeat', detail: 'scenes "Study abroad: subject" and "Study abroad: who pays?" alternated 12 times in a row within a month (A/B loop)', country: 'uae', wealthClass: 'middle', birthYear: 1980, seed: 20524328 },
+    { kind: 'scene-repeat', detail: 'scenes "Study abroad: who pays?" and "Study abroad: subject" alternated 12 times in a row within a month (A/B loop)', country: 'uae', wealthClass: 'middle', birthYear: 1980, seed: 20524328 },
+  ]);
+  assert.equal(ledger.length, 1, 'one A/B loop is one ledger entry in either order');
+  assert.equal(ledger[0].count, 2, 'both presentations count as occurrences of the one entry');
+
+  const uae = hunt.runLife({ country: 'uae', wealthClass: 'middle', birthYear: 1980, seed: 20524328, gender: 'm' });
+  assert.equal(uae.endedBy, 'death', 'the UAE middle b1980 life dies instead of looping at 18');
+  assert.equal(uae.diedAge, 87, 'the UAE life dies at 87');
+  assert.deepEqual(uae.findings, [], 'the UAE life has no findings');
+}
 console.log('ok bug-hunt 72 fixes');

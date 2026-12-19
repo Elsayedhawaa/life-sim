@@ -176,7 +176,27 @@ export function pickSceneChoiceIndex(S, scene, salt = 0) {
     return true;
   });
   if (!answerable.length) return 0;
-  return answerable[Math.abs(salt) % answerable.length];
+  /* Salt alone resonates: scenes dealt alternately share salt parity,
+     so a 2-choice card always took the same slot and a 4-choice card
+     only ever took two of its slots — the UAE study-abroad loop,
+     where "who pays?" always picked back and parents-pay was never
+     chosen. Hash salt with the scene's identity so alternating cards
+     decorrelate while staying deterministic per seed. */
+  const key = `${Math.abs(salt)}:${scene?.id || scene?.title || ''}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return answerable[(h >>> 0) % answerable.length];
+}
+
+/* One A/B loop, one ledger entry: the same two scenes alternating
+   report as "A and B" or "B and A" depending where the window
+   starts, so canonicalise the quoted pair (sorted) before dedupe. */
+export function ledgerKey(kind, detail) {
+  let d = String(detail);
+  const ab = d.match(/^scenes "([^"]+)" and "([^"]+)" alternated/);
+  if (ab) d = `scenes "${[ab[1], ab[2]].sort().join('" and "')}" alternated` + d.slice(ab[0].length);
+  return kind + '|' + d.replace(/-?\d[\d,.]*/g, '#').slice(0, 120);
 }
 
 /* A/B alternation: two cards bouncing A,B,A,B never trip the
@@ -200,7 +220,7 @@ export function runLife(spec, { maxAge = 105, maxSteps = 4000 } = {}) {
   const findings = [];
   const seen = new Set();
   const record = (kind, detail, S) => {
-    const fp = kind + '|' + detail.replace(/-?\d[\d,.]*/g, '#').slice(0, 120);
+    const fp = ledgerKey(kind, detail);
     if (seen.has(fp)) return;
     seen.add(fp);
     findings.push({ kind, severity: severityOf(kind), detail, country: spec.country, wealthClass: spec.wealthClass, birthYear: spec.birthYear, seed: spec.seed, age: S?.player?.age ?? null, year: S?.year ?? null });
@@ -850,7 +870,7 @@ export function runActionMatrix() {
 export function buildLedger(allFindings, probes = []) {
   const map = new Map();
   const add = f => {
-    const key = f.kind + '|' + String(f.detail).replace(/-?\d[\d,.]*/g, '#').slice(0, 120);
+    const key = ledgerKey(f.kind, f.detail);
     if (!map.has(key)) map.set(key, { kind: f.kind, severity: f.severity || severityOf(f.kind), detail: f.detail, count: 0, lives: new Set(), evidence: f, regression: null });
     const e = map.get(key); e.count++;
     if (f.country) e.lives.add(`${f.country}/${f.wealthClass}/${f.birthYear}/seed${f.seed}`);
