@@ -765,7 +765,8 @@ export function acceptHeadhunterOffer(S) {
 export function declineHeadhunterOffer(S) {
   const m = ensureCareerMarket(S);
   const offer = m.offer;
-  if (!offer || offer.status !== 'open') return { ok: false, msg: 'There is no open headhunter offer right now.' };
+  if (!offer) return { ok: false, msg: 'There is no open headhunter offer right now.' };
+  /* Refusing clears any offer record, open or stale: it is the way out. */
   m.offer = null;
   recordJournal(S, `Turned down ${offer.recruiterName}'s offer from ${offer.employer}. The money was better, but the trade-offs were not worth it.`, 'career');
   return { ok: true, msg: `Declined, ${offer.employer} will hire someone else.` };

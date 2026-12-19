@@ -247,6 +247,10 @@ function recordSchoolForStage(S, stage) {
 
 export function tickEducationYearly(S) {
   const age = S.player.age;
+  /* Six-lives D: an impossible stage for the age is repaired to the
+     age's own stage before fees, reviews or transitions read it. */
+  if (age < 6 && S.education.stage !== 'infancy') { S.education.stage = 'infancy'; S.education.schoolId = null; S.education.schoolName = null; }
+  else if (age >= 6 && age < 12 && ['middle', 'high', 'graduated_high', 'university', 'completed'].includes(S.education.stage) && !S.education.university) S.education.stage = 'primary';
   const cObj = getCountry(S.country);
   const edu = S.education;
 

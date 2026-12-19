@@ -250,7 +250,7 @@ export function primaryHeirEffectText(S, name) {
   const st = rec.settlement;
   const hasBiz = (S.career?.businesses || []).some(b => b && !b.dead && !b.isBranch);
   const who = name || 'The primary heir';
-  if ((st?.law === 'will' || st?.law === 'england_wales') && S.willPlan?.primaryHeirId) return `${who} takes the whole estate after charity, tax and any deferred mahr, because ${st.law === 'england_wales' ? 'England and Wales lets your will decide; the statutory shares apply only where there is no will' : 'the law here lets your will decide'}.`;
+  if ((st?.law === 'will' || st?.law === 'england_wales') && S.willPlan?.primaryHeirId) return `${who} takes the whole estate after charity and tax${st.mahr?.owed > 0 ? ' and the deferred mahr owed' : ''}, because ${st.law === 'england_wales' ? 'England and Wales lets your will decide; the statutory shares apply only where there is no will' : 'the law here lets your will decide'}.`;
   const law = st?.lawLabel || 'the inheritance law that applies here';
   if (hasBiz) return `Cash shares are fixed by ${law} and naming ${who} does not change them. Your businesses pass to ${who} when you die, unless a business names its own heir.`;
   return `Cash shares are fixed by ${law} and naming ${who} does not change them. You have no business yet; this records who comes first.`;
@@ -717,7 +717,7 @@ function willSharesHtml(S) {
     : '';
   return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(record.gross))}${parts ? ` (${parts})` : ''}.</div>
         ${mahrRow}${charity}${taxRow}
-        <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)} (${(l.fraction * 100).toFixed(2)}%)${l.charge > 0 ? `, after an estate charge of ${esc(money(l.charge))}` : ''}</span><span class="figs">${esc(money(l.amount))}</span></li>`).join('')}${lifeRow}</ul>
+        <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)}${l.amount > 0 && l.fraction > 0 ? ' (' + (l.fraction * 100).toFixed(2) + '%)' : ' (no share: the debts are larger than the estate)'}${l.charge > 0 ? `, after an estate charge of ${esc(money(l.charge))}` : ''}</span><span class="figs">${esc(money(l.amount))}</span></li>`).join('')}${lifeRow}</ul>
 `;
 }
 
