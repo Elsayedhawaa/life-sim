@@ -2665,6 +2665,18 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
      69-year-old with no degree and no track experience into a senior post
      the card showed as closed. opts.forRecordRepair skips only the
      retirement/board-age stop (naming an existing job is not a new hire). */
+  /* Re-applying for the job you already hold is not a new hire: it
+     used to re-hire you and reset monthsInRole to 0. Same employer,
+     same track, same level is the same seat — refuse it and leave
+     tenure alone. A different level at the same firm is a real move
+     and still goes through. Record repair names an existing job, so
+     it is exempt. */
+  if (!opts.forRecordRepair && S.career?.employed && S.career.job
+      && S.career.job.employer === jobOffer.employer
+      && S.career.job.track === jobOffer.track
+      && (Number(S.career.job.level) || 0) === (Number(jobOffer.level) || 0)) {
+    return { ok: false, msg: `You already hold this job: ${S.career.job.title} at ${jobOffer.employer}. Applying for your own seat changes nothing, so nothing was reset.` };
+  }
   if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ for full-time employment.' };
   if (isInJail(S)) return { ok: false, msg: 'You are inside this month. No employer hires from a cell.' };
   const track = getMergedCareerTracks(S.year, S.country)[jobOffer.track];

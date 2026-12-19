@@ -678,8 +678,26 @@ export function citiesInYear(countryId, year) {
   return list.length ? list : (c?.cities || []).slice(0, 1);
 }
 /* City-country truth: a dateline must never pair London with Egypt.
-   Extra cities are university/real cities the short list omits. */
-const EXTRA_CITIES = { deu:['Bochum','Heidelberg','Freiburg','Göttingen','Tübingen'], gbr:['Oxford','Hull','Leeds','Liverpool','Sheffield','Glasgow','Cardiff','Belfast'], egy:['Giza','6 October City','Tanta','Zagazig','Helwan','Menoufia','Port Said','Suez'], usa:['Cambridge','Palo Alto','Ann Arbor','Durham'], can:['Waterloo','Kingston'], aus:['Canberra','Adelaide','Hobart'], nld:['Leiden','Delft','Groningen','Maastricht'], fra:['Strasbourg','Grenoble','Montpellier'], jpn:['Nagoya','Sendai','Sapporo'], ita:['Padua','Pisa','Naples'], bra:['Campinas','Porto Alegre'], ind:['Chennai','Kolkata','Ahmedabad'], che:['St. Gallen'], swe:['Lund','Linköping'], tur:['Eskisehir','Trabzon'], sau:['Dhahran','Tabuk'], uae:['Fujairah','Ras Al Khaimah'] };
+   Extra cities are university/real cities the short list omits. Every
+   UNIVERSITY_CITY in institutions.js must appear here (or in the main
+   list): enrolment moves the player to that city, so a missing entry
+   (Jouy-en-Josas, Fortaleza, Manipal, …) made a true address read as
+   a wrong-country bug. Housing rows likewise sit in real cities the
+   short list omits (Miami, Makkah, Hurghada, …); a country name or a
+   region in a row's city field is a data bug, never added here.
+   Pinned by tests/bug-hunt-ledger-fixes.test.js and
+   tests/bug-hunt-72-fixes.test.js. */
+const EXTRA_CITIES = { deu:['Bochum','Heidelberg','Freiburg','Göttingen','Tübingen','Aachen','Bonn','Cologne'], gbr:['Oxford','Hull','Leeds','Liverpool','Sheffield','Glasgow','Cardiff','Belfast','St Andrews','Coventry','Durham'], egy:['Giza','6 October City','6th of October','Tanta','Zagazig','Helwan','Menoufia','Port Said','Suez','El Shorouk','Obour City','Obour','Badr','Sadat City','10th of Ramadan','Borg El Arab','New Administrative Capital','Capital Gardens','Ain Sokhna','Hurghada','El Alamein','Shibin El Kom'], usa:['Cambridge','Palo Alto','Ann Arbor','Durham','Berkeley','Stanford','New Haven','Princeton','Los Angeles','Miami','Seattle','Phoenix','Atlanta','Denver'], can:['Waterloo','Kingston','Winnipeg','Edmonton','Hamilton'], aus:['Canberra','Adelaide','Hobart','Wollongong'], nld:['Leiden','Delft','Groningen','Maastricht','Enschede'], fra:['Strasbourg','Grenoble','Montpellier','Nantes','Palaiseau','Jouy-en-Josas'], jpn:['Nagoya','Sendai','Sapporo','Chiba'], ita:['Padua','Pisa','Naples','Catania'], bra:['Campinas','Porto Alegre','Fortaleza','Belo Horizonte'], ind:['Chennai','Kolkata','Ahmedabad','Delhi','New Delhi','Tiruchirappalli','Manipal'], che:['St. Gallen','Fribourg'], swe:['Lund','Linköping'], tur:['Eskisehir','Trabzon','Erzurum'], sau:['Dhahran','Tabuk','Abha','Thuwal','Makkah','Madinah','NEOM','AMAALA'], uae:['Fujairah','Ras Al Khaimah'] };
+/* A region is not a city. Housing rows sell a home on Egypt's North
+   Coast (the Sahel strip); stamping that region into S.city made the
+   dateline read "North Coast, Egypt" as if it were a town and broke
+   city-country truth. The home's city is El Alamein, the real city on
+   that coast; North Coast stays as the district. Pinned by
+   tests/bug-hunt-72-fixes.test.js. */
+export const REGION_HOME_PLACE = { 'North Coast': { city: 'El Alamein', district: 'North Coast' } };
+export function homePlaceForRegion(place) {
+  return REGION_HOME_PLACE[String(place || '').trim()] || null;
+}
 export function cityBelongsToCountry(city, countryId) {
   if (!city || !countryId) return false;
   const norm = v => String(v).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();

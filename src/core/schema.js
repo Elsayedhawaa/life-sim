@@ -13,7 +13,7 @@ import { businessValuation, companyBookValue } from '../data/businessValuation.j
 
 import { hashSeed, rand, randInt, pick, clamp, nextId } from './rng.js';
 export { nextId };
-import { getCountry, formatMoney, COUNTRIES, missingCountry, citiesInYear, cityExistsInYear } from '../data/countries.js';
+import { getCountry, formatMoney, COUNTRIES, missingCountry, citiesInYear, cityExistsInYear, homePlaceForRegion } from '../data/countries.js';
 import { pickFirstName, pickFamilyName, NAME_POOLS } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
@@ -2237,6 +2237,40 @@ export function closeCouple(S, couple, endedReason) {
   syncCoupleToLegacy(S, couple);
 }
 
+/* A dating/engaged partner who dies is not a spouse: no widowhood, no
+   widowed-spouse list, no mahr. The couple record ends, the legacy
+   partner/engagement pointers clear, and the status falls back to
+   single (or married, if a living spouse remains). One writer, used by
+   soulEngine.handleNpcDeath at the death and by the load repair below
+   for saves written before this existed — a dead partnerId used to
+   stay active forever, blocking every new relationship. */
+export function closePartnerOnDeath(S, person) {
+  if (!S || !person || !S.relations) return false;
+  const pid = person.id;
+  const couple = getCoupleForSpouse(S, pid);
+  if (couple && couple.stage === 'married') return false; /* spouse path owns widowhood */
+  const wasEngaged = S.marriage?.engagement?.partnerId === pid || couple?.stage === 'engaged';
+  if (S.relations.partnerId !== pid && !wasEngaged && !couple) return false;
+  if (couple) { setCoupleStage(S, couple, 'ended'); couple.endedReason = 'partner_died'; }
+  if (S.relations.partnerId === pid) S.relations.partnerId = null;
+  if (S.marriage?.engagement?.partnerId === pid) S.marriage.engagement = null;
+  if (S.familyFortune?.weddingOffer?.partnerId === pid) S.familyFortune.weddingOffer = null;
+  if (S.familyFortune?.weddingPledge?.partnerId === pid) S.familyFortune.weddingPledge = null;
+  if (S.marriage) {
+    const livingSpouse = (S.relations.spouseIds || []).some(id => S.people?.[id]?.alive);
+    S.marriage.status = livingSpouse ? 'married' : 'single';
+  }
+  person.role = 'ex_partner';
+  person.relationLabel = wasEngaged ? (person.gender === 'f' ? 'Late Fiancée' : 'Late Fiancé') : 'Late Partner';
+  person.householdWith = pid;
+  if (person.courtship) {
+    person.courtship.endedAt = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+    person.courtship.endedReason = 'partner_died';
+    person.courtship.pending = null;
+  }
+  return true;
+}
+
 /* Build couple records from the legacy parallel records on load (defensive:
    never duplicates, never drops a marriage, never resurrects an ended one).
    A wrongly-stamped legacy union type is corrected when the profile's
@@ -2367,6 +2401,28 @@ export function migrateMarriageToCouples(S) {
     });
     S.marriage.couples.push(couple);
     bySpouse.set(pid, couple);
+  }
+
+  // 4b. Load repair: a dating/engaged partner who is dead (or gone) is
+  // not still the partner. Close those couples before the re-sync below
+  // would stamp the dead id back into relations.partnerId.
+  for (const couple of [...S.marriage.couples]) {
+    if (couple.stage !== 'dating' && couple.stage !== 'engaged') continue;
+    const sid = couple.partners?.find(id => id !== 'player') || couple.partners?.[1];
+    const person = sid ? S.people[sid] : null;
+    if (person && !person.alive) closePartnerOnDeath(S, person);
+  }
+  {
+    const pid = S.relations.partnerId;
+    const person = pid ? S.people[pid] : null;
+    if (pid && person && !person.alive) closePartnerOnDeath(S, person);
+    else if (pid && !person) {
+      S.relations.partnerId = null;
+      if (S.marriage.engagement?.partnerId === pid) S.marriage.engagement = null;
+      if (!(S.relations.spouseIds || []).some(id => S.people[id]?.alive)) S.marriage.status = 'single';
+    }
+    const engPid = S.marriage.engagement?.partnerId;
+    if (engPid && S.people[engPid] && !S.people[engPid].alive) closePartnerOnDeath(S, S.people[engPid]);
   }
 
   // 5. Re-sync the legacy views from the couples (repairs drift, keeps one writer).
@@ -2762,6 +2818,19 @@ function ensureExtendedStateInner(S, opts) {
   syncPlayerCareerMirror(S); // v2.9 B8(a): repair a stale birth-time copy on old saves.
   if (!S.relations) S.relations = {};
   if (!Array.isArray(S.relations.widowedSpouseIds)) S.relations.widowedSpouseIds = [];
+  /* Load repair: a region (North Coast) or a country name (Italy) is
+     not a city. Saves stamped by the old housing rows open in the real
+     city instead; the region stays as the district. */
+  {
+    const region = homePlaceForRegion(S.city);
+    if (region) {
+      S.city = region.city;
+      if (S.housing && !S.housing.currentDistrict) S.housing.currentDistrict = region.district;
+    } else if (S.city && S.country && COUNTRIES[S.country]
+        && String(S.city).toLowerCase() === String(COUNTRIES[S.country].name).toLowerCase()) {
+      S.city = citiesInYear(S.country, S.year)[0] || S.city;
+    }
+  }
   /* Extended kin on record stand in the People list. A save from before
      extendedKinIds existed may hold the shop uncle in S.people with no
      list entry (and a stake naming him by personId): list that same man,

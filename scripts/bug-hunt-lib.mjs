@@ -1,0 +1,897 @@
+/* Automated bug-hunting harness (2026-12-19).
+   Seeded headless lives across countries x wealth x eras, invariant
+   checks after every turn, a curated action matrix (normal /
+   insufficient / repeat / cancel-equivalent / expired / quote=charge /
+   save-reload), and a deduped bug ledger with severity + evidence.
+   Read-only against the game: it never edits game state files, it
+   only plays in memory and reports. See docs/BUG-HUNT.md. */
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {}, removeItem() {} };
+const { createNewLifeState, ensureExtendedState, computeNetWorthLocal, netWorthLines } = await import('../src/core/schema.js');
+const { advanceSingleTurn, resolveActiveSceneChoice } = await import('../src/core/gameLoop.js');
+const { discretionaryLock } = await import('../src/core/discretionary.js');
+const { COUNTRY_IDS, cityBelongsToCountry } = await import('../src/data/countries.js');
+const visa = await import('../src/systems/visaMigrationEngine.js');
+const econ = await import('../src/systems/economyEngine.js');
+const cls = await import('../src/systems/completeLifeSystems.js');
+const estate = await import('../src/systems/estateShares.js');
+const career = await import('../src/systems/careerEducationEngine.js');
+const cact = await import('../src/systems/careerActions.js');
+const biz = await import('../src/systems/businessEngine.js');
+const fam = await import('../src/systems/marriageFamilyEngine.js');
+const health = await import('../src/systems/healthDirectorEngine.js');
+const debt = await import('../src/systems/recordedDebtPayments.js');
+const { getHousingFor } = await import('../src/data/institutions.js');
+const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
+const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
+
+/* Probes that fail on the current tree because the GAME is wrong, not
+   the probe. The gate test asserts the failing set is exactly this
+   list: a new failure breaks the gate, and fixing one of these bugs
+   also breaks it until the entry is removed here and in
+   docs/BUG-HUNT.md. The ledger still reports them as bugs. */
+export const KNOWN_PROBE_BUGS = [
+  /* Empty since the 72-life fixes (2026-12-19): applyForJob
+     repeat-same-job now refuses in checkJobApplication instead of
+     re-hiring and resetting monthsInRole. Add an entry here only for
+     a probe that fails because the game is wrong, with the bug named. */
+];
+
+export const WEALTH = ['poor', 'middle', 'rich', 'ultra_rich'];
+export const ERAS = [1965, 1980, 1995, 2005];
+export { COUNTRY_IDS };
+
+const SEVERITY = {
+  crash: 'critical', 'money-not-finite': 'critical', 'estate-sum': 'critical',
+  'dead-spouse-active': 'high', 'visa-open-past-deadline': 'high',
+  'repeat-charge': 'high', 'quote-charge': 'high', 'save-reload': 'high',
+  'age-dob': 'medium', 'city-country': 'medium', 'stat-range': 'medium',
+  'journal-garbage': 'medium', 'template-leak': 'medium', 'certificate-overdue': 'medium',
+  'relation-missing': 'medium', 'passport-dates': 'medium', 'loan-negative': 'high',
+  'action-refusal-silent': 'low', 'scene-repeat': 'low', 'no-death': 'high',
+};
+export const severityOf = kind => SEVERITY[kind] || 'medium';
+const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+
+const num = v => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+const absMonth = S => S.year * 12 + S.month;
+
+/* ---------------- invariant checker ----------------
+   Pure read of one state snapshot. Returns findings:
+   { kind, detail } — the runner adds life/age/country context. */
+export function checkInvariants(S, ctx = {}) {
+  const out = [];
+  const bad = (kind, detail) => out.push({ kind, detail });
+  const p = S.player || {};
+  /* age vs date of birth */
+  if (p.birthYear != null && p.birthMonth != null && !S.gameOver) {
+    const expect = S.year - p.birthYear - (S.month < p.birthMonth ? 1 : 0);
+    if (Math.abs((p.age ?? expect) - expect) > 1)
+      bad('age-dob', `age ${p.age} but born ${p.birthYear}-${p.birthMonth}, now ${S.year}-${S.month} (expect ${expect})`);
+  }
+  if (!(S.month >= 1 && S.month <= 12)) bad('age-dob', `month ${S.month} out of range`);
+  /* stats */
+  for (const k of ['health', 'happiness', 'smarts', 'peace', 'fitness', 'looks']) {
+    const v = p[k] ?? p.stats?.[k];
+    if (v != null && (num(v) === null || v < 0 || v > 100)) bad('stat-range', `${k}=${v}`);
+  }
+  /* money finite */
+  const m = S.money || {};
+  for (const k of ['cash', 'savings', 'goldGrams21k']) if (num(m[k]) === null) bad('money-not-finite', `money.${k}=${m[k]}`);
+  for (const l of m.loans || []) {
+    if (num(l.balance) === null) bad('money-not-finite', `loan balance ${l.balance}`);
+    else if (l.balance < -0.5) bad('loan-negative', `loan "${l.label}" balance ${Math.round(l.balance)}`);
+  }
+  for (const c of m.certificates || []) {
+    const mat = (c.maturityYear || 0) * 12 + (c.maturityMonth || 1);
+    if (mat && absMonth(S) - mat > 12) bad('certificate-overdue', `certificate matured ${c.maturityYear}-${c.maturityMonth}, still held ${S.year}-${S.month}`);
+    if (num(c.principal) === null || c.principal < 0) bad('money-not-finite', `certificate principal ${c.principal}`);
+  }
+  /* city belongs to country */
+  if (S.city && S.country && cityBelongsToCountry && !cityBelongsToCountry(S.city, S.country))
+    bad('city-country', `living in ${S.city} but country is ${S.country}`);
+  /* relations exist, spouses alive, ex disjoint */
+  const rel = S.relations || {}, people = S.people || {};
+  const exists = id => !id || people[id] || id === p.id;
+  for (const [k, ids] of [['spouseIds', rel.spouseIds], ['exSpouseIds', rel.exSpouseIds], ['childIds', rel.childIds], ['siblingIds', rel.siblingIds]])
+    for (const id of ids || []) if (!exists(id)) bad('relation-missing', `${k} references missing person ${id}`);
+  for (const id of rel.spouseIds || []) {
+    const sp = people[id];
+    if (sp && (sp.dead || sp.alive === false)) bad('dead-spouse-active', `spouse ${sp.firstName || id} is dead but still an active spouse`);
+    if ((rel.exSpouseIds || []).includes(id)) bad('dead-spouse-active', `${sp?.firstName || id} is both spouse and ex-spouse`);
+  }
+  if (rel.partnerId && people[rel.partnerId] && (people[rel.partnerId].dead || people[rel.partnerId].alive === false))
+    bad('dead-spouse-active', 'partner is dead but still the partner');
+  for (const id of rel.childIds || []) {
+    const ch = people[id];
+    if (ch && ch.age != null && p.age != null && ch.age >= p.age) bad('age-dob', `child age ${ch.age} >= player age ${p.age}`);
+  }
+  /* passports / visas */
+  for (const pp of S.legal?.passports || [])
+    if (pp.expiresYear != null && pp.issuedYear != null && pp.expiresYear < pp.issuedYear)
+      bad('passport-dates', `${pp.country} passport issued ${pp.issuedYear} expires ${pp.expiresYear}`);
+  for (const app of S.legal?.pendingVisaApplications || []) {
+    if (app.readyMonth && absMonth(S) - app.readyMonth > 2)
+      bad('visa-open-past-deadline', `${app.kind || app.key} ready month ${app.readyMonth}, now ${absMonth(S)}, still OPEN`);
+    const dest = app.country || app.specId?.replace('visit_', '');
+    if (dest && (S.legal?.citizenships || []).includes(dest) && /visit|tourist/.test(app.kind || app.key || ''))
+      bad('visa-open-past-deadline', `visitor visa pending for own citizenship ${dest}`);
+  }
+  /* journal garbage + template leakage (recent entries only) */
+  const gulfEgypt = ['egy', 'sau', 'uae'].includes(S.country);
+  for (const j of (S.journal || []).slice(-3)) {
+    const t = String(j.text || '');
+    if (/undefined|NaN|\[object/.test(t)) bad('journal-garbage', t.slice(0, 140));
+    if (!gulfEgypt && /\b(mahr|shabka|qa'ima|salonat)\b/i.test(t)) bad('template-leak', `${S.country}: ${t.slice(0, 140)}`);
+  }
+  /* estate sums at death */
+  if (S.gameOver && estate.estateValue) {
+    try {
+      const lines = netWorthLines(S).filter(l => l.id !== 'pension');
+      const sum = lines.reduce((a, l) => a + (num(l.value) ?? 0), 0);
+      const ev = estate.estateValue(S, p.id);
+      const total = typeof ev === 'number' ? ev : ev?.total;
+      if (num(total) !== null && Math.abs(total - sum) > Math.max(2, Math.abs(sum) * 0.001))
+        bad('estate-sum', `estate ${Math.round(total)} vs net-worth lines less pension ${Math.round(sum)}`);
+    } catch (e) { bad('crash', `estateValue threw: ${e.message}`); }
+  }
+  return out;
+}
+
+/* ---------------- seeded life runner ---------------- */
+export function planLives({ countries = COUNTRY_IDS, wealth = WEALTH, eras = ERAS, lives = null, seedBase = 20261219 } = {}) {
+  const plan = [];
+  let i = 0;
+  for (const country of countries) {
+    plan.push({ country, wealthClass: wealth[i % wealth.length], birthYear: eras[i % eras.length], seed: seedBase + i * 7919, gender: i % 2 ? 'f' : 'm' });
+    i++;
+  }
+  /* second pass with shifted wealth/era when more lives are asked for */
+  let round = 1;
+  while (lives && plan.length < lives) {
+    for (const country of countries) {
+      if (plan.length >= lives) break;
+      plan.push({ country, wealthClass: wealth[(i + round) % wealth.length], birthYear: eras[(i + round) % eras.length], seed: seedBase + i * 7919 + round * 104729, gender: i % 2 ? 'm' : 'f' });
+      i++;
+    }
+    round++;
+  }
+  return lives ? plan.slice(0, lives) : plan;
+}
+
+/* The hunt answers a card the way a player can: locked choices render
+   disabled (views.js scene choices), so cycling through every index
+   "picked" unaffordable majors/universities/study-abroad destinations
+   seven times in a row, each refusal leaving the same card up, and the
+   repeat invariant reported that one card as dealt 7 times. It was
+   dealt once. Pick among answerable choices only (available and not
+   discretionary-locked, the UI's own avail test), varied by salt; if
+   none is answerable, fall back to index 0 so the engine's
+   close-unanswerable-scene path still runs. */
+export function pickSceneChoiceIndex(S, scene, salt = 0) {
+  const choices = scene?.choices || [];
+  const answerable = choices.map((ch, i) => i).filter(i => {
+    const ch = choices[i];
+    if (typeof ch.available === 'function' && !ch.available(S)) return false;
+    try { if (discretionaryLock(S, scene, ch)) return false; } catch { /* lock test must not softlock the hunt */ }
+    return true;
+  });
+  if (!answerable.length) return 0;
+  /* Salt alone resonates: scenes dealt alternately share salt parity,
+     so a 2-choice card always took the same slot and a 4-choice card
+     only ever took two of its slots — the UAE study-abroad loop,
+     where "who pays?" always picked back and parents-pay was never
+     chosen. Hash salt with the scene's identity so alternating cards
+     decorrelate while staying deterministic per seed. */
+  const key = `${Math.abs(salt)}:${scene?.id || scene?.title || ''}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return answerable[(h >>> 0) % answerable.length];
+}
+
+/* One A/B loop, one ledger entry: the same two scenes alternating
+   report as "A and B" or "B and A" depending where the window
+   starts, so canonicalise the quoted pair (sorted) before dedupe. */
+export function ledgerKey(kind, detail) {
+  let d = String(detail);
+  const ab = d.match(/^scenes "([^"]+)" and "([^"]+)" alternated/);
+  if (ab) d = `scenes "${[ab[1], ab[2]].sort().join('" and "')}" alternated` + d.slice(ab[0].length);
+  return kind + '|' + d.replace(/-?\d[\d,.]*/g, '#').slice(0, 120);
+}
+
+/* A/B alternation: two cards bouncing A,B,A,B never trip the
+   same-scene repeat run (each switch resets it), so a navigation loop
+   could burn every step with no finding — the harness false negative
+   behind maxSteps/no-death lives. Twelve presentations alternating
+   exactly two titles within one month (span <= 1 absMonth, so two
+   recurring monthly cards over a year do not count) is a loop. */
+export function alternatingSceneRun(entries) {
+  if (!entries || entries.length < 12) return null;
+  const tail = entries.slice(-12);
+  const [a, b] = [tail[0].key, tail[1].key];
+  if (!a || !b || a === b) return null;
+  for (let i = 0; i < tail.length; i++) if (tail[i].key !== (i % 2 ? b : a)) return null;
+  const months = tail.map(e => e.absMonth).filter(Number.isFinite);
+  if (months.length && Math.max(...months) - Math.min(...months) > 1) return null;
+  return { a, b, count: tail.length };
+}
+
+export function runLife(spec, { maxAge = 105, maxSteps = 4000 } = {}) {
+  const findings = [];
+  const seen = new Set();
+  const record = (kind, detail, S) => {
+    const fp = ledgerKey(kind, detail);
+    if (seen.has(fp)) return;
+    seen.add(fp);
+    findings.push({ kind, severity: severityOf(kind), detail, country: spec.country, wealthClass: spec.wealthClass, birthYear: spec.birthYear, seed: spec.seed, age: S?.player?.age ?? null, year: S?.year ?? null });
+  };
+  let S;
+  try {
+    S = createNewLifeState(spec);
+    ensureExtendedState(S);
+  } catch (e) { record('crash', `createNewLifeState threw: ${e.message}`, null); return { spec, findings, diedAge: null, finalAge: null, endedBy: 'crash', steps: 0, scenes: 0 }; }
+  let steps = 0, scenes = 0, lastSceneKey = '', repeatRun = 0, lastSceneObj = null, crashed = false;
+  const sceneTrail = [];
+  while (!S.gameOver && S.player.age < maxAge && steps < maxSteps) {
+    try {
+      if (S.activeScene) {
+        scenes++;
+        const key = S.activeScene.id || S.activeScene.title || '';
+        /* A refused choice leaves the same scene object active: that is
+           one deal, not a re-deal. Only a new presentation of the same
+           title counts toward a repeat run. */
+        if (S.activeScene !== lastSceneObj) {
+          repeatRun = key && key === lastSceneKey ? repeatRun + 1 : 0;
+          lastSceneKey = key;
+          lastSceneObj = S.activeScene;
+          if (repeatRun >= 6) { record('scene-repeat', `scene "${key}" dealt ${repeatRun + 1} times in a row`, S); repeatRun = 0; }
+          sceneTrail.push({ key: S.activeScene.title || key, absMonth: absMonth(S) });
+          if (sceneTrail.length > 24) sceneTrail.shift();
+          const alt = alternatingSceneRun(sceneTrail);
+          if (alt) record('scene-repeat', `scenes "${alt.a}" and "${alt.b}" alternated ${alt.count} times in a row within a month (A/B loop)`, S);
+        }
+        resolveActiveSceneChoice(S, pickSceneChoiceIndex(S, S.activeScene, scenes));
+      } else {
+        advanceSingleTurn(S);
+        for (const f of checkInvariants(S)) record(f.kind, f.detail, S);
+      }
+    } catch (e) {
+      record('crash', `${e.message} at age ${S.player.age}`, S);
+      crashed = true;
+      break;
+    }
+    steps++;
+  }
+  for (const f of checkInvariants(S)) record(f.kind, f.detail, S);
+  /* No death is a finding, not a silent pass: steps exhausted before
+     death and before the age cap means the life never ended (a scene
+     loop or softlock until proven otherwise). Reaching maxAge alive
+     is the cap working, not a bug. finalAge is the age the life
+     actually stopped at, so summaries never print alive@maxAge for a
+     life that stalled at 63. */
+  const endedBy = S.gameOver ? 'death' : crashed ? 'crash' : S.player.age >= maxAge ? 'maxAge' : 'maxSteps';
+  if (endedBy === 'maxSteps')
+    record('no-death', `life did not die: ${maxSteps} steps exhausted at age ${S.player.age} (${S.year}-${S.month}), before the age cap ${maxAge}`, S);
+  return { spec, findings, diedAge: S.gameOver ? S.player.age : null, finalAge: S.player.age, endedBy, steps, scenes, netWorth: Math.round(computeNetWorthLocal(S) || 0) };
+}
+
+/* ---------------- action matrix ----------------
+   Curated engine actions, each probed: normal, insufficient,
+   repeat-click, expired/ineligible, quote=charge, save/reload.
+   A probe passes when money moves exactly as quoted, a refusal
+   charges nothing and says why, and a repeat does not double-charge. */
+function adultState(country = 'egy', cash = 500000) {
+  const S = createNewLifeState({ country, birthYear: 1990, seed: 99, wealthClass: 'middle' });
+  ensureExtendedState(S);
+  S.player.age = 35; S.year = 2025; S.month = 6; S.money.cash = cash;
+  S.legal.citizenships = [country];
+  S.legal.passports = [{ country, issuedYear: 2023, expiresYear: 2030, renewals: 1 }];
+  return S;
+}
+const clone = S => { const C = JSON.parse(JSON.stringify(S)); ensureExtendedState(C); return C; };
+
+/* Fixtures for the expanded matrix. Seeded fields are named in each
+   probe's detail: a valid licence, an experienced salary, a partner
+   who wants children — state a played life would have earned, set
+   directly so the probe tests the action, not the years before it. */
+function hireBest(S) {
+  const elig = career.listAvailableJobs(S)
+    .filter(j => career.jobEligibility(S, j).eligible)
+    .sort((a, b) => b.monthlyGross - a.monthlyGross);
+  if (!elig.length) return null;
+  career.applyForJob(S, elig[0]);
+  return elig[0];
+}
+function engagedAdult(cash = 20000000) {
+  const S = adultState('egy', cash);
+  fam.introducePartnerProspect(S);
+  const partner = S.people[S.relations.partnerId];
+  partner.courtship = { startedAt: S.year * 12 + S.month - 12, lastTimeAt: S.year * 12 + S.month, deferrals: 0, history: [], serial: 0 };
+  if (partner.rel) { partner.rel.affection = 90; partner.rel.trust = 90; }
+  partner.mind = { ...(partner.mind || {}), wantsChildren: true };
+  hireBest(S);
+  S.legal.military = { ...S.legal.military, status: 'completed', travelPermitted: true };
+  econ.rentHousingUnit(S, getHousingFor('egy', S.year)[0].id);
+  return S;
+}
+function marriedAdult(cash = 20000000) {
+  const S = engagedAdult(cash);
+  fam.proposeEngagement(S);
+  S.month = 8; /* two months of engagement, as the wedding gate requires */
+  fam.celebrateWedding(S);
+  return S;
+}
+
+export function runActionMatrix() {
+  const probes = [];
+  const probe = (name, variant, fn) => {
+    try { const r = fn(); probes.push({ name, variant, pass: !!r.pass, detail: r.detail || '' }); }
+    catch (e) { probes.push({ name, variant, pass: false, detail: `threw: ${e.message}` }); }
+  };
+  /* passport renewal: normal / repeat / insufficient / expired */
+  probe('renewPassport', 'normal+repeat', () => {
+    const S = adultState(); S.legal.passports[0].expiresYear = 2025;
+    const c0 = S.money.cash; const r1 = visa.renewPassport(S, 'egy');
+    const charged = c0 - S.money.cash, exp1 = S.legal.passports[0].expiresYear;
+    const c1 = S.money.cash; visa.renewPassport(S, 'egy');
+    const repeatCharged = c1 - S.money.cash;
+    return { pass: r1.ok !== false && charged > 0 && exp1 > 2025 && repeatCharged === 0,
+      detail: `charged ${charged}, expiry ${exp1}, immediate repeat charged ${repeatCharged}` };
+  });
+  probe('renewPassport', 'insufficient', () => {
+    const S = adultState('egy', 1); S.legal.passports[0].expiresYear = 2024;
+    const r = visa.renewPassport(S, 'egy');
+    return { pass: S.money.cash === 1 && r.ok === false && !!r.msg, detail: `cash ${S.money.cash}, msg: ${r.msg || '(silent)'}` };
+  });
+  /* visa: own-country refused free, repeat apply locked */
+  probe('applyConsularTouristVisa', 'own-country', () => {
+    const S = adultState('fra'); const c0 = S.money.cash;
+    const r = visa.applyConsularTouristVisa(S, 'schengen_c');
+    return { pass: r.ok === false && S.money.cash === c0, detail: r.msg || '(silent)' };
+  });
+  probe('applyConsularTouristVisa', 'repeat', () => {
+    const S = adultState('egy'); const spec = visa.visitVisaSpecFor('gbr');
+    const r1 = visa.applyConsularTouristVisa(S, spec.id); const c1 = S.money.cash;
+    const r2 = visa.applyConsularTouristVisa(S, spec.id);
+    return { pass: r1.ok === true && S.money.cash === c1 && (S.legal.pendingVisaApplications || []).length === 1,
+      detail: `second apply ok=${r2.ok}, extra charged ${c1 - S.money.cash}` };
+  });
+  /* savings deposit/withdraw quote=charge + insufficient */
+  probe('depositToSavings', 'normal+insufficient', () => {
+    const S = adultState('egy', 10000);
+    econ.depositToSavings(S, 4000);
+    const okMove = S.money.cash === 6000 && S.money.savings === 4000;
+    econ.depositToSavings(S, 999999);
+    return { pass: okMove && S.money.cash >= 0, detail: `cash ${S.money.cash} savings ${S.money.savings}` };
+  });
+  probe('withdrawFromSavings', 'normal+overdraw', () => {
+    const S = adultState('egy', 0); S.money.savings = 5000;
+    econ.withdrawFromSavings(S, 2000); econ.withdrawFromSavings(S, 999999);
+    return { pass: S.money.savings >= 0 && S.money.cash <= 5000, detail: `cash ${S.money.cash} savings ${S.money.savings}` };
+  });
+  /* gold buy/sell: spread named, no money minted on round trip */
+  probe('buyGold21k/sellGold21k', 'round-trip', () => {
+    const S = adultState('egy', 1000000); const c0 = S.money.cash;
+    econ.buyGold21k(S, 10); const afterBuy = S.money.cash;
+    econ.sellGold21k(S, 10);
+    return { pass: afterBuy < c0 && S.money.cash <= c0 && (S.money.goldGrams21k || 0) === 0,
+      detail: `buy cost ${c0 - afterBuy}, round-trip net ${S.money.cash - c0}` };
+  });
+  probe('buyGold21k', 'insufficient', () => {
+    const S = adultState('egy', 10); const r = econ.buyGold21k(S, 100);
+    return { pass: S.money.cash === 10 && (S.money.goldGrams21k || 0) === 0, detail: `cash ${S.money.cash}, ok=${r?.ok}` };
+  });
+  /* certificate insufficient charges nothing */
+  probe('buyBankCertificate', 'insufficient', () => {
+    const S = adultState('egy', 100); econ.buyBankCertificate(S, 999999, 1);
+    return { pass: S.money.cash === 100 && !(S.money.certificates || []).length, detail: `cash ${S.money.cash}` };
+  });
+  /* credit card pay full: no silent part-pay */
+  probe('payCreditCard', 'full-vs-balance', () => {
+    const S = adultState('egy', 1000);
+    S.creditCards = [{ id: 'cc1', balance: 5000, limit: 10000 }];
+    const r = cls.payCreditCard(S, 'cc1', true);
+    const bal = S.creditCards[0].balance;
+    return { pass: bal === 4000 || (r && r.ok === false), detail: `paid from 1000 cash, balance now ${bal}, ok=${r?.ok}` };
+  });
+  /* ---- expanded matrix (2026-12-19): every major action family ---- */
+  /* loans: borrow quote=credit, repeat cooling-off, above ceiling */
+  probe('takePersonalLoan', 'normal+repeat', () => {
+    const S = adultState('egy', 1000000); const c0 = S.money.cash;
+    const r = econ.takePersonalLoan(S, 50000, 3);
+    const credited = S.money.cash - c0, loan = S.money.loans[0];
+    const r2 = econ.takePersonalLoan(S, 10000, 1);
+    return { pass: r.ok && credited === 50000 && loan?.balance === 50000 && loan.monthlyPayment > 0
+        && r2.ok === false && S.money.loans.length === 1,
+      detail: `credited ${credited}, balance ${loan?.balance}, monthly ${loan?.monthlyPayment}, immediate second loan: ${r2.msg}` };
+  });
+  probe('takePersonalLoan', 'above-ceiling', () => {
+    const S = adultState('egy', 1000000); const ceiling = econ.personalLoanCeilingLocal(S);
+    const r = econ.takePersonalLoan(S, ceiling + 1, 3);
+    return { pass: r.ok === false && !!r.msg && S.money.cash === 1000000 && !S.money.loans.length,
+      detail: `ceiling ${ceiling}, refused: ${r.msg}` };
+  });
+  probe('payRecordedDebt', 'repay-half-rest+repeat', () => {
+    const S = adultState('egy', 1000000); econ.takePersonalLoan(S, 50000, 3);
+    const id = S.money.loans[0].id; const c0 = S.money.cash;
+    const r1 = debt.payRecordedDebt(S, 'loan', id, 0.5);
+    const half = { charged: c0 - S.money.cash, balance: S.money.loans[0]?.balance };
+    const r2 = debt.payRecordedDebt(S, 'loan', id, 1);
+    const r3 = debt.payRecordedDebt(S, 'loan', id, 1);
+    return { pass: r1.ok && half.charged === 25000 && half.balance === 25000
+        && r2.ok && !S.money.loans.length && r3.ok === false,
+      detail: `half charged ${half.charged} balance ${half.balance}, rest cleared loan, repeat on gone loan ok=${r3.ok}` };
+  });
+  probe('payRecordedDebt', 'insufficient', () => {
+    const S = adultState('egy', 1000000); econ.takePersonalLoan(S, 50000, 3);
+    S.money.cash = 10;
+    const r = debt.payRecordedDebt(S, 'loan', S.money.loans[0].id, 1);
+    return { pass: r.ok === false && S.money.cash === 10 && S.money.loans[0].balance === 50000,
+      detail: `cash ${S.money.cash}, balance still ${S.money.loans[0].balance}` };
+  });
+  /* credit card: apply / repeat / ineligible / minimum / close */
+  probe('openCreditCard', 'normal+repeat+ineligible', () => {
+    const S = adultState('egy', 500000);
+    const r1 = cls.openCreditCard(S, 'cib_classic');
+    const r2 = cls.openCreditCard(S, 'cib_classic');
+    const r3 = cls.openCreditCard(S, 'cib_wealth');
+    const r4 = cls.openCreditCard(S, 'no_such_card');
+    return { pass: r1.ok && S.creditCards.length === 1 && S.creditCards[0].limit > 0
+        && r2.ok === false && r3.ok === false && r4.ok === false && S.creditCards.length === 1,
+      detail: `limit ${S.creditCards[0]?.limit}, repeat: ${r2.msg} wealth tier: ${r3.msg}` };
+  });
+  probe('payCreditCard', 'minimum+insufficient', () => {
+    const S = adultState('egy', 100000);
+    S.creditCards = [{ id: 'cc1', catalogId: 'cib_classic', name: 'CIB Classic', balance: 10000, limit: 50000, country: 'egy', apr: 0.38 }];
+    const c0 = S.money.cash; const r = cls.payCreditCard(S, 'cc1', false);
+    const charged = c0 - S.money.cash, bal = S.creditCards[0].balance;
+    const S2 = adultState('egy', 100);
+    S2.creditCards = [{ id: 'cc1', catalogId: 'cib_classic', name: 'CIB Classic', balance: 10000, limit: 50000, country: 'egy', apr: 0.38 }];
+    cls.payCreditCard(S2, 'cc1', false);
+    return { pass: r.ok && charged > 0 && charged < 10000 && bal === 10000 - charged
+        && S2.money.cash >= 0 && S2.creditCards[0].balance === 10000 - (100 - S2.money.cash),
+      detail: `minimum charged ${charged}, balance ${bal}; with 100 cash part-paid to balance ${S2.creditCards[0].balance}, cash ${S2.money.cash}` };
+  });
+  probe('closeCreditCard', 'balance-refused-then-close+repeat', () => {
+    const S = adultState('egy', 500000); cls.openCreditCard(S, 'cib_classic');
+    const id = S.creditCards[0].id; S.creditCards[0].balance = 9000;
+    const r1 = cls.closeCreditCard(S, id);
+    S.creditCards[0].balance = 0;
+    const r2 = cls.closeCreditCard(S, id);
+    const r3 = cls.closeCreditCard(S, id);
+    return { pass: r1.ok === false && r2.ok && !S.creditCards.length && r3.ok === false,
+      detail: `with balance: ${r1.msg} zero balance closed, repeat ok=${r3.ok}` };
+  });
+  /* certificate: normal buy, maturity returns principal + coupon */
+  probe('buyBankCertificate', 'normal+maturity', () => {
+    const S = adultState('egy', 1000000);
+    const r = econ.buyBankCertificate(S, 100000, 1);
+    const cd = S.money.certificates[0];
+    const A = clone(S), B = clone(S);
+    B.money.certificates = []; B.money.cash += 100000; /* B never bought */
+    for (const X of [A, B]) { X.year = 2026; X.month = 6; X.player.age = 36; }
+    econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+    const coupon = Math.round(100000 * cd.annualRate / 12);
+    return { pass: r.ok && cd.principal === 100000 && !A.money.certificates.length
+        && A.money.cash - B.money.cash === coupon,
+      detail: `rate ${cd.annualRate}, at maturity cert gone, cash vs never-bought clone +${A.money.cash - B.money.cash} (final coupon ${coupon}, principal back)` };
+  });
+  /* insurance: buy health cover, claim = discounted hospital bill */
+  probe('toggleInsurancePolicy', 'health-buy+claim', () => {
+    const S = adultState('egy', 100000);
+    const uninsured = health.hospitalVisitCost(S, 'private');
+    const r = cls.toggleInsurancePolicy(S, 'health');
+    const insured = health.hospitalVisitCost(S, 'private');
+    const c0 = S.money.cash; const visit = health.visitHospitalCheckup(S, 'private');
+    const charged = c0 - S.money.cash;
+    const c1 = S.money.cash; const repeat = health.visitHospitalCheckup(S, 'private');
+    return { pass: r.ok && S.insurance.health && S.medical.healthInsurance
+        && insured < uninsured && visit.ok && charged === insured
+        && repeat.ok === false && S.money.cash === c1,
+      detail: `premium ${cls.insurancePremiumLocal(S, 'health')}/mo, private visit ${uninsured} uninsured -> ${insured} insured, charged ${charged}, same-month repeat refused free` };
+  });
+  probe('toggleInsurancePolicy', 'insufficient+invalid+home-owned', () => {
+    const poor = adultState('egy', 100);
+    const r1 = cls.toggleInsurancePolicy(poor, 'health');
+    const r2 = cls.toggleInsurancePolicy(poor, 'life');
+    const owner = adultState('egy', 20000000);
+    econ.buyProperty(owner, getHousingFor('egy', 2025)[0].id, 'egy', false, true);
+    const r3 = cls.toggleInsurancePolicy(owner, 'home');
+    return { pass: r1.ok === false && !poor.insurance.health && r2.ok === false && r3.ok === false,
+      detail: `poor: ${r1.msg} invalid: ${r2.msg} home-while-owner refused` };
+  });
+  /* car: buy quote=charge, insurance year, sell, repeats */
+  probe('buyModestCarOutright/sellVehicle', 'quote-charge+repeat-sell', () => {
+    const S = adultState('egy', 20000000);
+    S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country: 'egy', testsTaken: 1 }; /* fixture */
+    econ.setAutoInsuranceTier(S, 'tp');
+    const q = econ.modestCarQuote(S); const c0 = S.money.cash;
+    const r = econ.buyModestCarOutright(S);
+    const charged = c0 - S.money.cash, car = S.cars[0];
+    const c1 = S.money.cash; const sold = econ.sellVehicle(S, car?.id);
+    const proceeds = S.money.cash - c1;
+    const c2 = S.money.cash; const again = econ.sellVehicle(S, car?.id);
+    return { pass: r.ok && charged === q.cashTotal && sold.ok && proceeds > 0 && proceeds <= q.fullPrice
+        && !S.cars.length && again.ok === false && S.money.cash === c2,
+      detail: `quote ${q.cashTotal} charged ${charged}, same-month resale ${proceeds} (sticker ${q.fullPrice}), repeat sell refused free; licence fixture` };
+  });
+  probe('payCarInsurance', 'normal+repeat-same-year', () => {
+    const S = adultState('egy', 20000000);
+    S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country: 'egy', testsTaken: 1 };
+    econ.setAutoInsuranceTier(S, 'tp'); econ.buyModestCarOutright(S);
+    const car = S.cars[0]; const c0 = S.money.cash;
+    const r = econ.payCarInsurance(S, car.id);
+    const charged = c0 - S.money.cash;
+    const c1 = S.money.cash; const r2 = econ.payCarInsurance(S, car.id);
+    return { pass: r.ok && charged > 0 && car.insurance?.paidYear === 2025
+        && r2.ok === false && S.money.cash === c1,
+      detail: `annual comprehensive charged ${charged}, repeat: ${r2.msg}` };
+  });
+  probe('buyModestCarOutright', 'insufficient+no-licence', () => {
+    const poor = adultState('egy', 10);
+    poor.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country: 'egy', testsTaken: 1 };
+    econ.setAutoInsuranceTier(poor, 'tp');
+    const r1 = econ.buyModestCarOutright(poor);
+    const noLicence = adultState('egy', 20000000);
+    const r2 = econ.buyModestCarOutright(noLicence);
+    return { pass: r1.ok === false && poor.money.cash === 10 && !poor.cars.length
+        && r2.ok === false && noLicence.money.cash === 20000000 && !noLicence.cars.length,
+      detail: `poor: ${r1.msg} no licence: ${r2.msg}` };
+  });
+  /* home: rent / buy cash / sell / mortgage / early repay */
+  probe('rentHousingUnit', 'quote-charge+repeat+insufficient', () => {
+    const S = adultState('egy', 1000000);
+    const unit = getHousingFor('egy', 2025)[0];
+    const q = econ.rentalMoveInQuote(S, unit); const c0 = S.money.cash;
+    const r = econ.rentHousingUnit(S, unit.id);
+    const charged = c0 - S.money.cash;
+    const c1 = S.money.cash; const r2 = econ.rentHousingUnit(S, unit.id);
+    const poor = adultState('egy', 10);
+    const r3 = econ.rentHousingUnit(poor, unit.id);
+    return { pass: r.ok && charged === q.dueOnSigning && S.housing.mode === 'rent'
+        && r2.ok === false && S.money.cash === c1 && r3.ok === false && poor.money.cash === 10,
+      detail: `due on signing ${q.dueOnSigning} charged ${charged}, same-lease repeat refused free, poor refused free` };
+  });
+  probe('buyProperty/sellOwnedProperty', 'cash-round-trip+repeat', () => {
+    const S = adultState('egy', 20000000);
+    const unit = getHousingFor('egy', 2025)[0]; const c0 = S.money.cash;
+    const r = econ.buyProperty(S, unit.id, 'egy', false, true);
+    const charged = c0 - S.money.cash, prop = S.housing.properties[0];
+    const c1 = S.money.cash; const sold = cls.sellOwnedProperty(S, prop?.id, { complete: true });
+    const proceeds = S.money.cash - c1;
+    const c2 = S.money.cash; const again = cls.sellOwnedProperty(S, prop?.id, { complete: true });
+    return { pass: r.ok && charged === prop.valueInPlayerMoney + prop.closingCostsPaidLocal
+        && sold.ok && proceeds > 0 && proceeds < charged && !S.housing.properties.length
+        && again.ok === false && S.money.cash === c2,
+      detail: `charged ${charged} (value ${prop.valueInPlayerMoney} + closing ${prop.closingCostsPaidLocal}), resale ${proceeds}, round-trip loss ${charged - proceeds}, repeat refused free` };
+  });
+  probe('buyProperty', 'mortgage+repay-early+insufficient', () => {
+    const S = adultState('egy', 400000); hireBest(S);
+    S.career.job.monthlyGross = 60000; S.career.job.salaryLocal = 60000; /* experienced-salary fixture */
+    const unit = [...getHousingFor('egy', 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+    const r = econ.buyProperty(S, unit.id, 'egy', true, true);
+    const prop = S.housing.properties[0];
+    const owed0 = prop?.installmentRemaining;
+    const c1 = S.money.cash; const repay = econ.repayPropertyDebtEarly(S, prop?.id, 10000);
+    const charged = c1 - S.money.cash, owed1 = prop?.installmentRemaining;
+    S.money.cash = 10;
+    const r2 = econ.repayPropertyDebtEarly(S, prop?.id, 999999);
+    return { pass: r.ok && owed0 > 0 && repay.ok && charged === 10000 && owed1 < owed0
+        && r2.ok === false && S.money.cash === 10 && prop.installmentRemaining === owed1,
+      detail: `mortgage owed ${owed0} over ${prop?.monthsLeft} months, early repay 10000 -> owed ${owed1}, insufficient repay refused free; salary fixture` };
+  });
+  probe('buyProperty', 'mortgage-refused-low-income', () => {
+    const S = adultState('egy', 400000); hireBest(S);
+    const unit = [...getHousingFor('egy', 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+    const r = econ.buyProperty(S, unit.id, 'egy', true, true);
+    return { pass: r.ok === false && !!r.msg && S.money.cash === 400000 && !S.housing.properties.length,
+      detail: `entry salary ${S.career.job.monthlyGross}/mo refused free: ${String(r.msg).slice(0, 110)}` };
+  });
+  /* job: apply / ineligible / repeat / promotion */
+  probe('applyForJob', 'eligible-hire', () => {
+    const S = adultState('egy', 100000);
+    const offer = hireBest(S);
+    return { pass: !!offer && S.career.employed && S.career.job.monthlyGross > 0,
+      detail: `hired as ${S.career.job?.title} at ${S.career.job?.monthlyGross}/mo` };
+  });
+  probe('applyForJob', 'ineligible-refused-free', () => {
+    const S = adultState('egy', 100000);
+    const bad = career.listAvailableJobs(S).find(j => !career.jobEligibility(S, j).eligible);
+    const r = career.applyForJob(S, bad);
+    return { pass: !!bad && r.ok === false && !!r.msg && !S.career.employed && S.money.cash === 100000,
+      detail: `${bad?.title}: ${r.msg}` };
+  });
+  probe('applyForJob', 'repeat-same-job', () => {
+    const S = adultState('egy', 100000);
+    const offer = hireBest(S);
+    S.career.job.monthsInRole = 30; S.career.job.monthsAtFirm = 30;
+    const r = career.applyForJob(S, offer);
+    return { pass: r.ok === false || S.career.job.monthsInRole === 30,
+      detail: `re-applying for own job ok=${r.ok} (${r.msg}), monthsInRole 30 -> ${S.career.job.monthsInRole}` };
+  });
+  probe('applyPromotion', 'eligible-interview+repeat', () => {
+    const S = adultState('egy', 100000); hireBest(S);
+    S.career.job.monthsInRole = 24; S.career.job.monthsAtFirm = 72; S.career.job.performance = 100;
+    S.career.trackExperience[S.career.job.track] = 6; S.career.yearsExperience = 6;
+    const boss = cact.bossOf(S); if (boss?.rel) boss.rel.respect = 100;
+    const lvl = S.career.job.level, gross = S.career.job.monthlyGross;
+    const r = cact.applyPromotion(S);
+    const r2 = cact.applyPromotion(S);
+    if (S.activeScene) resolveActiveSceneChoice(S, 0);
+    return { pass: r.ok && r2.ok === false && S.career.job.level === lvl + 1 && S.career.job.monthlyGross > gross,
+      detail: `interview scheduled, repeat refused (${r2.msg}), level ${lvl} -> ${S.career.job.level}, gross ${gross} -> ${S.career.job.monthlyGross}` };
+  });
+  probe('applyPromotion', 'ineligible+unemployed', () => {
+    const S = adultState('egy', 100000); hireBest(S);
+    const r1 = cact.applyPromotion(S);
+    const r2 = cact.applyPromotion(adultState('egy', 100000));
+    return { pass: r1.ok === false && !!r1.msg && r2.ok === false && S.career.job.level === 0,
+      detail: `new hire: ${r1.msg} unemployed: ${r2.msg}` };
+  });
+  /* business: launch ledger total, close salvage, insufficient */
+  probe('createBusiness/closeBusiness', 'launch-ledger+close+repeat', () => {
+    const S = adultState('egy', 20000000);
+    const bp = biz.findVentureRow(S, 'cafe');
+    const ev = biz.evaluateBusinessLaunch(S, bp);
+    const ledgerBefore = (S.ledger || []).length;
+    const c0 = S.money.cash;
+    const r = biz.createBusiness(S, 'cafe', 'Probe Cafe');
+    const charged = c0 - S.money.cash;
+    const lines = (S.ledger || []).slice(0, (S.ledger || []).length - ledgerBefore);
+    const ledgerSum = -lines.reduce((a, l) => a + (l.delta || 0), 0);
+    const b = S.career.businesses[0];
+    const c1 = S.money.cash; const closed = biz.closeBusiness(S, b, 'probe');
+    const c2 = S.money.cash; const again = biz.closeBusiness(S, b, 'probe');
+    return { pass: r.ok && charged > ev.capitalLocal && charged === ledgerSum
+        && closed.ok && closed.salvage > 0 && closed.salvage <= ev.capitalLocal
+        && !S.career.businesses.length && again.ok === false && S.money.cash === c2,
+      detail: `capital quote ${ev.capitalLocal}, total charged ${charged} = ${lines.length} ledger lines (stock/rent/staff named), close salvage ${closed.salvage} less severance, net cash on close ${c2 - c1}, repeat close refused free` };
+  });
+  probe('createBusiness', 'insufficient-between+invalid', () => {
+    const S = adultState('egy', 250000); /* above capital quote, below true total */
+    const r = biz.createBusiness(S, 'cafe', 'Mid Cafe');
+    const r2 = biz.createBusiness(adultState('egy', 20000000), 'no_such_type', 'X');
+    return { pass: r.ok === false && S.money.cash === 250000 && !S.career.businesses.length && r2.ok === false,
+      detail: `refused free with itemised total: ${r.msg}` };
+  });
+  /* marriage / divorce / baby toggle */
+  probe('proposeEngagement', 'quote-charge+repeat', () => {
+    const S = engagedAdult();
+    const q = fam.engagementQuote(S); const c0 = S.money.cash;
+    const r = fam.proposeEngagement(S);
+    const charged = c0 - S.money.cash;
+    const c1 = S.money.cash; const r2 = fam.proposeEngagement(S);
+    return { pass: r.ok && charged === q.upfrontPlayerCost && r2.ok === false && S.money.cash === c1,
+      detail: `upfront quote ${q.upfrontPlayerCost} charged ${charged} (shabka ${q.shabkaGrams}g + screening), repeat: ${r2.msg}` };
+  });
+  probe('celebrateWedding', 'quote-charge+repeat', () => {
+    const S = engagedAdult(); fam.proposeEngagement(S); S.month = 8;
+    const q = fam.weddingCostQuote(S); const c0 = S.money.cash;
+    const r = fam.celebrateWedding(S);
+    const charged = c0 - S.money.cash;
+    const c1 = S.money.cash; const r2 = fam.celebrateWedding(S);
+    return { pass: r.ok && charged === q.netCashNeeded && S.relations.spouseIds.length === 1
+        && r2.ok === false && S.money.cash === c1,
+      detail: `net quote ${q.netCashNeeded} charged ${charged} (total ${q.totalDue}, family ${q.familyShare}, gifts ${q.guestGifts}), repeat refused free` };
+  });
+  probe('setTryingForBaby', 'toggle+no-spouse', () => {
+    const S = marriedAdult();
+    const on1 = fam.setTryingForBaby(S, true);
+    const on2 = fam.setTryingForBaby(S, true);
+    const off = fam.setTryingForBaby(S, false);
+    const on3 = fam.setTryingForBaby(S, true);
+    const single = fam.setTryingForBaby(adultState('egy', 100000), true);
+    return { pass: on1.ok && on2.ok && off.ok && on3.ok && single.ok === false,
+      detail: `on/on/off/on all accepted (${on1.msg}), no spouse: ${single.msg}; wants-children fixture` };
+  });
+  probe('initiateDivorce', 'plan-free+court+repeat', () => {
+    const S = marriedAdult();
+    const spouseId = S.relations.spouseIds[0];
+    const c0 = S.money.cash;
+    const plan = fam.initiateDivorce(S);
+    const planCharged = c0 - S.money.cash;
+    if (S.activeScene) resolveActiveSceneChoice(S, 0);
+    for (let i = 0; i < 6 && S.relations.spouseIds.length; i++) {
+      S.month++; if (S.month > 12) { S.month = 1; S.year++; }
+      fam.tickMarriageAndFamilyMonthly(S);
+    }
+    const r2 = fam.initiateDivorce(S);
+    return { pass: plan.ok && planCharged === 0 && !S.relations.spouseIds.length
+        && S.relations.exSpouseIds.includes(spouseId) && r2.ok === false,
+      detail: `plan scene charged ${planCharged}, court completed within 6 monthly ticks, spouse -> ex-spouse, repeat: ${r2.msg}` };
+  });
+  /* travel / visa gate */
+  probe('planTrip/takeVacationOrPilgrimage', 'domestic-quote-charge+cancel', () => {
+    const S = adultState('egy', 1000000);
+    const dest = ALL_VACATIONS.find(v => v.id === 'north_coast');
+    const quote = cls.tripCostLocal(S, dest);
+    const c0 = S.money.cash; const plan = cls.planTrip(S, 'north_coast');
+    const planCharged = c0 - S.money.cash;
+    const plan2 = cls.planTrip(S, 'north_coast');
+    const early = cls.takeVacationOrPilgrimage(S, 'north_coast');
+    const cancel = cls.cancelTripPlan(S, 'north_coast');
+    const c1 = S.money.cash; const trip = cls.takeVacationOrPilgrimage(S, 'north_coast');
+    const charged = c1 - S.money.cash;
+    return { pass: plan.ok && planCharged === 0 && plan2.ok === false && early.ok === false
+        && cancel.ok && trip.ok && charged === quote,
+      detail: `plan free, repeat plan refused, planned trip refused before departure month, cancel free, trip charged ${charged} = quote ${quote}` };
+  });
+  probe('takeVacationOrPilgrimage', 'foreign-no-visa+insufficient', () => {
+    const S = adultState('egy', 1000000);
+    const foreign = ALL_VACATIONS.find(v => v.country === 'fra' && !v.pilgrimage);
+    const c0 = S.money.cash;
+    const r = cls.takeVacationOrPilgrimage(S, foreign.id);
+    const poor = adultState('egy', 1);
+    const r2 = cls.takeVacationOrPilgrimage(poor, 'north_coast');
+    return { pass: r.ok === false && S.money.cash === c0 && r2.ok === false && poor.money.cash === 1,
+      detail: `France without Schengen visa: ${r.msg} poor domestic: ${r2.msg}` };
+  });
+  /* shopping: buy quote=charge, durable repeat, resell */
+  probe('purchaseShopCatalogItem/resellInventoryItem', 'quote-charge+repeat', () => {
+    let item = null;
+    for (const cand of SHOP_MEGA_CATALOG.filter(i => i.category === 'phone' && i.yearFrom <= 2025 && i.priceUsd2026 < 500).slice(0, 25)) {
+      const T = adultState('egy', 1000000);
+      if (!cls.purchaseShopCatalogItem(T, cand.id).ok) continue;
+      if (cls.purchaseShopCatalogItem(T, cand.id).ok === false) { item = cand; break; }
+    }
+    const S = adultState('egy', 1000000);
+    const quote = cls.shopItemPriceLocal(S, item); const c0 = S.money.cash;
+    const r = cls.purchaseShopCatalogItem(S, item.id);
+    const charged = c0 - S.money.cash, inv = S.inventory[0];
+    const c1 = S.money.cash; const repeat = cls.purchaseShopCatalogItem(S, item.id);
+    const sold = cls.resellInventoryItem(S, inv?.id);
+    const proceeds = S.money.cash - c1;
+    const c2 = S.money.cash; const again = cls.resellInventoryItem(S, inv?.id);
+    return { pass: !!item && r.ok && charged === quote && repeat.ok === false
+        && sold.ok && proceeds > 0 && proceeds < charged && !S.inventory.length
+        && again.ok === false && S.money.cash === c2,
+      detail: `${item?.brand} ${item?.name}: quote ${quote} charged ${charged}, durable repeat refused, resale ${proceeds}, repeat resale refused free` };
+  });
+  probe('purchaseShopCatalogItem', 'insufficient+invalid', () => {
+    const poor = adultState('egy', 1);
+    const item = SHOP_MEGA_CATALOG.find(i => i.category === 'phone' && i.yearFrom <= 2025 && i.priceUsd2026 >= 100);
+    const r = cls.purchaseShopCatalogItem(poor, item.id);
+    const r2 = cls.purchaseShopCatalogItem(adultState('egy', 100000), 'no_such_item');
+    return { pass: r.ok === false && poor.money.cash === 1 && !(poor.inventory || []).length && r2.ok === false,
+      detail: `poor: ${r.msg} invalid: ${r2.msg}` };
+  });
+  /* pet: adopt, second pet is a second animal, insufficient */
+  probe('adoptCompanionPet', 'normal+second+insufficient', () => {
+    const S = adultState('egy', 100000);
+    const pet = cls.petCatalogFor(S)[0]; const c0 = S.money.cash;
+    const r1 = cls.adoptCompanionPet(S, pet.id);
+    const charged1 = c0 - S.money.cash;
+    const c1 = S.money.cash; const r2 = cls.adoptCompanionPet(S, pet.id);
+    const poor = adultState('egy', 1);
+    const r3 = cls.adoptCompanionPet(poor, pet.id);
+    return { pass: r1.ok && charged1 > 0 && r2.ok && S.pets.length === 2
+        && S.pets[0].id !== S.pets[1].id && c1 - S.money.cash === charged1
+        && r3.ok === false && poor.money.cash === 1 && !(poor.pets || []).length,
+      detail: `${pet.label} fee ${charged1}, second adoption is a second named animal at same fee, poor refused free` };
+  });
+  /* medical treatment: surgery normal / repeat / insufficient */
+  probe('undergoSurgeryOrFertility', 'surgery+repeat+insufficient', () => {
+    const S = adultState('egy', 5000000); const c0 = S.money.cash;
+    const r = cls.undergoSurgeryOrFertility(S, 'surgery', 'rhinoplasty');
+    const charged = c0 - S.money.cash;
+    const c1 = S.money.cash; const r2 = cls.undergoSurgeryOrFertility(S, 'surgery', 'rhinoplasty');
+    const poor = adultState('egy', 1);
+    const r3 = cls.undergoSurgeryOrFertility(poor, 'surgery', 'rhinoplasty');
+    const r4 = cls.undergoSurgeryOrFertility(S, 'surgery', 'no_such_procedure');
+    return { pass: r.ok && charged > 0 && r2.ok === false && S.money.cash === c1
+        && r3.ok === false && poor.money.cash === 1 && r4.ok === false,
+      detail: `rhinoplasty charged ${charged}, repeat in recovery: ${r2.msg} poor: ${r3.msg}` };
+  });
+  /* education: postgrad enrol quote=charge, repeat, gates */
+  probe('enrollPostgraduateProgram', 'quote-charge+repeat+gates', () => {
+    const noDegree = cls.enrollPostgraduateProgram(adultState('egy', 5000000));
+    const S = adultState('egy', 5000000); S.education.degrees = ['business']; /* fixture */
+    const q = cls.localPostgradQuote(S, 'masters_mba'); const c0 = S.money.cash;
+    const r = cls.enrollPostgraduateProgram(S);
+    const charged = c0 - S.money.cash;
+    const c1 = S.money.cash; const r2 = cls.enrollPostgraduateProgram(S);
+    const poor = adultState('egy', 10); poor.education.degrees = ['business'];
+    const r3 = cls.enrollPostgraduateProgram(poor);
+    return { pass: noDegree.ok === false && r.ok && charged === q.fee
+        && S.postgrad.active?.label === q.label && r2.ok === false && S.money.cash === c1
+        && r3.ok === false && poor.money.cash === 10,
+      detail: `${q.label} at ${q.uniName}: quote ${q.fee} charged ${charged}, repeat refused free, no-degree and poor refused free; degree fixture` };
+  });
+  /* zakat: quote=charge, once a year, insufficient cash */
+  probe('payAnnualZakat', 'quote-charge+repeat+insufficient', () => {
+    const S = adultState('egy', 1000000);
+    S.player.religion = 'muslim'; S.money.savings = 500000;
+    const due = cls.computeZakatDueLocal(S).due; const c0 = S.money.cash;
+    const r = cls.payAnnualZakat(S);
+    const charged = c0 - S.money.cash;
+    const c1 = S.money.cash; const r2 = cls.payAnnualZakat(S);
+    const poor = adultState('egy', 10);
+    poor.player.religion = 'muslim'; poor.money.savings = 500000;
+    const r3 = cls.payAnnualZakat(poor);
+    return { pass: due > 0 && r.ok && charged === due && r2.ok === false && S.money.cash === c1
+        && r3.ok === false && poor.money.cash === 10 && poor.money.savings === 500000,
+      detail: `2.5% of zakatable = ${due} charged ${charged}, same-year repeat refused free, savings-rich cash-poor refused free` };
+  });
+  /* remittance / hawala: quote=charge, recipient credited, corridor */
+  probe('sendInternationalRemittance', 'quote-charge+recipient+insufficient', () => {
+    const S = adultState('sau', 100000);
+    const mother = S.people[S.relations.motherId];
+    mother.residenceCountry = 'egy'; mother.nationality = 'egy'; /* fixture: family back home */
+    const q = cls.remittanceQuote(S, 'exchange_house', 10000);
+    const recip0 = mother.career?.savingsLocal || 0; const c0 = S.money.cash;
+    const r = cls.sendInternationalRemittance(S, 'exchange_house', 10000);
+    const poor = adultState('sau', 10);
+    poor.people[poor.relations.motherId].residenceCountry = 'egy';
+    const r2 = cls.sendInternationalRemittance(poor, 'exchange_house', 10000);
+    return { pass: q.ok && r.ok && c0 - S.money.cash === 10000
+        && (mother.career?.savingsLocal || 0) - recip0 === q.received
+        && r2.ok === false && poor.money.cash === 10,
+      detail: `sent 10000 SAR, fee ${q.fee}, mother in Egypt credited ${q.received} EGP exactly as quoted, poor refused free` };
+  });
+  probe('remittanceQuote', 'hawala-corridor', () => {
+    const S = adultState('sau', 100000);
+    const mother = S.people[S.relations.motherId];
+    mother.residenceCountry = 'egy'; mother.nationality = 'egy';
+    const channels = cls.remittanceChannelsFor(S).channels.map(c => c.id);
+    const hawala = cls.remittanceQuote(S, 'informal_hawala', 10000);
+    const exchange = cls.remittanceQuote(S, 'exchange_house', 10000);
+    const bad = cls.remittanceQuote(S, 'no_such_channel', 10000);
+    return { pass: channels.includes('informal_hawala') && hawala.ok && exchange.ok
+        && hawala.received > exchange.received && bad.ok === false && S.money.cash === 100000,
+      detail: `sau->egy channels ${channels.join(',')}; hawala delivers ${hawala.received} vs exchange house ${exchange.received} (parallel-market bonus, scam risk not exercised), quote alone charges nothing` };
+  });
+  /* will / charity: clamp, repeat does not farm reputation */
+  probe('setEstateWillPlan', 'charity-clamp+repeat', () => {
+    const S = adultState('egy', 100000); S.player.religion = 'muslim';
+    const rep0 = S.reputation;
+    const r1 = cls.setEstateWillPlan(S, 20);
+    const rep1 = S.reputation;
+    cls.setEstateWillPlan(S, 99);
+    const clamped = S.willPlan.charityPct;
+    cls.setEstateWillPlan(S, 20); cls.setEstateWillPlan(S, 20);
+    const repAfterRepeats = S.reputation;
+    cls.setEstateWillPlan(S, -50);
+    return { pass: r1.ok && clamped === 33 && repAfterRepeats === rep1 && S.willPlan.charityPct === 0,
+      detail: `20% set, 99% clamped to ${clamped}% (one-third cap), reputation ${rep0} -> ${rep1} once and repeats farm nothing, negative clamped to 0` };
+  });
+  /* save / reload round trip preserves money + invariants */
+  probe('save-reload', 'json-round-trip', () => {
+    const S = adultState('egy', 123456); S.money.savings = 7890;
+    const C = clone(S);
+    return { pass: C.money.cash === 123456 && C.money.savings === 7890 && checkInvariants(C).length === 0,
+      detail: `cash ${C.money.cash} savings ${C.money.savings} invariant findings ${checkInvariants(C).length}` };
+  });
+  return probes;
+}
+
+/* ---------------- bug ledger ----------------
+   Dedupe by kind + normalised detail; severity, occurrence count,
+   lives affected, first evidence, regression-test slot. */
+export function buildLedger(allFindings, probes = []) {
+  const map = new Map();
+  const add = f => {
+    const key = ledgerKey(f.kind, f.detail);
+    if (!map.has(key)) map.set(key, { kind: f.kind, severity: f.severity || severityOf(f.kind), detail: f.detail, count: 0, lives: new Set(), evidence: f, regression: null });
+    const e = map.get(key); e.count++;
+    if (f.country) e.lives.add(`${f.country}/${f.wealthClass}/${f.birthYear}/seed${f.seed}`);
+  };
+  allFindings.forEach(add);
+  for (const p of probes) if (!p.pass) add({ kind: 'quote-charge', detail: `${p.name} (${p.variant}): ${p.detail}` });
+  return [...map.values()]
+    .map(e => ({ ...e, lives: [...e.lives] }))
+    .sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity] || b.count - a.count);
+}
+
+export function ledgerMarkdown(ledger, summary) {
+  const lines = [`# Bug ledger — ${summary.date}`, '',
+    `Lives run: ${summary.lives} · deaths: ${summary.deaths} · action probes: ${summary.probesPass}/${summary.probesTotal} pass · distinct bugs: ${ledger.length}`, ''];
+  for (const sev of ['critical', 'high', 'medium', 'low']) {
+    const rows = ledger.filter(e => e.severity === sev);
+    if (!rows.length) continue;
+    lines.push(`## ${sev} (${rows.length})`, '');
+    for (const e of rows)
+      lines.push(`- **${e.kind}** ×${e.count}${e.lives.length ? ` · lives: ${e.lives.slice(0, 4).join(', ')}${e.lives.length > 4 ? ` +${e.lives.length - 4}` : ''}` : ''} — ${e.detail}${e.regression ? ` · regression: ${e.regression}` : ' · regression: TODO'}`);
+    lines.push('');
+  }
+  return lines.join('\n');
+}
