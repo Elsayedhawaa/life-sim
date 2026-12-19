@@ -834,9 +834,23 @@ export function savingsCircleTierName(countryId, tier) {
 }
 
 /* v2.42 — flavor word for the local currency unit, so ledger copy does not say "pound" to a Germany or Japan life. Singular, lowercase. */
-export function currencyUnitWord(countryId) {
-  const code = (COUNTRIES[countryId]?.currency || 'USD').toUpperCase();
-  return ({ EGP: 'pound', GBP: 'pound', EUR: 'euro', USD: 'dollar', CAD: 'dollar', AUD: 'dollar', SGD: 'dollar', JPY: 'yen', SAR: 'riyal', AED: 'dirham', CHF: 'franc', SEK: 'krona', BRL: 'real', INR: 'rupee', TRY: 'lira' })[code] || 'unit';
+/* Six-lives Slice A: money in a euro country before 1999 is not euros.
+   Internal amounts are euro-equivalent; printing converts at the fixed
+   conversion rate into the currency then in use (FRF 6.55957, NLG
+   2.20371, DEM 1.95583, ITL 1936.27 per euro). formatMoney takes an
+   optional year; screens and the turn set the money year once so the
+   many existing calls print the year's currency. */
+const LEGACY_EURO = { fra: ['FRF', 6.55957], nld: ['NLG', 2.20371], deu: ['DEM', 1.95583], ita: ['ITL', 1936.27] };
+let _moneyYear = null;
+export function setMoneyYear(year) { _moneyYear = Number(year) || null; }
+export function currencyForCountryYear(countryId, year = _moneyYear) {
+  const legacy = LEGACY_EURO[countryId];
+  if (legacy && Number(year) && Number(year) < 1999) return { code: legacy[0], perEuro: legacy[1] };
+  return { code: COUNTRIES[countryId]?.currency || String(countryId || '').toUpperCase(), perEuro: 1 };
+}
+export function currencyUnitWord(countryId, year = _moneyYear) {
+  const code = currencyForCountryYear(countryId, year).code.toUpperCase();
+  return ({ EGP: 'pound', GBP: 'pound', EUR: 'euro', FRF: 'franc', NLG: 'guilder', DEM: 'mark', ITL: 'lira', USD: 'dollar', CAD: 'dollar', AUD: 'dollar', SGD: 'dollar', JPY: 'yen', SAR: 'riyal', AED: 'dirham', CHF: 'franc', SEK: 'krona', BRL: 'real', INR: 'rupee', TRY: 'lira' })[code] || 'unit';
 }
 
 /* Phase 6: money with no country is not Egyptian money. Strict outside the
@@ -852,11 +866,12 @@ function moneyCode(countryIdOrCurrency) {
   return 'EGP';
 }
 
-export function formatMoney(amount, countryIdOrCurrency, compact = false) {
-  const n = Number(amount) || 0;
+export function formatMoney(amount, countryIdOrCurrency, compact = false, year = _moneyYear) {
+  const cur = COUNTRIES[countryIdOrCurrency] ? currencyForCountryYear(countryIdOrCurrency, year) : { code: moneyCode(countryIdOrCurrency), perEuro: 1 };
+  const n = (Number(amount) || 0) * cur.perEuro;
   const sign = n < 0 ? '−' : '';
   const abs = Math.abs(n);
-  const code = moneyCode(countryIdOrCurrency);
+  const code = cur.code;
 
   if (compact && abs >= 1_000_000) {
     /* Batch47 playtest: a Pagani in Turkey printed 1562500.0M TRY.
@@ -896,11 +911,12 @@ export function cashHoldWords(cash, countryId, capital = false) {
 /* v730 - A UNIT PRICE KEEPS ITS PIASTRES WHATEVER ITS SIZE. formatMoney rounds anything at or over 100 to whole
    units, which is right for a total and wrong for a price a player multiplies: a rent of 1,488.50 a unit printed
    1,489 and the sum under it did not add up. A per-unit figure prints two decimals whenever it has them. */
-export function formatUnitMoney(amount, countryIdOrCurrency) {
-  const n = Number(amount) || 0;
+export function formatUnitMoney(amount, countryIdOrCurrency, year = _moneyYear) {
+  const cur = COUNTRIES[countryIdOrCurrency] ? currencyForCountryYear(countryIdOrCurrency, year) : { code: moneyCode(countryIdOrCurrency), perEuro: 1 };
+  const n = (Number(amount) || 0) * cur.perEuro;
   const sign = n < 0 ? '−' : '';
   const abs = Math.abs(n);
-  const code = moneyCode(countryIdOrCurrency);
+  const code = cur.code;
   const exact = Math.round(abs * 100) / 100;
   const shown = Number.isInteger(exact)
     ? exact.toLocaleString('en-US')

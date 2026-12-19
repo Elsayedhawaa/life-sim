@@ -957,7 +957,11 @@ function chapterBeats(S, id) {
   const employed = !!(S.career?.employed || S.career?.job);
   const liveBiz = (S.career?.businesses || []).find(b => b && !b.dead) || (S.career?.business && !S.career.business.dead ? S.career.business : null);
   const hasBusiness = !!liveBiz;
-  const married = (S.relations?.spouseIds || []).length > 0;
+  const married = (S.relations?.spouseIds || []).some(id => S.people?.[id]?.alive !== false)
+    || (S.marriage?.couples || []).some(c => c?.stage === 'married');
+  const partnerPerson = (S.relations?.partnerId ? S.people?.[S.relations.partnerId] : null)
+    || (S.marriage?.engagement?.partnerId ? S.people?.[S.marriage.engagement.partnerId] : null);
+  const dating = !married && partnerPerson && partnerPerson.alive !== false;
   const kids = (S.relations?.childIds || []).length;
   const livingKids = (S.relations?.childIds || []).map(k => S.people?.[k]).filter(c => c && c.alive).length;
   const homes = (S.housing?.properties || []).length;
@@ -1015,11 +1019,13 @@ function chapterBeats(S, id) {
     if (closeCircle >= 3) done(`${closeCircle} close ${closeCircle === 1 ? 'bond' : 'bonds'}`);
     else open(`${closeCircle}/3 close bonds`);
     if (married) done('Married');
+    else if (dating) done(S.marriage?.engagement ? `Engaged to ${partnerPerson.firstName}` : `Partner: ${partnerPerson.firstName}`);
     else open('Marriage is still ahead, if you want it');
     return beats;
   }
   if (id === 'family') {
     if (married) done('Married, a household of your own');
+    else if (dating) done(S.marriage?.engagement ? `Engaged to ${partnerPerson.firstName}` : `Partner: ${partnerPerson.firstName}`);
     else open('No partner right now');
     if (livingKids > 0) done(`${livingKids} ${livingKids === 1 ? 'child' : 'children'} growing up`);
     else open('Children are still ahead, if you want them');

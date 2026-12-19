@@ -228,7 +228,9 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
    in the crossing journal line. */
 export function scaleStoredTurkishLira(S, f) {
   if (!S || !S.money) return;
-  const r = x => Math.max(0, Math.round((Number(x) || 0) * f));
+  /* Sign preserved: negative cash is a debt in old lira, not a gift of
+     zero on redenomination day. */
+  const r = x => Math.round((Number(x) || 0) * f);
   const inTur = S.country === 'tur';
   if (inTur) {
     S.money.cash = r(S.money.cash);
@@ -252,6 +254,24 @@ export function scaleStoredTurkishLira(S, f) {
   for (const loan of S.money.loans || []) if (loan.country === 'tur' || (inTur && !loan.country)) {
     loan.balance = r(loan.balance); loan.monthlyPayment = r(loan.monthlyPayment);
   }
+  /* Six-lives TRY->AED billions: cards, investments, businesses and
+     support orders were not scaled, so old-lira figures survived into
+     new-lira years and converted at the new rate. Every lira container
+     scales, wherever the player now lives. */
+  for (const cc of S.creditCards || []) if ((cc.country || S.country) === 'tur') {
+    cc.balance = r(cc.balance); cc.limit = r(cc.limit);
+    if (cc.limitFloor != null) cc.limitFloor = r(cc.limitFloor);
+    if (cc.limitCap != null) cc.limitCap = r(cc.limitCap);
+  }
+  if (inTur) for (const inv of S.investments || []) { inv.valueLocal = r(inv.valueLocal); if (inv.costBasisLocal != null) inv.costBasisLocal = r(inv.costBasisLocal); }
+  for (const biz of S.career?.businesses || []) if ((biz.figuresCurrency || biz.country || S.country) === 'tur') {
+    for (const key of ['capitalInvested', 'totalCapitalIn', 'monthlyRev', 'monthlyCost', 'retainedCash', 'debtLocal']) if (Number.isFinite(biz[key])) biz[key] = r(biz[key]);
+  }
+  for (const order of S.marriage?.divorceOrders || []) if ((order.country || S.country) === 'tur') {
+    if (Number.isFinite(order.monthlySupport)) order.monthlySupport = r(order.monthlySupport);
+    if (Number.isFinite(order.arrears)) order.arrears = r(order.arrears);
+  }
+  if (inTur && Number.isFinite(S.money.creditCap)) S.money.creditCap = r(S.money.creditCap);
   for (const cd of S.money.certificates || []) if ((cd.country || S.country) === 'tur') cd.principal = r(cd.principal);
   for (const prop of S.housing?.properties || []) if ((prop.country || S.country) === 'tur') {
     prop.nativeValue = r(prop.nativeValue);
@@ -601,11 +621,17 @@ export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) 
    district is read from the home's own name when the spec carries none,
    and every move-in records city and district on the housing record. */
 export function districtFromHomeName(name, city) {
-  const m = String(name || '').match(/^(.+?)\s+(Apartment|Flat|House|Villa|Studio|Penthouse|Townhouse|Duplex|Chalet|Mansion)$/i);
-  if (!m) return null;
-  const district = m[1].trim();
-  if (district.split(/\s+/).length > 2) return null;
+  const raw = String(name || '').trim();
+  const m = raw.match(/^(.+?)\s+(Apartment|Flat|House|Villa|Studio|Penthouse|Townhouse|Duplex|Chalet|Mansion|Residence|Condo|Loft|Brownstone|Bungalow)$/i);
+  /* Six-lives wrong districts: catalogue names ARE districts for most
+     rows ("Shubra", "Agami", "Pinheiros apartment"), and generic rows
+     ("Brazil Modest Apartment", city "Brazil") are not a district at
+     all. Bare short names count; tier/country words never do. */
+  const district = (m ? m[1] : raw).trim();
+  if (!district || district.split(/\s+/).length > 3) return null;
+  if (/\b(modest|standard|upscale|family|suburban)\b/i.test(district)) return null;
   if (city && district.toLowerCase() === String(city).toLowerCase()) return null;
+  if (!m && district.split(/\s+/).length > 2) return null;
   return district;
 }
 function recordMoveInPlace(S, name, city, district) {
@@ -639,7 +665,12 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   if (!paid.ok) return paid;
   if (closingInPlayer > 0) {
     const closingPaid = purchase(S, closingInPlayer, `Closing costs on ${spec.name} (notary, transfer tax, registration)`, 'cash', { category: 'housing' });
-    if (!closingPaid.ok) return closingPaid;
+    if (!closingPaid.ok) {
+      /* A refused completion leaves no phantom home and no kept money:
+         the down payment comes back in full. */
+      if (downInPlayer > 0) walletMove(S, downInPlayer, `Down payment refunded: ${spec.name} purchase did not complete`, 'housing');
+      return closingPaid;
+    }
   }
   const prop = {
     id: nextId(S, 'prop'),
@@ -1247,7 +1278,8 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       const grossHome = S.career?.job?.monthlyGross || 0;
       const target = creditCardLimitLocal({ monthlyGross: Math.round(convertCurrency(grossHome, S.country, cardCountry0, S.year)),
         age: S.player.age, score: creditScore(S),
-        floor: cc.limitFloor || cc.limit, cap: cc.limitCap || Math.round(cc.limit * 2) });
+        floor: cc.limitFloor || cc.limit, cap: cc.limitCap || Math.round(cc.limit * 2),
+        liquidLocal: Math.round(convertCurrency(Math.max(0, Number(S.money.cash) || 0) + Math.max(0, Number(S.money.savings) || 0), S.country, cardCountry0, S.year)) });
       if (target > cc.limit) {
         const was = cc.limit;
         cc.limit = target;
@@ -2366,7 +2398,10 @@ function settleHouseholdMonthRows(S) {
            becomes a court order with a yearly credit hit. The balance
            stays frozen and payable; it never quietly expires. */
         loan.collectionsMonths = (Number(loan.collectionsMonths) || 0) + 1;
-        loan.missedMonths = (Number(loan.missedMonths) || 0) + 1;
+        /* Missed count is a streak signal, capped at a year; the true
+           duration lives in collectionsMonths. Uncapped it read as
+           hundreds of missed payments on one plan. */
+        loan.missedMonths = Math.min(12, (Number(loan.missedMonths) || 0) + 1);
         const floor = eraLocalCost((cObj.monthlyBasket2026.rentModest || 0) + (cObj.monthlyBasket2026.foodAdult || 0), S.country, S.year);
         const available = Math.max(0, (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta - floor);
         const garnishHousehold = Math.min(payHousehold, Math.floor(available));
@@ -2697,8 +2732,19 @@ function settleHouseholdMonthRows(S) {
     if (S.legal.travelBanInCountry === S.country && S.money.loans.length === 0) {
       S.legal.travelBanInCountry = null;
     }
-    if (S.month === 12 && S.year > S.money.bankruptUntilYear) {
-      adjustCreditScore(S, 8);
+    /* Six-lives: the score must recover once the debt is gone. It only
+       rose +8 each December, so a cleared collections plan left the
+       score buried for decades. A clean month (cash not negative, no
+       collections or arrears standing) rebuilds +3 toward 740; inside
+       a debt-relief block it rebuilds +1. On-time payments still add
+       their own rises on top. */
+    {
+      const dirty = (S.money.loans || []).some(l => (Number(l.balance) || 0) > 0 && (l.inCollections || (Number(l.missedMonths) || 0) > 0));
+      const scoreNow = Number(S.money.creditScore) || 600;
+      if (!dirty && scoreNow < 740) {
+        const step = S.year > S.money.bankruptUntilYear ? 3 : 1;
+        adjustCreditScore(S, Math.min(step, 740 - scoreNow));
+      }
     }
   }
 
@@ -2717,6 +2763,7 @@ function settleHouseholdMonthRows(S) {
     let lift = 0;
     if (!hardshipThisMonth && S.money.cash >= 0 && !(summary.rentArrearsAdded > 0)) lift = gap > 25 ? 4 : 2;
     else if (goodLifeFloor > 0 && !(summary.rentArrearsAdded > 0)) lift = S.player.vitals.happiness < goodLifeFloor ? 3 : 1;
+    else if (S.player.vitals.happiness < 20 && !hardshipThisMonth && S.money.cash >= 0 && !(summary.rentArrearsAdded > 0)) lift = 1; /* a settled life is never pinned at 0%; in hardship the floor holds and the screen says hard months are holding it down */
     if (lift > 0) S.player.vitals.happiness = Math.min(resting, clamp(S.player.vitals.happiness + lift));
   }
   /* The floor itself: a stable life knocked below it by events climbs back
@@ -3260,7 +3307,7 @@ export function rentHousingUnit(S, catalogId) {
   S.housing.mode = 'rent';
   S.housing.currentHomeId = item.id;
   S.housing.currentHomeName = item.name;
-  recordMoveInPlace(S, item.name, item.city, item.district);
+  recordMoveInPlace(S, item.name, item.city, item.district || districtFromHomeName(item.name, item.city));
   S.housing.monthlyRent = monthlyRent;
   S.housing.rentIndexedYear = S.year;
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + item.happinessBoost);
@@ -3294,6 +3341,7 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
       name: item.name,
       country: targetCountry,
       city: item.city,
+      district: item.district || districtFromHomeName(item.name, item.city),
       tier: item.tier,
       rooms: item.rooms,
       /* The deed carries what the catalog says it is, so the elevation and
@@ -3353,6 +3401,7 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     name: item.name,
     country: targetCountry,
     city: item.city,
+    district: item.district || districtFromHomeName(item.name, item.city),
     tier: item.tier,
     rooms: item.rooms,
     shape: shapeForKind(item.kind),
@@ -3903,8 +3952,28 @@ export function applyFamilyRescue(S) {
 export function applyCollectionsPlan(S, { courtOrdered = false } = {}) {
   if (!S || S.money.cash >= 0) return { ok: false };
   const amount = -S.money.cash;
-  const monthlyPayment = Math.max(1, Math.ceil(amount / 60));
   S.money.loans = S.money.loans || [];
+  /* Six-lives: ONE active collections plan. A fresh plan every month the
+     cash went negative stacked ~42 plans, each re-hitting the credit
+     score and each billing its own payment on the same shortfall. New
+     overdraft folds into the standing plan: balance grows by exactly
+     the new amount (never double-counted), the payment is re-spread
+     over at most 60 months, and the -120 record hit lands once, when
+     the plan is first opened. */
+  const standing = S.money.loans.find(l => l.inCollections && l.label === 'Collections repayment plan' && (Number(l.balance) || 0) > 0 && (l.country || S.country) === S.country);
+  let monthlyPayment;
+  if (standing) {
+    standing.balance = Math.round((Number(standing.balance) || 0) + amount);
+    standing.remainingMonths = Math.max(Number(standing.remainingMonths) || 0, Math.min(60, Math.ceil(standing.balance / Math.max(1, Number(standing.monthlyPayment) || 1))));
+    standing.monthlyPayment = Math.max(1, Math.ceil(standing.balance / standing.remainingMonths));
+    standing.courtOrdered = standing.courtOrdered || courtOrdered;
+    monthlyPayment = standing.monthlyPayment;
+    walletMove(S, amount, 'Overdraft added to your collections repayment plan', 'bank');
+    S.money.insolventMonths = 0;
+    recordJournalCapped(S, 'collections_plan_topup', [`Another ${formatMoney(amount, S.country)} overdraft was added to your standing collections plan, now ${formatMoney(standing.balance, S.country)} owed at ${formatMoney(monthlyPayment, S.country)} a month. It is the same plan, not a new one.`], 'money', 3);
+    return { ok: true, amount, monthlyPayment, merged: true, balance: standing.balance };
+  }
+  monthlyPayment = Math.max(1, Math.ceil(amount / 60));
   S.money.loans.push({
     id: nextId(S, 'collections'), label: 'Collections repayment plan',
     balance: amount, monthlyPayment, annualRate: 0, remainingMonths: 60,

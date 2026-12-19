@@ -286,8 +286,10 @@ export function relationLabelText(S, person) {
   /* Husband/wife is a marriage fact, not a dating label: a partner whose
      record is not married (to the player, or to anyone on their own
      record) reads as Partner however an old save labelled them. */
-  if (/^(Husband|Wife|Partner)$/.test(raw)) {
-    const marriedToPlayer = (S?.relations?.spouseIds || []).includes(person?.id);
+  if (/^(Your )?(Husband|Wife|Partner)( \(partner\))?$/i.test(raw) || ((person?.role === 'spouse' || person?.role === 'partner') && /wife|husband/i.test(raw))) {
+    raw = /wife/i.test(raw) ? 'Wife' : /husband/i.test(raw) ? 'Husband' : 'Partner';
+    const marriedToPlayer = (S?.relations?.spouseIds || []).includes(person?.id)
+      || (S?.marriage?.couples || []).some(c => c?.stage === 'married' && (c.partners || []).includes(person?.id) && (c.partners || []).includes('player'));
     const marriedOnRecord = person?.maritalStatus === 'married'
       && ((person?.spouseIds || []).length > 0 || !!person?.spouseId)
       && person?.partnerRecord?.stage !== 'introduced' && person?.partnerRecord?.stage !== 'engaged';
@@ -307,6 +309,8 @@ export function relationLabelText(S, person) {
     const ownId = raw === 'Father' ? S?.relations?.fatherId : S?.relations?.motherId;
     if (ownId && person?.id !== ownId) raw = 'Family';
   }
+  if (person?.role === 'ex_spouse' || (person?.maritalStatus === 'divorced' && /^(Wife|Husband|Spouse)$/.test(raw))) raw = 'Former spouse';
+  else if (person?.role === 'ex_partner') raw = 'Former partner';
   const poss = /^(.+)'s (Father|Mother)$/.exec(raw);
   if (poss) {
     const kinOf = [...(S?.relations?.spouseIds || []), S?.relations?.partnerId].filter(Boolean)
@@ -1380,9 +1384,12 @@ export function tickNpcAutonomyYearly(S) {
     const managedEmployment=person.career?.businessEmployeeId&&(S.career.businesses||[]).some(b=>b.id===person.career.businessEmployeeId&&((b.staff||[]).some(e=>e.personId===person.id)||b.manager?.personId===person.id));
     if(person.career?.npcCompanyPayroll){}
     else if(managedEmployment){person.career.savingsLocal=(person.career.savingsLocal||0)+Math.round(person.career.monthlyIncomeNative*12*.12);}
-    else if (person.age < 5 && !person.career.monthlyIncomeNative) {
+    /* Six-lives D: a small child's title follows their age even if a
+       stray income figure sits on the record; income never made a
+       two-year-old a finished primary pupil. */
+    else if (person.age < 5) {
       person.career.title = 'Infant / Preschool';
-    } else if (person.age >= 5 && person.age < 12 && !person.career.monthlyIncomeNative) {
+    } else if (person.age >= 5 && person.age < 12) {
       person.career.title = 'Primary School Pupil';
     } else if (person.age >= 12 && person.age < 18 && !person.career.monthlyIncomeNative) {
       person.career.title = 'Secondary Student';

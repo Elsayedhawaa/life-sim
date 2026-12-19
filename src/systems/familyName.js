@@ -36,6 +36,15 @@ export function correctFamilyName(S, rawName) {
   if (name === old) return { ok: false, msg: `Your papers already read ${name}.` };
   S.player.familyName = name;
   S.player.fullName = `${S.player.firstName || ''} ${name}`.trim();
+  /* Kin who carry the same surname carry the corrected one too, so the
+     father, siblings and children do not keep the typo the player fixed. */
+  const kinIds = new Set([S.relations?.fatherId, ...(S.relations?.siblingIds || []), ...(S.relations?.childIds || [])].filter(Boolean));
+  for (const p of Object.values(S.people || {})) {
+    if (!p || p.familyName !== old) continue;
+    if (!kinIds.has(p.id) && !((p.parentIds || []).includes('player'))) continue;
+    p.familyName = name;
+    p.fullName = `${p.firstName || ''} ${name}`.trim();
+  }
   let renamed = 0;
   const generated = old ? new RegExp('^' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\S+)( \\d+)?$') : null;
   for (const b of (S.career && S.career.businesses) || []) {

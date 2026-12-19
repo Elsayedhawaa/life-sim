@@ -65,7 +65,7 @@ import {
   saveGameToStorage,
   loadGameFromStorage
 } from './core/gameLoop.js';
-import { getCountry, formatMoney } from './data/countries.js';
+import { getCountry, formatMoney, setMoneyYear } from './data/countries.js';
 import { eraLocalCost, convertCurrency } from './data/economy.js';
 import { getUniversitiesFor, getBanksFor } from './data/institutions.js';
 import { interactWithPerson, fulfillPromise, callPerson, visitPerson, openGiftScene, openAskHelpScene, openConversationScene } from './systems/soulEngine.js';
@@ -138,6 +138,8 @@ import {
   applyDirectSkilledVisa,
   applyPremiumOrGoldenResidency,
   sponsorFamilyReunification,
+  applyFamilyRoute,
+  applyCitizenship,
   returnToHomeCountry,
   recordRelocationBusinessDecision,
   askEmployerSponsorship,
@@ -613,6 +615,7 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
   if (!root || !S) return;
   const openPanels=[...root.querySelectorAll('details[data-panel][open]')].map(e=>e.dataset.panel);
   ensureExtendedState(S);
+  setMoneyYear(S.year);
   // v2.16 W1 — light/dark theme: apply the saved theme (light by default)
   // to #app AND to <html> (so the page background follows) before the
   // first render. The era class composes with it, it does not replace it.
@@ -632,7 +635,7 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
      Rendering every queued overlay at once stacked them by DOM order, so a
      year review could cover the wizard and take its taps. A review also
      never covers a decision card or the legacy screen. */
-  const chapterOverlay = !uiState.showNewLifeModal && shouldShowChapterCard(uiState, S);
+  const chapterOverlay = !uiState.showNewLifeModal && !S.activeScene && !S.gameOver && shouldShowChapterCard(uiState, S); /* a greeting never covers a decision */
   const reviewOverlay = !uiState.showNewLifeModal && !chapterOverlay && uiState.yearReview.length > 0 && !S.activeScene && !S.gameOver;
   document.documentElement.classList.toggle('nl-open', !!uiState.showNewLifeModal || chapterOverlay || reviewOverlay);
   recordFinanceHistorySnapshot(S); // v2.13 W4: one net-worth snapshot per year
@@ -912,6 +915,7 @@ if (typeof document !== 'undefined') {
       if (btn.dataset.sub) {
         const subKey = { people: 'peopleSub', work: 'workSub', realestate: 'reSub', finance: 'finSub', lifestyle: 'lifeSub', world: 'worldSub' }[uiState.activeTab];
         if (subKey) uiState[subKey] = btn.dataset.sub;
+        if (uiState.activeTab === 'people') uiState.peopleSubChosen = true;
       }
       renderApp();
       if (btn.dataset.jump) window.scrollTo(0, 0);
@@ -941,7 +945,7 @@ if (typeof document !== 'undefined') {
       clearToast();
       const tab = btn.dataset.tab;
       const sub = btn.dataset.sub;
-      if (tab === 'people') uiState.peopleSub = sub;
+      if (tab === 'people') { uiState.peopleSub = sub; uiState.peopleSubChosen = true; }
       else if (tab === 'work') uiState.workSub = sub;
       else if (tab === 'realestate') uiState.reSub = sub;
       else if (tab === 'finance') uiState.finSub = sub;
@@ -1838,6 +1842,9 @@ if (typeof document !== 'undefined') {
 
     /* ---- TURN ADVANCEMENT & SCENES ---- */
     if (action === 'advance-one') {
+      /* Six-lives D: choosing to advance closes any queued year review
+         instead of leaving it standing over the new month. */
+      uiState.yearReview = []; uiState.yearReviewSeen = 0;
       clearToast(); /* last month's toast does not sit over this month's Gazette */
       const before = snapshotTurn(S);
       const yearBefore = S.year;
@@ -1881,6 +1888,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'fast-forward-year') {
+      uiState.yearReview = []; uiState.yearReviewSeen = 0;
       clearToast();
       const before = snapshotTurn(S);
       const pacingBefore = S.pacing;
@@ -1922,6 +1930,9 @@ if (typeof document !== 'undefined') {
             pacingAfter: S.pacing,
           };
       if (res.pausedForScene || S.gameOver) uiState.activeTab = 'life';
+      /* Six-lives D: a skip stopped by a recruiter offer lands on the
+         card that answers it, not wherever the player happened to be. */
+      if (res.stopReason === 'offer') { uiState.activeTab = 'work'; uiState.workSub = 'jobs'; }
       showToast(res.stepsRun > 0
         ? (res.pausedForScene ? `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}. It stopped at a decision${res.stopTitle ? ': ' + res.stopTitle : ''}.` : `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}.`)
         : `Skip ahead did not move time. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`);
@@ -1968,6 +1979,8 @@ if (typeof document !== 'undefined') {
       if (nextGen) {
         S = nextGen;
         resetLifeScopedUi(uiState);
+        setPersonSpendPending(null);
+        uiState.newLifeDraft = {}; clearNewLifeDraft();
         uiState.activeTab = 'life';
         saveGameToStorage(S);
         showToast(`Continuing as ${S.player.fullName}`);
@@ -3355,6 +3368,16 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'apply-family-route') {
+      handleActionResult(applyFamilyRoute(S));
+      return;
+    }
+
+    if (action === 'apply-citizenship') {
+      handleActionResult(applyCitizenship(S));
+      return;
+    }
+
     if (action === 'withdraw-visa') {
       handleActionResult(withdrawVisaApplication(S, btn.dataset.key));
       return;
@@ -3451,6 +3474,7 @@ if (typeof document !== 'undefined') {
       uiState.newLifeDraft = {};
       clearNewLifeDraft();
       resetLifeScopedUi(uiState);
+      setPersonSpendPending(null);
       uiState.activeTab = 'life';
       uiState.nlStep = 1;
       /* v2.49 W116 — the Chapter One birth card replaces the old welcome

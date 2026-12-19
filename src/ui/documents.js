@@ -49,6 +49,22 @@ const PASSPORT_SPEC_UNKNOWN = { cover: '#3A3A3A', authority: 'PASSPORT OFFICE', 
 function passportSpecFor(country) {
   return PASSPORT_SPECS[country] || PASSPORT_SPEC_UNKNOWN;
 }
+/* Six-lives Slice A: the issuing authority is the one that issued the
+   booklet in its issue year. IRCC is a 2015 name; a 1972 Canadian
+   booklet was not issued by it. */
+export function passportAuthorityFor(country, issuedYear) {
+  const y = Number(issuedYear) || 2026;
+  const era = {
+    can: [[2015, 'IRCC · OTTAWA'], [1993, 'CITIZENSHIP AND IMMIGRATION CANADA · OTTAWA'], [1960, 'DEPT OF EXTERNAL AFFAIRS · OTTAWA']],
+    gbr: [[2014, 'HM PASSPORT OFFICE · LONDON'], [2006, 'IDENTITY AND PASSPORT SERVICE · LONDON'], [1960, 'UK PASSPORT AGENCY · LONDON']],
+    uae: [[2021, 'ICP FEDERAL AUTHORITY · ABU DHABI'], [1960, 'MINISTRY OF INTERIOR · ABU DHABI']],
+    sgp: [[2003, 'ICA · SINGAPORE'], [1960, 'IMMIGRATION DEPARTMENT · SINGAPORE']],
+    deu: [[1990, 'BUNDESDRUCKEREI · BERLIN'], [1960, 'BUNDESDRUCKEREI · BONN']],
+    aus: [[1987, 'DFAT · CANBERRA'], [1960, 'DEPT OF FOREIGN AFFAIRS · CANBERRA']]
+  }[country];
+  if (era) return (era.find(([from]) => y >= from) || era[era.length - 1])[1];
+  return passportSpecFor(country).authority;
+}
 
 const AIRPORT_CODES = {
   egy: 'CAI · CAIRO INTL',
@@ -216,7 +232,7 @@ export function renderPassportVisualHtml(S) {
               <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">BORN</span><strong>${S.player.birthYear || 'n/a'} · ${esc(S.homeCity || '')}</strong></div>
               <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong>${esc(passCountry.adjective)}</strong></div>
               <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">ISSUED → EXPIRES</span><strong class="figs">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
-              <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.75rem">${esc(spec.authority)}</strong></div>
+              <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.75rem">${esc(passportAuthorityFor(pp.country, pp.issuedYear))}</strong></div>
             </div>
             <div style="margin-top:6px;font-size:0.8rem"><span style="font-size:0.75rem;font-weight:800;color:#6B6257">CITIZENSHIPS HELD: </span><strong>${esc(citizenshipNames)}</strong></div>
           </div>
@@ -440,7 +456,7 @@ export function renderPassportDocumentHtml(S) {
                 <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">NATIONALITY</span><strong style="font-size:0.82rem">${esc(passCountry.adjective.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">DATE &amp; PLACE OF BIRTH</span><strong class="figs" style="font-size:0.78rem">${esc(birthDateText(S))} · ${esc(S.homeCity.toUpperCase())}</strong></div>
                 <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">DATE OF ISSUE / EXPIRY</span><strong class="figs" style="font-size:0.78rem${expired ? ';color:#B42318' : ''}">${pp.issuedYear || 'n/a'} → ${pp.expiresYear || 'n/a'}</strong></div>
-                <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.75rem">${esc(spec.authority)}</strong></div>
+                <div><span style="display:block;font-size:0.75rem;font-weight:800;color:#6B6257">ISSUING AUTHORITY</span><strong style="font-size:0.75rem">${esc(passportAuthorityFor(pp.country, pp.issuedYear))}</strong></div>
               </div>
             </div>
 
@@ -497,10 +513,10 @@ export function renderMarriageContractHtml(S, contract) {
       </div>
       <div class="doc-contract-terms">
         <div><span>Ceremony</span><strong>${esc(contract.venueLabel)}</strong></div>
-        ${contract.shabkaGrams > 0 ? `<div><span>Gold Shabka</span><strong class="figs">${contract.shabkaGrams}g 21K</strong></div>` : ''}
+        ${contract.shabkaGrams > 0 && isArab ? `<div><span>Gold Shabka</span><strong class="figs">${contract.shabkaGrams}g 21K</strong></div>` : ''}
         ${contract.mahrPrompt > 0 ? `<div><span>Prompt Mahr (مقدم)</span><strong class="figs">${esc(formatMoney(contract.mahrPrompt, contract.country))}</strong></div>` : ''}
         ${contract.mahrDeferred > 0 ? `<div><span>Deferred Mahr (مؤخر)</span><strong class="figs">${esc(formatMoney(contract.mahrDeferred, contract.country))}</strong></div>` : ''}
-        ${isArab ? `<div><span>Qa'ima Inventory (قائمة المنقولات)</span><strong>${contract.qaimaSigned ? `Signed (${esc(formatMoney(contract.qaimaValueLocal, contract.country))})` : 'Waived'}</strong></div>` : ''}
+        ${contract.country === 'egy' ? `<div><span>Qa'ima Inventory (قائمة المنقولات)</span><strong>${contract.qaimaSigned ? `Signed (${esc(formatMoney(contract.qaimaValueLocal, contract.country))})` : 'Waived'}</strong></div>` : ''}
         ${!isArab ? `<div><span>Agreement</span><strong>${contract.prenupSigned ? 'Prenup recorded' : 'Shared-asset agreement'}</strong></div>` : ''}
       </div>
     </div>

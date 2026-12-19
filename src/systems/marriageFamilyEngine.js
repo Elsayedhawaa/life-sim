@@ -43,6 +43,30 @@ export function additionalSpousePath(S, prof) {
   return { married: true, allowed, spouses, firstSpouse: spouses[0] };
 }
 
+/* Six-lives Slice A: shabka, mahr and qa'ima are customs of a place
+   and a faith, not a template for every life. Shabka and qa'ima belong
+   to Egypt/Gulf contracts; mahr belongs to a Muslim marriage contract
+   (Egypt/Gulf, or a Muslim player/partner elsewhere). A non-Muslim
+   life in Turkey, India or Singapore proposes with a ring and may sign
+   a prenup; a Muslim life in London may agree mahr without the page
+   calling the gold shabka or inventing a qa'ima. */
+export function marriageProfileForPlayer(S, countryId = S.country, year = S.year) {
+  const prof = getMarriageProfile(countryId, year);
+  const partner = S.relations?.partnerId ? S.people?.[S.relations.partnerId] : null;
+  const muslim = ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase())
+    || ['muslim', 'islam'].includes(String(partner?.religion || partner?.faith || '').toLowerCase());
+  const egyGulf = ['egy', 'sau', 'uae'].includes(countryId);
+  return {
+    ...prof,
+    hasShabkaGold: !!(prof.hasShabkaGold && egyGulf),
+    hasQaimaList: !!(prof.hasQaimaList && countryId === 'egy'),
+    hasMahr: !!(egyGulf ? prof.hasMahr : (muslim && (prof.hasMahr || true))),
+    mahrPrompt2026: prof.mahrPrompt2026 || { modest: 5000, standard: 15000, generous: 40000 },
+    mahrDeferred2026: prof.mahrDeferred2026 || { modest: 5000, standard: 15000, generous: 40000 },
+    shabkaGramsTiers: prof.shabkaGramsTiers || { modest: 16, standard: 40, generous: 85 }
+  };
+}
+
 export function partnerJobTitles(year) {
   const base = ['Pharmacist', 'Architect', 'Teacher', 'Accountant', 'Nurse', 'Civil Engineer',
     'Bank Clerk', 'Lawyer', 'Dentist', 'Sales Manager', 'Journalist', 'Electrician',
@@ -55,7 +79,7 @@ export function partnerJobTitles(year) {
 export function introducePartnerProspect(S, channel = 'social') {
   if (S.player.age < 18) return { ok: false, msg: 'Wait until adulthood (18+) for serious courtship.' };
 
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   const alreadyMarriedCount = S.relations.spouseIds.length;
 
   if (alreadyMarriedCount > 0) {
@@ -156,7 +180,7 @@ export function moveInTogetherCohabitation(S) {
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
   if (!partner || !partner.alive) return { ok: false, msg: 'No active partner.' };
 
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   if (!prof.cohabitationAllowedNow) {
     return { ok: false, msg: `Unmarried cohabitation is not legally/socially permitted in ${countryNameInSentence(S.country)} in ${S.year}. Propose formal engagement instead.` };
   }
@@ -180,7 +204,12 @@ export function moveInTogetherCohabitation(S) {
 export const MARRIAGE_INTEGRITY_BAR = 28;
 
 export function marriageSteadyStanding(S) {
-  const ownsLocalHome = S.housing.properties.some(p => p.country === S.country);
+  /* Six-lives: an owned Agami home with no country stamped (legacy
+     record) did not count. Unstamped means here; a flat owned inside
+     a building and living in your own home count too. */
+  const ownsLocalHome = (S.housing.properties || []).some(p => (p.country || S.country) === S.country
+    && (!p.units?.length || p.units.some(u => u.ownerOccupied || u.kind !== 'shop')))
+    || S.housing.mode === 'owned';
   const bar = eraLocalCost(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year);
   const ok = !!(S.career.employed || S.career.business || ownsLocalHome || S.money.cash >= bar);
   const from = (S.career.employed && S.career.job) ? 'job'
@@ -271,7 +300,7 @@ export function marriageReadinessChecks(S, prof) {
    `mahrPrompt` and `mahrDeferred` are the marriage contract's own figures, agreed now and not paid at the engagement, so they
    are returned for the screen to show and are NOT part of upfrontPlayerCost. */
 export function engagementQuote(S, tierChoice = 'standard') {
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   const tierKey = ['modest', 'standard', 'generous'].includes(tierChoice) ? tierChoice : 'standard';
   const groomPaysCustom = S.player.gender === 'm';
   const shabkaGrams = prof.hasShabkaGold ? (prof.shabkaGramsTiers[tierKey] || 40) : 0;
@@ -309,7 +338,7 @@ export function engagementQuote(S, tierChoice = 'standard') {
    this now: the value is the household list a bride's family records, never a
    payment the player makes. */
 export function qaimaQuote(S, tierChoice = 'standard', signQaima = true) {
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   const tierKey = ['modest', 'standard', 'generous'].includes(tierChoice) ? tierChoice : 'standard';
   const quote = engagementQuote(S, tierKey);
   const gehazAlready = gehazCreditLocal(S);
@@ -356,11 +385,13 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   const existingCouple = getCoupleForSpouse(S, partner.id);
   if (existingCouple && (existingCouple.stage === 'engaged' || existingCouple.stage === 'married')) {
     return { ok: false, msg: existingCouple.stage === 'engaged'
-      ? `You are already engaged to ${partner.firstName}. The shabka is presented and the terms are agreed.`
+      ? (marriageProfileForPlayer(S).hasShabkaGold
+        ? `You are already engaged to ${partner.firstName}. The shabka is presented and the terms are agreed.`
+        : `You are already engaged to ${partner.firstName}. The engagement terms are already agreed.`)
       : `You are already married to ${partner.firstName}.` };
   }
 
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   const wali = partner.waliId ? S.people[partner.waliId] : null;
 
   /* 1. Saudi / UAE Mixed-Nationality Marriage Permit (Tasreeh Zawaj) Check! */
@@ -611,7 +642,7 @@ export function engagementConsentStanding(S) {
   const partner = S.people[eng.partnerId];
   if (!partner || !partner.alive) return null;
   const couple = getCoupleForSpouse(S, partner.id);
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   const months = engagementMonths(S, couple, eng);
   const rel = partner.rel || {};
   const affection = rel.affection ?? 50, trust = rel.trust ?? 50;
@@ -856,7 +887,7 @@ export function toggleEngagementPrenup(S) {
   const partner = S.people[S.marriage.engagement.partnerId];
   const consent = tickEngagementConsent(S, { erode: false });
   if (consent?.cancelled) return { ok: false, msg: consent.line };
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   if (prof.hasMahr) return { ok: false, msg: 'In Sharia marriage contracts, financial terms are governed by Mahr & separate-property law rather than Western prenups.' };
 
   const couple = partner ? getCoupleForSpouse(S, partner.id) : null;
@@ -1079,7 +1110,7 @@ export function weddingCostQuote(S, venueId = null) {
   const partner = S.people[eng.partnerId];
   if (!partner || !partner.alive) return null;
 
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   const cObj = getCountry(S.country);
   const venue = prof.venues2026.find(v => v.id === venueId) || prof.venues2026[0];
   const venueCost = eraLocalCost(venue.cost, S.country, S.year);
@@ -1146,7 +1177,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
     if (engMonths < 2) return { ok: false, msg: `You only got engaged ${engMonths} month${engMonths === 1 ? '' : 's'} ago. A wedding needs at least two months of engagement to plan.` };
   }
 
-  const prof = getMarriageProfile(S.country, S.year);
+  const prof = marriageProfileForPlayer(S);
   const cObj = getCountry(S.country);
 
   /* Marital Housing Requirement in Egypt, Saudi & UAE! */
@@ -1503,9 +1534,11 @@ export function restoreBabyNamingScene(S, saved) {
 function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null) {
   const cObj = getCountry(S.country);
   /* Culturally accurate surname: father's surname in Arab/Western tradition */
+  const marriedToOther = otherParent && ((S.relations?.spouseIds || []).includes(otherParent.id)
+    || (S.marriage?.couples || []).some(c => c?.stage === 'married' && (c.partners || []).includes(otherParent.id)));
   const childSurname = S.player.gender === 'm'
     ? S.player.familyName
-    : (otherParent && otherParent.id !== 'player' ? otherParent.familyName : S.player.familyName);
+    : (marriedToOther ? otherParent.familyName : S.player.familyName);
 
   /* Authentic Citizenship Law at Birth!
      - USA & Canada grant Jus Soli birthright citizenship automatically!
@@ -1613,16 +1646,20 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
     const planCouple=getCoupleForSpouse(S,targetId);
     const planContract=(S.marriage.contracts||[]).find(c=>c.spouseId===targetId&&c.active)||{};
     const planPrenup=planCouple?!!planCouple.money.prenupSigned:!!planContract.prenupSigned;
-    const planProf = getMarriageProfile((planCouple && planCouple.country) || S.country, S.year);
+    const planProf = marriageProfileForPlayer(S, (planCouple && planCouple.country) || S.country, S.year);
     const planMahr = planProf.hasMahr && ((planCouple?.money?.mahrDeferred || 0) > (planCouple?.money?.mahrDeferredPaid || 0));
-    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:(planPrenup?'This agreement, not law everywhere. Your signed prenup is on the marriage record: separate assets stay separate under it, and this settlement reads it. Sell,':'This agreement, not law everywhere. No prenup on the marriage record: homes bought after the wedding (even abroad), cars and cash gains split 50/50 after debts. Sell,')+' or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split.'+(planMahr?' Deferred mahr still owed is settled on its own.':'')+' Child support runs to the age limit for that country'+(S.country==='gbr'?' (past 16 only in qualifying education)':'')+'; late payments stay owed. Cheating adds no money penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
+    queueScene(S,{key:`divorce_plan_${targetId}_${S.year}_${S.month}`,divorcePlan:{spouseId:targetId,mode,assetMode:options.assetMode},category:'family',title:'Divorce agreement and children',text:((planCouple?.country || S.country) === 'gbr'
+      ? 'England and Wales divorce: the court divides by needs and fairness, not by an automatic half of everything. This game settlement models that as: homes bought after the wedding, cars and cash gains split 50/50 after debts unless a signed prenup says otherwise. Sell,'
+      : planMahr
+      ? 'This marriage contract carries mahr: deferred mahr still owed is settled on its own, and property stays separate except what you own together. Sell,'
+      : (planPrenup?'This agreement, not law everywhere. Your signed prenup is on the marriage record: separate assets stay separate under it, and this settlement reads it. Sell,':'This agreement, not law everywhere. No prenup on the marriage record: this game settlement splits homes bought after the wedding (even abroad), cars and cash gains 50/50 after debts. Sell,'))+' or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split.'+(planMahr?' Deferred mahr still owed is settled on its own.':'')+' Child support runs to the age limit for that country'+(S.country==='gbr'?' (past 16 only in qualifying education)':'')+'; late payments stay owed. Cheating adds no money penalty.',choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}}]},true);
     return {ok:true,msg:'Review the agreement and where the children live.'};
   }
 
   if(options.staged&&!options.courtApproved)return fileFamilyCase(S,targetId,mode,options);
   const couple = getCoupleForSpouse(S, spouse.id);
   const contract = S.marriage.contracts.find(c => c.spouseId === spouse.id && c.active) || {};
-  const prof = getMarriageProfile((couple && couple.country) || contract.country || S.country, S.year);
+  const prof = marriageProfileForPlayer(S, (couple && couple.country) || contract.country || S.country, S.year);
   // Money truth lives on the couple record: promised vs PAID. Divorce and
   // widowhood settle ONLY the owed remainder (deferred - deferredPaid).
   const mahrPrompt = (couple ? couple.money.mahrPrompt : contract.mahrPrompt) || 0;
@@ -1644,6 +1681,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
 
   /* Egyptian / Arab Khula Option (Wife-initiated waiver of financial rights, >= 2000 in Egypt) */
   if (mode === 'khula') {
+    if (!prof.hasMahr) return { ok: false, msg: 'Khula belongs to a marriage contract with mahr; this marriage has none. Use the ordinary divorce route here.' };
     if (prof.khulaAvailableFromYear && S.year < prof.khulaAvailableFromYear) {
       return { ok: false, msg: `Set by law Khula was not enacted in ${countryNameInSentence(prof.country)} until ${prof.khulaAvailableFromYear}.` };
     }
@@ -1722,6 +1760,8 @@ export function enrollChildInProgram(S, childId, kind, progId) {
   }
 
   const act = (V1_CHILD_ACTIVITIES || []).find(a => a.id === progId) || V1_CHILD_ACTIVITIES[0];
+  const actFrom = { coding: 1995, robotics: 1998, game_dev: 2000 }[act.id];
+  if (actFrom && S.year < actFrom) return { ok: false, msg: `${act.label} does not exist in ${S.year}.` };
   if (ch.age < 4 || ch.age >= 18) return { ok: false, msg: `Enrichment clubs are for children aged 4–17.` };
   /* One term of the same club a year, like the nursery place above:
      joining again charged again and raised the same stats again. */

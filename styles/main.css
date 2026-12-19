@@ -4250,3 +4250,9 @@ div.bd-alert{cursor:default}
 .exam-actions .lock-reason { flex: 1 1 100%; max-width: 100%; margin-left: 0; }
 .lock-reason { max-width: min(340px, 100%); }
 .gz-close { min-width: 44px; min-height: 44px; z-index: 1; }
+
+/* Six-lives D: a year review is a card to read, not a lock on the dock.
+   The backdrop takes no taps, so Next Month / Skip ahead stay reachable
+   under it; advancing closes the queued reviews (main.js). */
+.year-review-backdrop { pointer-events: none; background: rgba(20, 20, 19, 0.45); }
+.year-review-backdrop .year-review-card { pointer-events: auto; }

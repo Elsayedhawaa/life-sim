@@ -61,10 +61,12 @@ export function hospitalVisitCost(S, sector = 'public') {
      a private policy leaves about a quarter, employer/public-plan cover
      about 55%. The button quotes this same figure, so the discount is
      visible before the tap, not promised in text and absent at the till. */
-  if (sector === 'private') {
-    if (S.insurance?.health) return Math.round(list * 0.25);
-    if (S.insurance?.employerHealth || S.medical?.healthInsurance) return Math.round(list * 0.55);
-  }
+  /* Six-lives inversion: cover cut only the private bill, so an insured
+     American paid less privately (80) than publicly (240). Cover cuts
+     both routes, as treatmentCostQuote already does, so private never
+     undercuts public on the same cover. */
+  if (S.insurance?.health) return Math.round(list * 0.25);
+  if (S.insurance?.employerHealth || S.medical?.healthInsurance) return Math.round(list * 0.55);
   return list;
 }
 
@@ -423,6 +425,42 @@ export function tickHealthAndMortalityYearly(S) {
      one). Youth recovery unchanged. */
   agingYearlyDecline(S);
 
+  /* Six-lives D: a condition must not sit unresolved for decades in
+     silence. An acute, non-serious condition heals and leaves the
+     active record (a fracture in a year, the rest in two). A chronic
+     or serious condition left untreated comes back as a follow-up
+     decision every three years, naming how long it has waited, until
+     it is treated or managed; managed chronic care staying on the
+     record is normal and is not chased. */
+  if (Array.isArray(S.medical?.conditions)) {
+    const healed = S.medical.conditions.filter(c => c && !c.chronic && !isSeriousCondition(c.id)
+      && c.sinceYear != null && (S.year - c.sinceYear) >= (c.id === 'fracture' ? 1 : 2));
+    if (healed.length) {
+      S.medical.conditions = S.medical.conditions.filter(c => !healed.includes(c));
+      for (const c of healed) recordJournal(S, `${c.label} has healed and is no longer an active condition.`, 'health');
+    }
+    if (age >= 18) {
+      const overdue = S.medical.conditions.find(c => c && (c.chronic || isSeriousCondition(c.id))
+        && !c.managed && c.treatmentStatus !== 'treated' && c.sinceYear != null
+        && (S.year - c.sinceYear) >= 3
+        && (c.lastFollowUpYear == null || (S.year - c.lastFollowUpYear) >= 3));
+      if (overdue) {
+        const key = 'diagnosis_' + overdue.id + '_' + overdue.sinceYear;
+        if (S.medical.diagnosisReplies) delete S.medical.diagnosisReplies[key];
+        const scene = buildDiagnosisScene(S, {
+          conditionId: overdue.id, sinceYear: overdue.sinceYear, year: S.year, country: S.country,
+          text: `Your ${String(overdue.label).toLowerCase()} has been on your record untreated since ${overdue.sinceYear}, ${S.year - overdue.sinceYear} years now. The doctor asks again: start treatment now, or leave it and be asked again in three years.`
+        });
+        if (scene) {
+          scene.key = scene.key + '_followup_' + S.year;
+          scene.recurring = true;
+          overdue.lastFollowUpYear = S.year;
+          queueScene(S, scene, true);
+        }
+      }
+    }
+  }
+
   /* Active medical condition progression — disease death risk now comes
      from the mortality model (stage + treatment status), not a flat rate. */
   for (const cond of S.medical.conditions) {
@@ -576,6 +614,7 @@ export function triggerPlayerDeath(S, causeText = 'peacefully of natural causes'
   S.activeScene = null;
   S.sceneQueue = [];
   S.player.alive = false;
+  if (S.player.vitals) { S.player.vitals.health = 0; S.player.vitals.happiness = 0; }
   S.player.deathYear = S.year;
   S.player.deathCause = causeText;
   recordJournal(
@@ -606,18 +645,27 @@ export function computeLiveLegacyScore(S) {
    123, so a 24-year-old with every goal ticked read Legacy 96 of 100 before
    he had lived the life the score is about. Years lived is now a real share
    of the score, so a young life cannot sit near the top. */
+export function legacyDebtPenalty(S) {
+  let nw = 0; try { nw = computeNetWorthLocal(S); } catch (e) { nw = 0; }
+  if (!(nw < 0)) return 0;
+  /* Six-lives: legacy 78 with -3.4M net worth. Debt left behind is part
+     of the legacy: a negative estate costs up to 30 points, scaled by
+     how deep it is against a year's mid salary where that is known. */
+  return Math.min(30, 15 + Math.floor(Math.abs(nw) / 250000));
+}
 export function legacyScoreFor(S, completedGoals) {
   const closeBonds = closeBondCount(S);
-  return Math.min(
+  let nw = 0; try { nw = computeNetWorthLocal(S); } catch (e) { nw = 0; }
+  return Math.max(0, Math.min(
     100,
     Math.round(
       completedGoals * 12 +
       Math.min(10, closeBonds * 2) +
       Math.min(20, Math.floor(S.player.age / 4)) +
       (S.education.degrees.length ? 5 : 2) +
-      (((S.willPlan?.charityPct || 0) >= 10) ? 5 : 0)
-    )
-  );
+      (((S.willPlan?.charityPct || 0) >= 10 && nw > 0) ? 5 : 0)
+    ) - legacyDebtPenalty(S)
+  ));
 }
 
 /* v2.10 — why the Legacy Score stands where it does. The formula itself is
@@ -629,22 +677,27 @@ export function legacyScoreReasons(S) {
   const closeBonds = closeBondCount(S);
   const agePts = Math.min(20, Math.floor((S.player?.age || 0) / 4));
   const degreePts = (S.education?.degrees || []).length ? 5 : 2;
-  const charityPts = ((S.willPlan?.charityPct || 0) >= 10) ? 5 : 0;
+  let nw = 0; try { nw = computeNetWorthLocal(S); } catch (e) { nw = 0; }
+  const charityPts = ((S.willPlan?.charityPct || 0) >= 10 && nw > 0) ? 5 : 0;
+  const debtPenalty = legacyDebtPenalty(S);
   const reasons = [
     { text: `${completedGoals} of ${(S.goals || []).length} life goals finished`, points: completedGoals * 12, open: completedGoals < (S.goals || []).length },
     { text: `${closeBonds} close ${closeBonds === 1 ? 'bond' : 'bonds'} (people who trust you deeply)`, points: Math.min(10, closeBonds * 2), open: closeBonds < 5 },
     { text: `${S.player?.age || 0} years lived`, points: agePts, open: agePts < 20 },
     { text: (S.education?.degrees || []).length ? 'A degree earned' : 'No degree yet, some schooling done', points: degreePts, open: !(S.education?.degrees || []).length },
-    { text: charityPts ? 'Giving 10% or more to charity in your will' : 'No charitable gift in your will yet', points: charityPts, open: !charityPts }
+    { text: charityPts ? 'Giving 10% or more to charity in your will' : (S.willPlan?.charityPct || 0) >= 10 ? 'Charity in the will pays nothing while the estate is in debt' : 'No charitable gift in your will yet', points: charityPts, open: !charityPts }
   ];
+  if (debtPenalty > 0) reasons.push({ text: `Debts left behind: net worth ${formatMoney(Math.round(nw), S.country)}`, points: -debtPenalty, open: true });
   reasons.sort((a, b) => b.points - a.points);
   return reasons;
 }
 
 export function buildLegacySummary(S) {
   const record = buildPlayerEstateRecord(S);
-  const netWorth = record.gross;
-  const livingKids = S.relations.childIds.map(id => S.people[id]).filter(c => c && c.alive);
+  const netWorth = record.netEstate ?? record.gross;
+  const livingKids = [...new Set([...(S.relations.childIds || []),
+    ...Object.values(S.people || {}).filter(p => p && ((p.parentIds || []).includes('player') || ['child','son','daughter'].includes(p.role))).map(p => p.id)])]
+    .map(id => S.people[id]).filter(c => c && c.alive !== false && !c.absent);
   const completedGoals = completedGoalCount(S);
 
   const score = computeLiveLegacyScore(S);
@@ -1646,7 +1699,14 @@ export function buildBurnoutScene(S,{stageId,stageTitle,fee:originalFee,country:
     actually has, and the rest of the way back is the monthly recovery. */
  const hasJob=!!(S.career?.employed&&S.career?.job);
  return{key:stageId,baseId:stageId,maxPerLife:1,category:'health',title:stageTitle,burnoutSnapshot:{stageId,stageTitle,fee,country},
-  text:hasJob?'High strain. Reset your work pace or pay for a talking help session. Either eases things; neither fixes them in a day.':'High strain. Accept practical support or pay for a talking help session. Either eases things; neither fixes them in a day.',
+  /* Six-lives D: the words match the number that triggered the card.
+     Low happiness with low stress is not "high strain", and high
+     stress with steady happiness is not a collapsed mood. */
+  text:(() => { const stress = Math.round(S.player?.vitals?.stress ?? 0), happy = Math.round(S.player?.vitals?.happiness ?? 50);
+    const lead = stress >= 92 && happy <= 10 ? `Strain is high and happiness is low (stress ${stress}, happiness ${happy}).`
+      : stress >= 92 ? `Strain is high (stress ${stress}, peace of mind ${100 - stress}%), even though happiness is ${happy}.`
+      : `Happiness has fallen to ${happy}, even though strain is not high (stress ${stress}, peace of mind ${100 - stress}%).`;
+    return lead + (hasJob ? ' Reset your work pace or pay for a talking help session. Either eases things; neither fixes them in a day.' : ' Accept practical support or pay for a talking help session. Either eases things; neither fixes them in a day.'); })(),
   choices:[
    {label:hasJob?'Reset pace · no fee':'Accept practical support · no fee',effect:st=>{if(st.career.job)st.career.job.workMode='normal';st.player.vitals.stress=clamp(st.player.vitals.stress-25);st.player.vitals.happiness=clamp(st.player.vitals.happiness+12);recordJournalCapped(st,'work_pace_reset',['You reset your work pace and accepted practical support.','You slowed your work down and took the help offered.','You eased off at work and let people help.','You cut back your hours for a while and said yes to some help.','You stepped back from the pace you were keeping and took the support.'],'health',3);}},
    {label:'Talking help · '+formatMoney(fee,country),available:()=>S.country===country&&S.money.cash>=fee,effect:st=>{if(st.country!==country||st.money.cash<fee)return;walletMove(st,-fee,'Talking help session','medical');st.health??={};st.health.counselingSessions??=[];st.health.counselingSessions.push({stageId,year:st.year,month:st.month,fee,country});st.player.vitals.stress=clamp(st.player.vitals.stress-30);st.player.vitals.happiness=clamp(st.player.vitals.happiness+16);recordJournalCapped(st,'counseling_session',['You paid for a talking help session. It helps, but it is not a cure.','You booked a talking help session. It eased things without fixing them.','A talking help session took some of the weight off. It is support, not a cure.','You sat through a talking help session and came out a little lighter.'],'health',3);}}

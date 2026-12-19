@@ -81,6 +81,9 @@ export function vitalCauseRows(S, key) {
       rows.push({ label: 'Your home', detail: `${S.housing.crowdingHousehold} of you in ${S.housing.crowdingRooms === 1 ? 'one room' : `${S.housing.crowdingRooms} rooms`}, the crowding costs ${hit} happiness and adds ${hit} stress a month. A bigger place lifts it.` });
     }
     for (const j of journalThisYear(S, ['family', 'relationship', 'life', 'milestone'])) rows.push({ label: 'Lately', detail: j.text });
+    const stressNow = Math.round(p.vitals.stress ?? 0);
+    if (stressNow >= 70) rows.push({ label: 'Strain', detail: `Stress is ${stressNow} (peace of mind ${100 - stressNow}%). Strain reaches mood over time, especially if it ends in burnout.` });
+    else if ((p.vitals.happiness ?? 50) < 35) rows.push({ label: 'Strain', detail: `Strain is not the cause here: stress is ${stressNow} (peace of mind ${100 - stressNow}%), so low happiness is coming from the rows above, not from pressure.` });
     if (!rows.length) rows.push({ label: 'Right now', detail: 'Nothing big is pulling your mood either way. No illness, no strain, no recent joy or loss.' });
   }
   if (key === 'smarts') {
@@ -102,6 +105,11 @@ export function vitalCauseRows(S, key) {
     if (S.career?.employed && S.career.job?.workMode === 'overtime') rows.push({ label: 'Your work', detail: 'Overtime hours raise stress month by month.' });
     if (!S.career?.employed && !S.career?.retired && (p.age ?? 0) >= 18 && !S.education?.schoolId) rows.push({ label: 'No work', detail: 'Having no income of your own keeps stress up.' });
     if (stress < 30) rows.push({ label: 'Right now', detail: 'Little is pressing on you. A steady routine and no heavy debts keep stress low.' });
+    /* Six-lives D: peace and happiness are different numbers and can
+       disagree; say so instead of letting one contradict the other. */
+    const happy = Math.round(p.vitals.happiness ?? 50);
+    if (stress < 40 && happy < 35) rows.push({ label: 'Peace is not happiness', detail: `Your mind is fairly calm (peace of mind ${100 - Math.round(stress)}%) while happiness is low (${happy}%). Calm and contentment recover at different speeds; the Happiness rows name what is pulling mood down.` });
+    if (stress >= 70 && happy >= 60) rows.push({ label: 'Peace is not happiness', detail: `You are under real strain (peace of mind ${100 - Math.round(stress)}%) while happiness holds at ${happy}%. A good life can still be a strained one; the strain is what needs easing.` });
   }
   return rows;
 }

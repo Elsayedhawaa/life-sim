@@ -161,6 +161,17 @@ export function decisionDateWords(readyMonth) {
 }
 /* Every waiting application, with its decision date — the World tab clock.
    Old saves: applications lodged before labels existed still read by kind. */
+/* Six-lives Slice A: every lodged application ends in a recorded
+   decision, never a silent disappearance. The decision record is the
+   status the player can read after the pending row leaves the list. */
+export function recordVisaDecision(S, app, outcome, reason = '') {
+  S.legal.visaDecisions ??= [];
+  const label = app?.label || ({ tourist: 'Tourist visa', skilled: 'Work visa', gulf: 'Gulf work visa', study: 'Study abroad', sponsorship: 'Employer sponsorship', citizenship: 'Citizenship', chancenkarte: 'Germany Chancenkarte', golden: 'Golden / premium residency', family: 'Family / spouse residence' }[app?.kind] || 'Application');
+  const rec = { key: app?.key || null, kind: app?.kind || null, label, destCountry: app?.destCountry || app?.study?.dest || null, outcome, reason, year: S.year, month: S.month };
+  S.legal.visaDecisions.push(rec);
+  S.legal.visaDecisions = S.legal.visaDecisions.slice(-24);
+  return rec;
+}
 export function pendingApplicationsView(S) {
   return visaApps(S).map(a => ({
     kind: a.kind, key: a.key,
@@ -204,7 +215,7 @@ function lodgeVisaApplication(S, app) {
      month past the weeks on the card. One clock, one number. */
   const weeks = (app.weeks || (3 + randInt(S, 0, 5))) + (interview ? 4 : 0);
   const waitMonths = weeks > 6 ? 2 : 1;
-  const record = { ...app, appliedAt: visaMonthIndex(S), readyMonth: visaMonthIndex(S) + waitMonths, weeks, interview };
+  const record = { ...app, label: app.label || ({ tourist: 'Tourist visa', skilled: 'Work visa', gulf: 'Gulf work visa', study: 'Study abroad', sponsorship: 'Employer sponsorship', citizenship: 'Citizenship', chancenkarte: 'Germany Chancenkarte', golden: 'Golden / premium residency', family: 'Family / spouse residence' }[app.kind] || 'Application'), appliedAt: visaMonthIndex(S), readyMonth: visaMonthIndex(S) + waitMonths, weeks, interview };
   delete record.interviewChance;
   visaApps(S).push(record);
   return record;
@@ -983,10 +994,10 @@ function decideStudyAbroad(S,app){
   const border=checkCanCrossBorder(S);
   if(!border.ok||S.country===q.dest){
     if(app.reservedPlayer>0)walletMove(S,app.reservedPlayer,'Study abroad reservation refunded: the move could not go ahead','education');
-    recordJournal(S,`Your study move to ${q.uniName} could not go ahead (${border.ok?'you already live there':border.reason}). The reserved money is refunded.`,'education');
+    recordVisaDecision(S, app, 'refused', border.ok ? 'you already live there' : border.reason); recordJournal(S,`Your study move to ${q.uniName} could not go ahead (${border.ok?'you already live there':border.reason}). The reserved money is refunded.`,'education');
     return;
   }
-  recordJournal(S,`Your ${q.visaName} was approved. The ${studyConfirmationName(q.dest)} is on record; you travel this month.`,'visa');
+  recordVisaDecision(S, app, 'granted', 'student visa approved'); recordJournal(S,`Your ${q.visaName} was approved. The ${studyConfirmationName(q.dest)} is on record; you travel this month.`,'visa');
   const months=q.years*12+3,expiry=S.year*12+S.month-1+months;
   const moved=executeCountryRelocation(S,q.dest,{kind:'student_visa',permitName:q.visaName,sponsorName:q.uniName,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after:q});
   if(moved?.deferred){recordJournal(S,'Student visa approved. Resolve your business move before departure; university fees and relocation funds stay reserved.','education');return;}
@@ -1012,6 +1023,11 @@ export function gulfChannelLock(S, destCountry, channelId) {
   if (destCountry === S.country) return 'You already live here. Pick the other Gulf country above.';
   const border = borderLock(S);
   if (border) return border;
+  const pendingGulf = visaApps(S).find(a => a.kind === 'gulf');
+  if (pendingGulf) return `Your ${getCountry(pendingGulf.destCountry).name} application is already being processed. A decision is due in ${decisionDateWords(pendingGulf.readyMonth)}${pendingGulf.destCountry !== destCountry ? '; wait for it before applying to the other Gulf country' : ''}.`;
+  if (S.legal.gulfOffer) return 'You already hold a Gulf contract offer. Accept or refuse it first.';
+  const gulfBlock = visaApplicationBlock(S, `gulf_${destCountry}`, getCountry(destCountry).name);
+  if (gulfBlock) return gulfBlock;
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
   if (!ch) return 'Channel not found.';
   if (ch.reqDegree && S.education.degrees.length === 0) {
@@ -1140,31 +1156,55 @@ function grantGoldenResidency(S, app) {
 /* Decisions land here, in the monthly tick, weeks after the application. */
 export function processPendingVisaApplications(S) {
   const apps = visaApps(S);
+  /* An old or hand-built record with no decision date is decided now,
+     not left OPEN for ever. */
+  for (const a of apps) if (!Number.isFinite(a.readyMonth)) a.readyMonth = visaMonthIndex(S);
   const due = apps.filter(a => a.readyMonth <= visaMonthIndex(S));
   for (const app of due) {
     S.legal.pendingVisaApplications = S.legal.pendingVisaApplications.filter(a => a !== app);
     if (app.kind === 'tourist') {
-      const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === app.visaId);
-      if (!spec) continue;
+      const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === app.visaId)
+        || (String(app.visaId || '').startsWith('visit_') ? visitVisaSpecFor(String(app.visaId).slice(6), S.year) : null);
+      if (!spec) {
+        recordVisaDecision(S, app, 'refused', 'that visa category is no longer on the desk');
+        recordJournal(S, `Your ${app.label || 'tourist visa'} application was refused: that visa category is no longer on the desk. Apply again for a current category.`, 'visa');
+        visaCooldown(S, app.key, 1);
+        continue;
+      }
+      if ((spec.covers || []).some(c => (S.legal.citizenships || []).includes(c))) {
+        recordVisaDecision(S, app, 'granted', 'you are a citizen there and need no visitor visa');
+        recordJournal(S, `Your ${consularVisaFor(spec, S.year).label} application closed: you are a citizen there and need no visitor visa.`, 'visa');
+        continue;
+      }
       const era = consularVisaFor(spec, S.year);
       if (app.refusal) {
         S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
         recordJournal(S, `Embassy refusal for ${era.label} under ${era.ruleCode} (${app.refusal}; ${formatMoney(app.feeLocal, S.country)} fee forfeited).`, 'visa');
-        visaCooldown(S, app.key, 3);
+        visaCooldown(S, app.key, 3); recordVisaDecision(S, app, 'refused', app.refusal);
       } else if (app.borderline && chance(S, 0.15)) {
         S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
         recordJournal(S, `Embassy refusal for ${era.label} under ${era.ruleCode}: the officer was not persuaded you would return. The fee is forfeited.`, 'visa');
-        visaCooldown(S, app.key, 3);
+        visaCooldown(S, app.key, 3); recordVisaDecision(S, app, 'refused', 'the officer was not persuaded you would return');
       } else {
         S.legal.touristVisas.push({ id: spec.id, regionLabel: era.label, issuedYear: S.year, expiresYear: S.year + era.validYears, sponsor: app.sponsorRecord || null });
         try { ensurePassportBeforeVisas(S); } catch (e) {}
-        recordJournal(S, `Passport stamped! Granted ${era.validYears}-year ${era.label} visa${app.interview ? ' after your interview' : ''}.`, 'visa');
+        recordJournal(S, `Passport stamped! Granted ${era.validYears}-year ${era.label} visa${app.interview ? ' after your interview' : ''}.`, 'visa'); recordVisaDecision(S, app, 'granted', `${era.validYears}-year visa stamped`);
       }
     } else if (app.kind === 'skilled') {
-      if (S.country === app.destCountry) continue;
+      if (S.country === app.destCountry) {
+        recordVisaDecision(S, app, 'granted', 'you already live there');
+        recordJournal(S, `Your ${getCountry(app.destCountry).name} work visa application closed: you already live there, so no move was charged.`, 'visa');
+        continue;
+      }
+      if (!hasValidPassport(S)) {
+        recordVisaDecision(S, app, 'refused', 'your passport had expired by the decision date');
+        recordJournal(S, `Your ${getCountry(app.destCountry).name} work visa was refused: your passport had expired by the decision date. Renew it and apply again.`, 'visa');
+        visaCooldown(S, app.key, 1);
+        continue;
+      }
       walletMove(S, -app.chargeLocal, `Visa & international relocation to ${countryNameInSentence(app.destCountry)}`, 'visa');
       recordJournal(S, `Your ${getCountry(app.destCountry).name} work visa was approved${app.interview ? ' after an interview' : ''}. You move this month.`, 'visa');
-      grantSkilledVisa(S, app);
+      recordVisaDecision(S, app, 'granted', 'work visa approved'); grantSkilledVisa(S, app);
     } else if (app.kind === 'gulf') {
       const ch = GULF_ENTRY_CHANNELS.find(c => c.id === app.channelId);
       if (ch && ch.scamRisk > 0 && app.feeLocal > 0 && chance(S, ch.scamRisk)) { /* no fee paid, no commission to lose (phase1 guard, at phase2 decision time) */
@@ -1172,34 +1212,40 @@ export function processPendingVisaApplications(S) {
         S.player.vitals.stress = clamp(S.player.vitals.stress + 18);
         S.player.vitals.happiness = clamp(S.player.vitals.happiness - 14);
         recordJournal(S, `The ${gulfChannelLabel(ch, S.year).toLowerCase()} disappeared with your ${formatMoney(app.feeLocal, S.country)} commission. The promised visa number never existed${S.year >= 2000 ? ' in the ministry portal' : ' on the ministry books'}.`, 'visa');
-        visaCooldown(S, app.key, 3);
+        visaCooldown(S, app.key, 3); recordVisaDecision(S, app, 'refused', 'the broker disappeared with the commission');
       } else if (!chance(S, app.successProb)) {
         recordJournal(S, `Your ${getCountry(app.destCountry).name} application via ${app.channelLabel} didn’t result in a contract offer this round.`, 'career');
-        visaCooldown(S, app.key, 3);
+        visaCooldown(S, app.key, 3); recordVisaDecision(S, app, 'refused', 'no contract offer this round');
       } else if (app.bundle) {
         /* The offers came back. Accepting one is the player's choice;
            the flight is paid then, not now. */
         S.legal.gulfOffer = app.bundle;
         recordJournal(S, `${app.bundle.options.length} contract offer${app.bundle.options.length === 1 ? '' : 's'} came back from ${getCountry(app.destCountry).name}. Read them and accept one or refuse.`, 'visa');
-        const scene = buildGulfOfferScene(S, app.bundle);
+        recordVisaDecision(S, app, 'granted', 'contract offers to accept or refuse'); const scene = buildGulfOfferScene(S, app.bundle);
         if (scene) { if (!S.activeScene) S.activeScene = scene; else queueScene(S, scene, true); }
       } else {
         recordJournal(S, `Your ${getCountry(app.destCountry).name} contract and visa came through. You travel this month.`, 'visa');
-        grantGulfVisa(S, app);
+        recordVisaDecision(S, app, 'granted', 'contract and visa approved'); grantGulfVisa(S, app);
       }
     } else if (app.kind === 'sponsorship') {
       const kind = (S.country === 'sau' || S.country === 'uae') ? 'gulf_iqama' : 'work_visa';
       transitionResidency(S, kind, { permitName: `${getCountry(S.country).adjective} Sponsored Work Visa`, sponsorName: app.employer, expiresYear: S.year + 3, expiresMonth: S.month, graceMonthsLeft: 0, force: true });
       S.legal.blockedAccount = null;
-      recordJournal(S, `${app.employer} sponsored you. Your work visa is approved for three years.`, 'visa');
+      recordJournal(S, `${app.employer} sponsored you. Your work visa is approved for three years.`, 'visa'); recordVisaDecision(S, app, 'granted', 'sponsored work visa approved for three years');
     } else if (app.kind === 'chancenkarte') {
-      grantChancenkarte(S, app);
+      recordVisaDecision(S, app, 'granted', 'Chancenkarte approved'); grantChancenkarte(S, app);
     } else if (app.kind === 'golden') {
-      grantGoldenResidency(S, app);
+      recordVisaDecision(S, app, 'granted', 'residency approved'); grantGoldenResidency(S, app);
     } else if (app.kind === 'citizenship') {
       decideCitizenshipApplication(S, app);
     } else if (app.kind === 'study') {
       decideStudyAbroad(S, app);
+    } else if (app.kind === 'family') {
+      decideFamilyRoute(S, app);
+    } else {
+      recordVisaDecision(S, app, 'refused', 'the desk could not decide this application as lodged');
+      recordJournal(S, `Your ${app.label || 'visa'} application was refused: the desk could not decide it as lodged. Apply again on a current route.`, 'visa');
+      if (app.key) visaCooldown(S, app.key, 1);
     }
   }
   return due.length;
@@ -1496,6 +1542,8 @@ export function sponsorTrackForDegree(deg) {
 export function skilledVisaLock(S, destCountry) {
   const border = borderLock(S);
   if (border) return border;
+  const skilledBlock = visaApplicationBlock(S, `skilled_${destCountry}`, getCountry(destCountry).name);
+  if (skilledBlock) return skilledBlock;
   if (destCountry === S.country) return 'Already residing here.';
   if (['sau', 'uae'].includes(destCountry)) return gulfChannelLock(S, destCountry, 'direct_portal');
   if (!SKILLED_MIGRATION_RULES[destCountry]) return 'No skilled route is recorded for that destination.';
@@ -1581,6 +1629,9 @@ export function applyDirectSkilledVisa(S, destCountry) {
 export function premiumResidencyQuote(S,destCountry=S.country,tier='permanent'){
  if(S.year<2019||!['sau','uae'].includes(destCountry)||!['annual','permanent'].includes(tier))return{ok:false,msg:'This residency route is not open to you.'};
  if(S.legal.citizenships.includes(destCountry)||S.legal.residency.kind==='golden_visa'&&S.country===destCountry)return{ok:false,msg:'Already holds this status.'};
+ if(!hasValidPassport(S))return{ok:false,msg:'Your passport is expired. Renew it on the Passport & World screen first.'};
+ const goldenBlock=visaApplicationBlock(S,`golden_${destCountry}`,destCountry==='sau'?'Saudi premium residency':'UAE golden visa');
+ if(goldenBlock)return{ok:false,msg:goldenBlock};
  const fee=destCountry==='sau'?Math.round(convertCurrency(eraLocalCost(tier==='annual'?100000:800000,'sau',S.year),'sau',S.country,S.year)):Math.round(convertCurrency(1250,'usa',S.country,S.year));
  const capital=destCountry==='uae'?Math.round(convertCurrency(eraLocalCost(2000000,'uae',S.year),'uae',S.country,S.year)):0;
  return{ok:true,fee,capital,eligible:S.money.cash>=fee&&S.money.cash+S.money.savings-fee>=capital,destCountry,tier};
@@ -1608,7 +1659,82 @@ export function applyPremiumOrGoldenResidency(S, destCountry, tier = 'permanent'
   return { ok: true, pending: true, msg: `Papers sent. The ${permitLabel} decision is due in about ${app.weeks} weeks (${decisionDateWords(app.readyMonth)}).` };
 }
 
+/* Six-lives Slice A: the family route recognises the spouse who is
+   already here. A spouse record may carry residenceCountry, country or
+   nationality; any of them naming this country, with the spouse alive
+   and not separated, is a spouse here. */
+export function spouseHereForFamilyRoute(S) {
+  return (S.relations?.spouseIds || []).map(id => S.people?.[id])
+    .find(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated'
+      && [sp.residenceCountry, sp.country].includes(S.country)) || null;
+}
+export function familyRouteLock(S) {
+  if ((S.legal.citizenships || []).includes(S.country)) return 'You are a citizen here; no family residence permit applies.';
+  const sp = spouseHereForFamilyRoute(S);
+  if (!sp) return 'No spouse lives here on your record, so no family route is open.';
+  if (!hasValidPassport(S)) return 'Your passport is expired. Renew it on the Passport & World screen first.';
+  const block = visaApplicationBlock(S, 'family_route', 'family / spouse residence');
+  if (block) return block;
+  if (S.legal.residency.kind === 'permanent_resident') return 'You already hold permanent residence here.';
+  if (S.legal.residency.familySponsored && S.legal.residency.kind === 'work_visa') return 'You already hold family / spouse residence here.';
+  return '';
+}
+export function applyFamilyRoute(S) {
+  const lock = familyRouteLock(S);
+  if (lock) return { ok: false, msg: lock };
+  const sp = spouseHereForFamilyRoute(S);
+  const fee = Math.round(convertCurrency(600, 'usa', S.country, S.year));
+  if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the family residence application. ${MODELLED_MARK}` };
+  walletMove(S, -fee, `Family / spouse residence application (${sp.firstName})`, 'visa');
+  const app = lodgeVisaApplication(S, { key: 'family_route', kind: 'family', label: 'Family / spouse residence', destCountry: S.country, spouseId: sp.id, chargeLocal: fee, interviewChance: 0.25 });
+  recordJournal(S, `Applied for family / spouse residence here through ${sp.fullName || sp.firstName}, who lives here. A decision is due in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks).`, 'visa');
+  return { ok: true, pending: true, msg: `Application sent. The family residence decision is due in about ${app.weeks} weeks.` };
+}
+function decideFamilyRoute(S, app) {
+  const sp = spouseHereForFamilyRoute(S);
+  if (!sp || (S.legal.citizenships || []).includes(S.country)) {
+    recordVisaDecision(S, app, 'refused', 'no spouse lives here on the record at the decision date');
+    recordJournal(S, 'Your family / spouse residence application was refused: no spouse lives here on your record at the decision date.', 'visa');
+    visaCooldown(S, app.key, 3);
+    return;
+  }
+  transitionResidency(S, 'work_visa', { permitName: `${getCountry(S.country).adjective} Family / Spouse Residence`, sponsorName: sp.fullName || sp.firstName, sponsorArchetype: null, expiresYear: S.year + 3, expiresMonth: S.month, familySponsored: true, graceMonthsLeft: 0, force: true });
+  recordVisaDecision(S, app, 'granted', 'family / spouse residence approved for three years');
+  recordJournal(S, `Family / spouse residence approved through ${sp.fullName || sp.firstName} for three years, with the right to work. The months count toward settlement.`, 'visa');
+}
+
+/* Citizenship eligibility in one place: the monthly offer, the World
+   tab button and the application all read it. Permanent residence is
+   not a prerequisite where the citizenship threshold is reached first
+   (Turkey) or in the same year as settlement (Netherlands, France). */
+export function citizenshipEligibility(S) {
+  const rules = SKILLED_MIGRATION_RULES[S.country];
+  const counted = legalMonthsCounted(S).counted;
+  const years = rules?.citizenshipYears || 6;
+  const base = { countedMonths: counted, citizenshipYears: years, fee: Math.round(convertCurrency(1000, 'usa', S.country, S.year)) };
+  if (!rules?.citizenshipNaturalization) return { ...base, ok: false, reason: 'No citizenship-by-residence route is recorded here.' };
+  if ((S.legal.citizenships || []).includes(S.country)) return { ...base, ok: false, reason: 'You are already a citizen here.' };
+  if (!['permanent_resident', 'work_visa', 'post_study_work', 'golden_visa'].includes(S.legal.residency.kind))
+    return { ...base, ok: false, reason: 'Citizenship needs a settled work, family, golden or permanent residence permit first.' };
+  if (counted < years * 12) return { ...base, ok: false, reason: `Citizenship opens after ${years} counted years here; you have ${Math.floor(counted / 12)} counted year${Math.floor(counted / 12) === 1 ? '' : 's'} (${counted} counted months, student time counts half).` };
+  if (!hasValidPassport(S)) return { ...base, ok: false, reason: 'Your passport is expired. Renew it on the Passport & World screen first.' };
+  if (S.legal.citizenshipCeremony) return { ...base, ok: false, reason: 'Your citizenship ceremony is already booked.' };
+  const block = visaApplicationBlock(S, 'citizenship', getCountry(S.country).name);
+  if (block) return { ...base, ok: false, reason: block };
+  return { ...base, ok: true, reason: '' };
+}
+export function applyCitizenship(S) {
+  const e = citizenshipEligibility(S);
+  if (!e.ok) return { ok: false, msg: e.reason };
+  if (S.money.cash < e.fee) return { ok: false, msg: `Need ${formatMoney(e.fee, S.country)} for the naturalisation application. ${MODELLED_MARK}` };
+  walletMove(S, -e.fee, `Naturalisation application (${getCountry(S.country).name})`, 'visa');
+  const app = lodgeVisaApplication(S, { key: 'citizenship', kind: 'citizenship', label: `${getCountry(S.country).adjective} citizenship`, destCountry: S.country, weeks: 8 });
+  recordJournal(S, `You applied for ${getCountry(S.country).adjective} citizenship and sat the test. The decision takes about two months.`, 'visa');
+  return { ok: true, pending: true, msg: `Application sent. The citizenship decision is due in ${decisionDateWords(app.readyMonth)}.` };
+}
+
 export function sponsorFamilyReunification(S) {
+  if (!hasValidPassport(S)) return { ok: false, msg: 'Your passport is expired. Renew it on the Passport & World screen first.' };
   const abroadSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(sp => sp && sp.alive && sp.residenceCountry !== S.country);
   /* Children abroad can join even when the spouse already lives here;
      that used to be a dead end with no route at all. */
@@ -2193,6 +2319,7 @@ export function restoreSponsorExitScene(S, saved) {
 
 export function renewCurrentPermit(st){
  const q=permitRenewalQuote(st);if(!q.ok)return q;
+ if(!hasValidPassport(st)){recordJournal(st,'Permit renewal refused. Your passport has expired; renew it on the Passport & World screen first, then renew the permit.','visa');return{ok:false,msg:'Your passport is expired. Renew it on the Passport & World screen first.'};}
  const r2 = st.legal.residency;
  /* Deterministic refusals (no sponsor job, no enrolment) are decided
     before the fee: the fee used to be taken first and kept. A sponsor who
@@ -2367,12 +2494,13 @@ export function tickVisaAndLegalMonthly(S) {
     res._prBlockedNoted = true;
     recordJournal(S, `A year of legal residence in ${countryNameInSentence(S.country)}, but there is no permanent residency route for expats here, so these years will never convert to PR or citizenship.`, 'visa');
   }
-  if (rules && rules.prYears && res.kind === 'work_visa' && (res.legalMonths || 0) >= rules.prYears * 12 && S.career.employed) {
+  if (rules && rules.prYears && ['work_visa', 'post_study_work', 'golden_visa'].includes(res.kind) && countedMonths >= rules.prYears * 12 && (res.kind !== 'work_visa' || S.career.employed || res.familySponsored)) {
     transitionResidency(S, 'permanent_resident', { permitName: `${getCountry(S.country).adjective} Permanent Residency`, expiresYear: null, force: true });
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 12);
     recordJournal(S, `Granted ${res.permitName} after ${rules.prYears} years of legal skilled residence!`, 'milestone');
-  } else if (
-    rules && rules.citizenshipNaturalization && res.kind === 'permanent_resident' &&
+  }
+  if (
+    rules && rules.citizenshipNaturalization && ['permanent_resident', 'work_visa', 'post_study_work', 'golden_visa'].includes(res.kind) &&
     countedMonths >= (rules.citizenshipYears || 6) * 12 &&
     res.citizenshipOfferYear !== S.year &&
     !visaApps(S).some(a => a.kind === 'citizenship') &&
@@ -2613,7 +2741,7 @@ export function embassyDeskSpecs(S) {
      several countries stays while any of them is foreign to you. */
   const own = new Set([...(S.legal?.citizenships || []), S.country]);
   return [...consularVisasForYear(S.year), ...generic]
-    .filter(v => v && v.covers.some(c => !own.has(c)));
+    .filter(v => v && !v.covers.some(c => (S.legal?.citizenships || []).includes(c)) && v.covers.some(c => !own.has(c)));
 }
 export function needsTouristVisaFor(S, destCountry) {
   if (!destCountry || destCountry === S.country) return null;
@@ -2637,6 +2765,7 @@ export function applyConsularTouristVisa(S, visaId) {
   const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === visaId)
     || (String(visaId || '').startsWith('visit_') ? visitVisaSpecFor(String(visaId).slice(6), S.year) : null);
   if (!spec) return { ok: false, msg: 'Visa category not found.' };
+  if ((spec.covers || []).some(c => (S.legal.citizenships || []).includes(c))) return { ok: false, msg: 'You are a citizen there. Citizens do not apply for a visitor visa to their own country. No fee is due.' };
   if (visaFreeForSpec(S, spec)) return { ok: false, msg: 'Your passport enters with no tourist visa. No fee is due.' };
 
   const border = checkCanCrossBorder(S);
@@ -2801,11 +2930,12 @@ function decideCitizenshipApplication(S, app) {
   if (!chance(S, passProb)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
     recordJournal(S, `Your ${cObj.adjective} citizenship application was refused: you did not pass the test. You can apply again in 6 months.`, 'visa');
+    recordVisaDecision(S, app, 'refused', 'citizenship test not passed');
     visaCooldown(S, 'citizenship', 6);
     return;
   }
   S.legal.citizenshipCeremony = { country: app.destCountry, at: visaMonthIndex(S) + 1 };
-  recordJournal(S, `You passed the ${cObj.adjective} citizenship test. Your ceremony is next month.`, 'visa');
+  recordJournal(S, `You passed the ${cObj.adjective} citizenship test. Your ceremony is next month.`, 'visa'); recordVisaDecision(S, app, 'granted', 'citizenship test passed; ceremony next month');
 }
 function buildCitizenshipCeremony(S, q) {
   const cObj = getCountry(q.country);
@@ -2832,7 +2962,7 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
         choices: [
           {
             label: `Apply now (${formatMoney(citFee, S.country)} ${MODELLED_MARK})`,
-            available: st => st.money.cash >= citFee,
+            available: st => st.money.cash >= citFee && hasValidPassport(st),
             effect: (st) => {
               const block = visaApplicationBlock(st, 'citizenship', cObj.name);
               if (block) { recordJournal(st, block, 'visa'); return; }
@@ -2854,7 +2984,7 @@ export function buildMonthlyResidencyScene(S,q){
  if(q.type==='grace')return r.kind==='undocumented'&&st.homeCountry===q.homeCountry;
  if(q.type==='renewal')return r.kind===q.kind&&r.expiresYear===q.expiresYear&&r.expiresMonth===q.expiresMonth&&permitRenewalQuote(st).ok&&permitRenewalQuote(st).fee===q.fee;
  if(q.type==='ceremony')return !!st.legal.citizenshipCeremony&&st.legal.citizenshipCeremony.country===q.country&&!st.legal.citizenships.includes(q.country);
- const rules=SKILLED_MIGRATION_RULES[q.country];return r.kind==='permanent_resident'&&rules?.citizenshipNaturalization&&legalMonthsCounted(st).counted>=(rules.citizenshipYears||6)*12&&st.year===q.year&&!st.legal.citizenships.includes(q.country)&&!visaApps(st).some(a=>a.kind==='citizenship');};
+ const rules=SKILLED_MIGRATION_RULES[q.country];return ['permanent_resident','work_visa','post_study_work','golden_visa'].includes(r.kind)&&rules?.citizenshipNaturalization&&legalMonthsCounted(st).counted>=(rules.citizenshipYears||6)*12&&st.year===q.year&&!st.legal.citizenships.includes(q.country)&&!visaApps(st).some(a=>a.kind==='citizenship');};
  if(!valid(S))return null;
  const scene=q.type==='grace'?buildMonthlyGrace(S,q):q.type==='renewal'?buildMonthlyRenewal(S,q):q.type==='ceremony'?buildCitizenshipCeremony(S,q):buildMonthlyCitizenship(S,q);
  scene.monthlyResidencySnapshot=q;

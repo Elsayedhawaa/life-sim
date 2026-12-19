@@ -190,12 +190,15 @@ export function buildPlayerEstateRecord(S) {
   const f = S.familyFortune;
   const stakeValue = f?.own && f.company && !f.company.sold
     ? Math.max(0, Math.round((Number(f.companyLocal) || 0) * (Number(f.own.player) || 0) / 100)) : 0;
-  const baseLines = netWorthLines(S).filter(l => !String(l.id).startsWith('company:') && l.id !== 'familyStake');
+  const baseLines = netWorthLines(S).filter(l => !String(l.id).startsWith('company:') && l.id !== 'familyStake' && l.id !== 'pension'); /* pension is a survivor benefit, not estate cash */
   const base = baseLines.reduce((n, l) => n + l.value, 0);
   const soldValue = sold.reduce((n, x) => n + x.value, 0);
   const namedValue = named.reduce((n, x) => n + x.value, 0);
   const cashGross = base + soldValue + stakeValue;
-  const gross = Math.max(0, cashGross + namedValue);
+  const netEstate = cashGross + namedValue;
+  const grossAssets = baseLines.filter(l=>l.value>0).reduce((n,l)=>n+l.value,0) + soldValue + stakeValue + namedValue;
+  const estateDebts = -baseLines.filter(l=>l.value<0).reduce((n,l)=>n+l.value,0);
+  const gross = Math.max(0, netEstate);
   const mahr = deferredMahrDebt(S, 'player');
   const mahrPaid = Math.min(mahr.owed || 0, gross);
   const charityPct = Math.max(0, Math.min(33, Number(S.willPlan?.charityPct) || 0));
@@ -231,7 +234,9 @@ export function buildPlayerEstateRecord(S) {
   const settlement = {
     ok: !!split.ok, reason: split.ok ? null : (split.reason || null),
     law: split.law || null, lawLabel: split.lawLabel || null,
-    estate: { total: gross - tax, gross, parts, debts: 0, net: gross - tax, country: S.country },
+    estate: { total: netEstate - tax, gross: grossAssets, debts: estateDebts, net: netEstate - tax, parts, country: S.country, insolvent: netEstate <= 0 },
+    insolvent: netEstate <= 0, charityWilledPct: charityPct,
+    charityNote: charityPct > 0 && charity === 0 && netEstate <= 0 ? `The will leaves ${charityPct}% to charity, but the debts are larger than the estate, so there is nothing for charity or the heirs to take.` : null,
     charity, charityPct, charityBase: Math.max(0, gross - mahrPaid), tax, estateTax: tax,
     distributable, distributableCash, lines: [...cashLines, ...companyLines], cashLines, companyLines,
     mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
@@ -242,7 +247,7 @@ export function buildPlayerEstateRecord(S) {
   };
   const record = {
     deathYear: S.year, deathMonth: S.month, country: S.country,
-    gross, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax,
+    gross, netEstate, grossAssets, estateDebts, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax,
     cashCharge, distributableCash, named, sold, closedExcluded: closedExcluded.map(x => x.name), closedExcludedBusinesses: closedExcluded, settlement,
     companies: named.map(x => ({ id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, equity: x.biz.equityOwned ?? 100, value: x.value, charge: x.charge }))
   };

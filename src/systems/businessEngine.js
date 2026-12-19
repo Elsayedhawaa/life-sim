@@ -2688,14 +2688,14 @@ export function sellBusiness(S, bizRef) {
   if (!biz || biz.dead || !(S.career.businesses || []).includes(biz)) return { ok: false, msg: 'No active owned business.' };
   if((biz.contracts?.orders||[]).some(o=>['backlog','working','late'].includes(o.status)))return{ok:false,msg:'Deliver or cancel customer contracts before selling.'};if((biz.growth?.locations||[]).some(l=>l.site))return{ok:false,msg:'Merge separate site records before selling the company.'};if((biz.familyCoOwners||[]).some(c=>c.equityPercent>0))return{ok:false,msg:'Resolve family stakes before selling. Buy back their shares in Money.'};
   if((S.companyEstateReviews||[]).some(r=>r.companyId===biz.id&&r.dispute==='open'))return{ok:false,msg:'Resolve the estate dispute in Finance before selling.'};
-  const valuation = businessValuation(biz);
-  const exit = settleBusinessExitDebt(S, biz, valuation,businessValuation({...biz,equityOwned:100}));
+  const valuation = businessValuation(biz, S);
+  const exit = settleBusinessExitDebt(S, biz, valuation,businessValuation({...biz,equityOwned:100}, S));
   const bName = biz.name;
   const equityPct = Math.round(biz.equityOwned ?? 100);
   S.career.businesses = (S.career.businesses || []).filter(b => b.id !== biz.id);
   syncBusinessMirror(S);
   walletMove(S, exit.proceeds, `Exited & sold ${bName}, after unpaid bills`, 'business');
-  recordJournal(S, `Sold ${bName} to a buyer: ${formatMoney(valuation, S.country)} gross for your ${equityPct}% share, ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} paid to you.`, 'milestone');
+  recordJournal(S, `Sold ${bName} to a buyer: ${formatMoney(Math.round(convertCurrency(valuation, biz.figuresCurrency || biz.country || S.country, S.country, S.year)), S.country)} gross for your ${equityPct}% share, ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} paid to you.`, 'milestone');
   return { ok: true, msg: `Sold ${bName}: ${formatMoney(exit.proceeds, S.country)} paid to you after ${formatMoney(exit.debtPaid, S.country)} of bills${exit.shortfall ? `; ${formatMoney(exit.shortfall, S.country)} still owed in collections` : ''}.`, ...exit };
 }
 
@@ -2740,7 +2740,7 @@ export function closeBusiness(S, biz, reason, opts = {}) {
   if (!opts.viaSettlement && exit.proceeds > 0) {
     walletMove(S, exit.proceeds, `Money from selling parts sale, ${target.name} (${reason})`, 'business');
   }
-  recordJournal(S, `${target.name} closed (${reason}). Sold off for ${formatMoney(salvage, S.country)} in money from selling parts; ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} returned to you.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`, 'money');
+  recordJournal(S, `${target.name} closed (${reason}). Sold off for ${formatMoney(Math.round(convertCurrency(salvage, target.figuresCurrency || target.country || S.country, S.country, S.year)), S.country)} in money from selling parts; ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} returned to you.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`, 'money');
   /* quietScene (v2.11 merge): the relocation decision scene already
      tells the player the business closed — queueing the engine's
      "Has Closed" scene too would say it twice. The journal above

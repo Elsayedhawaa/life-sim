@@ -17,7 +17,7 @@
    Where the save does not hold the heirs, it refuses with a reason and the
    card prints that reason instead of a guess. */
 
-import { computeNetWorthLocal } from '../core/schema.js';
+import { computeNetWorthLocal, netWorthLines } from '../core/schema.js';
 import { convertCurrency } from '../data/economy.js';
 
 const isParentRole = (p) => p && (p.role === 'father' || p.role === 'mother');
@@ -34,21 +34,32 @@ export function heirsOf(S, deceasedId) {
       if (c?.stage === 'married') for (const pid of c.partners || []) if (pid !== 'player') spouseIdSet.add(pid);
     }
     for (const person of Object.values(S.people || {})) {
-      if (person && person.alive && (person.role === 'spouse')
-        && person.maritalStatus !== 'divorced' && person.maritalStatus !== 'widowed') spouseIdSet.add(person.id);
+      /* Six-lives: a wife recorded as role 'partner' with a married status
+         (Chihiro, Alina) is still a wife to the estate; alive is only
+         false when death was recorded, an absent flag is not death. */
+      if (person && person.alive !== false && !person.absent
+        && ((person.role === 'spouse' && person.maritalStatus !== 'divorced' && person.maritalStatus !== 'widowed')
+          || ((person.role === 'partner' || person.role === 'spouse') && person.maritalStatus === 'married')
+          || (person.spouseIds || []).includes('player') && person.maritalStatus === 'married'))
+        spouseIdSet.add(person.id);
+    }
+    if (S.relations?.partnerId) {
+      const pp = S.people?.[S.relations.partnerId];
+      if (pp && pp.maritalStatus === 'married') spouseIdSet.add(pp.id);
     }
     for (const id of spouseIdSet) {
       const sp = S.people?.[id];
-      if (sp && sp.alive && sp.role !== 'ex_spouse' && sp.maritalStatus !== 'divorced') out.spouses.push(sp);
+      if (sp && sp.alive !== false && !sp.absent && sp.role !== 'ex_spouse' && sp.role !== 'ex_partner' && sp.maritalStatus !== 'divorced') out.spouses.push(sp);
     }
     out.spouse = out.spouses[0] || null;
     const childIdSet = new Set(S.relations?.childIds || []);
     for (const person of Object.values(S.people || {})) {
-      if (person && person.alive && ((person.parentIds || []).includes('player') || person.role === 'child')) childIdSet.add(person.id);
+      if (person && person.alive !== false && ((person.parentIds || []).includes('player')
+        || ['child', 'son', 'daughter'].includes(person.role))) childIdSet.add(person.id);
     }
     for (const id of childIdSet) {
       const c = S.people?.[id];
-      if (c && c.alive) out.children.push(c);
+      if (c && c.alive !== false && !c.absent) out.children.push(c);
     }
     /* The player's parents are the two people on the relations record.
        Anyone else carrying a father/mother role (a father-in-law, a
@@ -60,7 +71,7 @@ export function heirsOf(S, deceasedId) {
       /* Only when the relations record itself is gone does a lone
          father/mother-role person stand in for that parent. */
       if (id && !p) p = Object.values(S.people || {}).find(x => x && x.alive && x.role === slot) || null;
-      if (p && p.alive && !out.parents.some(x => x.id === p.id)) out.parents.push(p);
+      if (p && p.alive !== false && !p.absent && !out.parents.some(x => x.id === p.id)) out.parents.push(p);
     }
     /* The save records the player's brothers and sisters as the children of the same father and mother, so each is a full
        sibling (Law 77/1943 arts 13, 17, 19, 20). Half-siblings are not recorded. */
@@ -152,30 +163,29 @@ export function estateValue(S, deceasedId) {
        savings, certificates, investments, gold, pension, cars and the home.
        Each named part is printed, and the remainder is named too, so the
        column adds to the total. */
-    const cash = Math.round(Number(S.money?.cash) || 0);
-    const savings = Math.round(Number(S.money?.savings) || 0);
-    const certs = (S.money?.certificates || []).reduce((n, c) => n + (Number(c.principal) || 0), 0);
-    const invs = (S.investments || []).reduce((n, i) => n + Math.max(0, Number(i.valueLocal) || 0), 0);
-    if (cash > 0) parts.push({ label: 'cash in hand', amount: cash });
-    if (savings > 0) parts.push({ label: 'savings', amount: savings });
-    if (certs > 0) parts.push({ label: 'bank certificates', amount: Math.round(certs) });
-    if (invs > 0) parts.push({ label: 'investments', amount: Math.round(invs) });
-    /* A pension is not estate cash in any of the lives: the pot pays a
-       survivor benefit to a spouse under the pension's own rules, it is
-       not divided among heirs. It leaves the estate total here and is
-       reported separately as survivorPension. */
+    /* Six-lives: the estate IS the net-worth lines, named one by one,
+       less the pension (survivor benefit, below). Gross assets and debts
+       are separate, so a negative estate reads negative instead of a
+       floored zero with positive parts that do not add up, and an owned
+       home (Agami) is a named part, never folded into 'the rest'. */
+    const lines = netWorthLines(S).filter(l => l.id !== 'pension');
+    for (const l of lines) {
+      const label = l.id === 'cash' ? 'cash in hand'
+        : /^(home|land|car):/.test(l.id) ? 'the sale of ' + l.label
+        : l.label.toLowerCase();
+      parts.push({ id: l.id, label, amount: l.value });
+    }
     const pen = S.career?.market?.pension;
     const pensionPot = Math.max(0, Math.round((Number(pen?.pot) || 0) + (Number(pen?.paidOut?.remaining) || 0)));
     const monthlyPension = Math.max(0, Math.round(Number(S.career?.monthlyPension) || 0));
-    const total = Math.max(0, Math.round(computeNetWorthLocal(S)) - pensionPot);
-    const named = parts.reduce((n, p) => n + p.amount, 0);
-    const rest = total - named;
-    if (rest > 0) parts.push({ label: 'the rest of what you own: cars, the home, gold, business stakes', amount: rest });
-    else if (rest < 0 && parts.length) parts[parts.length - 1].amount += rest;
-    const sum = parts.reduce((n, p) => n + p.amount, 0);
+    const grossAssets = parts.filter(p => p.amount > 0).reduce((n, p) => n + p.amount, 0);
+    const debts = -parts.filter(p => p.amount < 0).reduce((n, p) => n + p.amount, 0);
+    const net = grossAssets - debts;
     const heirs = heirsOf(S, 'player');
     const survivor = heirs?.spouse || null;
-    return { total: sum, gross: sum, debts: 0, net: sum, parts, country: d.residenceCountry || S.country,
+    return { total: net, gross: grossAssets, debts, net, parts, country: d.residenceCountry || S.country,
+      netWorth: Math.round(computeNetWorthLocal(S)), pensionExcluded: pensionPot,
+      insolvent: net <= 0,
       survivorPension: (pensionPot > 0 || monthlyPension > 0) ? {
         pot: pensionPot, monthlyPension,
         survivorId: survivor?.id || null, survivorName: survivor ? (survivor.fullName || survivor.firstName) : null,
@@ -259,7 +269,7 @@ export function deferredMahrDebt(S, deceasedId) {
     /* Four-lives Slice A: deferred mahr is a debt only where the
        marriage contract carries one. A USA or UK marriage creates no
        mahr debt on the estate, whatever a stale record holds. */
-    if (!['egy', 'sau', 'uae'].includes(c.country || S.country)) continue;
+    if (!['egy', 'sau', 'uae'].includes(c.country || S.country) && !['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase())) continue;
     const owed = Math.max(0, Math.round((Number(c.money?.mahrDeferred) || 0) - (Number(c.money?.mahrDeferredPaid) || 0)));
     if (owed > 0) wives.push({ wifeId: (c.partners || []).find(pid => pid !== 'player') || null, coupleId: c.id, owed });
   }
@@ -317,7 +327,8 @@ export function estateSettlement(S, deceasedId, opts = {}) {
      charity percentage is struck on what is left, not on the whole. */
   const mahr = deferredMahrDebt(S, deceasedId);
   const afterDebt = opts.mahrApplied ? Math.max(0, pool) : Math.max(0, pool - (mahr.owed || 0));
-  const charityPct = opts.chargesApplied ? 0 : clampPct(willPlan?.charityPct);
+  const charityWilledPct = clampPct(willPlan?.charityPct);
+  const charityPct = opts.chargesApplied ? 0 : charityWilledPct;
   const charity = Math.round(afterDebt * charityPct / 100);
   const distributable = afterDebt - charity;
   const hasChildren = h.children.length > 0;
@@ -356,7 +367,10 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     const wifeLines = lines.filter(l => l.relation === 'wife');
     const primary = willPlan?.primaryHeirId ? (S.people?.[willPlan.primaryHeirId] || null) : null;
     return {
-      ok: true, estate, pool, debts: estate.debts || 0, charityPct, charity, distributable, lines, law: law.law, lawLabel: law.lawLabel || null,
+      ok: true, estate, pool, debts: estate.debts || 0, charityPct, charityWilledPct, charity, distributable, lines, law: law.law, lawLabel: law.lawLabel || null,
+      insolvent: (estate.net ?? estate.total ?? 0) <= 0 && pool <= 0,
+      charityNote: charityWilledPct > 0 && charity === 0 && pool <= 0
+        ? `The will leaves ${charityWilledPct}% to charity, but the debts are larger than the estate, so there is nothing for charity or the heirs to take.` : null,
       /* The base the bequest was struck on: the estate after the deferred
          mahr, which is a debt paid before the bequest. The page prints the
          label from this, so it names the base it actually used. */

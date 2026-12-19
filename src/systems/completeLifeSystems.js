@@ -90,7 +90,7 @@ import {
   V1_PARTTIME_JOBS,
   V1_CASH_JOBS
 } from '../data/megaCareerEduMedical.js';
-import { getEmployersFor, getUniversitiesFor, universityCity, MAJORS } from '../data/institutions.js';
+import { getEmployersFor, getUniversitiesFor, universityCity, MAJORS, majorLabelFor } from '../data/institutions.js';
 import { annualUniversityBudget } from '../data/universityCosts.js';
 import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel } from './careerEducationEngine.js';
 import { runBusinessOp } from './businessEngine.js';
@@ -2671,7 +2671,8 @@ export function openCreditCard(S, cardId) {
   const floorLocal = eraLocalCost(spec.minLimit || 5000, S.country, S.year);
   const capLocal = eraLocalCost(spec.maxLimit || 50000, S.country, S.year);
   const limitLocal = creditCardLimitLocal({ monthlyGross: S.career?.job?.monthlyGross || 0,
-    age: S.player.age, score: creditScore(S), floor: floorLocal, cap: capLocal });
+    age: S.player.age, score: creditScore(S), floor: floorLocal, cap: capLocal,
+    liquidLocal: Math.max(0, Number(S.money.cash) || 0) + Math.max(0, Number(S.money.savings) || 0) });
   S.creditCards.push({
     id: nextId(S, 'cc'),
     catalogId: spec.id,
@@ -2734,7 +2735,8 @@ export function requestCardLimitIncrease(S, ccId) {
   cc.limitRequestYear = S.year;
   const cardCountry = countryOfRecord(S, cc);
   const target = creditCardLimitLocal({ monthlyGross: Math.round(convertCurrency(S.career?.job?.monthlyGross || 0, S.country, cardCountry, S.year)),
-    age: S.player.age, score: creditScore(S), floor: cc.limit, cap: cc.limitCap || Math.round(cc.limit * 2) });
+    age: S.player.age, score: creditScore(S), floor: cc.limit, cap: cc.limitCap || Math.round(cc.limit * 2),
+    liquidLocal: Math.round(convertCurrency(Math.max(0, Number(S.money.cash) || 0) + Math.max(0, Number(S.money.savings) || 0), S.country, cardCountry, S.year)) });
   if (!(target > cc.limit)) return { ok: false, msg: `${cc.name} kept your limit at ${formatMoney(Math.round(convertCurrency(cc.limit, cardCountry, S.country, S.year)), S.country)}: on your pay, age and credit score that is what it will carry today. The yearly review looks again.` };
   const was = cc.limit; cc.limit = target; cc.lastLimitReviewYear = S.year;
   recordJournal(S, `${cc.name} raised your credit limit from ${formatMoney(Math.round(convertCurrency(was, cardCountry, S.country, S.year)), S.country)} to ${formatMoney(Math.round(convertCurrency(target, cardCountry, S.country, S.year)), S.country)} on your request, on your income, age and payment record.`, 'money');
@@ -2870,7 +2872,7 @@ export function remittanceRecipients(S) {
     ...(S?.relations?.childIds || [])];
   return [...new Set(ids)].map(id => S?.people?.[id])
     .filter(p => p?.alive && (p.age == null || p.age >= 18))
-    .map(p => ({ parent: p, country: p.residenceCountry || S.country }));
+    .map(p => ({ parent: p, country: p.residenceCountry || p.nationality || S.homeCountry || S.country }));
 }
 export function remittanceRecipient(S, recipientId = null) {
   /* The transfer desk needs a named person, not only a parent abroad:
@@ -2884,9 +2886,13 @@ export function remittanceRecipient(S, recipientId = null) {
     .filter(p => p?.alive && (p.age == null || p.age >= 18));
   const chosen = recipientId ? people.find(p => p.id === recipientId) : null;
   if (recipientId && !chosen) return null;
-  const parent = chosen || people.find(p => (p.residenceCountry || S.country) !== S.country) || people[0] || null;
+  /* Six-lives: an unset residence read as the player's new country, so
+     parents who stayed home were quoted as living abroad with him.
+     Fall back to their nationality, then the home country. */
+  const countryOf = p => p.residenceCountry || p.nationality || S.homeCountry || S.country;
+  const parent = chosen || people.find(p => countryOf(p) !== S.country) || people[0] || null;
   if (!parent) return null;
-  return { parent, country: parent.residenceCountry || S.country };
+  return { parent, country: countryOf(parent) };
 }
 export function remittanceChannelsFor(S, recipientId = null) {
   const rec = remittanceRecipient(S, recipientId);
@@ -2894,6 +2900,10 @@ export function remittanceChannelsFor(S, recipientId = null) {
   const channels = REMITTANCE_CHANNELS.filter(ch => {
     if (ch.availableFrom && S.year < ch.availableFrom) return false; /* Phase 6: do not list a channel before it exists */
     if (ch.id === 'instapay_official') return rec.country === 'egy' && S.country !== 'egy';
+    /* Hawala is offered only on an Egypt/Gulf corridor or to a Muslim
+       sender; elsewhere the licensed channels are the desk. */
+    if (ch.id === 'informal_hawala') return ['egy', 'sau', 'uae'].includes(rec.country) || ['egy', 'sau', 'uae'].includes(S.country)
+      || ['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase());
     return true;
   }).map(ch => {
     if (ch.id === 'exchange_house') return { ...ch, label: 'Licensed Exchange House / Western Union' };
@@ -4326,7 +4336,7 @@ export function localPostgradQuote(S, tier = 'masters_mba', uniId = null, subjec
   const picked = subjectId && MAJORS.some(m => m.id === subjectId) ? subjectId : null;
   const majorId = picked || last?.majorId || S?.education?.degrees?.[0] || null;
   const major = MAJORS.find(m => m.id === majorId) || null;
-  const subject = major ? major.label.replace(/\s*\([^)]*\)\s*$/, '') : null;
+  const subject = major ? majorLabelFor(major, S.year).replace(/\s*\([^)]*\)\s*$/, '') : null;
   const unis = getUniversitiesFor(S.country, S.year).filter(u => universityCity(u));
   const degreeUni = last?.university ? unis.find(u => u.name === last.university) : null;
   const defaultUni = degreeUni
@@ -4422,7 +4432,12 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   if (funding === 'family') recordEducationFeeCharge(S, { amount: feeLocal, payer: 'family', institution: quote.uniName || label, period: label });
   else if (funding === 'scholarship') recordEducationFeeCharge(S, { amount: feeLocal - partialRest, payer: 'scholarship', institution: quote.uniName || label, period: label });
   S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId };
-  recordJournal(S, `Enrolled in ${quote.feeLine}. Fees paid by ${paidBy}.`, 'career');
+  /* Six-lives Slice A: a Sorbonne student lives in Paris, not Toulouse.
+     Postgraduate enrolment moves the player to the university's city,
+     as first-degree enrolment already did. */
+  const moveNote = quote.city && quote.city !== S.city ? ` You moved from ${S.city} to ${quote.city} for university.` : '';
+  if (quote.city) S.city = quote.city;
+  recordJournal(S, `Enrolled in ${quote.feeLine}. Fees paid by ${paidBy}.${moveNote}`, 'career');
   return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)})` : ''}!` };
 }
 

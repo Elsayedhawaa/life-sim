@@ -11322,7 +11322,10 @@ export function getSchoolsFor(countryId, year, gender = null) {
   // birth countries have real rows; Egypt's schools must never stand in for another country).
   const list = SCHOOLS[countryId] || [];
   return list.filter(s => (s.founded || s.eraFrom || 1900) <= year
-    && schoolOpenToGender(s, year, gender)); /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
+    && schoolOpenToGender(s, year, gender)) /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
+    /* Six-lives Slice A: the state-school placeholder is a local school,
+       not a school named for the whole country ("Canada Public School"). */
+    .map(s => (!s.city && / Public School$/.test(s.name)) ? { ...s, name: 'Local public school' } : s);
 }
 
 /* The city each listed university really sits in. University rows carry no
@@ -11493,7 +11496,9 @@ export function hospitalNameWithPlace(hospital, city) {
 export function getHospitalsFor(countryId, year, city) {
   // v2.1: no silent wrong-country fallback (see getSchoolsFor).
   const list = HOSPITALS[countryId] || [];
-  const era = list.filter(h => (h.founded || h.eraFrom || 1900) <= year); /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
+  const era = list.filter(h => (h.founded || h.eraFrom || 1900) <= year) /* Phase 6: no future-founded fallback; eraFrom gates undated expansion rows */
+    .map(h => (!h.city && / General Teaching Hospital$/.test(h.name)) ? { ...h, name: 'Local general hospital' }
+      : (!h.city && / Specialist Medical Center$/.test(h.name)) ? { ...h, name: 'Local specialist medical centre' } : h);
   if (!String(city || '').trim()) return era;
   /* The player's own city first, catalogue order kept inside each group,
      so the first public and first private rows a screen picks are local

@@ -34,7 +34,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
 import { chance } from './rng.js';
 import { beginSkipAhead, endSkipAhead } from './skipAhead.js';
 import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, announceBookValue, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
-import { getCountry, formatMoney } from '../data/countries.js';
+import { getCountry, formatMoney, setMoneyYear } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency, hasHousePriceSeries } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION, FINISHING_TIERS, setLandValueLocal } from '../data/megaRealEstate.js';
 import { getHousingFor } from '../data/institutions.js';
@@ -676,6 +676,7 @@ export function tickWorldWhileSceneOpen(S) {
 /* Advance a single logical step (1 Year if <18, 1 Month if 18+) */
 export function advanceSingleTurn(S) {
   if (!S || S.gameOver) return { pausedForScene: false };
+  setMoneyYear(S.year);
   ensureExtendedState(S);
   discardOutdatedRandomScenes(S);
   /* v2.10 — THE FREEZE FIX (audit §1): the world used to stop entirely
@@ -891,7 +892,18 @@ export function fastForwardTurns(S, maxSteps = 12) {
      for skipped months (careerMarket tick), so no offer can expire unseen.
      Job-task deadlines are auto-worked at the player's recent average
      (careerWork), never missed unseen. */
-  const openOffer = () => S.career?.market?.offer || null;
+  /* Six-lives D: only an offer the card can actually answer stops the
+     skip. A legacy/stale offer record with no open status used to stop
+     every skip forever while rendering no card to answer. */
+  const openOffer = () => {
+    const o = S.career?.market?.offer || null;
+    if (!o) return null;
+    if (o.status !== 'open' || (Number.isFinite(o.expiresTurn) && S.turn >= o.expiresTurn)) {
+      S.career.market.offer = null;
+      return null;
+    }
+    return o;
+  };
   if (openOffer()) {
     const o = openOffer();
     return { stepsRun: 0, pausedForScene: false, stopReason: 'offer',

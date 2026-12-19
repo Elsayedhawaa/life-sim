@@ -94,11 +94,20 @@ export function businessValueParts(biz, S) {
   const settled = months.length;
   const avgNet = settled ? months.reduce((sum, m) => sum + m.net, 0) / settled : 0;
   const ramp = Math.min(1, settled / 12);
-  const capitalLine = Math.round(Math.max(0, Number(biz.capitalInvested) || 0) * .7);
-  const earnings = Math.round(Math.max(0, avgNet) * 12 * 2.8 * ramp);
+  /* Six-lives zombie: a business that has not traded in over six months
+     (or never settled a month in its first year) sold at full price on
+     stale earnings. Dormant: no earnings term, capital at salvage-ish
+     0.3, cash and assets still real. */
+  const nowIdx = S ? (Number(S.year) || 0) * 12 + (Number(S.month) || 0) : null;
+  const newest = months.find(m => m.year);
+  const foundedIdx = (Number(biz.foundedYear) || 0) * 12 + (Number(biz.foundedMonth) || 1);
+  const dormant = nowIdx != null && ((newest && nowIdx - (newest.year * 12 + newest.month) > 6)
+    || (!settled && foundedIdx > 0 && nowIdx - foundedIdx > 12));
+  const capitalLine = Math.round(Math.max(0, Number(biz.capitalInvested) || 0) * (dormant ? .3 : .7));
+  const earnings = dormant ? 0 : Math.round(Math.max(0, avgNet) * 12 * 2.8 * ramp);
   const cash = Math.max(0, Number(biz.retainedCash) || 0);
   const assets = serverAssetValue(biz) + equipmentAssetValue(biz) + receivableValue(biz);
-  return { ...empty, capitalLine, earnings, cash, assets, settledMonths: settled, value: capitalLine + earnings + cash + assets };
+  return { ...empty, capitalLine, earnings, cash, assets, settledMonths: settled, dormant: !!dormant, value: capitalLine + earnings + cash + assets };
 }
 export function businessValuation(biz, S) {
   const equity = Math.max(0, Math.min(1, (biz?.equityOwned ?? 100) / 100));
