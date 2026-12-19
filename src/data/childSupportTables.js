@@ -135,7 +135,10 @@ export function childSupportQuote({country,year,children,custody,payerIncome,rec
   if(n&&payer>0){
     if(row.legacy){
       const rate=Math.min(row.legacy.cap,(custody==='shared'?row.legacy.shared:row.legacy.sole)+Math.max(0,n-1)*row.legacy.perExtra);
-      monthly=payer*rate;
+      /* Six-lives: equal shared care with equal incomes transfers
+         nothing. The recipient's own would-be obligation offsets the
+         payer's; only the income gap moves money. */
+      monthly=custody==='shared'?Math.max(0,(payer-recipient)*rate):payer*rate;
     }else if(row.rates&&row.higherRates){
       /* UK CMS tiers on gross WEEKLY income: basic rate on the first
          £800/week, basic-plus rate on the slice to the £3,000/week cap,
@@ -152,8 +155,10 @@ export function childSupportQuote({country,year,children,custody,payerIncome,rec
       const weeklyAmount=row.rates[idx]*Math.min(assessedWeeklyIncome,basicThresholdWeekly)
         +row.higherRates[idx]*Math.max(0,assessedWeeklyIncome-basicThresholdWeekly);
       monthly=weeklyAmount*52/12*(custody==='shared'?row.sharedFactor:1);
+      if(custody==='shared'&&recipient>0){const rWeekly=Math.min(recipient*12/52,capWeekly);const rAmount=(row.rates[idx]*Math.min(rWeekly,basicThresholdWeekly)+row.higherRates[idx]*Math.max(0,rWeekly-basicThresholdWeekly))*52/12*row.sharedFactor;monthly=Math.max(0,monthly-rAmount);}
     }else if(row.rates){
-      monthly=payer*row.rates[Math.min(n,row.rates.length)-1]*(custody==='shared'?row.sharedFactor:1);
+      const rate=row.rates[Math.min(n,row.rates.length)-1];
+      monthly=custody==='shared'?Math.max(0,(payer-recipient)*rate*row.sharedFactor):payer*rate;
     }else{
       const pool=row.basis==='income-share'
         ?(payer+recipient)*row.poolRate*childPoolScale(n)

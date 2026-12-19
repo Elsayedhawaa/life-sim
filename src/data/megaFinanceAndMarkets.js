@@ -5375,7 +5375,7 @@ export const GLOBAL_MARKET_ASSETS = [
     "dividendPct": 0.015,
     "shariaCompliant": false,
     "availableFrom": 1976,
-    "eraNames": [[1993, "S&P 500 US Index ETF (SPY)"], [2010, "S&P 500 US Index ETF (VOO)"]]
+    "eraNames": [[1993, "S&P 500 US Index ETF (SPY)"]]
   },
   {
     "id": "idx_nasdaq100",

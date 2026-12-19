@@ -848,11 +848,17 @@ export function nafisTopUpLocal({ hasDegree = false, childCount = 0, year } = {}
 /* A card limit that grows with the holder: months of gross pay, more
    for an older holder with a stronger score, inside the card's own
    floor and cap (both already era-priced by the caller). */
-export function creditCardLimitLocal({ monthlyGross = 0, age = 21, score = 650, floor = 0, cap = Infinity } = {}) {
+export function creditCardLimitLocal({ monthlyGross = 0, age = 21, score = 650, floor = 0, cap = Infinity, liquidLocal = 0 } = {}) {
   const months = 1 + Math.min(2, Math.max(0, (Number(age) || 21) - 21) / 15)
     + Math.min(1, Math.max(0, ((Number(score) || 650) - 650) / 200));
   const byIncome = Math.round(Math.max(0, Number(monthlyGross) || 0) * months);
-  return Math.max(Math.round(floor) || 0, Math.min(Math.round(cap) || Infinity, byIncome || Math.round(floor) || 0));
+  /* Six-lives: a saver with no wage (retired, between jobs, living off
+     a business) got the card floor beside a large balance. Banks lend
+     against money held too: a tenth of liquid cash+savings, still
+     inside the card cap. */
+  const byLiquid = Math.round(Math.max(0, Number(liquidLocal) || 0) * 0.10);
+  const basis = Math.max(byIncome, byLiquid);
+  return Math.max(Math.round(floor) || 0, Math.min(Math.round(cap) || Infinity, basis || Math.round(floor) || 0));
 }
 export function goldUsdPerOz(year) {
   const y = Number(year) || REFERENCE_YEAR;

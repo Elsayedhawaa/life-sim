@@ -235,10 +235,11 @@ export const EXTRA_HOSPITALS_E = [
   ...hosp('swe', [['Skåne University Hospital', 'Lund'], ['Linköping University Hospital', 'Linköping'], ['Norrlands universitetssjukhus', 'Umeå']]),
   ...hosp('tur', [['Memorial Şişli Hospital', 'Istanbul', null, 'private'], ['Ankara City Hospital', 'Ankara', 2019], ['Ege University Hospital', 'Izmir']]),
   ...hosp('aus', [['Royal Melbourne Hospital', 'Melbourne', 1848], ['Royal Prince Alfred Hospital', 'Sydney', 1882], ['The Alfred Hospital', 'Melbourne', 1869]]),
-  ...hosp('jpn', [['Tokyo University Hospital', 'Tokyo'], ['Kyoto University Hospital', 'Kyoto'], ["St. Luke's International Hospital", 'Tokyo', 1902, 'private']]),
+  ...hosp('jpn', [['Tokyo University Hospital', 'Tokyo'], ['Kyoto University Hospital', 'Kyoto'], ['Osaka University Hospital', 'Osaka', 1931], ["St. Luke's International Hospital", 'Tokyo', 1902, 'private']]),
   ...hosp('ita', [['Humanitas Research Hospital', 'Milan', 1989, 'private'], ['Policlinico San Matteo', 'Pavia']]),
   ...hosp('sgp', [['Singapore General Hospital', 'Singapore', 1821], ['Mount Elizabeth Hospital', 'Singapore', 1979, 'private']]),
-  ...hosp('bra', [['Hospital Sírio-Libanês', 'São Paulo', 1921, 'private'], ['Hospital das Clínicas', 'São Paulo', 1944]]),
+  ...hosp('bra', [['Hospital Sírio-Libanês', 'São Paulo', 1921, 'private'], ['Hospital das Clínicas', 'São Paulo', 1944], ['Hospital Universitário Clementino Fraga Filho', 'Rio de Janeiro', 1978]]),
+  ...hosp('fra', [['CHU de Toulouse — Hôpital Purpan', 'Toulouse'], ['Hôpital Rangueil', 'Toulouse', 1975]]),
   ...hosp('ind', [['AIIMS New Delhi', 'New Delhi', 1956], ['Apollo Hospitals Chennai', 'Chennai', 1983, 'private'], ['Fortis Hospital Gurgaon', 'Gurgaon', null, 'private']]),
   ...hosp('nld', [['Amsterdam UMC', 'Amsterdam'], ['Erasmus MC', 'Rotterdam'], ['UMC Utrecht', 'Utrecht']]),
 ];

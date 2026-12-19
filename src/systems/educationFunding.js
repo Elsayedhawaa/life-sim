@@ -19,7 +19,7 @@ export function universityCountry(S,u){
  return null;
 }
 export function educationFamilyPayers(S){
- return [S.relations?.fatherId,S.relations?.motherId].map(id=>S.people?.[id]).filter(p=>p?.alive&&p.career);
+ return [S.relations?.fatherId,S.relations?.motherId].map(id=>S.people?.[id]).filter(p=>p&&p.alive!==false&&!p.absent&&p.career);
 }
 /* FAMILY MONEY MODEL (game rules, not real-world statistics).
    1. Parents' savings used to be a one-time number set at birth: salaries
@@ -40,6 +40,17 @@ export function educationFamilyPayers(S){
 const PARENT_SAVE_RATE={very_wealthy:.25,wealthy:.20,upper_middle:.12,middle:.08,working:.03,struggling:.01};
 const FAMILY_RESERVE_YEARS={very_wealthy:6,wealthy:4,upper_middle:1.5,middle:.5,working:0,struggling:0};
 function priceIndex(S,year){return eraLocalCost(1000,S.country,year)/1000;}
+/* Six-lives: poor/middle parents do not die with huge estates. Saving a
+   share of pay for 60+ years with no spending or retirement cap built
+   fortunes no poor household holds. Cap by tier in months of own pay. */
+const PARENT_SAVINGS_CAP_MONTHS={struggling:6,working:12,middle:36,upper_middle:72};
+export function cappedParentSavings(S,p,value){
+ const capMonths=PARENT_SAVINGS_CAP_MONTHS[S?.familyTier];
+ if(capMonths==null)return Math.max(0,Math.round(value)||0);
+ const m=Math.max(0,totalMonthlyIncomeLocal(p)||0);
+ if(!(m>0))return Math.max(0,Math.round(value)||0);
+ return Math.min(Math.max(0,Math.round(value)||0),Math.round(m*capMonths));
+}
 export function accrueParentalSavings(S){
  if(!S?.education||!S.player)return;
  const now=S.year*12+(S.month||1);
@@ -52,13 +63,13 @@ export function accrueParentalSavings(S){
   const lived=Math.min(18,Math.max(0,Math.floor(S.player.age||0)));
   const idxNow=priceIndex(S,S.year)||1;
   let scale=0;for(let i=1;i<=lived;i++){scale+=Math.min(1,(priceIndex(S,S.year-i)||idxNow)/idxNow)*12;}
-  for(const p of payers){const m=totalMonthlyIncomeLocal(p);p.career.savingsLocal=(Number(p.career.savingsLocal)||0)+Math.round(m*rate*scale);}
+  for(const p of payers){const m=totalMonthlyIncomeLocal(p);p.career.savingsLocal=cappedParentSavings(S,p,(Number(p.career.savingsLocal)||0)+Math.round(m*rate*scale));}
   acc.through=now;acc.catchUp=true;return;
  }
  const months=Math.max(0,Math.min(216,now-acc.through));
  acc.through=now;
  if(months<=0)return;
- for(const p of payers){const m=totalMonthlyIncomeLocal(p);p.career.savingsLocal=(Number(p.career.savingsLocal)||0)+Math.round(m*rate*months);}
+ for(const p of payers){if((p.age||0)>=70)continue;const m=totalMonthlyIncomeLocal(p);p.career.savingsLocal=cappedParentSavings(S,p,(Number(p.career.savingsLocal)||0)+Math.round(m*rate*months));}
 }
 function reserveIn(S,local){const r=S.education.familyReserve;const c=r?.country||S.country;return c===S.country?local:convertCurrency(local,c,S.country,S.year);}
 function familyReserve(S){

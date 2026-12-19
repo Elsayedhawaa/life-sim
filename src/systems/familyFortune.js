@@ -2490,10 +2490,26 @@ export function askCeiling(S) {
    non-money - being cut off entirely - and that is stated as such.
    One decision a month: asking again the same month returns that decision,
    it does not start a three-month wait. Next month you can ask again. */
-export function parentsHousehold(S) {
+export function parentsDivorced(S) {
   const dad = S.relations?.fatherId ? S.people?.[S.relations.fatherId] : null;
   const mom = S.relations?.motherId ? S.people?.[S.relations.motherId] : null;
-  const parents = [dad, mom].filter(x => x && x.alive);
+  return S.familyStructure === 'divorced' || !!(dad?.divorcedFromMother || mom?.divorcedFromFather)
+    || (dad && mom && dad.householdWith && mom.householdWith && dad.householdWith !== mom.householdWith
+      && (dad.maritalStatus === 'divorced' || mom.maritalStatus === 'divorced'));
+}
+export function parentsHousehold(S, askedParent = null) {
+  const dad0 = S.relations?.fatherId ? S.people?.[S.relations.fatherId] : null;
+  const mom0 = S.relations?.motherId ? S.people?.[S.relations.motherId] : null;
+  const absentSlot = (p, slot) => !p || p.absent
+    || (slot === 'father' && ['single_mother', 'orphan'].includes(S.familyStructure))
+    || (slot === 'mother' && ['single_father', 'orphan'].includes(S.familyStructure));
+  const dad = absentSlot(dad0, 'father') ? null : dad0;
+  const mom = absentSlot(mom0, 'mother') ? null : mom0;
+  const divorced = parentsDivorced(S);
+  /* Divorced parents are two households with two pots: asking mother
+     reads mother's money and standing only, never father's. */
+  const asked = askedParent && [dad, mom].some(x => x && x.id === askedParent.id) ? askedParent : null;
+  const parents = (divorced && asked ? [asked] : [dad, mom]).filter(x => x && x.alive !== false && !x.absent);
   const avg = (fn) => parents.length ? parents.reduce((n, x) => n + fn(x), 0) / parents.length : 0;
   /* Respect is 30, not 50: it is what a parent thinks of you, so it must
      move the answer, but affection and trust together still say more about
@@ -2507,7 +2523,7 @@ export function parentsHousehold(S) {
   }
   const rec = S.parentsHousehold;
   rec.asksByYear = rec.asksByYear || {}; rec.grantedByYear = rec.grantedByYear || {};
-  return { parents, dad, mom, standing, resentment: Math.round(avg(x => x.rel?.resentment ?? 0)),
+  return { parents, dad, mom, divorced, askedParent: asked, standing, resentment: Math.round(avg(x => x.rel?.resentment ?? 0)),
     tier: S.familyTier, wealthClass: wealthClassOf(S), ultra: wealthClassOf(S) === 'ultra_rich', rich: ['rich', 'ultra_rich'].includes(wealthClassOf(S)), rec };
 }
 function householdSavingsLocal(S, hh, accrue = false) {
@@ -2602,7 +2618,7 @@ function spareAskHigh(hh, target, savings) {
   return Math.round(Math.min(target, savings * share));
 }/* What the ask screen shows before the player commits. Same for either parent. */
 export function askPreview(S, p) {
-  const hh = parentsHousehold(S);
+  const hh = parentsHousehold(S, p);
   const idx = S.year * 12 + S.month;
   const decided = hh.rec.lastDecision && hh.rec.lastDecision.index === idx ? hh.rec.lastDecision : null;
   const rent = standardRentLocal(S);
@@ -2624,17 +2640,18 @@ export function askPreview(S, p) {
 }
 
 export function askParentsHousehold(S, p, options = {}) {
-  const hh = parentsHousehold(S);
+  const hh = parentsHousehold(S, p);
   /* No parent alive: a poor or middle family has nobody to ask. A rich or
      ultra-rich trust does not die with the parents - the fund still pays a
      fair ask until the estate is shared out. */
   if (!hh.parents.length && !hasFortune(S)) return { ok: false, msg: 'Neither parent is alive to ask.' };
   if (S.player.age < 18) return { ok: false, msg: 'Your parents already pay for everything you need as a child.' };
   const idx = S.year * 12 + S.month;
-  const prev = hh.rec.lastDecision;
+  const prev = hh.divorced && p?.id ? (hh.rec.lastDecisionByParent || {})[p.id] : hh.rec.lastDecision;
   if (prev && prev.index === idx) {
     return { ok: !!prev.ok, alreadyDecided: true, amount: prev.amount || 0,
-      msg: 'Your parents already decided this month. Asking the other one does not change it. You can ask again next month.' };
+      msg: hh.divorced ? 'That parent already decided this month. You can ask again next month.'
+        : 'Your parents already decided this month. Asking the other one does not change it. You can ask again next month.' };
   }
   const opts = typeof options === 'number' ? { amountLocal: options } : (options || {});
   const rent = standardRentLocal(S);
@@ -2660,6 +2677,7 @@ export function askParentsHousehold(S, p, options = {}) {
   const decide = (ok, granted, reason) => {
     hh.rec.lastDecision = { index: idx, ok, amount: granted || 0, askedAmount: amount, band: band.name,
       reason: reason || '', askedVia: p?.id || null };
+    if (hh.divorced && p?.id) { hh.rec.lastDecisionByParent = hh.rec.lastDecisionByParent || {}; hh.rec.lastDecisionByParent[p.id] = hh.rec.lastDecision; }
     if (ok) { hh.rec.asksByYear[S.year] = (hh.rec.asksByYear[S.year] || 0) + 1; hh.rec.grantedByYear[S.year] = (hh.rec.grantedByYear[S.year] || 0) + granted; }
     return hh.rec.lastDecision;
   };
@@ -2689,7 +2707,9 @@ export function askParentsHousehold(S, p, options = {}) {
   if (cap.fortune?.inherited) {
     return refuse("Your parents' money has already been shared out. What you got from them replaces asking.", true);  }
   if (!hh.ultra && amount > cap.capacity) {
-    return refuse(`Your ${who.noun} said no. Together your parents hold about ${askMoney(S, cap.holdings)} and you asked for ${askMoney(S, amount)}. There is nothing spare to send.`);
+    return refuse(hh.divorced
+      ? `Your ${who.noun} said no. ${who.subject === 'she' ? 'She' : 'He'} holds about ${askMoney(S, cap.holdings)} and you asked for ${askMoney(S, amount)}. There is nothing spare to send.`
+      : `Your ${who.noun} said no. Together your parents hold about ${askMoney(S, cap.holdings)} and you asked for ${askMoney(S, amount)}. There is nothing spare to send.`);
   }
 
   /* 3. The size of the ask against standing. */
@@ -2755,7 +2775,7 @@ export function askParentsHousehold(S, p, options = {}) {
       : `Your ${who.noun} gave you ${askMoney(S, amount)}. It was a medium ask, and ${who.subject} said yes because of how things stand between you.`;
   const partialNote = !asked && amount < Math.round(rent * 1.5)
     ? ` That is part of a fair ask: it is what they can spare right now, not a refusal.` : '';
-  recordJournal(S, `${msg}${partialNote} The money came ${source}. Asking either parent gets the same answer.`, 'relationship');
+  recordJournal(S, hh.divorced ? `${msg}${partialNote} The money came ${source}. Your parents keep separate households, so this was ${who.noun === 'mother' ? 'her' : 'his'} decision and ${who.noun === 'mother' ? 'her' : 'his'} money.` : `${msg}${partialNote} The money came ${source}. Asking either parent gets the same answer.`, 'relationship');
   return { ok: true, amount, askedAmount: amount, band: band.name, standing: hh.standing, msg: msg + partialNote };
 }
 export function askFortuneParent(S, p) {
