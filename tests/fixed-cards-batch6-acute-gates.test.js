@@ -53,7 +53,7 @@ for (const id of CONVERTED) {
 }
 const ageOnly = ALL_RANDOM_LIFE_EVENTS.filter((e) =>
   Object.keys(e.gates || {}).every((k) => ['minAge', 'maxAge'].includes(k)));
-ok(ALL_RANDOM_LIFE_EVENTS.length === 642, `642 cards, got ${ALL_RANDOM_LIFE_EVENTS.length}`);
+ok(ALL_RANDOM_LIFE_EVENTS.length === 652, `652 cards, got ${ALL_RANDOM_LIFE_EVENTS.length}`);
 ok(ageOnly.length === 56, `age-only cards 71 -> 56 at this base, got ${ageOnly.length}`);
 ok(!ageOnly.some((e) => CONVERTED.includes(e.id)), 'none of the 15 is age-only any more');
 
