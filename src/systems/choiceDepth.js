@@ -32,6 +32,7 @@
 
 import { getMemories } from './npcMemory.js';
 import { hashSeed } from '../core/rng.js';
+import { countryNameInSentence } from '../data/countries.js';
 
 export const REPEATABLE_MAX_PER_LIFE = 3;
 export const CATEGORY_STREAK_CAP = 4;
@@ -326,4 +327,187 @@ export function fallbackJournalLine(S, scene, label, who) {
     if (!recentShapes.has(idx)) return { shape: idx, line: shapes[idx] };
   }
   return { shape: start, line: shapes[start] };
+}
+
+/* --------------------------------------------------------------------------
+   Weak3-A (2026-12-20) — contextual opening/closing variants.
+
+   A scene's authored words are the same in Cairo in 1975 and in
+   Toronto in 2040, at 16 and at 70, broke and comfortable, at home
+   and far from it. The life around the card is not the same, and
+   the player feels that flatness. When neither a memory callback
+   nor an NPC voice line was appended (at most one appended line
+   per scene, as before), one frame line may open or close the
+   scene, drawn only from recorded state: living abroad, the era,
+   the season in this country, the player's age, money actually
+   tight or actually comfortable against the rent, or a named
+   person's recorded stance toward you. Nothing here invents a
+   fact: every line is true of the state it was read from, and a
+   scene whose own words already say it (a winter scene in winter,
+   a card that already names the home country) gets no frame.
+
+   Repetition caps, same discipline as the voice: no frame at all
+   while one is still in the last FRAME_DENSITY_WINDOW resolved
+   scenes, and the same kind of frame not again within
+   FRAME_KIND_WINDOW, so the frame itself never becomes the
+   template it was meant to break. Recorded consequences are
+   exempt from framing entirely: a chain's own words are tight
+   and its opening echoes its parent on purpose.
+   -------------------------------------------------------------------------- */
+
+export const FRAME_DENSITY_WINDOW = 2;
+export const FRAME_KIND_WINDOW = 10;
+
+const FRAME_CATEGORIES = new Set([
+  'family', 'friends', 'marriage', 'children', 'relationship', 'social', 'life',
+]);
+const NORTHERN_WINTER = new Set(['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'tur', 'jpn']);
+const SUMMER_HEAT = new Set(['egy', 'sau', 'uae']);
+const FRAME_EMERGENCY = /\b(hospital|collapsed|chest pain|died|death|funeral|stranded|emergency|ambulance|baby has arrived)\b/i;
+
+/* Candidate frames for this state, in the order a real moment would
+   feel them: distance first, then era, season, age, money, and the
+   person in the room. Each returns variants; the pick among them
+   is deterministic from seed and event, so a restored card reads
+   exactly as it was queued. */
+function frameCandidates(S, ev, scene, participants) {
+  const out = [];
+  const text = String(scene.text || '');
+  const category = ev?.category || scene.category;
+  const age = Number(S.player?.age) || 0;
+  const rent = Number(S.housing?.monthlyRent) || 0;
+  const liquid = (Number(S.money?.cash) || 0) + (Number(S.money?.savings) || 0);
+  const labels = (scene.choices || [])
+    .map((c) => (typeof c.label === 'function' ? '' : c.label || '')).join(' ');
+  const moneyScene = category === 'money' || /\d/.test(labels);
+
+  if (S.country && S.homeCountry && S.country !== S.homeCountry
+    && ['family', 'friends', 'children', 'marriage'].includes(category)) {
+    const home = countryNameInSentence(S.homeCountry);
+    if (!text.includes(home)) {
+      out.push({
+        kind: 'abroad', position: 'closing',
+        lines: [
+          `Home is still ${home}, and moments like this are the ones that make the distance feel real.`,
+          `Whatever you decide, it will be decided far from ${home}, where this would once have been settled around a table.`,
+        ],
+      });
+    }
+  }
+  if (S.year <= 1989 && ['family', 'friends', 'relationship', 'marriage'].includes(category)) {
+    out.push({
+      kind: 'era', position: 'opening',
+      lines: [
+        `There is no quick message to send in ${S.year}; news like this travels by letter, landline, or in person.`,
+        `In ${S.year}, word travels slowly, so when it reaches you, it matters.`,
+      ],
+    });
+  }
+  if ([12, 1, 2].includes(S.month) && NORTHERN_WINTER.has(S.country)
+    && !/\b(winter|cold|snow|frost|freezing)\b/i.test(text)) {
+    out.push({
+      kind: 'winter', position: 'opening',
+      lines: [
+        `It is the cold part of the year in ${S.city}, and everything takes a little more effort.`,
+        `Winter in ${S.city} makes small decisions feel heavier than they are.`,
+      ],
+    });
+  }
+  if ([6, 7, 8].includes(S.month) && SUMMER_HEAT.has(S.country)
+    && !/\b(heat|hot|summer)\b/i.test(text)) {
+    out.push({
+      kind: 'heat', position: 'opening',
+      lines: [
+        `The heat in ${S.city} is doing what it does every summer, and patience is shorter than usual.`,
+        `Summer in ${S.city} slows everything down except tempers.`,
+      ],
+    });
+  }
+  if (age >= 65) {
+    out.push({
+      kind: 'age-old', position: 'closing',
+      lines: [
+        `At ${age}, you have seen enough of these moments to know which parts of them stay with you.`,
+        `You are ${age} now; you no longer pretend decisions like this are small.`,
+      ],
+    });
+  }
+  if (age > 0 && age <= 17) {
+    out.push({
+      kind: 'age-young', position: 'closing',
+      lines: [
+        `You are ${age}; adults decide most of your life, but this part is yours.`,
+        `At ${age}, nobody asks your opinion about much. This time, it is the only one that counts.`,
+      ],
+    });
+  }
+  if (moneyScene && rent > 0 && liquid < rent * 2
+    && !/money is tight|tight enough/i.test(text)) {
+    out.push({
+      kind: 'money-tight', position: 'closing',
+      lines: [
+        'Money is tight enough right now that even a small amount is a real decision.',
+        'With the rent what it is and savings what they are, there is no such thing as a small amount right now.',
+      ],
+    });
+  }
+  if (moneyScene && rent > 0 && liquid > rent * 48
+    && ['family', 'friends'].includes(category)) {
+    out.push({
+      kind: 'money-comfortable', position: 'closing',
+      lines: [
+        'You can afford this without it changing your month; what it changes is what people expect of you.',
+        'The money itself is not the question any more. What saying yes or no teaches people to expect is.',
+      ],
+    });
+  }
+  for (const { person } of participants || []) {
+    if (!person?.alive || !person.firstName || (person.age ?? 0) < 18) continue;
+    const rel = person.rel || {};
+    if (Number(rel.resentment) >= 40) {
+      out.push({
+        kind: 'person-strained', position: 'closing',
+        lines: [
+          `${person.firstName} and you have history, and both of you know it is in the room.`,
+          `Nothing between you and ${person.firstName} is simple any more, and this will not be either.`,
+        ],
+      });
+      break;
+    }
+    if (Number(rel.affection ?? 50) >= 80 && Number(rel.trust ?? 50) >= 70) {
+      out.push({
+        kind: 'person-close', position: 'closing',
+        lines: [
+          `Whatever you decide, ${person.firstName} will hear it from you straight; that is how it works between you.`,
+          `You and ${person.firstName} have earned the right to be plain with each other.`,
+        ],
+      });
+      break;
+    }
+  }
+  return out;
+}
+
+export const FRAME_KIND_COUNT = 9;
+
+/* The frame line for this scene, or null. participants:
+   [{ role, person }] actually named in the built words. */
+export function contextualFrameForScene(S, ev, scene, participants) {
+  if (!S || !scene || isCausal(ev)) return null;
+  if (!FRAME_CATEGORIES.has(ev?.category || scene.category)) return null;
+  const text = String(scene.text || '');
+  if (!text || FRAME_EMERGENCY.test(text)) return null;
+  const history = S.eventHistory || [];
+  if (history.slice(-FRAME_DENSITY_WINDOW).some((r) => r && r.frameKey)) return null;
+  const recentKinds = new Set(history.slice(-FRAME_KIND_WINDOW)
+    .map((r) => r && r.frameKey && String(r.frameKey).split(':')[0]).filter(Boolean));
+  for (const cand of frameCandidates(S, ev, scene, participants)) {
+    if (recentKinds.has(cand.kind)) continue;
+    const idx = hashSeed(`${S.seed}|${ev?.id || scene.key || ''}|frame|${cand.kind}`) % cand.lines.length;
+    return {
+      kind: cand.kind, position: cand.position,
+      frameKey: `${cand.kind}:${idx}`, line: cand.lines[idx],
+    };
+  }
+  return null;
 }

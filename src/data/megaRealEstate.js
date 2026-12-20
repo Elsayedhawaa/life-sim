@@ -3,6 +3,7 @@ import {LOCAL_PROPERTY_STYLES} from './localPropertyStyles.js';
 import { eraLocalHouseCost, convertCurrency } from './economy.js';
 import { landFor } from './propertyMarket.js';
 import { EXTRA_DEVELOPERS_E } from './countryDepth.js';
+import { EXTRA_COMPOUNDS_W3, EXTRA_DISTRICTS_W3, EXTRA_DEVELOPERS_W3, DISTRICT_REPRICE_W3, districtRentPpm } from './realEstateParity.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
    Includes 230+ Compounds, 40 Unit Types, 133 Land Plots, 38 Payment Plans,
@@ -10984,4 +10985,34 @@ export const DEVELOPERS = {
 for (const d of EXTRA_DEVELOPERS_E) {
   const rows = (DEVELOPERS[d.country] ||= []);
   if (!rows.some(x => x.name === d.name)) rows.push(d);
+}
+
+/* Weak3 slice B: parity compounds, districts and developers join the same
+   catalogues every reader already uses (Where-to-live list, compare table,
+   buyCompoundOrDistrictUnit). A row whose id or name+city already stands
+   is not pushed again. The flat-25000 district rows are repriced to a
+   modelled local range in place, keeping id, name and city. */
+for (const c of EXTRA_COMPOUNDS_W3) {
+  const rows = (COMPOUNDS_BY_COUNTRY[c.country] ||= []);
+  if (!rows.some(x => x.id === c.id || (x.name === c.name && x.city === c.city))) rows.push(c);
+}
+for (const d of EXTRA_DISTRICTS_W3) {
+  const rows = (NEIGHBORHOODS_BY_COUNTRY[d.country] ||= []);
+  if (!rows.some(x => x.id === d.id || (x.name === d.name && x.city === d.city))) rows.push(d);
+}
+for (const d of EXTRA_DEVELOPERS_W3) {
+  const rows = (DEVELOPERS[d.country] ||= []);
+  if (!rows.some(x => x.name === d.name)) rows.push(d);
+}
+for (const [country, rows] of Object.entries(NEIGHBORHOODS_BY_COUNTRY)) {
+  for (const row of rows) {
+    const ppm = DISTRICT_REPRICE_W3[row.id];
+    if (ppm) {
+      row.ppm2026 = ppm;
+      row.ppmRange2026 = [Math.round(ppm * 0.85), Math.round(ppm * 1.15)];
+      row.rentPpm2026 = districtRentPpm(country, ppm);
+      row.modelled = true;
+      row.priceBasis = 'modelled';
+    }
+  }
 }

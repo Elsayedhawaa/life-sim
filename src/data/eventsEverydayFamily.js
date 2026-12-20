@@ -333,6 +333,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `You walked your bicycle with a flat ${tyre} all the way home across ${st.city}.`, 'life');
           } },
+          thirdWay({ label: 'Patch it yourself at the roadside', journal: `Your bicycle tyre went flat halfway home; you bought a patch kit and fixed it at the roadside yourself.`, cash: -cost(S, 8), cashLabel: 'Puncture patch kit', happiness: 2, stress: 3, skill: 'creativity', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -958,6 +959,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.friend) rememberDeed(st, p.friend, 'gift', 'Cooked them your best dish yet.', { affection: 5, trust: 3 });
               recordJournal(st, `You cooked your best dish yet and invited ${p.friend ? nm(p.friend, 'a friend') : 'a friend'} over to taste it.`, 'life');
           } },
+          thirdWay({ label: 'Cook it again tomorrow while it is fresh in your hands', journal: `The dish finally came out right, so you cooked it again the next day while your hands still remembered how.`, cash: -cost(S, 25), cashLabel: 'Ingredients to cook the dish again', happiness: 4, stress: 1, skill: 'creativity', skillBy: 3, category: 'life' }),
         ],
       };
     },
@@ -1120,6 +1122,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `You caught a pickpocket on a bus in ${st.city} and let him go with a warning.`, 'life');
           } },
+          thirdWay({ label: 'Take your wallet back and hand him to the driver', journal: `You caught a hand in your pocket on the bus, took your wallet back, and handed the young man to the driver instead of making a scene.`, happiness: 1, stress: 3, integrity: 3, reputation: 2, category: 'life' }),
         ],
       };
     },
@@ -1176,6 +1179,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `Your heater quit in a cold snap and you layered up and waited it out, shivering.`, 'life');
           } },
+          thirdWay({ label: 'Buy a small electric heater to get through the cold', journal: `The heater quit in the cold snap; you bought a small electric heater to get through it and kept an eye on the pipes.`, cash: -cost(S, 60), cashLabel: 'Small electric heater', health: 2, stress: 1, category: 'life' }),
         ],
       };
     },
@@ -1232,6 +1236,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `You pushed through a bad headache all day in ${st.city} and felt worse for it.`, 'life');
           } },
+          thirdWay({ label: 'Ask a pharmacist what it could be', journal: `A headache would not shift all day, so you asked a pharmacist what it could be instead of just pushing through.`, cash: -cost(S, 15), cashLabel: 'Pharmacy advice and medicine', health: 3, stress: -1, category: 'life' }),
         ],
       };
     },
@@ -1287,6 +1292,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `You slept until noon and spent the rest of the day rushing to catch up.`, 'life');
           } },
+          thirdWay({ label: 'Save the day with one good thing, then stop', journal: `You slept until noon, saved the day with one good thing, and let the rest of it go.`, happiness: 3, stress: -2, health: 1, category: 'life' }),
         ],
       };
     },
@@ -1313,6 +1319,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 1);
               recordJournal(st, `You dreamt of your childhood home and shook it off before breakfast.`, 'life');
           } },
+          thirdWay({ label: 'Write the dream down before it fades', journal: `You dreamt of your childhood home and wrote the dream down before it faded, room by room.`, happiness: 1, stress: 1, skill: 'creativity', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -1338,6 +1345,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournalCapped(st, 'old_song_changed', [`An old song came on the radio and you changed the station.`], 'life', 3);
           } },
+          thirdWay({ label: 'Write to someone who was there then', journal: `A song from years ago came on, and you wrote to someone who was there that summer instead of just remembering alone.`, happiness: 3, stress: 1, skill: 'charisma', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -1368,6 +1376,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: 'Walk past', effect: (st) => {
               recordJournal(st, `You walked past the lottery kiosk and kept your money.`, 'life');
           } },
+          thirdWay({ label: 'Buy two tickets, one for someone you love', journal: `You bought two lottery tickets, one for yourself and one for someone you love, and enjoyed the dreaming twice as much.`, cash: -cost(S, 40), cashLabel: 'Two lottery tickets', happiness: 2, stress: 1, category: 'life' }),
         ],
       };
     },
@@ -1396,6 +1405,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.skills.financialIq = clamp(st.skills.financialIq - 2);
               recordJournal(st, `Your lottery ticket lost, so you bought two more. They lost too.`, 'life');
           } },
+          thirdWay({ label: 'Keep the losing ticket as a reminder', journal: `The lottery numbers meant nothing; you kept the losing ticket in a drawer as a reminder of what a ticket really buys.`, happiness: 1, stress: -2, skill: 'financialIq', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -1507,6 +1517,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 1);
               recordJournal(st, `You listened to the neighbourhood derby from your window in ${st.city}.`, 'life');
           } },
+          thirdWay({ label: 'Watch it with other fans somewhere warm', journal: `You watched the neighbourhood derby with other fans somewhere warm, close enough to hear the ground and cheap enough to enjoy it.`, cash: -cost(S, 10), cashLabel: 'Watching the match with other fans', happiness: 4, skill: 'charisma', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -1535,6 +1546,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `You watched the street festival in ${st.city} from your balcony.`, 'life');
           } },
+          thirdWay({ label: 'Help at a stall for an hour, then enjoy it', journal: `You helped at a festival stall in your street for an hour, then enjoyed the rest of the afternoon as one of the neighbours who made it happen.`, happiness: 4, stress: 2, reputation: 2, skill: 'charisma', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -1590,6 +1602,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `Your family threw you a surprise birthday party. You smiled through it, though surprises make you nervous.`, 'life');
           } },
+          thirdWay({ label: 'Thank everyone by name, properly', journal: `The surprise party caught you off guard, so you thanked everyone by name, properly, while they were all still in the room.`, happiness: 5, stress: 2, skill: 'charisma', skillBy: 3, category: 'life' }),
         ],
       };
     },
@@ -1710,6 +1723,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.reputation = clamp(st.reputation + 4);
               recordJournal(st, `Your neighbour brought you food, so you returned the plate full of something you had cooked.`, 'life');
           } },
+          thirdWay({ label: 'Invite her in for tea and eat together', journal: `Your neighbour brought a plate of food; you invited her in for tea and ate together instead of just taking the plate.`, cash: -cost(S, 5), cashLabel: 'Tea for your neighbour', happiness: 4, skill: 'charisma', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -1788,6 +1802,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Roadworks tore up your street for weeks and you endured the dust and the noise.`, 'life');
           } },
+          thirdWay({ label: 'Ask the crew how long each stage will really take', journal: `The street works dragged on, so you asked the crew how long each stage would really take and got an honest answer instead of the sign's promise.`, stress: -2, skill: 'charisma', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -1813,6 +1828,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `Your elderly neighbour moved away and you only waved from your doorway.`, 'life');
           } },
+          thirdWay({ label: 'Take her new address and promise to write', journal: `Your old neighbour moved away to her daughter's; you took her new address and promised to write, and meant it.`, happiness: 2, stress: 1, integrity: 2, category: 'life' }),
         ],
       };
     },
@@ -1840,6 +1856,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 1);
               recordJournal(st, `You skipped New Year resolutions entirely this year.`, 'life');
           } },
+          thirdWay({ label: 'Pick one small habit for January only', journal: `Instead of a grand resolution, you picked one small habit for January only, small enough to actually keep.`, health: 2, happiness: 2, stress: -1, category: 'life' }),
         ],
       };
     },
@@ -1869,6 +1886,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.health = clamp(st.player.vitals.health + 1);
               recordJournal(st, `You stayed in while the winter lights went up on the high street in ${st.city}.`, 'life');
           } },
+          thirdWay({ label: 'Walk it slowly and buy chestnuts on the way', journal: `You walked the lit high street slowly and bought roasted chestnuts on the way, taking the winter evening at your own pace.`, cash: -cost(S, 8), cashLabel: 'Roasted chestnuts', happiness: 4, health: 1, category: 'life' }),
         ],
       };
     },
@@ -1898,6 +1916,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `You bought lanterns to decorate the house for Ramadan in ${st.city}.`, 'life');
           } },
+          thirdWay({ label: 'Take food to a neighbour who will fast alone', journal: `Before Ramadan you took food to a neighbour who would fast alone, so the first iftar would not be eaten in an empty room.`, cash: -cost(S, 60), cashLabel: 'Food for a neighbour before Ramadan', happiness: 5, familyDevotion: 2, person: p.mom, rel: { affection: 3 }, category: 'life' }),
         ],
       };
     },
@@ -2043,6 +2062,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `Your father repaid your loan with a little extra; you took only what you had lent.`, 'family');
           } },
+          { label: 'Take it, and put it toward the house', effect: (st) => { walletMove(st, back, `Loan repaid by ${dadName}`, 'money'); settleLoan(st, 'ev_family_dad_loan_request', 'repaid'); if (p.dad) rememberDeed(st, p.dad, 'kept_promise', 'Repaid the loan in full, with a little extra.', { affection: 6, trust: 6 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); recordJournal(st, `${dadName} repaid what he owed you; you took it gladly and put it straight toward the house.`, 'family'); } },
         ],
       };
     },
@@ -2074,6 +2094,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `You asked your father plainly when he could repay the loan. The conversation went cold.`, 'family');
           } },
+          thirdWay({ label: 'Agree small monthly payments he can actually manage', journal: `The loan from your father was still unpaid, so you agreed small monthly payments he could actually manage instead of letting the silence grow.`, person: p.dad, rel: { affection: 2, trust: 3, resentment: -2 }, stress: -2, category: 'family' }),
         ],
       };
     },
@@ -2191,6 +2212,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Waited instead of coming to the hospital.', { affection: -5, trust: -4 });
               recordJournal(st, `Your father was taken to hospital with chest pain and you waited for the test results before going.`, 'family');
           } },
+          thirdWay({ label: 'Call the hospital yourself and ask what they know', journal: `Your father was taken in with chest pain; you called the hospital yourself and asked plainly what they knew before deciding anything.`, person: p.dad, rel: { affection: 3 }, stress: 3, category: 'family' }),
         ],
       };
     },
@@ -2218,6 +2240,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `Your father's tests came back with a warning, but he said he felt fine and you let it go.`, 'family');
           } },
+          thirdWay({ label: 'Book his check-ups and go with him to the first', journal: `The test results were a warning, so you booked your father's check-ups and went with him to the first one.`, cash: -cost(S, 40), cashLabel: "Father's check-up", person: p.dad, kind: 'supported_crisis', summary: 'Booked the check-ups and came to the first one.', rel: { affection: 6, trust: 4 }, stress: 2, category: 'family' }),
         ],
       };
     },
@@ -2388,6 +2411,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `You gave ${sibName} a modest wedding gift and stayed dancing until the end of the night.`, 'family');
           } },
+          thirdWay({ label: 'Give a modest gift and help run the day', journal: `At your sibling's wedding you gave a modest gift and helped run the day behind the scenes, which they needed more than money.`, cash: -cost(S, 150), cashLabel: 'Wedding gift for your sibling', person: p.sib, kind: 'gift', summary: 'Gave a modest gift and helped run the wedding day.', rel: { affection: 8, trust: 6 }, happiness: 4, stress: 2, category: 'family' }),
         ],
       };
     },
@@ -2549,6 +2573,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.dad) rememberDeed(st, p.dad, 'neglected', 'Slipped away when his old friend visited.', { affection: -3, trust: -2 });
               recordJournal(st, `Your father's oldest friend visited; you said hello and slipped away.`, 'family');
           } },
+          thirdWay({ label: 'Ask him what your father was like at your age', journal: `Your father's old friend visited, and you asked him what your father was like at your age; the answer explained a lot.`, person: p.dad, rel: { affection: 4 }, happiness: 4, skill: 'charisma', skillBy: 1, category: 'family' }),
         ],
       };
     },
@@ -2577,6 +2602,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.sib) rememberDeed(st, p.sib, 'neglected', 'Avoided them the whole visit.', { affection: -4, trust: -3, resentment: 3 });
               recordJournal(st, `${sibName} visited from abroad and you avoided them for the whole two weeks.`, 'family');
           } },
+          thirdWay({ label: 'Set one evening aside together, keep your routine', journal: `Your sibling arrived from abroad full of opinions; you set one evening aside together and kept the rest of your routine.`, person: p.sib, rel: { affection: 4, trust: 3 }, happiness: 2, stress: 1, category: 'family' }),
         ],
       };
     },
@@ -2662,6 +2688,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `Your father taught you to drive and you tried to show off. He grabbed the wheel twice.`, 'family');
           } },
+          thirdWay({ label: 'Ask him to teach you parking and reversing properly', journal: `Your father taught you to drive; you asked him to teach you parking and reversing properly instead of showing off.`, person: p.dad, rel: { affection: 4, trust: 3 }, happiness: 2, stress: 2, category: 'family' }),
         ],
       };
     },
@@ -2717,6 +2744,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Your mother asked you to move back home and you said you loved your own place too much.`, 'family');
           } },
+          thirdWay({ label: 'Stay over some weekends and help with the house', journal: `Your mother asked you to move back home; you kept your own place but stayed over some weekends and helped with the house.`, cash: -cost(S, 30), cashLabel: 'Weekends helping at your mother’s house', person: p.mom, kind: 'supported_crisis', summary: 'Stayed over some weekends and helped with the house.', rel: { affection: 6, trust: 4 }, happiness: 1, stress: 2, category: 'family' }),
         ],
       };
     },
@@ -2808,6 +2836,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `Your mother was taken to hospital; you paid ${formatMoney(bill, st.country)} for the best care available.`, 'family');
           } },
+          thirdWay({ label: 'Take turns at the hospital so neither of you breaks', journal: `Your mother collapsed and was taken to hospital; you and your father took turns at her bedside so neither of you broke.`, person: p.mom, kind: 'supported_crisis', summary: 'Took turns at the hospital bedside.', rel: { affection: 6, trust: 5 }, happiness: -1, stress: 3, health: -1, category: 'family' }),
         ],
       };
     },
@@ -2865,6 +2894,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You gave your father a card and a long birthday phone call.`, 'family');
           } },
+          thirdWay({ label: 'Cook his favourite meal and spend the day with him', journal: `For your father's birthday you cooked his favourite meal and spent the day with him, which pleased him more than anything wrapped.`, cash: -cost(S, 40), cashLabel: "Father's birthday meal", person: p.dad, kind: 'gift', summary: 'Cooked his favourite meal for his birthday.', rel: { affection: 8, trust: 4 }, happiness: 4, category: 'family' }),
         ],
       };
     },
@@ -2950,6 +2980,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
               recordJournal(st, `${sibName} had a baby; you called with congratulations and promised to visit soon.`, 'family');
           } },
+          thirdWay({ label: 'Offer a night of babysitting so they can sleep', journal: `Your sibling had a baby; instead of only a gift, you offered a night of babysitting so the new parents could sleep.`, person: p.sib, kind: 'supported_crisis', summary: 'Offered a night of babysitting for the new baby.', rel: { affection: 7, trust: 5 }, happiness: 3, stress: 2, category: 'family' }),
         ],
       };
     },
@@ -3052,6 +3083,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `Your mother took over the kitchen and you let her; your spouse went quiet for the rest of the evening.`, 'family');
           } },
+          thirdWay({ label: 'Cook together, all three of you', journal: `Your mother and your spouse were fighting over one kitchen, so you cooked together, all three of you, and split the work.`, person: p.spouse, rel: { affection: 4, trust: 3 }, happiness: 3, stress: 1, category: 'family' }),
         ],
       };
     },
@@ -3111,6 +3143,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `You overheard your father bragging about your promotion and corrected him. He went quiet.`, 'family');
           } },
+          thirdWay({ label: 'Tell him hearing it meant a lot', journal: `You overheard your father bragging about your promotion; later you told him quietly that hearing it meant a lot.`, person: p.dad, rel: { affection: 7, trust: 4 }, happiness: 4, category: 'family' }),
         ],
       };
     },
@@ -3138,6 +3171,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `Your mother worried about your weight and your health; you brushed it off.`, 'family');
           } },
+          thirdWay({ label: 'Ask her to walk with you after lunch instead', journal: `Your mother worried about your health over lunch; you asked her to walk with you after lunch instead of just arguing about it.`, person: p.mom, rel: { affection: 5, trust: 3 }, health: 3, happiness: 2, category: 'family' }),
         ],
       };
     },
@@ -3297,6 +3331,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.friend) rememberDeed(st, p.friend, 'refused_help', 'Suggested a hotel instead of the sofa.', { affection: -4, resentment: 3 });
               recordJournal(st, `${frName} asked to stay on your sofa; you suggested a cheap hotel instead.`, 'friends');
           } },
+          thirdWay({ label: 'Offer two nights, with a clear leaving date', journal: `A friend needed a place to stay for an interview; you offered two nights on the sofa, with a clear leaving date agreed kindly.`, person: p.friend, rel: { affection: 4, trust: 4 }, stress: 2, category: 'friends' }),
         ],
       };
     },
@@ -3394,6 +3429,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
                 recordJournal(st, `${him}'s shop was doing well; you left your ${formatMoney(amount, st.country)} stake in for another year.`, 'family');
             } },
+            { label: 'Take your original stake back, leave the profit in his shop', effect: (st) => { walletMove(st, amount, `Stake returned from uncle ${uncleName || 'your uncle'}'s shop`, 'money'); settleLoan(st, 'ev_family_uncle_investment', 'repaid_principal'); settleShopStake(st, uncle, 'took the stake back and left the profit in the shop', amount); rememberDeed(st, uncleIn(st, uncle), 'kept_promise', `You took your ${formatMoney(amount, st.country)} stake back and left the profit in his shop.`, { affection: 8, trust: 7 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4); st.player.vitals.stress = clamp(st.player.vitals.stress - 2); recordJournal(st, `${him}'s shop turned a profit; you took your ${formatMoney(amount, st.country)} stake back and left the profit in his shop.`, 'family'); } },
           ],
         };
       }
@@ -3419,6 +3455,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.values.familyDevotion = clamp(st.values.familyDevotion + 4);
               recordJournal(st, `${him}'s shop failed; you wrote off your ${formatMoney(amount, st.country)} stake and stood by him.`, 'family');
           } },
+          { label: 'Take half of what is left and write off the rest', effect: (st) => { const half = Math.round(recovery / 2); walletMove(st, half, `Partial recovery from uncle ${uncleName || 'your uncle'}'s shop`, 'money'); settleLoan(st, 'ev_family_uncle_investment', 'partial_recovery'); settleShopStake(st, uncle, 'took half the recovery and wrote off the rest', half); rememberDeed(st, uncleIn(st, uncle), 'supported_crisis', `You took half of what was left from his failing shop and wrote off the rest of your ${formatMoney(amount, st.country)} stake.`, { affection: 4, trust: 5 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1); st.player.vitals.stress = clamp(st.player.vitals.stress + 1); recordJournal(st, `${him}'s shop was failing; you took half of what was left and wrote off the rest of your ${formatMoney(amount, st.country)} stake.`, 'family'); } },
         ],
       };
     },
@@ -3452,6 +3489,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
                 st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
                 recordJournal(st, `${him}'s shop took off; your ${formatMoney(amount, st.country)} stake paid back ${formatMoney(buyout, st.country)}.`, 'family');
             } },
+            { label: 'Take half the buyout and tell him the rest is his', effect: (st) => { const half = Math.round(buyout / 2); walletMove(st, half, `Half the buyout of the stake in uncle ${uncleName || 'your uncle'}'s shop`, 'money'); settleLoan(st, 'ev_family_uncle_investment', 'repaid_big'); settleShopStake(st, uncle, 'took half the buyout and gifted the rest back', half); rememberDeed(st, uncleIn(st, uncle), 'proud_moment', `His shop took off; you took half the ${formatMoney(buyout, st.country)} buyout and told him the rest was his.`, { affection: 10, trust: 8 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6); st.player.vitals.stress = clamp(st.player.vitals.stress - 3); recordJournal(st, `${him}'s shop took off; you took half the buyout and told him the rest was his, he had earned it.`, 'family'); } },
+            { label: 'Refuse the buyout and stay his partner in the shop', effect: (st) => { settleLoan(st, 'ev_family_uncle_investment', 'left_in_shop'); settleShopStake(st, uncle, 'refused the buyout and stayed a partner', 0); rememberDeed(st, uncleIn(st, uncle), 'supported_crisis', `You refused the ${formatMoney(buyout, st.country)} buyout and stayed his partner in the shop.`, { affection: 9, trust: 9 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); st.player.vitals.stress = clamp(st.player.vitals.stress + 2); recordJournal(st, `${him}'s shop took off; you refused the buyout and stayed his partner in the shop instead.`, 'family'); } },
           ],
         };
       }
@@ -3468,6 +3507,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${him}'s shop closed; your ${formatMoney(amount, st.country)} stake went with it.`, 'family');
           } },
+          { label: 'Help him clear the shop and look for work', effect: (st) => { walletMove(st, -cost(st, 50), `Helping uncle ${uncleName || 'your uncle'} clear the closed shop`, 'money'); settleLoan(st, 'ev_family_uncle_investment', 'lost'); settleShopStake(st, uncle, 'lost when the shop closed, helped him clear it', 0); rememberDeed(st, uncleIn(st, uncle), 'supported_crisis', `You helped him clear the closed shop and look for work after your ${formatMoney(amount, st.country)} stake was lost.`, { affection: 9, trust: 7 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2); st.player.vitals.stress = clamp(st.player.vitals.stress + 3); recordJournal(st, `${him}'s shop closed and your stake went with it; you helped him clear the shop and look for work.`, 'family'); } },
+          { label: 'Tell him plainly there is no debt between you', effect: (st) => { settleLoan(st, 'ev_family_uncle_investment', 'lost'); settleShopStake(st, uncle, 'lost when the shop closed, debt forgiven aloud', 0); rememberDeed(st, uncleIn(st, uncle), 'supported_crisis', `You told him plainly there was no debt between you after your ${formatMoney(amount, st.country)} stake was lost.`, { affection: 8, trust: 8 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3); st.values.familyDevotion = clamp(st.values.familyDevotion + 3); recordJournal(st, `${him}'s shop closed; you told him plainly there was no debt between you, and you meant it.`, 'family'); } },
         ],
       };
     },
@@ -3523,6 +3564,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.mom) rememberDeed(st, p.mom, 'neglected', 'Kept to their room while she told her stories.', { affection: -4, trust: -3 });
               recordJournal(st, `${momName} was telling her stories in the evenings and you were polite but kept to your room.`, 'family');
           } },
+          thirdWay({ label: 'Write her stories down in a notebook', journal: `Your mother told stories in the evenings; you wrote them down in a notebook so the people in them would not be lost.`, person: p.mom, rel: { affection: 6, trust: 4 }, happiness: 4, skill: 'creativity', skillBy: 3, category: 'family' }),
         ],
       };
     },
@@ -3553,6 +3595,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `Your father suggested a family trip to the coast and you said you could not get the time off.`, 'family');
           } },
+          thirdWay({ label: 'Join for one day instead of the whole trip', journal: `The family went to the coast; you joined for one day instead of the whole trip, and it was enough to be part of it.`, cash: -cost(S, 200), cashLabel: 'One day of the family coast trip', person: p.dad, rel: { affection: 5, trust: 3 }, happiness: 4, stress: 1, category: 'family' }),
         ],
       };
     },
@@ -3610,6 +3653,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${sibName} tried to cover for you with your mother, but you told the truth instead.`, 'family');
           } },
+          thirdWay({ label: 'Say nothing now, tell your mother tonight', journal: `Your sibling covered for you with a smooth lie; you said nothing in the moment, then told your mother the truth that night.`, person: p.sib, rel: { affection: 2, trust: 4 }, integrity: 4, stress: 3, category: 'family' }),
         ],
       };
     },
@@ -3638,6 +3682,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
               recordJournal(st, `Your father caught you sneaking back in at 2 a.m. and you lied about it. He did not believe you.`, 'family');
           } },
+          thirdWay({ label: 'Tell him where you were, but not who with', journal: `Your father caught you sneaking back in at 2 a.m.; you told him where you had been, but not who with.`, person: p.dad, rel: { trust: 3, resentment: 2 }, integrity: 2, stress: 3, category: 'family' }),
         ],
       };
     },
@@ -3666,6 +3711,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `Your mother read your diary; instead of shouting, you sat down and talked to her about it.`, 'family');
           } },
+          thirdWay({ label: 'Ask for the diary back and a lock on your door', journal: `Your mother read your diary; you asked for it back and for a lock on your door, calmly, and she heard you.`, person: p.mom, rel: { trust: 2, resentment: 3 }, integrity: 2, happiness: -1, stress: 2, category: 'family' }),
         ],
       };
     },
@@ -3694,6 +3740,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.dad) rememberDeed(st, p.dad, 'broke_promise', 'Snuck out while grounded.', { affection: -5, trust: -8 });
               recordJournal(st, `Grounded for two weeks, you snuck out anyway to meet your friends.`, 'family');
           } },
+          thirdWay({ label: 'Negotiate: one week, if the grades come up', journal: `Your father grounded you for two weeks; you negotiated one week if the grades came up, and he agreed to judge by results.`, person: p.dad, rel: { trust: 3, respect: 3 }, stress: 2, skill: 'charisma', skillBy: 2, category: 'family' }),
         ],
       };
     },
@@ -3778,6 +3825,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `Your parents sent you a parcel from home; you ate it all and forgot to call and thank them.`, 'family');
           } },
+          thirdWay({ label: 'Send a parcel back with things from your city', journal: `A parcel arrived from home; you sent one back with things from your city, so the sending went both ways.`, cash: -cost(S, 60), cashLabel: 'Parcel sent home to your parents', person: p.mom, kind: 'gift', summary: 'Sent a parcel back from abroad.', rel: { affection: 7, trust: 4 }, happiness: 4, category: 'family' }),
         ],
       };
     },
@@ -3809,6 +3857,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `Your parents wanted to visit you abroad and you put it off; the paperwork felt like too much.`, 'family');
           } },
+          thirdWay({ label: 'Bring one of them first, plan the second visit after', journal: `Your parents wanted to visit you abroad; you brought one of them first and planned the second visit after, so the flying was less frightening.`, cash: -Math.round(visitCost / 2), cashLabel: "One parent's visit, tickets and paperwork", person: p.mom, kind: 'supported_crisis', summary: 'Arranged a first visit abroad, one parent at a time.', rel: { affection: 6, trust: 5 }, happiness: 3, stress: 3, category: 'family' }),
         ],
       };
     },
@@ -3875,6 +3924,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.skills.financialIq = clamp(st.skills.financialIq + 3);
               recordJournal(st, `A debt collector came asking for your father; that night you asked him plainly what he owes.`, 'family');
           } },
+          thirdWay({ label: 'Take his details and check the debt is real', journal: `A man came asking about your father's debt; you took his details and checked the debt was real before anyone paid anything.`, person: p.dad, rel: { trust: 2 }, integrity: 2, stress: 3, skill: 'financialIq', skillBy: 3, category: 'family' }),
         ],
       };
     },
@@ -3903,6 +3953,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `Your parents were feuding with their neighbours and asked you to settle it; you stayed out of it.`, 'family');
           } },
+          thirdWay({ label: 'Pay for a mediator so it is not family against neighbours', journal: `Your parents' neighbour dispute had gone on for months; you paid for a mediator so it stopped being family against neighbours.`, cash: -cost(S, 150), cashLabel: 'Mediator for your parents’ neighbour dispute', person: p.mom, rel: { affection: 4, trust: 3 }, stress: -2, reputation: 2, category: 'family' }),
         ],
       };
     },
@@ -3930,6 +3981,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.health = clamp(st.player.vitals.health - 1);
               recordJournal(st, `Your father lent you his car for a month; you drove it hard and returned it dirty with an empty tank.`, 'family');
           } },
+          thirdWay({ label: 'Use it only for what you need and fill the tank', journal: `Your father lent you his car for the month; you used it only for what you needed and brought it back with a full tank.`, cash: -cost(S, 50), cashLabel: "Fuel for your father's car", person: p.dad, rel: { trust: 6, respect: 4 }, happiness: 2, category: 'family' }),
         ],
       };
     },
@@ -4108,6 +4160,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
               recordJournal(st, `${spName} asked about a baby a second time and you said no, firmly. The silence afterwards was long.`, 'marriage');
           } },
+          thirdWay({ label: 'Ask for a date to decide together, and mean it', journal: `Your spouse asked about a baby again; you asked for a date to decide together, and meant it, instead of another year of maybe.`, person: p.spouse, rel: { trust: 3, resentment: 2 }, happiness: -1, stress: 3, category: 'marriage' }),
         ],
       };
     },
@@ -4309,6 +4362,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${inLawName} came to stay for a week; you were polite, but you counted the days.`, 'marriage');
           } },
+          thirdWay({ label: 'Agree house rules with your spouse before he arrives', journal: `${inLawName} was coming to stay; you and ${spName} agreed house rules before he arrived, so the week had edges.`, person: p.spouse, rel: { affection: 3, trust: 5 }, stress: -1, category: 'marriage' }),
         ],
       };
     },
@@ -4337,6 +4391,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.values.familyDevotion = clamp(st.values.familyDevotion - 2);
               recordJournal(st, `${inLawName} said he is glad his child married you, and you brushed it off awkwardly.`, 'marriage');
           } },
+          thirdWay({ label: 'Tell him your spouse should hear that too', journal: `${inLawName} quietly said he was glad you married into the family; you told him ${spName} should hear that too.`, person: p.inLaw, rel: { affection: 6, respect: 4 }, happiness: 4, category: 'marriage' }),
         ],
       };
     },
@@ -4757,6 +4812,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.spouse) rememberDeed(st, p.spouse, 'neglected', 'Pushed them away while ill.', { affection: -5, trust: -4, resentment: 4 });
               recordJournal(st, `You were ill with a fever and insisted you were fine, pushing ${spName} away.`, 'marriage');
           } },
+          thirdWay({ label: 'Rest properly today and repay the care when you are well', journal: `You woke burning with fever and your spouse cared for you; you rested properly and promised yourself you would repay the care.`, person: p.spouse, rel: { affection: 5, trust: 4 }, health: 4, stress: -2, category: 'marriage' }),
         ],
       };
     },
@@ -4812,6 +4868,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `You found the wedding album and closed it without looking through it.`, 'marriage');
           } },
+          thirdWay({ label: 'Put one photo in a frame where you will see it', journal: `You found the wedding album; you put one photo in a frame where you would see it every day instead of back in the cupboard.`, cash: -cost(S, 20), cashLabel: 'Frame for a wedding photo', person: p.spouse, rel: { affection: 5, trust: 3 }, happiness: 4, category: 'marriage' }),
         ],
       };
     },
@@ -4839,6 +4896,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${spName} asked if you remember the first time you met, and you admitted you had forgotten the details.`, 'marriage');
           } },
+          thirdWay({ label: 'Tell them the part you do remember, honestly', journal: `Your spouse asked if you remembered first meeting; you told them the part you did remember, honestly, and they filled in the rest.`, person: p.spouse, rel: { affection: 5, trust: 4 }, happiness: 3, category: 'marriage' }),
         ],
       };
     },
@@ -4867,6 +4925,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${spName} suggested renewing your vows; you said the first ones still count.`, 'marriage');
           } },
+          thirdWay({ label: 'Say the vows again at home, just the two of you', journal: `Your spouse suggested renewing your vows; you said them again at home, just the two of you, knowing what you know now.`, cash: -cost(S, 40), cashLabel: 'A meal and flowers to renew your vows at home', person: p.spouse, kind: 'proud_moment', summary: 'Renewed your vows at home, just the two of you.', rel: { affection: 8, trust: 6 }, happiness: 5, category: 'marriage' }),
         ],
       };
     },
@@ -4949,6 +5008,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${spName} wanted to quit smoking and you lectured them about how bad it is.`, 'marriage');
           } },
+          thirdWay({ label: 'Clear the house of cigarettes and plan the hard evenings', journal: `Your spouse wanted to quit smoking; you cleared the house of cigarettes and planned what to do with the hard evenings.`, cash: -cost(S, 20), cashLabel: 'Nicotine gum and patches', person: p.spouse, kind: 'supported_crisis', summary: 'Cleared the house of cigarettes and planned the hard evenings.', rel: { affection: 6, trust: 5 }, stress: 2, category: 'marriage' }),
         ],
       };
     },
@@ -5034,6 +5094,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `After a bad day, ${spName} cooked your favourite meal and you ate it in silence, too tired to talk.`, 'marriage');
           } },
+          thirdWay({ label: 'Eat together and tell them about the day properly', journal: `Your spouse cooked your favourite meal after a terrible day; you ate together and told them about the day properly.`, person: p.spouse, rel: { affection: 6, trust: 4 }, happiness: 3, stress: -3, category: 'marriage' }),
         ],
       };
     },
@@ -5062,6 +5123,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `${spName} surprised you at work with lunch and you felt embarrassed and rushed them out.`, 'marriage');
           } },
+          thirdWay({ label: 'Introduce them to your colleagues with pride', journal: `Your spouse surprised you at work with lunch; you introduced them to your colleagues with pride instead of rushing them out.`, person: p.spouse, rel: { affection: 6, respect: 4 }, happiness: 3, stress: 1, skill: 'charisma', skillBy: 2, category: 'marriage' }),
         ],
       };
     },
@@ -5145,6 +5207,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${spName} asked about someone from your past and you dodged the question.`, 'marriage');
           } },
+          thirdWay({ label: 'Answer the real question: that you chose them', journal: `Your spouse asked about someone from before them; you answered the real question underneath it, that you chose them.`, person: p.spouse, rel: { affection: 5, trust: 6 }, stress: 2, category: 'marriage' }),
         ],
       };
     },
@@ -5171,6 +5234,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${spName}'s former partner got in touch and you told them to block the number.`, 'marriage');
           } },
+          thirdWay({ label: 'Reply together, briefly and kindly, then close it', journal: `Your spouse's ex got in touch; you replied together, briefly and kindly, then closed it.`, person: p.spouse, rel: { affection: 4, trust: 6 }, stress: 1, category: 'marriage' }),
         ],
       };
     },
@@ -5197,6 +5261,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `A honeymoon photo popped up and you laughed. That life is long gone, you said.`, 'marriage');
           } },
+          thirdWay({ label: 'Book one night somewhere near, this month', journal: `A honeymoon photo surfaced; instead of promising one day, you booked one night somewhere near, this month.`, cash: -cost(S, 150), cashLabel: 'One night away together', person: p.spouse, kind: 'gift', summary: 'Booked one night away together instead of promising one day.', rel: { affection: 7, trust: 4 }, happiness: 5, category: 'marriage' }),
         ],
       };
     },
@@ -5224,6 +5289,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${spName} raised adoption and you said you are not ready for that step.`, 'marriage');
           } },
+          thirdWay({ label: 'Talk to a family who adopted before deciding', journal: `Your spouse raised adoption; you agreed to talk to a family who had adopted before deciding anything.`, person: p.spouse, rel: { affection: 4, trust: 5 }, stress: 2, skill: 'charisma', skillBy: 1, category: 'marriage' }),
         ],
       };
     },
@@ -5338,6 +5404,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `A friend flirted with ${spName} at a gathering and you ignored it.`, 'marriage');
           } },
+          thirdWay({ label: 'Tell your spouse it bothered you, let them handle it', journal: `A friend flirted with your spouse in front of you; you told your spouse it bothered you and let them handle it.`, person: p.spouse, rel: { affection: 3, trust: 5 }, stress: 2, category: 'marriage' }),
         ],
       };
     },
@@ -5395,6 +5462,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 3); }
               recordJournal(st, `You dropped ${chName} at the school gate on their first day with a quick hug.`, 'children');
           } },
+          thirdWay({ label: 'Wait at the gate until the bell, where they can see you', journal: `It was your child's first day of school; you waited at the gate until the bell, where they could see you, then let them go in.`, person: p.youngChild, rel: { affection: 6, trust: 4 }, happiness: 2, stress: 2, category: 'children' }),
         ],
       };
     },
@@ -5629,6 +5697,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 5); p.child.vitals.health = clamp(p.child.vitals.health + 2); }
               recordJournal(st, `${chName} had a fever in the night; you gave medicine and checked on them every hour.`, 'children');
           } },
+          thirdWay({ label: 'Call the night doctor line and follow their checks', journal: `Your child burned with fever at 2 a.m.; you called the night doctor line and followed their checks until morning.`, cash: -cost(S, 25), cashLabel: 'Night doctor line and medicine', person: p.youngChild, rel: { affection: 5, trust: 4 }, stress: 3, health: -1, category: 'children' }),
         ],
       };
     },
@@ -5797,6 +5866,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `The bullying has stopped; you nodded and moved on without dwelling on it.`, 'children');
           } },
+          thirdWay({ label: 'Ask what they did that worked, and listen', journal: `The bullying had stopped; you asked your child what they did that worked, and listened like it mattered, because it did.`, person: p.child, rel: { affection: 5, trust: 6 }, happiness: 3, category: 'children' }),
         ],
       };
     },
@@ -5851,6 +5921,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${chName} won their race at sports day; you clapped politely from the stands.`, 'children');
           } },
+          thirdWay({ label: 'Take them for a treat and hear the race twice', journal: `Your child won the school race; you took them for a treat and let them tell you the race twice, start to finish.`, cash: -cost(S, 20), cashLabel: 'Treat after the school race', person: p.child, rel: { affection: 7, trust: 4 }, happiness: 5, category: 'children' }),
         ],
       };
     },
@@ -5904,6 +5975,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `${chName}'s teacher called with praise; you smiled and kept it to yourself.`, 'children');
           } },
+          thirdWay({ label: 'Write the teacher a thank-you note together', journal: `The teacher called with good news about your child; you wrote her a thank-you note together, so your child saw kindness answered.`, person: p.child, rel: { affection: 5, respect: 3 }, happiness: 4, integrity: 2, category: 'children' }),
         ],
       };
     },
@@ -5985,6 +6057,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.child) { p.child.rel.affection = clamp(p.child.rel.affection + 4); p.child.vitals.happiness = clamp(p.child.vitals.happiness + 3); }
               recordJournal(st, `${chName} spent all their pocket money on sweets; you gave them a little extra, just this once.`, 'children');
           } },
+          thirdWay({ label: 'Lend a little against next week, with terms', journal: `Your child spent all their pocket money on sweets; you lent a little against next week, with terms, and wrote the debt down.`, cash: -cost(S, 5), cashLabel: 'Small loan against pocket money', person: p.child, rel: { trust: 3, respect: 3 }, skill: 'financialIq', skillBy: 1, category: 'children' }),
         ],
       };
     },
@@ -6067,6 +6140,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${chName} came home from the party on time, buzzing with stories, and you sent them straight to bed.`, 'children');
           } },
+          thirdWay({ label: 'Make tea, hear the best story, then bed', journal: `Your teenager came home from the party on time, buzzing; you made tea, heard the best story, then sent them to bed.`, person: p.teen, rel: { affection: 6, trust: 5 }, happiness: 3, stress: 1, category: 'children' }),
         ],
       };
     },
@@ -6147,6 +6221,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${chName} got their first weekend job; you warned them not to let work hurt their studies.`, 'children');
           } },
+          thirdWay({ label: 'Help them open a savings account for the first wages', journal: `Your teenager got their first weekend job; you helped them open a savings account for the first wages before the money evaporated.`, person: p.teen, rel: { trust: 5, respect: 4 }, happiness: 3, skill: 'financialIq', skillBy: 2, category: 'children' }),
         ],
       };
     },
@@ -6203,6 +6278,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You split the cost of driving lessons with ${chName}; they paid half from their weekend job.`, 'children');
           } },
+          thirdWay({ label: 'Pay for the theory and test, they earn the lessons', journal: `Your teenager wanted driving lessons; you paid for the theory and the test, and they earned the lessons themselves.`, cash: -cost(S, 120), cashLabel: 'Driving theory and test fees', person: p.teen, kind: 'helped_money', summary: 'Paid for the driving theory and test.', rel: { affection: 5, respect: 4 }, category: 'children' }),
         ],
       };
     },
@@ -6262,6 +6338,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${chName} moved out; you let them go with a wave, not wanting to make a scene.`, 'children');
           } },
+          thirdWay({ label: 'Cook a last meal before the boxes go', journal: `Your adult child moved out; you cooked a last meal in the old room before the boxes went, and nobody rushed it.`, cash: -cost(S, 40), cashLabel: 'Last meal before your child moved out', person: p.adultChild, rel: { affection: 7, trust: 4 }, happiness: 2, stress: 1, category: 'children' }),
         ],
       };
     },
@@ -6291,6 +6368,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 4);
               recordJournal(st, `${chName} asked to move back home and you said no. They need to stand on their own feet.`, 'children');
           } },
+          thirdWay({ label: 'Welcome them for three months, with rent and a plan', journal: `Your adult child asked to move back home; you welcomed them for three months, with rent and a plan agreed like adults.`, person: p.adultChild, rel: { affection: 5, trust: 5, respect: 4 }, stress: 2, category: 'children' }),
         ],
       };
     },
@@ -6345,6 +6423,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${chName} asked why their grandparents live so far away and you changed the subject.`, 'children');
           } },
+          thirdWay({ label: 'Plan the next visit together and put it on the calendar', journal: `Your child asked why their grandparents live so far away; you planned the next visit together and put it on the calendar.`, person: p.child, rel: { affection: 6, trust: 4 }, happiness: 3, stress: 1, category: 'children' }),
         ],
       };
     },
@@ -6373,6 +6452,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${chName} was losing your home language, and you let it go. Their future is here.`, 'children');
           } },
+          thirdWay({ label: 'Read a story in your language together every night', journal: `Your child was losing your home language; you started reading a story in it together every night.`, person: p.child, rel: { affection: 6, trust: 4 }, happiness: 3, stress: 1, category: 'children' }),
         ],
       };
     },
@@ -6429,6 +6509,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${chName} broke your favourite vase and you shouted. They cried for an hour.`, 'children');
           } },
+          thirdWay({ label: 'Clean it up together, talk about care not blame', journal: `Your child broke your favourite vase; you cleaned it up together and talked about care, not blame.`, person: p.youngChild, rel: { affection: 6, trust: 5 }, happiness: -1, stress: 1, category: 'children' }),
         ],
       };
     },
@@ -6511,6 +6592,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.health = clamp(st.player.vitals.health - 1);
               recordJournal(st, `${chName} had a nightmare; you walked them back to bed and sat with them until they slept.`, 'children');
           } },
+          thirdWay({ label: 'Check the room together, then lights out', journal: `Your child had a nightmare; you checked the room together, corner by corner, then lights out in their own bed.`, person: p.youngChild, rel: { affection: 6, trust: 5 }, stress: 2, health: -1, category: 'children' }),
         ],
       };
     },
@@ -6537,6 +6619,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${chName} asked about their friend's parents divorcing and you said it is grown-up business.`, 'children');
           } },
+          thirdWay({ label: 'Ask what part worries them most, answer that', journal: `Your child's friend's parents were divorcing; you asked what part worried them most and answered that question first.`, person: p.child, rel: { affection: 6, trust: 7 }, stress: 1, category: 'children' }),
         ],
       };
     },
@@ -6650,6 +6733,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Repaid the loan; you refused the extra gift.', { affection: 10, trust: 9 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
           } },
+          { label: 'Take it, and buy them dinner to celebrate', effect: (st) => { walletMove(st, back, `Loan repaid by ${frName}`, 'money'); settleLoan(st, 'ev_friend_asks_loan', 'repaid'); walletMove(st, -cost(st, 60), `Dinner with ${frName} after the loan was repaid`, 'friends'); if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Repaid the loan; you bought dinner to celebrate.', { affection: 8, trust: 8 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4); recordJournal(st, `${frName} paid back what they owed you; you took it and bought them dinner to celebrate.`, 'friends'); } },
         ],
       };
     },
@@ -6880,6 +6964,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} asked for a job referral and you said you would rather not mix work and friendship.`, 'friends');
           } },
+          thirdWay({ label: 'Introduce them to the hiring manager, no formal referral', journal: `Your friend asked for a job referral; you introduced them to the hiring manager without a formal referral, so your name helped without being on the line.`, person: p.friend, rel: { affection: 5, trust: 4 }, reputation: 1, stress: 2, category: 'friends' }),
         ],
       };
     },
@@ -6916,6 +7001,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${frName} started a business; you cheered them on, but kept your money out of it.`, 'friends');
           } },
+          thirdWay({ label: `Invest half, ${formatMoney(Math.round(ask / 2), S.country)}, and help them find the rest`, journal: `Your friend started a business; you invested half the gap and helped them find the rest, so the risk was shared.`, cash: -Math.round(ask / 2), cashLabel: `Half stake in ${nm(p.friend, 'your friend')}'s business`, person: p.friend, kind: 'helped_money', summary: 'Invested half the gap in their new business.', rel: { affection: 7, trust: 7 }, happiness: 1, stress: 2, category: 'friends' }),
         ],
       };
     },
@@ -6929,7 +7015,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
        Every branch settles the ledger or routes to _l3. */
     id: 'ev_friend_business_invest_l2',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 25, afterEvent: 'ev_friend_business_invest', afterChoices: [0], afterEventMinTurns: 12 },
+    gates: { requiredPeople: ['friend'], minAge: 25, afterEvent: 'ev_friend_business_invest', afterChoices: [0, 2], afterEventMinTurns: 12 }, /* Weak3-A: choice 2 invests half; the recorded cashDelta is the half stake this sequel resolves. */
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'your friend');
@@ -6955,6 +7041,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
                 st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
                 recordJournal(st, `${frName}'s business was working; you kept your ${formatMoney(amount, st.country)} stake in for another year.`, 'friends');
             } },
+            { label: 'Take your original stake back, leave the profit in', effect: (st) => { walletMove(st, amount, `Stake returned from ${frName}'s business`, 'money'); settleLoan(st, 'ev_friend_business_invest', 'repaid_principal'); if (p.friend) rememberDeed(st, p.friend, 'kept_promise', 'Took the original stake back and left the profit in the business.', { affection: 8, trust: 8 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4); st.player.vitals.stress = clamp(st.player.vitals.stress - 2); recordJournal(st, `${frName}'s business worked; you took your ${formatMoney(amount, st.country)} stake back and left the profit in.`, 'friends'); } },
           ],
         };
       }
@@ -6977,6 +7064,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2);
               recordJournal(st, `${frName}'s business folded; you wrote off your ${formatMoney(amount, st.country)} stake and told them to keep what was left.`, 'friends');
           } },
+          { label: 'Take half of what is left, write off the rest', effect: (st) => { const half = Math.round(recovery / 2); walletMove(st, half, `Partial recovery from ${frName}'s business`, 'money'); settleLoan(st, 'ev_friend_business_invest', 'partial_recovery'); if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Took half of what was left and wrote off the rest.', { affection: 5, trust: 6 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1); st.player.vitals.stress = clamp(st.player.vitals.stress + 1); recordJournal(st, `${frName}'s business folded; you took half of what was left and wrote off the rest of your ${formatMoney(amount, st.country)} stake.`, 'friends'); } },
         ],
       };
     },
@@ -7007,6 +7095,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 8);
                 recordJournal(st, `${frName} sold the business; your ${formatMoney(amount, st.country)} stake paid back ${formatMoney(buyout, st.country)}.`, 'friends');
             } },
+            { label: 'Take half the payout, leave the rest as their cushion', effect: (st) => { const half = Math.round(buyout / 2); walletMove(st, half, `Half the payout from the sale of ${frName}'s business`, 'money'); settleLoan(st, 'ev_friend_business_invest', 'repaid_big'); if (p.friend) rememberDeed(st, p.friend, 'helped_money', 'Took half the payout and left the rest as their cushion.', { affection: 10, trust: 9 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6); recordJournal(st, `${frName} sold the business; you took half the payout and left the rest as their cushion.`, 'friends'); } },
+            { label: 'Refuse the payout, the business was theirs', effect: (st) => { settleLoan(st, 'ev_friend_business_invest', 'forgiven'); if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Refused the payout when the business sold.', { affection: 12, trust: 10 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); st.player.vitals.stress = clamp(st.player.vitals.stress + 1); recordJournal(st, `${frName} sold the business and offered your share; you refused the payout and told them the business was theirs.`, 'friends'); } },
           ],
         };
       }
@@ -7021,6 +7111,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 3);
               recordJournal(st, `${frName}'s business closed; your ${formatMoney(amount, st.country)} stake went with it.`, 'friends');
           } },
+          { label: 'Help them close it down and find work', effect: (st) => { walletMove(st, -cost(st, 50), `Helping ${frName} close the business`, 'friends'); settleLoan(st, 'ev_friend_business_invest', 'lost'); if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Helped close the business down and find work.', { affection: 9, trust: 8 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2); st.player.vitals.stress = clamp(st.player.vitals.stress + 3); recordJournal(st, `${frName}'s business closed and your stake went with it; you helped them close it down and find work.`, 'friends'); } },
+          { label: 'Ask what they learned, plan the next attempt together', effect: (st) => { settleLoan(st, 'ev_friend_business_invest', 'lost'); if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Asked what they learned and planned the next attempt together.', { affection: 7, trust: 7 }); st.skills.financialIq = clamp(st.skills.financialIq + 2); st.player.vitals.happiness = clamp(st.player.vitals.happiness - 2); st.player.vitals.stress = clamp(st.player.vitals.stress + 1); recordJournal(st, `${frName}'s business closed; you asked what they had learned and planned the next attempt together.`, 'friends'); } },
         ],
       };
     },
@@ -7079,6 +7171,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `You went to ${frName}'s birthday party with just a card.`, 'friends');
           } },
+          thirdWay({ label: 'Go early and help set up instead of a big gift', journal: `Your friend's birthday party was at their place; you went early and helped set up instead of bringing a big gift.`, cash: -cost(S, 30), cashLabel: 'Food and drink for the birthday party', person: p.friend, kind: 'gift', summary: 'Came early and helped set up the birthday party.', rel: { affection: 7, trust: 5 }, happiness: 4, stress: 2, category: 'friends' }),
         ],
       };
     },
@@ -7104,6 +7197,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `An old school friend found you online after fifteen years, and you left the message on read.`, 'friends');
           } },
+          thirdWay({ label: 'Reply briefly and suggest a call next month', journal: `An old friend found you online after fifteen years; you replied briefly and suggested a call next month, opening the door a crack.`, happiness: 2, stress: 1, skill: 'charisma', skillBy: 2, category: 'friends' }),
         ],
       };
     },
@@ -7216,6 +7310,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${frName} wanted to borrow your car; you offered to drive them yourself instead.`, 'friends');
           } },
+          thirdWay({ label: 'Pay for a rental van for the day instead', journal: `Your friend asked to borrow your car to move a wardrobe; you paid for a rental van for the day instead, so the friendship carried no risk.`, cash: -cost(S, 80), cashLabel: 'Rental van for your friend', person: p.friend, kind: 'helped_money', summary: 'Paid for a rental van instead of lending the car.', rel: { affection: 5, trust: 4 }, category: 'friends' }),
         ],
       };
     },
@@ -7248,6 +7343,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${frName} scratched your car; they paid ${formatMoney(repair, st.country)} for the repair.`, 'friends');
           } },
+          thirdWay({ label: `Split the repair cost, ${formatMoney(Math.round(repair / 2), S.country)} each`, journal: `Your friend scratched your car; you split the repair cost between you, so neither of you carried it alone.`, cash: -Math.round(repair / 2), cashLabel: 'Half the car repair', person: p.friend, rel: { affection: 3, trust: 4 }, stress: 1, category: 'friends' }),
         ],
       };
     },
@@ -7275,6 +7371,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${frName}'s car broke down; you talked them through calling a tow truck from home.`, 'friends');
           } },
+          thirdWay({ label: 'Pay for their tow, stay on the phone until it comes', journal: `Your friend's car died miles from home; you paid for their tow and stayed on the phone until it came.`, cash: -cost(S, 90), cashLabel: "Tow truck for your friend's car", person: p.friend, kind: 'helped_money', summary: 'Paid for the tow and stayed on the phone.', rel: { affection: 7, trust: 6 }, stress: 2, category: 'friends' }),
         ],
       };
     },
@@ -7335,6 +7432,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} offered you a spare ticket to the big match and you passed.`, 'friends');
           } },
+          thirdWay({ label: 'Watch it together at yours instead', journal: `Your friend offered a spare match ticket; you watched it together at yours instead, with food and no crowd.`, cash: -cost(S, 25), cashLabel: 'Food for watching the match at home', person: p.friend, rel: { affection: 6, trust: 4 }, happiness: 4, category: 'friends' }),
         ],
       };
     },
@@ -7426,6 +7524,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${frName} asked you to keep a secret; you told your spouse instead.`, 'friends');
           } },
+          thirdWay({ label: 'Keep it, but say what carrying it costs you', journal: `Your friend asked you to keep a heavy secret; you kept it, but told them plainly what carrying it cost you.`, person: p.friend, rel: { affection: 4, trust: 6 }, integrity: 2, stress: 3, category: 'friends' }),
         ],
       };
     },
@@ -7513,6 +7612,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `A childhood friend turned up after years apart; you chatted briefly at the door.`, 'friends');
           } },
+          thirdWay({ label: 'Cook dinner at yours so the evening is not rushed', journal: `A childhood friend turned up for one night; you cooked dinner at yours so the evening was not rushed.`, cash: -cost(S, 40), cashLabel: 'Dinner for a childhood friend', person: p.friend, rel: { affection: 8, trust: 5 }, happiness: 5, stress: 1, category: 'friends' }),
         ],
       };
     },
@@ -7602,6 +7702,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
               recordJournal(st, `${frName} had a baby; you sent congratulations and promised to visit next week.`, 'friends');
           } },
+          thirdWay({ label: 'Drop off food for the freezer instead of visiting', journal: `Your friend had a baby; you dropped off food for the freezer instead of visiting, which was what the house actually needed.`, cash: -cost(S, 50), cashLabel: 'Food for your friend’s freezer after the baby', person: p.friend, kind: 'gift', summary: 'Dropped off food for the freezer after the baby.', rel: { affection: 7, trust: 5 }, happiness: 3, category: 'friends' }),
         ],
       };
     },
@@ -7659,6 +7760,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `${frName}'s business failed; you sat down and helped them plan what comes next.`, 'friends');
           } },
+          thirdWay({ label: 'Cover one bill directly, list the rest together', journal: `Your friend's business failed; you covered one bill directly and sat with them to list the rest, so the debts had edges.`, cash: -Math.round(help / 3), cashLabel: 'One bill after your friend’s business failed', person: p.friend, kind: 'helped_money', summary: 'Covered one bill and listed the rest together.', rel: { affection: 8, trust: 7 }, stress: 2, category: 'friends' }),
         ],
       };
     },
@@ -7697,6 +7799,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
               recordJournal(st, `${frName} asked to borrow ${formatMoney(loan, st.country)} for an emergency and you refused.`, 'friends');
           } },
+          thirdWay({ label: `Lend half, ${formatMoney(Math.round(loan / 2), S.country)}, and help them find the rest`, journal: `Your friend needed to borrow money in an emergency; you lent half and helped them find the rest, so one friendship did not carry the whole risk.`, cash: -Math.round(loan / 2), cashLabel: `Half loan to ${nm(p.friend, 'your friend')}`, person: p.friend, kind: 'helped_money', summary: 'Lent half the emergency money.', rel: { affection: 6, trust: 6 }, happiness: 1, stress: 2, category: 'friends' }),
         ],
       };
     },
@@ -7706,7 +7809,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
        books (afterChoices [0] + loanOutstanding). */
     id: 'ev_friend_borrows_disappears_l1',
     category: 'friends',
-    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_borrows_disappears', afterChoices: [0], afterEventMinTurns: 2, loanOutstanding: { event: 'ev_friend_borrows_disappears', minMonths: 1 } },
+    gates: { requiredPeople: ['friend'], minAge: 20, afterEvent: 'ev_friend_borrows_disappears', afterChoices: [0, 2], afterEventMinTurns: 2, loanOutstanding: { event: 'ev_friend_borrows_disappears', minMonths: 1 } }, /* Weak3-A: choice 2 lends half; loanFromOutcome reads the recorded half amount. */
     build: (S, ctx) => {
       const p = live(S, ctx);
       const frName = nm(p.friend, 'a close friend');
@@ -7729,6 +7832,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
               recordJournal(st, `${frName} vanished owing you ${formatMoney(amount, st.country)}; you kept trying to reach them, worried something was wrong.`, 'friends');
           } },
+          thirdWay({ label: 'Ask mutual friends quietly if they are safe', journal: `Your friend vanished owing you money; you asked mutual friends quietly if they were safe before deciding what it meant.`, person: p.friend, rel: { affection: 2, trust: 1 }, integrity: 2, stress: 3, category: 'friends' }),
         ],
       };
     },
@@ -7827,6 +7931,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} wanted to take you to a new restaurant and you said another time.`, 'friends');
           } },
+          thirdWay({ label: 'Go, but split the bill this time', journal: `Your friend found a new restaurant; you went and split the bill this time, and it was as good as they said.`, cash: -cost(S, 60), cashLabel: 'Half the restaurant bill', person: p.friend, rel: { affection: 5, trust: 4 }, happiness: 4, category: 'friends' }),
         ],
       };
     },
@@ -7856,6 +7961,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} wanted you to join the gym as their training partner and you declined.`, 'friends');
           } },
+          thirdWay({ label: 'Try one month together before committing', journal: `Your friend wanted a gym partner; you tried one month together before committing, and kept each other honest.`, cash: -cost(S, 50), cashLabel: 'One month of gym membership', person: p.friend, rel: { affection: 5, trust: 4 }, health: 3, stress: 1, category: 'friends' }),
         ],
       };
     },

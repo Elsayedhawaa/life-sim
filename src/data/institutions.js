@@ -4,6 +4,7 @@
    ========================================================================== */
 
 import { EXTRA_HOSPITALS_E, EXTRA_SCHOOLS_E, EXTRA_HOUSING_E } from './countryDepth.js';
+import { EXTRA_HOUSING_W3 } from './realEstateParity.js';
 
 export const MAJORS = [
   { id: "medicine", label: "Medicine & Surgery (MBBS)", years: 6, minExam: 91, rigor: 9, tracks: ["medicine"] },
@@ -11565,3 +11566,9 @@ for (const s of EXTRA_SCHOOLS_E) {
   if (!list.some(x => x.name === s.name && (x.city || '') === (s.city || ''))) list.push(s);
 }
 for (const h of EXTRA_HOUSING_E) (HOUSING_CATALOG[h.country] ||= []).push(h);
+/* Weak3 slice B: parity housing rows, priced from their district row so a
+   listing and its area never disagree; name+city duplicates are skipped. */
+for (const h of EXTRA_HOUSING_W3) {
+  const list = (HOUSING_CATALOG[h.country] ||= []);
+  if (!list.some(x => x.id === h.id || (x.name === h.name && (x.city || '') === (h.city || '')))) list.push(h);
+}
