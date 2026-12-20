@@ -5,7 +5,7 @@ import{exitWaterfall}from'./companyLiability.js';
 import{equipmentLeaseClose}from'./companyEquipment.js';
 import{companyVentures,initCompany,COMPANY_SECTORS,isCompanyLaunch}from './companyLifecycle.js';
 import{initTech,techOfficePremises,TECH_OFFICES}from './techStartup.js';
-import{benefitsCost}from './businessBenefits.js';
+import{benefitsCost,employerOnCost}from './businessBenefits.js';
 import { businessValuation, businessSalvage } from '../data/businessValuation.js';
 import { majorLabel } from '../data/degreePrograms.js';
 import { varianceFor } from '../data/seasonCalendar.js';
@@ -555,7 +555,34 @@ export function ventureRepriced(S, bp) {
       wageBill = roles.reduce((sum, role) => sum + roleWageLocal(S, role, launchCountry, { typeId: bp.id }), 0);
     } catch (_) { wageBill = 0; }
   }
-  return labourShareRepricing(bp, ventureLocalPricing(S, bp), wageBill);
+  const priced = labourShareRepricing(bp, ventureLocalPricing(S, bp), wageBill);
+  /* Weak-area slice A (cafe balance): CAPITAL IS PRICED FOR THE SHOP THAT OPENS, NOT THE SMALLER SHOP
+     THE LABOUR SHARE DESCRIBES. A footfall shop settles on its anchored door (ventureCatalog: turnover
+     per full-time head at the trade's reference rota), which in a cheap-labour country is two to eight
+     times the takings the labour-share repricing derives from its wage bill - measured cafe, anchor over
+     revLocal: Saudi 2025 1.66, Brazil 2025 3.38, Japan 1965 7.34, India 1965 14.22. The startup capital
+     was scaled to the smaller figure (and clamped at twice the row), so the owner bought an eight-head
+     door's trade for a two-head shop's fit-out and the first year repaid the opening bill several times
+     over. The row itself states what a shop of this trade costs to open against what it takes: cafe
+     18,000 of capital on 5,200 a month, 3.46 months of takings. Where the anchored door is the bigger
+     shop, capital is that same number of months of the anchored month - fit-out, equipment, deposit
+     and working capital for the shop that will actually trade. Where the labour-share shop is bigger,
+     nothing moves. This is launch and purchase pricing only; a business already trading keeps the
+     capital it was launched with. */
+  if (bp && FOOTFALL_TRADES.has(String(bp.id))) {
+    const capRow = Number(bp.baseCurrency === 'egy' && Number(bp.baseCapitalEgp) > 0 ? bp.baseCapitalEgp : bp.capitalUsd2026) || 0;
+    const revRow = Number(bp.baseCurrency === 'egy' && Number(bp.baseRevEgp) > 0 ? bp.baseRevEgp : bp.monthlyRevUsd2026) || 0;
+    const anchor = anchoredShopMonthlyDemand(launchCountry, S.year, bp.id, REFERENCE_ROTA_AREA);
+    if (capRow > 0 && revRow > 0 && anchor > priced.revLocal) {
+      const anchorCapital = Math.round(anchor * (capRow / revRow));
+      if (anchorCapital > priced.capitalLocal) {
+        priced.capitalLocal = anchorCapital;
+        priced.capitalAnchorMonthly = anchor;
+        priced.capitalAnchorMonths = capRow / revRow;
+      }
+    }
+  }
+  return priced;
 }
 
 /* Launch evaluation — ONE function, used by the launch code AND by the
@@ -2349,6 +2376,27 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     brandCustomersV664: FOOTFALL_TRADES.has(String(bp.id)),
     /* v657 - a shop LAUNCHED NOW sells less when its recipes are diluted (companyDemandChain.js recipeFactor); shops already open keep selling at full takings */
     recipeDemandV657: true,
+    /* Weak-area slice A (cafe balance), all set at launch only so a save already trading is not restated, and
+       scoped to the footfall trades the balance probes measured (weak2 triage): set on every venture, the
+       modelled employer/reserve/local-overhead lines stacked on top of recorded-total trades whose row
+       already carries its whole operating cost (usa law margin 35.0 -> 24.2 against its sourced 34-46 band,
+       gbr one-doctor clinic +1,228 -> -583) and on enterprise companies, none of which the slice measured:
+       openingRampV1 - the v573 opening ramp actually reaches the demand chain (it was passed and dropped);
+       counterCapV1 - the counter cap is the all-in three minutes an item the v664 rule states, not the
+       prep load alone; employerCostsV1 - the month pays the employer's payroll on-costs on top of wages
+       (businessBenefits.js EMPLOYER_ON_COST, modelled rates). */
+    openingRampV1: FOOTFALL_TRADES.has(String(bp.id)),
+    counterCapV1: FOOTFALL_TRADES.has(String(bp.id)),
+    employerCostsV1: FOOTFALL_TRADES.has(String(bp.id)),
+    /* overheadsLocalV1 - insurance/accounting priced off the shop country's own mid salary and power at a
+       modelled local commercial rate, not an Egyptian bill converted at the exchange rate. */
+    overheadsLocalV1: FOOTFALL_TRADES.has(String(bp.id)),
+    /* repeatChurnV1 - repeat-custom growth diminishes toward the settled ceiling instead of ratcheting
+       to every customer (businessMonthly.js). */
+    repeatChurnV1: FOOTFALL_TRADES.has(String(bp.id)),
+    /* equipmentReserveV1 - the fit-out and equipment wear out and are replaced out of the month
+       (businessOverheads.js equipmentReserve). */
+    equipmentReserveV1: FOOTFALL_TRADES.has(String(bp.id)),
     /* Batch20: the premises licence on the business record, three
        years from opening, the fee the press charged. */
     premisesLicence: premisesLicenceFee > 0 ? {
@@ -3062,6 +3110,11 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const managerWage = rosterManagerRow
     ? Math.max(0, Math.round(Number(rosterManagerRow.wageLocal) || 0))
     : (biz.manager ? Math.max(0, Math.round(Number(biz.manager.wage) || 0)) : 0);
+  /* Weak-area slice A: the employer's payroll on-costs on the roster and the manager together, one line.
+     The owner's own hours are not waged, so they carry no on-cost; a shop with nobody hired pays none. */
+  const employerCosts = biz.employerCostsV1 === true
+    ? employerOnCost(biz.country || S.country, S.year, staffWages + managerWage)
+    : 0;
 
   const iqEdge = ((S.skills?.financialIq || 45) - 45) * 0.0025;
   /* v2.17: the revenue effect of the deleted score is the repeat rate
@@ -3373,7 +3426,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     stockShare = Math.max(0, Number(stockShareFor(biz.typeId)) || 0);
     /* Margin rules: a catalogue trade with a recorded row total and no stock shelf (software studio) follows the same professional rule as non-catalogue trades: row total wins, scaled to settled takings, named payroll/rent inside it. */
     recordedTotalWins = biz.tradeCostRecordedV769 === true && String(biz.typeId || '') === 'software_studio';
-    if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + rent; }
+    if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + employerCosts + rent; }
     overheadLines = oh.lines;
     other = Math.max(0, Math.round(cat.cogs + oh.total));
   } else if ((biz.stockLineV680 === true && stockShareFor(biz.typeId) > 0) || (String((biz.premises && biz.premises.kind) || '') === 'rented' && findVentureRow(S, biz.typeId))) {
@@ -3405,7 +3458,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
       let refOverheads = 0;
       if (ref) {
         try {
-          const refOh = businessOverheads(S, { premises: { kind: 'rented', label: ref.label, monthlyRentLocal: ref.monthlyRentLocal, areaM2: ref.areaM2, conditionPct: 90 }, typeId: biz.typeId, country: biz.country, figuresCurrency: biz.figuresCurrency || biz.country }, { takings: assumedRev, goods: 0 });
+          const refOh = businessOverheads(S, { premises: { kind: 'rented', label: ref.label, monthlyRentLocal: ref.monthlyRentLocal, areaM2: ref.areaM2, conditionPct: 90 }, typeId: biz.typeId, country: biz.country, figuresCurrency: biz.figuresCurrency || biz.country, overheadsLocalV1: biz.overheadsLocalV1 === true }, { takings: assumedRev, goods: 0 });
           /* v876 - the reference unit's overhead share is its power, repairs, insurance, card and waste, not its trade cost: the
              trade cost is charged on this shop's own takings below, and taking it out of the remainder here would remove it twice. */
           refOverheads = Math.max(0, Number(refOh.total) - ((refOh.lines.find(l => l.id === 'tradeCost') || {}).amount || 0));
@@ -3438,7 +3491,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
          are known, sets the line. WHAT A ROW'S MARGIN MEANS: the margin of the row's own month, with the row's own staffing and no
          role add. It is a baseline, not a target; a staffed shop is judged against the trade's sourced band. */
       recordedTotalWins = biz.tradeCostRecordedV769 === true && !buysStock;
-      if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + rent; }
+      if (recordedTotalWins) { recordedCostTotal = Math.round((Number(otherBase) || 0) * costMult); recordedCostRevenue = Math.max(1, Number(biz.monthlyRev) || 1); namedInsideCost = staffWages + benefits + managerWage + employerCosts + rent; } /* weak2 triage: employer on-costs are inside the row total like the wages they ride on (the software branch above already named them); leaving them out charged them twice and broke every recorded-total margin */
       /* v876 - ONE WRITER FOR THE RATE. The trade cost is a named line inside the overheads now, priced on this month's own
          takings, so the rate is not charged a second time here: where the rate applies the line IS the line, and where the row's
          recorded remainder applies (an old save that never carried the v689 flag) the line is taken back out and the remainder
@@ -3472,7 +3525,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
      month than the one that settles. Parent ruling, 7 Dec 2026: the two settlements must agree and the full one is right. The
      fold is one function (businessMonthEffects.applyStaffSavingsFold), called here before profit, tax and net are read off the
      costs, so the two months cannot drift apart again. */
-  const baseCosts = rent + wages + other + remoteCost + managerWage + courier;
+  const baseCosts = rent + wages + other + remoteCost + managerWage + employerCosts + courier;
   /* v838 - the full month (businessMonthly) builds on this pl and folds the saving itself, so it asks for the base and folds once */
   const folded = opts.staffFold === false
     ? { costs: baseCosts, other, staffSavings: 0 }
@@ -3503,7 +3556,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
        by side has to be able to tell */
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
-    revenue, floorCapacity, turnedAway, unitCapacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, staffSavings, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
+    revenue, floorCapacity, turnedAway, unitCapacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, employerCosts, staffSavings, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
     taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }

@@ -117,6 +117,7 @@ import { applyDecisionEffects, foldDecisionEffectsIntoPL } from './businessDecis
 import { applyOperationsEffects } from './businessOperations.js';
 import { franchiseIncome, reinvestBoost, consumeReinvestBoost } from './businessExits.js';
 import { applyStaffSavingsFold } from './businessMonthEffects.js';
+import { openingRampShare } from './companyDemandChain.js';
 import { businessIsManaged, unmanagedRevenueMult } from './businessCapacity.js';
 import {
   ensureGrowthState, brandRevenueMult, regionalManagerRevenueMult, regionalManagerWage,
@@ -695,7 +696,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
        larger of the row's figure and the cost named inside it, and the residual line is set from that larger figure - which is
        what stops it going negative however many people he hires. The contradiction note stays, because it still names the gap
        between the row and the people it is being asked to carry. */
-    const namedFloor = Math.round((Number(pl.rent) || 0) + (Number(pl.wages) || 0) + (Number(pl.manager) || 0));
+    const namedFloor = Math.round((Number(pl.rent) || 0) + (Number(pl.wages) || 0) + (Number(pl.manager) || 0) + (Number(pl.employerCosts) || 0));
     const effectiveTotal = Math.max(scaledTotal, namedFloor);
     pl.costFloorRaised = effectiveTotal > scaledTotal ? effectiveTotal - scaledTotal : 0;
     pl.other = effectiveTotal - pl.namedInsideCost + (Number(pl.decisionCost) || 0) + (Number(pl.safetyCost) || 0);
@@ -712,7 +713,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
   /* v813 - AND THE SAME FLOOR ON THE TOTAL THE MONTH BOOKS, so no assembly of lines can put the month below the money it pays. */
   if (pl.recordedTotalWins === true) {
-    const namedFloor2 = Math.round((Number(pl.rent) || 0) + (Number(pl.wages) || 0) + (Number(pl.manager) || 0));
+    const namedFloor2 = Math.round((Number(pl.rent) || 0) + (Number(pl.wages) || 0) + (Number(pl.manager) || 0) + (Number(pl.employerCosts) || 0));
     if (namedFloor2 > pl.costs) { pl.costFloorRaised = (Number(pl.costFloorRaised) || 0) + (namedFloor2 - pl.costs); pl.costs = namedFloor2; }
   }
   if (_staffCost < 0 && pl.costs + -_staffCost > 0) pl.staffCostShare = -_staffCost / (pl.costs - _staffCost);
@@ -777,6 +778,19 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     /* v2.17 W2 — monthEffects (W3/W4 contract): their repeat-rate
        delta lands here, in this one place, with everything else. */
     { const mgr = Number(me.repeatRateDelta) || 0; if (!(mgr > 0 && S.rules?.repeatCap && Number(biz.repeatRate ?? 0.5) >= 0.8)) repeatDelta += mgr; } /* v2.21: the manager's monthly pull on repeat customers (+0.022 a month) stops at 0.8 in new lives, the same cap as profit (GAME DESIGN, mine, unsourced) */
+    /* Weak-area slice A (cafe balance): REPEAT CUSTOMERS CHURN, SO THE RATE SETTLES INSTEAD OF RATCHETING.
+       Skill, profit and the manager's pull each added their flat delta every month with no offset - the
+       skill term was not even under the 0.8 cap - so a profitable shop walked to 0.92-1.00 repeat over
+       two to three years and the rival's contested share (1 minus repeat) shrank to nothing: loyalty
+       with no churn is a printer with a longer fuse. The settled figure the forecast already quotes is
+       0.83 (the academic series in forecastSteadyMonth above), so growth now diminishes as the rate
+       approaches a 0.90 ceiling: the whole positive delta is scaled by the headroom left, full at the
+       0.5 a shop opens with, a fifth at 0.82, nothing at 0.90. Losing months and bad decisions still
+       cost the full delta. Set at launch (repeatChurnV1); a shop already trading keeps its ratchet. */
+    if (biz.repeatChurnV1 === true && S.rules?.repeatCap && repeatDelta > 0) { /* weak2 triage: old lives (repeatCap off) keep the ratchet they were promised, like every other repeat term above */
+      const rate = Number(biz.repeatRate ?? 0.5);
+      repeatDelta *= Math.max(0, Math.min(1, (0.90 - rate) / 0.40));
+    }
     biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) + repeatDelta, 0, 1);
   }
   pl.repeatRate = Number((Number(biz.repeatRate ?? 0.5)).toFixed(3));
@@ -1144,7 +1158,7 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
     if (!pl) return null;
     return {
       revenue: Math.round(pl.revenue || 0), costs: Math.round(pl.costs || 0), net: Math.round(pl.net || 0),
-      wages: Math.round(pl.wages || 0), rent: Math.round(pl.rent || 0), manager: Math.round(pl.manager || 0),
+      wages: Math.round(pl.wages || 0), rent: Math.round(pl.rent || 0), manager: Math.round(pl.manager || 0), employerCosts: Math.round(pl.employerCosts || 0),
       goods: Math.round(pl.goods || 0), staffSavings: Math.round(pl.staffSavings || 0),
       staff: (biz.staff || []).length, steady
     };
@@ -1201,6 +1215,21 @@ export function forecastSteadyMonth(S, biz) {
   if (!b2) return null;
   const repeat = 0.83;
   b2.repeatRate = repeat;
+  /* Weak-area slice A: a steady month is not the opening ramp (the ruling above), so the copy's opening
+     is backdated past the ramp's year. Without this the forecast inherited the first month's half trade
+     once the ramp actually reached the demand chain, and the card's steady row quoted about half the
+     month the shop settles into. Only the copy moves; rent, rota and shelf are the shop's own. */
+  const rampNow = openingRampShare(S, biz);
+  if (b2.premises && Number.isFinite(Number(b2.premises.rentedYear))) b2.premises.rentedYear = Number(b2.premises.rentedYear) - 2;
+  if (Number.isFinite(Number(b2.foundedYear))) b2.foundedYear = Number(b2.foundedYear) - 2;
+  /* The opening shelf is bought for the ramped first month, so a steady month settled on it is
+     stock-bound at about the ramp share of its door (measured Saudi 2025 cafe: shelf 8,607 units
+     against 13,630 wanted, steady takings quoted 98,047 against a year-two average of 136,997).
+     A settled shop restocks to its settled door, so the copy's shelf is scaled back up by the ramp
+     it was sized under. Only the copy moves. */
+  if (rampNow > 0 && rampNow < 1 && b2.shelf && typeof b2.shelf === 'object') {
+    for (const id of Object.keys(b2.shelf)) b2.shelf[id] = Math.round((Number(b2.shelf[id]) || 0) / rampNow);
+  }
   /* the month it settles into is the month it would settle now: the same rent, the same rota, the same shelf */
   const pl = computeBusinessMonthFull(S2, b2, { varianceOff: true });
   if (!pl) return null;

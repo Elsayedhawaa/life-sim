@@ -2043,7 +2043,11 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
     const load = vc.items.reduce((a, i2) => a + Math.max(0.01, Number(i2.baselineUnitsPerMonth) || 1) * Math.max(0.01, itemLoadMinutes(i2)), 0) / wsum;
     return load > 0 ? load : null;
   })();
-  const perHeadUnits = mixLoadForCrew ? itemsPerPerson(mixLoadForCrew, trade) : itemsPerPerson();
+  /* Weak-area slice A: the crew is sized at the same throughput the month caps at - an item costs at
+     least SERVICE.minutesPerPoint of staff time all-in, so a light prep mix does not let two heads
+     serve an eight-head door (businessCatalog capLoad). Sizing the roster on the prep load alone
+     hired the smaller crew and then the month's cap turned the door away. */
+  const perHeadUnits = mixLoadForCrew ? itemsPerPerson(Math.max(mixLoadForCrew, SERVICE.minutesPerPoint), trade) : itemsPerPerson();
   /* THE DOOR'S HEADS ON THE TRADE'S OWN FIGURE, AND ON THE OLD COUNTER FIGURE BESIDE IT. The old arithmetic (3,460 units a
      head) is kept because it is what decided whether the team or the door was the limit, and a shop the team limits must hire
      exactly what it hired before this change. */
@@ -2410,7 +2414,7 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
       ? { kind: 'rented', label: rowUnit.label, areaM2: rowUnit.areaM2, monthlyRentLocal: rowRent, conditionPct: 90 }
       : { ...unitLike, monthlyRentLocal: rowRent };
     let run = 0;
-    try { run = businessOverheads(S, { premises: rowUnitLike, typeId }, { takings: first, goods }).total; } catch (e) { run = 0; }
+    try { run = businessOverheads(S, { premises: rowUnitLike, typeId, overheadsLocalV1: true }, { takings: first, goods }).total; } catch (e) { run = 0; }
     return { district: r.district, takings: door, visits: Math.round(Number(r.visitsDay) || 0), rent: rowRent, payroll,
       after: door - rowRent - payroll, firstMonth: first, firstGoods: goods, running: run, net: first - goods - payroll - rowRent - run };
   });
@@ -2425,7 +2429,7 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
   let running = null;
   if (picked) {
     try {
-      const oh = businessOverheads(S, { premises: { kind: 'rented', label: unit ? unit.label : '', areaM2: unit ? unit.areaM2 : undefined, monthlyRentLocal: rent, conditionPct: 90 }, typeId }, { takings: firstMonth, goods: firstGoods });
+      const oh = businessOverheads(S, { premises: { kind: 'rented', label: unit ? unit.label : '', areaM2: unit ? unit.areaM2 : undefined, monthlyRentLocal: rent, conditionPct: 90 }, typeId, overheadsLocalV1: true }, { takings: firstMonth, goods: firstGoods });
       running = { total: oh.total, lines: oh.lines };
     } catch (e) { running = null; }
   }
