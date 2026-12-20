@@ -2920,6 +2920,13 @@ function ensureExtendedStateInner(S, opts) {
   if (S.shopLastCompare === undefined) S.shopLastCompare = null; // v2.12 W6: last shop comparison { a, b, cheaperId, year }
   if (S.tripLastCompare === undefined) S.tripLastCompare = null; // v2.12 W6: last destination comparison { a, b, cheaperId, year }
   if (!S.creditCards) S.creditCards = [];
+  /* Weak5-E: a save missing the money arrays crashed netWorthLines
+     (S.money.loans.reduce unguarded). Restore them here, the one
+     migration point, like every other array above. */
+  if (S.money && typeof S.money === 'object') {
+    if (!Array.isArray(S.money.loans)) S.money.loans = [];
+    if (!Array.isArray(S.money.certificates)) S.money.certificates = [];
+  }
   if (!S.investments) S.investments = [];
   if (!S.credentials) S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
   /* IELTS/language certs dedupe (old saves could hold the same exam twice):
@@ -3028,6 +3035,13 @@ function ensureExtendedStateInner(S, opts) {
       const recordName = `${p.firstName} ${p.familyName}`.trim();
       if (p.fullName !== recordName) p.fullName = recordName;
     }
+    /* Weak5-E: the children card maps ch.citizenships and crashed on
+       a child record without it (old save / adopted shape). Backfill
+       the home citizenship and a full name from the parts present. */
+    if (!Array.isArray(p.citizenships) || !p.citizenships.length)
+      p.citizenships = [p.nationality || p.residenceCountry || S.country];
+    if (!p.fullName && p.firstName)
+      p.fullName = `${p.firstName} ${p.familyName || p.lastName || ''}`.trim();
   }
   /* A home moved into in a city outranks the seeded village/small-town
      settlement: living in a Dubai flat is not "a village near Dubai",

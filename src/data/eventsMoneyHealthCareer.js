@@ -13,7 +13,7 @@ import{worldEventEffects}from'../systems/worldEvents.js';
 import{bookNarrativeLoan,narrativeLoanQuote,payNarrativeLoan}from'../systems/narrativeLoans.js';
 import{recordRepaidLoan}from'../systems/deedRecords.js';
 import {topUpPrivatePension} from '../systems/careerMarket.js';
-import {computeZakatDueLocal,payAnnualZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
+import {computeZakatDueLocal,payAnnualZakat,payPartialZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
 import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
 import {recordCivilLoss} from '../systems/civilClaims.js';
@@ -1112,7 +1112,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 25},
     build: (S, ctx) => {
       if(String(S.player?.religion||'').toLowerCase()!=='muslim')return null;const q=computeZakatDueLocal(S);if(!q.eligible||q.due<=0||S.credentials.zakatLastYearPaid===S.year)return null;
-      return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`Your Finance estimate is about ${aboutMoney(q.due, S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice.`,choices:[{label:`Pay the estimated ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}}]};
+      return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`Your Finance estimate is about ${aboutMoney(q.due, S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice. Paying half now leaves the rest due in Finance; the year is not fulfilled until the remainder is paid.`,choices:[{label:`Pay the estimated ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}},{label:`Pay half now, ${formatMoney(Math.round(q.due/2),S.country)}, and leave the rest due in Finance`,available:st=>st.money.cash>=Math.round(q.due/2),lockReason:'Not enough cash to pay half',effect:st=>payPartialZakat(st)}]};
     },
   },
   {
