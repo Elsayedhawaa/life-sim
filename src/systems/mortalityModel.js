@@ -329,7 +329,7 @@ export function assignStage(S, cond) {
   if (!isCancer(cond.id)) {
     if (cond.id === 'dementia') cond.stage = 'early';
     else if (cond.id === 'copd') cond.stage = 'GOLD 2';
-    else if (cond.id === 'ckd') cond.stage = 'stage 3';
+    else if (cond.id === 'ckd') cond.stage = '3'; /* Weak4-D: every print site prefixes 'stage ', so the stored value must not carry it too ('stage stage 3'); print sites strip it for old saves */
     else if (cond.id === 'heart_disease') cond.stage = 'stable';
     else cond.stage = null;
     return cond.stage;
@@ -481,7 +481,7 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
   cond.lastTreatmentPeriod=S.year*12+S.month;
   const p = treatmentSuccessProb(S, cond, care);
   const label = cond.label;
-  const stageTxt = cond.stage ? ` (stage ${cond.stage})` : '';
+  const stageTxt = cond.stage ? ` (stage ${String(cond.stage).replace(/^stage\s+/i, '')})` : '';
   /* the bill belongs on the outcome line, not on a second line beside it */
   const bill = cost > 0 ? ` The course cost ${formatMoney(cost, S.country)}.` : '';
   const chemoWord = isCancer(cond.id) ? 'The cancer medicine treatment course' : 'The treatment course';
@@ -515,7 +515,7 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
   cond.treatmentStatus = 'failed';
   cond.managed = false;
   S.player.vitals.health = clamp(S.player.vitals.health - 6);
-  recordJournal(S, `${chemoWord} did not work. Your ${label.toLowerCase()}${cond.stage ? ` has advanced to stage ${cond.stage}` : ' has worsened'}, the doctors want to try a different course if you can pay for it.${bill}`, 'health');
+  recordJournal(S, `${chemoWord} did not work. Your ${label.toLowerCase()}${cond.stage ? ` has advanced to stage ${String(cond.stage).replace(/^stage\s+/i, '')}` : ' has worsened'}, the doctors want to try a different course if you can pay for it.${bill}`, 'health');
   return { ok: true, outcome: 'failed', msg: `${chemoWord} did not work, ${label} has worsened.` };
 }
 
@@ -628,7 +628,7 @@ export function progressUntreatedDiseases(S) {
     const status = cond.treatmentStatus || (cond.managed ? 'treated' : 'untreated');
     if (isCancer(cond.id) && status === 'untreated' && mortChance(S, 0.25)) {
       advanceStage(cond);
-      recordJournal(S, `Without treatment, your ${cond.label.toLowerCase()} has advanced to stage ${cond.stage}.`, 'health');
+      recordJournal(S, `Without treatment, your ${cond.label.toLowerCase()} has advanced to stage ${String(cond.stage).replace(/^stage\s+/i, '')}.`, 'health');
     }
     if (cond.id === 'dementia') {
       const yrs = S.year - (cond.sinceYear || S.year);

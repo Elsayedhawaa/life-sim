@@ -1197,10 +1197,11 @@ export function buildHomeScene(S) {
   if (!h) return null;
   return {
     key: 'family_home', category: 'family', title: 'A home of your own',
-    text: `Your family has bought you ${h.name} (worth about ${aboutMoney(o.price, S.country)}) and is putting it in your name. It comes out of the family estate, free and clear. You can move in, or keep living where you are and rent it out.`,
+    text: `Your family has bought you ${h.name} (worth about ${aboutMoney(o.price, S.country)}) and is putting it in your name. It comes out of the family estate, free and clear. You can move in, keep living where you are and rent it out, or thank them and leave it in the estate.`,
     choices: [
       { label: 'Move in', effect: st => resolveHome(st, 'live') },
-      { label: 'Keep it as a rental', effect: st => resolveHome(st, 'rent') }
+      { label: 'Keep it as a rental', effect: st => resolveHome(st, 'rent') },
+      { label: 'Thank them and leave it in the estate', effect: st => resolveHome(st, 'decline') }
     ]
   };
 }
@@ -1233,7 +1234,7 @@ export function offerPlaceAtTable(S) {
   f.work = f.work || { stint: false, fullSince: null, askedStint: false, askedFull: 0 };
   const age = S.player?.age ?? 0;
   let kind = null;
-  if (age >= 16 && age < 21 && !f.work.askedStint) kind = 'stint';
+  if (age >= 16 && age < 21 && !f.work.askedStint && !(f.work.stintRetryYear && S.year < f.work.stintRetryYear)) kind = 'stint';
   else if (age >= 21 && age <= 35 && !f.work.fullSince && f.work.askedFull < 2 && !(S.career?.employed && S.career?.job) && !S.education?.university && (f.work.lastAskYear == null || S.year - f.work.lastAskYear >= 4)) kind = 'full';
   if (!kind) return null;
   f.placeOffer = { kind, year: S.year };
@@ -1249,7 +1250,8 @@ export function buildPlaceScene(S) {
     text: `Your parents invite you to spend your summers learning ${co}: the warehouse, the books, the people. It means less free time, and you would earn a small early stake in the company for the work. You can say no without any cost. The door stays open.`,
     choices: [
       { label: 'Spend the summers at the company', effect: st => resolvePlace(st, true) },
-      { label: 'Not now', effect: st => resolvePlace(st, false) }
+      { label: 'Not now', effect: st => resolvePlace(st, false) },
+      { label: 'Ask me again next summer', effect: st => resolvePlace(st, 'defer') }
     ]
   };
   const post = companyPost(S, f);
@@ -1258,7 +1260,8 @@ export function buildPlaceScene(S) {
     text: `Your family offers you a real job at ${co}: ${post.title}, ${formatMoney(post.monthlyGross, S.country)} a month gross. You would earn service shares for every year you work there. It is your choice, and saying no costs nothing between you.`,
     choices: [
       { label: `Join ${co} as ${post.title}`, effect: st => resolvePlace(st, true) },
-      { label: 'Keep building my own path', effect: st => resolvePlace(st, false) }
+      { label: 'Keep building my own path', effect: st => resolvePlace(st, false) },
+      { label: 'Ask me again in a year', effect: st => resolvePlace(st, 'defer') }
     ]
   };
 }
@@ -1267,11 +1270,13 @@ export function resolvePlace(S, yes) {
   if (!o) return null;
   f.placeOffer = null; f.work = f.work || { stint: false, fullSince: null, askedStint: false, askedFull: 0 };
   if (o.kind === 'stint') {
+    if (yes === 'defer') { f.work.stintRetryYear = S.year + 1; recordJournal(S, `You asked your parents to ask again next summer about ${f.company.name}. Nothing is promised either way.`, 'family'); return { ok: true, taken: false, deferred: true }; }
     f.work.askedStint = true; f.work.stint = !!yes; if (yes) f.work.stintAbs = S.year * 12 + (S.month || 1);
     recordJournal(S, yes ? `You will spend your summers at ${f.company.name}. Each completed summer earns a small early stake. There is less free time.` : `You told your parents not now. The door at ${f.company.name} stays open.`, 'family');
     return { ok: true, taken: !!yes };
   }
-  f.work.askedFull += 1; f.work.lastAskYear = S.year;
+  f.work.askedFull += 1; f.work.lastAskYear = yes === 'defer' ? S.year - 3 : S.year;
+  if (yes === 'defer') { recordJournal(S, `You asked your family to ask again in a year about the post at ${f.company.name}. The door stays open, and so does your own path meanwhile.`, 'family'); return { ok: true, taken: false, deferred: true }; }
   if (!yes) { recordJournal(S, `You chose your own path. The door at ${f.company.name} stays open.`, 'family'); return { ok: true, taken: false }; }
   if (S.career?.employed && S.career?.job) { recordJournal(S, 'You took another job first, so the family post is not taken. The door stays open.', 'family'); return { ok: false, taken: false }; }
   hireIntoJob(S, companyPost(S, f), { partTimeOnly: false }, {});
@@ -1312,19 +1317,20 @@ export function buildSeedScene(S) {
     text: `You have started a company of your own. Your family hears about it and offers ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)} to help your company start, a one-time gift from the family fund. It goes into the company's reserve, not your personal cash, and clears any unpaid company bills first. It is a gift, with no strings. Taking your own path changes nothing between you and them.`,
     choices: [
       { label: `Accept ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)} to start`, effect: st => resolveSeed(st, true) },
-      { label: 'Thank them and do it on your own', effect: st => resolveSeed(st, false) }
+      { label: 'Thank them and do it on your own', effect: st => resolveSeed(st, false) },
+      { label: `Accept half, ${formatMoney(fortuneInPlayerMoney(S, Math.round(o.amount / 2), f), S.country)}, and prove the rest yourself`, effect: st => resolveSeed(st, true, 0.5) }
     ]
   };
 }
-export function resolveSeed(S, take) {
+export function resolveSeed(S, take, fraction = 1) {
   const f = S.familyFortune, o = f?.seedOffer;
   if (!o) return null;
   f.seedOffer = null;
   if (!take) { f.seedDone = true; recordJournal(S, 'You thanked your family for the offer and are building your company on your own. They are proud, and the door stays open.', 'family'); return { ok: true, taken: false }; }
   /* Re-check both limits at the moment of acceptance: the fund and this year's gift room, so pending choices cannot stack past the cap. */
-  const amt = Math.min(o.amount, Math.round(f.fundLocal), Math.round(giftRoom(f, S)));
+  const amt = Math.min(Math.round(o.amount * fraction), Math.round(f.fundLocal), Math.round(giftRoom(f, S)));
   if (amt <= 0) { f.seedRetryYear = S.year + 1; recordJournal(S, 'Your family wanted to back your company, but they cannot give it this year: the fund is committed to other gifts or is too low. Nothing was paid. They will raise it again later.', 'family'); return { ok: false, taken: false, reason: 'no room' }; }
-  if (amt < o.amount) recordJournal(S, `The family can give only part of what it offered this year: ${formatMoney(fortuneInPlayerMoney(S, amt, f), S.country)} instead of ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)}.`, 'family');
+  if (amt < Math.round(o.amount * fraction)) recordJournal(S, `The family can give only part of what it offered this year: ${formatMoney(fortuneInPlayerMoney(S, amt, f), S.country)} instead of ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)}.`, 'family');
   f.seedDone = true;
   spend(f, amt); f.yearGifts += amt;
   /* The gift is company money: it lands in the newest live company's
@@ -1384,18 +1390,19 @@ export function buildDepositScene(S) {
     text: `Your parents know a first home is a big step. They offer ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)} toward the deposit, about ${o.pct}% of what a deposit would be on an entry-level home (around ${aboutMoney(o.entryPrice, S.country)}). It is a gift from the family fund. You decide when and what to buy.`,
     choices: [
       { label: `Accept ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)} for a deposit`, effect: st => resolveDeposit(st, true) },
-      { label: 'Not now, thank them', effect: st => resolveDeposit(st, false) }
+      { label: 'Not now, thank them', effect: st => resolveDeposit(st, false) },
+      { label: `Accept half, ${formatMoney(fortuneInPlayerMoney(S, Math.round(o.amount / 2), f), S.country)}, and save the rest yourself`, effect: st => resolveDeposit(st, true, 0.5) }
     ]
   };
 }
-export function resolveDeposit(S, take) {
+export function resolveDeposit(S, take, fraction = 1) {
   const f = S.familyFortune, o = f?.depositOffer;
   if (!o) return null;
   f.depositOffer = null;
   if (!take) { f.depositDone = true; recordJournal(S, 'You thanked your parents and said you will save for the deposit yourself.', 'family'); return { ok: true, taken: false }; }
-  const amt = Math.min(o.amount, Math.round(f.fundLocal), Math.round(giftRoom(f, S)));
+  const amt = Math.min(Math.round(o.amount * fraction), Math.round(f.fundLocal), Math.round(giftRoom(f, S)));
   if (amt <= 0) { f.depositRetryYear = S.year + 1; recordJournal(S, 'Your parents wanted to help with a deposit, but they cannot this year: the family money is committed to other gifts or is too low. Nothing was paid. They will offer again if they can.', 'family'); return { ok: false, taken: false, reason: 'no room' }; }
-  if (amt < o.amount) recordJournal(S, `Your parents can give only part of what they offered this year: ${formatMoney(fortuneInPlayerMoney(S, amt, f), S.country)} instead of ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)}.`, 'family');
+  if (amt < Math.round(o.amount * fraction)) recordJournal(S, `Your parents can give only part of what they offered this year: ${formatMoney(fortuneInPlayerMoney(S, amt, f), S.country)} instead of ${formatMoney(fortuneInPlayerMoney(S, o.amount, f), S.country)}.`, 'family');
   f.depositDone = true;
   spend(f, amt); f.yearGifts += amt;
   const paid = payFromFortune(S, f, amt, 'Family help with a home deposit');
@@ -1448,11 +1455,12 @@ export function buildBigAskScene(S) {
     text: `You have been thinking about ${what}. ${par ? par.firstName : 'Your parent'} would be the one to ask. It is a real question: the answer depends on what the family can spare this year and how ${par ? par.firstName : 'they'} feel${par ? 's' : ''} about it. Asking will not change how they see you.`,
     choices: [
       { label: `Ask for about ${aboutMoney(fortuneInPlayerMoney(S, o.want, f), S.country)}`, effect: st => resolveBigAsk(st, true) },
-      { label: 'Not now', effect: st => resolveBigAsk(st, false) }
+      { label: 'Not now', effect: st => resolveBigAsk(st, false) },
+      { label: `Ask for about half, ${aboutMoney(fortuneInPlayerMoney(S, Math.round(o.want / 2), f), S.country)}, and carry the rest yourself`, effect: st => resolveBigAsk(st, true, 0.5) }
     ]
   };
 }
-export function resolveBigAsk(S, ask) {
+export function resolveBigAsk(S, ask, fraction = 1) {
   const f = S.familyFortune, o = f?.bigAskOffer;
   if (!o) return null;
   f.bigAskOffer = null;
@@ -1467,13 +1475,14 @@ export function resolveBigAsk(S, ask) {
   if (will < 50) return why(`${p.firstName} listened and said no this time. It was about the request, not about you. Asking did not change how they feel.`);
   const share = Math.round(f.fundLocal * 0.2); /* no single ask takes more than a fifth of the fund */
   const room = Math.round(giftRoom(f, S));
-  const amt = Math.min(o.want, share, room, Math.round(f.fundLocal));
+  const want = Math.round(o.want * fraction);
+  const amt = Math.min(want, share, room, Math.round(f.fundLocal));
   if (amt <= 0) return why(`${p.firstName} would like to help, but the family fund is committed to other gifts this year. Nothing was paid.`);
   spend(f, amt); f.yearGifts += amt;
   const paid = payFromFortune(S, f, amt, `Help from ${p.fullName} for ${o.kind === 'house' ? 'a house' : 'a business'}`);
   addGrant(f, S, 'bigask', paid, o.kind === 'house' ? 'toward a house' : 'startup capital');
-  const full = amt >= o.want;
-  const msg = full ? `${p.firstName} said yes and gave you ${formatMoney(paid, S.country)}.` : `${p.firstName} could give ${formatMoney(paid, S.country)} of the ${formatMoney(fortuneInPlayerMoney(S, o.want, f), S.country)} you asked for. That is what the fund can spare without leaving the family short.`;
+  const full = amt >= want;
+  const msg = full ? `${p.firstName} said yes and gave you ${formatMoney(paid, S.country)}.` : `${p.firstName} could give ${formatMoney(paid, S.country)} of the ${formatMoney(fortuneInPlayerMoney(S, want, f), S.country)} you asked for. That is what the fund can spare without leaving the family short.`;
   recordJournal(S, msg, 'family');
   return { ok: true, asked: true, amount: paid, full, msg };
 }
@@ -1512,20 +1521,22 @@ export function buildVentureScene(S) {
     text: `${sib.firstName} is starting a project and asks you to put in ${formatMoney(o.stake, S.country)} of your own money. It would be locked for three years and the result is shared: you could get back as little as half or as much as double. Either way you would have worked on something together. If you pass, nothing changes between you.`,
     choices: [
       { label: `Put in ${formatMoney(o.stake, S.country)}`, effect: st => resolveVenture(st, true) },
-      { label: 'Pass, wish them well', effect: st => resolveVenture(st, false) }
+      { label: 'Pass, wish them well', effect: st => resolveVenture(st, false) },
+      { label: `Put in half, ${formatMoney(Math.round(o.stake / 2), S.country)}, and keep the rest liquid`, effect: st => resolveVenture(st, true, 0.5) }
     ]
   };
 }
-export function resolveVenture(S, join) {
+export function resolveVenture(S, join, fraction = 1) {
   const f = S.familyFortune, o = f?.ventureOffer;
   if (!o) return null;
   f.ventureOffer = null; f.ventureYear = S.year;
   const sib = S.people?.[o.sibId];
   if (!join || !sib) { recordJournal(S, `You passed on ${sib ? sib.firstName + "'s" : 'the'} venture. They understood.`, 'family'); return { ok: true, joined: false }; }
-  if ((Number(S.money?.cash) || 0) < o.stake) { recordJournal(S, `You could not put in the money for ${sib.firstName}'s venture after all. Nothing was paid.`, 'family'); return { ok: false, joined: false, reason: 'no cash' }; }
-  walletMove(S, -o.stake, `Co-invested in ${sib.fullName}'s venture`, 'family');
-  f.venture = { sibId: o.sibId, stake: o.stake, dueAbs: S.year * 12 + (S.month || 1) + VENTURE_MONTHS };
-  recordJournal(S, `You put ${formatMoney(o.stake, S.country)} into ${sib.fullName}'s venture. It is locked for three years.`, 'family');
+  const stake = Math.round(o.stake * fraction);
+  if ((Number(S.money?.cash) || 0) < stake) { recordJournal(S, `You could not put in the money for ${sib.firstName}'s venture after all. Nothing was paid.`, 'family'); return { ok: false, joined: false, reason: 'no cash' }; }
+  walletMove(S, -stake, `Co-invested in ${sib.fullName}'s venture`, 'family');
+  f.venture = { sibId: o.sibId, stake, dueAbs: S.year * 12 + (S.month || 1) + VENTURE_MONTHS };
+  recordJournal(S, `You put ${formatMoney(stake, S.country)} into ${sib.fullName}'s venture. It is locked for three years.`, 'family');
   return { ok: true, joined: true };
 }
 export function checkVentureMaturity(S, f) {
@@ -1741,17 +1752,18 @@ export function buildIntroScene(S) {
     text: `A friend of your family at ${o.customer} hears about ${b.name} and offers to be your first customer: ${o.qty} x ${item.name} at your normal price, ${formatMoney(total, b.figuresCurrency || b.country || S.country)} in all. They pay a 30% deposit up front. It is a normal customer contract, with a deadline and a penalty if you cannot deliver. Your family adds nothing but the introduction.`,
     choices: [
       { label: 'Take the order', effect: st => resolveIntroduction(st, true) },
-      { label: 'Thank them and find customers yourself', effect: st => resolveIntroduction(st, false) }
+      { label: 'Thank them and find customers yourself', effect: st => resolveIntroduction(st, false) },
+      { label: `Take a half order first, ${Math.max(1, Math.floor(o.qty / 2))} x ${item.name}, and prove you can deliver`, effect: st => resolveIntroduction(st, true, 0.5) }
     ]
   };
 }
-export function resolveIntroduction(S, yes) {
+export function resolveIntroduction(S, yes, fraction = 1) {
   const f = S.familyFortune, o = f?.introOffer; if (!o) return null;
   const b = (S.career.businesses || []).find(x => x && x.id === o.bizId); const item = b?.catalog?.items?.find(i => i.id === o.itemId);
   f.introOffer = null; f.introDone = true;
   if (!yes || !b || !item) { recordJournal(S, 'You thanked your family friend and chose to find customers yourself.', 'family'); return { ok: true, taken: false }; }
   b.contracts ??= { orders: [], serial: 0, lastMonth: null };
-  const c = b.contracts, now = S.year * 12 + S.month, quantity = o.qty, price = item.price, total = quantity * price, deposit = Math.floor(total * 0.3);
+  const c = b.contracts, now = S.year * 12 + S.month, quantity = Math.max(1, Math.floor(o.qty * fraction)), price = item.price, total = quantity * price, deposit = Math.floor(total * 0.3);
   c.serial++;
   c.orders.push({ id: b.id + '_contract_' + c.serial, customer: o.customer, itemId: item.id, name: item.name, quantity, price, total, deposit, escrow: deposit, accepted: now, due: now + Math.max(2, (item.cycle || 1) + 1), load: item.load, months: Math.max(1, item.cycle || 1), progress: 0, materialReady: false, status: 'backlog', penalty: Math.ceil(total * 0.1), introduced: true });
   recordJournal(S, `${o.customer} signed a contract with ${b.name} for ${quantity} x ${item.name}, through your family.`, 'business');
@@ -1788,16 +1800,17 @@ export function buildWeddingScene(S) {
     text: `Your family is glad about you and ${partner.firstName}. They offer to cover ${Math.round(o.share * 100)}% of the wedding venue from the family fund, paid on the day you hold it, for the venue you choose. It counts toward what the family can give you this year, so if the fund is stretched they may only manage part. You pay the rest, as with any wedding.`,
     choices: [
       { label: 'Accept their help with the venue', effect: st => resolveWeddingHelp(st, true) },
-      { label: 'Thank them, we will pay for it ourselves', effect: st => resolveWeddingHelp(st, false) }
+      { label: 'Thank them, we will pay for it ourselves', effect: st => resolveWeddingHelp(st, false) },
+      { label: `Accept half their share, ${Math.round(o.share * 50)}% of the venue, and carry the rest yourselves`, effect: st => resolveWeddingHelp(st, true, 0.5) }
     ]
   };
 }
-export function resolveWeddingHelp(S, yes) {
+export function resolveWeddingHelp(S, yes, fraction = 1) {
   const f = S.familyFortune, o = f?.weddingOffer; if (!o) return null;
   f.weddingOffer = null;
   if (!yes) { f.weddingDoneFor = o.partnerId; recordJournal(S, 'You thanked your family and said you would pay for the wedding yourselves.', 'family'); return { ok: true, taken: false }; }
-  f.weddingPledge = { partnerId: o.partnerId, share: o.share };
-  recordJournal(S, `Your family will cover ${Math.round(o.share * 100)}% of the wedding venue.`, 'family');
+  f.weddingPledge = { partnerId: o.partnerId, share: o.share * fraction };
+  recordJournal(S, `Your family will cover ${Math.round(o.share * fraction * 100)}% of the wedding venue.`, 'family');
   return { ok: true, taken: true };
 }
 /* Ordinary parents help too, from their own savings: a share of the
@@ -2128,7 +2141,8 @@ export function buildInternScene(S) {
     text: `A friend of the family runs ${o.employer}. Through that connection you are offered a paid summer training job there: ${formatMoney(o.pay, S.country)} a month for ${INTERN_MONTHS} months. It takes your summer, so there is less free time. At the end you leave with a reference, and a job offer if you are free to take one.`,
     choices: [
       { label: `Take the training job at ${o.employer}`, effect: st => resolveIntern(st, true) },
-      { label: 'Thank them, not this summer', effect: st => resolveIntern(st, false) }
+      { label: 'Thank them, not this summer', effect: st => resolveIntern(st, false) },
+      { label: 'Ask me again next summer', effect: st => resolveIntern(st, 'defer') }
     ]
   };
 }
@@ -2136,6 +2150,7 @@ export function resolveIntern(S, yes) {
   const f = S.familyFortune, o = f?.internOffer;
   if (!o) return null;
   f.internOffer = null;
+  if (yes === 'defer') { recordJournal(S, `You asked the family friend at ${o.employer} to ask again next summer, if the training job is still open then. Nothing is promised.`, 'family'); return { ok: true, taken: false, deferred: true }; }
   if (!yes) { f.internDone = true; recordJournal(S, `You thanked the family friend at ${o.employer} and skipped the training job.`, 'family'); return { ok: true, taken: false }; }
   f.intern = { employer: o.employer, pay: o.pay, startAbs: S.year * 12 + (S.month || 1), months: 0, paid: 0 };
   recordJournal(S, `You started a summer training job at ${o.employer}, paid ${formatMoney(o.pay, S.country)} a month.`, 'career');
@@ -2174,7 +2189,8 @@ export function buildInternConvertScene(S) {
     text: `Your training job at ${o.employer} went well and they offer you a first job there as an analyst. Or you can walk away with your reference and look elsewhere.`,
     choices: [
       { label: `Take the job at ${o.employer}`, effect: st => resolveInternConvert(st, true) },
-      { label: 'Keep the reference and look elsewhere', effect: st => resolveInternConvert(st, false) }
+      { label: 'Keep the reference and look elsewhere', effect: st => resolveInternConvert(st, false) },
+      { label: `Start part-time at ${o.employer} and build up`, effect: st => resolveInternConvert(st, 'parttime') }
     ]
   };
 }
@@ -2185,8 +2201,9 @@ export function resolveInternConvert(S, yes) {
   if (!yes) { recordJournal(S, `You kept the reference from ${o.employer} and went looking elsewhere.`, 'career'); return { ok: true, taken: false }; }
   if (S.career?.employed && S.career?.job) { recordJournal(S, `You already have a job, so the offer from ${o.employer} could not be taken.`, 'career'); return { ok: false, taken: false }; }
   const usd = f.tier === 'very_wealthy' ? 80e3 : 55e3;
-  hireIntoJob(S, { employer: o.employer, title: 'Analyst', track: 'business', level: 1, monthlyGross: usdMonthlyPayToLocal(S.country, S.year, usd / 12), id: 'family_intern_convert' }, { partTimeOnly: false }, {});
-  recordJournal(S, `You joined ${o.employer} as an analyst.`, 'career');
+  const partTime = yes === 'parttime';
+  hireIntoJob(S, { employer: o.employer, title: 'Analyst', track: 'business', level: 1, monthlyGross: usdMonthlyPayToLocal(S.country, S.year, usd / 12), id: 'family_intern_convert' }, { partTimeOnly: partTime }, {});
+  recordJournal(S, partTime ? `You joined ${o.employer} as a part-time analyst, on part-time pay, and kept the rest of the week for your own plans.` : `You joined ${o.employer} as an analyst.`, 'career');
   return { ok: true, taken: true };
 }
 export function resolveHome(S, how) {
@@ -2195,6 +2212,7 @@ export function resolveHome(S, how) {
   const h = getHousingFor(S.country, S.year).find(x => x.id === o.catalogId);
   f.homeOffer = null;
   if (!h) return null;
+  if (how === 'decline') { recordJournal(S, `You thanked your family and left ${h.name} in the estate. It stays theirs to sell or keep; nothing was put in your name.`, 'family'); return { ok: true, declined: true }; }
   takeFromEstate(f, playerMoneyInFortune(S, o.price, f), S);
   const res = finalizePropertyPurchase(S, {
     catalogId: h.id, name: h.name, country: S.country, city: h.city, tier: h.tier, rooms: h.rooms,
@@ -2326,10 +2344,11 @@ export function buildFamilyDismissalScene(S) {
     : `The family has talked it over: they want you to build your own path, not coast on the family name at ${co}.`;
   return {
     key: 'family_dismissal', category: 'family', title: 'A hard conversation',
-    text: `${parent.firstName} asks you to sit down after work. ${reason} Your post ends this month. The service shares you have already earned stay yours; no new ones build up. ${parent.firstName} is clear that this is business, not family: nothing changes between you at home. You can accept it and leave with your head up, or ask for one more chance. But if the answer is no, the conversation is harder next time at the dinner table.`,
+    text: `${parent.firstName} asks you to sit down after work. ${reason} Your post ends this month. The service shares you have already earned stay yours; no new ones build up. ${parent.firstName} is clear that this is business, not family: nothing changes between you at home. You can accept it and leave with your head up, ask for one more chance, or take a smaller role on lower pay. But if the answer is no, the conversation is harder next time at the dinner table.`,
     choices: [
       { label: 'Accept it and clear your desk', effect: st => resolveFamilyDismissal(st, false) },
-      { label: 'Ask for one more chance', effect: st => resolveFamilyDismissal(st, true) }
+      { label: 'Ask for one more chance', effect: st => resolveFamilyDismissal(st, true) },
+      { label: 'Take a smaller role on lower pay', effect: st => resolveFamilyDismissal(st, 'smaller') }
     ]
   };
 }
@@ -2339,6 +2358,14 @@ export function resolveFamilyDismissal(S, plead) {
   const dadP = S.people?.[S.relations?.fatherId], momP = S.people?.[S.relations?.motherId];
   const parent = (dadP?.alive && dadP) || (momP?.alive && momP) || null;
   const endJob = st => { st.career.job = null; st.career.employed = false; st.career.unemployedMonths = 0; };
+  if (plead === 'smaller' && S.career.job) {
+    const before = Number(S.career.job.monthlyGross) || 0;
+    S.career.job.monthlyGross = Math.round(before * 0.7);
+    S.career.job.level = Math.max(0, (Number(S.career.job.level) || 1) - 1);
+    if (f.work) f.work.dismissalGraceUntilAbs = S.year * 12 + (S.month || 1) + 12;
+    recordJournal(S, `You took a smaller role at ${co} instead of leaving: pay down from ${formatMoney(before, S.country)} to ${formatMoney(S.career.job.monthlyGross, S.country)} a month, a step down in level, and twelve months before the conversation comes back.`, 'family');
+    return { ok: true, kept: true, smaller: true };
+  }
   if (!plead) {
     endJob(S);
     recordJournal(S, `${parent ? parent.firstName : 'Your family'} ended your post at ${co}. You accepted it and cleared your desk. The service shares you earned stay yours, and nothing changes at home.`, 'family');

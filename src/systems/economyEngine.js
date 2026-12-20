@@ -3343,8 +3343,11 @@ export function takeStaffLoan(S, amount, years = 3, staffRate) {
      other track carries a finance / banking industry. */
   const FINANCE_TRACKS = new Set(['finance', 'business', 'investment']);
   if (!S.career?.employed || !S.career?.job || !FINANCE_TRACKS.has(S.career.job.track)) return { ok: false, msg: 'Staff loans are only for bank staff.' };
-  const rates = eraDepositRates(S.country, S.year);
-  const standardRate = Number((rates.cd1Yr + 0.055).toFixed(4));
+  /* The standard rate is personalLoanRate itself (deposit anchor +
+     margin + world-event shift): without the shift an Egyptian
+     staff rate floored over the certificate rate read as above
+     standard and the perk refused itself. */
+  const standardRate = personalLoanRate(S);
   const rate = Number(staffRate);
   if (!(rate > 0) || rate >= standardRate) return { ok: false, msg: 'That is not a staff rate. Staff borrow below the standard rate.' };
   return bookLoanAtRate(S, amount, years, rate, `${S.money.bankName || 'Bank'} Staff Loan`);
