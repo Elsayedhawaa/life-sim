@@ -5,6 +5,7 @@ import { landFor } from './propertyMarket.js';
 import { EXTRA_DEVELOPERS_E } from './countryDepth.js';
 import { EXTRA_COMPOUNDS_W3, EXTRA_DISTRICTS_W3, EXTRA_DEVELOPERS_W3, DISTRICT_REPRICE_W3, districtRentPpm } from './realEstateParity.js';
 import { EXTRA_LAND_PLOTS_W4, LAND_EXP_REWRITE_W4, LAND_REPRICE_W4, landRangeW4 } from './landParity.js';
+import { EXTRA_LAND_PLOTS_W5 } from './landEraW5.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
    Includes 230+ Compounds, 40 Unit Types, 133 Land Plots, 38 Payment Plans,
@@ -6174,10 +6175,10 @@ export const LAND_PLOTS = [
     "zoning": "residential",
     "launchYear": 1994
   },
-  { "id": "land_egy_com_cairo", "name": "Cairo Commercial Strip Plot", "country": "egy", "city": "Cairo", "ppm2026": 12627, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
-  { "id": "land_egy_com_newcairo", "name": "New Cairo Commercial Strip Plot", "country": "egy", "city": "New Cairo", "ppm2026": 59176, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
-  { "id": "land_egy_com_alex", "name": "Alexandria Commercial Strip Plot", "country": "egy", "city": "Alexandria", "ppm2026": 12424, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
-  { "id": "land_egy_com_oct", "name": "6th of October Commercial Strip Plot", "country": "egy", "city": "6th of October", "ppm2026": 26482, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
+  { "id": "land_egy_com_cairo", "name": "Cairo Commercial Strip Plot", "country": "egy", "city": "Cairo", "ppm2026": 10763, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
+  { "id": "land_egy_com_newcairo", "name": "New Cairo Commercial Strip Plot", "country": "egy", "city": "New Cairo", "ppm2026": 35907, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
+  { "id": "land_egy_com_alex", "name": "Alexandria Commercial Strip Plot", "country": "egy", "city": "Alexandria", "ppm2026": 10591, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
+  { "id": "land_egy_com_oct", "name": "6th of October Commercial Strip Plot", "country": "egy", "city": "6th of October", "ppm2026": 12270, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
   {
     "id": "land_brooklyn_williamsburg",
     "name": "Williamsburg Development Lot",
@@ -11051,6 +11052,15 @@ for (const row of LAND_PLOTS) {
   }
 }
 for (const plot of EXTRA_LAND_PLOTS_W4) {
+  if (!LAND_PLOTS.some(x => x.id === plot.id || (x.country === plot.country && x.name === plot.name && x.city === plot.city))) {
+    LAND_PLOTS.push(plot);
+  }
+}
+
+/* Weak5 slice C: pre-1975 Egypt/USA district plots join the same
+   catalogue, so landPlotsOnMarket (the list) and purchaseLandPlot
+   (the charge) read the same launchYear era gate. */
+for (const plot of EXTRA_LAND_PLOTS_W5) {
   if (!LAND_PLOTS.some(x => x.id === plot.id || (x.country === plot.country && x.name === plot.name && x.city === plot.city))) {
     LAND_PLOTS.push(plot);
   }

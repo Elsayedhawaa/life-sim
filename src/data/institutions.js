@@ -1316,6 +1316,44 @@ export const BUSINESS_TYPES = [
 ];
 
 export const CARS_CATALOG = [
+  /* Weak5-E: the 1960s catalogue held one car (a Porsche 911 from
+     1965) and none at all before it, so the cheapest car of 1965 was
+     an executive sports car at hundreds of basket-years. The era's
+     real economy cars: Beetle and Morris Minor from 1960, Cortina
+     from 1962, priced on the same scale as the Fiat 128 row. */
+  {
+    "id": "vw_beetle",
+    "name": "Volkswagen Beetle",
+    "tier": "economy",
+    "priceUsd2026": 5500,
+    "monthlyUpkeepUsd2026": 65,
+    "yearFrom": 1960,
+    "yearTo": 1998,
+    "prestige": 2,
+    "reliability": 78
+  },
+  {
+    "id": "morris_minor",
+    "name": "Morris Minor",
+    "tier": "economy",
+    "priceUsd2026": 5000,
+    "monthlyUpkeepUsd2026": 60,
+    "yearFrom": 1960,
+    "yearTo": 1971,
+    "prestige": 2,
+    "reliability": 66
+  },
+  {
+    "id": "ford_cortina",
+    "name": "Ford Cortina",
+    "tier": "standard",
+    "priceUsd2026": 7500,
+    "monthlyUpkeepUsd2026": 80,
+    "yearFrom": 1962,
+    "yearTo": 1982,
+    "prestige": 3,
+    "reliability": 70
+  },
   {
     "id": "fiat_128",
     "name": "Fiat 128",
