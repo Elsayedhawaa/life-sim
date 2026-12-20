@@ -5,6 +5,7 @@ import{employerFoundedYear,employerDisplayName,employerEraFrom,isPlaceholderEmpl
 import { EXTRA_COMPANIES_E } from '../data/countryDepth.js';
 import { islamicBankingEntry } from '../data/islamicBankingBasis.js';
 import { worldEventEffects } from './worldEvents.js';
+import { bankEffectiveCdRate } from './economyEngine.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
 import { payShape, payRatio } from './payShape.js';
@@ -2422,9 +2423,9 @@ export function employerHealthCover(S) {
    tab can never disagree about them. Industry comes from the same merged
    tracks the job card reads, so the perk line and the eligibility check
    are the same condition.
-   Staff loan (finance / banking jobs): bank staff borrow at the bank's
-   own 1-year deposit rate — no markup — while anyone else pays that rate
-   + 5.5 points (the same formula takePersonalLoan charges). The rate is
+   Staff loan (finance / banking jobs): bank staff borrow at about the
+   bank's own 1-year certificate rate (floored just over it, weak4),
+   while anyone else pays the deposit anchor + 5.5 points + shift. The rate is
    derived from the country's own deposit rates for this era, never typed
    in. takeStaffLoan in economyEngine.js books the loan at this rate.
    Staff treatment (medicine / nursing jobs): hospital staff get private
@@ -2436,7 +2437,13 @@ export function staffLoanTerms(S) {
   const industry = job ? (getMergedCareerTracks(S.year)[job.track] || {}).industry || 'general' : 'general';
   const eligible = !!(S.career?.employed && job && (industry === 'finance' || industry === 'banking' || job.track === 'finance'));
   const rates = eraDepositRates(S.country, S.year);
-  const staffRate = Number(rates.cd1Yr.toFixed(4));
+  /* Weak4 balance probes: the raw cd1Yr anchor ignored the bank's
+     own rate factor and the world-event shift the certificate
+     actually pays, so in Egypt staff borrowed at 14% against a
+     24.8% certificate (borrow-to-print). The staff perk floors at
+     the certificate rate the player's bank pays + 0.5pp — still
+     well under the standard personal rate. */
+  const staffRate = Number(Math.max(rates.cd1Yr, bankEffectiveCdRate(S) + 0.005).toFixed(4));
   /* v404 review fix: the "usual personal rate" shown next to the staff rate is personalLoanRate's
      formula (cd1Yr + margin + world-event shift), so the staff card and the personal loan cards
      name the same number. Before this, the shift was missing here and the two disagreed. */
@@ -3900,17 +3907,9 @@ export function buildHealthcareGraduateScene(S,q){
      recordLicenceEarned(st,lic);
    }
  };
- const scene={
-          key: `egy_takleef_${q.year}`,
-          category: 'career',
-          title: syndicate?`${syndicate.name} and ${assignment}`:assignment,
-          text: `You finished your degree at ${q.uniName}. The Ministry of Health offers you a first job at ${formatMoney(takleefPay, 'egy')} a month.${syndicate?` You can also register with the ${syndicate.name}.`:''}`,
-          choices: [
-            {
-              label: syndicate?`Register with the ${syndicate.name} and accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`:`Accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`,
-              effect: (st) => {
+ const acceptJob=(st,doRegister)=>{
                 ensureExtendedState(st);
-                register(st);
+                if(doRegister)register(st);
                 st.career.employed = true;
                 st.career.job = {
                   employer: 'Ministry of Health / Kasr Al-Ainy',
@@ -3927,8 +3926,17 @@ export function buildHealthcareGraduateScene(S,q){
                 recordJobStart(st, st.career.job);
                 getJobContract(st);
                 syncEmployerBenefits(st);
-                recordJournal(st, `${syndicate?`Registered with the ${syndicate.name} and reported`:'Reported'} for the ${assignment}.`, 'career');
-              }
+                recordJournal(st, doRegister&&syndicate?`Registered with the ${syndicate.name} and reported for the ${assignment}.`:`Reported for the ${assignment}${syndicate?` without registering with the ${syndicate.name} yet`:''}.`, 'career');
+              };
+ const scene={
+          key: `egy_takleef_${q.year}`,
+          category: 'career',
+          title: syndicate?`${syndicate.name} and ${assignment}`:assignment,
+          text: `You finished your degree at ${q.uniName}. The Ministry of Health offers you a first job at ${formatMoney(takleefPay, 'egy')} a month.${syndicate?` You can also register with the ${syndicate.name}.`:''}`,
+          choices: [
+            {
+              label: syndicate?`Register with the ${syndicate.name} and accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`:`Accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`,
+              effect: (st) => acceptJob(st,true)
             },
             {
               label: syndicate?`Register with the ${syndicate.name} only, and turn down the Ministry job`:'Turn down the Ministry job',
@@ -3938,7 +3946,11 @@ export function buildHealthcareGraduateScene(S,q){
                 st.player.vitals.smarts = clamp(st.player.vitals.smarts + 3);
                 recordJournal(st, `${syndicate?`Registered with the ${syndicate.name} and turned`:'Turned'} down the Ministry job.`, 'career');
               }
-            }
+            },
+            ...(syndicate?[{
+              label: `Accept the ${assignment} now, register with the ${syndicate.name} later`,
+              effect: (st) => acceptJob(st,false)
+            }]:[])
           ]
         };
  scene.healthcareGraduateSnapshot=q;

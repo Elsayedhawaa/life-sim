@@ -52,7 +52,7 @@ import{convertCurrency}from'../data/economy.js';
 
 import{checkJobApplication,hireIntoJob,getMergedCareerTracks}from'./careerEducationEngine.js';
 import { clamp } from '../core/rng.js';
-import { recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
+import { recordJournal, walletMove, moveBalance, queueScene, ensureExtendedState } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
 import { migrateBusinesses, consecutiveProfitableMonths } from './businessEngine.js';
@@ -272,6 +272,21 @@ function rawBankCallScene(S, biz) {
           recordJournal(st, `Agreed a three-month catch-up window for ${biz.name}. Missed-bill closure is paused through month ${st.month + 3 > 12 ? st.month - 9 : st.month + 3}/${st.month + 3 > 12 ? st.year + 1 : st.year}. Bills and late fees still add up. Nothing is paid yet.`, 'money');
         },
       },
+      {
+        label: `Pay half now, ${formatMoney(Math.round(debt / 2), biz.figuresCurrency||biz.country||S.country)}, and catch up the rest in three months`,
+        available: (st) => (Number(st.money?.cash) || 0) >= Math.round(convertCurrency(Math.round((Number(biz.debtLocal)||0) / 2),biz.figuresCurrency||biz.country||st.country,st.country,st.year)) && (Number(biz.debtLocal) || 0) > 0,
+        effect: (st) => {
+          const owed = Math.round(Number(biz.debtLocal) || 0);
+          if (owed <= 0) return;
+          const half = Math.round(owed / 2);
+          walletMove(st, -Math.round(convertCurrency(half,biz.figuresCurrency||biz.country||st.country,st.country,st.year)), `Paid half the ${biz.name} late payments after the bank's call`, 'bank');
+          biz.debtLocal = owed - half;
+          const f = ensureFateState(biz);
+          f.bankCatchUpUntil = monthIndex(st) + 3;
+          shiftVitals(st, { stress: 2 });
+          recordJournal(st, `Paid half the late payments on ${biz.name}, ${formatMoney(half, biz.figuresCurrency||biz.country||st.country)}, and agreed three months to catch up the ${formatMoney(biz.debtLocal, biz.figuresCurrency||biz.country||st.country)} still owed. Bills and late fees still add up meanwhile.`, 'money');
+        },
+      },
     ],
   };
 }
@@ -317,6 +332,15 @@ function rawSpouseReactionScene(S, biz, spouse) {
             recordJournal(st, `Told ${first} you would deal with the closing of ${biz.name} alone. They backed off, but the worry did not go away.`, 'relationship');
           },
         },
+        {
+          label: 'Make a plan together to replace the income',
+          effect: (st) => {
+            shiftAffection(spouse, 3);
+            shiftVitals(st, { stress: -2 });
+            st.fateIncomePlan = { bizId: biz.id, bizName: biz.name, year: st.year, month: st.month };
+            recordJournal(st, `You and ${first} made a plan to replace the income ${biz.name} used to bring in, instead of only going over what was lost. It does not bring money in by itself; the looking still has to happen.`, 'relationship');
+          },
+        },
       ] : [
         {
           label: 'Cut costs together, trim the business by 5%',
@@ -333,6 +357,17 @@ function rawSpouseReactionScene(S, biz, spouse) {
             shiftAffection(spouse, -4);
             shiftVitals(st, { stress: 4 });
             recordJournal(st, `Told ${first} you would handle ${biz.name} alone. They backed off, but the worry did not go away.`, 'relationship');
+          },
+        },
+        {
+          label: 'Agree a deadline: if it still loses in three months, you close it',
+          effect: (st) => {
+            biz.monthlyCost = Math.max(1, Math.round((Number(biz.monthlyCost) || 0) * 0.98));
+            shiftAffection(spouse, 3);
+            shiftVitals(st, { stress: -2 });
+            const f = ensureFateState(biz);
+            f.closeDeadlineAbs = monthIndex(st) + 3;
+            recordJournal(st, `You and ${first} agreed a deadline for ${biz.name}: costs trimmed by 2% now, and if it is still losing money in three months, you close it instead of feeding it.`, 'relationship');
           },
         },
       ],
@@ -364,6 +399,19 @@ function rawSpouseReactionScene(S, biz, spouse) {
           shiftAffection(spouse, -10);
           shiftVitals(st, { stress: 8, happiness: -5 });
           recordJournal(st, `Rowed with ${first} about ${biz.name} and told them it was your business, not theirs. The money is still lost, and now the evening is lost too.`, 'relationship');
+        },
+      },
+      {
+        label: 'Show them the real numbers and agree a loss limit',
+        effect: (st) => {
+          if (biz.dead !== true) biz.monthlyCost = Math.max(1, Math.round((Number(biz.monthlyCost) || 0) * 0.98));
+          shiftAffection(spouse, 2);
+          shiftVitals(st, { stress: 2 });
+          const f = ensureFateState(biz);
+          f.lossLimitAbs = monthIndex(st) + 3;
+          recordJournal(st, biz.dead === true
+            ? `You showed ${first} the real numbers behind ${biz.name} and agreed what the household can and cannot carry from here. It was a hard evening, and an honest one.`
+            : `You showed ${first} the real numbers for ${biz.name}, trimmed costs by 2%, and agreed a loss limit: three more losing months and the business closes.`, 'relationship');
         },
       },
     ],
@@ -448,6 +496,14 @@ function rawFriendJobScene(S, biz, friend, savedOffer=null) {
           recordJournal(st, biz.dead === true ? `Turned down ${first}'s job offer. ${biz.name} is finished and nothing changes there, so you keep looking on your own terms. ${first} understands, even if the money is tight.` : `Turned down ${first}'s job offer to stay with ${biz.name}. ${first} respects the loyalty, even if the money is tight.`, 'career');
         },
       },
+      {
+        label: `Turn it down, but ask ${first} for a reference and introductions`,
+        effect: (st) => {
+          shiftAffection(friend, 1);
+          st.reference = { fromId: friend.id, fromName: fname, strength: Math.round(Number(friend?.rel?.respect) || 50) };
+          recordJournal(st, `Turned down ${first}'s job at ${offer.employerLabel}, but asked for a reference and introductions instead. The reference will help your next job application; it does not pay this month's bills.`, 'career');
+        },
+      },
     ],
   };
 }
@@ -491,6 +547,15 @@ function rawBiggerHouseScene(S, biz, spouse) {
           recordJournal(st, `Told ${first} the ${biz.name} money stays in the business for now. No bigger house yet. They understand, but they are disappointed.`, 'relationship');
         },
       },
+      {
+        label: 'Set a savings target and a date to look again',
+        effect: (st) => {
+          shiftAffection(spouse, 2);
+          shiftVitals(st, { happiness: 1 });
+          st.fateHousePlan = { bizId: biz.id, bizName: biz.name, year: st.year, month: st.month, reviewAbs: monthIndex(st) + 12 };
+          recordJournal(st, `You and ${first} set a savings target for a bigger house and a date a year from now to look again. The ${biz.name} money keeps working meanwhile, and the plan is written down, not just promised.`, 'relationship');
+        },
+      },
     ],
   };
 }
@@ -515,6 +580,12 @@ function rawBiggerLoanScene(S, biz) {
   const offer = biggerLoanOffer(S, biz);
   if (!offer) return null;
   const { amount, terms } = offer;
+  /* A half loan below the product minimum would fall through at
+     signing, so that third is only offered when the bank would
+     actually write it; otherwise the third is taking the loan and
+     parking half of it in savings as a reserve. */
+  const halfAmount = Math.round(amount / 2);
+  const halfOk = halfAmount >= (terms.minAmount || 0);
   return {
     key: `fate_loan_${biz.id}`,
     baseId: `fate_loan_${biz.id}`,
@@ -537,6 +608,32 @@ function rawBiggerLoanScene(S, biz) {
         label: 'Turn it down, grow on your own money',
         effect: (st) => {
           recordJournal(st, `Turned down the bank's ${formatMoney(amount, st.country)} growth loan for ${biz.name}. The business grows on its own money, not borrowed money.`, 'money');
+        },
+      },
+      halfOk ? {
+        label: `Take half, ${formatMoney(halfAmount, S.country)}, and grow slower`,
+        effect: (st) => {
+          const r = takeBusinessLoan(st, biz, halfAmount);
+          if (!r.ok) {
+            recordJournal(st, `The bank's smaller growth loan for ${biz.name} fell through at signing: ${r.msg}`, 'money');
+          }
+          return r;
+        },
+      } : {
+        label: `Take it, and put half, ${formatMoney(halfAmount, S.country)}, straight into savings as a reserve`,
+        effect: (st) => {
+          const r = takeBusinessLoan(st, biz, amount);
+          if (!r.ok) {
+            recordJournal(st, `The bank's bigger loan for ${biz.name} fell through at signing: ${r.msg}`, 'money');
+            return r;
+          }
+          const reserve = Math.min(halfAmount, Math.max(0, Math.floor(st.money.cash || 0)));
+          if (reserve > 0) {
+            walletMove(st, -reserve, `Reserve from the ${biz.name} growth loan`, 'bank');
+            moveBalance(st, 'savings', reserve, `Reserve from the ${biz.name} growth loan`, 'bank');
+          }
+          recordJournal(st, `Took the bank's ${formatMoney(amount, st.country)} growth loan for ${biz.name} and put ${formatMoney(reserve, st.country)} of it straight into savings as a reserve. The payments are on the full amount; the reserve is what stands behind them.`, 'money');
+          return r;
         },
       },
     ],
@@ -569,6 +666,14 @@ function rawRivalScene(S, biz) {
         effect: (st) => {
           biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) - 0.04, 0, 1);
           recordJournal(st, `Held prices at ${biz.name} while the copycat undercuts you. The profit left stays, but some regulars drift to the cheaper shop.`, 'business');
+        },
+      },
+      {
+        label: 'Spend on quality and service so you are not the same shop',
+        effect: (st) => {
+          biz.monthlyCost = Math.max(1, Math.round((Number(biz.monthlyCost) || 0) * 1.03));
+          biz.repeatRate = clamp((Number(biz.repeatRate ?? 0.5)) + 0.05, 0, 1);
+          recordJournal(st, `Spent more on quality and service at ${biz.name} instead of matching the copycat's prices. Monthly costs up 3%, and more of your regulars have a reason to come back.`, 'business');
         },
       },
     ],

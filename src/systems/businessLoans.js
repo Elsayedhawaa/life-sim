@@ -31,7 +31,7 @@ export function remainingTermAfterPaydown(balance, payment, annualRate) {
      lands in collections like any other unsecured loan.
    - Rate and term come from the country's real SME product in
      V1_LOAN_PRODUCTS (purpose 'business'): Egypt SME Commercial
-     Expansion Loan 5% / 2–5y, USA SBA 7(a) 9.5% / 5–10y, Saudi
+     Expansion Loan (table 5%, floored over the deposit rate — weak4) / 2–5y, USA SBA 7(a) 9.5% / 5–10y, Saudi
      Monsha'at SME 4% / 3–7y, Egypt doctor/clinic finance 18% / 2–6y
      (used when the venture is a medical one). Countries with NO
      business product in the table fall back to the personal-loan
@@ -58,7 +58,7 @@ import { nextId, recordJournal, walletMove } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraDepositRates, eraLocalCost, convertCurrency } from '../data/economy.js';
 import { V1_LOAN_PRODUCTS } from '../data/megaFinanceAndMarkets.js';
-import { hasValidResidenceForBanking } from './economyEngine.js';
+import { hasValidResidenceForBanking, bankEffectiveCdRate } from './economyEngine.js';
 /* v2.12 Worker 3 — the one central disabled-button reason helper. */
 import { lockReason } from '../ui/lockReason.js';
 import { adjustCreditScore } from './creditScoreScale.js';
@@ -91,11 +91,20 @@ export function businessLoanTerms(S, amountLocal, opts = {}) {
   let termYears;
   let source;
   if (product) {
-    annualRate = Number(product.rate);
+    /* Weak4 balance probes: a subsidised table rate below what the
+       player's own bank pays on certificates is a borrow-to-print
+       arbitrage (Egypt SME 5% against a 24.8% certificate: borrow
+       1,000,000, buy certificates, pocket the spread). The product
+       keeps its name and term; the rate floors at the certificate
+       rate + 1pp, and the source line says so. */
+    const depositFloor = bankEffectiveCdRate(S) + 0.01;
+    annualRate = Math.max(Number(product.rate), Number(depositFloor.toFixed(4)));
     const minT = Number(product.minTerm) || 1;
     const maxT = Number(product.maxTerm) || 10;
     termYears = clamp(Number(opts.years) || FALLBACK_TERM_YEARS, minT, maxT);
-    source = `${product.name} (${(annualRate * 100).toFixed(1)}% APR)`;
+    source = annualRate > Number(product.rate)
+      ? `${product.name} (${(annualRate * 100).toFixed(1)}% APR; the table's subsidised ${(Number(product.rate) * 100).toFixed(1)}% sits below what deposits pay at your bank, so the loan prices over the deposit rate)`
+      : `${product.name} (${(annualRate * 100).toFixed(1)}% APR)`;
   } else {
     const rates = eraDepositRates(countryId, S.year);
     annualRate = Number((rates.cd1Yr + 0.075).toFixed(4));

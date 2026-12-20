@@ -494,7 +494,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(!(S.money.cash<0))return null;
       const deficit=Math.ceil(-S.money.cash),transfer=Math.min(deficit,Math.max(0,Math.floor(S.money.savings||0)));
-      return{key:'ev_money_overdraft_fee',category:'money',title:'Your Cash Balance Is Below Zero',text:`Actual cash shortfall: ${formatMoney(deficit,S.country)}. Available savings: ${formatMoney(S.money.savings||0,S.country)}. No historical bank fee or refund is invented. Transferring savings moves your own money; it does not create income.`,choices:[{label:`Transfer ${formatMoney(transfer,S.country)} from savings`,available:st=>transfer>0&&st.money.savings>=transfer,effect:st=>withdrawFromSavings(st,Math.min(transfer,Math.max(0,Math.ceil(-st.money.cash))))},{label:'Review expenses without moving money',effect:st=>{}}]};
+      return{key:'ev_money_overdraft_fee',category:'money',title:'Your Cash Balance Is Below Zero',text:`Actual cash shortfall: ${formatMoney(deficit,S.country)}. Available savings: ${formatMoney(S.money.savings||0,S.country)}. No historical bank fee or refund is invented. Transferring savings moves your own money; it does not create income.`,choices:[{label:`Transfer ${formatMoney(transfer,S.country)} from savings`,available:st=>transfer>0&&st.money.savings>=transfer,effect:st=>withdrawFromSavings(st,Math.min(transfer,Math.max(0,Math.ceil(-st.money.cash))))},{label:'Review expenses without moving money',effect:st=>{}},{label:`Transfer half, ${formatMoney(Math.ceil(transfer/2),S.country)}, and leave the rest in savings`,available:st=>transfer>1&&st.money.savings>=Math.ceil(transfer/2),effect:st=>{const amt=Math.min(Math.ceil(transfer/2),Math.max(0,Math.ceil(-st.money.cash)));const r=withdrawFromSavings(st,amt);if(r.ok)recordJournal(st,`Moved ${formatMoney(amt,st.country)} from savings toward the shortfall and left the rest where it was. Cash is still below zero; the savings are not empty.`,'money');}}]};
     },
   },
   {
@@ -631,7 +631,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const paid=S.money.lastGamiyaPayout;
       if(!paid||paid.narrated||paid.country!==S.country)return null;
       const A=Math.min(paid.amount,Math.max(0,Math.floor(S.money.cash)));
-      return {key:'ev_money_gamiya_payout',category:'money',title:'Your Circle Payout Arrived',text:`Your recorded ${formatMoney(paid.amount,S.country)} savings-circle pot is already in cash. Remaining monthly shares are still due. No second payout.`,choices:[{label:'Keep the cash for upcoming bills',effect:st=>{st.money.lastGamiyaPayout.narrated=true;}},{label:`Move ${formatMoney(A,S.country)} of current cash to savings`,effect:st=>{const rec=st.money.lastGamiyaPayout;if(rec?.narrated)return;rec.narrated=true;const amt=Math.min(A,Math.max(0,Math.floor(st.money.cash)));if(amt>0){walletMove(st,-amt,'Saved already-paid circle pot','bank');moveBalance(st,'savings',amt,'Saved already-paid circle pot','bank');}}}]};
+      return {key:'ev_money_gamiya_payout',category:'money',title:'Your Circle Payout Arrived',text:`Your recorded ${formatMoney(paid.amount,S.country)} savings-circle pot is already in cash. Remaining monthly shares are still due. No second payout.`,choices:[{label:'Keep the cash for upcoming bills',effect:st=>{st.money.lastGamiyaPayout.narrated=true;}},{label:`Move ${formatMoney(A,S.country)} of current cash to savings`,effect:st=>{const rec=st.money.lastGamiyaPayout;if(rec?.narrated)return;rec.narrated=true;const amt=Math.min(A,Math.max(0,Math.floor(st.money.cash)));if(amt>0){walletMove(st,-amt,'Saved already-paid circle pot','bank');moveBalance(st,'savings',amt,'Saved already-paid circle pot','bank');}}},{label:`Move half, ${formatMoney(Math.floor(A/2),S.country)}, to savings and keep the rest for bills`,effect:st=>{const rec=st.money.lastGamiyaPayout;if(rec?.narrated)return;rec.narrated=true;const amt=Math.min(Math.floor(A/2),Math.max(0,Math.floor(st.money.cash)));if(amt>0){walletMove(st,-amt,'Saved half the already-paid circle pot','bank');moveBalance(st,'savings',amt,'Saved half the already-paid circle pot','bank');recordJournal(st,`Moved half the circle pot, ${formatMoney(amt,st.country)}, into savings and kept the rest in cash for bills. The remaining monthly shares are still due.`,'money');}}}]};
     },
   },
   {
@@ -2083,6 +2083,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         { label: 'Stay where you are for now', effect: st => {
           st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
           recordJournal(st, 'You put the move on hold. Your home and rent stayed unchanged.', 'housing');
+        } },
+        { label: 'Book a viewing, but ask for every up-front cost in writing first', effect: st => {
+          st.player.vitals.stress = clamp(st.player.vitals.stress + 1);
+          st.skills.financialIq = clamp(st.skills.financialIq + 1);
+          recordJournal(st, 'You booked a viewing and asked for the deposit, fees and first month in writing before going. No lease was signed and no money left your account.', 'housing');
         } },
       ],
     }),
@@ -10920,8 +10925,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { requiredPeople: ['mom', 'dad'],"minAge": 22, "abroad": true, "wealth": ["poor", "middle"]},
     build: (S, ctx) => {
       const q=remittanceQuote(S,'swift_wire',eraUsdCost(1000, S.country, S.year));if(!q.ok)return null;
+      const halfQ=remittanceQuote(S,'swift_wire',Math.round(q.amount/2));
       const send=st=>{const r=sendInternationalRemittance(st,'swift_wire',q.amount);if(r.ok)recordJournal(st,'Made a one-time family transfer. No recurring payment was started.','family');};
-      return{key:'ev_gulf_remittance_pressure',category:'money',title:'A Family Transfer',text:`Send ${formatMoney(q.amount,S.country)} once to ${q.recipientName}. Bank fee: ${formatMoney(q.fee,S.country)}. They receive ${formatMoney(q.received,q.recipientCountry)}. No monthly transfer is assumed.`,choices:[{label:`Send ${formatMoney(q.amount,S.country)} once`,effect:send},{label:'Keep the money for now',effect:st=>{}}]};
+      const sendHalf=st=>{const r=sendInternationalRemittance(st,'swift_wire',Math.round(q.amount/2));if(r.ok)recordJournal(st,'Made a one-time family transfer of half the amount. No recurring payment was started, and the rest stayed in your account.','family');};
+      return{key:'ev_gulf_remittance_pressure',category:'money',title:'A Family Transfer',text:`Send ${formatMoney(q.amount,S.country)} once to ${q.recipientName}. Bank fee: ${formatMoney(q.fee,S.country)}. They receive ${formatMoney(q.received,q.recipientCountry)}.${halfQ.ok?` Half is ${formatMoney(halfQ.amount,S.country)}, fee ${formatMoney(halfQ.fee,S.country)}, and they receive ${formatMoney(halfQ.received,halfQ.recipientCountry)}.`:' '} No monthly transfer is assumed.`,choices:[{label:`Send ${formatMoney(q.amount,S.country)} once`,effect:send},{label:'Keep the money for now',effect:st=>{}},{label:`Send half, ${formatMoney(Math.round(q.amount/2),S.country)}, once`,available:()=>halfQ.ok,effect:sendHalf}]};
     },
   },
   {
@@ -11151,7 +11158,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { requiredPeople: ['friend'],"minAge": 26, "abroad": true, "countries": ["sau", "uae"], people: { friend: { minAge: 18, maxAge: 65, sameCountry: true } } },
     build:(S,ctx)=>{
       const friend=ctx.friend;if(!friend?.alive)return null;const amount=eraUsdCost(2000, S.country, S.year);
-      return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${countryNameInSentence(friend.residenceCountry||S.country)}. No being sent out of the country or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}}]};
+      return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${countryNameInSentence(friend.residenceCountry||S.country)}. No being sent out of the country or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}},{label:`Give half, ${formatMoney(Math.round(amount/2),S.country)}`,effect:st=>{const r=givePersonalMoney(st,friend.id,Math.round(amount/2));if(r.ok)recordJournal(st,`Gave ${friend.firstName} half what they could use, ${formatMoney(Math.round(amount/2),st.country)}, into their recorded savings. It helps; it does not cover everything.`,'family');}}]};
     },
   },
   {
@@ -11172,7 +11179,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const dest=ALL_VACATIONS.find(v=>v.pilgrimage==='umrah');if(!dest)return null;
       const quote=tripExecutionQuote(S,dest),cost=tripCostLocal(S,dest);
-      return{key:'ev_gulf_umrah_trip',category:'life',title:'Plan Your Umrah Trip',text:`${dest.name}: ${dest.days_typical||5} calendar days. Package ${formatMoney(cost,S.country)}; total including estimated unpaid leave about ${aboutMoney(quote.total, S.country)}. ${quote.ok?'Calendar and cash available.':quote.reason} Passport, travel-ban and other trip checks still apply. This quote covers the player only, not unrecorded family tickets.`,choices:[{label:`Take the trip · ${formatMoney(quote.total,S.country)}`,effect:st=>takeVacationOrPilgrimage(st,dest.id)},{label:'Keep the trip for later',effect:st=>{}}]};
+      const saveAmt=Math.max(0,Math.min(Math.floor(S.money.cash||0),Math.round(cost/4)));
+      return{key:'ev_gulf_umrah_trip',category:'life',title:'Plan Your Umrah Trip',text:`${dest.name}: ${dest.days_typical||5} calendar days. Package ${formatMoney(cost,S.country)}; total including estimated unpaid leave about ${aboutMoney(quote.total, S.country)}. ${quote.ok?'Calendar and cash available.':quote.reason} Passport, travel-ban and other trip checks still apply. This quote covers the player only, not unrecorded family tickets.`,choices:[{label:`Take the trip · ${formatMoney(quote.total,S.country)}`,effect:st=>takeVacationOrPilgrimage(st,dest.id)},{label:'Keep the trip for later',effect:st=>{}},{label:`Put ${formatMoney(saveAmt,S.country)} into savings toward the trip`,available:st=>saveAmt>0&&st.money.cash>=saveAmt,lockReason:'No spare cash to set aside for the trip right now.',effect:st=>{const r=depositToSavings(st,saveAmt);if(r.ok)recordJournal(st,`Set aside ${formatMoney(saveAmt,st.country)} in savings toward the Umrah trip instead of booking it now. The trip is not booked; the money is spoken for.`,'life');}}]};
     },
   },
   {

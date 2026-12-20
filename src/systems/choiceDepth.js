@@ -358,8 +358,13 @@ export function fallbackJournalLine(S, scene, label, who) {
 export const FRAME_DENSITY_WINDOW = 2;
 export const FRAME_KIND_WINDOW = 10;
 
+/* Weak4-A: money, career and business scenes frame too. The money
+   frames below were written for them but unreachable while their
+   categories sat outside this set: a priced family card could be
+   framed for tight money, the actual money card could not. */
 const FRAME_CATEGORIES = new Set([
   'family', 'friends', 'marriage', 'children', 'relationship', 'social', 'life',
+  'money', 'career', 'business',
 ]);
 const NORTHERN_WINTER = new Set(['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'tur', 'jpn']);
 const SUMMER_HEAT = new Set(['egy', 'sau', 'uae']);
@@ -410,6 +415,7 @@ function frameCandidates(S, ev, scene, participants) {
       lines: [
         `It is the cold part of the year in ${S.city}, and everything takes a little more effort.`,
         `Winter in ${S.city} makes small decisions feel heavier than they are.`,
+        `Outside in ${S.city} it is properly cold, and nobody is in a hurry to be out in it.`,
       ],
     });
   }
@@ -420,6 +426,7 @@ function frameCandidates(S, ev, scene, participants) {
       lines: [
         `The heat in ${S.city} is doing what it does every summer, and patience is shorter than usual.`,
         `Summer in ${S.city} slows everything down except tempers.`,
+        `By midday in ${S.city} the heat has the streets to itself, and every errand waits for evening.`,
       ],
     });
   }
@@ -429,6 +436,7 @@ function frameCandidates(S, ev, scene, participants) {
       lines: [
         `At ${age}, you have seen enough of these moments to know which parts of them stay with you.`,
         `You are ${age} now; you no longer pretend decisions like this are small.`,
+        `At ${age}, the years left are not endless, and you spend them like it matters.`,
       ],
     });
   }
@@ -438,6 +446,7 @@ function frameCandidates(S, ev, scene, participants) {
       lines: [
         `You are ${age}; adults decide most of your life, but this part is yours.`,
         `At ${age}, nobody asks your opinion about much. This time, it is the only one that counts.`,
+        `At ${age}, you are old enough to be blamed for this and young enough to remember it.`,
       ],
     });
   }
@@ -458,6 +467,7 @@ function frameCandidates(S, ev, scene, participants) {
       lines: [
         'You can afford this without it changing your month; what it changes is what people expect of you.',
         'The money itself is not the question any more. What saying yes or no teaches people to expect is.',
+        'Comfortable money buys the choice; it does not buy a way out of choosing.',
       ],
     });
   }
@@ -470,6 +480,7 @@ function frameCandidates(S, ev, scene, participants) {
         lines: [
           `${person.firstName} and you have history, and both of you know it is in the room.`,
           `Nothing between you and ${person.firstName} is simple any more, and this will not be either.`,
+          `You and ${person.firstName} have said hard things before. Neither of you has forgotten them.`,
         ],
       });
       break;
@@ -480,10 +491,16 @@ function frameCandidates(S, ev, scene, participants) {
         lines: [
           `Whatever you decide, ${person.firstName} will hear it from you straight; that is how it works between you.`,
           `You and ${person.firstName} have earned the right to be plain with each other.`,
+          `${person.firstName} trusts you to say the true thing, even when it is not the easy thing.`,
         ],
       });
       break;
     }
+  }
+  /* On a money, career or business card the money itself is the
+     context that matters, ahead of the season or the player's age. */
+  if (['money', 'career', 'business'].includes(category)) {
+    out.sort((a, b) => (b.kind.startsWith('money-') ? 1 : 0) - (a.kind.startsWith('money-') ? 1 : 0));
   }
   return out;
 }

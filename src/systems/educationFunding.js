@@ -2,7 +2,7 @@ import { totalMonthlyIncomeLocal } from './personIncome.js';
 import {convertCurrency,eraLocalCost} from '../data/economy.js';
 import {indexNpcIncome} from './npcIncomeIndex.js';
 import {recordJournal,recordJournalCapped,walletMove,queueScene,nextId} from '../core/schema.js';
-import {formatMoney,COUNTRY_IDS} from '../data/countries.js';
+import {formatMoney,COUNTRY_IDS,getCountry} from '../data/countries.js';
 import {getUniversitiesFor,getSchoolsFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
 import {narrativeLoanQuote,studentLoanOpen} from './narrativeLoans.js';
@@ -199,6 +199,22 @@ export function monthlyUniversityTuition(S){
 
 /* Opt-in fictional four-year local course. Not every adult child attends.
    Fund is restricted education money, not a gift back to the parent. */
+/* Weak4 balance probes: a child's school year and local course are
+   LOCAL services. They were priced by converting a flat USD figure
+   at market FX, so an Egyptian national school cost 118,152 EGP a
+   year (1.9 years of the living basket) and the local course
+   295,380 (4.8 basket-years) while the same tiers in the USA sat at
+   0.2 and 0.5 — dead options in exactly the countries where the
+   basket is PPP-priced and the currency is not. The anchor is now
+   the country's own monthly basket (food+utilities+transport+
+   phone, 2026): the USA figures are unchanged by construction
+   (1155 basket units = the old $2,400/$9,000/$6,000), every other
+   country prices the same service off its own basket, era-scaled. */
+function localServiceAnnual(country,year,usdAnchor){
+ const b=getCountry(country).monthlyBasket2026;
+ const basketSum=b.foodAdult+b.utilities+b.transport+b.phoneInternet;
+ return Math.round(eraLocalCost(basketSum*usdAnchor/1155,country,year));
+}
 export const CHILD_DEGREES=['BSc Computer Science','BEng Civil Engineering','MBBS Medicine',
  'BCom Accounting','BA Law','BSc Pharmacy','BEd Education','BA Business Administration',
  'BSc Nursing','BA Architecture'];
@@ -208,7 +224,7 @@ export const CHILD_DEGREES=['BSc Computer Science','BEng Civil Engineering','MBB
 export function childCourseQuote(S,childId,degreeChoice=null){
  const ch=S.people[childId];if(!ch?.alive||!S.relations.childIds.includes(childId)||ch.age<18||ch.age>30)return null;
  const country=ch.residenceCountry||S.country;
- const annual=convertCurrency(6000,'usa',country,S.year);
+ const annual=localServiceAnnual(country,S.year,6000);
  const unis=getUniversitiesFor(country,S.year);
  const uni=unis.length?unis[Math.abs((S.seed||0)+childId.length)%unis.length]:null;
  const wanted=degreeChoice||ch.chosenDegree||ch.education?.intendedDegree||null;
@@ -258,7 +274,7 @@ export const CHILD_SCHOOL_TIER_EFFECT={
 
 export function childSchoolQuote(S,childId,tier='standard'){
  const ch=S.people[childId];if(!ch?.alive||!S.relations.childIds.includes(childId)||ch.age<6||ch.age>=18||!['standard','international'].includes(tier))return null;
- const country=ch.residenceCountry||S.country,annual=Math.round(convertCurrency(tier==='international'?9000:2400,'usa',country,S.year));
+ const country=ch.residenceCountry||S.country,annual=localServiceAnnual(country,S.year,tier==='international'?9000:2400);
  /* The year runs from the intake, not from the month the place is arranged: a place secured in
     July covers the September-to-August year that follows it. */
  /* DECIDED, NOT MISSED (Muse's ruling, relayed 12 Dec 2026): the school year is September to August because that is
