@@ -11,7 +11,7 @@
    ========================================================================== */
 
 import { hashSeed, clamp } from '../core/rng.js';
-import { recordJournalCapped, recordJournal, walletMove } from '../core/schema.js';
+import { recordJournalCapped, recordJournal, walletMove, wealthClassOf } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency } from '../data/economy.js';
 import { MEDICAL_CONDITIONS } from '../data/institutions.js';
@@ -44,7 +44,11 @@ export function onsetWeight(cond, age) {
   if (isCancer(cond.id)) {
     /* GAME DESIGN: cancers were killing about 7% of sweep lives before 60; adult tables put that nearer 3%
        (my estimate, no source fetched). Weights lowered for ages under 65 only, my fit. */
-    if (cond.id === 'leukemia') return 0.15;
+    /* Weak3 slice C: leukemia is rarer than the solid cancers in this pool
+       (real incidence is a fraction of breast/colon/lung), so 0.05, not 0.15.
+       At 0.15 with a 20%/yr treated row it alone added ~10 deaths per 1000
+       lives aged 15-60 in every country, managed or not. */
+    if (cond.id === 'leukemia') return 0.05;
     return age < 50 ? 0.1 : age < 65 ? 0.3 : 1.0;
   }
   if (cond.id === 'heart_attack' || cond.id === 'stroke_recovery') return age < 55 ? 0.6 : 1.0;
@@ -161,10 +165,40 @@ function sexMultiplier(gender) { return gender === 'm' ? 1.2 : gender === 'f' ? 
    forbids inventing a precise era curve. The small factors below are an
    explicit JUDGMENT CALL: medicine before 1990 was plainly worse, but the
    size of the gap is a modelling choice, not a measurement. */
-function eraMultiplier(year) {
-  if (year < 1970) return 1.3;
-  if (year < 1990) return 1.15;
-  return 1.0;
+export function eraMultiplier(year) {
+  /* Weak3 slice C: the old steps (1.3 before 1970, 1.15 before 1990, 1.0
+     after) made the hazard drop 13% on one New Year's Day. Medicine
+     improved year by year, so the same endpoints now blend linearly
+     1960 -> 1990. Still a JUDGMENT CALL on size, as above. */
+  if (year <= 1960) return 1.3;
+  if (year >= 1990) return 1.0;
+  return 1.3 - 0.3 * (year - 1960) / 30;
+}
+/* Health score -> baseline multiplier. Before weak3 slice C the 0-100
+   health score did nothing until it hit 2 or below, where a flat 10%
+   critical risk switched on: health 20 and health 90 carried the same
+   baseline, then a cliff. Now it is a smooth, small gradient centred on
+   80 (a typical healthy adult score in this game, so the WHO calibration
+   at the reference life is unchanged): 100 -> x0.94, 50 -> x1.09,
+   20 -> x1.18. JUDGMENT CALL on size; the critical-health excess in
+   annualDeathProbBreakdown still handles a body actually giving out. */
+export function healthDeathMultiplier(health) {
+  const h = health == null ? 80 : health;
+  return Math.min(1.25, Math.max(0.9, 1 + (80 - h) * 0.003));
+}
+/* Family wealth -> baseline multiplier, young lives only. Wealth already
+   works through the game (checkups find cancer earlier, treatment is
+   affordable, cover pays), so a large direct factor would count the same
+   money twice. What was missing is any gradient at all for a child or
+   young adult, whose care is bought by the family: poor x1.12, middle
+   x1.0 (the calibration reference), rich x0.95, ultra-rich x0.93,
+   fading linearly to nothing by 45, when the player's own life, job and
+   cover — modelled elsewhere — are what matter. JUDGMENT CALL on size. */
+export function wealthDeathMultiplier(S) {
+  const base = { poor: 1.12, middle: 1.0, rich: 0.95, ultra_rich: 0.93 }[wealthClassOf(S)] ?? 1.0;
+  const age = S.player?.age ?? 30;
+  const weight = age <= 25 ? 1 : age >= 45 ? 0 : (45 - age) / 20;
+  return 1 + (base - 1) * weight;
 }
 
 /* Fitness -> baseline death multiplier. Research note §8: regularly active
@@ -193,7 +227,9 @@ export function baselineAnnualDeathProb(S) {
     * sexMultiplier(S.player.gender)
     * countryMortalityMultiplier(S.country, age)
     * eraMultiplier(S.year)
-    * fitnessDeathMultiplier(S.skills?.fitness);
+    * fitnessDeathMultiplier(S.skills?.fitness)
+    * healthDeathMultiplier(S.player.vitals?.health)
+    * wealthDeathMultiplier(S);
   /* Type 2 diabetes with no complications yet: baseline x1.3 — JUDGMENT CALL
      from the sourced 6-year life-expectancy loss (research note §6). Once
      heart/kidney complications exist, those rows carry the risk instead. */
@@ -269,7 +305,11 @@ export const CANCER_TREATED_ANNUAL = {
   colon_cancer: { I: 0.02, II: 0.03, III: 0.08, IV: 0.37 },
   cervical_cancer: { I: 0.02, II: 0.08, III: 0.15, IV: 0.28 },
   prostate_cancer: { I: 0.002, II: 0.002, III: 0.01, IV: 0.19 },
-  leukemia: { I: 0.20, II: 0.20, III: 0.20, IV: 0.20 }
+  /* Weak3 slice C: 0.20/yr implied 5-year survival of 0.33, contradicting
+     this file's own leukemia figure above (0.55, a JUDGMENT CALL).
+     1 - 0.55^(1/5) = 0.113, so the treated row is 0.11 like every other
+     cancer row derived from its survival figure. */
+  leukemia: { I: 0.11, II: 0.11, III: 0.11, IV: 0.11 }
 };
 /* Untreated cancer: no published by-stage table exists (research note gaps).
    JUDGMENT CALL from the note's MODEL PARAMETERS: treated x3 for stages
@@ -491,7 +531,17 @@ export function diseaseAnnualDeathProb(S, cond) {
   const treated = status === 'treated';
   const partial = status === 'partial';
   if (['anxiety', 'depression', 'severe_depression', 'panic_disorder', 'bipolar'].includes(cond.id)) return 0;
-  if (cond.id === 'hypertension') return treated ? 0.002 : partial ? 0.005 : 0.008;
+  if (cond.id === 'hypertension') {
+    /* Weak3 slice C: the flat rows (0.2%/0.5%/0.8% a year) were an
+       all-cause rate for an older US patient. At 35 in Japan the whole
+       baseline is ~0.1%/yr, so even treated hypertension added a second
+       baseline. Controlled blood pressure is near-normal risk and
+       uncontrolled is a multiple of ordinary risk, so the row is now
+       relative to the baseline, capped at the old flat figures for
+       older/high-baseline lives where they were calibrated. */
+    const b = baselineAnnualDeathProb(S);
+    return treated ? Math.min(0.002, b * 1.3) : partial ? Math.min(0.005, b * 1.8) : Math.min(0.008, b * 2.5);
+  }
   if (isCancer(cond.id)) {
     const stage = cond.stage || 'II';
     const t = (CANCER_TREATED_ANNUAL[cond.id] || CANCER_TREATED_ANNUAL.leukemia)[stage] ?? 0.2;
@@ -659,18 +709,48 @@ export function annualDeathProbBreakdown(S) {
          whose all-cause table runs at half the US rate (Japan, Singapore,
          Australia), applying them unscaled made a fully managed life die
          15-60 at twice the WHO rate (Japan 97/1000 against 49, simulated
-         as above): incidence and case fatality there are plainly lower.
-         The excess is scaled by the country's adult factor, capped at 1 —
-         India/Brazil/Egypt already land on their WHO rates managed
-         (167/140/133 against 164/128/135), so their excess is not scaled
-         up. Calibration, disclosed, not a sourced case-fatality table. */
-      const careScale = Math.min(1, countryMortalityMultiplier(S.country, S.player.age));
-      const excess = c.id === 'dementia' || p <= 0.0015 ? p : Math.max(0, p - baseline) * careScale;
+         as above): incidence and case fatality there are plainly lower. */
+      const mult = Math.min(1, countryMortalityMultiplier(S.country, S.player.age));
+      /* Weak3 slice C: two remaining double counts.
+         (1) The old `p <= 0.0015 ? p` exemption rolled any small disease
+         row as pure excess. A generic chronic condition is capped at the
+         baseline (see diseaseAnnualDeathProb), so in Japan/Singapore/
+         Australia at young ages p WAS the baseline (<=0.15%/yr) and the
+         exemption added the whole baseline a second time — measured
+         ~5 extra deaths per 1000 lives 15-60 there, ~0 in India where
+         the baseline is too large to fall under the exemption. Every all-cause row
+         except dementia (already an excess) now rolls only p - baseline.
+         (2) The care scale is squared. The disease rows are US survival
+         figures and the onset pool is country-invariant, so unscaled
+         excess added a near-constant ~24 deaths per 1000 managed lives
+         15-60 in every country: +12% on India's WHO 164 but +51% on
+         Japan's 49. Both fatal-disease incidence and case fatality run
+         lower where the all-cause table runs lower, so the excess tracks
+         the country factor twice. Calibration fit, disclosed, not a
+         sourced case-fatality table; counts in
+         tests/weak3-c-mortality-calibration.test.js. India/Brazil/Egypt
+         (factor >= 1) are unscaled, as before. */
+      const careScale = mult * mult;
+      /* The one row that IS an excess, not an all-cause rate: the 0.1%/yr
+         residual for an acute condition still on the record after 2 years
+         (diseaseAnnualDeathProb). It keeps rolling as an excess — an old
+         untreated appendicitis can still kill — care-scaled like the rest. */
+      const residualAcute = !c.chronic && c.sinceYear != null && (S.year - c.sinceYear) >= 2
+        && !isSeriousCondition(c.id) && c.id !== 'hypertension' && p > 0 && p <= 0.001;
+      const excess = c.id === 'dementia' ? p
+        : residualAcute ? p * careScale
+        : Math.max(0, p - baseline) * careScale;
       return { cond: c, p, excess };
     })
     .filter(x => x.p > 0)
     .sort((a, b) => b.p - a.p);
-  const accident = Math.min(ACCIDENT_ANNUAL_PROB, baseline);
+  /* Weak3 slice C: the flat 0.06%/yr accident chance was carved out of
+     the baseline, so the total was right, but in Japan/Singapore at young
+     ages it WAS the whole baseline — a third of all deaths 15-60 read
+     "in a car accident". Accident risk tracks the country's table and
+     never takes more than a third of a year's baseline. Total unchanged:
+     the residual below rises by what the accident share drops. */
+  const accident = Math.min(ACCIDENT_ANNUAL_PROB * countryMortalityMultiplier(S.country, S.player.age), baseline / 3);
   const criticalExcess = (S.player.vitals?.health ?? 100) <= 2 ? Math.max(0, 0.10 - baseline) : 0;
   const baselineResidual = Math.max(0, baseline - accident);
   const survive = (1 - accident)

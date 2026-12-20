@@ -16903,7 +16903,14 @@ export const V1_BUSINESS_TYPES = [
   {
     "id": "ecommerce",
     "label": "E-commerce store",
-    "startupEGP": 100000,
+    /* Weak3-E: startup 100,000 against a settled burn of ~46,000/mo
+       (rent 40,045 + wages 18,952 on revenue 30,113, Egypt 2025)
+       returned -3.73x launch capital in year one (balance probe
+       trade-roi-ecommerce) — the quote underpriced the working
+       capital the store needs, so it read as cheap and died. 400,000
+       is the honest entry price; the settled month is unchanged and
+       still a loss month (v222 fixture). */
+    "startupEGP": 400000,
     "monthlyOverheadEGP": 20000,
     "baseRevenueEGP": 80000,
     "maxLevel": 5,
@@ -22390,7 +22397,11 @@ export const EXTRA_BUSINESSES = [
   {
     "id": "saas_ai_agency",
     "label": "Software and automation agency",
-    "capitalUsd2026": 15000,
+    /* Weak3-E: capital 15,000 returned 1.64x itself to the household in
+       year one (balance probe trade-roi-saas_ai_agency, Egypt) — a
+       printer. Setup capital for an agency taking 12,500/mo is 27,000;
+       revenue/cost (the v221 margin band) untouched. */
+    "capitalUsd2026": 27000,
     "monthlyRevUsd2026": 12500,
     "monthlyCostUsd2026": 9375,
     "reqMajor": "cs",
@@ -22459,7 +22470,10 @@ export const EXTRA_BUSINESSES = [
   {
     "id": "law_chambers",
     "label": "Law firm",
-    "capitalUsd2026": 24000,
+    /* Weak3-E: capital 24,000 returned 1.14x itself to the household in
+       year one (balance probe trade-roi-law_chambers, Egypt). Chambers
+       setup capital is 36,000; revenue/cost (v221 margin band) untouched. */
+    "capitalUsd2026": 36000,
     "monthlyRevUsd2026": 12800,
     "monthlyCostUsd2026": 8960,
     "reqMajor": "law",
