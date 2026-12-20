@@ -81,6 +81,7 @@ import { EVENTS_CONSEQUENCE_CHAINS } from '../data/eventsConsequenceChains.js';
 import {
   repetitionBlock, memoryCallbackFor, REPEATABLE_MAX_PER_LIFE,
   npcVoiceForScene, textOpeningBlock, sceneTextSignature, fallbackJournalLine,
+  contextualFrameForScene,
 } from './choiceDepth.js';
 import { loanOutstanding } from '../systems/familyLoans.js';
 import { universityCity } from '../data/institutions.js';
@@ -868,6 +869,28 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
           }
         }
       }
+      /* Weak3-A contextual frame: when neither a memory callback nor
+         a voice line was appended, one opening or closing line read
+         from recorded state (abroad, era, season, age, money against
+         the rent, a named person's stance) may frame the scene.
+         At most one appended line per scene still holds, and the
+         caps in choiceDepth.js keep the frame from becoming the
+         template. Recorded consequences are never framed. */
+      if (!scene.memoryCallbackId && !scene.voiceKey) {
+        const cast = Object.entries(scene.eventParticipantIds)
+          .map(([role, id]) => ({ role, person: S.people?.[id] })).filter(x => x.person);
+        const frame = contextualFrameForScene(S, ev, scene, cast);
+        if (frame) {
+          const before = sceneContradictions(S, scene, ev).length;
+          const framedText = frame.position === 'opening'
+            ? `${frame.line} ${scene.text}` : `${scene.text} ${frame.line}`;
+          const withFrame = { ...scene, text: framedText };
+          if (sceneContradictions(S, withFrame, ev).length <= before) {
+            scene.text = framedText;
+            scene.frameKey = frame.frameKey;
+          }
+        }
+      }
       {
         const said = [scene.title, scene.text, ...(scene.choices || []).map(c => c.label)].join(' ');
         const req = ev.gates?.requiredPeople || [];
@@ -949,7 +972,7 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
             journalShape=fb.shape;
             recordJournal(st,fb.line,ev.category==='money'?'money':'life');
           }
-          const record={eventId:ev.id,category:ev.category||scene.category||null,memoryCallbackId:scene.memoryCallbackId||null,textSig:scene.textSig||null,voiceKey:scene.voiceKey||null,voicePersonId:scene.voicePersonId||null,journalShape,resolutionKey,year:st.year,month:st.month,turn:st.turn,choiceIndex,choiceLabel:label,participants:{...scene.eventParticipantIds},cashDelta:(Number(st.money?.cash)||0)-before};
+          const record={eventId:ev.id,category:ev.category||scene.category||null,memoryCallbackId:scene.memoryCallbackId||null,textSig:scene.textSig||null,voiceKey:scene.voiceKey||null,voicePersonId:scene.voicePersonId||null,frameKey:scene.frameKey||null,journalShape,resolutionKey,year:st.year,month:st.month,turn:st.turn,choiceIndex,choiceLabel:label,participants:{...scene.eventParticipantIds},cashDelta:(Number(st.money?.cash)||0)-before};
           st.eventOutcomes??={};st.eventOutcomes[ev.id]=record;
           st.eventHistory??=[];st.eventHistory.push(record);if(st.eventHistory.length>240)st.eventHistory.splice(0,st.eventHistory.length-240);
           if(st.eventPending)delete st.eventPending[ev.id];

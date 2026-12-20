@@ -19,13 +19,16 @@ const { getMarriageProfile, MARRIAGE_PROFILES } = await import('../src/data/visa
 
 /* Exact after-counts: [schools, hospitals, housing, pool rows,
    industries, venues, developers]. */
+/* Weak3 slice B repin: housing/developer counts moved by design
+   (housing floor 24, developers floor 10); schools, hospitals, pool,
+   industries and venues are this pack's own and unchanged. */
 const AFTER = {
-  sau: [15, 10, 29, 40, 25, 11, 9], uae: [14, 10, 28, 40, 27, 11, 11],
-  gbr: [14, 11, 31, 46, 25, 11, 6], usa: [15, 11, 43, 51, 23, 11, 10],
-  deu: [15, 10, 20, 40, 23, 11, 6], can: [14, 10, 21, 40, 22, 11, 6],
-  nld: [13, 10, 15, 49, 22, 11, 6], fra: [14, 11, 15, 40, 22, 11, 6],
-  ita: [13, 10, 15, 43, 22, 11, 6], che: [13, 10, 15, 74, 23, 11, 8],
-  swe: [13, 10, 15, 76, 21, 11, 7], tur: [13, 11, 15, 74, 21, 11, 8],
+  sau: [15, 10, 29, 40, 25, 11, 11], uae: [14, 10, 28, 40, 27, 11, 12],
+  gbr: [14, 11, 31, 46, 25, 11, 10], usa: [15, 11, 43, 51, 23, 11, 12],
+  deu: [15, 10, 24, 40, 23, 11, 10], can: [14, 10, 24, 40, 22, 11, 10],
+  nld: [13, 10, 24, 49, 22, 11, 10], fra: [14, 11, 24, 40, 22, 11, 10],
+  ita: [13, 10, 24, 43, 22, 11, 10], che: [13, 10, 24, 74, 23, 11, 10],
+  swe: [13, 10, 24, 76, 21, 11, 10], tur: [13, 11, 24, 74, 21, 11, 10],
 };
 const TARGETS = Object.keys(AFTER);
 const poolOf = c => [...mega.EXTRA_REAL_COMPANIES, ...depth.EXTRA_COMPANIES_E].filter(x => x.country === c);
@@ -67,8 +70,8 @@ for (const c of ['ind', 'bra', 'aus', 'sgp', 'jpn']) {
   assert.equal(inst.SCHOOLS[c].length, 12, `${c} slice-B schools unchanged`);
   assert.equal(getMarriageProfile(c).venues2026.length, 11, `${c} slice-B venues unchanged`);
   /* Their housing was the thinnest left at 7 and developers at 3. */
-  assert.equal(inst.HOUSING_CATALOG[c].length, 15, `${c} housing 7 -> 15`);
-  assert.equal(realEstate.DEVELOPERS[c].length, 6, `${c} developers 3 -> 6`);
+  assert.equal(inst.HOUSING_CATALOG[c].length, 24, `${c} housing 7 -> 15 -> 24 (weak3-b)`);
+  assert.equal(realEstate.DEVELOPERS[c].length, 10, `${c} developers 3 -> 6 -> 10 (weak3-b)`);
 }
 
 /* Every added row is labelled modelled, priced in local money, and

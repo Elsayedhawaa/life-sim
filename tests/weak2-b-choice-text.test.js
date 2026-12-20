@@ -72,9 +72,9 @@ function fullCast(s) {
   }
   assert.equal(EVENTS_EVERYDAY_FAMILY.length, 283);
   assert.equal(built, 281);
-  assert.equal(dist[3], 184, `three-choice everyday scenes: ${JSON.stringify(dist)}`);
-  assert.equal(dist[2], 95, `two-choice everyday scenes left: ${JSON.stringify(dist)}`);
-  assert.equal(dist[1], 2, `one-choice everyday scenes left: ${JSON.stringify(dist)}`);
+  assert.equal(dist[3], 281, /* weak3 repin (Elsayed 2026-12-20): everyday binary 95->0 */ `three-choice everyday scenes: ${JSON.stringify(dist)}`);
+  assert.equal(dist[2] || 0, 0, `two-choice everyday scenes left: ${JSON.stringify(dist)}`);
+  assert.equal(dist[1] || 0, 0, `one-choice everyday scenes left: ${JSON.stringify(dist)}`);
   console.log(`everyday scenes built: ${built}, choices distribution ${JSON.stringify(dist)}`);
 }
 

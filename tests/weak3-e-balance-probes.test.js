@@ -1,0 +1,49 @@
+/* Weak3 slice E: balance probes beyond the cafe.
+   179 probes at base 65e307b2; this slice adds 152 (331 total):
+   idle wealth in all 18 countries, ROI for all 65 venture trades,
+   rent-vs-buy, rent-out yield, mortgage total, tuition ROI,
+   insurance expected value, car depreciation/loan/flip, pension
+   replacement, IVF/adoption, wedding, divorce, inheritance tax,
+   visa fees, remittance, gold/certificates, credit-card minimum
+   trap. Bands and fixtures are stated in scripts/bug-hunt-lib.mjs.
+   Before the fixes five probes failed: trade-roi-saas_ai_agency
+   (ROI 1.642), trade-roi-law_chambers (1.14), trade-roi-ecommerce
+   (-3.729), car-depreciation egy (resale 1.088x price at +1yr and
+   +5yr), car-flip-egy (Dec-buy/Jan-sell +40,103). Run directly:
+   node tests/weak3-e-balance-probes.test.js */
+import assert from 'node:assert/strict';
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {}, removeItem() {} };
+const hunt = await import('../scripts/bug-hunt-lib.mjs');
+
+const probes = hunt.runBalanceProbes();
+assert.equal(probes.length, 331, `331 balance probes (179 base + 152 weak3-e), got ${probes.length}`);
+const failing = probes.filter(p => !p.pass);
+assert.equal(failing.length, 0, `all balance probes pass; failing: ${JSON.stringify(failing, null, 1)}`);
+
+/* Coverage: every domain the slice was ordered to probe is present
+   by name, with the counts the order implies (all countries, all
+   trades), so a probe cannot silently drop out of the matrix. */
+const count = name => probes.filter(p => p.name === name).length;
+assert.equal(count('idle-wealth-all'), 18, 'idle wealth probed in all 18 countries');
+assert.equal(probes.filter(p => p.name.startsWith('trade-roi-')).length, 65, 'ROI probed for all 65 venture trades');
+for (const [name, n] of [
+  ['rent-vs-buy', 4], ['rent-out-yield', 4], ['mortgage-total', 4],
+  ['tuition-roi', 4], ['insurance-ev', 4],
+  ['car-depreciation', 3], ['car-loan-total', 3], ['car-flip-egy', 1],
+  ['pension-replacement', 6], ['ivf-cost', 2], ['adoption-cost', 2],
+  ['wedding-cost', 3], ['divorce-cost', 3], ['inheritance-tax', 3],
+  ['visa-fee', 4], ['passport-quote-charge', 1], ['remittance-fees', 2],
+  ['gold-spread', 5], ['rate-ladder', 8], ['gold-5yr', 2],
+  ['credit-card-minimum-trap', 1],
+]) assert.equal(count(name), n, `${name} probed ${n}x, got ${count(name)}`);
+
+/* The five before-fix failures, pinned by name so the fixes bite:
+   each must pass with its measured figure inside the band. */
+for (const name of ['trade-roi-saas_ai_agency', 'trade-roi-law_chambers', 'trade-roi-ecommerce', 'car-flip-egy']) {
+  const p = probes.find(x => x.name === name);
+  assert.ok(p && p.pass, `${name} passes after the fix: ${p?.detail}`);
+}
+const egyCar = probes.find(p => p.name === 'car-depreciation' && p.country === 'egy');
+assert.ok(egyCar.pass && egyCar.value <= 1.1, `Egypt car depreciation inside band: ${egyCar.detail}`);
+
+console.log('weak3-e-balance-probes: all assertions passed (331/331)');

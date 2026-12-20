@@ -393,3 +393,8 @@ weak2-a-cafe-balance.test.js
 weak2-b-choice-text.test.js
 weak2-c-pacing.test.js
 weak2-d-parity.test.js
+weak3-a-choice-text.test.js
+weak3-b-parity.test.js
+weak3-c-mortality-calibration.test.js
+weak3-d-furnishing-styles-split.test.js
+weak3-e-balance-probes.test.js
