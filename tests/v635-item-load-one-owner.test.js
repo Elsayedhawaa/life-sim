@@ -46,7 +46,7 @@ const OLD_ROTA={salon:209,gym:173,restaurant:984};const monthOf=(id,keep)=>{cons
    the flag changes what the people can serve, never what they are paid or what the premises cost, and every cost on the month is a line the engine
    prints. No month is pinned as a string: the premises moved at v691 (the sourced shop rent), the roster's draws and the goods have all moved before,
    and a pinned launch month turns red on each of them without saying anything about the load. */
-const lines=(pl)=>Math.round(pl.rent+pl.staffWages+(pl.benefits||0)+pl.other+(pl.courier||0)-(pl.staffSavings||0));
+const lines=(pl)=>Math.round(pl.rent+pl.staffWages+(pl.benefits||0)+(pl.employerCosts||0)+pl.other+(pl.courier||0)-(pl.staffSavings||0));
 const checkMonth=(id,m,why)=>{const{pl,b}=m;
   assert.equal(Math.round(pl.rent),Math.round(b.premises.monthlyRentLocal),id+': the rent on the month is the rent of the premises'+why);
   assert.equal(Math.round(pl.staffWages),Math.round(b.staff.reduce((a,w)=>a+(Number(w.wageLocal)||0),0)),id+': wages are the roster\'s wages and nothing else'+why);

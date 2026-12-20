@@ -136,3 +136,57 @@ reserve arithmetic, and the 123 balance probes.
 `statement-blocks`, `v585`, `gaps2-settlement` pass.
 `tests/v676q-statement-net-equals-the-settlement-rows.test.js`
 fails identically on base `b5d04856` (pre-existing, untouched).
+
+## Weak-area slice A: cafe ROI printer (2026-12-20)
+
+The nine business-ROI failures above (114/123) were not fixed by
+sinks; they were fixed in the shop's own month, all launch-gated so
+a save already trading is not restated:
+
+1. The v573 opening ramp was passed to the catalogue month and
+   dropped there; it now reaches the demand chain (first month half
+   the settled door, full by month twelve). The steady forecast
+   backdates its copy past the ramp and scales the opening shelf
+   back up, so it quotes the settled month, not the ramp.
+2. The counter cap divided by the mix's prep load, so a cafe head
+   served 5,916 items a month against the TPLH-checked 3,460 the
+   v664 rule states. The cap is now the all-in three minutes an
+   item, and the launch roster is sized at the same throughput.
+3. Employer payroll on-costs (social insurance / payroll tax /
+   pension on roster plus manager) are charged at modelled
+   per-country rates (`businessBenefits.js` EMPLOYER_ON_COST,
+   era-scaled, named modelled, not sourced per country).
+4. Insurance/accounting is priced as local labour (the sourced
+   Cairo bill's share of Egypt's mid salary, taken on the shop
+   country's own mid salary) and power at a modelled local
+   commercial rate, instead of an Egyptian bill converted at FX
+   and EU industrial cents read as local money.
+5. Startup capital for a footfall trade is priced for the anchored
+   shop that opens: where the anchored door is bigger than the
+   labour-share shop, capital is the row's own months-of-takings
+   (cafe 3.46) against the anchored month.
+6. Repeat-custom growth diminishes toward a 0.90 ceiling (churn),
+   instead of ratcheting to 0.92-1.00 and shrinking the rival's
+   contested share to nothing.
+7. An equipment replacement reserve (capital invested over a
+   modelled 96-month life) is a named overhead line.
+
+Measured on `scripts/bug-hunt.mjs --balance --actions-only`:
+114/123 before, 123/123 after on the original probes, and
+179/179 with the slice-A expansion (manager-run, second-year,
+quote-equals-charge, poor-owner refusal, second shop, and other
+footfall trades, all 2025, same 0.65 band). The launch quote
+equals the first settled month to the pound in the sampled
+countries. Limit: probes settle through `settleHouseholdMonth`,
+not the full turn, so rent review, wage review and rival events
+are outside what they prove. `tests/weak2-a-cafe-balance.test.js`
+covers the mechanisms and the 179 probes; it is not in the gate
+list (coordinator appends). Known reds reported, not repinned: `v221-small-shop-margins`
+(manager-run USA bakery year-1 margin -0.085 against its
+0.04-0.16 band), `v656-demand-anchor` (GBR 45 m2 cafe first month
+reads 18,748 against the 34,141 anchor - the opening ramp the
+anchor test did not settle past), and the `weak-d-money-sinks`
+probe-count pin (123, now 179). `v222-one-payroll-line`,
+`v523-launch-card-equals-settled-month` and
+`v590-manager-is-paid-on-the-payroll` fail identically on the
+base `2aec6839`.

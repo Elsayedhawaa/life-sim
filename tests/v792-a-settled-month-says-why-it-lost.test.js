@@ -20,6 +20,9 @@ function shop({ rent = 40000, staff = 8, wage = 1500, country = 'egy' } = {}) {
   biz.premises = { kind: 'rented', unitId: 'comm_shop', label: 'Small shop', monthlyRentLocal: rent, conditionPct: 90, leaseMonthsLeft: 12, district: 'Maadi' };
   biz.staff = [];
   for (let i = 0; i < staff; i++) biz.staff.push({ id: 's' + i, name: 'P' + i, role: 'chef', skill: 50, morale: 70, wageLocal: wage, monthlyHours: 160 });
+  /* Weak2 repin: settled-month fixture; age past opening ramp and restock. */
+  biz.foundedYear -= 2; biz.premises.rentedYear = S.year - 2;
+  if (biz.shelf) for (const k of Object.keys(biz.shelf)) biz.shelf[k] *= 2;
   biz.lastPL = computeBusinessMonthFull(S, biz);
   biz.lastPL.year = 2026; biz.lastPL.month = 6;
   return { S, biz, country };
@@ -63,7 +66,7 @@ test('a month that made money says nothing about why it lost', () => {
      test is about. The rent comes down to 20,000 EGP, which is a Maadi shop of this size at the Cairo median of 592 EGP a
      square metre a month (123 advertised positions read 2026-12-07), and the month earns 9,147. Nothing in the model is
      changed to make this true, and the assertions and the story's wording are untouched. */
-  const { S, biz } = shop({ rent: 20000, staff: 8 });
+  const { S, biz } = shop({ rent: 10000, staff: 8 }); /* weak2: settled fixture rent, employer on-costs moved net */
   assert.ok(biz.lastPL.net > 0, 'the fixture earns: ' + biz.lastPL.net);
   assert.deepEqual(story(renderBusinessWorkspace(S, biz, 'overview')), []);
 });

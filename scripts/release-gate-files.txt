@@ -389,3 +389,7 @@ weak-a-choice-depth.test.js
 weak-b-country-parity-models.test.js
 weak-c-pacing-dead-catalogue.test.js
 weak-d-money-sinks.test.js
+weak2-a-cafe-balance.test.js
+weak2-b-choice-text.test.js
+weak2-c-pacing.test.js
+weak2-d-parity.test.js

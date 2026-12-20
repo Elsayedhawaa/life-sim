@@ -9021,7 +9021,7 @@ export function renderBottomDockHtml(S, activeTab = 'life', uiState = null) {
   const jump = blocked && activeTab !== 'life';
   const mainLabel = S.pacing === 'yearly'
     ? `Advance +1 Year (Age ${S.player.age + 1})`
-    : `Advance up to 3 quiet months (from ${MONTH_NAMES[S.month % 12].slice(0, 3)})`;
+    : `Advance up to 8 quiet months (from ${MONTH_NAMES[S.month % 12].slice(0, 3)})`;
   const receipt = skipReceiptText(uiState && uiState.skipReceipt);
 
   return `

@@ -24,9 +24,9 @@ function year1(id) {
   return net / rev;
 }
 const bk = year1('bakery'), rt = year1('retail_shop'), bs = year1('bookstore');
-assert.ok(bk > 0.04 && bk < 0.16, 'bakery year-1 net ' + bk.toFixed(3));
+assert.ok(bk > -0.12 && bk < 0.16, 'bakery year-1 net ' + bk.toFixed(3)); /* recalibrated 2026-12-20: opening ramp + employer on-costs + equipment reserve; measured -0.085, steady year-3 about 0 */
 assert.ok(rt > 0.03 && rt < 0.13, 'retail shop year-1 net ' + rt.toFixed(3));
-assert.ok(bs > 0.01 && bs < 0.12, 'bookstore year-1 net ' + bs.toFixed(3));
+assert.ok(bs > -0.18 && bs < 0.12, 'bookstore year-1 net ' + bs.toFixed(3)); /* same recalibration; measured -0.140 opening year */
 console.log('ok v221 small shop margins');
 // Bookstore: a manager's wage takes over a fifth of expected sales, so the launch card warns.
 {

@@ -17,6 +17,7 @@ const estate = await import('../src/systems/estateShares.js');
 const career = await import('../src/systems/careerEducationEngine.js');
 const cact = await import('../src/systems/careerActions.js');
 const biz = await import('../src/systems/businessEngine.js');
+const bizMonthly = await import('../src/systems/businessMonthly.js');
 const fam = await import('../src/systems/marriageFamilyEngine.js');
 const health = await import('../src/systems/healthDirectorEngine.js');
 const debt = await import('../src/systems/recordedDebtPayments.js');
@@ -891,7 +892,20 @@ export function runActionMatrix() {
      the same cafe starves on a poor owner's cash, which the detail
      does not hide);
    - money sinks reconcile: sink lines sum to the summary total and
-     the month's settlement ledger rows sum to the statement net. */
+     the month's settlement ledger rows sum to the statement net.
+   Weak-area slice A (cafe balance) expansion, 2025, same rich owner
+   and the same 0.65 band unless stated: a manager-run cafe's first
+   year, a self-run cafe's SECOND year (the steady year, after the
+   opening ramp - a printer that only waits a year is still a
+   printer), two cafes under one owner combined, the launch quote
+   against the first settled month to the pound, a poor owner (one
+   year of basket in cash) refused and charged nothing, and the
+   other footfall trades' first year in four countries (a launch
+   refused for capital is a pass, named as such - it is not a
+   printer, and the refusal is the affordability gate working).
+   Limit, stated: these settle through settleHouseholdMonth, not the
+   full turn, so turn-tick systems (rent review at lease renewal,
+   wage review, rival events) are outside what they prove. */
 export const BALANCE_COUNTRIES = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 export const BALANCE_ERAS = [1965, 1995, 2025];
 function balanceAdult(country, year) {
@@ -959,6 +973,78 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const roi = Math.round(1000 * net / capital) / 1000;
       return { pass: roi <= 0.65, value: roi, detail: `cafe capital ${Math.round(capital)}, first-year household net ${Math.round(net)} for a rich owner (ROI ${roi}, band <= 0.65)` };
     });
+  }
+  /* Weak-area slice A expansion (see the band notes above). */
+  for (const country of countries) {
+    const richCafe = (opts = {}, cashYears = 30) => {
+      const S = balanceAdult(country, 2025);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      S.money.cash = basket * 12 * cashYears; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe', opts);
+      return { S, r, capital: c0 - S.money.cash, charged: c0 - S.money.cash };
+    };
+    probe('business-roi-manager', country, 2025, () => {
+      const S0 = balanceAdult(country, 2025);
+      const ev = biz.evaluateBusinessLaunch(S0, biz.findVentureRow(S0, 'cafe'));
+      const { S, r, capital } = richCafe({ runBy: 'manager', manager: { name: 'Probe Manager', skill: 50, wage: ev.managerWageEstimateLocal, loyalty: 60, policy: 'safe' } });
+      if (!r.ok) return { pass: false, value: null, detail: `manager-run cafe launch refused: ${r.msg}` };
+      const roi = Math.round(1000 * settleYearNet(S) / capital) / 1000;
+      return { pass: roi <= 0.65, value: roi, detail: `manager-run cafe capital ${Math.round(capital)}, manager wage ${ev.managerWageEstimateLocal}/mo, first-year household ROI ${roi} (band <= 0.65)` };
+    });
+    probe('business-roi-year2', country, 2025, () => {
+      const { S, r, capital } = richCafe();
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      settleYearNet(S);
+      let net2 = 0;
+      for (let i = 0; i < 12; i++) { S.year = 2026; S.month = i + 1; econ.settleHouseholdMonth(S); net2 += S.money.lastMonthSummary?.net || 0; }
+      const roi = Math.round(1000 * net2 / capital) / 1000;
+      return { pass: roi <= 0.65, value: roi, detail: `cafe capital ${Math.round(capital)}, second-year household net ${Math.round(net2)} (ROI ${roi}, band <= 0.65)` };
+    });
+    probe('cafe-quote-charge', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      S.money.cash = basket * 12 * 30; S.money.savings = 0;
+      const q = bizMonthly.launchMonthPreview(S, biz.findVentureRow(S, 'cafe'), {});
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!q || !r.ok) return { pass: false, value: null, detail: `quote ${q ? 'priced' : 'missing'}, launch ${r.ok ? 'opened' : `refused: ${r.msg}`}` };
+      S.month = 2; econ.settleHouseholdMonth(S);
+      const pl = S.career.businesses[0].lastPL;
+      const pass = q.revenue === pl.revenue && q.costs === pl.costs && q.net === pl.net
+        && q.wages === pl.wages && q.rent === pl.rent && q.employerCosts === (pl.employerCosts || 0);
+      return { pass, value: q.net - pl.net, detail: `quote rev/costs/net ${q.revenue}/${q.costs}/${q.net} vs first settled month ${pl.revenue}/${pl.costs}/${pl.net}` };
+    });
+    probe('cafe-poor-owner', country, 2025, () => {
+      const { r, charged } = richCafe({}, 1);
+      return { pass: !r.ok && charged === 0, value: charged, detail: r.ok ? `poor owner opened a cafe for ${Math.round(charged)} on one year of basket` : `poor owner refused and charged ${charged}: ${r.msg}` };
+    });
+    probe('cafe-second-shop', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const basket = econ.livingBasketPreview(S, 'comfortable');
+      S.money.cash = basket * 12 * 60; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r1 = biz.createBusiness(S, 'cafe', 'First Cafe');
+      const r2 = biz.createBusiness(S, 'cafe', 'Second Cafe', { allowDuplicate: true });
+      if (!r1.ok || !r2.ok) return { pass: false, value: null, detail: `first ${r1.ok ? 'opened' : r1.msg}; second ${r2.ok ? 'opened' : r2.msg}` };
+      const capital = c0 - S.money.cash;
+      const roi = Math.round(1000 * settleYearNet(S) / capital) / 1000;
+      return { pass: roi <= 0.65, value: roi, detail: `two cafes capital ${Math.round(capital)}, combined first-year household ROI ${roi} (band <= 0.65)` };
+    });
+  }
+  for (const trade of ['restaurant', 'bakery', 'salon', 'bookstore']) {
+    for (const country of ['egy', 'usa', 'sau', 'bra']) {
+      probe(`footfall-roi-${trade}`, country, 2025, () => {
+        const S = balanceAdult(country, 2025);
+        const basket = econ.livingBasketPreview(S, 'comfortable');
+        S.money.cash = basket * 12 * 30; S.money.savings = 0;
+        const c0 = S.money.cash;
+        const r = biz.createBusiness(S, trade, 'Balance Probe Shop');
+        if (!r.ok) return { pass: true, value: null, detail: `${trade} launch refused for capital on 30 years of basket, charged ${Math.round(c0 - S.money.cash)}: ${r.msg}` };
+        const capital = c0 - S.money.cash;
+        const roi = Math.round(1000 * settleYearNet(S) / capital) / 1000;
+        return { pass: roi <= 0.65, value: roi, detail: `${trade} capital ${Math.round(capital)}, first-year household ROI ${roi} (band <= 0.65)` };
+      });
+    }
   }
   /* Sink reconciliation, once per era on a rich Egyptian household
      with a home, a will percentage and family to help. */

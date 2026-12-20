@@ -165,7 +165,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
     && !/data-panel="jobs-offer" open/.test(offered),
     'recruiter offer folds, exactly once, closed on opening');
   ok(offeredVis.includes('A recruiter called, a real offer is open Finance Manager at QNB Alahli')
-    && offeredVis.includes('Answer by May 2026 (3 months left)'), /* four-lives repin: seeded month */
+    && offeredVis.includes('Answer by April 2026 (3 months left)'), /* four-lives repin: seeded month */
     'offer head carries post, firm and answer-by date');
   ok(!offeredVis.includes('Accept, move to QNB Alahli')
     && strip(offered).includes('Accept, move to QNB Alahli'),
