@@ -33,7 +33,7 @@ import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
 
 import { chance } from './rng.js';
 import { beginSkipAhead, endSkipAhead } from './skipAhead.js';
-import { recordJournal, recordJournalCapped, queueScene, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, announceBookValue, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
+import { recordJournal, recordJournalCapped, queueScene, sceneIsTimeCritical, ambitionProgress, computeNetWorthLocal, netWorthLines, ensureExtendedState, announcePropertyReprice, announceBookValue, syncPlayerCareerMirror, liquidFundsLocal, guardStoredCountries } from './schema.js';
 import { getCountry, formatMoney, setMoneyYear } from '../data/countries.js';
 import { eraSalary, goldPricePerGram, priceFactor, housePriceFactor, eraLocalHouseCost, convertCurrency, hasHousePriceSeries } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY, EGY_BASE_CORRECTION, FINISHING_TIERS, setLandValueLocal } from '../data/megaRealEstate.js';
@@ -868,9 +868,29 @@ function sceneIsSkippableDuringFastForward(scene) {
   return /carry on|understood|^ok$|^okay$|^right$|continue|got it|acknowledge|keep going|read the news|close|done|thanks|thank you/i.test(String(c.label || ''));
 }
 
-export function fastForwardTurns(S, maxSteps = 12) {
+export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
   if (!S || S.gameOver) return { stepsRun: 0, pausedForScene: false, stopReason: 'gameover', stopTitle: null };
-  if (S.activeScene && !sceneIsSkippableDuringFastForward(S.activeScene)) {
+  /* Weak2 slice C: a quiet-month bundle (deferNonCritical) does not stop
+     for a card that can wait — it parks the card and presents it when the
+     bundle ends, in the order the cards landed. A time-critical card
+     (sceneIsTimeCritical), a recruiter offer and the end of the life
+     still stop the bundle the month they land. Skip ahead does not defer:
+     its button promises to stop at the first card that needs a choice. */
+  const deferNonCritical = opts.deferNonCritical === true && S.player.age >= 18;
+  const parked = [];
+  const parkActive = () => { parked.push(S.activeScene); S.activeScene = null; };
+  /* Parked cards come back in landing order, ahead of anything queued
+     behind them, and the first one opens: the bundle ends on the oldest
+     waiting decision, never with decisions buried in the queue. Called
+     from the finally below too, so a fault mid-bundle cannot lose a card. */
+  const restoreParked = () => {
+    if (!parked.length || S.gameOver) { parked.length = 0; return; }
+    S.sceneQueue = [...parked, ...(S.sceneQueue || [])];
+    parked.length = 0;
+    if (!S.activeScene) { S.activeScene = S.sceneQueue.shift(); settleActiveScene(S, true); }
+  };
+  if (S.activeScene && !sceneIsSkippableDuringFastForward(S.activeScene)
+      && !(deferNonCritical && !sceneIsTimeCritical(S.activeScene))) {
     return { stepsRun: 0, pausedForScene: true, stopReason: 'scene', stopTitle: S.activeScene.title || 'a decision' };
   }
   if (S.player.age < 18) {
@@ -918,6 +938,7 @@ export function fastForwardTurns(S, maxSteps = 12) {
         const r = resolveActiveSceneChoice(S, 0);
         if (!r.ok) break;
       }
+      if (deferNonCritical && S.activeScene && !sceneIsTimeCritical(S.activeScene)) parkActive();
       if (S.activeScene || S.gameOver) break;
       const res = advanceSingleTurn(S);
       stepsRun += 1;
@@ -929,38 +950,50 @@ export function fastForwardTurns(S, maxSteps = 12) {
     if (autoWorked > 0) {
       recordJournal(S, `Skip ahead: ${autoWorked} piece${autoWorked === 1 ? '' : 's'} of work done at your usual pace while time passed. No task deadline passed unseen.`, 'career');
     }
+    restoreParked();
   }
   /* Answer plain notice cards that landed on the last month too, so the
      skip ends on a clean screen or on a real choice, never on a notice. */
   while (S.activeScene && sceneIsSkippableDuringFastForward(S.activeScene)) {
     const r = resolveActiveSceneChoice(S, 0);
     if (!r.ok) break;
+    if (deferNonCritical && !S.activeScene && S.sceneQueue.length > 0 && !S.gameOver) {
+      S.activeScene = S.sceneQueue.shift(); settleActiveScene(S, true);
+    }
   }
   return { stepsRun, pausedForScene: !!S.activeScene,
     stopReason: S.gameOver ? 'gameover' : stoppedForOffer ? 'offer' : S.activeScene ? 'scene' : 'cap',
     stopTitle: stoppedForOffer ? `Recruiter offer from ${stoppedForOffer.employer}` : S.activeScene?.title || null };
 }
 
-/* QUIET-MONTH AGGREGATION (weak-area slice C, pacing). The adult advance
-   button used to move one month per press: a life to 85 is about 800
-   presses before any scene is answered, and most of those months hold no
-   decision. One press now runs up to QUIET_MONTHS_CAP months and stops at
-   the first beat: a scene with a real choice, a recruiter offer with a
-   deadline, or the end of the life. Plain notice cards are answered and
-   journalled on the way, exactly as Skip ahead already did; the same
-   skip-ahead protections apply (offer expiry paused, job tasks auto-worked
-   at the usual pace), because this is fastForwardTurns with a shorter cap,
-   not a second time engine. Childhood is unchanged: one year per press.
-   Measured on seeded lives in tests/weak-c-pacing-dead-catalogue.test.js:
-   presses plus scene answers per life, before and after. */
-export const QUIET_MONTHS_CAP = 3;
+/* QUIET-MONTH AGGREGATION (weak-area slice C, then weak2 slice C). The
+   adult advance button used to move one month per press: a life to 85 is
+   about 800 presses before any scene is answered, and most of those
+   months hold no decision. Slice C bundled 3 quiet months and stopped at
+   any real card; measured presses+answers were still 367 (Egypt), 303
+   (USA) and 606 (Saudi) on the seeded lives of that round, and 429/429/
+   512 on seed12345 lives re-measured at base 2aec6839. Weak2 bundles
+   eight months (QUIET_MONTHS_CAP = 8; six was measured first and left
+   lives dying at 87-99 at 312-328, so the bundle is eight) and stops only for a time-critical
+   card, a recruiter offer with a deadline, or the end of the life;
+   cards that can wait are parked and presented, in landing order, when
+   the bundle ends. Low-stakes flavour is separately budgeted in
+   queueScene (schema.js), so the bundle is not followed by a queue of
+   small cards. Plain notice cards are answered and journalled on the
+   way, exactly as Skip ahead already did; the same skip-ahead
+   protections apply (offer expiry paused, job tasks auto-worked at the
+   usual pace), because this is fastForwardTurns with a shorter cap, not
+   a second time engine. Childhood is unchanged: one year per press.
+   Measured before/after on seeded lives in
+   tests/weak2-c-pacing.test.js. */
+export const QUIET_MONTHS_CAP = 8;
 export function advanceQuietMonths(S, cap = QUIET_MONTHS_CAP) {
   if (!S || S.gameOver) return { stepsRun: 0, pausedForScene: false, stopReason: 'gameover', stopTitle: null };
   if (S.player.age < 18) {
     const res = advanceSingleTurn(S);
     return { stepsRun: 1, pausedForScene: !!S.activeScene, stopReason: S.gameOver ? 'gameover' : S.activeScene ? 'scene' : 'child', stopTitle: S.activeScene?.title || null, ...res };
   }
-  return fastForwardTurns(S, Math.max(1, cap));
+  return fastForwardTurns(S, Math.max(1, cap), { deferNonCritical: true });
 }
 
 /* A card whose every option has gone unavailable is a dead end: the dock is disabled by S.activeScene alone, so the

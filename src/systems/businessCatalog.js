@@ -692,11 +692,18 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     const rotaMinutes = Object.values(roleHave).reduce((a, m) => a + (Number(m) || 0), 0);
     /* v822 - and the trade's own per-head figure: a gym membership, a salon client and a book are not 3-minute counter
        transactions, so the cap multiplies the rota by what the trade's own head serves (ventureCatalog SERVES_PER_HEAD_MONTH_V822). */
-    const capUnits = (rotaMinutes / STAFF_MINUTES_PER_MONTH) * itemsPerPerson(bindLoad || SERVICE.minutesPerPoint, biz.typeId);
+    /* Weak-area slice A (cafe balance): the v664 rule above says this cap is the rota's minutes over
+       SERVICE.minutesPerPoint - an item costs three minutes of staff time all-in (order, make, hand over,
+       clear), however light its prep load is - but the code divided by the mix's prep load, so a cafe head
+       served 5,916 items a month (34 an hour, sustained) against the TPLH-checked 3,460 the comments claim,
+       and a two-head cafe booked the eight-head anchor month. The prep load still binds where it is heavier
+       than three minutes (a restaurant plate); it no longer beats the counter floor where it is lighter. */
+    const capLoad = biz.counterCapV1 === true ? Math.max(Number(bindLoad) || 0, SERVICE.minutesPerPoint) : (Number(bindLoad) || SERVICE.minutesPerPoint);
+    const capUnits = (rotaMinutes / STAFF_MINUTES_PER_MONTH) * itemsPerPerson(capLoad, biz.typeId);
     serviceUnits = Math.min(Number.isFinite(serviceUnits) ? serviceUnits : Infinity, Math.max(1, capUnits));
   }
   const chain = frontage
-    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026, country: ctx.country || biz.country }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, anchorUnitsCap, anchorFootfallDay, footfallBand: band || null, conversionBase: tradeConversion, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, rivalShare: levers.rivalShare || 0, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
+    ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026, country: ctx.country || biz.country }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, anchorUnitsCap, anchorFootfallDay, footfallBand: band || null, conversionBase: tradeConversion, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, rivalShare: levers.rivalShare || 0, rampShare: levers.rampShare, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
 
     /* v560 - A STUDIO WITH NO FRONTAGE IS STILL LIMITED BY ITS PEOPLE. This branch set the month to the whole audience and
        carried the service cap beside it, so a studio sold more than its staff could hand over - the same displayed-but-not-

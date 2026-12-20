@@ -358,6 +358,14 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     openingNote: branchCityNote(S, parent, cityId) || undefined,
     parentBusinessId: parent.id,
     manager: null,
+    /* Weak-area slice A: a branch opened now is a new shop, so it builds custom, caps its counter at the
+       all-in minutes an item and pays employer payroll on-costs, like a launch. */
+    openingRampV1: parent.openingRampV1 === true,
+    counterCapV1: parent.counterCapV1 === true,
+    employerCostsV1: parent.employerCostsV1 === true,
+    overheadsLocalV1: parent.overheadsLocalV1 === true,
+    repeatChurnV1: parent.repeatChurnV1 === true,
+    equipmentReserveV1: parent.equipmentReserveV1 === true,
     acquiredVia: 'branch',
     acquiredYear: S.year,
     acquiredMonth: S.month

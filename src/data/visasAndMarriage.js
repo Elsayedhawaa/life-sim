@@ -604,7 +604,54 @@ const WL_VENUE_LABELS_BY_COUNTRY = {
   aus: { registry: 'Registry Office & Pub Dinner', family_home: 'Backyard Celebration with Family', local_hall: 'Surf Club / Community Hall Reception', traditional: 'Church Ceremony & Reception', garden: 'Garden Ceremony with a Celebrant', hotel_4star: 'Four-Star Hotel Reception', resort: 'Beach Resort Wedding', destination: 'Vineyard Destination Wedding', hotel_5star: 'Luxury Harbour Hotel Gala' },
   sgp: { registry: 'Registry of Marriages & Family Dinner', family_home: 'Void Deck / Home Celebration', local_hall: 'Community Club Banquet', traditional: 'Tea Ceremony & Traditional Banquet', garden: 'Garden Wedding at the Botanic Gardens', hotel_4star: 'Four-Star Hotel Banquet, Ten Courses', resort: 'Sentosa Resort Wedding', destination: 'Destination Wedding in Bali', hotel_5star: 'Five-Star Hotel Ballroom Gala' },
   jpn: { registry: 'Municipal Office Registration & Family Dinner', family_home: 'Family Home Celebration', local_hall: 'Local Wedding Hall', traditional: 'Shinto Shrine Ceremony & Reception', garden: 'Garden Wedding', hotel_4star: 'Four-Star Hotel Reception', resort: 'Onsen Resort Wedding', destination: 'Okinawa Destination Wedding', hotel_5star: 'Luxury Hotel Gala' },
+  /* Weak2 slice D: the remaining countries read as themselves too.
+     sau/uae/gbr/usa/deu/can carry explicit flat profiles with three
+     venues; their other eight tiers come from the same modelled leaves
+     (wlExplicitVenues below). nld/fra/ita/che/swe/tur already priced
+     eleven tiers but wore the generic labels. */
+  sau: { registry: 'Court Marriage Contract & Family Dinner', elopement: 'Small Family Contract, No Hall', restaurant: 'Restaurant Walima for Close Family', traditional: 'Traditional Walima Feast', garden: 'Istiraha Garden Reception', hotel_4star: 'Four-Star Hotel Qasr Reception', resort: 'Red Sea Resort Wedding', destination: 'Destination Wedding Abroad' },
+  uae: { registry: 'Abu Dhabi Civil Marriage & Family Dinner', elopement: 'Small Civil Ceremony, Close Family Only', restaurant: 'Restaurant Reception on the Corniche', traditional: 'Traditional Emirati Walima', garden: 'Villa Garden Reception', hotel_4star: 'Four-Star Hotel Ballroom', resort: 'Saadiyat Beach Resort Wedding', destination: 'Destination Wedding Abroad' },
+  gbr: { registry: 'Register Office & Family Dinner', elopement: 'Gretna Green Elopement', restaurant: 'Gastropub Reception', traditional: 'Parish Church & Village Hall', garden: 'English Garden Wedding', hotel_4star: 'Four-Star Country House Hotel', resort: 'Cornwall Coastal Hotel Wedding', destination: 'Destination Wedding in Italy' },
+  usa: { registry: 'County Clerk Licence & Family Dinner', elopement: 'Las Vegas Chapel Elopement', restaurant: 'Restaurant Reception', traditional: 'Church Ceremony & Reception Hall', garden: 'Backyard Garden Wedding', hotel_4star: 'Four-Star Hotel Ballroom', resort: 'Beach Resort Wedding', destination: 'Destination Wedding in Mexico' },
+  deu: { registry: 'Rathaus Standesamt, Just the Two of You', elopement: 'Small Standesamt Ceremony, Close Family Only', restaurant: 'Gasthaus Reception', traditional: 'Kirchliche Trauung & Saalfeier', garden: 'Garden Wedding at a Landgut', hotel_4star: 'Four-Star Hotel Feier', resort: 'Baltic Coast Resort Wedding', destination: 'Destination Wedding in Mallorca' },
+  can: { registry: 'City Hall Licence & Family Dinner', elopement: 'Small Ceremony at City Hall', restaurant: 'Bistro Reception', traditional: 'Church Ceremony & Community Hall', garden: 'Backyard Garden Wedding', hotel_4star: 'Four-Star Hotel Reception', resort: 'Muskoka Lakeside Resort Wedding', destination: 'Destination Wedding in Mexico' },
+  nld: { registry: 'Gemeentehuis Ceremony & Family Dinner', elopement: 'Small Gemeentehuis Ceremony', family_home: 'Home Celebration with Family', restaurant: 'Restaurant Reception on a Canal', local_hall: 'Buurthuis Hall Reception', traditional: 'Church Ceremony & Feestzaal', garden: 'Garden Wedding at a Buitenplaats', hotel_4star: 'Four-Star Hotel Reception', resort: 'North Sea Beach Pavilion Wedding', destination: 'Destination Wedding in Italy', hotel_5star: 'Luxury Canal House Hotel Gala' },
+  fra: { registry: 'Mairie Ceremony & Family Dinner', elopement: 'Small Mairie Ceremony', family_home: 'Fête à la Maison en Famille', restaurant: 'Bistro Reception', local_hall: 'Salle des Fêtes Reception', traditional: 'Église et Salle des Fêtes', garden: 'Garden Wedding at a Château', hotel_4star: 'Four-Star Hotel Reception', resort: "Côte d'Azur Resort Wedding", destination: 'Destination Wedding in Italy', hotel_5star: 'Palace Hotel Gala in Paris' },
+  ita: { registry: 'Comune Ceremony & Family Dinner', elopement: 'Small Comune Ceremony', family_home: 'Festa a Casa con la Famiglia', restaurant: 'Trattoria Reception', local_hall: 'Sala Ricevimenti Reception', traditional: 'Chiesa e Ricevimento Tradizionale', garden: 'Garden Wedding at a Villa', hotel_4star: 'Four-Star Hotel Reception', resort: 'Amalfi Coast Resort Wedding', destination: 'Destination Wedding in Tuscany', hotel_5star: 'Luxury Hotel Gala' },
+  che: { registry: 'Zivilstandsamt Ceremony & Family Dinner', elopement: 'Small Zivilstandsamt Ceremony', family_home: 'Family Home Celebration', restaurant: 'Restaurant Reception by the Lake', local_hall: 'Gemeindesaal Reception', traditional: 'Church Ceremony & Gemeindesaal', garden: 'Garden Wedding at a Schloss', hotel_4star: 'Four-Star Hotel Reception', resort: 'Alpine Resort Wedding', destination: 'Destination Wedding in Italy', hotel_5star: 'Luxury Palace Hotel Gala' },
+  swe: { registry: 'Borgerlig Vigsel & Family Dinner', elopement: 'Small Borgerlig Vigsel', family_home: 'Home Celebration with Family', restaurant: 'Restaurant Reception', local_hall: 'Folkets Hus Reception', traditional: 'Church Wedding & Bygdegård', garden: 'Midsummer Garden Wedding', hotel_4star: 'Four-Star Hotel Reception', resort: 'Archipelago Resort Wedding', destination: 'Destination Wedding in Italy', hotel_5star: 'Luxury Hotel Gala' },
+  tur: { registry: 'Nikah Dairesi Ceremony & Family Dinner', elopement: 'Small Nikah Ceremony', family_home: 'Home Kına and Family Feast', restaurant: 'Restaurant Reception', local_hall: 'Düğün Salonu Reception', traditional: 'Traditional Düğün with Davul Zurna', garden: 'Garden Wedding (Kır Düğünü)', hotel_4star: 'Four-Star Hotel Reception', resort: 'Antalya Resort Wedding', destination: 'Destination Wedding in Bodrum', hotel_5star: 'Luxury Bosphorus Hotel Gala' },
 };
+
+/* Weak2 slice D: the six explicit non-Egypt profiles priced only three
+   venues while every derived country priced eleven from its leaves.
+   The eleven tiers are now offered everywhere: the profile's own three
+   rows stand verbatim in the family_home / local_hall / hotel_5star
+   slots (ids, labels and costs unchanged, so saved venue choices and
+   the flat-table pins still resolve), and the other eight tiers take
+   the country's modelled leaf prices, labelled modelled. Egypt keeps
+   its three explicit venues: this slice lifts the thin catalogues, it
+   does not grow the dominant one. */
+function wlExplicitVenues(countryId, flatVenues, merged) {
+  if (countryId === 'egy' || !Array.isArray(flatVenues) || flatVenues.length !== 3) return flatVenues;
+  const leaves = (merged && merged.costs && merged.costs.venues) || {};
+  const slot = { family_home: flatVenues[0], local_hall: flatVenues[1], hotel_5star: flatVenues[2] };
+  return WL_VENUE_ORDER.map(id => {
+    if (slot[id]) return slot[id];
+    const leaf = leaves[id];
+    if (!leaf || typeof leaf.v !== 'number') return null;
+    return {
+      /* gbr's flat first row already owns the id 'registry'; the leaf
+         tier keeps a distinct id so a saved choice never resolves to
+         the wrong row. */
+      id: flatVenues.some(v => v.id === id) ? `${id}_small` : id,
+      label: WL_VENUE_LABELS_BY_COUNTRY[countryId]?.[id] || WL_VENUE_LABELS[id],
+      cost: leaf.v,
+      prestige: WL_VENUE_PRESTIGE[id],
+      modelled: true,
+    };
+  }).filter(Boolean);
+}
 
 function wlDivorceFlat(merged) {
   const d = (k) => wlLeafValue(merged, 'divorce', k);
@@ -663,6 +710,7 @@ function wlDeriveFlatProfile(countryId, year, merged) {
         label: WL_VENUE_LABELS_BY_COUNTRY[countryId]?.[id] || WL_VENUE_LABELS[id],
         cost: venuePrice(id),
         prestige: WL_VENUE_PRESTIGE[id],
+        modelled: true,
       })),
     /* Divorce depth on the flat profile, from the same leaves the full
        profile carries: the engine (waiting time, legal fee) and the plan
@@ -723,6 +771,7 @@ export function getMarriageProfile(countryId, year = 2026) {
       // (was `false || undefined` = undefined for egy/sau; coerce to a real boolean — same falsy meaning)
       cohabitationAllowedNow: !!(p.cohabitationLegal || (p.cohabitationDecriminalizedYear && year >= p.cohabitationDecriminalizedYear)),
       medicalRequiredNow: !!(p.requiresPremaritalMedical && year >= (p.medicalScreeningStartYear || 1960)),
+      venues2026: wlExplicitVenues(countryId, p.venues2026, merged),
       divorce: wlDivorceFlat(merged)
     };
   }

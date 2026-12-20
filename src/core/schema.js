@@ -3101,11 +3101,80 @@ export function clearScenesByKey(S, match) {
   return cleared;
 }
 
+/* PACING SCENE BUDGET (weak2 slice C). Measured on seeded lives at base
+   2aec6839 (presses + scene answers, offer declines counted as answers):
+   egy middle seed12345 d.83 316+113=429, usa middle seed12345 d.69
+   279+150=429, sau poor seed12345 d.71 307+205=512. The answer load is
+   mostly low-stakes flavour: of 205 Saudi answers, 101 were ev_* random
+   cards, 18 annual reviews, 9 introductions, 6 drift notices, 7 aging
+   signs; only 14 were urgent. A card is LOW-STAKES here only when it is
+   an adult, non-urgent, non-navigation random/system card (it carries an
+   eventId, or is one of the named repeatable system cards) whose
+   category and identity name nothing that changes the life's course.
+   Everything else — urgent, milestone/visa/inheritance/marriage/
+   children/business/housing/bank/investment, callbacks and story cards
+   (cb_/st_/ad_/ev_chain_/ev_back_/ev_memory_), courtship the player
+   opted into, the yearly review, and anything naming death, estate,
+   divorce, bankruptcy, warnings, job loss, court, visa, hospital,
+   diagnosis, eviction, collections, a loan ask or a promotion — is
+   EXEMPT and always presented. Player-initiated tab cards carry no
+   eventId and are not in the system list, so a button the player just
+   pressed can never be budgeted away.
+   Low-stakes cards draw from a token bucket: one token per
+   SCENE_BUDGET_MONTHS_PER_TOKEN months, at most SCENE_BUDGET_BURST
+   banked. A refused card simply does not come up that month — the
+   situation never arose, so no decision is dropped and nothing is
+   journalled as missed. */
+export const SCENE_BUDGET_MONTHS_PER_TOKEN = 14;
+export const SCENE_BUDGET_BURST = 2;
+const MAJOR_SCENE_CATEGORIES = new Set(['milestone', 'visa', 'inheritance', 'marriage', 'children', 'business', 'housing', 'bank', 'investment']);
+const EXEMPT_SCENE_PREFIX = /^(cb_|st_|ad_|ev_chain_|ev_back_|ev_memory_|courtship_|annual_review$|life_review$|life_reflection)/;
+const MAJOR_SCENE_WORDS = /death|died|estate|bereav|grief|divorce|bankrupt|warning|redundan|layoff|fired|dismiss|evict|foreclos|collection|deep in debt|overdue|\bcourt\b|lawsuit|legal|visa|deport|pregnan|baby_naming|childbirth|hospital|critical|diagnos|^Medical|surgery|major_relative|accident|crash|arrest|police|jail|prison|conscription|lease_renew|promotion|job_loss|burnout|crisis_|ev_hard_|credit_theft|_loan|backing|asks for/i;
+const LOW_SYSTEM_SCENE = /^(drift_notice_|npc_introduction$|aging_|job_offers_|commute_choice$|household_boss$)/;
+export function sceneIsLowStakes(S, scene, urgent = false) {
+  if (!S || !scene || urgent || scene.urgent || scene.navigation === true) return false;
+  if ((S.player?.age || 0) < 18) return false;
+  if (!scene.eventId && !LOW_SYSTEM_SCENE.test(String(scene.baseId || scene.key || ''))) return false;
+  if (MAJOR_SCENE_CATEGORIES.has(scene.category)) return false;
+  const base = String(scene.baseId || scene.key || '');
+  if (EXEMPT_SCENE_PREFIX.test(base)) return false;
+  if (MAJOR_SCENE_WORDS.test(base + ' ' + String(scene.title || ''))) return false;
+  return true;
+}
+/* A card that must stop a quiet-month bundle the month it lands: it has a
+   deadline, a body, a court, a creditor or a job on the line. Everything
+   else may wait until the bundle ends (at most QUIET_MONTHS_CAP months,
+   the same wait a queued card already had). */
+const TIME_CRITICAL_WORDS = /lease_renew|warning|bankrupt|visa|deport|\bcourt\b|lawsuit|evict|foreclos|collection|critical|diagnos|^Medical|hospital|estate|death|died|bereav|divorce|promotion|job_loss|redundan|layoff|fired|dismiss|arrest|jail|prison|conscription|pregnan|baby_naming|overdue|deep in debt/i;
+export function sceneIsTimeCritical(scene) {
+  if (!scene) return false;
+  if (scene.urgent || scene.navigation === true) return true;
+  return TIME_CRITICAL_WORDS.test(String(scene.baseId || scene.key || '') + ' ' + String(scene.title || ''));
+}
+function sceneBudgetTokens(S) {
+  const now = (S.year || 0) * 12 + (S.month || 0);
+  if (!S.sceneBudget || typeof S.sceneBudget !== 'object') S.sceneBudget = { tokens: SCENE_BUDGET_BURST, lastAbsMonth: now };
+  const b = S.sceneBudget;
+  if (typeof b.tokens !== 'number' || !isFinite(b.tokens)) b.tokens = SCENE_BUDGET_BURST;
+  if (typeof b.lastAbsMonth !== 'number' || !isFinite(b.lastAbsMonth)) b.lastAbsMonth = now;
+  if (now > b.lastAbsMonth) {
+    b.tokens = Math.min(SCENE_BUDGET_BURST, b.tokens + (now - b.lastAbsMonth) / SCENE_BUDGET_MONTHS_PER_TOKEN);
+    b.lastAbsMonth = now;
+  }
+  return b;
+}
+
 export function queueScene(S, scene, urgent = false) {
   if (!S || !scene || !scene.title || !Array.isArray(scene.choices) || !scene.choices.length) return false;
   const key = scene.key || scene.id || scene.title;
   const baseSig = scene.baseId || scene.title;
   const maxPerLife = scene.maxPerLife ?? (urgent ? 3 : 2);
+  /* Scene budget: a low-stakes card with no token does not come up. The
+     check runs before every cap below so a refused card consumes no
+     per-life, per-title or presentation count; the token is spent only
+     when the card is actually queued (see prepared below). */
+  const lowStakes = sceneIsLowStakes(S, scene, urgent);
+  if (lowStakes && sceneBudgetTokens(S).tokens < 1) return false;
 
   if (!S.sceneCounts) S.sceneCounts = {};
   if (!S.titleCounts) S.titleCounts = {}; // v2.6: title -> times queued (D3 anti-spam)
@@ -3179,6 +3248,7 @@ export function queueScene(S, scene, urgent = false) {
     S.scenePresentations[pendingSig] = (S.scenePresentations[pendingSig] || 0) + 1;
   }
   delete S.__pendingSceneSig; /* clear any stale signature an old save carries */
+  if (lowStakes) sceneBudgetTokens(S).tokens -= 1;
   const prepared = {
     ...scene,
     text: sceneText,
