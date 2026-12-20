@@ -1364,6 +1364,29 @@ export function bankEffectiveCdRate(S, termYears = 1) {
   const base = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
   return Math.max(0.001, base * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
 }
+/* Weak5-D: the best certificate rate ANY bank in the country pays this
+   year, either term. Switching banks is free and instant, so this — not
+   the borrower's current bank — is the deposit rate a cash loan must
+   price over, or borrow-at-a-low-bank / switch / lock-a-certificate
+   prints the spread (Egypt 2025: personal 27.5% against a 27.7%
+   certificate; staff and business loans far cheaper still, because
+   their weak4 floors read only the borrower's own bank). Every cash
+   loan rate floors over this figure plus its own margin: staff +0.5pp,
+   business +1pp, personal +1.5pp, so the ordering staff < business <
+   personal survives where the floor binds. */
+export function bestBankCdRate(S) {
+  const rates = eraDepositRates(S.country, S.year);
+  const shift = worldEventEffects(S, S.country).rateShift || 0;
+  const banks = getBanksFor(S.country, S.year);
+  const factors = banks.length ? banks.map(b => bankRateFactorFor(S, b)) : [1];
+  let best = 0.001;
+  for (const factor of factors) {
+    for (const base of [rates.cd1Yr, rates.cd3Yr]) {
+      best = Math.max(best, base * factor + shift);
+    }
+  }
+  return best;
+}
 /* THE RATE THIS PLAYER'S SAVINGS EARN, the one the monthly settlement pays: the era's deposit rate, the player's own bank's factor and
    the world shift. The Finance panel prints this; it used to print the policy rate x 0.6, which no settlement ever paid. */
 export function playerSavingsRate(S) {
@@ -3169,14 +3192,12 @@ export function buyBankCertificate(S, amount, termYears = 1) {
   if(!Number.isInteger(termYears)||termYears<1||termYears>10)return{ok:false,msg:'Certificate term must be1to10whole years.'};
   if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'Opening a new bank product requires a valid residence status. Regularise your visa first.' };
   if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Insufficient cash for certificate.' };
-  const rates = eraDepositRates(S.country, S.year);
   /* v2.15 W4 — a certificate opened while a world event is moving rates
      pays that moved rate for its whole term (the rate is locked at
-     opening, like a real certificate). */
-  const baseCdRate = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
-  /* v2.48 — the certificate is opened at YOUR bank, so its generosity
-     factor prices the certificate too (same factor as savings). */
-  const annualRate = Math.max(0.001, Number((baseCdRate * bankRateFactor(S) + worldEventEffects(S, S.country).rateShift).toFixed(4)));
+     opening, like a real certificate). v2.48 — opened at YOUR bank, so
+     its generosity factor prices it. Weak5-D: booked at exactly
+     bankEffectiveCdRate, the figure the Lock button quotes. */
+  const annualRate = Math.max(0.001, Number(bankEffectiveCdRate(S, termYears).toFixed(4)));
   { const paid = purchase(S, amt, `Opened ${termYears}-Year Bank Certificate (${(annualRate * 100).toFixed(1)}% APY)`, 'cash', { category: 'bank' }); if (!paid.ok) return paid; }
   S.money.certificates.push({
     id: nextId(S, 'cd'),
@@ -3263,10 +3284,15 @@ export function loanMonthlyPayment(amt, annualRate, years) {
   return Math.max(1, Math.ceil(r === 0 ? amt / months : (amt * r) / (1 - Math.pow(1 + r, -months))));
 }
 /* v381 - the personal-loan rate for this year, moved by any world event active
-   now. takePersonalLoan prices at exactly this rate. */
+   now. takePersonalLoan prices at exactly this rate. Weak5-D: floored
+   1.5pp over the best certificate rate in the country (bestBankCdRate),
+   so borrowing then switching banks to lock a certificate can never
+   pocket a spread; where the old anchor + 5.5pp already prices over
+   that floor, the rate is unchanged. */
 export function personalLoanRate(S) {
   const rates = eraDepositRates(S.country, S.year);
-  return Number((rates.cd1Yr + 0.055 + worldEventEffects(S, S.country).rateShift).toFixed(4));
+  const anchored = rates.cd1Yr + 0.055 + worldEventEffects(S, S.country).rateShift;
+  return Number(Math.max(anchored, bestBankCdRate(S) + 0.015).toFixed(4));
 }
 /* THE CEILING IS THE BANK'S, AND IT LIVES WHERE THE LOAN IS BOOKED. The Borrow card
    has quoted 18x the monthly rent basket (Express 3x, Standard 8x, Executive 18x)

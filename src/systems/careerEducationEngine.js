@@ -5,7 +5,7 @@ import{employerFoundedYear,employerDisplayName,employerEraFrom,isPlaceholderEmpl
 import { EXTRA_COMPANIES_E } from '../data/countryDepth.js';
 import { islamicBankingEntry } from '../data/islamicBankingBasis.js';
 import { worldEventEffects } from './worldEvents.js';
-import { bankEffectiveCdRate } from './economyEngine.js';
+import { bestBankCdRate, personalLoanRate } from './economyEngine.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
 import { payShape, payRatio } from './payShape.js';
@@ -2440,14 +2440,18 @@ export function staffLoanTerms(S) {
   /* Weak4 balance probes: the raw cd1Yr anchor ignored the bank's
      own rate factor and the world-event shift the certificate
      actually pays, so in Egypt staff borrowed at 14% against a
-     24.8% certificate (borrow-to-print). The staff perk floors at
-     the certificate rate the player's bank pays + 0.5pp — still
-     well under the standard personal rate. */
-  const staffRate = Number(Math.max(rates.cd1Yr, bankEffectiveCdRate(S) + 0.005).toFixed(4));
-  /* v404 review fix: the "usual personal rate" shown next to the staff rate is personalLoanRate's
-     formula (cd1Yr + margin + world-event shift), so the staff card and the personal loan cards
-     name the same number. Before this, the shift was missing here and the two disagreed. */
-  const standardRate = Number((rates.cd1Yr + 0.055 + (worldEventEffects(S, S.country).rateShift || 0)).toFixed(4));
+     24.8% certificate (borrow-to-print). Weak5-D: the floor reads
+     the BEST certificate rate in the country, not the borrower's
+     current bank — switching banks after borrowing is free, so a
+     floor on the low bank still printed (Egypt 2025 staff 16.9%
+     against a 27.7% certificate one switch away). Staff floors at
+     best + 0.5pp, still under the standard personal rate, which
+     floors at best + 1.5pp. */
+  const staffRate = Number(Math.max(rates.cd1Yr, bestBankCdRate(S) + 0.005).toFixed(4));
+  /* The "usual personal rate" is personalLoanRate itself, so the staff
+     card and the personal loan cards name the same number the booking
+     charges (v404; the formula copy here is gone, weak5-D). */
+  const standardRate = personalLoanRate(S);
   return { eligible, staffRate, standardRate };
 }
 

@@ -58,7 +58,7 @@ import { nextId, recordJournal, walletMove } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraDepositRates, eraLocalCost, convertCurrency } from '../data/economy.js';
 import { V1_LOAN_PRODUCTS } from '../data/megaFinanceAndMarkets.js';
-import { hasValidResidenceForBanking, bankEffectiveCdRate } from './economyEngine.js';
+import { hasValidResidenceForBanking, bestBankCdRate } from './economyEngine.js';
 /* v2.12 Worker 3 — the one central disabled-button reason helper. */
 import { lockReason } from '../ui/lockReason.js';
 import { adjustCreditScore } from './creditScoreScale.js';
@@ -91,23 +91,29 @@ export function businessLoanTerms(S, amountLocal, opts = {}) {
   let termYears;
   let source;
   if (product) {
-    /* Weak4 balance probes: a subsidised table rate below what the
-       player's own bank pays on certificates is a borrow-to-print
-       arbitrage (Egypt SME 5% against a 24.8% certificate: borrow
-       1,000,000, buy certificates, pocket the spread). The product
-       keeps its name and term; the rate floors at the certificate
-       rate + 1pp, and the source line says so. */
-    const depositFloor = bankEffectiveCdRate(S) + 0.01;
+    /* Weak4 balance probes: a subsidised table rate below what
+       certificates pay is a borrow-to-print arbitrage (Egypt SME 5%
+       against a 24.8% certificate: borrow 1,000,000, buy
+       certificates, pocket the spread). Weak5-D: the floor reads the
+       BEST certificate rate in the country, not the borrower's
+       current bank — switching banks after borrowing is free, so the
+       own-bank floor still printed (Egypt 2026 business 9.3% at a
+       low bank against a 19.5% certificate one switch away). The
+       product keeps its name and term; the rate floors at best
+       certificate + 1pp, and the source line says so. */
+    const depositFloor = bestBankCdRate(S) + 0.01;
     annualRate = Math.max(Number(product.rate), Number(depositFloor.toFixed(4)));
     const minT = Number(product.minTerm) || 1;
     const maxT = Number(product.maxTerm) || 10;
     termYears = clamp(Number(opts.years) || FALLBACK_TERM_YEARS, minT, maxT);
     source = annualRate > Number(product.rate)
-      ? `${product.name} (${(annualRate * 100).toFixed(1)}% APR; the table's subsidised ${(Number(product.rate) * 100).toFixed(1)}% sits below what deposits pay at your bank, so the loan prices over the deposit rate)`
+      ? `${product.name} (${(annualRate * 100).toFixed(1)}% APR; the table's subsidised ${(Number(product.rate) * 100).toFixed(1)}% sits below the best certificate rate in the country, so the loan prices over the deposit rate)`
       : `${product.name} (${(annualRate * 100).toFixed(1)}% APR)`;
   } else {
     const rates = eraDepositRates(countryId, S.year);
-    annualRate = Number((rates.cd1Yr + 0.075).toFixed(4));
+    /* Same floor on the fallback: cd1Yr + 7.5pp alone can sit under
+       the best certificate rate where deposit rates are high. */
+    annualRate = Number(Math.max(rates.cd1Yr + 0.075, bestBankCdRate(S) + 0.01).toFixed(4));
     termYears = FALLBACK_TERM_YEARS;
     source = `Bank business loan, no dedicated SME product in ${countryNameInSentence(countryId) || countryId}, priced at deposit rate + 7.5pp (${(annualRate * 100).toFixed(1)}% APR)`;
   }
