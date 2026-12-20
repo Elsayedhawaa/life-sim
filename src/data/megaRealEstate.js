@@ -4,6 +4,7 @@ import { eraLocalHouseCost, convertCurrency } from './economy.js';
 import { landFor } from './propertyMarket.js';
 import { EXTRA_DEVELOPERS_E } from './countryDepth.js';
 import { EXTRA_COMPOUNDS_W3, EXTRA_DISTRICTS_W3, EXTRA_DEVELOPERS_W3, DISTRICT_REPRICE_W3, districtRentPpm } from './realEstateParity.js';
+import { EXTRA_LAND_PLOTS_W4, LAND_EXP_REWRITE_W4, LAND_REPRICE_W4, landRangeW4 } from './landParity.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
    Includes 230+ Compounds, 40 Unit Types, 133 Land Plots, 38 Payment Plans,
@@ -11014,5 +11015,43 @@ for (const [country, rows] of Object.entries(NEIGHBORHOODS_BY_COUNTRY)) {
       row.modelled = true;
       row.priceBasis = 'modelled';
     }
+  }
+}
+
+/* Weak4 slice B: land-plot parity joins the same LAND_PLOTS catalogue
+   every reader already uses (landPlotsOnMarket, purchaseLandPlot, the
+   Land & Build screen). The templated exp rows are rewritten in place
+   to real districts, flat-copy and anachronism rows are repriced or
+   era-gated in place, and the new district plots are appended. Ids
+   never change, so a deed in an old save still resolves. */
+for (const row of LAND_PLOTS) {
+  const exp = LAND_EXP_REWRITE_W4[row.id];
+  if (exp) {
+    const [district, city, launchYear, ppm] = exp;
+    row.name = `${district} Plot`;
+    row.city = city;
+    row.launchYear = launchYear;
+    row.ppm2026 = ppm;
+    row.ppmRange2026 = landRangeW4(ppm);
+    row.modelled = true;
+    row.priceBasis = 'modelled';
+  }
+  const fix = LAND_REPRICE_W4[row.id];
+  if (fix) {
+    /* Only a repriced row gains the modelled label; an era-gate-only
+       fix keeps its existing price and its existing basis. */
+    if (fix.ppm2026) {
+      row.ppm2026 = fix.ppm2026;
+      row.ppmRange2026 = landRangeW4(fix.ppm2026);
+      row.modelled = true;
+      row.priceBasis = 'modelled';
+    }
+    if (fix.city) row.city = fix.city;
+    if (fix.launchYear) row.launchYear = fix.launchYear;
+  }
+}
+for (const plot of EXTRA_LAND_PLOTS_W4) {
+  if (!LAND_PLOTS.some(x => x.id === plot.id || (x.country === plot.country && x.name === plot.name && x.city === plot.city))) {
+    LAND_PLOTS.push(plot);
   }
 }
