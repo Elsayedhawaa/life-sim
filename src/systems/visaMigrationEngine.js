@@ -2302,13 +2302,27 @@ export function buildSponsorExitScene(S, exitCase) {
     recurring: true,
     sponsorExitSnapshot: exitCase,
     title: 'Your sponsor will not renew you',
-    text: `${exitCase.sponsorName} refused to renew your Iqama in ${getCountry(exitCase.country).name}. You have 60 days of grace. What is owed to you: ${owedLine}. Claim it and take the final-exit papers, or stay in the grace window and look for a new sponsor while the job record stays open.`,
+    text: `${exitCase.sponsorName} refused to renew your Iqama in ${getCountry(exitCase.country).name}. You have 60 days of grace. What is owed to you: ${owedLine}. Claim it and take the final-exit papers, stay in the grace window and look for a new sponsor while the job record stays open, or claim what is owed and use the grace window to look.`,
     choices: [
       { label: 'Claim what is owed and take final-exit papers', effect: settleExit },
       { label: 'Stay in the grace window and look for a new sponsor', effect: st => {
         if (!st.legal.sponsorExitCase) return;
         st.legal.sponsorExitCase = null;
         recordJournal(st, `You stayed in the 60-day grace window after ${exitCase.sponsorName} refused renewal, to look for a new sponsor.`, 'visa');
+      } },
+      { label: 'Claim what is owed, then look for a new sponsor in the grace window', effect: st => {
+        if (!st.legal.sponsorExitCase) return;
+        st.legal.sponsorExitCase = null;
+        const due = computeEndOfService(st);
+        if (due.eligible && due.amount > 0) walletMove(st, due.amount, `End-of-service money from ${exitCase.sponsorName}`, 'money');
+        if ((st.career.wageArrears?.amount || 0) > 0) {
+          walletMove(st, st.career.wageArrears.amount, `Owed wages paid by ${exitCase.sponsorName}`, 'money');
+          st.career.wageArrears = { amount: 0, months: 0, employer: exitCase.sponsorName, country: st.country };
+        }
+        if (st.career.job) recordJobEnd(st, 'sponsor_refused_renewal');
+        st.career.employed = false;
+        st.career.job = null;
+        recordJournal(st, `You claimed what ${exitCase.sponsorName} owed you and stayed in the 60-day grace window to look for a new sponsor. The job is ended and the money is in your account; the permit itself is not renewed.`, 'visa');
       } }
     ]
   };

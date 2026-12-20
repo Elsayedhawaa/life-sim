@@ -24,6 +24,12 @@ const debt = await import('../src/systems/recordedDebtPayments.js');
 const companyEstate = await import('../src/systems/companyEstate.js');
 const { getHousingFor, getUniversitiesFor } = await import('../src/data/institutions.js');
 const { annualUniversityBudget } = await import('../src/data/universityCosts.js');
+const eduFund = await import('../src/systems/educationFunding.js');
+const bizLoans = await import('../src/systems/businessLoans.js');
+const studyAbroad = await import('../src/systems/studyAbroadPlanning.js');
+const { GLOBAL_MARKET_ASSETS, marketAssetYield } = await import('../src/data/megaFinanceAndMarkets.js');
+const { childSupportQuote } = await import('../src/data/childSupportTables.js');
+const { unemploymentBenefitFor, convertCurrency } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
 
@@ -1427,6 +1433,394 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
     const interest = (S.ledger || []).filter(l => /Card interest/.test(l.label || '')).reduce((n, l) => n + l.delta, 0);
     return { pass: card.balance <= 0 && months >= 12 && months <= 120 && interest >= 2500, value: months, detail: `50,000 at APR ${card.apr}, minimum-only cleared in ${months} months with ${Math.round(interest)} ledgered interest (band 12-120 months, interest >=5% of balance)` };
   });
+  /* ---- Weak4 slice E expansion: economics the 331 did not reach.
+     Child costs and school/course fees against the basket, loan
+     total cost and borrow-to-print arbitrage against the player's
+     own certificate rate, home/auto insurance settled (not just
+     quoted), business ROI by country beyond Egypt, property
+     appreciation settled five years against rent, skilled/study/
+     golden visa money, wedding venue tiers, car running cost,
+     pension variants, effective tax, market-asset yields,
+     unemployment and child-support tables, rent escalation,
+     gam'iya cycle, old-age care, pets, postgraduate fees. Bands
+     stated per probe; fixtures named in details. */
+  const addProbeChild = (S, age) => {
+    const id = `probe_child_${age}`;
+    S.people[id] = { id, firstName: 'Probe', lastName: 'Child', age, alive: true, gender: 'female', residenceCountry: S.country, city: S.city, rel: { affection: 80, trust: 80 } };
+    S.relations.childIds = [...(S.relations.childIds || []), id];
+    return id;
+  };
+
+  /* A child in the house for a settled year, against the same
+     household without: food/childcare/school-age costs must be
+     real (not free) and not swallow the whole basket. Toddler
+     band is wider: paid childcare while both parents work is in
+     it (employed fixture, no spouse). */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    for (const age of [2, 8]) {
+      probe(`child-household-cost-${age}`, country, 2025, () => {
+        const mk = () => { const S = balAdult(country, 0); S.money.cash = balBasket(S) * 12 * 20; hireAtMultiple(S, 4); return S; };
+        const A = mk(), B = mk(); addProbeChild(B, age);
+        const basket = balBasket(A);
+        const diff = settleYearNet(A) - settleYearNet(B);
+        const per = Math.round(100 * diff / basket) / 100;
+        const band = age === 2 ? [2, 16] : [1, 8];
+        return { pass: per >= band[0] && per <= band[1], value: per, detail: `child age ${age} costs ${Math.round(diff)}/yr settled vs childless clone = ${per} monthly baskets/yr (band ${band[0]}-${band[1]}${age === 2 ? ', childcare included' : ''}); employed fixture` };
+      });
+    }
+    /* School and course fees are local services: priced off the
+       country's own basket they sit at a fraction of a basket-year;
+       priced at market FX they were 1.9 (egy standard) to 4.8
+       (egy course) basket-years — a dead option nobody local pays. */
+    probe('child-school-fees', country, 2025, () => {
+      const S = balAdult(country, 1e7); const basketYr = balBasket(S) * 12;
+      const id = addProbeChild(S, 10);
+      const std = eduFund.childSchoolQuote(S, id, 'standard'), intl = eduFund.childSchoolQuote(S, id, 'international');
+      const rStd = Math.round(100 * std.cost / basketYr) / 100, rIntl = Math.round(100 * intl.cost / basketYr) / 100;
+      return { pass: rStd >= 0.03 && rStd <= 0.6 && rIntl >= 0.25 && rIntl <= 2 && rIntl > rStd, value: rStd, detail: `standard school ${std.cost}/yr = ${rStd}x basket-year (band 0.03-0.6), international ${intl.cost}/yr = ${rIntl}x (band 0.25-2, dearer than standard)` };
+    });
+    probe('child-course-fee', country, 2025, () => {
+      const S = balAdult(country, 1e7); const basketYr = balBasket(S) * 12;
+      const id = addProbeChild(S, 19);
+      const q = eduFund.childCourseQuote(S, id);
+      const ratio = Math.round(100 * q.annual / basketYr) / 100;
+      return { pass: ratio >= 0.1 && ratio <= 1.2, value: ratio, detail: `parent-funded local course ${q.annual}/yr = ${ratio}x basket-year (band 0.1-1.2; four years ${Math.round(ratio * 4 * 100) / 100}x)` };
+    });
+  }
+  for (const country of ['sau', 'ind', 'bra', 'jpn']) {
+    probe('child-school-fees', country, 2025, () => {
+      const S = balAdult(country, 1e8); const basketYr = balBasket(S) * 12;
+      const id = addProbeChild(S, 10);
+      const std = eduFund.childSchoolQuote(S, id, 'standard'), intl = eduFund.childSchoolQuote(S, id, 'international');
+      const rStd = Math.round(100 * std.cost / basketYr) / 100, rIntl = Math.round(100 * intl.cost / basketYr) / 100;
+      return { pass: rStd >= 0.03 && rStd <= 0.6 && rIntl >= 0.25 && rIntl <= 2 && rIntl > rStd, value: rStd, detail: `standard school ${std.cost}/yr = ${rStd}x basket-year (band 0.03-0.6), international ${intl.cost}/yr = ${rIntl}x (band 0.25-2, dearer than standard)` };
+    });
+    probe('child-course-fee', country, 2025, () => {
+      const S = balAdult(country, 1e8); const basketYr = balBasket(S) * 12;
+      const id = addProbeChild(S, 19);
+      const q = eduFund.childCourseQuote(S, id);
+      const ratio = Math.round(100 * q.annual / basketYr) / 100;
+      return { pass: ratio >= 0.1 && ratio <= 1.2, value: ratio, detail: `parent-funded local course ${q.annual}/yr = ${ratio}x basket-year (band 0.1-1.2; four years ${Math.round(ratio * 4 * 100) / 100}x)` };
+    });
+  }
+
+  /* Personal-loan total cost: the instalments must amortise the
+     principal at the quoted rate (implied APR from the payment,
+     solved by bisection) and the total must be a sane multiple. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('personal-loan-total', country, 2025, () => {
+      const S = balAdult(country, 1e8); hireAtMultiple(S, 4);
+      const amt = balBasket(S) * 12, out = [];
+      let ok = true;
+      for (const yrs of [3, 5]) {
+        const C = clone(S); const r = econ.takePersonalLoan(C, amt, yrs);
+        const l = C.money.loans[C.money.loans.length - 1];
+        if (!r.ok || !l) { ok = false; out.push(`${yrs}y refused: ${r.msg}`); continue; }
+        const total = l.monthlyPayment * l.remainingMonths, ratio = total / amt;
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2, pmt = amt * (mid / 12) / (1 - Math.pow(1 + mid / 12, -l.remainingMonths)); if (pmt < l.monthlyPayment) lo = mid; else hi = mid; }
+        const implied = (lo + hi) / 2, quoted = econ.personalLoanRate(C);
+        const good = ratio >= 1.05 && ratio <= 2.1 && Math.abs(implied - quoted) <= 0.01;
+        ok = ok && good;
+        out.push(`${yrs}y total ${Math.round(total)} = ${Math.round(ratio * 100) / 100}x principal, implied APR ${Math.round(implied * 1000) / 10}% vs quoted ${Math.round(quoted * 1000) / 10}%`);
+      }
+      return { pass: ok, value: null, detail: `borrow a basket-year: ${out.join('; ')} (band total 1.05-2.1x, implied APR within 1pp of quoted); salary fixture` };
+    });
+    probe('business-loan-total', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      const amt = Math.max(balBasket(S) * 12 * 5, 300000);
+      const t = bizLoans.businessLoanTerms(S, amt);
+      const ratio = t.monthlyPayment * t.months / amt;
+      return { pass: ratio >= 1.02 && ratio <= 2.6 && t.annualRate > 0, value: Math.round(ratio * 100) / 100, detail: `${t.source}: borrow ${Math.round(amt)}, ${t.monthlyPayment}x${t.months} = ${Math.round(ratio * 100) / 100}x principal (band 1.02-2.6)` };
+    });
+  }
+
+  /* Borrow-to-print arbitrage, every country: no loan the player
+     can take (personal, staff, business) may price below what the
+     same player's bank pays on a 1-year certificate — otherwise
+     borrowing to buy certificates prints money. Egypt failed this
+     three ways before the fix (SME product 5% and staff 14% against
+     a 24.8% certificate). */
+  for (const country of COUNTRY_IDS) {
+    probe('loan-rate-arbitrage', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const cd = econ.bankEffectiveCdRate(S);
+      const pers = econ.personalLoanRate(S);
+      const staff = career.staffLoanTerms(S).staffRate;
+      const bizRate = bizLoans.businessLoanTerms(S, Math.max(balBasket(S) * 12 * 5, 300000)).annualRate;
+      const cheapest = Math.min(pers, staff, bizRate);
+      const f = r => `${Math.round(r * 1000) / 10}%`;
+      return { pass: cheapest >= cd, value: Math.round((cheapest - cd) * 10000) / 10000, detail: `certificate pays ${f(cd)}; cheapest loan ${f(cheapest)} (personal ${f(pers)}, staff ${f(staff)}, business ${f(bizRate)}) at the player's own bank (band: cheapest loan >= certificate rate)` };
+    });
+  }
+
+  /* Insurance settled, not quoted: a year of home-contents premium
+     actually leaves the household, and auto cover prices as a sane
+     share of the car's value at both tiers. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('insurance-home-settled', country, 2025, () => {
+      const mk = () => balAdult(country, balBasket(balanceAdult(country, 2025)) * 12 * 20);
+      const A = mk(), B = mk();
+      const prem = cls.insurancePremiumLocal(B, 'home');
+      const t = cls.toggleInsurancePolicy(B, 'home');
+      const diff = settleYearNet(A) - settleYearNet(B);
+      return { pass: t.ok && prem > 0 && Math.abs(diff - prem * 12) <= prem * 0.6, value: Math.round(diff), detail: `home-contents premium quoted ${Math.round(prem)}/mo, settled year costs ${Math.round(diff)} vs uninsured clone (band within 60% of ${Math.round(prem * 12)}; contents cover only, no home owned)` };
+    });
+    probe('insurance-auto-premium', country, 2025, () => {
+      const S = balAdult(country, 5e7);
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      const q = econ.modestCarQuote(S);
+      econ.setAutoInsuranceTier(S, 'tp'); econ.buyModestCarOutright(S);
+      const tp = econ.monthlyAutoInsurancePremium(S);
+      econ.setAutoInsuranceTier(S, 'compreh');
+      const comp = econ.monthlyAutoInsurancePremium(S);
+      const tpYr = tp * 12 / q.fullPrice, compYr = comp * 12 / q.fullPrice;
+      return { pass: tpYr >= 0.005 && tpYr <= 0.08 && compYr > tpYr && compYr <= 0.15, value: Math.round(compYr * 1000) / 1000, detail: `${q.name} ${q.fullPrice}: third-party ${tp}/mo = ${Math.round(tpYr * 1000) / 10}% of value/yr (band 0.5-8%), comprehensive ${comp}/mo = ${Math.round(compYr * 1000) / 10}%/yr (band dearer, <=15%); licence fixture` };
+    });
+  }
+
+  /* Business ROI by country: the Egypt trade matrix, six trades in
+     four other economies, same household-ROI band (-2..1). */
+  for (const trade of ['pharmacy', 'gym', 'ecommerce', 'salon', 'bookstore', 'bakery']) {
+    for (const country of ['usa', 'gbr', 'deu', 'sau']) {
+      probe(`trade-roi-country-${trade}`, country, 2025, () => {
+        const S = balanceAdult(country, 2025);
+        S.education.degrees = ['medicine', 'pharmacy', 'business', 'cs'];
+        const row = biz.findVentureRow(S, trade);
+        const ev = biz.evaluateBusinessLaunch(S, row);
+        S.money.cash = Math.max(balBasket(S) * 12 * 30, (ev.capitalLocal || 0) * 4); S.money.savings = 0;
+        const c0 = S.money.cash;
+        const r = biz.createBusiness(S, trade, 'Balance Probe Trade');
+        if (!r.ok) return { pass: false, value: null, detail: `${trade} launch refused on scaled cash: ${r.msg}` };
+        const capital = c0 - S.money.cash;
+        const roi = Math.round(1000 * settleYearNet(S) / capital) / 1000;
+        return { pass: roi <= 1 && roi >= -2, value: roi, detail: `${trade} in ${country}: capital ${Math.round(capital)}, first-year household ROI ${roi} (band -2..1); degree fixture` };
+      });
+    }
+  }
+
+  /* Property appreciation settled: buy the cheapest listing, let
+     it five settled years (rent ledgered named), then complete a
+     sale. Sale against all-in paid must neither print (>1.6x in
+     five years on top of rent) nor be dead (<0.7x); an immediate
+     flip must lose the closing costs. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('property-appreciation', country, 2025, () => {
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const S = balAdult(country, unit.price2026 * 2);
+      const c0 = S.money.cash;
+      const r = econ.buyProperty(S, unit.id, country, false, false);
+      if (!r.ok) return { pass: false, value: null, detail: `buy refused: ${r.msg}` };
+      const paid = c0 - S.money.cash;
+      const flipC = clone(S); const fc0 = flipC.money.cash;
+      const flip = cls.sellOwnedProperty(flipC, flipC.housing.properties[0].id, { complete: true });
+      const flipRatio = flip.ok ? (flipC.money.cash - fc0) / paid : null;
+      for (let m = 0; m < 60; m++) { S.year = 2025 + Math.floor(m / 12); S.month = (m % 12) + 1; econ.settleHouseholdMonth(S); }
+      const rent = (S.ledger || []).filter(l => /^Rent from/.test(l.label || '') && l.delta > 0).reduce((n, l) => n + l.delta, 0);
+      const sc0 = S.money.cash;
+      const sold = cls.sellOwnedProperty(S, S.housing.properties[0].id, { complete: true });
+      const ratio = sold.ok ? Math.round(1000 * (S.money.cash - sc0) / paid) / 1000 : null;
+      return { pass: ratio != null && ratio >= 0.7 && ratio <= 1.6 && flipRatio != null && flipRatio <= 1, value: ratio, detail: `cheapest listing ${unit.price2026}, all-in paid ${Math.round(paid)}; immediate flip returns ${flipRatio == null ? 'refused' : Math.round(flipRatio * 1000) / 1000} of paid (band <=1), sale after 5 settled years ${ratio} of paid (band 0.7-1.6) with ${Math.round(rent)} tenant rent ledgered over the five years` };
+    });
+  }
+
+  /* Visa money beyond the tourist fee: skilled application charges
+     nothing up front it does not name (sponsor route), study-abroad
+     year priced in basket-years, golden residency fee+capital in
+     USD against the real programme's order of magnitude. */
+  for (const dest of ['gbr', 'usa', 'deu', 'can', 'aus', 'fra']) {
+    probe('visa-skilled-fee', dest, 2025, () => {
+      const S = balAdult('egy', 1e7);
+      S.education.degrees = ['engineering']; S.career.yearsExperience = 5;
+      hireAtMultiple(S, 4);
+      S.legal.military = { ...S.legal.military, status: 'completed', travelPermitted: true };
+      const c0 = S.money.cash;
+      const r = visa.applyDirectSkilledVisa(S, dest);
+      const charged = c0 - S.money.cash;
+      return { pass: r.ok && charged >= 0 && charged <= balBasket(S) * 12, value: charged, detail: `egy->${dest} skilled application charged ${charged} up front (band 0..1 basket-year; sponsor/decision route, fee not hidden): ${r.msg}` };
+    });
+    probe('study-abroad-cost', dest, 2025, () => {
+      const S = balAdult('egy', 1e8); S.player.age = 19; S.education.stage = 'graduated_high'; S.education.languages = [...(S.education.languages || []), 'English (C1)']; S.education.highSchoolScore = 95;
+      const q = studyAbroad.studyAbroadQuote(S, dest, { majorId: 'cs', funding: 'self' });
+      const usd = q.ok ? Math.round(convertCurrency(q.totalPlayer, 'egy', 'usa', 2025)) : null;
+      return { pass: q.ok && usd >= 5000 && usd <= 90000, value: usd, detail: q.ok ? `egy->${dest} first-year total ${q.totalPlayer} EGP = $${usd} (band $5k-90k; foreign tuition at market FX against a PPP basket is dear by design, judged in USD; graduated+IELTS fixture)` : `quote refused: ${q.reason}` };
+    });
+  }
+  for (const dest of ['sau', 'uae']) {
+    probe('golden-residency-cost', dest, 2025, () => {
+      const S = balAdult('egy', 1e9);
+      const q = visa.premiumResidencyQuote(S, dest, 'permanent');
+      const totalUsd = q.ok ? Math.round(convertCurrency((q.fee || 0) + (q.capital || 0), 'egy', 'usa', 2025)) : null;
+      return { pass: q.ok && totalUsd >= 50000 && totalUsd <= 1500000, value: totalUsd, detail: `egy->${dest} permanent residency fee ${q.fee} + capital ${q.capital} EGP = $${totalUsd} (band $50k-1.5m, the real programmes' order)` };
+    });
+  }
+
+  /* Wedding venue tiers: the cheapest way to marry must be
+     reachable (<=2 basket-years net, mahr inside where it applies)
+     and the dearest must be a real splurge, not a printer in
+     reverse (guest gifts never exceed the venue). */
+  for (const country of ['egy', 'usa', 'gbr', 'sau', 'ind', 'bra']) {
+    probe('wedding-venue-tiers', country, 2025, () => {
+      const S = engagedIn(country, 5e8);
+      fam.proposeEngagement(S);
+      const wq = fam.weddingCostQuote(S);
+      const basketYr = balBasket(S) * 12;
+      const nets = (wq.venues || []).map(v => v.netCashNeeded ?? v.cashNeeded ?? v.venueCost);
+      const lo = Math.min(...nets) / basketYr, hi = Math.max(...nets) / basketYr;
+      return { pass: nets.length >= 3 && lo <= 2 && hi >= lo && hi <= 8, value: Math.round(hi * 100) / 100, detail: `${nets.length} venues, cheapest net ${Math.round(lo * 100) / 100}x basket-year (band <=2), dearest ${Math.round(hi * 100) / 100}x (band <=8); engaged fixture` };
+    });
+  }
+
+  /* Car running cost: fuel + insurance settled quotes against the
+     car's price (Egypt adds its sourced service + registration,
+     charged; elsewhere those sheets do not exist and are named). */
+  for (const country of ['egy', 'usa', 'gbr', 'deu', 'sau', 'ind']) {
+    probe('car-running-cost', country, 2025, () => {
+      const S = balAdult(country, 5e7);
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      econ.setAutoInsuranceTier(S, 'tp');
+      const q = econ.modestCarQuote(S);
+      econ.buyModestCarOutright(S);
+      const car = S.cars[0];
+      let annual = (econ.monthlyCarFuelCost(S, car) + econ.monthlyAutoInsurancePremium(S)) * 12;
+      let extra = 'service/registration not sourced here, excluded and named';
+      if (country === 'egy') {
+        const c0 = S.money.cash; econ.payCarService(S, car.id); econ.renewCarRegistration(S, car.id);
+        annual += c0 - S.money.cash; extra = `Egypt service+registration charged ${c0 - S.money.cash} inside`;
+      }
+      const ratio = Math.round(1000 * annual / q.fullPrice) / 1000;
+      return { pass: ratio >= 0.03 && ratio <= 0.35, value: ratio, detail: `${q.name} ${q.fullPrice}: running cost ${Math.round(annual)}/yr = ${ratio} of price (band 0.03-0.35; ${extra}); licence fixture` };
+    });
+  }
+
+  /* Pension variants: replacement stays in band at low and high
+     pay and late claim; a claim before the scheme age pays
+     nothing rather than a printer pension (USA 60 named). */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('pension-variants', country, 2025, () => {
+      const at = (age, yrs, mult) => {
+        const S = balAdult(country, 100000);
+        S.player.age = age; S.career.yearsExperience = yrs;
+        const gross = balBasket(S) * mult;
+        S.career.job = { monthlyGross: gross, salaryLocal: gross, title: 'Probe post', monthsInRole: yrs * 12, monthsAtFirm: yrs * 12 };
+        S.career.employed = true;
+        if (country === 'usa') {
+          const e = {}; for (let y = 2025 - yrs; y < 2025; y++) e[y] = { earnings: gross * 12, credits: 4 };
+          S.career.usSocialSecurity = { earningsByYear: e, earnings2026: gross * 12 * yrs, claimAge: age };
+        }
+        return career.projectedPension(S).monthly / gross;
+      };
+      const low = at(67, 35, 2), high = at(67, 35, 8), late = at(70, 40, 4), early = at(60, 25, 4);
+      const f = r => Math.round(r * 1000) / 1000;
+      return { pass: low >= 0.2 && low <= 0.85 && high >= 0.15 && high <= 0.85 && late >= 0.2 && late <= 0.9 && early <= 0.85, value: f(high), detail: `replacement low-pay(2x basket) ${f(low)}, high-pay(8x) ${f(high)}, late claim 70/40yr ${f(late)}, early 60/25yr ${f(early)} (band 0.15-0.9, early may be 0 before scheme age)` };
+    });
+  }
+
+  /* Effective tax: settled month at 1x/3x/10x basket gross —
+     deductions rise with pay, never take the whole wage. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu', 'sau']) {
+    probe('tax-effective', country, 2025, () => {
+      const rates = [];
+      for (const mult of [1, 3, 10]) {
+        const S = balAdult(country, 1e7); hireAtMultiple(S, mult);
+        const gross = balBasket(S) * mult;
+        S.month = 3; econ.settleHouseholdMonth(S);
+        rates.push((S.money.lastMonthSummary?.tax || 0) / gross);
+      }
+      const f = r => `${Math.round(r * 1000) / 10}%`;
+      return { pass: rates.every(r => r >= 0 && r <= 0.55) && rates[2] >= rates[0] - 0.01, value: Math.round(rates[2] * 1000) / 1000, detail: `effective deductions at 1x/3x/10x basket gross: ${rates.map(f).join(' / ')} (band each 0-55%, top >= bottom within 1pp; flat social-insurance countries named by the figures); salary fixture, settled month` };
+    });
+  }
+
+  /* Market assets: the mean return the December tick draws from
+     must be a plausible year's return, and the dividend inside it
+     (a yield above the mean return pays out of capital forever). */
+  for (const asset of GLOBAL_MARKET_ASSETS) {
+    probe(`market-yield-${asset.id}`, 'egy', 2025, () => {
+      const mean = marketAssetYield(asset, 2025);
+      const div = asset.id === 'tbill_egy' ? mean : (asset.dividendPct || 0);
+      return { pass: mean >= -0.05 && mean <= 0.3 && div >= 0 && div <= Math.max(mean, 0.06), value: mean, detail: `${asset.id}: mean return ${Math.round(mean * 1000) / 10}%/yr, dividend ${Math.round(div * 1000) / 10}% (band mean -5..30%, dividend inside the return)` };
+    });
+  }
+
+  /* Unemployment table: replacement share and duration sane in
+     every country that has a scheme; no scheme is named, not
+     silently zero. */
+  for (const country of COUNTRY_IDS) {
+    probe('unemployment-benefit', country, 2025, () => {
+      const u = unemploymentBenefitFor(country);
+      if (!u) return { pass: true, value: null, detail: 'no unemployment scheme modelled for this country, named as such' };
+      const share = u.shareOfNet ?? null;
+      return { pass: u.months >= 3 && u.months <= 12 && (share == null || (share >= 0.3 && share <= 0.85)), value: share, detail: `${share == null ? `flat ${u.flat2026}/mo` : `${Math.round(share * 100)}% of net, cap ${u.cap2026}`} for ${u.months} months (band 30-85% replacement, 3-12 months)` };
+    });
+  }
+
+  /* Child support: one child, sole care, payer at 4x basket —
+     the order is a real share of income, not the whole wage. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu', 'sau', 'fra']) {
+    probe('child-support-share', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const income = balBasket(S) * 4;
+      const q = childSupportQuote({ country, year: 2025, children: 1, custody: 'sole', payerIncome: income, recipientIncome: balBasket(S) });
+      const share = Math.round(1000 * (q.monthly || 0) / income) / 1000;
+      return { pass: share >= 0.03 && share <= 0.45, value: share, detail: `one child sole care: ${Math.round(q.monthly || 0)}/mo on payer income ${Math.round(income)} (4x basket fixture) = ${share} of income (band 0.03-0.45)` };
+    });
+  }
+
+  /* Rent escalation: three settled years in the cheapest lease —
+     rent reviews move it, neither frozen forever nor doubling. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('rent-escalation', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      const unit = getHousingFor(country, 2025)[0];
+      econ.rentHousingUnit(S, unit.id);
+      const start = S.housing.monthlyRent;
+      for (let m = 0; m < 36; m++) { S.year = 2025 + Math.floor(m / 12); S.month = (m % 12) + 1; econ.settleHouseholdMonth(S); }
+      const ratio = Math.round(1000 * S.housing.monthlyRent / start) / 1000;
+      return { pass: ratio >= 0.9 && ratio <= 1.8, value: ratio, detail: `cheapest lease rent ${start}/mo -> ${S.housing.monthlyRent}/mo after 36 settled months = ${ratio}x (band 0.9-1.8)` };
+    });
+  }
+
+  /* Gam'iya cycle: ten shares in, one pot out, net zero over the
+     circle (early slot is interest-free credit, not a printer). */
+  for (const country of ['egy', 'usa']) {
+    probe('gamiya-cycle', country, 2025, () => {
+      const S = balAdult(country, 1e7);
+      const q = cls.gamiyaQuote(S, 'standard', 'early');
+      const r = cls.joinGamiyaCircle(S, 'standard', 'early');
+      for (let m = 0; m < 11; m++) { S.month = ((m + 1) % 12) + 1; if (m === 10) S.year = 2026; econ.settleHouseholdMonth(S); }
+      const g = S.gamiya || {};
+      return { pass: r.ok && q.pot === q.monthly * 10 && (g.paidTotal || 0) <= q.pot, value: g.paidTotal || null, detail: `share ${q.monthly}/mo, pot ${q.pot} at month ${q.slotMonth}, paid in ${g.paidTotal} over the settled cycle (band pot = 10 shares, paid <= pot)` };
+    });
+  }
+
+  /* Old-age care, pets, postgraduate: monthly/annual prices
+     against the basket — real money, reachable, not free. */
+  for (const country of ['egy', 'usa', 'gbr']) {
+    probe('old-age-care-cost', country, 2025, () => {
+      const S = balAdult(country, 1e7); S.player.age = 80;
+      const q = cls.oldAgeCareQuote(S);
+      const basket = balBasket(S);
+      const home = q.homeCarer.monthly / basket, hall = q.careHome.monthly / basket;
+      return { pass: home >= 0.3 && home <= 4 && hall > home && hall <= 8, value: Math.round(hall * 100) / 100, detail: `home carer ${q.homeCarer.monthly}/mo = ${Math.round(home * 100) / 100} baskets, care home ${q.careHome.monthly}/mo = ${Math.round(hall * 100) / 100} baskets (band carer 0.3-4, home dearer and <=8)` };
+    });
+    probe('pet-cost', country, 2025, () => {
+      const S = balAdult(country, 1e7);
+      const pet = cls.PET_CATALOG.find(p => /dog/i.test(p.species || p.name || '')) || cls.PET_CATALOG[0];
+      const feed = cls.petFeedCostLocal(S, pet), vet = cls.petVetCostLocal(S, pet);
+      const basket = balBasket(S);
+      return { pass: feed > 0 && feed / basket <= 0.5 && vet > 0 && vet / basket <= 2, value: Math.round(100 * feed / basket) / 100, detail: `${pet.name || pet.species}: feed ${feed}/mo = ${Math.round(100 * feed / basket) / 100} baskets (band <=0.5), vet visit ${vet} = ${Math.round(100 * vet / basket) / 100} baskets (band <=2)` };
+    });
+  }
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('postgrad-fee', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      S.education.degrees = ['business'];
+      const q = cls.localPostgradQuote(S, 'masters_mba');
+      const ratio = Math.round(100 * (q.fee / (q.years || 1)) / (balBasket(S) * 12)) / 100;
+      return { pass: q.fee > 0 && ratio >= 0.02 && ratio <= 3, value: ratio, detail: `${q.label} at ${q.uniName}: fee ${q.fee} over ${q.years}yr = ${ratio}x basket-year per year (band 0.02-3); degree fixture` };
+    });
+  }
   return probes;
 }
 export function balanceMarkdown(probes) {

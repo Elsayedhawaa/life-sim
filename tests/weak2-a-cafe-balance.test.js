@@ -136,7 +136,7 @@ for (const [country, year] of [['sau', 1965], ['sau', 2025], ['bra', 2025], ['us
    poor-owner, second-shop and other-footfall probes. */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 331, `331 balance probes (179 + 152 weak3-e, count repinned by that slice), got ${probes.length}`);
+  assert.equal(probes.length, 524, `524 balance probes (179 + 152 weak3-e + 193 weak4-e, count repinned by that slice), got ${probes.length}`);
   const failing = probes.filter(p => !p.pass);
   assert.equal(failing.length, 0, `all balance probes pass; failing: ${JSON.stringify(failing)}`);
   const roi = probes.filter(p => p.name === 'business-roi');

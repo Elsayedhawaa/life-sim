@@ -16,7 +16,7 @@ globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setI
 const hunt = await import('../scripts/bug-hunt-lib.mjs');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 331, `331 balance probes (179 base + 152 weak3-e), got ${probes.length}`);
+assert.equal(probes.length, 524, `524 balance probes (179 base + 152 weak3-e + 193 weak4-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass);
 assert.equal(failing.length, 0, `all balance probes pass; failing: ${JSON.stringify(failing, null, 1)}`);
 
@@ -25,7 +25,7 @@ assert.equal(failing.length, 0, `all balance probes pass; failing: ${JSON.string
    trades), so a probe cannot silently drop out of the matrix. */
 const count = name => probes.filter(p => p.name === name).length;
 assert.equal(count('idle-wealth-all'), 18, 'idle wealth probed in all 18 countries');
-assert.equal(probes.filter(p => p.name.startsWith('trade-roi-')).length, 65, 'ROI probed for all 65 venture trades');
+assert.equal(probes.filter(p => p.name.startsWith('trade-roi-')).length, 89, 'ROI probed for all 65 venture trades plus 24 weak4-e country-trade probes');
 for (const [name, n] of [
   ['rent-vs-buy', 4], ['rent-out-yield', 4], ['mortgage-total', 4],
   ['tuition-roi', 4], ['insurance-ev', 4],
@@ -46,4 +46,4 @@ for (const name of ['trade-roi-saas_ai_agency', 'trade-roi-law_chambers', 'trade
 const egyCar = probes.find(p => p.name === 'car-depreciation' && p.country === 'egy');
 assert.ok(egyCar.pass && egyCar.value <= 1.1, `Egypt car depreciation inside band: ${egyCar.detail}`);
 
-console.log('weak3-e-balance-probes: all assertions passed (331/331)');
+console.log('weak3-e-balance-probes: all assertions passed (524/524)');

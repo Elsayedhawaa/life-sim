@@ -65,7 +65,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
   }
   ok(/data-panel="cars-insurance" open/.test(html),
     'insurance fold stays open, the cover choice stays visible');
-  ok(vis.includes('Getting around 1 car · You live in a village near Cairo') /* two-lives repin: seeded trajectory home */
+  ok(vis.includes('Getting around 1 car · You live in Upscale, Cairo') /* weak4 repin: seeded trajectory home */
     && vis.includes('The Garage 1 car · Mitsubishi Lancer CS'),
     'fold heads carry their counts');
   ok(vis.includes('Third-party only (required by law)')
@@ -165,7 +165,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
     && !/data-panel="jobs-offer" open/.test(offered),
     'recruiter offer folds, exactly once, closed on opening');
   ok(offeredVis.includes('A recruiter called, a real offer is open Finance Manager at QNB Alahli')
-    && offeredVis.includes('Answer by May 2026 (3 months left)'), /* weak3 repin: seeded month Jan->Feb */
+    && offeredVis.includes('Answer by April 2026 (3 months left)'), /* weak4 repin: seeded month Feb->Jan */
     'offer head carries post, firm and answer-by date');
   ok(!offeredVis.includes('Accept, move to QNB Alahli')
     && strip(offered).includes('Accept, move to QNB Alahli'),

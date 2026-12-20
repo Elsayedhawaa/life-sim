@@ -2342,7 +2342,7 @@ export function renderPeopleTabHtml(S, uiState = {}) {
         <h3>${icon('people', 18)} Family and friends (${personCards.length})</h3>
       </div>
       ${/* v2.15 W3, the social-energy budget, stated on the screen. */ renderSocialEnergyHtml(S)}
-      ${pendingAskHtml}
+      ${/* Weak4-D: no pendingAskHtml here. On Circle each pending person already stands as an open person card below with the same request and buttons (pending people are appended to orderedIds), so the strip printed every ask twice. Marriage/Children keep the strip: their screens have no person cards. */''}
       ${renderTenantsCardHtml(S)}
       ${renderFormerTenantsHtml(S)}
       ${constellationHtml}
@@ -4233,7 +4233,7 @@ export function renderWorkTabHtml(S, uiState = {}) {
         return `<p class="muted">Last application: <strong>${esc(a.title)}</strong> at ${esc(a.employer)}, ${outcome}.</p>`;
       })()}
       ${jailed ? '' : `<div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
+        <input type="search" class="filter-input" data-filter="jobQuery" placeholder="Job, track or firm" aria-label="Job, track or firm" value="${esc(uiState.jobQuery || '')}">
         ${(showAll || allJobs.length > openJobs.length) && !S.career.retired ? `<button type="button" class="btn btn-sm ${showAll ? 'btn-navy' : ''}" data-action="toggle-job-qual">${showAll ? 'Only roles open to me' : `Also show ${allJobs.length - openJobs.length} I cannot do yet`}</button>` : ''}
       </div>`}
       ${/* v223 - THE MARKET HEADER WAS A FALSE SUMMARY. The v2.18 purge printed one
@@ -4287,13 +4287,14 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
   return `
     <div class="card card-elevated">
       <div class="section-head">
-        <h3>${icon('graduation', 18)} Certificates${mil.applicable?' &amp; service':''}</h3>
+        <h3>${icon('graduation', 18)} ${mil.applicable ? (edu.degrees.length ? 'Service &amp; further study' : 'National service') : 'Further study &amp; professional standing'}</h3>
         <span class="hud-pill">${esc(({graduated_high:'Secondary complete',high:'Secondary school',middle:'Middle school',primary:'Primary school',infancy:'Early years',completed:'Studies completed',university:'At university'})[edu.stage]||edu.stage)}</span>
       </div>
       ${/* v2.7, the Academic Record line lived here AND in the Education
              tab's own top card: it rendered twice. The top card owns it now;
              this card keeps only degrees, conscription, syndicate and
-             postgrad, each section exactly once. */''}
+             postgrad, each section exactly once. Weak4-D: the heading said Certificates, duplicating the credentials wall above, and with no service duty and no degree the card was a heading and a pill with nothing in it; it now names what it holds and says so when it holds nothing. */''}
+      ${!mil.applicable && !edu.degrees.length ? `<p class="muted">No service duty applies to you and no degree is on record yet, so there is nothing to arrange here. This card fills in after a first degree.</p>` : ''}
       ${mil.applicable ? `
         <div class="item-row">
           <div class="item-row-main">
@@ -4489,7 +4490,7 @@ function renderVenturesSubtabHtml(S, uiState, allVentures) {
 
   let body;
   if (desk === 'start') {
-    body = `<div class="bd-search"><input type="search" class="filter-input" data-filter="bizQuery" placeholder="Search ${startVentures.length} businesses" value="${esc(uiState.bizQuery || '')}"></div>
+    body = `<div class="bd-search"><input type="search" class="filter-input" data-filter="bizQuery" placeholder="Search ${startVentures.length} businesses" aria-label="Search businesses" value="${esc(uiState.bizQuery || '')}"></div>
       <div class="bd-chips">${[['all','All'],['food','Food'],['retail','Retail'],['tech','Tech'],['health','Health'],['services','Services']].map(([id,label]) =>
         `<button class="${sector === id ? 'active' : ''}" data-action="biz-sector" data-sector="${id}">${label}</button>`).join('')}</div>
       ${renderStartScreen(S, filtered, uiState)}`;
@@ -5220,7 +5221,7 @@ export function renderRealEstateTabHtml(S, uiState = {}) {
               ${(pr.incidents||[]).some(d=>d.kind==='ceiling_water'&&d.status==='open')?`<button class="btn btn-sm" data-action="repair-ceiling-water" data-id="${pr.id}">Repair ceiling · ${esc(formatMoney(pr.incidents.find(d=>d.kind==='ceiling_water').quote.paid,S.country))}</button>`:''}
               ${(pr.conditionPct ?? 100) < 98 ? `<button class="btn btn-sm" data-action="renovate-prop" data-id="${pr.id}">Renovate · ${esc(formatMoney(renovationCost(pr), S.country))} (+5.5%)</button>` : ''}
               ${tenantWorkButtonsHtml(S, pr)}
-              ${(!pr.units?.length && pr.country === S.country && S.housing.currentHomeId !== pr.id) ? ((pr.landlord && pr.landlord.tenant && Number(pr.landlord.lease && pr.landlord.lease.monthsLeft) > 0) ? `<button class="btn btn-sm" disabled>Let for ${Math.round(Number(pr.landlord.lease.monthsLeft))} more ${Math.round(Number(pr.landlord.lease.monthsLeft)) === 1 ? 'month' : 'months'}</button>` : `<button class="btn btn-primary btn-sm" data-action="move-into-prop" data-id="${pr.id}">Move In</button>`) : ''}
+              ${(!pr.units?.length && pr.country === S.country && S.housing.currentHomeId !== pr.id) ? ((pr.landlord && pr.landlord.tenant && Number(pr.landlord.lease && pr.landlord.lease.monthsLeft) > 0) ? `<span class="hud-pill">Let for ${Math.round(Number(pr.landlord.lease.monthsLeft))} more ${Math.round(Number(pr.landlord.lease.monthsLeft)) === 1 ? 'month' : 'months'}</span>` : `<button class="btn btn-primary btn-sm" data-action="move-into-prop" data-id="${pr.id}">Move In</button>`) : ''}
               ${!pr.units?.length && S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-rent-prop" data-id="${pr.id}">${pr.rentedOut ? 'Stop Lease' : 'Lease Out'}</button>` : ''}
               ${!pr.units?.length && S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-tenant-mode" data-id="${pr.id}">${pr.tenantMode === 'short_term' ? 'Switch to long-term rent' : 'Rent to holiday guests'}</button><span class="muted" style="width:100%">Short stays, like Airbnb: more money when booked, but empty months, cleaning and wear. ${esc(holidayGuestsQuote(S, pr, effectiveMonthlyRentNative(S, { ...pr, tenantMode: 'long_term' })).line)}</span>` : ''}
               ${/* v2.45: the home you live in used to show NO lease button at all —
@@ -5598,7 +5599,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
         <select class="filter-select" data-filter="rePlanId" aria-label="Payment Plan">
           ${shownPlans.map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}${p.aprModel ? ` (${(eraMortgageApr(propMarket, S.year, p) * 100).toFixed(1)}%/yr est. ${S.year})` : ''}</option>`).join('')}
         </select>
-        <input type="search" class="filter-input" data-filter="reQuery" placeholder="Search developments, districts" value="${esc(uiState.reQuery || '')}">
+        <input type="search" class="filter-input" data-filter="reQuery" placeholder="Search developments, districts" aria-label="Search developments, districts" value="${esc(uiState.reQuery || '')}">
       </div>
 
       <div style="padding:10px;background:var(--bg-accent-warm);border-radius:8px;margin-bottom:10px">
@@ -6883,7 +6884,8 @@ function renderBanksSubtabHtml(S, cObj) {
         <h3>Deposits &amp; Certificates</h3>
         <span class="hud-pill mono">Credit Score: ${creditScore(S)}</span>
       </div>
-      <details class="tap-section" data-panel="fin-bank-list"><summary><span>Your bank</span><span class="hud-pill">${esc(S.money.bankName || 'none picked')} · ${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}% a year · tap to switch</span></summary>
+      <details class="tap-section" data-panel="fin-bank-list"><summary><span>Your bank</span><span class="hud-pill">${esc(S.money.bankName || 'none picked')} · ${(bankEffectiveSavingsRate(S, banksHere.find(b => b.name === S.money.bankName) || null) * 100).toFixed(2)}% a year${banksHere.length ? ' · tap to switch' : ''}</span></summary>
+      ${banksHere.length ? '' : `<p class="muted">No banks are listed for ${esc(getCountry(S.country).name)} in ${S.year} yet, so there is no bank to switch to. Your savings still earn the rate above.</p>`}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         ${banksHere.slice(0, 6).map(b => `
           <button class="btn btn-sm ${S.money.bankName === b.name ? 'btn-navy' : ''}" data-action="switch-bank" data-name="${esc(b.name)}">${esc(b.name)} · ${(bankEffectiveSavingsRate(S, b) * 100).toFixed(2)}%</button>
@@ -7042,6 +7044,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
     </div>
 
     <details class="card tap-section" data-panel="fin-card-list"><summary><span>Credit cards you can apply for (${catalogCards.length})</span><span class="hud-pill">${catalogCards.length ? esc(cardTierHeader(catalogCards)) : 'No credit cards are issued in your country yet'}</span></summary>
+      ${catalogCards.length ? '' : `<p class="muted">No credit cards are issued in ${esc(getCountry(S.country).name)} in ${S.year} yet, so there is nothing to apply for here.</p>`}
       ${catalogCards.map(spec => {
         const held = S.creditCards.some(c => c.catalogId === spec.id);
         const tooYoung = S.player.age < 21;
@@ -7052,7 +7055,7 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
             before, since the engine owns the real decision on open-card. The red cross and the chip now read the same number the engine tests (creditScore), so they can no longer disagree about one score. */''}
           ${examCardHtml({
             title: spec.name,
-            facts: `${esc((spec.tier || 'classic'))} tier`,
+            facts: new RegExp('\\b' + (spec.tier || 'classic') + '\\b', 'i').test(spec.name || '') ? '' : /* Weak4-D: 'RBC Visa Gold' + 'gold tier' read as a doubled word; the name already carries the tier, so the facts line stays empty rather than restating it */ `${esc((spec.tier || 'classic'))} tier`,
             figs: [
               /* A CARD WITH NO TERM RECORDED SAYS SO. These printed 580, 1.0% and 24% for a record that held
                  none of them, in the figures row a player reads before applying. */
@@ -7405,7 +7408,7 @@ export function renderGettingAroundHtml(S) {
   const job = S.career?.job, cm = job?.commute;
   if (S.career?.employed && cm && COMMUTE_LABEL[cm.mode] && Number(cm.minutesEach) > 0) gives.push(`Your way to work: ${COMMUTE_LABEL[cm.mode]}, about ${Math.round(Number(cm.minutesEach))} minutes each way.`);
   const busMin = commuteMinutes(S, 'bus'), carMin = commuteMinutes(S, 'car');
-  if (busMin != null && carMin != null && busMin > carMin) { const hrs = Math.round((busMin - carMin) * 2 * 21 / 60); gives.push(`Where you live, a car saves about ${busMin - carMin} minutes each way against the bus, around ${hrs} hours a month on a working month of 21 days.`); }
+  if (busMin != null && carMin != null && busMin > carMin) { const hrs = Math.round((busMin - carMin) * 2 * 21 / 60); gives.push(`Where you live, a car saves about ${busMin - carMin} minute${busMin - carMin === 1 ? '' : 's'} each way against the bus, around ${hrs} hour${hrs === 1 ? '' : 's'} a month on a working month of 21 days.`); }
   if (where === 'village') gives.push('A village has little city work. A car, with a valid licence, opens desk jobs in cities: finance, accounting, law, consulting, media, software and other tech and online work. Without one they are out of reach.');
   const givesHtml = `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">WHAT A CAR GIVES YOU</div>${gives.length ? gives.map(g => `<div style="font-size:0.82rem;${ink};padding-top:4px">${esc(g)}</div>`).join('') : `<div style="font-size:0.82rem;${sub};padding-top:4px">Where you live, a car does not save you time or open more jobs. What it gives you is the freedom to go where you like.</div>`}</div>`;
   return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden"><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(settlementPhrase(S))}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${givesHtml}</div>`;
@@ -8016,7 +8019,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       ${renderUsedCarsHtml(S)}
 
       ${S.country === 'egy' && eraCars.length === 0 ? '' : `<div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search car or brand" value="${esc(uiState.carQuery || '')}">
+        <input type="search" class="filter-input" data-filter="carQuery" placeholder="Search car or brand" aria-label="Search car or brand" value="${esc(uiState.carQuery || '')}">
         <select class="filter-select" data-filter="carClass" aria-label="Vehicle Class">
           <option value="all" ${clsFilter === 'all' ? 'selected' : ''}>All Classes</option>
           ${Object.entries(CAR_CLASS_WORDS).filter(([cl]) => eraCars.some(c => (c.class === 'luxury' ? 'lux' : c.class) === cl)).map(([cl, word]) => `<option value="${cl}" ${clsFilter === cl ? 'selected' : ''}>${word}</option>`).join('')}
@@ -8174,7 +8177,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       ` : ''}
 
       <div class="catalog-filter-bar tap-bar">
-        <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item" value="${esc(uiState.shopQuery || '')}">
+        <input type="search" class="filter-input" data-filter="shopQuery" placeholder="Find an item" aria-label="Find an item" value="${esc(uiState.shopQuery || '')}">
         <select class="filter-select" data-filter="shopCat" aria-label="Shop Category">
           ${cats.map(ct => `<option value="${ct}" ${ct === selCat ? 'selected' : ''}>${esc(shopCategoryLabel(ct))}</option>`).join('')}
         </select>
@@ -8392,7 +8395,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
         <span class="muted">${countWord(vacChosen ? leisure.length : leisureAll.length,'destination')} · calendar days spent travelling are limited each month</span>
       </div>
       <div class="catalog-filter-bar">
-        <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo..." value="${esc(uiState.vacQuery || '')}">
+        <input type="search" class="filter-input" data-filter="vacQuery" placeholder="Search Alps, Maldives, Tokyo..." aria-label="Search Alps, Maldives, Tokyo..." value="${esc(uiState.vacQuery || '')}">
       </div>
       ${vacChosen ? `<button type="button" class="btn btn-sm" data-action="travel-region" data-region="all">All regions</button>` : `<p class="muted">Choose a region, or search, to see destinations.</p><div class="shop-categories" aria-label="Regions">${[...regionCounts.entries()].sort((a,b)=>(a[0]==='home'?0:1)-(b[0]==='home'?0:1)).map(([k,n])=>`<button type="button" class="shop-category" data-action="travel-region" data-region="${esc(k)}"><span>${esc(k==='home'?'At home':(REGION_WORDS[k]||'Elsewhere'))}</span><span class="muted">${countWord(n,'destination')}</span></button>`).join('')}</div>`}
       ${vacChosen ? cataloguePagerHtml('travel-page', vacPg, 'destination') : ''}
@@ -8465,7 +8468,7 @@ export function renderMedicineCabinetHtml(S) {
       : cd.treatmentStatus === 'partial' ? 'Partly controlled, needs another round'
       : cd.treatmentStatus === 'failed' ? 'Treatment did not work. Try another course'
       : 'Untreated';
-    const meta = [cd.stage ? `stage ${esc(String(cd.stage))}` : '', `since ${esc(String(cd.sinceYear))}`].filter(Boolean).join(' · ');
+    const meta = [cd.stage ? `stage ${esc(String(cd.stage).replace(/^stage\s+/i, ''))}` : '', `since ${esc(String(cd.sinceYear))}`].filter(Boolean).join(' · ');
     let treatment = '';
     if (serious) {
       const courseLock = cd.treatmentStatus === 'treated' ? 'Condition controlled, ongoing care continues.' : cd.lastTreatmentPeriod === S.year * 12 + S.month ? 'You already took a course this month. Look again next month.' : '';

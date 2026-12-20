@@ -398,3 +398,8 @@ weak3-b-parity.test.js
 weak3-c-mortality-calibration.test.js
 weak3-d-furnishing-styles-split.test.js
 weak3-e-balance-probes.test.js
+weak4-a-choice-text.test.js
+weak4-b-land-parity.test.js
+weak4-c-godfile-split.test.js
+weak4-d-ui-sweep.test.js
+weak4-e-balance-probes.test.js
