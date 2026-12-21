@@ -1234,13 +1234,18 @@ export const BUSINESS_TYPES = [
     /* THE BOTTOM RUNG. Every other entry needs capital a salaried player cannot reach:
        12,000 USD for the software studio is 669,960 EGP in Egypt, against 198,000 of
        bank credit, so there was nothing on the shelf at a price a salary opens.
-       One person's counter costs 1,000 USD 2026 and clears about a minimum wage at the
-       cheapest rent. ownerOperated is a property of the ROW: the bottom rung of any
+       One person's counter clears about a minimum wage at the cheapest rent.
+       Weak7 integration: capital 1,500 -> 4,000 USD 2026 (fitout, bench, parts stock
+       and deposit for a mall counter). At 1,500 the counter returned 5.76x its launch
+       cash inside a year (household net 0.49x + SDE sale 5.27x, Egypt 2025 probe
+       trade-exit-yr1-repair_counter) — a repeatable launch-and-sell printer, not a
+       bottom rung. At 4,000 it returns 2.37x and is still the cheapest row by far.
+       ownerOperated is a property of the ROW: the bottom rung of any
        trade is you, and hiring is the first thing profit buys. The other rows keep
        their three staff. */
     "id": "repair_counter",
     "label": "Phone Repair & Accessories Counter",
-    "capitalUsd2026": 1500,
+    "capitalUsd2026": 4000,
     "monthlyRevUsd2026": 1500,
     "monthlyCostUsd2026": 950,
     "volatility": 0.3,

@@ -659,6 +659,53 @@ export function eraUsdCost(amountUsd, countryId, year) {
   return eraLocalCost(local2026, countryId, year);
 }
 
+/* Weak7-A: the local monthly basket a government fee or a family's
+   income is scaled against — food, utilities, transport and phone
+   from monthlyBasket2026 (no rent: rent is a housing choice, not a
+   counter fee), era-priced exactly, unrounded so small era figures
+   keep their fractions. MODELLED basis, not a sourced price. */
+export function monthlyBasketLocal(countryId, year) {
+  const c = COUNTRIES[countryId]?.monthlyBasket2026;
+  if (!c) return 0;
+  const basket2026 = (c.foodAdult || 0) + (c.utilities || 0) + (c.transport || 0) + (c.phoneInternet || 0);
+  return basket2026 * priceFactor(countryId, year) * liraDenominationFactor(countryId, year);
+}
+
+/* Weak7 ruling (Elsayed, 2026-12-21): a family's income is scaled
+   against the RENT-INCLUDED basket — food, utilities, transport,
+   phone and standard rent — because parents pay rent out of that
+   income. The passport counter fee above stays on the no-rent
+   basket. MODELLED basis, era-priced exactly like the no-rent one. */
+export function monthlyBasketWithRentLocal(countryId, year) {
+  const c = COUNTRIES[countryId]?.monthlyBasket2026;
+  if (!c) return 0;
+  const basket2026 = (c.foodAdult || 0) + (c.utilities || 0) + (c.transport || 0) + (c.phoneInternet || 0) + (c.rentStandard || 0);
+  return basket2026 * priceFactor(countryId, year) * liraDenominationFactor(countryId, year);
+}
+
+/* Weak7-A: a passport renewal is a local government counter fee, not
+   a $145 import converted at market FX (that priced it at 1.38
+   baskets in Egypt and 0.12 in the UAE). MODELLED: the fee is a
+   share of the issuing country's own monthly basket, the share
+   falling as the cost level rises (a poorer country's counter fee
+   bites harder), clamped to 0.10-0.22 of a basket. Egypt is anchored
+   to the judge-pinned 936 EGP of 2012: its share that year is
+   whatever 936 is of the 2012 basket, decaying toward the modelled
+   share as nominal fees lag inflation, and capped at one basket
+   before 2012. No other country's fee is sourced; all are modelled
+   from the basket, and screens carry the modelled mark. */
+export function passportFeeShare(countryId, year) {
+  const modelled = Math.max(0.10, Math.min(0.22, 0.221 - 0.08 * costLevelVsUsa(countryId)));
+  if (countryId !== 'egy') return modelled;
+  const y = Number(year) || REFERENCE_YEAR;
+  const anchorShare = 936 / monthlyBasketLocal('egy', 2012);
+  if (y < 2012) return Math.min(1, anchorShare + (2012 - y) * 0.002);
+  return modelled + (anchorShare - modelled) * Math.exp(-(y - 2012) / 4.55);
+}
+export function passportFeeLocal(countryId, year) {
+  return Math.max(1, Math.round(passportFeeShare(countryId, year) * monthlyBasketLocal(countryId, year)));
+}
+
 /* v477: consumer food and drink price level. A cafe cup is a market-priced good, so the basket-based costLevelVsUsa
    (food, utilities, transport, phone and rent) under-prices it outside the US. This factor lifts food and drink prices ONLY;
    rent, salaries and every other eraUsdCost caller are untouched. USA is exactly 1.
@@ -785,18 +832,27 @@ const STATUTORY_PUBLIC_MIN_WAGE_ROWS = {
    a pension floored with a wage figure would look authoritative and be wrong. */
 export const PENSION_MINIMUM_ROWS = {
   egy: [{
-    year: 1975, month: 1, untilYear: 2010, monthly: 138,
+    year: 1975, month: 1, untilYear: 2010, monthly: 138, anchorYear: 1997,
     source: 'National Authority for Social Insurance (maspero.eg, 10 June 2021): the minimum pension in 2010 and before it was 138 EGP'
   }]
 };
 /* The minimum pension in force, or nothing. Never a wage number, and never a sentence about the data: where the country or
-   the year has no sourced floor the caller simply leaves the line off the card. */
+   the year has no sourced floor the caller simply leaves the line off the card.
+   Weak7-A: the sourced 138 EGP stood flat 1975-2010, which in 1980 was
+   1.28x a 4x-basket gross — a minimum pension above a working wage.
+   MODELLED era scaling below the anchor: the row passes through 138
+   in 1997 (judge-pinned) and stays 138 to 2010 as sourced, and before
+   1997 it moves with Egypt's wage index, so its replacement share is
+   roughly the 1997 share in every era instead of exploding backwards. */
 export function statutoryMinPensionMonthly(countryId, year) {
   const rows = PENSION_MINIMUM_ROWS[countryId];
   if (!rows || !rows.length) return { monthly: null };
   const row = [...rows].reverse().find(r => year >= r.year && year <= (r.untilYear ?? Infinity));
   if (!row) return { monthly: null };
-  return { monthly: row.monthly, source: row.source };
+  const anchor = row.anchorYear || row.year;
+  const scaled = year >= anchor ? row.monthly
+    : Math.max(1, Math.round(row.monthly * wageFactor(countryId, year) / (wageFactor(countryId, anchor) || 1)));
+  return { monthly: scaled, source: row.source, modelled: year < anchor };
 }
 
 /* options.month (1-12) makes the effective date month-precise; options.datedOnly
