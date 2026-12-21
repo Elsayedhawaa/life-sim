@@ -29,9 +29,10 @@ const bizLoans = await import('../src/systems/businessLoans.js');
 const studyAbroad = await import('../src/systems/studyAbroadPlanning.js');
 const { GLOBAL_MARKET_ASSETS, marketAssetYield } = await import('../src/data/megaFinanceAndMarkets.js');
 const { childSupportQuote } = await import('../src/data/childSupportTables.js');
-const { unemploymentBenefitFor, convertCurrency } = await import('../src/data/economy.js');
+const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
+const landlord = await import('../src/systems/propertyLandlord.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -43,6 +44,46 @@ export const KNOWN_PROBE_BUGS = [
      repeat-same-job now refuses in checkJobApplication instead of
      re-hiring and resetting monthsInRole. Add an entry here only for
      a probe that fails because the game is wrong, with the bug named. */
+];
+
+/* Weak7 slice E expected fails, after integration: balance probes
+   still failing at the CORRECT band on the integrated tree, named
+   exactly. The count-pin tests assert the failing set is exactly
+   this list: a new failure breaks them, and a listed probe starting
+   to pass breaks them until the entry is removed here. Keys are
+   name|country|year. */
+export const WEAK7_E_EXPECTED_FAILS = [
+  /* Weak7 integration: slice A fixed cafe-exit-wide (sau/ind/bra),
+     passport-fee-basket (egy/ind/bra), pension-replacement-early
+     (egy 1980) and gold-spread-1965 (egy/usa/gbr); the 16 remaining
+     trade-exit-yr1 printers were fixed by raising setup capital on
+     those venture rows (repair_counter in institutions.js, the rest in
+     megaCareerEduMedical.js; revenue/cost rows untouched, same remedy
+     as Weak3-E's saas capital raise). Old -> new setup capital,
+     year-one total (net + SDE sale, x launch cash) before -> after:
+     repair_counter 1,500 -> 4,000 USD (5.76 -> 2.37), consulting
+     200,000 -> 475,000 EGP (4.77 -> 2.39), retail_shop 500,000 ->
+     1,050,000 EGP (3.77 -> 2.33), fashion_atelier 25,000 -> 42,000
+     (3.93 -> 2.37), audit_tax_firm 21,000 -> 35,000 (3.91 -> 2.39),
+     saas_ai_agency 27,000 -> 42,000 (3.70 -> 2.40), ev_service_hub
+     36,000 -> 49,000 (3.24 -> 2.39), exam_academy 16,000 -> 22,000
+     (3.21 -> 2.37), law_chambers 36,000 -> 47,000 (3.10 -> 2.39),
+     interior_arch 31,000 -> 40,000 (3.05 -> 2.38), agro_export
+     58,000 -> 72,000 (2.98 -> 2.40), dental_center 54,000 -> 67,000
+     (2.96 -> 2.39), solar_epc 42,000 -> 49,000 (2.76 -> 2.37),
+     community_pharmacy 34,000 -> 39,000 (2.71 -> 2.37), prop_brokerage
+     19,000 -> 21,000 (2.60 -> 2.36), diagnostic_lab 62,000 -> 68,000
+     (2.60 -> 2.37). Decomposition measured: retained cash 0 and sale
+     = 2.4x annual business net exactly on all 16, so the band was not
+     double-counting; business net alone was 0.82-2.20x launch capital
+     a year — earnings/capital, a repeatable launch-and-sell printer.
+     Parents' income: Elsayed ruled rent-included basket basis
+     (2026-12-21). Slice A had anchored to Egypt's multiple of the
+     no-rent basket while the probe read a later year's basket
+     against birth-year (capped 2015) incomes. Now the anchor and
+     the probe both use the rent-included basket in the birth year,
+     Egypt unchanged to the pound, and all 8 parents-income probes
+     pass at the same bands. Expected list is empty. */
 ];
 
 export const WEALTH = ['poor', 'middle', 'rich', 'ultra_rich'];
@@ -2007,7 +2048,10 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       econ.buyGold21k(S, 10);
       const q = econ.goldSaleQuote(S, 10); const c0 = S.money.cash;
       const r = econ.sellGold21k(S, 10);
-      return { pass: r.ok && S.money.cash - c0 === q.proceeds, value: q.proceeds, detail: `10g sale quote proceeds ${q.proceeds} (gross ${q.gross} less spread ${q.spread}), received ${S.money.cash - c0}` };
+      /* Weak7 integration: slice A's fractional gold makes proceeds a
+         2dp figure and the cash move carries float dust (46947.56000000052
+         received against 46947.56 quoted) — quote=charge to half a cent. */
+      return { pass: r.ok && Math.abs((S.money.cash - c0) - q.proceeds) <= 0.005, value: q.proceeds, detail: `10g sale quote proceeds ${q.proceeds} (gross ${q.gross} less spread ${q.spread}), received ${S.money.cash - c0}` };
     });
     probe('quote-old-age-settled', country, 2025, () => {
       const S = balAdult(country, 1e7); S.player.age = 80;
@@ -2197,7 +2241,7 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
     probe('wealth-class-parents', country, 2025, () => {
       const basket = balBasket(balanceAdult(country, 2025));
       const incomes = ['poor', 'middle', 'rich', 'ultra_rich'].map(w => {
-        const S = createNewLifeState({ country, birthYear: 2025, seed: 99, wealthClass: w });
+        const S = createNewLifeState({ country, birthYear: 2015, seed: 99, wealthClass: w });
         ensureExtendedState(S);
         return econ.parentsMonthlyIncomeLocal(S);
       });
@@ -2538,6 +2582,495 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const cleaner = priced.find(r => r.role === 'cleaner')?.q.monthlyLocal;
       return { pass: wagesOk && cook > cleaner && refused.every(r => !!r.q.msg), value: priced.length,
         detail: `${priced.map(r => `${r.role} ${Math.round(100 * r.q.monthlyLocal / basket) / 100} baskets`).join(', ')} (band 0.1-3 baskets/mo, cook dearer than cleaner)${refused.length ? `; refused by name: ${refused.map(r => `${r.role} (${r.q.msg})`).join(', ')}` : ''}` };
+    });
+  }
+  /* ---- Weak7 slice E expansion: the slice-A residuals probed at
+     the CORRECT band (expected pre-integration fails are named in
+     WEAK7_E_EXPECTED_FAILS, not band-bent), plus childcare/elder/
+     disability care, divorce settlement, estate family shares,
+     mortgage overpay (and the missing refinance route, named),
+     credit recovery, home-insurance claim EV, university ROI
+     wider, staff wage against revenue, property service charge
+     settled, and car total cost of ownership. Bands stated per
+     probe; fixtures named in details.
+     Genuine bug found and fixed in this slice: buyProperty's
+     instalment plan never passed markupShare (the compound route
+     did), so the deed read the whole instalment total, future
+     interest included, as principal — net-worth equity was
+     understated and early repayment saved no interest at all.
+     mortgage-overpay pins the fix. */
+
+  /* All-trade exit valuation, year one (Egypt, every venture row,
+     same fixture as trade-roi): an immediate sale cannot print
+     (<=0.85x capital, no settled earnings yet) and launch + one
+     settled year + sale cannot return over 2.5x capital — the
+     printer line weak6-d stated for the cafe, now applied to
+     every trade. A trade that dies or cannot be sold inside the
+     year (open contracts) is named; its total still counts. */
+  {
+    const majorIds = ['medicine', 'dentistry', 'pharmacy', 'engineering', 'architecture', 'cs', 'physiotherapy', 'veterinary', 'nursing', 'psychology', 'business', 'law', 'media', 'education', 'vocational'];
+    const rowIds = biz.listAllBusinessVentures(balanceAdult('egy', 2025)).map(r => r.id);
+    for (const trade of rowIds) {
+      probe(`trade-exit-yr1-${trade}`, 'egy', 2025, () => {
+        const S = balanceAdult('egy', 2025);
+        S.education.degrees = [...majorIds];
+        const ev = biz.evaluateBusinessLaunch(S, biz.findVentureRow(S, trade));
+        S.money.cash = Math.max(balBasket(S) * 12 * 30, (ev.capitalLocal || 0) * 4); S.money.savings = 0;
+        const c0 = S.money.cash;
+        const r = biz.createBusiness(S, trade, 'Balance Probe Trade');
+        if (!r.ok) return { pass: false, value: null, detail: `${trade} launch refused on scaled cash: ${r.msg}` };
+        const capital = c0 - S.money.cash;
+        const imm = clone(S); const ci = imm.money.cash;
+        const ri = biz.sellBusiness(imm, imm.career.businesses[0].id);
+        const immRatio = (imm.money.cash - ci) / capital;
+        const net = settleYearNet(S);
+        const alive = S.career.businesses[0];
+        const c1 = S.money.cash;
+        const rs = alive ? biz.sellBusiness(S, alive.id) : { ok: false, msg: 'closed inside the settled year' };
+        const proceeds = S.money.cash - c1;
+        const total = (net + proceeds) / capital;
+        const f = v => Math.round(1000 * v) / 1000;
+        return { pass: immRatio <= 0.85 && total <= 2.5, value: f(total),
+          detail: `${trade} capital ${Math.round(capital)}: immediate sale ${f(immRatio)}x capital (band <=0.85), year-one household net ${Math.round(net)} + sale ${Math.round(proceeds)}${rs.ok ? '' : ` (no sale: ${rs.msg})`} = ${f(total)}x capital (band <=2.5, the year-one printer line; valuation 0.7x capital + 2.8yr profit + retained cash is the slice-A residual); all-major degree fixture` };
+      });
+    }
+  }
+
+  /* Cafe exit in every balance country at the cafe's own line:
+     a cafe's earnings are thin (first-year ROI band <=0.65), so
+     net + sale over 1.75x capital inside year one is a printer
+     even though a professional firm may legitimately clear more. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('cafe-exit-wide', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const capital = c0 - S.money.cash;
+      const net = settleYearNet(S);
+      const c1 = S.money.cash;
+      const rs = biz.sellBusiness(S, S.career.businesses[0].id);
+      const proceeds = S.money.cash - c1;
+      const total = (net + proceeds) / capital;
+      const f = v => Math.round(1000 * v) / 1000;
+      return { pass: rs.ok && total <= 1.75, value: f(total),
+        detail: `cafe capital ${Math.round(capital)}: year-one net ${Math.round(net)} + sale ${Math.round(proceeds)} (${f(proceeds / capital)}x) = ${f(total)}x capital (band <=1.75 for a cafe; slice-A valuation residual)` };
+    });
+  }
+
+  /* Passport fee LEVEL against the local basket: a passport is a
+     local government fee, not an import — over a third of a
+     month's living basket is a dead document for a local earner,
+     under 2% of a basket is free. Quote=charge is already probed;
+     this is the level weak6-d named as residual. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('passport-fee-basket', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      S.legal.passports[0].expiresYear = 2025;
+      const q = visa.passportRenewalQuote(S, country);
+      const ratio = Math.round(1000 * q.feeLocal / balBasket(S)) / 1000;
+      return { pass: ratio >= 0.02 && ratio <= 0.35, value: ratio,
+        detail: `passport renewal fee ${q.feeLocal} = ${ratio} monthly living baskets (band 0.02-0.35; $145 at market FX is the slice-A residual)` };
+    });
+  }
+
+  /* Parents' income LEVELS by wealth class against the local
+     basket: poor parents earn under 1.5 baskets, middle under
+     3.5, rich under 10, ultra-rich under 80 — generous ceilings
+     a local family could actually live at, with floors so no
+     class is destitute. Order/steps already probed in weak6-d;
+     this is the absolute level it named as residual. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('parents-income-basket', country, 2015, () => {
+      /* Rent-included basket in the BIRTH year (Elsayed ruling
+         2026-12-21): parents' income is set at birth (birth year
+         caps at 2015) and rent is paid out of it, so income and
+         basket must be the same year and the basket must carry
+         standard rent. Reading a 2025 basket against 2015 incomes
+         punished high-inflation countries for the calendar, not
+         for the level. */
+      const basket = monthlyBasketWithRentLocal(country, 2015);
+      const bands = { poor: [0.25, 1.5], middle: [0.7, 3.5], rich: [2, 10], ultra_rich: [12, 80] };
+      const rows = Object.entries(bands).map(([w, [lo, hi]]) => {
+        const S = createNewLifeState({ country, birthYear: 2015, seed: 99, wealthClass: w });
+        ensureExtendedState(S);
+        const ratio = econ.parentsMonthlyIncomeLocal(S) / basket;
+        return { w, ratio, ok: ratio >= lo && ratio <= hi, lo, hi };
+      });
+      return { pass: rows.every(r => r.ok), value: Math.round(100 * rows[3].ratio) / 100,
+        detail: `parents' income in rent-included baskets (birth year 2015) ${rows.map(r => `${r.w} ${Math.round(100 * r.ratio) / 100} (band ${r.lo}-${r.hi})`).join(', ')}` };
+    });
+  }
+
+  /* Pension replacement in the early eras, same 0.2-0.85 band:
+     1965 and 1980. Egypt's flat 138 EGP minimum row (modelled
+     1975-2010, judge-pinned at 1997) replaces 1.28x a 4x-basket
+     gross in 1980 — the named residual, probed, not bent. */
+  for (const year of [1965, 1980]) for (const country of ['egy', 'usa', 'gbr', 'deu', 'sau']) {
+    probe('pension-replacement-early', country, year, () => {
+      const S = balanceAdult(country, year);
+      S.money.cash = 100000; S.money.savings = 0;
+      S.player.age = 67; S.career.yearsExperience = 35;
+      const gross = balBasket(S) * 4;
+      S.career.job = { monthlyGross: gross, salaryLocal: gross, title: 'Probe post', monthsInRole: 420, monthsAtFirm: 420 };
+      S.career.employed = true;
+      if (country === 'usa') {
+        const earningsByYear = {};
+        for (let y = year - 35; y < year; y++) earningsByYear[y] = { earnings: gross * 12, credits: 4 };
+        const gross2025 = balBasket(balanceAdult('usa', 2025)) * 4;
+        S.career.usSocialSecurity = { earningsByYear, earnings2026: gross2025 * 12 * 35, claimAge: 67 };
+      }
+      const proj = career.projectedPension(S);
+      const repl = Math.round(1000 * proj.monthly / gross) / 1000;
+      return { pass: repl >= 0.2 && repl <= 0.85, value: repl,
+        detail: `${year}: 35yr, last gross ${Math.round(gross)}/mo (4x era basket fixture), projected pension ${proj.monthly}/mo = replacement ${repl} (band 0.2-0.85${country === 'egy' && year === 1980 ? '; flat 138 EGP minimum row is the slice-A residual' : ''})` };
+    });
+  }
+
+  /* Gold spread in 1965 at a player's size (10g): the dealer's
+     1.5% spread must survive rounding at era prices — a zero
+     spread round-trip is a free store of value. The 100g spread
+     is named in the detail so the size of the rounding hole is
+     visible. */
+  for (const country of ['egy', 'usa', 'gbr']) {
+    probe('gold-spread-1965', country, 1965, () => {
+      const spreadAt = grams => {
+        const S = balanceAdult(country, 1965);
+        S.money.cash = 1e9; S.money.savings = 0;
+        const c0 = S.money.cash;
+        econ.buyGold21k(S, grams);
+        const buyCost = c0 - S.money.cash;
+        const c1 = S.money.cash;
+        econ.sellGold21k(S, grams);
+        return { buyCost, spread: Math.round(10000 * (1 - (S.money.cash - c1) / buyCost)) / 10000 };
+      };
+      const small = spreadAt(10), large = spreadAt(100);
+      return { pass: small.spread >= 0.005 && small.spread <= 0.04, value: small.spread,
+        detail: `1965: 10g buy ${small.buyCost}, round-trip spread ${small.spread} (band 0.005-0.04; zero by rounding is the slice-A residual); 100g spread ${large.spread} named` };
+    });
+  }
+
+  /* Childcare: one pre-school child for a working parent costs
+     a real share of the basket, two cost double, a school-age
+     child drops out of the bill. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('childcare-cost', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      hireAtMultiple(S, 4);
+      const addKid = (id, age) => { S.people[id] = { id, firstName: 'Probe', lastName: 'Child', age, alive: true, gender: 'f', residenceCountry: country, city: S.city, rel: { affection: 80, trust: 80 } }; S.relations.childIds = [...(S.relations.childIds || []), id]; };
+      addKid('probe_kid_2', 2);
+      const one = econ.childcareMonthlyCost(S);
+      addKid('probe_kid_4', 4);
+      const two = econ.childcareMonthlyCost(S);
+      S.people.probe_kid_4.age = 7;
+      const schoolAge = econ.childcareMonthlyCost(S);
+      const ratio = Math.round(1000 * one.total / balBasket(S)) / 1000;
+      return { pass: ratio >= 0.1 && ratio <= 1 && two.total === one.total * 2 && schoolAge.total === one.total,
+        value: ratio,
+        detail: `childcare one pre-school child ${one.total}/mo = ${ratio} baskets (band 0.1-1), two children ${two.total} (band exactly double), second child at school age back to ${schoolAge.total}; employed fixture, ${one.sourceNote || 'typical cost'}` };
+    });
+  }
+
+  /* Elder care in the countries old-age-care-cost did not reach,
+     same band; and disability care: a 45-year-old whose health
+     has fallen below 40 is eligible for the same carer at the
+     same price, a healthy 45-year-old is not — care is priced
+     by need, not only by age. */
+  for (const country of ['sau', 'deu', 'ind', 'bra', 'jpn']) {
+    probe('elder-care-wide', country, 2025, () => {
+      const S = balAdult(country, 1e8); S.player.age = 80;
+      const q = cls.oldAgeCareQuote(S);
+      const basket = balBasket(S);
+      const home = q.homeCarer.monthly / basket, hall = q.careHome.monthly / basket;
+      return { pass: q.eligible && home >= 0.3 && home <= 4 && hall > home && hall <= 8,
+        value: Math.round(hall * 100) / 100,
+        detail: `age 80: home carer ${q.homeCarer.monthly}/mo = ${Math.round(home * 100) / 100} baskets, care home ${q.careHome.monthly}/mo = ${Math.round(hall * 100) / 100} baskets (band carer 0.3-4, home dearer and <=8)` };
+    });
+  }
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('disability-care-cost', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      S.player.age = 45; S.player.vitals.health = 90;
+      const healthy = cls.oldAgeCareQuote(S);
+      S.player.vitals.health = 30;
+      const dis = cls.oldAgeCareQuote(S);
+      const ratio = Math.round(100 * dis.homeCarer.monthly / balBasket(S)) / 100;
+      return { pass: !healthy.eligible && dis.eligible && ratio >= 0.3 && ratio <= 4,
+        value: ratio,
+        detail: `age 45: healthy (health 90) eligible ${healthy.eligible}, health 30 eligible ${dis.eligible}, home carer ${dis.homeCarer.monthly}/mo = ${ratio} baskets (band 0.3-4; no separate disability benefit is modelled, the care route is the cost)` };
+    });
+  }
+
+  /* Divorce settlement share: a married homeowner's marital
+     assets are sold and the settlement paid out of the ledger —
+     the player must retain a real share (not stripped to
+     nothing, not keeping everything while the spouse gets
+     nothing named). Read from the settlement ledger rows
+     themselves, before a year of salary muddies it. */
+  for (const country of ['egy', 'usa', 'gbr', 'sau', 'deu']) {
+    probe('divorce-settlement-share', country, 2025, () => {
+      const S = marriedIn(country, 5e7);
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      S.money.cash = unit.price2026 * 2; S.money.savings = 0;
+      const buy = econ.buyProperty(S, unit.id, country, false, true);
+      if (!buy.ok) return { pass: false, value: null, detail: `home buy refused: ${buy.msg}` };
+      const assets0 = S.money.cash + S.housing.properties[0].valueInPlayerMoney;
+      const plan = fam.initiateDivorce(S);
+      if (S.activeScene) resolveActiveSceneChoice(S, 0);
+      for (let i = 0; i < 12 && S.relations.spouseIds.length; i++) {
+        S.year = 2026; S.month = i + 1;
+        econ.settleHouseholdMonth(S); fam.tickMarriageAndFamilyMonthly(S);
+      }
+      const rows = (S.ledger || []).filter(l => /Marital assets sold|Divorce settlement|Divorce legal fees|Prompt Mahr paid/i.test(l.label || ''));
+      const sale = rows.filter(l => /Marital assets sold/i.test(l.label)).reduce((n, l) => n + l.delta, 0);
+      const paidOut = -rows.filter(l => !/Marital assets sold/i.test(l.label)).reduce((n, l) => n + Math.min(0, l.delta), 0);
+      const retained = Math.round(1000 * (sale - paidOut) / assets0) / 1000;
+      return { pass: plan.ok && !S.relations.spouseIds.length && sale > 0 && retained >= 0.3 && retained <= 0.85,
+        value: retained,
+        detail: `marital assets ${Math.round(assets0)} (cash + home), sale ledgered ${Math.round(sale)}, settlement/fees/mahr paid out ${Math.round(paidOut)}, player retains ${retained} of marital assets from the settlement rows (band 0.3-0.85); married homeowner fixture, rows: ${rows.map(l => `${l.label} ${l.delta}`).join('; ')}` };
+    });
+  }
+
+  /* Estate family shares: spouse + son + daughter, cash estate.
+     The lines must sum to the distributable estate (no money
+     created or lost in the division), every share inside
+     0-100%, and the spouse's share a real one under the
+     country's own law (fara'id wife 1/8 with children, will
+     countries half, England legacy first). */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('estate-family-shares', country, 2025, () => {
+      const S = marriedIn(country, 5e7);
+      S.money.cash = balBasket(S) * 12 * 20; S.money.savings = 0;
+      for (const [id, age, gender] of [['probe_son', 10, 'm'], ['probe_dau', 8, 'f']]) {
+        S.people[id] = { id, firstName: id, lastName: 'Probe', fullName: `${id} Probe`, age, alive: true, gender, role: gender === 'f' ? 'daughter' : 'son', residenceCountry: country, nationality: country, citizenships: [country], city: S.city, rel: { affection: 80, trust: 80 } };
+        S.relations.childIds = [...(S.relations.childIds || []), id];
+      }
+      const rec = companyEstate.buildPlayerEstateRecord(S);
+      const st = rec.settlement || {};
+      const lines = st.lines || [];
+      const sum = lines.reduce((n, l) => n + (l.amount || 0), 0);
+      const spouse = lines.find(l => /wife|husband|spouse/i.test(l.relation || ''));
+      const reconciles = Math.abs(sum - (st.distributable ?? -1)) <= Math.max(4, lines.length * 2);
+      return { pass: reconciles && lines.length >= 3 && lines.every(l => (l.fraction ?? 0) >= 0 && (l.fraction ?? 0) <= 1)
+          && spouse && spouse.fraction >= 0.1 && spouse.fraction <= 1,
+        value: spouse ? Math.round(1000 * spouse.fraction) / 1000 : null,
+        detail: `${st.lawLabel || st.law}: distributable ${st.distributable}, ${lines.length} lines sum ${sum} (reconciles: ${reconciles}), spouse share ${spouse ? Math.round(1000 * spouse.fraction) / 1000 : 'none'} (band 0.1-1), lines ${lines.map(l => `${l.relation} ${Math.round(1000 * (l.fraction || 0)) / 1000}`).join(', ')}; married + son + daughter fixture` };
+    });
+  }
+
+  /* Mortgage overpay: paying a quarter of the PRINCIPAL early
+     must cut the instalments still to pay by more than the cash
+     handed over (the interest on the repaid part is never
+     charged) and shorten the term. Before this slice's fix the
+     deed read total instalments as principal and overpaying
+     saved exactly nothing. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('mortgage-overpay', country, 2025, () => {
+      const S = balAdult(country, 1e9); hireAtMultiple(S, 10);
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const r = econ.buyProperty(S, unit.id, country, true, true);
+      const p = S.housing.properties[0];
+      if (!r.ok || !p) return { pass: false, value: null, detail: `mortgage refused at 10x-basket salary fixture: ${r.msg}` };
+      const share = Math.min(0.9, Math.max(0, Number(p.installmentMarkupShare) || 0));
+      const principal = Math.round(p.installmentRemaining * (1 - share));
+      const owed0 = p.installmentRemaining, months0 = p.monthsLeft;
+      const pay = Math.round(principal * 0.25);
+      const rep = econ.repayPropertyDebtEarly(S, p.id, pay);
+      const saved = owed0 - p.installmentRemaining;
+      const ratio = Math.round(1000 * saved / pay) / 1000;
+      return { pass: rep.ok && share > 0 && principal < owed0 && ratio >= 1.05 && ratio <= 4.5
+          && p.monthsLeft < months0 && Math.abs(rep.principalLeft - principal * 0.75) <= 2,
+        value: ratio,
+        detail: `price ${unit.price2026}, instalments owed ${owed0} of which principal ${principal} (interest share ${Math.round(1000 * share) / 1000}); paying ${pay} of principal early cuts instalments by ${saved} = ${ratio}x the cash (band 1.05-4.5, interest saved), term ${months0} -> ${p.monthsLeft} months, principal left ${rep.principalLeft}; salary fixture` };
+    });
+  }
+  /* Refinance route: there is none — no export in either engine
+     reprices a mortgage. Named as a pass only in the sense that
+     the absence is measured, not assumed; overpay above is the
+     one early-exit route that exists. */
+  probe('mortgage-refinance-route', 'egy', 2025, () => {
+    const names = [...Object.keys(econ), ...Object.keys(cls)].filter(k => /refinanc/i.test(k));
+    return { pass: names.length === 0 && typeof econ.repayPropertyDebtEarly === 'function',
+      value: names.length,
+      detail: `refinance exports found: ${names.join(', ') || 'none'} — no refinance route is modelled (named limit); early principal repayment is the only mortgage exit besides sale` };
+  });
+
+  /* Credit recovery: a 450 score with clean settled months must
+     recover at a real but slow pace — neither frozen (a life
+     sentence) nor back to prime inside two years. With a loan
+     being paid on time the same pace must hold and no payment
+     may be recorded missed. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('credit-recovery', country, 2025, () => {
+      const S = balAdult(country, 0);
+      S.money.cash = balBasket(S) * 12 * 20; S.money.savings = 0;
+      hireAtMultiple(S, 4);
+      S.money.creditScore = 450;
+      for (let m = 0; m < 24; m++) { S.year = 2025 + Math.floor(m / 12); S.month = (m % 12) + 1; econ.settleHouseholdMonth(S); }
+      const gain = S.money.creditScore - 450;
+      return { pass: gain >= 30 && gain <= 90 && S.money.creditScore < 620, value: gain,
+        detail: `credit score 450 -> ${S.money.creditScore} over 24 clean settled months (+${gain}, band +30..+90 and still under 620); employed fixture, no new debt` };
+    });
+  }
+  for (const country of ['egy', 'usa']) {
+    probe('credit-recovery-loan', country, 2025, () => {
+      const S = balAdult(country, 0);
+      S.money.cash = balBasket(S) * 12 * 20; S.money.savings = 0;
+      hireAtMultiple(S, 4);
+      const loan = econ.takePersonalLoan(S, balBasket(S) * 12, 3);
+      S.money.creditScore = 450;
+      for (let m = 0; m < 24; m++) { S.year = 2025 + Math.floor(m / 12); S.month = (m % 12) + 1; econ.settleHouseholdMonth(S); }
+      const missed = (S.money.loans || []).reduce((n, l) => n + (l.missedMonths || 0), 0);
+      const gain = S.money.creditScore - 450;
+      return { pass: loan.ok && gain >= 30 && gain <= 90 && missed === 0, value: gain,
+        detail: `with a basket-year personal loan paid on time: score 450 -> ${S.money.creditScore} in 24 settled months (+${gain}, band +30..+90), missed months recorded ${missed}` };
+    });
+  }
+
+  /* Home-insurance claim EV: expected claim per year from the
+     game's own accident model (monthly chance x weighted damage
+     x claim after excess) against the premium actually charged.
+     Cover may be worth buying (EV over premium) but not a
+     printer (EV double the premium), and not dead (EV under a
+     quarter of it). Tenant-caused damage must claim nothing. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu', 'sau', 'ind']) {
+    probe('insurance-claim-ev-home', country, 2025, () => {
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const S = balAdult(country, unit.price2026 * 2);
+      const buy = econ.buyProperty(S, unit.id, country, false, true);
+      if (!buy.ok) return { pass: false, value: null, detail: `home buy refused: ${buy.msg}` };
+      const prop = S.housing.properties[0];
+      const rows = [];
+      for (const cover of ['basic', 'full']) {
+        landlord.setPropertyInsurance(S, prop.id, cover);
+        const q = landlord.propertyChargesForMonth(S, prop);
+        const weights = landlord.homeAccidentWeights(S, prop);
+        const totW = weights.reduce((n, x) => n + x.weight, 0);
+        const chance = landlord.homeAccidentMonthlyChance(S, prop);
+        let evYr = 0;
+        for (const a of landlord.HOME_ACCIDENTS) {
+          const wt = weights.find(x => x.key === a.key);
+          if (!wt) continue;
+          evYr += 12 * chance * (wt.weight / totW) * landlord.insuranceClaimFor(S, prop,
+            { costLocal: Math.round(unit.price2026 * a.pctOfValue), year: 2025, month: 6, coverAtDamage: cover, tenantCaused: a.tenantCaused });
+        }
+        rows.push({ cover, premYr: q.premiumLocal * 12, evYr, ratio: evYr / (q.premiumLocal * 12) });
+      }
+      const tenantClaim = landlord.insuranceClaimFor(S, prop,
+        { costLocal: Math.round(unit.price2026 * 0.04), year: 2025, month: 6, coverAtDamage: 'full', tenantCaused: true });
+      const f = v => Math.round(1000 * v) / 1000;
+      return { pass: rows.every(r => r.ratio >= 0.25 && r.ratio <= 1.75) && tenantClaim === 0,
+        value: f(rows[0].ratio),
+        detail: rows.map(r => `${r.cover} premium ${r.premYr}/yr, expected claim ${Math.round(r.evYr)}/yr = ${f(r.ratio)}x premium (band 0.25-1.75)`).join('; ')
+          + `; tenant-caused damage claims ${tenantClaim} (band 0, deposit pays); cheapest-listing fixture, accident chance ${landlord.homeAccidentMonthlyChance(S, prop)}/mo` };
+    });
+  }
+
+  /* University ROI wider: cheapest degree payback in the
+     countries tuition-roi did not reach, and the MEDIAN fee
+     payback in the original four (the median private fee is the
+     honest price of choosing, not the cheapest public seat). */
+  for (const country of ['sau', 'deu', 'ind', 'bra', 'jpn']) {
+    probe('university-roi-wide', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const fees = getUniversitiesFor(country, 2025).map(u => annualUniversityBudget(S, u)).sort((a, b) => a - b);
+      const deg = career.listAvailableJobs(S).filter(j => (j.reqDegrees || []).length)
+        .map(j => j.monthlyGross).sort((a, b) => a - b);
+      const med = deg[Math.floor(deg.length / 2)];
+      const payback = Math.round(100 * (fees[0] * 4) / (med * 12)) / 100;
+      const basketMult = Math.round(100 * med / balBasket(S)) / 100;
+      return { pass: payback <= 3 && basketMult >= 1.5, value: payback,
+        detail: `cheapest degree 4yr ${Math.round(fees[0] * 4)} = ${payback}x a year of median degree-job gross ${med}/mo (${basketMult}x basket, band payback <=3 and gross >=1.5 baskets); median fee ${Math.round(fees[Math.floor(fees.length / 2)])}/yr named` };
+    });
+  }
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('university-roi-median', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const fees = getUniversitiesFor(country, 2025).map(u => annualUniversityBudget(S, u)).sort((a, b) => a - b);
+      const deg = career.listAvailableJobs(S).filter(j => (j.reqDegrees || []).length)
+        .map(j => j.monthlyGross).sort((a, b) => a - b);
+      const med = deg[Math.floor(deg.length / 2)];
+      const medFee = fees[Math.floor(fees.length / 2)];
+      const payback = Math.round(100 * (medFee * 4) / (med * 12)) / 100;
+      return { pass: payback <= 6, value: payback,
+        detail: `median degree fee ${Math.round(medFee)}/yr, four years = ${payback}x a year of median degree-job gross ${med}/mo (band <=6 years of gross to repay the median choice; cheapest fee ${Math.round(fees[0])}/yr named)` };
+    });
+  }
+
+  /* Staff wage against revenue: a settled cafe month in its
+     twelfth month — wages plus employer costs as a share of
+     takings must be a real labour share (not free staff, not
+     wages eating the whole till), and pay per head a living
+     multiple of the basket. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('staff-wage-revenue', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      settleYearNet(S);
+      const b = S.career.businesses[0];
+      const pl = b?.lastPL;
+      if (!pl || !pl.revenue) return { pass: false, value: null, detail: 'cafe dead or no settled P&L after a year' };
+      const labour = (pl.wages + (pl.employerCosts || 0)) / pl.revenue;
+      const heads = Math.max(1, (b.staff || []).length);
+      const perHead = pl.wages / heads / balBasket(S);
+      const f = v => Math.round(1000 * v) / 1000;
+      return { pass: labour >= 0.04 && labour <= 0.45 && perHead >= 0.4 && perHead <= 4,
+        value: f(labour),
+        detail: `twelfth settled month: revenue ${pl.revenue}, wages ${pl.wages} + employer costs ${pl.employerCosts || 0} = labour share ${f(labour)} (band 0.04-0.45), ${heads} staff at ${Math.round(100 * perHead) / 100} baskets a head (band 0.4-4)` };
+    });
+  }
+
+  /* Property service charge settled: the catalogue service
+     figure actually leaves the household each month, as a sane
+     share of the same home's rent and of its price. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('property-service-charge', country, 2025, () => {
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const S = balAdult(country, unit.price2026 * 2);
+      const buy = econ.buyProperty(S, unit.id, country, false, true);
+      if (!buy.ok) return { pass: false, value: null, detail: `home buy refused: ${buy.msg}` };
+      S.month = 6; econ.settleHouseholdMonth(S);
+      const svc = S.money.lastMonthSummary?.service || 0;
+      const rent = econ.rentalMoveInQuote(S, unit).monthlyRent;
+      const svcRent = Math.round(1000 * svc / rent) / 1000;
+      const svcPrice = Math.round(10000 * svc * 12 / unit.price2026) / 10000;
+      return { pass: svc > 0 && svcRent >= 0.01 && svcRent <= 0.15 && svcPrice <= 0.01,
+        value: svcRent,
+        detail: `cheapest listing ${unit.price2026}: service charge settled ${svc}/mo = ${svcRent} of its rent quote ${rent}/mo (band 0.01-0.15), ${svcPrice} of price a year (band <=0.01); catalogue monthlyService2026 ${unit.monthlyService2026} named` };
+    });
+  }
+
+  /* Car total cost of ownership, five years: all-in purchase +
+     five years of fuel and comprehensive insurance - resale at
+     year five, against the sticker price and against a year of
+     living basket. A car that costs under half its price to own
+     for five years is free motoring; over 1.8x its price is a
+     trap; over 2.5 basket-years a year nobody local drives. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('car-tco-5yr', country, 2025, () => {
+      const S = balAdult(country, 5e7);
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      econ.setAutoInsuranceTier(S, 'compreh');
+      const q = econ.modestCarQuote(S);
+      const c0 = S.money.cash;
+      const r = econ.buyModestCarOutright(S);
+      if (!r.ok) return { pass: false, value: null, detail: `car buy refused: ${r.msg}` };
+      const paid = c0 - S.money.cash;
+      const car = S.cars[0];
+      const runYr = (econ.monthlyCarFuelCost(S, car) + econ.monthlyAutoInsurancePremium(S)) * 12;
+      const C = clone(S); C.year += 5; C.player.age += 5;
+      const cc0 = C.money.cash;
+      const sold = econ.sellVehicle(C, C.cars[0].id);
+      const resale = C.money.cash - cc0;
+      const tco = paid + runYr * 5 - resale;
+      const ratio = Math.round(1000 * tco / q.fullPrice) / 1000;
+      const basketYr = Math.round(100 * (tco / 5) / (balBasket(S) * 12)) / 100;
+      return { pass: sold.ok && ratio >= 0.5 && ratio <= 1.8 && basketYr <= 2.5,
+        value: ratio,
+        detail: `${q.name} sticker ${q.fullPrice}, all-in paid ${paid}, running ${Math.round(runYr)}/yr (fuel + comprehensive), resale at year five ${resale}: 5yr TCO ${Math.round(tco)} = ${ratio}x sticker (band 0.5-1.8), ${basketYr} basket-years a year (band <=2.5); licence fixture, service/registration outside Egypt not sourced and excluded, named` };
     });
   }
   return probes;
