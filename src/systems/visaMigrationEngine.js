@@ -2948,11 +2948,19 @@ export function applyConsularTouristVisa(S, visaId) {
   return lodgeTourist(S, spec, era, feeLocal, appKey, null, sponsorRecord, fundsSeen < reqBankLocal * 1.2);
 }
 
-function buildMonthlyGrace(S,q){const res=S.legal.residency;return {
+function buildMonthlyGrace(S,q){const res=S.legal.residency;
+        /* Weak8-B: go home or stay exposed was never the whole truth
+           once grace ends. The lawyer route the inspection scene
+           already prices is open before an inspection too: the same
+           modelled fee, the same even chance, a win buying the
+           same 60 days to legalise and a loss leaving the expired
+           status exactly as it was. */
+        const lawyerFee=Math.round(convertCurrency(2500,'usa',S.country,S.year));
+        return {
         key: `grace_expired_${q.year}_${q.month}`,
         category: 'visa',
         title: `Visa Grace Period Expired (${q.year})`,
-        text: `Your recorded grace period in ${countryNameInSentence(S.country)} has ended. Passport now records expired status. Inspection and return risks apply, not a statement of current local law.`,
+        text: `Your recorded grace period in ${countryNameInSentence(S.country)} has ended. Passport now records expired status. Inspection and return risks apply, not a statement of current local law. A lawyer can argue for a stay for ${formatMoney(lawyerFee,S.country)}: a win buys 60 days to legalise your status, and a loss leaves the expired status unchanged with the fee gone.`,
         choices: [
           {
             label: `Use return-home route to ${countryNameInSentence(S.homeCountry)}`,
@@ -2965,6 +2973,24 @@ function buildMonthlyGrace(S,q){const res=S.legal.residency;return {
             label: 'Remain for now · status unchanged',
             effect: (st) => {
               recordJournal(st, `Kept the current expired status in ${countryNameInSentence(st.country)}. No job or permit was granted.`, 'visa');
+            }
+          },
+          {
+            label: `Hire a lawyer to argue for a stay · ${formatMoney(lawyerFee,S.country)}`,
+            available: st => st.money.cash>=lawyerFee,
+            lockReason: () => `The lawyer is ${formatMoney(lawyerFee,S.country)} and you hold ${formatMoney(Math.max(0,Math.round(S.money.cash)),S.country)} in cash.`,
+            effect: (st) => {
+              walletMove(st,-lawyerFee,'Immigration lawyer, stay application','visa');
+              st.legal.expiredStatusLawyer={country:st.country,year:st.year,month:st.month,fee:lawyerFee};
+              if(chance(st,0.5)){
+                st.legal.expiredStatusLawyer.outcome='stay_won';
+                transitionResidency(st,'grace_period',{permitName:'Appeal Won (60-Day Grace)',graceMonthsLeft:2});
+                recordJournal(st,`Your lawyer won a stay in ${countryNameInSentence(st.country)} for ${formatMoney(lawyerFee,st.country)}. You have 60 days to legalise your status.`,'visa');
+              }else{
+                st.legal.expiredStatusLawyer.outcome='refused';
+                st.player.vitals.stress=clamp(st.player.vitals.stress+5);
+                recordJournal(st,`Your lawyer argued for a stay in ${countryNameInSentence(st.country)} for ${formatMoney(lawyerFee,st.country)} and lost. Your status is still expired, and the fee is gone.`,'visa');
+              }
             }
           }
         ]

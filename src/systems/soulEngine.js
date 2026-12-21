@@ -3109,6 +3109,67 @@ export function buildBereavementScene(S, notice) {
     const fortuneHomeScene = !assetScene ? buildFortuneHomeScene(S) : null;
     const beatText = 'The burial is done. Now the family goes through what ' + p.firstName + ' left behind. '
       + estateSentence(S, p, notice) + fortuneLine + fortuneHomeLine + (assetScene ? ' ' + assetScene.text : '');
+    /* Weak8-B: let probate run was the only answer on a divided
+       estate with nothing to keep or co-own, but a share can be
+       given up. Renouncing moves the player's exact line to the
+       other heirs by their recorded fractions; giving it to
+       charity moves it to the charity line probate already pays.
+       Both are locked where there is no divided share to give, or
+       where a company also passes to the player, because giving up
+       the cash while keeping the company would not be giving up
+       the share. The family fortune, where there is one, is a
+       separate settlement and is not touched. */
+    const mineLine = notice.settlement?.lines?.find(l => l.id === 'player');
+    const otherLines = (notice.settlement?.lines || []).filter(l => l.id !== 'player');
+    const companyToPlayer = (notice.settlement?.companies || []).some(c => c.heirId === 'player');
+    const giveUpLock = (toHeirs) => {
+      if (beatAnswered(S)) return 'You have already answered this.';
+      if (!notice.settlement || !mineLine || !(mineLine.amount > 0))
+        return 'There is no divided share of yours on this record to give up.';
+      if (companyToPlayer)
+        return 'A company in this estate also passes to you, so the cash share cannot be given up on its own.';
+      if (toHeirs && !otherLines.length)
+        return 'There are no other heirs on this record. The charity choice is the way to give the share up.';
+      return '';
+    };
+    const giveUpShare = (st, toHeirs) => {
+      if (beatAnswered(st) || giveUpLock(toHeirs)) return;
+      const split = structuredClone(notice.settlement);
+      const mine = split.lines.find(l => l.id === 'player');
+      const amount = mine.amount;
+      const others = split.lines.filter(l => l.id !== 'player');
+      mine.amount = 0;
+      if (toHeirs) {
+        const weights = others.map(l => Math.max(0, Number(l.fraction) || 0));
+        const totalWeight = weights.reduce((n, w) => n + w, 0) || others.length;
+        let handed = 0;
+        others.forEach((l, i) => {
+          const extra = i === others.length - 1 ? amount - handed
+            : Math.floor(amount * (totalWeight ? (weights[i] || 0) / totalWeight : 1 / others.length));
+          l.amount += extra; handed += extra;
+        });
+        split.playerShareRenounced = { amount, to: 'heirs' };
+      } else {
+        split.charity = (Number(split.charity) || 0) + amount;
+        split.playerShareRenounced = { amount, to: 'charity' };
+      }
+      st.legal.estateBeatReplies ??= {};
+      st.legal.estateBeatReplies[beatKey] = { year: st.year, month: st.month, choice: toHeirs ? 'renounced' : 'charity', amount };
+      if (toHeirs) {
+        for (const l of others) {
+          const heir = st.people[l.id];
+          if (heir?.alive) rememberDeed(st, heir, 'helped_money',
+            `You gave up your share of ${p.firstName}’s estate so the other heirs would have it.`,
+            { affection: 4, trust: 6 });
+        }
+        recordJournal(st, `You gave up your ${formatMoney(amount, estateCountry)} share of ${p.firstName}’s personal estate to the other heirs. Probate will pay it to them by their shares, and none of it comes to you.`, 'inheritance');
+      } else {
+        st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
+        recordJournal(st, `You gave your ${formatMoney(amount, estateCountry)} share of ${p.firstName}’s personal estate to charity. Probate will pay it to charity, and none of it comes to you.`, 'inheritance');
+      }
+      const dueAbs = (notice.year || st.year) * 12 + (notice.month || st.month || 1) + (notice.probateMonths || 2);
+      startProbate(st, { ...notice, settlement: split, dueYear: notice.dueYear || split.dueYear || Math.floor((dueAbs - 1) / 12), dueMonth: notice.dueMonth || split.dueMonth || ((dueAbs - 1) % 12) + 1 }, 'sell');
+    };
     const choices = assetScene ? assetScene.choices : fortuneHomeScene ? fortuneHomeScene.choices : [{
       label: notice.settlement ? 'Let probate run its course' : 'Accept your share',
       available: () => !beatAnswered(S),
@@ -3119,6 +3180,16 @@ export function buildBereavementScene(S, notice) {
         st.legal.estateBeatReplies[beatKey] = { year: st.year, month: st.month };
         finishEstate(st, false);
       }
+    }, {
+      label: mineLine?.amount > 0 ? `Give up your share to the other heirs · ${formatMoney(mineLine.amount, estateCountry)}` : 'Give up your share to the other heirs',
+      available: () => !giveUpLock(true),
+      lockReason: () => giveUpLock(true),
+      effect: st => giveUpShare(st, true)
+    }, {
+      label: mineLine?.amount > 0 ? `Give your share to charity · ${formatMoney(mineLine.amount, estateCountry)}` : 'Give your share to charity',
+      available: () => !giveUpLock(false),
+      lockReason: () => giveUpLock(false),
+      effect: st => giveUpShare(st, false)
     }];
     return { key: beatKey, category: 'family', maxPerLife: 99, recurring: true, speakerId: notice.speakerId, bereavementSnapshot: notice, title: p.firstName + '\u2019s estate', text: beatText, choices };
   }
@@ -3239,7 +3310,9 @@ function payPendingEstate(S, entry) {
         });
       } else {
         const fortuneCash = split.fortune?.playerCash || 0;
-        recordJournal(S, fortuneCash > 0
+        recordJournal(S, split.playerShareRenounced
+          ? 'Probate finished on ' + p.fullName + '\u2019s estate. Your ' + money(split.playerShareRenounced.amount) + ' share went to ' + (split.playerShareRenounced.to === 'charity' ? 'charity' : 'the other heirs') + ', as you chose, and no cash from the personal estate came to you' + (fortuneCash > 0 ? '; the family fortune pays you ' + formatMoney(fortuneCash, S.country) + ' in cash at this same probate.' : '.')
+          : fortuneCash > 0
           ? 'Probate finished on ' + p.fullName + '\u2019s estate. From the personal estate your share was the things you kept; the family fortune pays you ' + formatMoney(fortuneCash, S.country) + ' in cash at this same probate, so ' + formatMoney(fortuneCash, S.country) + ' in cash changes hands altogether.'
           : 'Probate finished on ' + p.fullName + '\u2019s estate. Your share was the things you kept; no cash changed hands.', 'inheritance');
       }
