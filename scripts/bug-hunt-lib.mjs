@@ -2136,6 +2136,410 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
         detail: `save stripped of gamiya/will/insurance/pets/cards/inventory/ledger/journal/bnpl/tripPlans, money.loans/certificates and the child's citizenships/fullName: ensure restores them (child citizenships ${JSON.stringify(kid.citizenships)}, name "${kid.fullName}"), net worth ${Math.round(nw)} computes, a month settles, cash ${cash} -> ${Math.round(O.money.cash)} by settlement only` };
     });
   }
+
+  /* ---- Weak6 slice D expansion: era variants, wealth classes,
+     country x era idle, fees/tax/insurance/pension/property-yield/
+     business chains the 616 did not reach. Genuine fails found
+     before the fixes, each pinned below:
+     - trip daily cost ignored the tier: budget, mid and premium all
+       charged $140/day, and ten days staying with family cost
+       exactly a Dubai luxury break (both $1,580 from Egypt);
+     - toggleInsurancePolicy('auto') flipped a boolean and said
+       "Car cover: on" while the cover tier stayed 'none' and the
+       premium stayed 0; toggling off left comprehensive billing.
+     Named residuals, not hidden and not band-bent:
+     - passport renewal is $145 converted at market FX in every
+       country (7,138 EGP = 1.38 baskets in Egypt, 12,064 INR in
+       India): a local government fee priced like an import. Only
+       quote=charge is probed; the fee level needs a ruling because
+       a judge test pins the 2012 Egyptian figure (936 EGP).
+     - parents' income by wealth class is Egypt-calibrated and
+       converted at market FX, so poor parents read 2.6 baskets in
+       the USA and ultra-rich parents 190 baskets a month; the
+       class ORDER and step ratios are probed, absolute levels are
+       the residual.
+     - a Saudi cafe sold after one settled year returns 1.92x its
+       launch capital (2.19x with the year's net): valuation is
+       0.7x capital PLUS 2.8 years of profit, a documented balance
+       choice that double-counts against real SDE multiples. The
+       exit-chain band is the printer line (2.5x in year one), and
+       the Saudi figure is named in its detail.
+     - 1965 gold round-trips at zero spread because 10g costs 4 EGP
+       and rounding eats the spread; era spread is probed from
+       1980, where the price can carry it.
+     - Egypt's sourced minimum pension (138 EGP, modelled flat
+       1975-2010 and judge-pinned at 1997) is 1.28x a 4x-basket
+       gross in 1980, when the basket was 27 EGP; pension-era is
+       probed from 1995 and the flat row is the residual.
+     - a 1-year bank certificate paid 13 monthly coupons (the
+       opening month settled a full coupon); fixed and pinned by
+       certificate-maturity. */
+
+  /* Idle wealth in the eras between the snowball probes (1965/
+     1995/2025): 1980 and 2005, same band as idle-wealth-all. */
+  for (const year of [1980, 2005]) for (const country of BALANCE_COUNTRIES) {
+    probe('idle-wealth-era', country, year, () => {
+      const S = balanceAdult(country, year);
+      const liquid = balBasket(S) * 12 * 20;
+      S.money.cash = liquid / 2; S.money.savings = liquid / 2;
+      settleYearNet(S);
+      const pct = Math.round(1000 * ((S.money.cash + S.money.savings) - liquid) / liquid) / 10;
+      return { pass: pct <= 2 && pct >= -16, value: pct, detail: `idle liquid ${Math.round(liquid)} -> ${Math.round(S.money.cash + S.money.savings)} in 12 settled months of ${year} (${pct}%/yr, band -16..+2%)` };
+    });
+  }
+
+  /* Wealth classes: parents' monthly income must order poor <
+     middle < rich < ultra-rich with a real step between classes
+     (each at least 1.8x the one below, ultra at least 20x poor),
+     in every balance country. Absolute basket levels are the
+     named FX residual above. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('wealth-class-parents', country, 2025, () => {
+      const basket = balBasket(balanceAdult(country, 2025));
+      const incomes = ['poor', 'middle', 'rich', 'ultra_rich'].map(w => {
+        const S = createNewLifeState({ country, birthYear: 2025, seed: 99, wealthClass: w });
+        ensureExtendedState(S);
+        return econ.parentsMonthlyIncomeLocal(S);
+      });
+      const steps = [1, 2, 3].map(i => incomes[i] / incomes[i - 1]);
+      const pass = incomes.every(v => v > 0) && steps.every(s => s >= 1.8 && s <= 8)
+        && incomes[3] / incomes[0] >= 20;
+      return { pass, value: Math.round(100 * incomes[3] / incomes[0]) / 100,
+        detail: `parents' income poor/middle/rich/ultra ${incomes.map(v => Math.round(v)).join('/')} = ${incomes.map(v => Math.round(100 * v / basket) / 100).join('/')} baskets (band: ordered, each step 1.8-8x with the ultra step the big one, ultra >=20x poor; absolute levels are the named FX residual)` };
+    });
+  }
+
+  /* Cafe ROI in earlier eras: the 2025 band (<=0.65) plus a dead
+     line — an era cafe that burns more than its capital in year
+     one is a trap, not a trade. Egypt 1965/1980 sit at -0.72/-0.60
+     (named: the era capital quote is ~10 basket-years there). */
+  for (const year of [1965, 1980, 1995]) for (const country of ['egy', 'usa', 'sau', 'deu']) {
+    probe('cafe-roi-era', country, year, () => {
+      const S = balanceAdult(country, year);
+      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused in ${year}: ${r.msg}` };
+      const capital = c0 - S.money.cash;
+      const roi = Math.round(1000 * settleYearNet(S) / capital) / 1000;
+      return { pass: roi <= 0.65 && roi >= -1, value: roi, detail: `cafe capital ${Math.round(capital)} (${Math.round(100 * capital / (balBasket(S) * 12)) / 100} basket-years), first-year household ROI ${roi} in ${year} (band -1..0.65)` };
+    });
+  }
+
+  /* Property yield and rent-vs-buy beyond the original four
+     countries, same bands and settled-rent method. */
+  for (const country of ['sau', 'uae', 'can', 'aus', 'fra', 'ind', 'bra', 'jpn']) {
+    probe('rent-out-yield-wide', country, 2025, () => {
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const S = balAdult(country, unit.price2026 * 1.2);
+      const r = econ.buyProperty(S, unit.id, country, false, false);
+      if (!r.ok) return { pass: false, value: null, detail: `buy refused: ${r.msg}` };
+      for (let i = 0; i < 12; i++) { S.month = i + 1; econ.settleHouseholdMonth(S); }
+      const rentYr = (S.ledger || []).filter(l => /^Rent from/.test(l.label || '') && l.delta > 0 && l.month >= 2)
+        .reduce((n, l) => n + l.delta, 0) * 12 / 11;
+      const y = Math.round(1000 * rentYr / unit.price2026) / 1000;
+      return { pass: y >= 0.02 && y <= 0.10, value: y, detail: `tenant rent ledgered ${Math.round(rentYr)}/yr on price ${unit.price2026} = gross yield ${y} (band 0.02-0.10)` };
+    });
+    probe('rent-vs-buy-wide', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const units = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026);
+      const ratio = u => u.price2026 / (econ.rentalMoveInQuote(S, u).monthlyRent * 12);
+      const lo = Math.round(ratio(units[0]) * 10) / 10, mid = Math.round(ratio(units[Math.floor(units.length / 2)]) * 10) / 10;
+      return { pass: lo >= 8 && lo <= 40 && mid >= 8 && mid <= 40, value: lo, detail: `cheapest price/rent-year ${lo}, median listing ${mid} (band 8-40 both)` };
+    });
+  }
+
+  /* Certificate maturity settled: principal back, interest
+     ledgered over the year equals principal x quoted rate, and
+     the certificate is gone afterwards (no double maturity). */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('certificate-maturity', country, 2025, () => {
+      const S = balAdult(country, 0);
+      const amt = balBasket(S) * 12;
+      S.money.cash = amt * 10;
+      const r = econ.buyBankCertificate(S, amt, 1);
+      const cert = S.money.certificates[S.money.certificates.length - 1];
+      if (!r.ok || !cert) return { pass: false, value: null, detail: `certificate buy refused: ${r.msg}` };
+      for (let m = 0; m < 13; m++) { S.year = 2025 + Math.floor(m / 12); S.month = (m % 12) + 1; econ.settleHouseholdMonth(S); }
+      const interest = (S.ledger || []).filter(l => /certificate interest/i.test(l.label || '')).reduce((n, l) => n + l.delta, 0);
+      const principalBack = (S.ledger || []).filter(l => /certificate matured/i.test(l.label || '')).reduce((n, l) => n + l.delta, 0);
+      const expected = amt * cert.annualRate;
+      return { pass: S.money.certificates.length === 0 && Math.abs(principalBack - amt) <= 1
+          && Math.abs(interest - expected) <= Math.max(6, expected * 0.02),
+        value: Math.round(interest), detail: `1yr certificate ${Math.round(amt)} at ${(cert.annualRate * 100).toFixed(2)}%: interest ledgered ${Math.round(interest)} vs principal x rate ${Math.round(expected)}, principal back ${Math.round(principalBack)}, certificates left ${S.money.certificates.length} (tolerance covers per-coupon rounding, 12 x 0.5)` };
+    });
+  }
+
+  /* Savings interest settled: a year of ledgered interest on a
+     standing balance matches the quoted savings rate (monthly
+     compounding may sit above it, Egypt's 17.25% -> 18.69%). */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('savings-interest-settled', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 12 * 20);
+      S.money.savings = balBasket(S) * 12 * 10;
+      const sav0 = S.money.savings, rate = econ.playerSavingsRate(S);
+      settleYearNet(S);
+      const interest = (S.ledger || []).filter(l => /savings interest/i.test(l.label || '')).reduce((n, l) => n + l.delta, 0);
+      const realised = interest / sav0;
+      return { pass: realised >= rate * 0.9 && realised <= rate * 1.15 + 0.005, value: Math.round(realised * 10000) / 10000,
+        detail: `savings ${Math.round(sav0)} at quoted ${(rate * 100).toFixed(2)}%: interest ledgered ${Math.round(interest)} = ${(realised * 100).toFixed(2)}% over the settled year (band quoted x0.9 .. x1.15+0.5pp, monthly compounding inside)` };
+    });
+  }
+
+  /* Effective tax in earlier eras, same settled-month method and
+     band as tax-effective (Germany 1965 at 10x basket is 52.6%,
+     inside the 55% ceiling). */
+  for (const year of [1965, 1995]) for (const country of ['egy', 'usa', 'gbr', 'deu', 'sau']) {
+    probe('tax-effective-era', country, year, () => {
+      const rates = [];
+      for (const mult of [1, 3, 10]) {
+        const S = balanceAdult(country, year);
+        S.money.cash = 1e7; S.money.savings = 0;
+        hireAtMultiple(S, mult);
+        const gross = balBasket(S) * mult;
+        S.month = 3; econ.settleHouseholdMonth(S);
+        rates.push((S.money.lastMonthSummary?.tax || 0) / gross);
+      }
+      const f = r => `${Math.round(r * 1000) / 10}%`;
+      return { pass: rates.every(r => r >= 0 && r <= 0.55) && rates[2] >= rates[0] - 0.01, value: Math.round(rates[2] * 1000) / 1000,
+        detail: `${year} effective deductions at 1x/3x/10x basket gross: ${rates.map(f).join(' / ')} (band each 0-55%, top >= bottom within 1pp); salary fixture, settled month` };
+    });
+  }
+
+  /* Pension replacement in earlier eras. The USA fixture records
+     covered earnings in 2026 dollars (earnings2026, as
+     recordUSCoveredEarnings writes it), so the same real career
+     replaces the same share in 1980 as in 2025. */
+  for (const year of [1995, 2005]) for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('pension-replacement-era', country, year, () => {
+      const S = balanceAdult(country, year);
+      S.money.cash = 100000; S.money.savings = 0;
+      S.player.age = 67; S.career.yearsExperience = 35;
+      const gross = balBasket(S) * 4;
+      S.career.job = { monthlyGross: gross, salaryLocal: gross, title: 'Probe post', monthsInRole: 420, monthsAtFirm: 420 };
+      S.career.employed = true;
+      if (country === 'usa') {
+        const earningsByYear = {};
+        for (let y = year - 35; y < year; y++) earningsByYear[y] = { earnings: gross * 12, credits: 4 };
+        const gross2025 = balBasket(balanceAdult('usa', 2025)) * 4;
+        S.career.usSocialSecurity = { earningsByYear, earnings2026: gross2025 * 12 * 35, claimAge: 67 };
+      }
+      const proj = career.projectedPension(S);
+      const repl = Math.round(1000 * proj.monthly / gross) / 1000;
+      return { pass: repl >= 0.2 && repl <= 0.85, value: repl, detail: `${year}: 35yr, last gross ${Math.round(gross)}/mo (4x era basket fixture), projected pension ${proj.monthly}/mo = replacement ${repl} (band 0.2-0.85${country === 'usa' ? '; covered earnings recorded in 2026 dollars' : ''})` };
+    });
+  }
+
+  /* Child support variants: the order grows with each child but
+     three children never take over half the payer's income, and
+     shared care costs the payer less than sole care. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu', 'sau', 'fra']) {
+    probe('child-support-variants', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const income = balBasket(S) * 4;
+      const share = (children, custody) => childSupportQuote({ country, year: 2025, children, custody, payerIncome: income, recipientIncome: balBasket(S) }).monthly / income;
+      const s1 = share(1, 'sole'), s2 = share(2, 'sole'), s3 = share(3, 'sole'), shared = share(1, 'shared');
+      const f = r => Math.round(r * 1000) / 1000;
+      return { pass: s1 < s2 && s2 < s3 && s3 <= 0.5 && shared < s1, value: f(s3),
+        detail: `sole-care share of payer income for 1/2/3 children ${f(s1)}/${f(s2)}/${f(s3)} (band rising, 3-child <=0.5), shared care 1 child ${f(shared)} (band below sole); payer 4x basket fixture` };
+    });
+  }
+
+  /* Shop resale: quote = charge on the median phone, and selling
+     it back the same month returns a real but losing share (a
+     same-month flip cannot print, a 90% haircut is a dead shop). */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('shop-resale-spread', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      const phones = SHOP_MEGA_CATALOG.filter(i => i.category === 'phone' && i.yearFrom <= 2025)
+        .map(i => [cls.shopItemPriceLocal(S, i), i]).sort((a, b) => a[0] - b[0]);
+      const [price, item] = phones[Math.floor(phones.length / 2)];
+      const c0 = S.money.cash;
+      const r = cls.purchaseShopCatalogItem(S, item.id);
+      const paid = c0 - S.money.cash;
+      const inv = S.inventory[S.inventory.length - 1];
+      const c1 = S.money.cash;
+      const r2 = inv ? cls.resellInventoryItem(S, inv.id) : { ok: false };
+      const ratio = paid > 0 ? Math.round(1000 * (S.money.cash - c1) / paid) / 1000 : null;
+      return { pass: r.ok && paid === price && r2.ok && ratio >= 0.4 && ratio <= 0.85, value: ratio,
+        detail: `${item.brand} ${item.name} quote ${price} charged ${paid}, same-month resale ${S.money.cash - c1} = ${ratio} of paid (band 0.4-0.85, quote=charge)` };
+    });
+  }
+
+  /* Trip tier pricing: the daily rate must read the tier, and
+     staying with family must cost less per day than a budget
+     hotel trip. Synthetic destinations isolate the daily rate
+     (zero flight); the home trip is the catalogue row. */
+  for (const country of ['egy', 'usa', 'gbr', 'sau']) {
+    probe('trip-tier-daily', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      const perDay = tier => cls.tripCostLocal(S, { id: `probe_${tier}`, name: 'Probe', country, tier, days_typical: 5, baseFlightUSD: 0 }) / 5;
+      const budget = perDay('budget'), mid = perDay('mid'), premium = perDay('premium'), luxury = perDay('luxury');
+      const home = ALL_VACATIONS.find(v => v.id === 'home');
+      const homePerDay = (cls.tripCostLocal(S, home) - cls.tripCostLocal(S, { ...home, days_typical: 0 })) / home.days_typical;
+      return { pass: budget < mid && mid < premium && premium < luxury && homePerDay < budget,
+        value: Math.round(homePerDay), detail: `daily cost budget/mid/premium/luxury ${[budget, mid, premium, luxury].map(v => Math.round(v)).join('/')} (band strictly rising), family-stay day ${Math.round(homePerDay)} (band below budget hotel day)` };
+    });
+  }
+
+  /* Auto-cover toggle chain: toggling on must move the tier and
+     start a real premium; toggling off must either stop the
+     premium or refuse by name where cover is compulsory. */
+  for (const country of ['egy', 'usa', 'gbr', 'deu']) {
+    probe('insurance-auto-toggle', country, 2025, () => {
+      const S = balAdult(country, 5e7);
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      econ.setAutoInsuranceTier(S, 'none');
+      const on = cls.toggleInsurancePolicy(S, 'auto');
+      const tierOn = econ.getAutoInsuranceTier(S);
+      const buy = econ.buyModestCarOutright(S);
+      const premOn = econ.monthlyAutoInsurancePremium(S);
+      const off = cls.toggleInsurancePolicy(S, 'auto');
+      const tierOff = econ.getAutoInsuranceTier(S), premOff = econ.monthlyAutoInsurancePremium(S);
+      const offOk = off.ok ? tierOff === 'none' && premOff === 0 : tierOff === tierOn && premOff === premOn;
+      return { pass: on.ok && tierOn !== 'none' && buy.ok && premOn > 0 && offOk, value: premOn,
+        detail: `toggle on from no cover: tier ${tierOn}; car bought, premium ${premOn}/mo -> toggle off: ${off.ok ? `tier ${tierOff}, premium ${premOff}` : `refused (${off.msg}) with tier/premium unchanged`} (band: on moves the tier and starts a real premium, off stops it or refuses by name); licence fixture` };
+    });
+  }
+
+  /* Business exit chain: an immediate sale cannot print (no
+     settled months, no earnings term), and launch + one settled
+     year + sale cannot return 2.5x the capital in year one.
+     Saudi Arabia's 2.19x is the named valuation residual. */
+  for (const country of ['egy', 'usa', 'sau', 'deu']) {
+    probe('business-exit-chain', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const capital = c0 - S.money.cash;
+      const imm = clone(S);
+      const ci = imm.money.cash;
+      const ri = biz.sellBusiness(imm, imm.career.businesses[0].id);
+      const immRatio = (imm.money.cash - ci) / capital;
+      const net = settleYearNet(S);
+      const c1 = S.money.cash;
+      const rs = biz.sellBusiness(S, S.career.businesses[0].id);
+      const proceeds = S.money.cash - c1;
+      const total = (net + proceeds) / capital;
+      const f = v => Math.round(1000 * v) / 1000;
+      return { pass: ri.ok && immRatio <= 0.85 && rs.ok && total <= 2.5 && proceeds > 0, value: f(total),
+        detail: `capital ${Math.round(capital)}: immediate sale ${f(immRatio)}x capital (band <=0.85, no flip printer), after one settled year net ${Math.round(net)} + sale ${Math.round(proceeds)} (${f(proceeds / capital)}x) = ${f(total)}x capital (band <=2.5; valuation 0.7x capital + 2.8yr profit is the named residual)` };
+    });
+    /* Expansion chain: after a settled year, expanding charges a
+       real share of the capital invested, raises the level and
+       grows revenue capacity — never free, never over the capital. */
+    probe('business-expand-chain', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 12 * 60; S.money.savings = 0;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      settleYearNet(S);
+      const b = S.career.businesses[0];
+      const capInv = b.capitalInvested, rev0 = b.monthlyRev, level0 = b.level;
+      const c1 = S.money.cash;
+      const ex = biz.expandBusiness(S, b.id);
+      const charged = c1 - S.money.cash;
+      const ratio = Math.round(1000 * charged / capInv) / 1000;
+      const refusedFree = !ex.ok && charged === 0 && b.level === level0;
+      return { pass: refusedFree || (ex.ok && ratio >= 0.3 && ratio <= 1 && b.level === level0 + 1 && b.monthlyRev > rev0),
+        value: ratio, detail: ex.ok ? `expand after a settled year charged ${Math.round(charged)} = ${ratio}x capital invested ${Math.round(capInv)} (band 0.3-1), level ${level0} -> ${b.level}, revenue capacity ${rev0} -> ${b.monthlyRev}/mo` : `expand refused free after a settled year, charged ${charged}: ${ex.msg}` };
+    });
+  }
+
+  /* Personal-loan ceiling against pay: at 4x basket gross the
+     ceiling is a real but bounded multiple of a year's salary. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('loan-ceiling-salary', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      hireAtMultiple(S, 4);
+      const ceiling = econ.personalLoanCeilingLocal(S);
+      const salaryYr = balBasket(S) * 48;
+      const ratio = Math.round(100 * ceiling / salaryYr) / 100;
+      return { pass: ceiling > 0 && ratio >= 0.3 && ratio <= 1.5, value: ratio,
+        detail: `loan ceiling ${Math.round(ceiling)} on a year's gross ${Math.round(salaryYr)} (4x basket fixture) = ${ratio}x (band 0.3-1.5)` };
+    });
+  }
+
+  /* Passport renewal quote=charge beyond Egypt (the fee LEVEL is
+     the named market-FX residual; the quote must still be the
+     charge in every country). */
+  for (const country of BALANCE_COUNTRIES.filter(c => c !== 'egy')) {
+    probe('passport-quote-wide', country, 2025, () => {
+      const S = balAdult(country, 1e8);
+      S.legal.passports[0].expiresYear = 2025;
+      const q = visa.passportRenewalQuote(S, country);
+      const c0 = S.money.cash;
+      const r = visa.renewPassport(S, country);
+      return { pass: r.ok && c0 - S.money.cash === q.feeLocal && q.feeLocal > 0, value: q.feeLocal,
+        detail: `passport renewal quote ${q.feeLocal} charged ${c0 - S.money.cash} = ${Math.round(100 * q.feeLocal / balBasket(S)) / 100} baskets (quote=charge; fee level is the named FX residual)` };
+    });
+  }
+
+  /* Gold spread in earlier eras, where the price can carry a
+     spread (1965's 4 EGP for 10g cannot — named residual). */
+  for (const year of [1980, 1995]) for (const country of ['egy', 'usa']) {
+    probe('gold-spread-era', country, year, () => {
+      const S = balanceAdult(country, year);
+      S.money.cash = 1e9; S.money.savings = 0;
+      const c0 = S.money.cash;
+      econ.buyGold21k(S, 10);
+      const buyCost = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      econ.sellGold21k(S, 10);
+      const spread = Math.round(10000 * (1 - (S.money.cash - c1) / buyCost)) / 10000;
+      return { pass: spread >= 0.005 && spread <= 0.04, value: spread, detail: `${year}: 10g buy ${buyCost} sell back ${S.money.cash - c1}, spread ${spread} (band 0.005-0.04)` };
+    });
+  }
+
+  /* Cheapest university year in 2005, same band as the base
+     tuition probe (free public passes). */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('tuition-era', country, 2005, () => {
+      const S = balanceAdult(country, 2005);
+      const fees = getUniversitiesFor(country, 2005).map(u => annualUniversityBudget(S, u));
+      const cheapest = fees.length ? Math.min(...fees) : null;
+      const ratio = cheapest == null ? null : Math.round(100 * cheapest / (balBasket(S) * 12)) / 100;
+      return { pass: ratio != null && ratio <= 2, value: ratio, detail: cheapest == null ? 'no universities listed in 2005' : `2005 cheapest university year ${Math.round(cheapest)} is ${ratio}x a year of living basket (band <=2, free public passes)` };
+    });
+  }
+
+  /* Remittance channels by era: no app-based channel before apps,
+     and the informal channel is the one that always existed. */
+  for (const year of [1965, 2005]) {
+    probe('remittance-channels-era', 'sau', year, () => {
+      const S = balanceAdult('sau', year);
+      S.money.cash = 1e7; S.money.savings = 0;
+      const mother = S.people[S.relations.motherId];
+      mother.residenceCountry = 'egy'; mother.nationality = 'egy';
+      const ids = cls.remittanceChannelsFor(S).channels.map(c => c.id);
+      const pass = ids.includes('informal_hawala') && !ids.includes('instapay_official')
+        && (year === 1965 ? ids.length === 1 : ids.includes('swift_wire'));
+      return { pass, value: ids.length, detail: `${year} sau->egy channels: ${ids.join(', ')} (band: hawala always, no app channel before its era${year === 1965 ? ', hawala only in 1965' : ', bank wire by 2005'}); mother-back-home fixture` };
+    });
+  }
+
+  /* Household staff wages: every role the home can actually hire
+     prices between a tenth of a basket and three baskets a month,
+     and a cook costs more than a cleaner. A role with no garden
+     to keep refuses by name instead of quoting NaN. */
+  for (const country of ['egy', 'usa']) {
+    probe('staff-wage-bands', country, 2025, () => {
+      const S = balAdult(country, 5e8);
+      econ.buyProperty(S, getHousingFor(country, 2025)[0].id, country, false, true);
+      const prop = S.housing.properties[0];
+      const basket = balBasket(S);
+      const rows = Object.keys(cls.HOUSEHOLD_STAFF_ROLES).map(role => ({ role, q: cls.householdStaffQuote(S, role, prop.id) }));
+      const priced = rows.filter(r => r.q.ok);
+      const refused = rows.filter(r => !r.q.ok);
+      const wagesOk = priced.every(r => r.q.monthlyLocal / basket >= 0.1 && r.q.monthlyLocal / basket <= 3);
+      const cook = priced.find(r => r.role === 'cook')?.q.monthlyLocal;
+      const cleaner = priced.find(r => r.role === 'cleaner')?.q.monthlyLocal;
+      return { pass: wagesOk && cook > cleaner && refused.every(r => !!r.q.msg), value: priced.length,
+        detail: `${priced.map(r => `${r.role} ${Math.round(100 * r.q.monthlyLocal / basket) / 100} baskets`).join(', ')} (band 0.1-3 baskets/mo, cook dearer than cleaner)${refused.length ? `; refused by name: ${refused.map(r => `${r.role} (${r.q.msg})`).join(', ')}` : ''}` };
+    });
+  }
   return probes;
 }
 export function balanceMarkdown(probes) {

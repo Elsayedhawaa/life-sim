@@ -2621,7 +2621,27 @@ function launchDoorFor(S, bp, pickedDistrict, pickedUnitId = null) {
   return { district, quote, usable };
 }
 
+/* Weak6-E UI sweep, measured on an employed married owner in Egypt
+   2025: the Start list's first render took ~52 s pricing all 65 rows,
+   and the second still took ~11 s, because the launch caches under
+   each row are bounded and evict one another across 65 ventures, so
+   every re-render (a search keystroke, a sector chip) re-priced most
+   rows. The row's own answer is small and a pure function of the
+   state, the venture, the launch evaluation and the three picks the
+   row reads, so it is memoised whole, keyed the same way every other
+   pricing question here is (see memoisedPricing): a changed month,
+   district, unit or manager is a different key and prices again, and
+   the figures returned are the dry run's own, cloned in and out. */
+const _startRowFactsCache = new Map();
 export function startRowFacts(S, bp, ev, uiState = null) {
+  const picks = {
+    district: (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null,
+    unit: (uiState && uiState[`bizLaunchUnit_${bp.id}`]) || null,
+    mgr: (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null
+  };
+  return memoisedPricing(_startRowFactsCache, [S, bp, ev, picks], () => startRowFactsUncached(S, bp, ev, uiState));
+}
+function startRowFactsUncached(S, bp, ev, uiState = null) {
   const door = launchDoorFor(S, bp, uiState && uiState[`bizLaunchDistrict_${bp.id}`], uiState && uiState[`bizLaunchUnit_${bp.id}`]);
   /* Integration playtest: when his week has room for neither self-run way, the card opens manager-run
      with the first manager it would pick. The row must price that same way, not fall back to part-time. */
@@ -2635,16 +2655,34 @@ export function startRowFacts(S, bp, ev, uiState = null) {
   return { cost, first: (proj && proj.pl) || null, steady: (proj && proj.steady) || null, way };
 }
 
+/* The row's whole answer, evaluation and facts together, memoised as
+   one question: caching the facts alone still left the second render
+   at ~9 s, because evaluateBusinessLaunch's own bounded cache had
+   evicted most ventures by the time the list was drawn again. */
+const _startRowAnswerCache = new Map();
+function startRowAnswer(S, bp, uiState) {
+  const picks = {
+    district: (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null,
+    unit: (uiState && uiState[`bizLaunchUnit_${bp.id}`]) || null,
+    mgr: (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null
+  };
+  return memoisedPricing(_startRowAnswerCache, [S, bp, picks], () => {
+    const ev = evaluateBusinessLaunch(S, bp);
+    return { ev, facts: startRowFacts(S, bp, ev, uiState) };
+  });
+}
+
 export function renderStartScreen(S, ventures, uiState) {
   const country = S.country;
-  const factsOf = new Map();
-  const evOf = new Map();
+  const answerOf = new Map();
+  const answer = (bp) => {
+    if (!answerOf.has(bp.id)) answerOf.set(bp.id, startRowAnswer(S, bp, uiState));
+    return answerOf.get(bp.id);
+  };
   const row = (bp) => {
-    if (!evOf.has(bp.id)) evOf.set(bp.id, evaluateBusinessLaunch(S, bp));
-    const ev = evOf.get(bp.id);
+    const { ev, facts } = answer(bp);
     const company = isCompanyVenture(bp);
-    if (!factsOf.has(bp.id)) factsOf.set(bp.id, startRowFacts(S, bp, ev, uiState));
-    const { cost, first, steady, way } = factsOf.get(bp.id);
+    const { cost, first, steady, way } = facts;
     /* v841 - THE ROW SAYS WHEN IT IS NOT PRICED THE WAY HE WOULD ASSUME. A shop he runs himself full time is the ordinary case
        and needs no word. When his own week has no room for it the same shop is priced part-time or under a manager, which is a
        different bill and a different crew, so the row says which in one word rather than letting two saves disagree in silence. */
@@ -2680,11 +2718,7 @@ export function renderStartScreen(S, ventures, uiState) {
      the same way its row prices it, instead of Tap to open. */
   const fold = (panel, title, rows) => {
     if (!rows.length) return '';
-    const costs = rows.map(bp => {
-      if (!evOf.has(bp.id)) evOf.set(bp.id, evaluateBusinessLaunch(S, bp));
-      if (!factsOf.has(bp.id)) factsOf.set(bp.id, startRowFacts(S, bp, evOf.get(bp.id), uiState));
-      return factsOf.get(bp.id).cost;
-    });
+    const costs = rows.map(bp => answer(bp).facts.cost);
     const priced = costs.filter(c => c > 0);
     const from = priced.length ? `from ${money(S, Math.min(...priced), country)}` : 'tap to open';
     /* Batch49 audit: a sector pick or a search opened the section and
