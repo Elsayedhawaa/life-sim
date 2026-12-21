@@ -3073,6 +3073,393 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
         detail: `${q.name} sticker ${q.fullPrice}, all-in paid ${paid}, running ${Math.round(runYr)}/yr (fuel + comprehensive), resale at year five ${resale}: 5yr TCO ${Math.round(tco)} = ${ratio}x sticker (band 0.5-1.8), ${basketYr} basket-years a year (band <=2.5); licence fixture, service/registration outside Egypt not sourced and excluded, named` };
     });
   }
+  /* ---- Weak8 slice D expansion: era sweeps of the rate ladder,
+     rent-vs-buy and tuition ROI; insurance by age; second-order
+     chains (borrow-to-invest settled, cafe exit by holding period,
+     mortgage-vs-rent settled, net rent yield, visa/study/golden
+     payback against the wage-surplus gain); wealth-tier chains
+     (idle wealth at 5 and 100 basket-years, loan affordability by
+     salary tier); inheritance-tax drag by estate size. Bands stated
+     per probe; fixtures named in details.
+     Genuine bug found and fixed in this slice: private health cover
+     was priced flat by age (a 65-year-old paid a 25-year-old's
+     premium for the same visit discount). healthInsurancePremiumLocal
+     is now the one owner (quote, settlement, Finance button), base
+     to age 40 then +3%/yr of age capped 2.6x; insurance-ev-age pins
+     it. Named residuals, not band-bent: Brazil/Germany-era cheapest
+     price/rent sits under the 2025 line (6.5-7.8, era band floor 5);
+     India/Brazil era median degree pay is 1.1-1.6 baskets (era dead
+     line 1.0, not the 2025 1.5); only the UK estate tax is modelled
+     and disclosed as such, so a 20m estate elsewhere pays none
+     (estate-tax-wide measures that absence); Egypt idle ultra wealth
+     grows nominally at the savings rate (idle-wealth-tier judges it
+     against that rate, real terms named not judged); a German cafe
+     held 3-5 years returns under its capital (cafe-exit-holding
+     dead line is annualised, the figure is in the detail). */
+  const settleMonths = (S, n) => {
+    let net = 0; const y0 = S.year;
+    for (let m = 0; m < n; m++) {
+      S.year = y0 + Math.floor(m / 12); S.month = (m % 12) + 1;
+      econ.settleHouseholdMonth(S); net += S.money.lastMonthSummary?.net || 0;
+    }
+    return net;
+  };
+  const medDegreeGross = S => {
+    const deg = career.listAvailableJobs(S).filter(j => (j.reqDegrees || []).length)
+      .map(j => j.monthlyGross).sort((a, b) => a - b);
+    return deg.length ? deg[Math.floor(deg.length / 2)] : null;
+  };
+  /* Wage-surplus gain of working in dest over Egypt, in EGP/month:
+     (median degree gross - living basket) converted at market FX,
+     minus the same surplus at home. The payback denominator for the
+     visa/study/golden probes: a move is bought with the surplus it
+     adds, not with gross pay the destination's prices then eat. */
+  const surplusGainEgp = dest => {
+    const home = balanceAdult('egy', 2025);
+    const away = balanceAdult(dest, 2025);
+    const homeSurplus = medDegreeGross(home) - balBasket(home);
+    const awaySurplus = convertCurrency(medDegreeGross(away) - balBasket(away), dest, 'egy', 2025);
+    return { homeSurplus, awaySurplus, gain: awaySurplus - homeSurplus };
+  };
+
+  /* Rate ladder + borrow-to-print arbitrage in earlier eras: the
+     2025 ladder (savings < certificate < personal loan, cheapest
+     loan at or over the certificate rate) must hold in 1965-2005
+     too, when nominal rates were far higher. */
+  for (const year of [1965, 1980, 1995, 2005]) for (const country of BALANCE_COUNTRIES) {
+    probe('rate-ladder-arbitrage-era', country, year, () => {
+      const S = balanceAdult(country, year);
+      const sav = econ.playerSavingsRate(S), cd = econ.bankEffectiveCdRate(S), pers = econ.personalLoanRate(S);
+      const staff = career.staffLoanTerms(S).staffRate;
+      const bizRate = bizLoans.businessLoanTerms(S, Math.max(balBasket(S) * 12 * 5, 300000)).annualRate;
+      const cheapest = Math.min(pers, staff, bizRate);
+      const f = r => `${Math.round(r * 1000) / 10}%`;
+      return { pass: sav >= 0 && cd > sav && cd < pers && cheapest >= cd,
+        value: Math.round((cheapest - cd) * 10000) / 10000,
+        detail: `${year}: savings ${f(sav)} < certificate ${f(cd)} < personal loan ${f(pers)}; cheapest loan ${f(cheapest)} (staff ${f(staff)}, business ${f(bizRate)}) at or over the certificate rate (band: ladder ordered, no borrow-to-print arbitrage in era)` };
+    });
+  }
+
+  /* Rent vs buy by era, at the price actually charged in that era
+     (buyProperty era-scales the catalogue price; the 2026 sticker
+     against era rent is not a ratio anyone faced). Era floor is 5,
+     not the 2025 line of 8: Brazil's cheapest listing sits at
+     6.5-6.7 in every era and Britain's at 5.1 in 1965, a gross
+     yield over 20% would be the printer. */
+  for (const year of [1965, 1980, 1995, 2005]) for (const country of BALANCE_COUNTRIES) {
+    probe('rent-vs-buy-era', country, year, () => {
+      const S = balanceAdult(country, year);
+      const units = [...getHousingFor(country, year)].sort((a, b) => a.price2026 - b.price2026);
+      const ratio = u => {
+        const C = clone(S); C.money.cash = 1e12; C.money.savings = 0;
+        const r = econ.buyProperty(C, u.id, country, false, false);
+        const p = C.housing.properties[0];
+        return r.ok && p ? p.nativeValue / (econ.rentalMoveInQuote(S, u).monthlyRent * 12) : null;
+      };
+      const lo = ratio(units[0]), mid = ratio(units[Math.floor(units.length / 2)]);
+      const f = v => v == null ? 'refused' : Math.round(v * 10) / 10;
+      return { pass: lo != null && mid != null && lo >= 5 && lo <= 40 && mid >= 5 && mid <= 40,
+        value: lo == null ? null : Math.round(lo * 10) / 10,
+        detail: `${year}: cheapest charged price/rent-year ${f(lo)}, median listing ${f(mid)} (band 5-40 both; era price actually charged, not the 2026 sticker)` };
+    });
+  }
+
+  /* Tuition ROI by era: cheapest degree's four years against a year
+     of median degree-job gross (payback <= 3, as 2025), and that
+     gross against the era basket. The era dead line is 1.0 basket,
+     not 1.5: India/Brazil median degree pay was 1.1-1.6 baskets in
+     these eras, thin but real; under one basket a degree cannot
+     feed its holder. */
+  for (const year of [1980, 1995, 2005]) for (const country of BALANCE_COUNTRIES) {
+    probe('tuition-roi-era', country, year, () => {
+      const S = balanceAdult(country, year);
+      const fees = getUniversitiesFor(country, year).map(u => annualUniversityBudget(S, u)).sort((a, b) => a - b);
+      const med = medDegreeGross(S);
+      if (!fees.length || med == null) return { pass: false, value: null, detail: `${year}: ${fees.length} universities, median degree gross ${med}` };
+      const payback = Math.round(100 * (fees[0] * 4) / (med * 12)) / 100;
+      const basketMult = Math.round(100 * med / balBasket(S)) / 100;
+      return { pass: payback <= 3 && basketMult >= 1,
+        value: payback,
+        detail: `${year}: cheapest degree 4yr ${Math.round(fees[0] * 4)} = ${payback}x a year of median degree-job gross ${med}/mo (${basketMult}x era basket, band payback <=3 and gross >=1 basket); median fee ${Math.round(fees[Math.floor(fees.length / 2)])}/yr named, not judged` };
+    });
+  }
+
+  /* Insurance expected value by age: premium as a share of basket
+     and break-even private visits a year at 25/45/65. The premium
+     must rise with age (65 over 25 by 1.5-2.2x, the age-loading
+     fix); break-even may rise with it to 50 visits because older
+     holders actually use care, surgery cover not counted. */
+  for (const age of [25, 45, 65]) for (const country of BALANCE_COUNTRIES) {
+    probe('insurance-ev-age', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.player.age = age; S.money.cash = 1e7; S.money.savings = 0;
+      const prem = cls.insurancePremiumLocal(S, 'health');
+      const uninsured = health.hospitalVisitCost(S, 'private');
+      cls.toggleInsurancePolicy(S, 'health');
+      const insured = health.hospitalVisitCost(S, 'private');
+      const saving = uninsured - insured;
+      const breakEven = saving > 0 ? Math.round(10 * prem * 12 / saving) / 10 : null;
+      const pct = Math.round(1000 * prem / balBasket(S)) / 10;
+      let ratioNote = '';
+      let ratioOk = true;
+      if (age === 65) {
+        const young = balanceAdult(country, 2025); young.player.age = 25;
+        const ratio = prem / cls.insurancePremiumLocal(young, 'health');
+        ratioOk = ratio >= 1.5 && ratio <= 2.2;
+        ratioNote = `; premium at 65 is ${Math.round(ratio * 100) / 100}x the age-25 premium (band 1.5-2.2, age loading)`;
+      }
+      return { pass: breakEven != null && breakEven >= 1.5 && breakEven <= 50
+          && pct >= 5 && pct <= (age === 65 ? 35 : 25) && ratioOk,
+        value: breakEven,
+        detail: `age ${age}: premium ${Math.round(prem)}/mo = ${pct}% of basket (band 5-${age === 65 ? 35 : 25}%), private visit ${uninsured} -> ${insured} insured, break-even ${breakEven} visits/yr (band 1.5-50; surgery cover not counted)${ratioNote}` };
+    });
+  }
+
+  /* Borrow-to-invest, settled: take a personal loan of one
+     basket-year and park it in a 1-year certificate (or savings)
+     for a settled year against an identical no-loan clone. The
+     rate ladder says this loses; settlement must agree — net worth
+     down by a real spread (at least 1% of the amount) but not a
+     catastrophe (under 25%). Salary fixture so the loan is approved
+     on income, not on the cash pile. */
+  for (const country of BALANCE_COUNTRIES) {
+    for (const [name, park] of [['borrow-to-certificate-settled', 'cert'], ['borrow-to-savings-settled', 'savings']]) {
+      probe(name, country, 2025, () => {
+        const mk = () => {
+          const S = balanceAdult(country, 2025);
+          S.money.cash = balBasket(S) * 12 * 10; S.money.savings = 0;
+          hireAtMultiple(S, 4);
+          return S;
+        };
+        const A = mk(), B = mk();
+        const amt = balBasket(B) * 12;
+        const loan = econ.takePersonalLoan(B, amt, 3);
+        const parked = park === 'cert' ? econ.buyBankCertificate(B, amt, 1) : econ.depositToSavings(B, amt);
+        settleMonths(A, 12); settleMonths(B, 12);
+        const diff = (computeNetWorthLocal(B) - computeNetWorthLocal(A)) / amt;
+        return { pass: loan.ok && parked.ok && diff <= -0.01 && diff >= -0.25,
+          value: Math.round(diff * 1000) / 1000,
+          detail: `borrow ${Math.round(amt)} (a basket-year, 4x-basket salary fixture) into ${park === 'cert' ? 'a 1-year certificate' : 'savings'}: net worth after 12 settled months is ${Math.round(diff * 1000) / 10}% of the amount against the no-loan clone (band -25..-1%, the spread is real and borrowing to park money cannot print)` };
+      });
+    }
+  }
+
+  /* Cafe exit by holding period: launch, settle 3 or 5 years, sell.
+     Judged annualised — (net + sale)/capital compounded — because
+     the year-one printer line (1.75x) compounded is the same claim
+     at every horizon: over 65%/yr sustained is a printer, under
+     -35%/yr is a trap. A cafe that dies or cannot be sold inside
+     the holding period is named; its net still counts. */
+  for (const years of [3, 5]) for (const country of BALANCE_COUNTRIES) {
+    probe(`cafe-exit-holding-${years}yr`, country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const capital = c0 - S.money.cash;
+      const net = settleMonths(S, years * 12);
+      const alive = S.career.businesses[0];
+      const c1 = S.money.cash;
+      const rs = alive && !alive.dead ? biz.sellBusiness(S, alive.id) : { ok: false, msg: 'closed inside the holding period' };
+      const proceeds = S.money.cash - c1;
+      const total = (net + proceeds) / capital;
+      const ann = total > 0 ? Math.pow(total, 1 / years) - 1 : total / years;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: ann <= 0.65 && ann >= -0.35,
+        value: f(ann),
+        detail: `cafe capital ${Math.round(capital)} held ${years} settled years: household net ${Math.round(net)} + sale ${Math.round(proceeds)}${rs.ok ? '' : ` (no sale: ${rs.msg})`} = ${f(total)}x capital, annualised ${f(ann)} (band -0.35..0.65/yr, the year-one printer line compounded)` };
+    });
+  }
+
+  /* Inheritance-tax drag by estate size (UK, the one modelled tax):
+     effective rate must climb with size toward the 40% marginal
+     rate and never pass it. Charity comes off first, so a 10%
+     charity will must cut the tax. Elsewhere a 20m estate pays no
+     estate tax — disclosed in the estate card, measured here so
+     the absence is a named residual, not an assumption. */
+  for (const [cash, lo, hi] of [[100000, 0, 0], [500000, 0.1, 0.2], [1000000, 0.2, 0.32], [5000000, 0.32, 0.39], [20000000, 0.36, 0.4]]) {
+    probe('inheritance-tax-drag', 'gbr', 2025, () => {
+      const S = balAdult('gbr', cash);
+      const rec = companyEstate.buildPlayerEstateRecord(S);
+      const eff = rec.gross > 0 ? rec.tax / rec.gross : 0;
+      const reconciles = Math.abs(rec.settlement.distributable + rec.tax + rec.charity + (rec.mahr?.owed || 0) - rec.gross) <= 2;
+      return { pass: reconciles && eff >= lo && eff <= hi,
+        value: Math.round(eff * 1000) / 1000,
+        detail: `UK estate ${rec.gross}: tax ${rec.tax} = effective ${Math.round(eff * 1000) / 1000} (band ${lo}-${hi}, 40% over the era-scaled 325,000 band), distributable ${rec.settlement.distributable}, reconciles: ${reconciles}` };
+    });
+  }
+  probe('estate-charity-drag', 'gbr', 2025, () => {
+    const plain = companyEstate.buildPlayerEstateRecord(balAdult('gbr', 1000000));
+    const S = balAdult('gbr', 1000000);
+    S.willPlan = { charityPct: 10, primaryHeirId: null, draftedYear: 2025 };
+    const giving = companyEstate.buildPlayerEstateRecord(S);
+    return { pass: giving.charity === Math.round(giving.gross * 0.1) && giving.tax < plain.tax && giving.tax > 0,
+      value: giving.tax,
+      detail: `UK estate ${giving.gross} with a 10% charity will: charity ${giving.charity}, tax ${giving.tax} against ${plain.tax} with no charity (band: charity is 10% of gross and cuts the tax, charity comes off first)` };
+  });
+  for (const country of ['usa', 'egy', 'deu', 'jpn']) {
+    probe('estate-tax-wide', country, 2025, () => {
+      const S = balAdult(country, 20000000);
+      const rec = companyEstate.buildPlayerEstateRecord(S);
+      return { pass: rec.tax === 0 && Math.abs(rec.settlement.distributable - rec.gross) <= 2,
+        value: rec.tax,
+        detail: `estate ${rec.gross} in ${country}: estate tax ${rec.tax}, distributable ${rec.settlement.distributable} (band: no tax modelled here at any size — only the UK pays this tax in the game, disclosed on the estate card; named residual)` };
+    });
+  }
+
+  /* Visa cost against wage gain: the skilled route charges nothing
+     up front (sponsor route, named), so the probe judges the gain
+     itself — the destination surplus must be a real multiple of
+     the home surplus, or the move is a dead option dressed as one. */
+  for (const dest of ['gbr', 'usa', 'deu', 'can', 'aus', 'fra']) {
+    probe('visa-wage-gain', dest, 2025, () => {
+      const S = balAdult('egy', 1e7);
+      S.education.degrees = ['engineering']; S.career.yearsExperience = 5;
+      hireAtMultiple(S, 4);
+      S.legal.military = { ...S.legal.military, status: 'completed', travelPermitted: true };
+      const c0 = S.money.cash;
+      const r = visa.applyDirectSkilledVisa(S, dest);
+      const charged = c0 - S.money.cash;
+      const { homeSurplus, awaySurplus, gain } = surplusGainEgp(dest);
+      const mult = awaySurplus / homeSurplus;
+      return { pass: r.ok && charged <= balBasket(S) * 12 && gain > 0 && mult >= 3 && mult <= 60,
+        value: Math.round(mult * 10) / 10,
+        detail: `egy->${dest} skilled application charged ${charged} up front (sponsor route, band <=1 basket-year); median degree surplus ${Math.round(awaySurplus)} EGP/mo there against ${Math.round(homeSurplus)} at home = ${Math.round(mult * 10) / 10}x (band 3-60, the move must really pay), gain ${Math.round(gain)} EGP/mo` };
+    });
+    /* Study-abroad payback: four years at the quoted first-year
+       total, repaid from the surplus gain after graduating. Under
+       a year is a printer (the degree pays for itself before the
+       first salary), over ten the foreign degree never catches up. */
+    probe('study-abroad-payback', dest, 2025, () => {
+      const S = balAdult('egy', 1e8);
+      S.player.age = 19; S.education.stage = 'graduated_high';
+      S.education.languages = [...(S.education.languages || []), 'English (C1)'];
+      S.education.highSchoolScore = 95;
+      const q = studyAbroad.studyAbroadQuote(S, dest, { majorId: 'cs', funding: 'self' });
+      const { gain } = surplusGainEgp(dest);
+      const payback = q.ok && gain > 0 ? (q.totalPlayer * 4) / (gain * 12) : null;
+      return { pass: payback != null && payback >= 0.5 && payback <= 10,
+        value: payback == null ? null : Math.round(payback * 100) / 100,
+        detail: q.ok ? `egy->${dest} degree: 4 years at ${q.totalPlayer} EGP/yr repaid from a surplus gain of ${Math.round(gain)} EGP/mo = ${Math.round(payback * 100) / 100} years after graduating (band 0.5-10; graduated+IELTS fixture, market-FX tuition against the surplus it buys)` : `quote refused: ${q.reason}` };
+    });
+  }
+  /* Golden residency payback: the fee (not the invested capital,
+     which stays the player's asset, named) against the surplus
+     gain of living there. */
+  for (const dest of ['sau', 'uae']) {
+    probe('golden-residency-payback', dest, 2025, () => {
+      const S = balAdult('egy', 1e9);
+      const q = visa.premiumResidencyQuote(S, dest, 'permanent');
+      const { gain } = surplusGainEgp(dest);
+      const payback = q.ok && gain > 0 ? q.fee / (gain * 12) : null;
+      return { pass: payback != null && payback >= 0 && payback <= 15,
+        value: payback == null ? null : Math.round(payback * 100) / 100,
+        detail: `egy->${dest} permanent residency fee ${q.fee} EGP + capital ${q.capital} EGP (capital stays invested, named): fee repaid from a surplus gain of ${Math.round(gain)} EGP/mo in ${payback == null ? 'never' : `${Math.round(payback * 100) / 100} years`} (band <=15)` };
+    });
+  }
+
+  /* Idle wealth by tier: 5 basket-years must survive a settled year
+     without being eaten whole (living costs are a fifth of it, so
+     the dead line is -35%), and 100 basket-years must not snowball
+     faster than the savings interest on the half parked in savings
+     plus the usual 2% — Egypt's nominal 17% savings rate is the
+     named reason its ultra tier grows, judged against that rate. */
+  for (const tier of [5, 100]) for (const country of BALANCE_COUNTRIES) {
+    probe('idle-wealth-tier', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const liquid = balBasket(S) * 12 * tier;
+      S.money.cash = liquid / 2; S.money.savings = liquid / 2;
+      settleMonths(S, 12);
+      const pct = Math.round(1000 * ((S.money.cash + S.money.savings) - liquid) / liquid) / 10;
+      const sav = econ.playerSavingsRate(S);
+      const hi = tier === 5 ? 2 : Math.round((2 + sav * 50) * 10) / 10;
+      const lo = tier === 5 ? -35 : -16;
+      return { pass: pct >= lo && pct <= hi,
+        value: pct,
+        detail: `idle ${tier} basket-years (${Math.round(liquid)} half in savings at ${Math.round(sav * 1000) / 10}%) -> ${Math.round(S.money.cash + S.money.savings)} in 12 settled months (${pct}%/yr, band ${lo}..+${hi}%${tier === 100 ? ', ceiling is savings interest on the parked half + 2%, nominal terms' : ''})` };
+    });
+  }
+
+  /* Mortgage vs rent, settled five years: same start cash (60% of
+     the cheapest price), same 10x-basket salary, one clone rents
+     the cheapest home, the other buys it on a mortgage. Neither
+     may dominate by over 35% of the price in five years — buying
+     printing against renting, or renting leaving the buyer that
+     far behind, both break the choice. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('mortgage-vs-rent-5yr', country, 2025, () => {
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const mk = () => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = unit.price2026 * 0.6; S.money.savings = 0;
+        hireAtMultiple(S, 10);
+        return S;
+      };
+      const A = mk(), B = mk();
+      const rentR = econ.rentHousingUnit(A, unit.id);
+      const buyR = econ.buyProperty(B, unit.id, country, true, true);
+      settleMonths(A, 60); settleMonths(B, 60);
+      const diff = (computeNetWorthLocal(B) - computeNetWorthLocal(A)) / unit.price2026;
+      return { pass: rentR.ok && buyR.ok && diff >= -0.35 && diff <= 0.35,
+        value: Math.round(diff * 1000) / 1000,
+        detail: `cheapest home ${unit.price2026}, start cash 60% of price and 10x-basket salary both clones: after 60 settled months buyer net worth ${Math.round(computeNetWorthLocal(B))} against renter ${Math.round(computeNetWorthLocal(A))}, difference ${Math.round(diff * 1000) / 10}% of price (band -35..+35%)` };
+    });
+  }
+
+  /* Net rent yield: tenant rent actually ledgered minus the home's
+     own tax, service charge and repairs reserve, over the price
+     paid. Gross yield was probed before; net is what the landlord
+     keeps — under zero the let loses money standing still (Japan
+     sits near the line, costs eating most of the rent, named in
+     the figure), over 8% net is a printer. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('net-rent-yield', country, 2025, () => {
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const S = balAdult(country, unit.price2026 * 1.2);
+      const r = econ.buyProperty(S, unit.id, country, false, false);
+      if (!r.ok) return { pass: false, value: null, detail: `buy refused: ${r.msg}` };
+      const price = S.housing.properties[0].nativeValue;
+      settleMonths(S, 12);
+      const sum = re => (S.ledger || []).filter(l => re.test(l.label || '') && l.month >= 2)
+        .reduce((n, l) => n + l.delta, 0) * 12 / 11;
+      const rent = sum(/^Rent from/);
+      const costs = -sum(/Property tax on homes|Home service charges|Home repairs/);
+      const net = (rent - costs) / price;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: rent > 0 && costs < rent && net >= 0 && net <= 0.08,
+        value: f(net),
+        detail: `cheapest listing paid ${price}: tenant rent ledgered ${Math.round(rent)}/yr, tax+service+repairs ${Math.round(costs)}/yr (${Math.round(100 * costs / rent)}% of rent), net yield ${f(net)} (band 0-0.08, costs under rent)` };
+    });
+  }
+
+  /* Loan affordability by salary tier: the most the bank will
+     actually book over five years (bisected against the real
+     approval path, small cash so wealth cannot stand in for
+     income) must rise with salary, stay a fraction of the ceiling
+     at 1x basket, and reach the ceiling at 4x. The ceiling itself
+     is flat by design (18x the rent basket, named); affordability
+     is the tier that moves. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('loan-affordability-tier', country, 2025, () => {
+      const maxLoan = mult => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = balBasket(S) * 2; S.money.savings = 0;
+        hireAtMultiple(S, mult);
+        let lo = 0, hi = econ.personalLoanCeilingLocal(S);
+        for (let i = 0; i < 18; i++) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (econ.takePersonalLoan(clone(S), mid, 5).ok) lo = mid; else hi = mid;
+        }
+        return lo;
+      };
+      const ceiling = econ.personalLoanCeilingLocal(balanceAdult(country, 2025));
+      const m1 = maxLoan(1), m2 = maxLoan(2), m4 = maxLoan(4);
+      return { pass: ceiling > 0 && m1 < m2 && m2 <= m4 && m1 <= ceiling * 0.6 && m4 >= ceiling * 0.8,
+        value: Math.round(100 * m1 / ceiling) / 100,
+        detail: `most the bank books over 5 years at 1x/2x/4x basket salary: ${m1}/${m2}/${m4} against a flat ceiling of ${ceiling} (band rising, 1x under 60% of ceiling, 4x reaches 80%; small-cash fixture, affordability is the moving tier)` };
+    });
+  }
   return probes;
 }
 export function balanceMarkdown(probes) {
