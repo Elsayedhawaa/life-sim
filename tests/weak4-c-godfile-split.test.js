@@ -145,8 +145,8 @@ assert.equal(Math.max(...nontrivial.map(c => c.length)), 116,
 assert.equal(adj.get('src/data/vacationCatalogue.js').size, 0,
   'vacationCatalogue.js has zero outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
-  ['src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
-  'megaCareerEduMedical.js outgoing edges are exactly the two extracted leaves'); /* weak6 repin */
+  ['src/data/v1CareerTracks.js', 'src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
+  'megaCareerEduMedical.js outgoing edges are exactly the three extracted leaves'); /* weak7 repin */
 ok(true, `import closure: leaf acyclic, largest SCC still 116 (${files.length} src files)`);
 
 console.log('weak4-c god-file split: identity, hashes and import closure pass');

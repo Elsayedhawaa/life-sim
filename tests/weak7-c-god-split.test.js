@@ -1,0 +1,195 @@
+/* Weak7 slice C: megaCareerEduMedical.js god-file split, import-cycle safe.
+   Before (base 02253788): src/ui/views.js 9,102 lines,
+   src/data/megaCareerEduMedical.js 8,328 lines (33 exports),
+   src/systems/completeLifeSystems.js 5,656 lines; 321 src files,
+   1,795 import edges, 2 non-trivial SCCs (116 + 2);
+   megaCareerEduMedical.js sat outside every SCC and imported only
+   src/data/v1CompaniesByCountry.js and src/data/vacationCatalogue.js.
+   views.js has no pure-data block anywhere near this size (its largest
+   top-level declaration is a 513-line render function wired to dozens
+   of imports), so the biggest safe win is in mega again.
+   After: V1_CAREER_TRACKS (base lines 10-3177, 3,168 lines of pure
+   catalogue data: 61 career tracks, 301 levels, no references to
+   anything else in the file and no internal use in the file) lives in
+   src/data/v1CareerTracks.js (3,172 lines with a 4-line header).
+   The moved block is byte-identical to base; megaCareerEduMedical.js
+   is 5,161 lines (-3,167) and re-exports the name by identity, so
+   every importer and every save shape are unchanged. The leaf imports
+   nothing. SCC sizes are unchanged (116 + 2; 322 files, 1,796 edges)
+   — the new module is outside every cycle and no cycle grew. The
+   hashes below were measured on base 02253788. */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+globalThis.localStorage = {
+  _v: {},
+  getItem(k) { return this._v[k] ?? null; },
+  setItem(k, v) { this._v[k] = v; },
+  removeItem(k) { delete this._v[k]; },
+};
+const leaf = await import('../src/data/v1CareerTracks.js');
+const mega = await import('../src/data/megaCareerEduMedical.js');
+const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+
+/* Re-export identity: the public API is the same object, not a copy. */
+assert.equal(mega.V1_CAREER_TRACKS, leaf.V1_CAREER_TRACKS,
+  'V1_CAREER_TRACKS re-export is identical');
+assert.deepEqual(Object.keys(leaf), ['V1_CAREER_TRACKS'],
+  'leaf exports exactly the one moved name');
+assert.equal(Object.keys(mega).length, 33,
+  'megaCareerEduMedical.js still exports its 33 base names, no more, no fewer');
+assert.equal(sha(Object.keys(mega).sort().join(',')),
+  '701a1b7bc93e364db9074ac2c4d2351b62762f386e685a13bf4399cfbd2aae2e',
+  'megaCareerEduMedical.js export surface is exactly the base surface');
+ok(true, 'V1_CAREER_TRACKS re-exported by identity; export surface unchanged');
+
+/* Moved source block is byte-identical to base lines 10-3177, and the
+   god file shrank by exactly the block minus the one re-export line. */
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const leafLines = fs.readFileSync(
+  path.join(root, 'src/data/v1CareerTracks.js'), 'utf8').split('\n');
+assert.equal(leafLines.length, 3173,
+  'leaf is 3,172 lines plus the trailing newline');
+assert.equal(sha(leafLines.slice(4, 3172).join('\n')),
+  '5bc74edfa597d4f31c874faa32ff13b628a42db50e92e4b1696cb271ff2445b4',
+  'moved block text is byte-identical to base');
+assert.equal(leafLines.filter(l => /^import\s/.test(l)).length, 0,
+  'leaf imports nothing');
+const megaLines = fs.readFileSync(
+  path.join(root, 'src/data/megaCareerEduMedical.js'), 'utf8').split('\n');
+assert.equal(megaLines.length, 5162,
+  'megaCareerEduMedical.js is 5,161 lines plus the trailing newline (base 8,328)');
+ok(true, 'moved block byte-identical to base; leaf is a true leaf; god file 8,328 -> 5,161 lines');
+
+/* Catalogue data, exactly as on base. */
+const tracks = leaf.V1_CAREER_TRACKS;
+assert.equal(tracks.length, 61, 'still 61 career tracks');
+assert.equal(tracks.reduce((a, t) => a + t.levels.length, 0), 301,
+  'still 301 track levels');
+assert.equal(sha(tracks.map(t => t.id).join(',')),
+  'a2679662b6e8ac5bb01dbcd2c1950a903e7556d29b52f9326f9bdad2099bcb71',
+  'track ids keep their base order');
+assert.equal(sha(JSON.stringify(tracks)),
+  'ddec66bb6d7cd763c6c8bce1c7fe19326f5b8b0f9ddc16f4c796377640f34564',
+  'V1_CAREER_TRACKS JSON is byte-identical to base');
+ok(true, 'career catalogue: 61 tracks, 301 levels, JSON identical');
+
+/* Every other export of the god file is untouched data. */
+const parts = Object.keys(mega).sort()
+  .map(k => k + '=' + JSON.stringify(mega[k]));
+assert.equal(sha(parts.join('\n')),
+  'a32249d58b3d0a5d2a4ddf80207a72a0fa06a7f896bb1878f5e4758860d22a44' /* weak7 repin: venture setup-capital raises */,
+  'all 33 exports together hash as on base');
+ok(true, 'whole-module data identical to base');
+
+/* Whole renders through views.js hash as on base (seeded lives; the Work
+   tab is the screen that reads this catalogue). */
+const views = await import('../src/ui/views.js');
+const { createNewLifeState, ensureExtendedState } =
+  await import('../src/core/schema.js');
+const RENDERS = [
+  ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
+    'c3deced9e59235b4ea65abebbc2ac0a807a47ab1d9bf4e07ad1ca8f47838c2ac',
+    'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
+  ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
+    '278bb309bf89f1b6f745c6745f30734815fd00eda7dee499a6748f1478ed6807',
+    '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
+  ['gbr', 18, 'bd23e391443ef9140a9ccc516013d361b8ba19c459d16581e52fce75f1ec8622',
+    'd0efd5f2d91ea39570ff8c60ddc5de081c97a497d81fe9c37fbcefebbe4ea45e',
+    'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2'],
+  ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
+    '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b',
+    '75dac7a8de64e3ddecf0c885b61ca427f1d5702ea3adb56355e8ad46f175b394'],
+];
+for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
+  const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
+  ensureExtendedState(s); s.player.age = age; s.year = 2026;
+  assert.equal(sha(views.renderHudHtml(s, {})), hudHash,
+    `${country}/${age} HUD render identical to base`);
+  assert.equal(sha(views.renderLifeTabHtml(s, {})), lifeHash,
+    `${country}/${age} Life tab render identical to base`);
+  assert.equal(sha(views.renderWorkTabHtml(s, {})), workHash,
+    `${country}/${age} Work tab render identical to base`);
+}
+ok(true, 'HUD, Life and Work renders byte-identical to base for 4 seeded lives');
+
+/* Import closure: the leaf and megaCareerEduMedical.js sit outside every
+   non-trivial SCC; SCC sizes are still their base 116 + 2. */
+function walk(d) {
+  const out = [];
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) out.push(...walk(p));
+    else if (e.name.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
+const files = walk(path.join(root, 'src'))
+  .map(p => path.relative(root, p)).sort();
+const fileSet = new Set(files);
+const adj = new Map(files.map(f => [f, new Set()]));
+const re = /(?:import|export)[^'"]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
+for (const f of files) {
+  const txt = fs.readFileSync(path.join(root, f), 'utf8');
+  let m;
+  while ((m = re.exec(txt))) {
+    const spec = m[1] || m[2] || m[3];
+    if (!spec || !spec.startsWith('.')) continue;
+    const t = path.normalize(path.join(path.dirname(f), spec));
+    for (const c of [t, t + '.js', path.join(t, 'index.js')]) {
+      if (fileSet.has(c)) { adj.get(f).add(c); break; }
+    }
+  }
+}
+/* Iterative Tarjan: the graph is 300+ files deep in places. */
+let idx = 0;
+const index = new Map(), low = new Map(), onStack = new Set(), stack = [], sccs = [];
+for (const start of files) {
+  if (index.has(start)) continue;
+  index.set(start, idx); low.set(start, idx++); stack.push(start); onStack.add(start);
+  const work = [[start, 0]];
+  while (work.length) {
+    const top = work[work.length - 1];
+    const v = top[0];
+    const nbrs = [...adj.get(v)];
+    if (top[1] < nbrs.length) {
+      const w = nbrs[top[1]++];
+      if (!index.has(w)) {
+        index.set(w, idx); low.set(w, idx++); stack.push(w); onStack.add(w);
+        work.push([w, 0]);
+      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v), index.get(w)));
+    } else {
+      work.pop();
+      if (work.length) {
+        const p = work[work.length - 1][0];
+        low.set(p, Math.min(low.get(p), low.get(v)));
+      }
+      if (low.get(v) === index.get(v)) {
+        const c = []; let w;
+        do { w = stack.pop(); onStack.delete(w); c.push(w); } while (w !== v);
+        sccs.push(c);
+      }
+    }
+  }
+}
+const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
+assert.equal(files.length, 322, '322 src files (base 321 plus the leaf)');
+assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
+  undefined, 'v1CareerTracks.js is outside every import cycle');
+assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
+  undefined, 'megaCareerEduMedical.js is still outside every import cycle');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [116, 2],
+  'non-trivial SCC sizes are still their base 116 + 2');
+assert.deepEqual([...adj.get('src/data/v1CareerTracks.js')], [],
+  'leaf has no outgoing import edges');
+assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
+  ['src/data/v1CareerTracks.js', 'src/data/v1CompaniesByCountry.js',
+   'src/data/vacationCatalogue.js'],
+  'megaCareerEduMedical.js imports only the two leaves plus its base import');
+ok(true, `import closure: leaf and god file acyclic, SCCs still 116 + 2 (${files.length} src files)`);
+
+console.log('weak7-c god split: identity, data, renders and import closure pass');

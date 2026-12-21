@@ -195,7 +195,7 @@ const fresh = (country = 'deu', opts = {}) => {
   assert.equal(again.msg, 'Your German passport was already renewed in 2025 and runs to 2040. Renewing it again this year would only charge the fee twice, so nothing was charged.');
   assert.equal(S.money.cash, cash0, 'the refused repeat charged nothing');
   assert.equal(S.legal.passports[0].expiresYear, 2040, 'validity did not stack again');
-  assert.equal(visa.renewPassport(S, 'gbr').msg, 'Passport renewed until 2039! You paid the 133 EUR fee.', 'the second passport renews separately');
+  assert.equal(visa.renewPassport(S, 'gbr').msg, 'Passport renewed until 2039! You paid the 135 EUR fee.', 'the second passport renews separately');
   const html = views.renderWorldTabHtml(S, { worldSub: 'passports' });
   assert.ok(html.includes('data-action="renew-passport" data-country="deu" disabled'), 'the renewed booklet button is disabled');
   assert.ok(html.includes('data-action="renew-passport" data-country="gbr" disabled'), 'the second booklet has its own button');

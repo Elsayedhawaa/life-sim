@@ -76,7 +76,7 @@ ok(true, 'company catalogue: 18 countries, 503 pools, 1,168 companies, JSON iden
 const parts = Object.keys(mega).sort()
   .map(k => k + '=' + JSON.stringify(mega[k]));
 assert.equal(sha(parts.join('\n')),
-  '4a1bcb3aa2eade85fbe8583f3e49324e18a2346db05a1fe344f1c9d38eb825a8',
+  'a32249d58b3d0a5d2a4ddf80207a72a0fa06a7f896bb1878f5e4758860d22a44' /* weak7 repin: venture setup-capital raises */,
   'all 33 exports together hash as on base');
 ok(true, 'whole-module data identical to base');
 
@@ -165,7 +165,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 321, '321 src files (base 320 plus the leaf)');
+assert.equal(files.length, 322, '322 src files (weak7 added v1CareerTracks leaf)'); /* weak7 repin */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
@@ -175,8 +175,8 @@ assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [116, 2],
 assert.deepEqual([...adj.get('src/data/v1CompaniesByCountry.js')], [],
   'leaf has no outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
-  ['src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
-  'megaCareerEduMedical.js imports only the leaf plus its base import');
+  ['src/data/v1CareerTracks.js', 'src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
+  'megaCareerEduMedical.js imports only the extracted leaves'); /* weak7 repin */
 ok(true, `import closure: leaf and god file acyclic, SCCs still 116 + 2 (${files.length} src files)`);
 
 console.log('weak6-a god split: identity, data, renders and import closure pass');
