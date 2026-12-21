@@ -362,9 +362,17 @@ export const FRAME_KIND_WINDOW = 10;
    frames below were written for them but unreachable while their
    categories sat outside this set: a priced family card could be
    framed for tight money, the actual money card could not. */
+/* Weak6-B: school and health cards frame too. They are two of the
+   largest random-event classes (school and health together are
+   about a sixth of the authored cards) and neither could ever be
+   framed, so a classroom card and a clinic card read the same in
+   every year of every life. The new kinds below read only the
+   recorded enrolment, the recorded conditions and the recorded
+   insurance state; a card whose own words already name them is
+   left alone, and the same density and kind caps apply. */
 const FRAME_CATEGORIES = new Set([
   'family', 'friends', 'marriage', 'children', 'relationship', 'social', 'life',
-  'money', 'career', 'business',
+  'money', 'career', 'business', 'school', 'health',
 ]);
 const NORTHERN_WINTER = new Set(['gbr', 'usa', 'can', 'deu', 'fra', 'ita', 'nld', 'che', 'swe', 'tur', 'jpn']);
 const SUMMER_HEAT = new Set(['egy', 'sau', 'uae']);
@@ -471,6 +479,48 @@ function frameCandidates(S, ev, scene, participants) {
       ],
     });
   }
+  if (category === 'school') {
+    const edu = S.education || {};
+    const stageWords = { primary: 'primary school', middle: 'middle school', high: 'high school', university: 'university' }[edu.stage];
+    const place = edu.stage === 'university'
+      ? (typeof edu.university === 'string' ? edu.university : edu.university?.name)
+      : edu.schoolName;
+    if (stageWords && place && !text.includes(place)) {
+      out.push({
+        kind: 'school-stage', position: 'closing',
+        lines: [
+          `This is ${stageWords} at ${place}, and the people there will remember how it went.`,
+          `At ${place}, in ${stageWords}, a term is long enough for a small thing to become your reputation.`,
+          `${place} is where your days are spent right now; what happens there follows you home.`,
+        ],
+      });
+    }
+  }
+  if (category === 'health') {
+    const conditions = (S.medical?.conditions || []).filter((x) => x && (x.label || x.id));
+    const first = conditions[0] && (conditions[0].label || conditions[0].id);
+    if (first && !text.toLowerCase().includes(String(first).toLowerCase())) {
+      const rest = conditions.length - 1;
+      out.push({
+        kind: 'health-record', position: 'closing',
+        lines: [
+          `Your medical record already carries ${first}${rest > 0 ? ` and ${rest} other recorded condition${rest === 1 ? '' : 's'}` : ''}; this is not happening to a blank chart.`,
+          `With ${first} already on your record, you read every new symptom against what you know.`,
+          `The doctor's file on you already says ${first}. Whatever this is, it joins that record.`,
+        ],
+      });
+    } else if (!conditions.length && S.medical && S.medical.healthInsurance === false
+      && !/insurance/i.test(text)) {
+      out.push({
+        kind: 'health-uninsured', position: 'closing',
+        lines: [
+          'You have no health insurance on record, so what care costs is yours to carry.',
+          'With no health insurance on record, every price in this room is a price you pay yourself.',
+          'Nothing on your record says anyone else pays for your care. That shapes what you can say yes to.',
+        ],
+      });
+    }
+  }
   for (const { person } of participants || []) {
     if (!person?.alive || !person.firstName || (person.age ?? 0) < 18) continue;
     const rel = person.rel || {};
@@ -502,10 +552,16 @@ function frameCandidates(S, ev, scene, participants) {
   if (['money', 'career', 'business'].includes(category)) {
     out.sort((a, b) => (b.kind.startsWith('money-') ? 1 : 0) - (a.kind.startsWith('money-') ? 1 : 0));
   }
+  /* Weak6-B: on a school or health card the recorded enrolment or
+     medical record is the context that matters, ahead of the season
+     or the player's age. */
+  if (['school', 'health'].includes(category)) {
+    out.sort((a, b) => (/^(school|health)-/.test(b.kind) ? 1 : 0) - (/^(school|health)-/.test(a.kind) ? 1 : 0));
+  }
   return out;
 }
 
-export const FRAME_KIND_COUNT = 9;
+export const FRAME_KIND_COUNT = 12; /* weak6-B: + school-stage, health-record, health-uninsured */
 
 /* The frame line for this scene, or null. participants:
    [{ role, person }] actually named in the built words. */
