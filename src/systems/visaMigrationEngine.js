@@ -1981,9 +1981,10 @@ export function buildMoveHomeScene(S) {
   }
 
   if (step.kind === 'job') {
-    return { ...base, title: `Your job at ${preview.job.employer}`, text: `You work as ${preview.job.title} at ${preview.job.employer} for ${moneyFrom(preview.job.monthlyGross)}/mo. Moving home ends the job either way. End-of-service money due is ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none recorded'}${preview.arrears ? ` and ${moneyFrom(preview.arrears)} of wages are owed to you` : ''}; both are paid in the final settlement. Serving notice leaves a good reference. Walking out leaves a poor one.`, choices: [
+    return { ...base, title: `Your job at ${preview.job.employer}`, text: `You work as ${preview.job.title} at ${preview.job.employer} for ${moneyFrom(preview.job.monthlyGross)}/mo. Moving home ends the job either way. End-of-service money due is ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none recorded'}${preview.arrears ? ` and ${moneyFrom(preview.arrears)} of wages are owed to you` : ''}; both are paid in the final settlement. Serving notice leaves a good reference. A shorter notice with a written handover leaves a neutral one. Walking out leaves a poor one.`, choices: [
       { label: 'Serve notice, collect what is owed, leave well', effect: st => advance(st, d => { d.job = 'notice'; }) },
-      { label: 'Leave now without notice', effect: st => advance(st, d => { d.job = 'walkout'; }) }
+      { label: 'Leave now without notice', effect: st => advance(st, d => { d.job = 'walkout'; }) },
+      { label: 'Negotiate a shorter notice and hand over in writing', effect: st => advance(st, d => { d.job = 'short-notice'; }) }
     ] };
   }
 
@@ -2030,7 +2031,7 @@ export function buildMoveHomeScene(S) {
     preview.cars.map(c => `${c.name}: ${{ ship: 'shipped home', store: `stored in ${fromName}`, sell: 'sold, loan settled' }[d.cars[c.id]] || 'no decision'}`).join('; '),
     preview.houses.map(h => `${h.name}: ${{ let: 'kept and let', empty: 'kept empty', family: 'family living there', sell: 'sold' }[d.houses[h.id]] || 'no decision'}`).join('; '),
     preview.loans.length ? `Loans: ${d.loans === 'convert' ? 'converted once at ' + preview.fxRate.toFixed(4) : 'kept in ' + getCountry(preview.from).currency}` : '',
-    preview.job ? `Job at ${preview.job.employer}: ${d.job === 'walkout' ? 'left without notice' : 'notice served'}, end-of-service ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none'} paid` : '',
+    preview.job ? `Job at ${preview.job.employer}: ${d.job === 'walkout' ? 'left without notice' : d.job === 'short-notice' ? 'shorter notice agreed, written handover' : 'notice served'}, end-of-service ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none'} paid.` : '',
     `Permit given up: ${preview.permit.permitName}, record kept.`,
     preview.spouses.length ? preview.spouses.map(sp => d.family?.[sp.id] === 'stay' ? `${sp.name} stays in ${fromName}` : `${sp.name} moves with you`).join('; ') + (preview.kids.length ? `. ${preview.kids.map(p => p.name).join(' and ')} ${preview.spouses.some(sp => d.family?.[sp.id] === 'stay') ? `stay in ${fromName} with family` : 'move with you'}` : '') + '.' : preview.kids.length ? `${preview.kids.map(p => p.name).join(' and ')} move with you.` : '',
     preview.adultKids.length ? `${preview.adultKids.map(p => p.name).join(' and ')} stay${preview.adultKids.length === 1 ? 's' : ''} in ${fromName}.` : '',
@@ -2147,11 +2148,15 @@ function confirmMoveHome(S) {
     const boss = S.career.job.bossId ? S.people[S.career.job.bossId] : null;
     S.career.lastReference = d.job === 'walkout'
       ? { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Left without serving notice to move home.' }
-      : { kind: 'good', from: boss ? boss.fullName : 'Management', note: 'Served notice and left in good standing to move home.' };
-    recordJobEnd(S, d.job === 'walkout' ? 'walked_out_move_home' : 'notice_served_move_home');
+      : d.job === 'short-notice'
+        ? { kind: 'neutral', from: boss ? boss.fullName : 'Management', note: 'Agreed a shorter notice and handed over in writing to move home.' }
+        : { kind: 'good', from: boss ? boss.fullName : 'Management', note: 'Served notice and left in good standing to move home.' };
+    recordJobEnd(S, d.job === 'walkout' ? 'walked_out_move_home' : d.job === 'short-notice' ? 'short_notice_move_home' : 'notice_served_move_home');
     recordJournal(S, d.job === 'walkout'
       ? `You left ${employer} without notice to move home. End-of-service money of ${formatMoney(preview.gratuity, preview.from)} was still paid. Your reference will say you walked out.`
-      : `You served notice at ${employer} and collected ${formatMoney(preview.gratuity, preview.from)} of end-of-service money before moving home.`, 'career');
+      : d.job === 'short-notice'
+        ? `You agreed a shorter notice at ${employer}, handed over in writing, and collected ${formatMoney(preview.gratuity, preview.from)} of end-of-service money before moving home. Your reference is neutral.`
+        : `You served notice at ${employer} and collected ${formatMoney(preview.gratuity, preview.from)} of end-of-service money before moving home.`, 'career');
     S.career.employed = false;
     S.career.job = null;
   }

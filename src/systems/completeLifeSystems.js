@@ -2770,12 +2770,18 @@ export function computeZakatDueLocal(S) {
     + Math.max(0, Number(S.housing?.rentArrears) || 0));
   const zakatable = Math.max(0, basis.cash + basis.savings + basis.certificates + basis.gold + basis.investments - debts);
   const paidThisYear = S.credentials?.zakatLastYearPaid === S.year;
-  return { eligible: zakatable >= nisabLocal, nisabLocal, due: zakatable >= nisabLocal ? Math.round(zakatable * 0.025) : 0,
+  /* Weak5-B: part of this year's estimate may already be paid. The
+     remainder is what is still due; the part paid is never charged
+     twice, and paying part does not mark the year fulfilled. */
+  const partialPaid = S.credentials?.zakatPartial?.year === S.year ? Math.max(0, Math.round(Number(S.credentials.zakatPartial.amount) || 0)) : 0;
+  const fullDue = zakatable >= nisabLocal ? Math.round(zakatable * 0.025) : 0;
+  return { eligible: zakatable >= nisabLocal, nisabLocal, due: Math.max(0, fullDue - partialPaid), fullDue, partialPaid,
     basis, debts, zakatable, paidThisYear, nextDueYear: paidThisYear ? S.year + 1 : S.year };
 }
 export function zakatBasisLine(S, z = computeZakatDueLocal(S)) {
   const m = n => formatMoney(n, S.country);
-  return `Basis: cash ${m(z.basis.cash)}, savings ${m(z.basis.savings)}, certificates ${m(z.basis.certificates)}, gold ${m(z.basis.gold)}, investments ${m(z.basis.investments)}, less debts owed ${m(z.debts)} = ${m(z.zakatable)} zakatable; nisab ${m(z.nisabLocal)} (85g of 24K gold); 2.5% is ${m(z.due)}. Paid once a calendar year, in any month you choose${z.paidThisYear ? `; paid for ${S.year}, next due in ${z.nextDueYear}` : ''}. The game does not track how long each amount has been held, so this is an estimate, not a personal ruling.`;
+  const partialLine = z.partialPaid > 0 ? ` ${m(z.partialPaid)} was already paid toward this year, so ${m(z.due)} remains due.` : '';
+  return `Basis: cash ${m(z.basis.cash)}, savings ${m(z.basis.savings)}, certificates ${m(z.basis.certificates)}, gold ${m(z.basis.gold)}, investments ${m(z.basis.investments)}, less debts owed ${m(z.debts)} = ${m(z.zakatable)} zakatable; nisab ${m(z.nisabLocal)} (85g of 24K gold); 2.5% is ${m(z.fullDue ?? z.due)}. Paid once a calendar year, in any month you choose${z.paidThisYear ? `; paid for ${S.year}, next due in ${z.nextDueYear}` : ''}. The game does not track how long each amount has been held, so this is an estimate, not a personal ruling.${partialLine}`;
 }
 
 export function payAnnualZakat(S) {
@@ -2786,6 +2792,7 @@ export function payAnnualZakat(S) {
   if (S.money.cash < z.due) return { ok: false, msg: `Need ${formatMoney(z.due, S.country)} liquid cash (withdraw savings if needed).` };
 
   walletMove(S, -z.due, `Paid 2.5% Annual Zakat Al-Mal (${S.year})`, 'family');
+  delete S.credentials.zakatPartial;
   S.credentials.zakatLastYearPaid = S.year;
   S.credentials.zakatLastPaidAt = { year: S.year, month: S.month };
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
@@ -2793,9 +2800,28 @@ export function payAnnualZakat(S) {
   /* one clause, and only when an inheritance landed this year: the base is the
      wealth held now, which includes it, and saying so is what makes the figure read right. */
   const inheritedThisYear = (S.money.parentEstateReceipts || []).some(r => r && r.year === S.year && Number(r.amount) > 0);
-  recordJournal(S, `Calculated and distributed ${formatMoney(z.due, S.country)} in 2.5% Zakat Al-Mal to families in need. ${zakatBasisLine(S, z)}`
+  recordJournal(S, `Calculated and distributed ${formatMoney(z.due + (z.partialPaid || 0), S.country)} in 2.5% Zakat Al-Mal to families in need. ${zakatBasisLine(S, z)}`
     + (inheritedThisYear ? ' It was charged on the wealth you hold now, including what you inherited this year.' : ''), 'milestone');
   return { ok: true, msg: `Fulfilled Zakat (${formatMoney(z.due, S.country)})!` };
+}
+
+/* Weak5-B: pay half the estimate now and leave the rest due this
+   year. The year is not marked fulfilled until the remainder is
+   paid through payAnnualZakat, which charges only what remains. */
+export function payPartialZakat(S) {
+  ensureExtendedState(S);
+  if (S.credentials.zakatLastYearPaid === S.year) return { ok: false, msg: `Already fulfilled annual Zakat for ${S.year}.` };
+  const z = computeZakatDueLocal(S);
+  if (!z.eligible || z.due <= 1) return { ok: false, msg: `Zakatable liquid wealth is below the 85g Gold Nisab (${formatMoney(z.nisabLocal, S.country)}).` };
+  const amount = Math.round(z.due / 2);
+  if (S.money.cash < amount) return { ok: false, msg: `Need ${formatMoney(amount, S.country)} liquid cash to pay half (withdraw savings if needed).` };
+  walletMove(S, -amount, `Paid part of 2.5% Annual Zakat Al-Mal (${S.year})`, 'family');
+  S.credentials.zakatPartial = { year: S.year, amount: (z.partialPaid || 0) + amount };
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
+  S.player.vitals.stress = clamp(S.player.vitals.stress - 5);
+  const rest = computeZakatDueLocal(S).due;
+  recordJournal(S, `Paid ${formatMoney(amount, S.country)} toward this year's Zakat Al-Mal. The year is not fulfilled yet: ${formatMoney(rest, S.country)} remains due in Finance.`, 'milestone');
+  return { ok: true, msg: `Paid ${formatMoney(amount, S.country)} toward Zakat; ${formatMoney(rest, S.country)} remains due.`, amount, rest };
 }
 
 /* ============================================================================
@@ -3156,6 +3182,9 @@ export function planTrip(S, destId) {
   ensureExtendedState(S);
   const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
+  /* Weak5-E: planning enforced nothing the offer list hid — AlUla
+     could be planned in 1965. The plan gate is the offer gate. */
+  if (!tripOnOffer(S, dest)) return { ok: false, msg: 'That trip is not on offer to you.' };
   if (dest.pilgrimage === 'hajj' && S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj. There is nothing left to plan.' };
   if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${eraTripName(dest.name, S.year)}. Take that trip instead of planning it twice.` };
   if (S.player.age < 18) return { ok: false, msg: 'Trips are planned from age 18. Minors travel with family.' };
@@ -3758,10 +3787,30 @@ export function eraTripName(name, year) {
     .replace('Nusuk Hajj', 'Hajj')
     .replace(/\bNusuk\b\s*/g, '');
 }
-/* c35: places that were not holidays yet. AlUla opened to tourists in 2019; Ras El Hekma in 1997 was a remote Matrouh beach, not a resort (era agent). The hide date for Ras El Hekma is a conservative gate, not a sourced opening year. */
+/* c35: places that were not holidays yet. AlUla opened to tourists in 2019; Ras El Hekma in 1997 was a remote Matrouh beach, not a resort (era agent). The hide date for Ras El Hekma is a conservative gate, not a sourced opening year.
+   Weak5-E: the same leak at catalogue scale — Dubai, Maldives
+   overwater villas, El Gouna, Sharm, Marsa Alam and the Red Sea
+   overwater resorts were all on offer in 1965. Gates below are
+   conservative resort-era starts (named, not sourced opening days):
+   El Gouna founded 1989, Marsa Alam's airport 2001, Sharm/Hurghada/
+   Dahab Red Sea tourism after Sinai's 1982 return, Dubai as a
+   holiday city from the mid-1980s, the UAE/Qatar states themselves
+   from 1971, Maldives overwater villas from 1990, Bali tourism from
+   1970, Vietnam tourism from 1990, Seoul as a holiday city from the
+   1988 Olympics, Sentosa from 1972, the Saudi Red Sea overwater
+   resorts from 2023. */
+const TRIP_ERA_FROM = {
+  gouna: 1989, el_gouna_kitesurf: 1989, marsa_alam: 2001, vac_exp_2: 2001,
+  sharm: 1982, dahab: 1985, hurghada: 1984, dubai: 1985, abudhabi: 1971,
+  hatta_mountains: 1971, vac_exp_5: 1971, vac_exp_6: 1971, doha: 1971,
+  maldives: 1990, maldives_honeymoon: 1990, bali: 1970, vietnam: 1990,
+  korea: 1988, vac_dom_sgp_sentosa: 1972, red_sea_ummahat: 2023,
+  siwa_oasis: 2000, antalya: 1985
+};
 export function tripOnOffer(S, v) {
   if (/^alula/.test(v.id) && S.year < 2019) return false;
   if (v.id === 'ras_el_hekma_summer' && S.year < 2000) return false;
+  if (TRIP_ERA_FROM[v.id] && S.year < TRIP_ERA_FROM[v.id]) return false;
   /* Visiting family is a trip for someone who lives away from them. */
   if (v.id === 'home' && S.country === S.homeCountry) return false;
   return true;
@@ -5227,13 +5276,18 @@ export function getHaircut(S, styleId) {
   ensureExtendedState(S);
   const style = HAIRCUT_STYLES.find(s => s.id === styleId);
   if (!style) return { ok: false, msg: 'Haircut not offered.' };
+  /* Weak5-E: a second cut in the same month charged again and farmed
+     looks/charisma/affection. One cut a month; the repeat is free. */
+  const lastCut = S.player.appearance?.haircut;
+  if (lastCut && lastCut.year === S.year && lastCut.month === S.month)
+    return { ok: false, msg: 'You already had a haircut this month. It still looks fresh.' };
   const fee = Math.round(eraUsdCost(style.priceUsd, S.country, S.year));
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for a ${style.label}.` };
   walletMove(S, -fee, `Haircut: ${style.label}`, 'lifestyle');
   S.player.vitals.looks = clamp((S.player.vitals.looks || 65) + style.looks);
   if (style.charisma) S.skills.charisma = clamp((S.skills.charisma || 45) + style.charisma);
   if (!S.player.appearance) S.player.appearance = { seed: S.seed || 17 };
-  S.player.appearance.haircut = { styleId: style.id, label: style.label, year: S.year };
+  S.player.appearance.haircut = { styleId: style.id, label: style.label, year: S.year, month: S.month };
   /* A real person reacts: spouse first, then a parent, then anyone close
      who is alive. Their affection moves on their own record. */
   const candidates = [
@@ -5261,13 +5315,17 @@ export function buyOutfit(S, styleId) {
   if (!style) return { ok: false, msg: 'Outfit not offered.' };
   if (style.minAge && S.player.age < style.minAge)
     return { ok: false, msg: `The ${style.label} is adult clothing. It opens at ${style.minAge}; you are ${S.player.age}.` };
+  /* Weak5-E: same-month outfit repeats farmed looks/charisma. */
+  const lastOutfit = S.player.appearance?.outfit;
+  if (lastOutfit && lastOutfit.year === S.year && lastOutfit.month === S.month)
+    return { ok: false, msg: 'You already bought a new outfit this month. Wear it first.' };
   const fee = Math.round(eraUsdCost(style.priceUsd, S.country, S.year));
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the ${style.label}.` };
   walletMove(S, -fee, `Outfit: ${style.label}`, 'lifestyle');
   S.player.vitals.looks = clamp((S.player.vitals.looks || 65) + style.looks);
   S.skills.charisma = clamp((S.skills.charisma || 45) + style.charisma);
   if (!S.player.appearance) S.player.appearance = { seed: S.seed || 17 };
-  S.player.appearance.outfit = { styleId: style.id, label: style.label, year: S.year };
+  S.player.appearance.outfit = { styleId: style.id, label: style.label, year: S.year, month: S.month };
   recordJournal(S, `Bought the ${style.label} (${formatMoney(fee, S.country)}), looks ${Math.round(S.player.vitals.looks)}%, charisma ${Math.round(S.skills.charisma)}.`, 'lifestyle');
   return { ok: true, msg: `New look: ${style.label}! Looks +${style.looks}, Charisma +${style.charisma}.` };
 }
