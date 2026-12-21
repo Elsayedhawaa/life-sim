@@ -191,7 +191,7 @@ import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, no
 import { goalProgressDetail, goalStageProgress, goalIsComplete, completedGoalCount } from '../systems/goalFacts.js';
 /* Re-exported so a view keeps its own import surface; the one implementation is goalFacts.js. */
 export { goalProgressDetail, goalStageProgress };
-import { goldSaleQuote, goldGramsHeld, halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, livingBasketBreakdown, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
+import { goldSaleQuote, goldBuyQuote, goldGramsHeld, halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, livingBasketBreakdown, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows } from '../systems/economyEngine.js';
 import { vitalCauseRows, rentCauseRows, salaryCauseRows, relationshipCauseRows } from '../systems/causeChains.js';
 import { storyLines } from '../systems/lifeStory.js';
 import { castMembers } from '../systems/worldRoster.js';
@@ -6747,15 +6747,15 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
         ${goldGramsHeld(S) > 0 ? `<div><strong class="figs">${goldGramsHeld(S)}g</strong> <span class="muted">of ${goldWord} held</span></div>` : ''}
         <div>
-          <div class="muted ui-mb-2">Your gold is worth: <strong class="figs">${esc(formatMoney(Math.round(goldGramsHeld(S) * goldG), S.country))}</strong> before the dealer's 1.5% spread on a sale.</div>
+          <div class="muted ui-mb-2">Your gold is worth: <strong class="figs">${esc(formatMoney(goldSaleQuote(S, goldGramsHeld(S)).gross, S.country))}</strong> before the dealer's 1.5% spread on a sale.</div>
           <div class="ui-cluster">
-            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="1" ${S.money.cash >= goldG ? '' : 'disabled'}>Buy 1g · ${esc(formatMoney(Math.round(goldG), S.country))}</button>
-            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="5" ${S.money.cash >= goldG * 5 ? '' : 'disabled'}>Buy 5g · ${esc(formatMoney(Math.round(goldG * 5), S.country))}</button>
-            ${S.money.cash < goldG * 5 ? lockReason('Not enough cash for 5g of gold', `Need ${esc(formatMoney(Math.round(goldG * 5 - S.money.cash), S.country))} more`) : ''}
-            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="20" ${S.money.cash >= goldG * 20 ? '' : 'disabled'}>Buy 20g · ${esc(formatMoney(Math.round(goldG * 20), S.country))}</button>
-            ${S.money.cash < goldG * 20 ? lockReason('Not enough cash for 20g of gold', `Need ${esc(formatMoney(Math.round(goldG * 20 - S.money.cash), S.country))} more`) : ''}
-            <button class="btn btn-sm" data-action="buy-gold" data-grams="100" ${S.money.cash >= goldG * 100 ? '' : 'disabled'}>Buy 100g Bar · ${esc(formatMoney(Math.round(goldG * 100), S.country))}</button>
-            ${S.money.cash < goldG * 100 ? lockReason('Not enough cash for a 100g bar', `Need ${esc(formatMoney(Math.round(goldG * 100 - S.money.cash), S.country))} more`) : ''}
+            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="1" ${S.money.cash >= goldG ? '' : 'disabled'}>Buy 1g · ${esc(formatMoney(goldBuyQuote(S, 1).total, S.country))}</button>
+            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="5" ${S.money.cash >= goldG * 5 ? '' : 'disabled'}>Buy 5g · ${esc(formatMoney(goldBuyQuote(S, 5).total, S.country))}</button>
+            ${S.money.cash < goldG * 5 ? lockReason('Not enough cash for 5g of gold', `Need ${esc(formatMoney(goldBuyQuote(S, 5).total - S.money.cash, S.country))} more`) : ''}
+            <button class="btn btn-sm btn-primary" data-action="buy-gold" data-grams="20" ${S.money.cash >= goldG * 20 ? '' : 'disabled'}>Buy 20g · ${esc(formatMoney(goldBuyQuote(S, 20).total, S.country))}</button>
+            ${S.money.cash < goldG * 20 ? lockReason('Not enough cash for 20g of gold', `Need ${esc(formatMoney(goldBuyQuote(S, 20).total - S.money.cash, S.country))} more`) : ''}
+            <button class="btn btn-sm" data-action="buy-gold" data-grams="100" ${S.money.cash >= goldG * 100 ? '' : 'disabled'}>Buy 100g Bar · ${esc(formatMoney(goldBuyQuote(S, 100).total, S.country))}</button>
+            ${S.money.cash < goldG * 100 ? lockReason('Not enough cash for a 100g bar', `Need ${esc(formatMoney(goldBuyQuote(S, 100).total - S.money.cash, S.country))} more`) : ''}
             ${goldGramsHeld(S) >= 0.1 ? (() => { const q = goldSaleQuote(S, Math.min(10, goldGramsHeld(S))); const all = goldSaleQuote(S, goldGramsHeld(S)); return `<button class="btn btn-sm" data-action="sell-gold" data-grams="${q.grams}">Sell ${q.grams}g · you receive ${esc(formatMoney(q.proceeds, S.country))}</button>${all.grams > q.grams ? `<button class="btn btn-sm" data-action="sell-gold" data-grams="${all.grams}">Sell all ${all.grams}g · you receive ${esc(formatMoney(all.proceeds, S.country))}</button>` : ''}<span class="muted">${q.grams}g at ${esc(formatMoney(q.pricePerG, S.country))}/g is ${esc(formatMoney(q.gross, S.country))}, less the dealer's 1.5% spread of ${esc(formatMoney(q.spread, S.country))}.</span>`; })() : ''}
           </div>
         </div>
