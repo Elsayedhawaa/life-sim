@@ -105,7 +105,7 @@ import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTen
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier } from './economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
@@ -3125,7 +3125,17 @@ export function tripCostLocal(S, dest) {
   }
   const isStaffTravel = S.career?.employed && S.career?.job && hasStaffTravel(S.career.job);
   const flightUsd = isStaffTravel ? Math.round((dest.baseFlightUSD || 350) * 0.1) : (dest.baseFlightUSD || 350);
-  const usdTrip = flightUsd + (dest.days_typical || 5) * (dest.tier === 'luxury' || dest.tier === 'ultra' ? 320 : 140);
+  /* Weak6-D: the daily rate reads the tier. Budget, mid and premium
+     all charged 140/day, so a backpacker week in Dahab cost the same
+     per day as the North Coast, and ten days staying with family
+     (the 'home' trip, home cooking, no hotel) cost exactly a Dubai
+     luxury break. Family stay pays food and gifts, not a room. */
+  const dailyUsd = dest.id === 'home' ? 25
+    : dest.tier === 'budget' ? 70
+    : dest.tier === 'premium' ? 200
+    : dest.tier === 'luxury' || dest.tier === 'ultra' ? 320
+    : 140;
+  const usdTrip = flightUsd + (dest.days_typical || 5) * dailyUsd;
   return Math.round(convertCurrency(usdTrip, 'usa', S.country, S.year));
 }
 
@@ -3304,31 +3314,17 @@ export function takeVacationOrPilgrimage(S, destId) {
     }
   }
 
-  let totalCostLocal = 0;
-  let staffTravelApplied = false;
   if (dest.pilgrimage === 'hajj') {
     if (S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj!' };
     if (!hajjInSeasonNow(S)) return { ok: false, msg: `Hajj is not this month. ${hajjSeasonLine(S)} Plan it and travel in its season.` };
-    if (S.country === 'sau') {
-      totalCostLocal = eraLocalCost(dest.domesticSar || 9500, 'sau', S.year);
-    } else {
-      totalCostLocal = Math.round(convertCurrency(dest.packageUsd || 8900, 'usa', S.country, S.year));
-    }
-  } else if (dest.pilgrimage === 'umrah') {
-    totalCostLocal = S.country === 'sau'
-      ? eraLocalCost(1400, 'sau', S.year)
-      : Math.round(convertCurrency(dest.packageUsd || 1250, 'usa', S.country, S.year));
-  } else {
-    /* v2.8 — staff travel (W1 §2e): an employed pilot / aviation worker
-       flies standby at 10% of the fare — the flight part of the trip only,
-       never the hotel. Pilgrimage packages are not airline tickets, so
-       Hajj/Umrah never get the discount. */
-    const isStaffTravel = S.career?.employed && S.career?.job && hasStaffTravel(S.career.job);
-    const flightUsd = isStaffTravel ? Math.round((dest.baseFlightUSD || 350) * 0.1) : (dest.baseFlightUSD || 350);
-    const usdTrip = flightUsd + (dest.days_typical || 5) * (dest.tier === 'luxury' || dest.tier === 'ultra' ? 320 : 140);
-    totalCostLocal = Math.round(convertCurrency(usdTrip, 'usa', S.country, S.year));
-    staffTravelApplied = isStaffTravel;
   }
+  /* Weak6-D: one price owner. This branch re-derived the trip cost
+     with its own copy of the formula, so when the quote learned
+     tier daily rates the charge kept the old flat rate and
+     quote != charge. tripCostLocal already carries the pilgrimage
+     packages and the staff-travel flight discount. */
+  const totalCostLocal = tripCostLocal(S, dest);
+  const staffTravelApplied = !dest.pilgrimage && !!(S.career?.employed && S.career?.job && hasStaffTravel(S.career.job));
 
   if (S.money.cash < totalCostLocal) return { ok: false, msg: `Need ${formatMoney(totalCostLocal, S.country)} for ${eraTripName(dest.name, S.year)}.` };
   const execution=tripExecutionQuote(S,dest);if(!execution.ok)return{ok:false,msg:execution.reason};
@@ -4641,6 +4637,16 @@ export function toggleInsurancePolicy(S, policyKey) {
      this flat policy is only for a player who owns no home. */
   if (policyKey === 'home' && (S.housing.properties || []).length) {
     return { ok: false, msg: 'Home cover is chosen for each home you own, on the Real Estate tab under Tax and insurance on homes you own.' };
+  }
+  /* Weak6-D: car cover is the tier, not this boolean. Toggling the
+     flag alone said "Car cover: on" while the tier stayed 'none'
+     and the premium stayed 0 (and toggling off left a comprehensive
+     tier billing). Route through the tier setter, which mirrors
+     the boolean and refuses cancelling compulsory cover. */
+  if (policyKey === 'auto') {
+    const on = getAutoInsuranceTier(S) !== 'none';
+    const r = setAutoInsuranceTier(S, on ? 'none' : 'compreh');
+    return r.ok ? { ok: true, msg: `Car cover: ${on ? 'off' : 'on'}` } : r;
   }
   if (!S.insurance[policyKey]) {
     const premium = insurancePremiumLocal(S, policyKey);

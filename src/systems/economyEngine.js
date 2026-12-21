@@ -2082,8 +2082,14 @@ function settleHouseholdMonthRows(S) {
   }
   const activeCerts = [];
   for (const cd of S.money.certificates) {
-    const monthlyCoupon = Math.round(cd.principal * (cd.annualRate / 12));
-    netDelta += addIncome(monthlyCoupon, `Bank certificate interest, ${cd.bankName}`);
+    /* Weak6-D: a 1-year certificate paid 13 monthly coupons — the
+       opening month settled a full coupon on money locked that same
+       month, on top of the 12 months to maturity. The first coupon
+       lands the month after opening; certificates from older saves
+       carry no opening date and keep paying as before. */
+    const openingMonth = cd.openedYear === S.year && cd.openedMonth === S.month;
+    const monthlyCoupon = openingMonth ? 0 : Math.round(cd.principal * (cd.annualRate / 12));
+    if (monthlyCoupon > 0) netDelta += addIncome(monthlyCoupon, `Bank certificate interest, ${cd.bankName}`);
     if (S.year > cd.maturityYear || (S.year === cd.maturityYear && S.month >= cd.maturityMonth)) {
       netDelta += addIncome(cd.principal, `Bank certificate matured, ${cd.bankName} (principal back)`);
       recordJournal(S, `Your ${cd.bankName} certificate matured, returning ${formatMoney(cd.principal, S.country)} principal to your account.`, 'money');
@@ -3204,6 +3210,8 @@ export function buyBankCertificate(S, amount, termYears = 1) {
     bankName: S.money.bankName || 'National Bank',
     principal: amt,
     annualRate,
+    openedYear: S.year,
+    openedMonth: S.month,
     maturityYear: S.year + termYears,
     maturityMonth: S.month,
     country: S.country
