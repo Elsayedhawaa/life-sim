@@ -2827,7 +2827,7 @@ export function steadyMonthForLaunch(S, biz, { steps = 2 } = {}) {
     const probe = JSON.parse(JSON.stringify(b2));
     probe.shelf = {}; for (const k of Object.keys(b2.shelf || {})) probe.shelf[k] = 1000000;
     probe.shelfSeeded = true; probe.rngLock = 1;
-    const served = computeBusinessMonthFull(S2, probe);
+    const served = computeBusinessMonthFull(S2, probe, { skipVarianceLines: true });
     const serveUnits = served && Array.isArray(served.items) ? served.items.reduce((a, x) => a + (Number(x.units) || 0), 0) : 0;
     /* v858 - the steady month trades on the shelf the shop itself keeps: the standing order's cover, not the opening cover */
     const plan = openingStockPlan(S2, b2.typeId || biz.id, { unitsPerMonth: serveUnits, coverMonths: SHOP_STANDING_ORDER_DAYS / 30.4 });
