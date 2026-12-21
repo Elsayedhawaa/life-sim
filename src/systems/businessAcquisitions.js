@@ -8,7 +8,7 @@ import{businessIllustration}from '../ui/businessVisuals.js';
      "Business #3"), with a type from the game's own venture catalogue,
      a city the game knows, an age, a repeat-customer rate, a stated annual
      profit, a VALUATION from the same businessValuation formula the
-     game uses for selling (0.7 x capital + 2.8 x annual net profit —
+     game uses for selling (the greater of 0.5 x capital or 2.4 x annual net profit —
      imported and reused, never re-derived), and a seller's ASK that
      may sit above or below the valuation. Both numbers are shown.
    - The list is generated from the game's own data (venture types,

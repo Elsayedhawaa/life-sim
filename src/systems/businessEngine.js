@@ -274,22 +274,38 @@ function normalizeVentureRow(b, source) {
   };
 }
 
+/* Weak7-B: THE CATALOGUE IS A FUNCTION OF THE YEAR ALONE. The three
+   tables and the company rows are static data; the only state read is
+   S.year, for the era filter and the tech founder's 1985 gate. Yet
+   every findVentureRow - inside every press, every unit resolution,
+   every month settle that asks what trade this is - rebuilt all 65
+   rows, regex industry and all. The list is built once per year and
+   handed out as copies, so a caller writing on its row writes on its
+   own copy, exactly as when every call built fresh rows. */
+const _ventureListByYear = new Map();
 export function listAllBusinessVentures(S) {
-  const seen = new Set();
-  const list = [];
-  const pushRow = (row) => {
-    if (seen.has(row.id)) return;
-    if (row.from && S.year < row.from) return;
-    if (row.to && S.year > row.to) return;
-    seen.add(row.id);
-    list.push(row);
-  };
-  for (const b of (BUSINESS_TYPES || [])) pushRow(normalizeVentureRow(b, 'modern'));
-  for (const eb of (EXTRA_BUSINESSES || [])) pushRow(normalizeVentureRow(eb, 'modern'));
-  for (const vb of (V1_BUSINESS_TYPES || [])) pushRow(normalizeVentureRow(vb, 'v1'));
-  list.unshift(...companyVentures(S));
-  if(S.year>=1985)list.unshift({id:'tech_founder',label:'Tech startup',desc:'Start solo at home. Pick a niche, build and release a product, then earn paying users.',capitalUsd2026:2500,monthlyRevUsd2026:5000,monthlyCostUsd2026:150,reqMajor:null,volatility:0,maxLevel:Infinity,from:1985,industry:'tech'});
-  return list;
+  const year = S && S.year;
+  let cached = _ventureListByYear.get(year);
+  if (!cached) {
+    const seen = new Set();
+    const list = [];
+    const pushRow = (row) => {
+      if (seen.has(row.id)) return;
+      if (row.from && year < row.from) return;
+      if (row.to && year > row.to) return;
+      seen.add(row.id);
+      list.push(row);
+    };
+    for (const b of (BUSINESS_TYPES || [])) pushRow(normalizeVentureRow(b, 'modern'));
+    for (const eb of (EXTRA_BUSINESSES || [])) pushRow(normalizeVentureRow(eb, 'modern'));
+    for (const vb of (V1_BUSINESS_TYPES || [])) pushRow(normalizeVentureRow(vb, 'v1'));
+    list.unshift(...companyVentures(S));
+    if(year>=1985)list.unshift({id:'tech_founder',label:'Tech startup',desc:'Start solo at home. Pick a niche, build and release a product, then earn paying users.',capitalUsd2026:2500,monthlyRevUsd2026:5000,monthlyCostUsd2026:150,reqMajor:null,volatility:0,maxLevel:Infinity,from:1985,industry:'tech'});
+    if (_ventureListByYear.size > 80) _ventureListByYear.clear();
+    cached = list;
+    _ventureListByYear.set(year, cached);
+  }
+  return cached.map(row => ({ ...row }));
 }
 
 /* v817 - WHAT A TRADE WITH NO FRONTAGE IS WORTH A MONTH, FROM ITS OWN ROW. The footfall anchor is turnover per head times the
@@ -610,16 +626,100 @@ export function launchCountryFor(S, bp, opts = null) {
    key is the whole state, serialised, plus every argument and every global flag that can change the
    price (preview depth, the crew-derivation guard, which settlement functions are registered).
    Anything that changes the price changes the key; a state that cannot be serialised exactly
-   (functions, non-finite numbers, cycles) is never memoised. Results are cloned in and out, so a
+   (functions, cycles) is never memoised. Results are cloned in and out, so a
    caller mutating its answer cannot poison the next reader. The cache is bounded by entries and by
    key bytes, oldest first out. */
 export const launchCrewState = { busy: false };
+/* Weak7-B: ONE FINGERPRINT PER RENDER, NOT ONE PER QUESTION. The memo
+   key serialises the whole save - 82 KB on the married-owner fixture -
+   and the Start list asks several hundred memoised questions against
+   the same unchanging save in one render, so serialising it was over
+   a second of the first render by itself. A screen does not write to
+   the save it draws (v766), so a render may declare its state stable:
+   the state is fingerprinted once, hashed to a token, and every
+   memoised question inside the render keys on the token instead of
+   re-serialising the save. The token is derived from the content, so
+   a changed save is a different token on the next render and nothing
+   stale can be served; a state that cannot be fingerprinted exactly
+   (an open decision's callbacks) gets no token and prices as before.
+   The hash is four seeded cyrb53 passes over the fingerprint plus its
+   length: two different saves sharing a token is not a practical
+   possibility, and the token never leaves the memo key. */
+const _stablePricingTokens = new WeakMap();
+let _stablePricingDepth = 0;
+function pricingTokenFor(text) {
+  let out = text.length.toString(36);
+  for (const seed of [0, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35]) {
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    out += ':' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  return '\u0000wl:stable:' + out;
+}
+/* Weak7-B: A COPY OF A STABLE SAVE IS THE SAME QUESTION EVERY PRESS.
+   The dry run presses the launch on fresh copies of the save - same
+   transform every time (businesses cleared, job cleared, cash set
+   aside, quote mode marked) - and the memoised questions asked of a
+   copy are all asked before the press writes anything to it: the
+   evaluation and the unit resolution at the top of createBusiness,
+   on a copy whose businesses list is still empty. Fingerprinting the
+   whole copy for each of those questions re-serialised the save
+   several times per row. A copy may therefore be declared derived
+   from its stable parent under a label naming the transform, and
+   keys on the parent's token plus that label for the length of the
+   press. The declaration is the caller's assertion that the copy is
+   that transform of that parent and that no memoised question will
+   be asked of it after the press has written to it; the label must
+   change if the transform does. */
+export function withDerivedPricingState(parent, copy, label, fn) {
+  const parentToken = parent && typeof parent === 'object' ? _stablePricingTokens.get(parent) : undefined;
+  if (!parentToken || !copy || typeof copy !== 'object' || _stablePricingTokens.has(copy)) return fn();
+  _stablePricingTokens.set(copy, parentToken + ':' + String(label));
+  _stablePricingDepth++;
+  try { return fn(); } finally { _stablePricingDepth--; _stablePricingTokens.delete(copy); }
+}
+export function isStablePricingState(state) {
+  return !!state && typeof state === 'object' && _stablePricingTokens.has(state);
+}
+export function withStablePricingState(state, fn) {
+  if (!state || typeof state !== 'object' || _stablePricingTokens.has(state)) return fn();
+  /* ensured before the token is taken, so the shells pricing seeds
+     are part of the fingerprinted state and the pricing entries
+     inside the render can skip re-ensuring the same save per
+     question - ensure sweeps the journal and the people every call,
+     and the list asked it several hundred times a render. */
+  ensureExtendedState(state);
+  const text = pricingFingerprint(state);
+  if (text === null) return fn();
+  _stablePricingTokens.set(state, pricingTokenFor(text));
+  _stablePricingDepth++;
+  try { return fn(); } finally { _stablePricingDepth--; _stablePricingTokens.delete(state); }
+}
 function pricingFingerprint(parts) {
   let bad = false;
   try {
     const text = JSON.stringify(parts, (_k, v) => {
+      if (_stablePricingDepth > 0 && v !== null && typeof v === 'object') {
+        const token = _stablePricingTokens.get(v);
+        if (token !== undefined) return token;
+      }
       if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint') { bad = true; return undefined; }
-      if (typeof v === 'number' && !Number.isFinite(v)) { bad = true; return undefined; }
+      /* Weak7-B: a non-finite number is a value, not a reason to give
+         up memoising. Every company row carries maxLevel Infinity, so
+         the old rule silently un-memoised all twelve company rows -
+         their evaluation, dry run and Start row re-priced on every
+         render while the shops beside them were served from the memo.
+         Non-finite numbers encode as a sentinel string, and a real
+         string starting with the sentinel prefix is escaped by
+         doubling it, so no string in a save can impersonate one. */
+      if (typeof v === 'number' && !Number.isFinite(v)) return '\u0000wl:' + String(v);
+      if (typeof v === 'string' && v.startsWith('\u0000wl:')) return '\u0000wl:' + v;
       return v;
     });
     return bad || typeof text !== 'string' ? null : text;
@@ -659,11 +759,34 @@ export function memoisedPricing(cache, parts, compute) {
 }
 const _evaluateLaunchCache = new Map();
 export function evaluateBusinessLaunch(S, bp, mode = null) {
-  ensureExtendedState(S);
+  if (!isStablePricingState(S)) ensureExtendedState(S);
   return memoisedPricing(_evaluateLaunchCache, [S, bp, mode], () => evaluateBusinessLaunchUncached(S, bp, mode));
 }
-function evaluateBusinessLaunchUncached(S, bp, mode = null) {
-  ensureExtendedState(S);
+/* Weak7-B: THE EVALUATION WITHOUT THE MONTH QUOTES. The full evaluation
+   ends by building the shop twice on copies and settling its month in
+   both run ways (plus the tech founder's two), because the launch CARD
+   prints those months. Most callers never read them: the Start row
+   reads the locks, the hours verdict and rev/capital; the press reads
+   locks, capital, rev, the base cost, the licence fee and the manager
+   wage range; the unit and district resolvers read rev/capital to size
+   a roster. Every one of those fields is settled before the quotes run
+   and none of them is overwritten by a quote except costLocal, whose
+   pre-quote value the full evaluation already keeps as costBaseLocal
+   for the press - so the light answer carries costBaseLocal = costLocal
+   and is field-for-field the full answer on everything its callers
+   read. It carries no monthQuote/firstMonth/pressManagerMonth and its
+   expected-revenue and monthly-cost fields stay the stored-baseline
+   estimates: a surface that prints a month must ask the full
+   evaluation. Measured on the Egypt 2025 married-owner fixture, the
+   quotes were ~3.2 s of the Start list's first render across 65 rows,
+   for figures no row prints. */
+const _evaluateLaunchLightCache = new Map();
+export function evaluateBusinessLaunchLight(S, bp, mode = null) {
+  if (!isStablePricingState(S)) ensureExtendedState(S);
+  return memoisedPricing(_evaluateLaunchLightCache, [S, bp, mode], () => evaluateBusinessLaunchUncached(S, bp, mode, true));
+}
+function evaluateBusinessLaunchUncached(S, bp, mode = null, light = false) {
+  if (!isStablePricingState(S)) ensureExtendedState(S);
   const launchCountry = launchCountryFor(S, bp);
   /* v766 - A PREVIEW DOES NOT MIGRATE: the Start screen calls this to price a launch, and it was normalising every business in the
      save while doing it. The launch's own record is normalised when it is created. */
@@ -830,6 +953,7 @@ function evaluateBusinessLaunchUncached(S, bp, mode = null) {
      108,104 of sales for a month that settles at 13,663). When the settlement is available it replaces the estimate on the
      same fields, so the card and the first month come from one function. A staged company keeps its "no sales at launch"
      figures, because it truly earns nothing until a market is opened. */
+  if (light) { result.costBaseLocal = costLocal; return result; }
   const staged = bp.id === 'tech_founder' || bp.id.startsWith('enterprise_');
   const quoteFn = launchQuoteFnFor();
   /* v554 — THE QUOTE DOES NOT DEPEND ON WHO IS ALLOWED TO SIGN FOR IT. This used to run only when the launch was
@@ -2011,7 +2135,7 @@ export function licensedHandsCap(S, biz) {
 }
 
 export function createBusiness(S, typeId, customName = '', opts = {}) {
-  ensureExtendedState(S);
+  if (!isStablePricingState(S)) ensureExtendedState(S);
   migrateBusinesses(S);
   /* v554 — A PREVIEW IS NOT A FILING. The launch card quotes the month a business would settle by building it on a
      throwaway copy of the save and running the real settlement; the eligibility refusals below (age, residence, hours,
@@ -2060,7 +2184,11 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
      with managers plus run yourself within your hours. */
   const bp = findVentureRow(S, typeId);
   if (!bp) return { ok: false, msg: 'Invalid venture type.' };
-  const ev = evaluateBusinessLaunch(S, bp);
+  /* Weak7-B: the press reads locks, capital, rev, base cost, licence
+     and the manager wage range - all settled before the card's month
+     quotes - so it asks the light evaluation and does not build the
+     shop twice more to price months it is about to create for real. */
+  const ev = evaluateBusinessLaunchLight(S, bp);
   if (!preview && !ev.ok) return { ok: false, msg: ev.locks.join(' ') };
 
   const mode = opts.mode === 'full_time' ? 'full_time' : 'part_time';
