@@ -3220,13 +3220,23 @@ export function buyBankCertificate(S, amount, termYears = 1) {
   return { ok: true, msg: `Certificate opened at ${(annualRate * 100).toFixed(1)}%/yr.` };
 }
 
+/* Weak7-A: gold is priced to the piastre/cent, not rounded to whole
+   pounds. In 1965 Egypt 10g cost 4 EGP rounded and sold back for 4 —
+   the dealer's 1.5% spread rounded away to nothing. Buy and sell
+   quotes below are fractional (two decimals), the button prints the
+   quote, and the charge/payout is the quote exactly. */
+const round2 = n => Math.round(n * 100) / 100;
+export function goldBuyQuote(S, grams) {
+  const g = Number(grams) || 0;
+  const pricePerG = goldPricePerGram(S.country, S.year, 21);
+  return { grams: g, pricePerG, total: round2(g * pricePerG) };
+}
 export function buyGold21k(S, grams) {
   const g=Number(grams);
   if(!Number.isSafeInteger(g)||g<=0)return{ok:false,msg:'Enter a positive whole number of grams.'};
-  const pricePerG = goldPricePerGram(S.country, S.year, 21);
-  const totalCost = Math.round(g * pricePerG);
-  const paid = purchase(S, totalCost, `Purchased ${g}g of 21K gold (${formatMoney(pricePerG, S.country)}/g)`, 'cash', { category: 'investment' });
-  if (!paid.ok) return { ok: false, msg: `Need ${formatMoney(totalCost, S.country)} for ${g}g of 21K gold.` };
+  const { pricePerG, total: totalCost } = goldBuyQuote(S, g);
+  if (!(totalCost > 0) || S.money.cash < totalCost) return { ok: false, msg: `Need ${formatMoney(totalCost, S.country)} for ${g}g of 21K gold.` };
+  walletMove(S, -totalCost, `Purchased ${g}g of 21K gold (${formatMoney(pricePerG, S.country)}/g)`, 'investment');
   S.money.goldGrams21k = Math.round((goldGramsHeld(S) + g) * 10) / 10;
   recordJournal(S, `Bought ${g}g of 21K gold for ${formatMoney(totalCost, S.country)} as an inflation & currency hedge.`, 'money');
   return { ok: true, msg: `Bought ${g}g 21K gold.` };
@@ -3239,9 +3249,12 @@ export function goldGramsHeld(S) { return Math.round((Number(S.money.goldGrams21
 export function goldSaleQuote(S, grams) {
   const g = Math.round((Number(grams) || 0) * 10) / 10;
   const pricePerG = goldPricePerGram(S.country, S.year, 21);
-  const gross = Math.round(g * pricePerG);
-  const proceeds = Math.round(g * pricePerG * 0.985);
-  return { grams: g, pricePerG, gross, spread: gross - proceeds, proceeds };
+  const gross = round2(g * pricePerG);
+  /* The spread survives rounding and a sale can never print: proceeds
+     sit at least one piastre/cent under the gross whenever the gross
+     can carry it. */
+  const proceeds = gross > 0.01 ? Math.min(round2(gross * 0.985), round2(gross - 0.01)) : 0;
+  return { grams: g, pricePerG, gross, spread: round2(gross - proceeds), proceeds };
 }
 export function sellGold21k(S, grams) {
   const asked = Math.round((Number(grams) || 0) * 10) / 10;
@@ -3572,7 +3585,13 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     nativeMonthlyRent: nativeRentYield,
     downInPlayerLocal,
     happinessBoost: item.happinessBoost + 4
-  }, { months, nativeRemaining, nativeMonthlyInst, planKind, annualRate, approval, bankKind: item.offPlanAvailable ? 'developer' : 'mortgage', lender: item.offPlanAvailable ? 'Developer' : 'Bank' }, { moveIn });
+  }, { months, nativeRemaining, nativeMonthlyInst, planKind, annualRate, approval, bankKind: item.offPlanAvailable ? 'developer' : 'mortgage', lender: item.offPlanAvailable ? 'Developer' : 'Bank',
+    /* Weak7-E: this route never passed markupShare, so the deed read
+       the whole instalment total (future interest included) as
+       principal: net-worth equity understated and early repayment
+       saved no interest. Same share the compound route discloses:
+       (total repayments - principal borrowed) / total repayments. */
+    markupShare: nativeRemaining > 0 ? Math.min(0.9, Math.max(0, (nativeRemaining - (nativePrice - nativeDown)) / nativeRemaining)) : 0 }, { moveIn });
 }
 
 export function moveIntoOwnedProperty(S, propId) {

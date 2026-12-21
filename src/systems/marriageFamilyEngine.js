@@ -1,5 +1,5 @@
 import {noteSocialContact} from './socialEnergy.js';
-import {courtshipState,tickCourtship} from './courtshipLife.js';
+import {courtshipState,tickCourtship,answerEndingMessage} from './courtshipLife.js';
 import{tickSpouseAutonomy,spouseMind}from './spouseAutonomy.js';
 import{ensureTryingBySpouse,tryingWithSpouse,setTryingWithSpouse,clearAllTrying}from './personMind.js';
 import{fileFamilyCase,tickRelationshipProgression}from './relationshipProgression.js';
@@ -770,16 +770,17 @@ export function buildEngagementCancellationScene(S, partnerId, at) {
   const partner = S.people[partnerId];
   const couple = (S.marriage.couples || []).find(c => c.partners?.includes(partnerId)
     && c.stage === 'ended' && c.consentCollapse && c.consentCollapse.at === at);
-  if (!partner || !couple) return null;
+  if (!partner || !couple || partner.courtship?.endingRead) return null;
   return {
     key: `engagement_cancelled_${partnerId}_${at}`, recurring: true,
     engagementCancellation: { partnerId, at },
     category: 'relationship', title: `${partner.firstName} Called Off the Wedding`,
-    text: couple.consentCollapse.line,
-    choices: [{ label: 'Read it', effect: (st) => {
-      const c = st.people[partnerId]?.courtship;
-      if (c && c.endedAt === at) c.endingRead = true;
-    } }]
+    text: `${couple.consentCollapse.line} How you answer is yours to choose, and ${partner.firstName} will remember it.`,
+    choices: [
+      { label: 'Read it and say nothing', effect: (st) => answerEndingMessage(st, st.people[partnerId], at, 'read', 'the wedding was called off') },
+      { label: 'Send a kind closing message', effect: (st) => answerEndingMessage(st, st.people[partnerId], at, 'kind', 'the wedding was called off') },
+      { label: 'Send an angry message', effect: (st) => answerEndingMessage(st, st.people[partnerId], at, 'angry', 'the wedding was called off') },
+    ]
   };
 }
 export function restoreEngagementCancellationScene(S, saved) {

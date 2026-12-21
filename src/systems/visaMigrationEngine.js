@@ -19,7 +19,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
 import { getCountry, COUNTRY_IDS, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce, aboutMoney } from '../data/countries.js';
-import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
+import { convertCurrency, eraSalary, eraLocalCost, passportFeeLocal } from '../data/economy.js';
 import { licenceById, licenceLabel, licenceLock, uaeTier1Exempt } from './professionalLicences.js';
 import { getUniversitiesFor, CAREER_TRACKS } from '../data/institutions.js';
 import {
@@ -73,14 +73,20 @@ export function ensurePassportBeforeVisas(S) {
 }
 
 /* One quote for button and charge. Playtest: the button said parents
-   handle it, showed no price, and silently charged the 12-year-old. */
+   handle it, showed no price, and silently charged the 12-year-old.
+   Weak7-A: the fee is the ISSUING country's own counter fee, scaled
+   to its local basket (passportFeeLocal, modelled; Egypt anchored to
+   936 EGP in 2012), converted into the money the player holds when
+   renewing through a consulate abroad — not $145 at market FX in
+   every country. Quote and charge read this one figure. */
 export function passportRenewalQuote(S, countryId = null) {
   const target = countryId || S.legal.passports[0]?.country || S.homeCountry;
   const minor = (S.player?.age ?? 99) < 18;
   const existing = (S.legal.passports || []).find(p => p.country === target);
   const validYrs = getCountry(target).passportValidityYears || 10;
   const newExpiry = Math.max(S.year, Number(existing?.expiresYear) || 0) + validYrs;
-  return { target, feeLocal: Math.round(convertCurrency(145, 'usa', S.country, S.year)), minor, payer: minor ? 'parents' : 'you', newExpiry, currentExpiry: existing?.expiresYear || null, alreadyRenewedThisYear: existing?.renewedYear === S.year };
+  const feeLocal = Math.round(convertCurrency(passportFeeLocal(target, S.year), target, S.country, S.year));
+  return { target, feeLocal, minor, payer: minor ? 'parents' : 'you', newExpiry, currentExpiry: existing?.expiresYear || null, alreadyRenewedThisYear: existing?.renewedYear === S.year };
 }
 
 export function renewPassport(S, countryId = null) {
@@ -2372,6 +2378,37 @@ export function restoreSponsorExitScene(S, saved) {
   return saved?.sponsorExitSnapshot ? buildSponsorExitScene(S, saved.sponsorExitSnapshot) : null;
 }
 
+/* Weak7-D: asking the sponsor early is a real route, not a copy of the
+   record. A written yes is kept for this sponsor and this expiry, and
+   renewal reads it instead of rolling the sponsor again. A no is also
+   kept, so the player learns it while there is still time to plan; it
+   does not end the permit by itself. Asking costs stress either way. */
+export function askSponsorRenewalConfirmation(S) {
+  const r = S?.legal?.residency;
+  if (!r || r.kind !== 'gulf_iqama' || !r.sponsorName) {
+    return { ok: false, msg: 'No Gulf sponsor is on your record to ask.' };
+  }
+  const arch = GULF_SPONSOR_ARCHETYPES[r.sponsorArchetype];
+  const confirmed = chance(S, arch ? arch.renewsPermitChance : 0.9);
+  S.player.vitals.stress = clamp(S.player.vitals.stress + 3);
+  S.legal.sponsorReview = {
+    name: r.sponsorName, permit: r.permitName,
+    expiresYear: r.expiresYear, expiresMonth: r.expiresMonth,
+    year: S.year, month: S.month, askedConfirmation: true, confirmed,
+  };
+  if (confirmed) {
+    S.legal.sponsorRenewalConfirmed = {
+      sponsorName: r.sponsorName, expiresYear: r.expiresYear,
+      expiresMonth: r.expiresMonth, year: S.year, month: S.month,
+    };
+    recordJournal(S, `You asked ${r.sponsorName} to confirm your permit renewal in writing, and they said yes. The yes is on your record for this permit.`, 'visa');
+  } else {
+    S.legal.sponsorRenewalConfirmed = null;
+    recordJournal(S, `You asked ${r.sponsorName} to confirm your permit renewal in writing, and they would not promise it. Your permit still runs to its expiry date, and you now know to plan.`, 'visa');
+  }
+  return { ok: true, confirmed };
+}
+
 export function renewCurrentPermit(st){
  const q=permitRenewalQuote(st);if(!q.ok)return q;
  if(!hasValidPassport(st)){recordJournal(st,'Permit renewal refused. Your passport has expired; renew it on the Passport & World screen first, then renew the permit.','visa');return{ok:false,msg:'Your passport is expired. Renew it on the Passport & World screen first.'};}
@@ -2393,7 +2430,11 @@ export function renewCurrentPermit(st){
  walletMove(st, -q.fee, `Renewed ${q.permitName}`, 'visa');
  if (q.kind === 'gulf_iqama' && r2.sponsorArchetype) {
    const arch = GULF_SPONSOR_ARCHETYPES[r2.sponsorArchetype];
-   if (arch && !chance(st, arch.renewsPermitChance)) {
+   const writtenYes = st.legal.sponsorRenewalConfirmed;
+   const confirmed = writtenYes && writtenYes.sponsorName === r2.sponsorName
+     && writtenYes.expiresYear === r2.expiresYear
+     && writtenYes.expiresMonth === r2.expiresMonth;
+   if (arch && !confirmed && !chance(st, arch.renewsPermitChance)) {
      recordJournal(st, `Your sponsor ${r2.sponsorName || ''} refused to renew your Iqama. You fall into the 60-day grace period.`, 'visa');
      transitionResidency(st, 'grace_period', { permitName: `${q.permitName}: Sponsor Refused Renewal (60-Day Grace)`, sponsorName: r2.sponsorName, sponsorArchetype: r2.sponsorArchetype, graceMonthsLeft: 2, force: true });
      /* The refusal is not one card home: the player chooses between
@@ -2991,7 +3032,13 @@ function grantCitizenship(S, country) {
 function decideCitizenshipApplication(S, app) {
   const cObj = getCountry(app.destCountry);
   const smarts = S.player.smarts ?? 50;
-  const passProb = Math.min(0.92, 0.45 + smarts / 200);
+  /* Weak7-D: a preparation course paid for before applying counts at
+     this test, once, if it was for this country within two years. */
+  const prep = S.legal.citizenshipTestPrep;
+  const prepared = prep && prep.country === app.destCountry
+    && visaMonthIndex(S) - (prep.year * 12 + prep.month) <= 24;
+  if (prep && prep.country === app.destCountry) delete S.legal.citizenshipTestPrep;
+  const passProb = Math.min(0.92, 0.45 + smarts / 200 + (prepared ? 0.15 : 0));
   if (!chance(S, passProb)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
     recordJournal(S, `Your ${cObj.adjective} citizenship application was refused: you did not pass the test. You can apply again in 6 months.`, 'visa');
@@ -3028,11 +3075,11 @@ function buildCitizenshipCeremony(S, q) {
   };
 }
 
-function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountry(q.country),citFee=q.fee;return {
+function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountry(q.country),citFee=q.fee,prepFee=Math.round(citFee/2),prep=S.legal.citizenshipTestPrep,prepared=prep&&prep.country===q.country&&visaMonthIndex(S)-(prep.year*12+prep.month)<=24;return {
         key: `citizenship_offer_${q.year}`,
         category: 'visa',
         title: `Apply for ${cObj.adjective} Citizenship? (${q.year})`,
-        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, so you can apply. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused.${S.country === 'deu' ? (S.year > 2024 || (S.year === 2024 && S.month >= 7) ? ' Since July 2024 you can keep your other citizenships.' : ' Before July 2024 you must give up your other citizenships, with some legal exceptions.') : ''} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
+        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, so you can apply. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused. A preparation course first costs ${formatMoney(prepFee, S.country)} ${MODELLED_MARK}, puts the application off to next year, and makes passing more likely if you apply within two years.${S.country === 'deu' ? (S.year > 2024 || (S.year === 2024 && S.month >= 7) ? ' Since July 2024 you can keep your other citizenships.' : ' Before July 2024 you must give up your other citizenships, with some legal exceptions.') : ''} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
         choices: [
           {
             label: `Apply now (${formatMoney(citFee, S.country)} ${MODELLED_MARK})`,
@@ -3049,6 +3096,21 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
             label: 'Defer, stay a permanent resident for now',
             effect: (st) => {
               recordJournal(st, 'Deferred the citizenship application. It will be offered again next year.', 'visa');
+            }
+          },
+          /* Weak7-D: apply now or wait was not the whole choice. Paying
+             to prepare trades money and a year for a better test. */
+          {
+            label: `Take a preparation course first · ${formatMoney(prepFee, S.country)}`,
+            available: st => st.money.cash >= prepFee && !prepared,
+            lockReason: () => prepared
+              ? 'You already took a preparation course for this test within the last two years.'
+              : `The preparation course is ${formatMoney(prepFee, S.country)} and you hold ${formatMoney(S.money.cash, S.country)} in cash.`,
+            effect: (st) => {
+              walletMove(st, -prepFee, `${cObj.adjective} citizenship test preparation course`, 'visa');
+              st.legal.citizenshipTestPrep = { country: q.country, year: st.year, month: st.month, fee: prepFee };
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+              recordJournal(st, `You paid ${formatMoney(prepFee, st.country)} for a ${cObj.adjective} citizenship test preparation course and put the application off to next year. The preparation counts if you apply within two years.`, 'visa');
             }
           }
         ]
