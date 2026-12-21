@@ -1,0 +1,241 @@
+/* Weak8 slice A: views.js god-file split, import-cycle safe.
+   Before (base 0758d7f7): views.js 9,102 lines, 94 exports; 322 src
+   files, 1,796 import edges, 2 non-trivial SCCs (116 + 2); views.js
+   sat outside every SCC. Its largest top-level declaration is a
+   513-line render wired to dozens of imports, and it holds no large
+   pure-data block, so the biggest self-contained cluster is the
+   job-card renders.
+   After: the job-card cluster (canApplyNote, renderJobActionsHtml,
+   JOB_BLOCKED_LABELS, jobReqIcon, withArticle, examCardHtml,
+   gigShownLabel, jobBenefitIcon, renderMarketListingHtml,
+   renderPayslipHtml, renderJobContractHtml, renderJobLadderHtml,
+   renderJobBenefitsHtml, renderSecondLossNoteHtml,
+   renderRetirementCardHtml — base lines 3206-3652, 447 lines, no
+   references to anything else in views.js) lives in
+   src/ui/jobCards.js (472 lines with header and imports). The moved
+   block is byte-identical to base apart from `export` on the ten
+   helpers views.js still calls, which stay private to views.js: it
+   imports them but does not re-export them. views.js is 8,667 lines
+   (-435; the ten import names only the moved block used were also
+   dropped from its import lists) and re-exports the two public
+   names by identity, so every importer and every save shape are
+   unchanged. SCC sizes are unchanged (116 + 2; 323 files, 1,806
+   edges) — the new module is outside every cycle and no cycle grew.
+   The hashes below were measured on base 0758d7f7. */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+globalThis.localStorage = {
+  _v: {},
+  getItem(k) { return this._v[k] ?? null; },
+  setItem(k, v) { this._v[k] = v; },
+  removeItem(k) { delete this._v[k]; },
+};
+const leaf = await import('../src/ui/jobCards.js');
+const views = await import('../src/ui/views.js');
+const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+
+/* Re-export identity: the public API is the same objects, not copies. */
+const PUBLIC = ['renderPayslipHtml', 'renderRetirementCardHtml'];
+for (const name of PUBLIC) {
+  assert.equal(views[name], leaf[name], `${name} re-export is identical`);
+}
+assert.equal(Object.keys(views).length, 94,
+  'views.js still exports its 94 base names, no more, no fewer');
+assert.equal(sha(Object.keys(views).sort().join(',')),
+  'c09da2bfd9f6918708b7d45b3b53fa46d578a055c53a7bf64a7ed32319f3de0a',
+  'views.js export surface is exactly the base surface');
+ok(true, 'both public names re-exported by identity; export surface unchanged');
+
+/* Formerly-private helpers stay private to views.js. */
+const PRIVATE = ['canApplyNote', 'renderJobActionsHtml', 'jobReqIcon',
+  'examCardHtml', 'gigShownLabel', 'renderMarketListingHtml',
+  'renderJobContractHtml', 'renderJobLadderHtml', 'renderJobBenefitsHtml',
+  'renderSecondLossNoteHtml'];
+for (const name of PRIVATE) {
+  assert.equal(views[name], undefined, `${name} not newly exported by views.js`);
+  assert.equal(typeof leaf[name], 'function', `${name} exported by the leaf for views.js`);
+}
+assert.deepEqual(Object.keys(leaf).sort(), [...PUBLIC, ...PRIVATE].sort(),
+  'leaf exports exactly the two public plus ten private names');
+ok(true, 'formerly-private helpers are not leaked through views.js');
+
+/* Moved source block is byte-identical to base lines 3206-3652 apart
+   from the ten added `export` prefixes, and views.js shrank by the
+   block minus the import/re-export stub and two dead import lines. */
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const leafLines = fs.readFileSync(
+  path.join(root, 'src/ui/jobCards.js'), 'utf8').split('\n');
+assert.equal(leafLines.length, 473,
+  'leaf is 472 lines plus the trailing newline');
+const block = leafLines.slice(25, 25 + 447).map(l => {
+  const m = l.match(/^export function (\w+)/);
+  return m && PRIVATE.includes(m[1]) ? l.slice('export '.length) : l;
+});
+assert.equal(sha(block.join('\n')),
+  'dd1166dd486fb5c4abe0d82b3d6382ca373587559cf46e778f54f9e9d4b283c3',
+  'moved block text is byte-identical to base');
+const viewsLines = fs.readFileSync(
+  path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
+assert.equal(viewsLines.length, 8724,
+  'views.js is 8,723 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e integration adds 56)');
+ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,723 lines integrated');
+
+/* Helper behaviour, exactly as on base. */
+assert.equal(leaf.canApplyNote(20, { university: 'x', stage: 'completed' }),
+  'Finish your current degree first.');
+assert.equal(leaf.canApplyNote(16, { stage: 'completed' }),
+  'Applications open at 18, after your secondary exam.');
+assert.equal(leaf.canApplyNote(20, { stage: 'enrolled' }),
+  'Finish secondary school first.');
+assert.equal(leaf.canApplyNote(20, { stage: 'graduated_high' }),
+  'Choose a university, then a programme. Check your funding before enrolling.');
+assert.equal(leaf.gigShownLabel({ country: 'usa' }, 'Talabat delivery'),
+  'DoorDash delivery');
+assert.equal(leaf.gigShownLabel({ country: 'gbr' }, 'Talabat delivery'),
+  'Deliveroo delivery');
+assert.equal(leaf.gigShownLabel({ country: 'gbr' }, 'Uber / Careem rides'),
+  'Uber rides');
+assert.equal(leaf.gigShownLabel({ country: 'usa' }, 'Uber / Careem rides'),
+  'Uber / Lyft rides');
+assert.equal(leaf.gigShownLabel({ country: 'egy' }, 'Talabat delivery'),
+  'Talabat delivery');
+assert.equal(sha(leaf.jobReqIcon('met')),
+  '8214ad2e3706221be0dcca8bf401f522b82176388b6c663d57ca802bc857a2f0',
+  'jobReqIcon met row identical to base');
+assert.equal(sha(leaf.examCardHtml({
+  title: 'IELTS', facts: 'English test', figs: [['FEE', '100']],
+  reqs: [{ met: true, text: 'Passport' }], held: false, lock: '',
+  btn: '<button>Book</button>',
+})), 'd6dae6ca1ad34d484ac3efbcd6e90989d08952484c420b6f0fc64dade0b43426',
+  'examCardHtml identical to base');
+ok(true, 'canApplyNote, gigShownLabel, jobReqIcon and examCardHtml match base exactly');
+
+/* Whole renders through views.js hash as on base (seeded lives; Work
+   and Education are the screens that read these cards). */
+const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+const RENDERS = [
+  ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
+    'c3deced9e59235b4ea65abebbc2ac0a807a47ab1d9bf4e07ad1ca8f47838c2ac',
+    'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e',
+    'ff297b4b8fc8d87530307999fac0f9bdce3b6f00f6366c1dd5da35144ae40900'],
+  ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
+    'd0efd5f2d91ea39570ff8c60ddc5de081c97a497d81fe9c37fbcefebbe4ea45e',
+    'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2',
+    'd85dfb2fee88510c77b304187ee9b18d87b43395973fe4d64fdaa5c862aca0db'],
+  ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
+    '278bb309bf89f1b6f745c6745f30734815fd00eda7dee499a6748f1478ed6807',
+    '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b',
+    '78c5d2f08ad0073cc191832f2002d33f6980a253cd85c9b69827e6779eff7a25'],
+  ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
+    '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b',
+    '75dac7a8de64e3ddecf0c885b61ca427f1d5702ea3adb56355e8ad46f175b394',
+    'd683725fb8d08fc6158a5dd0cd0c3720a962ddc655b67aa270239061299a036c'],
+];
+for (const [country, age, hudHash, lifeHash, workHash, eduHash] of RENDERS) {
+  const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
+  ensureExtendedState(s); s.player.age = age; s.year = 2026;
+  assert.equal(sha(views.renderHudHtml(s, {})), hudHash,
+    `${country}/${age} HUD render identical to base`);
+  assert.equal(sha(views.renderLifeTabHtml(s, {})), lifeHash,
+    `${country}/${age} Life tab render identical to base`);
+  assert.equal(sha(views.renderWorkTabHtml(s, {})), workHash,
+    `${country}/${age} Work tab render identical to base`);
+  assert.equal(sha(views.renderEducationTabHtml(s, {})), eduHash,
+    `${country}/${age} Education tab render identical to base`);
+}
+const usa65 = createNewLifeState({ country: 'usa', seed: 77, birthYear: 1961 });
+ensureExtendedState(usa65); usa65.player.age = 65; usa65.year = 2026;
+assert.equal(sha(views.renderRetirementCardHtml(usa65)),
+  'ce076064b644c296daa87defff9bc6da1b168037ea5a716a8971c35f989182ba',
+  'usa/65 retirement card identical to base');
+const egy30 = createNewLifeState({ country: 'egy', seed: 77, birthYear: 1996 });
+ensureExtendedState(egy30); egy30.player.age = 30; egy30.year = 2026;
+assert.equal(views.renderRetirementCardHtml(egy30), '',
+  'egy/30 retirement card still empty');
+ok(true, 'HUD, Life, Work and Education renders byte-identical to base for 4 seeded lives');
+
+/* Import closure: the leaf and views.js sit outside every non-trivial
+   SCC; SCC sizes are still their base 116 + 2. */
+function walk(d) {
+  const out = [];
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) out.push(...walk(p));
+    else if (e.name.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
+const files = walk(path.join(root, 'src'))
+  .map(p => path.relative(root, p)).sort();
+const fileSet = new Set(files);
+const adj = new Map(files.map(f => [f, new Set()]));
+const re = /(?:import|export)[^'"]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
+for (const f of files) {
+  const txt = fs.readFileSync(path.join(root, f), 'utf8');
+  let m;
+  while ((m = re.exec(txt))) {
+    const spec = m[1] || m[2] || m[3];
+    if (!spec || !spec.startsWith('.')) continue;
+    const t = path.normalize(path.join(path.dirname(f), spec));
+    for (const c of [t, t + '.js', path.join(t, 'index.js')]) {
+      if (fileSet.has(c)) { adj.get(f).add(c); break; }
+    }
+  }
+}
+/* Iterative Tarjan: the graph is 300+ files deep in places. */
+let idx = 0;
+const index = new Map(), low = new Map(), onStack = new Set(), stack = [], sccs = [];
+for (const start of files) {
+  if (index.has(start)) continue;
+  index.set(start, idx); low.set(start, idx++); stack.push(start); onStack.add(start);
+  const work = [[start, 0]];
+  while (work.length) {
+    const top = work[work.length - 1];
+    const v = top[0];
+    const nbrs = [...adj.get(v)];
+    if (top[1] < nbrs.length) {
+      const w = nbrs[top[1]++];
+      if (!index.has(w)) {
+        index.set(w, idx); low.set(w, idx++); stack.push(w); onStack.add(w);
+        work.push([w, 0]);
+      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v), index.get(w)));
+    } else {
+      work.pop();
+      if (work.length) {
+        const p = work[work.length - 1][0];
+        low.set(p, Math.min(low.get(p), low.get(v)));
+      }
+      if (low.get(v) === index.get(v)) {
+        const c = []; let w;
+        do { w = stack.pop(); onStack.delete(w); c.push(w); } while (w !== v);
+        sccs.push(c);
+      }
+    }
+  }
+}
+const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
+assert.equal(files.length, 323, '323 src files (base 322 plus the leaf)');
+assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
+  'jobCards.js is outside every import cycle');
+assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
+  'views.js is still outside every import cycle');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [116, 2],
+  'non-trivial SCC sizes are still their base 116 + 2');
+assert.deepEqual([...adj.get('src/ui/jobCards.js')].sort(),
+  ['src/core/listPhrase.js', 'src/data/countries.js', 'src/data/economy.js',
+   'src/data/institutions.js', 'src/systems/careerActions.js',
+   'src/systems/careerConsequences.js',
+   'src/systems/careerEducationEngine.js', 'src/systems/causeChains.js',
+   'src/systems/moneyTruth.js', 'src/ui/jobIcons.js',
+   'src/ui/viewHelpers.js'],
+  'jobCards.js imports only modules views.js already imported');
+assert.ok(adj.get('src/ui/views.js').has('src/ui/jobCards.js'),
+  'views.js imports the leaf');
+ok(true, `import closure: leaf and views.js acyclic, SCCs still 116 + 2 (${files.length} src files)`);
+
+console.log('weak8-a views split: identity, behaviour, renders and import closure pass');

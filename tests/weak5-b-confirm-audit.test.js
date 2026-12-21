@@ -91,7 +91,7 @@ function choiceBlocks() {
   return blocks.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
-/* Remaining 21 after weak7 lifted six genuine scenes, in file/line order: [file, choices, class, scene]. */
+/* Remaining 15 after weak8 lifted six genuine scenes (weak8 repin), in file/line order: [file, choices, class, scene]. */
 const REMAINING = [
   ['src/data/eventsMoneyHealthCareer.js', 2, 'info', 'wage tax statement'],
   ['src/data/eventsMoneyHealthCareer.js', 2, 'legal', 'gulf job-loss grace route'],
@@ -102,17 +102,11 @@ const REMAINING = [
   ['src/systems/businessEngine.js', 1, 'info', 'business move restored'],
   ['src/systems/businessEngine.js', 1, 'info', 'business has closed'],
   ['src/systems/businessGrowth.js', 1, 'info', 'business has closed, growth'],
-  ['src/systems/completeLifeSystems.js', 1, 'info', 'shop compare panel'],
-  ['src/systems/completeLifeSystems.js', 1, 'info', 'ask shopkeeper panel'],
-  ['src/systems/completeLifeSystems.js', 1, 'info', 'card limit and benefits panel'],
-  ['src/systems/completeLifeSystems.js', 1, 'info', 'trip compare panel'],
   ['src/systems/completeLifeSystems.js', 1, 'restore-info', 'information scene restore'],
   ['src/systems/economyEngine.js', 1, 'confirm', 'debt missed-payment warning'],
   ['src/systems/marriageFamilyEngine.js', 2, 'runtime-multi', 'divorce agreement, custody spread'],
   ['src/systems/soulEngine.js', 2, 'runtime-multi', 'ask for help, amount spread'],
-  ['src/systems/soulEngine.js', 1, 'legal', 'estate beat, let probate run'],
   ['src/systems/visaMigrationEngine.js', 2, 'wizard', 'move-home preview step'],
-  ['src/systems/visaMigrationEngine.js', 2, 'legal', 'grace period expired route'],
   ['src/systems/worldEvents.js', 1, 'info', 'world news acknowledgement'],
 ];
 {
@@ -120,10 +114,10 @@ const REMAINING = [
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
   assert.equal(blocks.length, 767, '767 labelled choice blocks in src');
-  assert.equal(total, 2311, '2,311 labelled choices across those blocks, nine more than the weak6 audit'); /* weak7 repin */
-  assert.equal(atMostTwo.length, 21, '21 blocks at most two choices remain after weak7 lifted six genuine scenes'); /* weak7 repin */
-  assert.equal(atMostTwo.filter((b) => b.n === 1).length, 15, '15 one-choice blocks remain'); /* weak7 repin */
-  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 6, '6 two-choice blocks remain'); /* weak7 repin */
+  assert.equal(total, 2322, '2,322 labelled choices across those blocks, eleven more than the weak7 audit'); /* weak8 repin */
+  assert.equal(atMostTwo.length, 15, '15 blocks at most two choices remain after weak8 lifted six genuine scenes'); /* weak8 repin */
+  assert.equal(atMostTwo.filter((b) => b.n === 1).length, 10, '10 one-choice blocks remain'); /* weak8 repin */
+  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 5, '5 two-choice blocks remain'); /* weak8 repin */
   assert.deepEqual(
     atMostTwo.map((b) => [b.file, b.n]),
     REMAINING.map(([file, n]) => [file, n]),
@@ -132,10 +126,10 @@ const REMAINING = [
   const byClass = {};
   for (const [, , cls] of REMAINING) byClass[cls] = (byClass[cls] || 0) + 1;
   assert.deepEqual(byClass,
-    { info: 13, legal: 3, wizard: 1, confirm: 1, 'runtime-multi': 2, 'restore-info': 1 },
-    'remaining classes are exactly 13 info, 3 legal, 1 wizard, 1 confirm, 2 runtime-multi and 1 restore-info, with no medical card left'); /* weak7 repin */
-  console.log(`audit: 767 blocks, 27 -> 21 at most two choices (18+9 -> 15+6), avg ${(2302 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`);
-  console.log('remaining: 13 info, 3 legal, 1 wizard, 1 confirm, 2 runtime-multi, 1 restore-info');
+    { info: 9, legal: 1, wizard: 1, confirm: 1, 'runtime-multi': 2, 'restore-info': 1 },
+    'remaining classes are exactly 9 info, 1 legal, 1 wizard, 1 confirm, 2 runtime-multi and 1 restore-info'); /* weak8 repin */ /* weak7 repin */
+  console.log(`audit: 767 blocks, 21 -> 15 at most two choices (15+6 -> 10+5), avg ${(2311 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`); /* weak8 repin */
+  console.log('remaining: 9 info, 1 legal, 1 wizard, 1 confirm, 2 runtime-multi, 1 restore-info'); /* weak8 repin */
 }
 
 function setup(country = 'usa') {
