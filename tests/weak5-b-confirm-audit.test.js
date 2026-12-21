@@ -91,13 +91,10 @@ function choiceBlocks() {
   return blocks.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
-/* Remaining 34, in file/line order: [file, choices, class, scene]. */
+/* Remaining 27, in file/line order: [file, choices, class, scene]. */
 const REMAINING = [
   ['src/data/eventsMoneyHealthCareer.js', 2, 'info', 'wage tax statement'],
-  ['src/data/eventsMoneyHealthCareer.js', 2, 'legal', 'iqama renewal'],
   ['src/data/eventsMoneyHealthCareer.js', 2, 'legal', 'sponsor record review'],
-  ['src/data/eventsMoneyHealthCareer.js', 2, 'confirm', 'resign or keep this job'],
-  ['src/data/eventsMoneyHealthCareer.js', 2, 'legal', 'permit renewal abroad'],
   ['src/data/eventsMoneyHealthCareer.js', 2, 'legal', 'golden/premium residence apply'],
   ['src/data/eventsMoneyHealthCareer.js', 2, 'legal', 'gulf job-loss grace route'],
   ['src/systems/businessEngine.js', 1, 'info', 'business moved out of storage'],
@@ -120,11 +117,7 @@ const REMAINING = [
   ['src/systems/soulEngine.js', 2, 'runtime-multi', 'ask for help, amount spread'],
   ['src/systems/soulEngine.js', 1, 'legal', 'estate beat, let probate run'],
   ['src/systems/visaMigrationEngine.js', 2, 'wizard', 'move-home preview step'],
-  ['src/systems/visaMigrationEngine.js', 2, 'wizard', 'move-home loans currency step'],
-  ['src/systems/visaMigrationEngine.js', 2, 'wizard', 'move-home confirm step'],
   ['src/systems/visaMigrationEngine.js', 2, 'legal', 'grace period expired route'],
-  ['src/systems/visaMigrationEngine.js', 2, 'legal', 'monthly permit renewal'],
-  ['src/systems/visaMigrationEngine.js', 2, 'legal', 'citizenship ceremony'],
   ['src/systems/visaMigrationEngine.js', 2, 'legal', 'citizenship application'],
   ['src/systems/worldEvents.js', 1, 'info', 'world news acknowledgement'],
 ];
@@ -133,10 +126,10 @@ const REMAINING = [
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
   assert.equal(blocks.length, 767, '767 labelled choice blocks in src');
-  assert.equal(total, 2295, '2,295 labelled choices across those blocks, nine more than the weak4 audit');
-  assert.equal(atMostTwo.length, 34, '34 blocks at most two choices remain after lifting six genuine scenes');
+  assert.equal(total, 2302, '2,302 labelled choices across those blocks, seven more than the weak5 audit'); /* weak6 repin */
+  assert.equal(atMostTwo.length, 27, '27 blocks at most two choices remain after lifting seven genuine scenes'); /* weak6 repin */
   assert.equal(atMostTwo.filter((b) => b.n === 1).length, 18, '18 one-choice blocks remain');
-  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 16, '16 two-choice blocks remain');
+  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 9, '9 two-choice blocks remain'); /* weak6 repin */
   assert.deepEqual(
     atMostTwo.map((b) => [b.file, b.n]),
     REMAINING.map(([file, n]) => [file, n]),
@@ -145,10 +138,10 @@ const REMAINING = [
   const byClass = {};
   for (const [, , cls] of REMAINING) byClass[cls] = (byClass[cls] || 0) + 1;
   assert.deepEqual(byClass,
-    { info: 16, legal: 10, confirm: 2, wizard: 3, 'runtime-multi': 2, 'restore-info': 1 },
-    'remaining classes are exactly 16 info, 10 legal, 3 wizard, 2 confirm, 2 runtime-multi and 1 restore-info, with no medical card left');
-  console.log(`audit: 767 blocks, 40 -> 34 at most two choices (21+19 -> 18+16), avg ${(2286 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`);
-  console.log('remaining: 16 info, 10 legal, 3 wizard, 2 confirm, 2 runtime-multi, 1 restore-info');
+    { info: 16, legal: 6, wizard: 1, confirm: 1, 'runtime-multi': 2, 'restore-info': 1 },
+    'remaining classes are exactly 16 info, 6 legal, 1 wizard, 1 confirm, 2 runtime-multi and 1 restore-info, with no medical card left'); /* weak6 repin */
+  console.log(`audit: 767 blocks, 34 -> 27 at most two choices (18+16 -> 18+9), avg ${(2295 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`);
+  console.log('remaining: 16 info, 6 legal, 1 wizard, 1 confirm, 2 runtime-multi, 1 restore-info');
 }
 
 function setup(country = 'usa') {

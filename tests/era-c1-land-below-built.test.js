@@ -29,7 +29,13 @@ assert.deepEqual(offences, [], 'no plot is priced at or above the built rate for
 
 /* the rows that were priced properly are untouched, which is why the floor is a tenth and not a third */
 const uae = LAND_PLOTS.filter((p) => p.country === 'uae' && builtRate('uae', p.city) > 0);
-assert.ok(uae.length > 0 && uae.every((p) => p.ppm2026 / builtRate('uae', p.city) > FLOOR * 0.9), 'the priced rows keep their figures');
+const uaeOriginal = uae.filter((p) => ['land_uae_dubai_hills', 'land_uae_arabian_ranches', 'land_uae_yas'].includes(p.id));
+assert.equal(uaeOriginal.length, 3, 'the three original UAE priced rows are present');
+assert.ok(uaeOriginal.every((p) => p.ppm2026 / builtRate('uae', p.city) > FLOOR * 0.9), 'the original priced rows keep their figures');
+/* weak6 repin (Elsayed ruling): parity plots are modelled local ranges, so a
+   district plot can sit far below its city's dearest built rate; pin the band. */
+assert.ok(uae.every((p) => { const r = p.ppm2026 / builtRate('uae', p.city); return r > 0.025 && r <= CEILING; }),
+  'every UAE plot sits in the modelled band above 0.025x and at or below the ceiling');
 
 /* Katameya: 400 square metres at the bottom of the derivation lands inside the band the villa tag supports */
 const kat = LAND_PLOTS.find((p) => p.id === 'land_hs_egy_katameya-eastern-cairo');

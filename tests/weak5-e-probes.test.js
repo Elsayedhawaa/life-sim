@@ -44,7 +44,7 @@ const cls = await import('../src/systems/completeLifeSystems.js');
 const v = await import('../src/ui/views.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 616, `616 balance probes (524 base + 92 weak5-e), got ${probes.length}`);
+assert.equal(probes.length, 755, `755 balance probes (524 base + 92 weak5-e + 139 weak6-d), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass);
 assert.equal(failing.length, 0, `all balance probes pass; failing: ${JSON.stringify(failing, null, 1)}`);
 
@@ -134,4 +134,4 @@ assert.equal(ui.renders, 300, `300 renders (10 states x 25 tab/subtabs + 5 chrom
 assert.equal(ui.buttons, 11169, `11169 buttons inspected, got ${ui.buttons}`); // integrated: weak5-B/D added rendered choices/buttons (+108 vs slice-E alone)
 assert.deepEqual(ui.problems, [], `UI sweep problems: ${ui.problems.slice(0, 10).join(' | ')}`);
 
-console.log(`weak5-e-probes: all assertions passed (616/616 balance, UI sweep ${ui.renders} renders / ${ui.buttons} buttons / ${ui.states.length} states, 0 problems)`);
+console.log(`weak5-e-probes: all assertions passed (755/755 balance, UI sweep ${ui.renders} renders / ${ui.buttons} buttons / ${ui.states.length} states, 0 problems)`);

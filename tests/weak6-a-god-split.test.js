@@ -1,0 +1,182 @@
+/* Weak6 slice A: megaCareerEduMedical.js god-file split, import-cycle safe.
+   Before (base 6c6a818a): src/data/megaCareerEduMedical.js 21,426 lines,
+   33 exports; 320 src files, 1,794 import edges, 2 non-trivial SCCs
+   (116 + 2); megaCareerEduMedical.js sat outside every SCC and imported
+   only src/data/vacationCatalogue.js.
+   After: V1_COMPANIES_BY_COUNTRY (base lines 3178-16276, 13,099 lines of
+   pure catalogue data: 18 countries, 503 country/industry pools, 1,168
+   companies, no references to anything else in the file) lives in
+   src/data/v1CompaniesByCountry.js (13,103 lines with a 4-line header).
+   The moved block is byte-identical to base; megaCareerEduMedical.js is
+   8,328 lines (-13,098) and re-exports the name by identity, so every
+   importer and every save shape are unchanged. The leaf imports nothing.
+   SCC sizes are unchanged (116 + 2; 321 files, 1,795 edges) — the new
+   module is outside every cycle and no cycle grew. The hashes below were
+   measured on base 6c6a818a. */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+globalThis.localStorage = {
+  _v: {},
+  getItem(k) { return this._v[k] ?? null; },
+  setItem(k, v) { this._v[k] = v; },
+  removeItem(k) { delete this._v[k]; },
+};
+const leaf = await import('../src/data/v1CompaniesByCountry.js');
+const mega = await import('../src/data/megaCareerEduMedical.js');
+const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+
+/* Re-export identity: the public API is the same object, not a copy. */
+assert.equal(mega.V1_COMPANIES_BY_COUNTRY, leaf.V1_COMPANIES_BY_COUNTRY,
+  'V1_COMPANIES_BY_COUNTRY re-export is identical');
+assert.deepEqual(Object.keys(leaf), ['V1_COMPANIES_BY_COUNTRY'],
+  'leaf exports exactly the one moved name');
+assert.equal(Object.keys(mega).length, 33,
+  'megaCareerEduMedical.js still exports its 33 base names, no more, no fewer');
+assert.equal(sha(Object.keys(mega).sort().join(',')),
+  '701a1b7bc93e364db9074ac2c4d2351b62762f386e685a13bf4399cfbd2aae2e',
+  'megaCareerEduMedical.js export surface is exactly the base surface');
+ok(true, 'V1_COMPANIES_BY_COUNTRY re-exported by identity; export surface unchanged');
+
+/* Moved source block is byte-identical to base lines 3178-16276. */
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const leafLines = fs.readFileSync(
+  path.join(root, 'src/data/v1CompaniesByCountry.js'), 'utf8').split('\n');
+assert.equal(leafLines.length, 13104,
+  'leaf is 13,103 lines plus the trailing newline');
+assert.equal(sha(leafLines.slice(4, 13103).join('\n')),
+  '83eaae7187a21a5926c21c23523df88dae1a3a977117903d11d1881b7af071c4',
+  'moved block text is byte-identical to base');
+assert.equal(leafLines.filter(l => /^import\s/.test(l)).length, 0,
+  'leaf imports nothing');
+ok(true, 'moved block byte-identical to base; leaf is a true leaf');
+
+/* Catalogue data, exactly as on base. */
+const companies = leaf.V1_COMPANIES_BY_COUNTRY;
+assert.deepEqual(Object.keys(companies),
+  ['che', 'swe', 'tur', 'egy', 'usa', 'sau', 'gbr', 'deu', 'can', 'aus',
+   'uae', 'nld', 'fra', 'jpn', 'ita', 'sgp', 'bra', 'ind'],
+  'the 18 country keys keep their base order');
+assert.equal(Object.values(companies)
+  .reduce((a, v) => a + Object.keys(v).length, 0), 503,
+  'still 503 country/industry pools');
+assert.equal(Object.values(companies).flatMap(v => Object.values(v))
+  .reduce((a, v) => a + v.length, 0), 1168,
+  'still 1,168 companies');
+assert.equal(sha(JSON.stringify(companies)),
+  '8de421ad431bdc68c77476e2e3bf3c6d6503697e001b5ffd6452b2a9697c7635',
+  'V1_COMPANIES_BY_COUNTRY JSON is byte-identical to base');
+ok(true, 'company catalogue: 18 countries, 503 pools, 1,168 companies, JSON identical');
+
+/* Every other export of the god file is untouched data. */
+const parts = Object.keys(mega).sort()
+  .map(k => k + '=' + JSON.stringify(mega[k]));
+assert.equal(sha(parts.join('\n')),
+  '4a1bcb3aa2eade85fbe8583f3e49324e18a2346db05a1fe344f1c9d38eb825a8',
+  'all 33 exports together hash as on base');
+ok(true, 'whole-module data identical to base');
+
+/* Whole renders through views.js hash as on base (seeded lives; the Work
+   tab is the screen that reads this catalogue). */
+const views = await import('../src/ui/views.js');
+const { createNewLifeState, ensureExtendedState } =
+  await import('../src/core/schema.js');
+const RENDERS = [
+  ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
+    'c3deced9e59235b4ea65abebbc2ac0a807a47ab1d9bf4e07ad1ca8f47838c2ac',
+    'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
+  ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
+    '278bb309bf89f1b6f745c6745f30734815fd00eda7dee499a6748f1478ed6807',
+    '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
+];
+for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
+  const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
+  ensureExtendedState(s); s.player.age = age; s.year = 2026;
+  assert.equal(sha(views.renderHudHtml(s, {})), hudHash,
+    `${country}/${age} HUD render identical to base`);
+  assert.equal(sha(views.renderLifeTabHtml(s, {})), lifeHash,
+    `${country}/${age} Life tab render identical to base`);
+  assert.equal(sha(views.renderWorkTabHtml(s, {})), workHash,
+    `${country}/${age} Work tab render identical to base`);
+}
+ok(true, 'HUD, Life and Work renders byte-identical to base for 2 seeded lives');
+
+/* Import closure: the leaf and megaCareerEduMedical.js sit outside every
+   non-trivial SCC; SCC sizes are still their base 116 + 2. */
+function walk(d) {
+  const out = [];
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) out.push(...walk(p));
+    else if (e.name.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
+const files = walk(path.join(root, 'src'))
+  .map(p => path.relative(root, p)).sort();
+const fileSet = new Set(files);
+const adj = new Map(files.map(f => [f, new Set()]));
+const re = /(?:import|export)[^'"]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
+for (const f of files) {
+  const txt = fs.readFileSync(path.join(root, f), 'utf8');
+  let m;
+  while ((m = re.exec(txt))) {
+    const spec = m[1] || m[2] || m[3];
+    if (!spec || !spec.startsWith('.')) continue;
+    const t = path.normalize(path.join(path.dirname(f), spec));
+    for (const c of [t, t + '.js', path.join(t, 'index.js')]) {
+      if (fileSet.has(c)) { adj.get(f).add(c); break; }
+    }
+  }
+}
+/* Iterative Tarjan: the graph is 300+ files deep in places. */
+let idx = 0;
+const index = new Map(), low = new Map(), onStack = new Set(), stack = [], sccs = [];
+for (const start of files) {
+  if (index.has(start)) continue;
+  index.set(start, idx); low.set(start, idx++); stack.push(start); onStack.add(start);
+  const work = [[start, 0]];
+  while (work.length) {
+    const top = work[work.length - 1];
+    const v = top[0];
+    const nbrs = [...adj.get(v)];
+    if (top[1] < nbrs.length) {
+      const w = nbrs[top[1]++];
+      if (!index.has(w)) {
+        index.set(w, idx); low.set(w, idx++); stack.push(w); onStack.add(w);
+        work.push([w, 0]);
+      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v), index.get(w)));
+    } else {
+      work.pop();
+      if (work.length) {
+        const p = work[work.length - 1][0];
+        low.set(p, Math.min(low.get(p), low.get(v)));
+      }
+      if (low.get(v) === index.get(v)) {
+        const c = []; let w;
+        do { w = stack.pop(); onStack.delete(w); c.push(w); } while (w !== v);
+        sccs.push(c);
+      }
+    }
+  }
+}
+const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
+assert.equal(files.length, 321, '321 src files (base 320 plus the leaf)');
+assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
+  undefined, 'v1CompaniesByCountry.js is outside every import cycle');
+assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
+  undefined, 'megaCareerEduMedical.js is still outside every import cycle');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [116, 2],
+  'non-trivial SCC sizes are still their base 116 + 2');
+assert.deepEqual([...adj.get('src/data/v1CompaniesByCountry.js')], [],
+  'leaf has no outgoing import edges');
+assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
+  ['src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
+  'megaCareerEduMedical.js imports only the leaf plus its base import');
+ok(true, `import closure: leaf and god file acyclic, SCCs still 116 + 2 (${files.length} src files)`);
+
+console.log('weak6-a god split: identity, data, renders and import closure pass');

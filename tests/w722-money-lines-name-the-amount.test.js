@@ -20,8 +20,8 @@ import { EVENTS_MONEY_HEALTH_CAREER } from '../src/data/eventsMoneyHealthCareer.
 import { EVENTS_EMPLOYMENT_DISPUTE } from '../src/data/eventsEmploymentDispute.js';
 
 const LINES = {
-  'estate share': /as your share of .* estate\./,
-  'funeral contribution': /as your share of the funeral costs/,
+  'estate share': /as your share( of .+ estate)?\./, /* weak6 repin: probate pays 'as your share.' */
+  'funeral contribution': /as your share of .+ funeral costs/, /* weak6 repin: named funeral line */
   'exit package': /as the exit package and left the job/,
   'notice pay': /of notice pay your contract promised and dropped the dispute/,
   'loan disbursement': /from the corner loan shop|as a student loan at 6% a year/,
@@ -51,8 +51,9 @@ for (const [c, i] of ['egy', 'usa', 'gbr', 'deu', 'ind', 'bra', 'jpn', 'fra', 'c
 }
 
 /* Loan disbursement, driven directly: one line, naming the figure, and the cash actually arrives. */
-const loanState = (kind) => { const s = createNewLifeState({ country: 'egy', seed: 5 }); ensureExtendedState(s); s.player.age = 30; s.money.cash = 0; if (kind === 'student') s.education.university = { id: 'u1' }; return s; };
-for (const [kind, expect] of [['payday', /You borrowed 5,000 EGP from the corner loan shop\. You owe 6,000 EGP next month\./], ['student', /You took 5,000 EGP as a student loan at 6% a year over 60 monthly payments\./]]) {
+/* weak6 repin: Egypt has no student-loan product by design; drive it in the USA. */
+const loanState = (kind) => { const s = createNewLifeState({ country: kind === 'student' ? 'usa' : 'egy', seed: 5 }); ensureExtendedState(s); s.player.age = 30; s.year = 2026; s.money.cash = 0; if (kind === 'student') s.education.university = { id: 'u1' }; return s; };
+for (const [kind, expect] of [['payday', /You borrowed 5,000 EGP from the corner loan shop\. You owe 6,000 EGP next month\./], ['student', /You took 5,000 USD as a student loan at 6% a year over 60 monthly payments\./]]) {
   const s = loanState(kind), before = (s.journal || []).length;
   const r = bookNarrativeLoan(s, kind, 5000);
   assert.ok(r.ok, `${kind} loan books`);

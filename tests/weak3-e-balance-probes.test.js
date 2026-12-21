@@ -16,7 +16,7 @@ globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setI
 const hunt = await import('../scripts/bug-hunt-lib.mjs');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 616, `616 balance probes (179 base + 152 weak3-e + 193 weak4-e + 92 weak5-e), got ${probes.length}`);
+assert.equal(probes.length, 755, `755 balance probes (179 base + 152 weak3-e + 193 weak4-e + 92 weak5-e + 139 weak6-d), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass);
 assert.equal(failing.length, 0, `all balance probes pass; failing: ${JSON.stringify(failing, null, 1)}`);
 
@@ -46,4 +46,4 @@ for (const name of ['trade-roi-saas_ai_agency', 'trade-roi-law_chambers', 'trade
 const egyCar = probes.find(p => p.name === 'car-depreciation' && p.country === 'egy');
 assert.ok(egyCar.pass && egyCar.value <= 1.1, `Egypt car depreciation inside band: ${egyCar.detail}`);
 
-console.log('weak3-e-balance-probes: all assertions passed (616/616)');
+console.log('weak3-e-balance-probes: all assertions passed (755/755)');

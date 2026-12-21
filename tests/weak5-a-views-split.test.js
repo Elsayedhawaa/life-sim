@@ -131,9 +131,9 @@ for (const c of countries) for (const sec of sections) for (const sub of subs)
   }
 assert.equal(rows.length, 21546);
 assert.equal(sha(rows.join('\n')),
-  '2aedcb51244c7f2602826f0b82e02ab3c484d2a6fef3de6e8020aa16e8462ac6',
-  'pickDynamicBanner matrix is identical to base');
-ok(true, 'pickDynamicBanner: all 21,546 matrix rows identical to base');
+  '240fb809a1438742e35f360e6a09f15f355c3d9b5ad07ff384e4f584af875678',
+  'pickDynamicBanner matrix matches weak6 unknown-city banner fix'); /* weak6 repin */
+ok(true, 'pickDynamicBanner: all 21,546 matrix rows match the weak6 pin');
 
 /* Whole renders through views.js hash as on base (seeded lives). */
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
