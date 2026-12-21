@@ -2785,6 +2785,57 @@ function ensureExtendedStateInner(S, opts) {
      tourist-visa init below then throws before the first paint. Seed an empty shell so migration
      can proceed; fields beyond the travel arrays stay absent and readers keep their own guards. */
   if (!S.legal || typeof S.legal !== 'object') S.legal = { passports: [], citizenships: [], touristVisas: [] };
+  /* Weak6-E: the same partial save can carry a legal block with no
+     residency or passports inside it; seven renders then threw on
+     residency.kind. Seed the citizen shell a new life starts with. */
+  if (!Array.isArray(S.legal.passports)) S.legal.passports = [];
+  if (!Array.isArray(S.legal.citizenships) || !S.legal.citizenships.length)
+    S.legal.citizenships = S.country ? [S.country] : [];
+  if (!Array.isArray(S.legal.touristVisas)) S.legal.touristVisas = [];
+  if (!S.legal.residency || typeof S.legal.residency !== 'object') {
+    S.legal.residency = {
+      kind: 'citizen', country: S.country,
+      permitName: COUNTRIES[S.country] ? `${COUNTRIES[S.country].adjective} Citizenship` : 'Citizenship',
+      sponsorName: null, sponsorArchetype: null, expiresYear: null, expiresMonth: null,
+      graceMonthsLeft: 0, yearsInCountryLegally: 0, legalMonths: 0, studentMonths: 0, familySponsored: false
+    };
+  }
+  /* Weak6-E UI sweep: a save from before a whole system existed carries
+     none of its top-level record, and fourteen renders threw on the
+     missing shells (marriage.contracts, cooldowns, journal, ledger,
+     city/homeCountry among them). Seed the empty shapes a new life
+     starts with, only where absent: no fact is invented beyond what
+     the surviving record already says (a spouse list still reads
+     married, an ex-spouse list divorced), and every later migration
+     below then runs on the same shape it runs on for a current save. */
+  if (!S.relations || typeof S.relations !== 'object') S.relations = {};
+  for (const k of ['siblingIds', 'spouseIds', 'exSpouseIds', 'widowedSpouseIds', 'childIds', 'friendIds', 'colleagueIds', 'inLawIds', 'extendedKinIds'])
+    if (!Array.isArray(S.relations[k])) S.relations[k] = [];
+  if (!S.marriage || typeof S.marriage !== 'object') {
+    S.marriage = {
+      status: S.relations.spouseIds.length ? 'married'
+        : S.relations.widowedSpouseIds.length ? 'widowed'
+        : S.relations.exSpouseIds.length ? 'divorced' : 'single',
+      stageDetail: null, engagement: null, couples: [], contracts: [], divorceOrders: [],
+      householdSplit: 'traditional_provider', tryingForBaby: false, tryingBySpouse: {},
+      pregnancy: null, lastBirthByMother: {}
+    };
+  }
+  if (!Array.isArray(S.marriage.divorceOrders)) S.marriage.divorceOrders = [];
+  if (!S.homeCountry) S.homeCountry = S.country;
+  if (!S.city) S.city = S.player?.city || (S.country && COUNTRIES[S.country] ? citiesInYear(S.country, S.year)[0] : null) || S.homeCity || null;
+  if (!S.homeCity) S.homeCity = S.city;
+  if (!S.cooldowns || typeof S.cooldowns !== 'object') S.cooldowns = {};
+  if (!S.sceneCounts || typeof S.sceneCounts !== 'object') S.sceneCounts = {};
+  if (!Array.isArray(S.sceneQueue)) S.sceneQueue = [];
+  if (S.activeScene === undefined) S.activeScene = null;
+  for (const k of ['cars', 'journal', 'goals', 'ledger', 'facts', 'dynastyHistory'])
+    if (!Array.isArray(S[k])) S[k] = [];
+  if (typeof S.gameOver !== 'boolean') S.gameOver = !!(S.player && S.player.alive === false);
+  if (typeof S.turn !== 'number') S.turn = 0;
+  if (typeof S.seq !== 'number') S.seq = 0;
+  if (typeof S.generation !== 'number') S.generation = 1;
+  if (!S.pacing) S.pacing = (S.player?.age ?? 0) >= 18 ? 'monthly' : 'yearly';
   /* GAME DESIGN (old-save migration): saves made before owner hours were tracked get six months in which no business slides for lack of hours, so loading never punishes a life that was fine when it was saved. Saves with no business are simply marked. New lives carry the flag from birth. */
   if (!S.rules || typeof S.rules !== 'object') S.rules = {};
   if (S.rules.capacity !== true) {

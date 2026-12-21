@@ -12,7 +12,7 @@
    only modules views.js already imported, and views.js sat outside
    every import cycle on base, so no cycle is created. */
 import { COUNTRIES, getCountry, missingCountry } from '../data/countries.js';
-import { MED_PLACES, fitBannerToCountry, bannerFitsCountry, bannerFitsCity, cityBannerFor } from './countryArt.js';
+import { MED_PLACES, fitBannerToCountry, bannerFitsCountry, bannerFitsCity, cityBannerFor, isUnknownCity } from './countryArt.js';
 import { EMPLOYERS } from '../data/institutions.js';
 import { resolveCurrentHome } from '../systems/economyEngine.js';
 
@@ -370,8 +370,17 @@ export function pickDynamicBanner(S, section = 'life', sub = '') {
   const c = String(S?.country || missingCountry()).toLowerCase();
   const sc = COUNTRY_SCENES[c];
   const ownCity = cityBannerFor(S?.city);
+  /* France, Sweden and Turkey have no COUNTRY_SCENES entry: their own scene
+     is the capital picture, which a Paris, Stockholm or Istanbul life gets
+     through cityBannerFor. An unknown-city record in one of those countries
+     must fall back to that same country scene, not to the neutral picture,
+     or presentation depends on whether the city happens to be named. A
+     named other city (Lyon, Gothenburg, Ankara) still gets no capital art:
+     bannerFitsCity refuses it inside fitBannerToCountry. */
+  const capitalScene = { fra: 'autumn_park_boulevard_ink.jpg', swe: 'sweden_stockholm_archipelago_ink.jpg', tur: 'turkey_istanbul_bosphorus_ink.jpg' }[c];
   const own = (ownCity && bannerFitsCountry(ownCity, c) ? ownCity : null)
-    || (sc && Number(S?.year || 2000) >= sc.since ? sc.scene : null);
+    || (sc && Number(S?.year || 2000) >= sc.since ? sc.scene : null)
+    || (isUnknownCity(S?.city) ? capitalScene || null : null);
   const muslim = ['muslim', 'islam'].includes(String(S?.player?.religion || '').toLowerCase());
   const fitted = fitBannerToCountry(raw, c, section, own, Number(S?.turn || 0) + Number(S?.month || 0), { muslim, city: S?.city, sub });
   /* v446 (design call, mine, reviewer item 1): Work and Education must never wear the same picture. Education is the study shelf
