@@ -32,7 +32,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords } from '../data/countries.js';
-import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
+import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, eraUsdCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
 import {
   MAJORS,
   CAREER_TRACKS,
@@ -2493,7 +2493,75 @@ export function syncEmployerBenefits(S) {
    monthly tick and by the Career tab render — both read the same object. */
 var _promotionEligibility; // var: set during a circular module load, before this line runs
 export function registerPromotionEligibility(fn) { _promotionEligibility = fn; }
+var _seniorRungActions;
+export function registerSeniorRungActions(actions) { _seniorRungActions = actions; }
 export const SENIOR_RUNG_LEVEL = 3; // design: rungs at or above this level need an application
+
+/* Weak7-D: eligibility for a senior rung is a decision, not a notice.
+   Apply now and face the interview, pay for a short course first and
+   apply stronger later, or stay in this rung for now. The course and
+   the application are the Career tab's own actions, registered by
+   careerActions because that module imports this one. */
+export function buildSeniorRungScene(S, snapshot = null) {
+  const job = S?.career?.job;
+  if (!job || !S.career.employed) return null;
+  const track = getMergedCareerTracks(S.year)[job.track];
+  const nextRung = track?.rungs?.[job.level + 1];
+  if (!nextRung || nextRung.level < SENIOR_RUNG_LEVEL) return null;
+  const snap = snapshot || { track: job.track, level: nextRung.level, employer: job.employer, year: S.year };
+  if (snap.track !== job.track || snap.level !== nextRung.level || snap.employer !== job.employer) return null;
+  const courseFee = Math.round(eraUsdCost(400, S.country, S.year));
+  const courseDone = (job.actionState?.training || [])
+    .some((t) => t.kind === 'course' && t.year === S.year && t.month === S.month);
+  const elig = _promotionEligibility ? _promotionEligibility(S) : null;
+  return {
+    key: `senior_rung_ready_${job.track}_${nextRung.level}_${snap.year}`,
+    baseId: 'senior_rung_ready', category: 'career', urgent: true,
+    maxPerLife: 99, recurring: true, seniorRungSnapshot: snap,
+    title: `You Are Eligible for ${nextRung.title}`,
+    text: `You meet the requirements for ${nextRung.title} at ${job.employer}. This step is not automatic. Applying now opens an interview with your manager. A short course first costs ${formatMoney(courseFee, S.country)} and a month of evenings, and counts toward the rung. Staying in your current rung leaves the step for a later review, and you can also apply later under Career.`,
+    choices: [
+      {
+        label: `Apply for ${nextRung.title} now`,
+        available: () => !!(_seniorRungActions?.apply && elig?.eligible),
+        lockReason: () => elig && !elig.eligible
+          ? `You cannot apply yet: ${elig.missing.join('; ')}.`
+          : 'The promotion application is not open right now.',
+        effect: (st) => {
+          const r = _seniorRungActions?.apply(st);
+          if (r?.ok && st.career.job) {
+            st.career.job.seniorDecision = { level: nextRung.level, year: st.year, month: st.month, choice: 'applied' };
+          } else if (r?.msg) recordJournal(st, r.msg, 'career');
+        },
+      },
+      {
+        label: `Take a short course first · ${formatMoney(courseFee, S.country)}`,
+        available: (st) => !!_seniorRungActions?.train && st.money.cash >= courseFee && !courseDone,
+        lockReason: () => courseDone
+          ? 'You already took a short course this month.'
+          : `The course is ${formatMoney(courseFee, S.country)} and you hold ${formatMoney(S.money.cash, S.country)} in cash.`,
+        effect: (st) => {
+          const r = _seniorRungActions?.train(st, 'course');
+          if (r?.ok && st.career.job) {
+            st.career.job.seniorDecision = { level: nextRung.level, year: st.year, month: st.month, choice: 'course_first' };
+          } else if (r?.msg) recordJournal(st, r.msg, 'career');
+        },
+      },
+      {
+        label: 'Stay in my current rung for now',
+        effect: (st) => {
+          if (!st.career.job) return;
+          st.career.job.seniorDecision = { level: nextRung.level, year: st.year, month: st.month, choice: 'stayed' };
+          st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
+          recordJournal(st, `You met the bar for ${nextRung.title} at ${job.employer} and chose to stay in your current rung for now. The step stays open at a later review.`, 'career');
+        },
+      },
+    ],
+  };
+}
+export function restoreSeniorRungScene(S, saved) {
+  return saved?.seniorRungSnapshot ? buildSeniorRungScene(S, saved.seniorRungSnapshot) : null;
+}
 
 export function jobEmploymentFraction(job) {
   return job?.employmentFraction === 0.45 || /^part-time/i.test(job?.title || '') ? 0.45 : 1;
@@ -3639,12 +3707,8 @@ export function tickCareerMonthly(S) {
         if (job.seniorPromptLevel !== nextRung.level || (job.seniorPromptYear || 0) < S.year) {
           job.seniorPromptLevel = nextRung.level;
           job.seniorPromptYear = S.year;
-          queueScene(S, {
-            key: `senior_rung_ready_${job.track}_${nextRung.level}_${S.year}`, baseId: 'senior_rung_ready', category: 'career', urgent: true, maxPerLife: 99, recurring: true,
-            title: `You Are Eligible for ${nextRung.title}`,
-            text: `You meet the requirements for ${nextRung.title} at ${job.employer}. This step is not automatic: open the Career tab and choose Apply, which opens an interview with your manager. You can also look for the title at another employer.`,
-            choices: [{ label: 'Understood', dismiss: true }],
-          }, true);
+          const seniorScene = buildSeniorRungScene(S);
+          if (seniorScene) queueScene(S, seniorScene, true);
         }
       }
     }

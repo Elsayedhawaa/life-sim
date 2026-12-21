@@ -7,7 +7,7 @@ import{settleCompetitionMonth}from'./companyCompetition.js';
 import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
-import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunch,licensedHandsCap,migrateBusinesses,memoisedPricing}from './businessEngine.js';
+import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunchLight,licensedHandsCap,migrateBusinesses,memoisedPricing}from './businessEngine.js';
 import{tickBusinessSafety,robberyRisk}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
 import{tradeGrossMarginV840}from'../data/ventureCatalog.js';
@@ -1017,7 +1017,7 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
       if (pressState) {
         let pressMgr = opts.manager || null;
         if (opts.runBy === 'manager' && !pressMgr) {
-          const ev0 = evaluateBusinessLaunch(pressState, bp);
+          const ev0 = evaluateBusinessLaunchLight(pressState, bp);
           pressMgr = managerShortlist(pressState, { country: pressState.country, monthlyRev: ev0.revLocal, capitalInvested: ev0.capitalLocal, staff: [], mode: 'part_time', manager: null, typeId: bp.id })[0] || null;
         }
         if (opts.cashAside === true) { pressState.money = pressState.money || {}; pressState.money.cash = Math.max(Number(pressState.money.cash) || 0, 1e12); }
@@ -1041,7 +1041,7 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
          quote landed on no settled month. The card's own shortlist is already drawn on a clone for this reason
          (businessScreens openingProjection); the quote does the same. */
       const shortlistState = cloneForPreview(temp) || temp;
-      const ev = evaluateBusinessLaunch(shortlistState, bp);
+      const ev = evaluateBusinessLaunchLight(shortlistState, bp);
       mgr = managerShortlist(shortlistState, { country: shortlistState.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'part_time', manager: null, typeId: bp.id })[0] || null;
       if (!mgr) return null;
     }

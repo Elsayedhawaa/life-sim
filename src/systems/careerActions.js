@@ -31,6 +31,7 @@ import {
 import {
   getMergedCareerTracks,
   registerPromotionEligibility,
+  registerSeniorRungActions,
   getRequiredForeignBoardForJob,
   getJobContract,
   jobEmploymentFraction,
@@ -944,6 +945,8 @@ export function applyPromotion(S) {
     ? `Promotion interview scheduled with ${bossName}. Check the scene and answer it.`
     : `Promotion interview scheduled with ${bossName}. It waits behind the card on screen; answer that first, then the interview.` };
 }
+
+registerSeniorRungActions({ apply: applyPromotion, train: trainQualify });
 
 function decidePromotion(S, approach) {
   const job = S.career.job;
