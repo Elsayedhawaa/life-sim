@@ -105,7 +105,7 @@ import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTen
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal } from './economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
@@ -2377,6 +2377,63 @@ export function removeShopWishlist(S, itemId) {
   return { ok: true, msg: 'Removed from your wishlist.' };
 }
 
+/* Weak8-B: the information panels carry their real next step. A
+   compare/ask/card/trip panel used to be a one-button notice even
+   though the thing it describes can be bought, saved, paid or
+   planned from the same screen; the choices below run those exact
+   functions, locked with the figures when they cannot run. The
+   snapshot actions are what restoreInformationScene rebuilds after
+   a reload, so a restored panel keeps its choices instead of
+   collapsing to a dismissal. A refusal is journalled as the whole
+   sentence the function returned; a success journals itself. */
+function panelRefusal(st, r, category) {
+  if (r && !r.ok && r.msg) recordJournal(st, /[.!?]$/.test(r.msg) ? r.msg : r.msg + '.', category);
+  return r;
+}
+function shopPanelActions(S, item, priceLocal, dismissLabel) {
+  return [
+    { action: 'dismiss', label: dismissLabel },
+    { action: 'buy', itemId: item.id, label: `Buy the ${item.brand} ${item.name} · ${formatMoney(priceLocal, S.country)}` },
+    { action: 'save', itemId: item.id, label: `Save the ${item.brand} ${item.name} for later` },
+  ];
+}
+function shopBuyLock(S, item, priceLocal) {
+  if (!isConsumableItem(item) && (S.inventory || []).some(inv => inv.catalogId === item.id))
+    return `You already own the ${item.brand} ${item.name}. It is in your possessions, so nothing would be charged.`;
+  if (S.money.cash < priceLocal)
+    return `The ${item.brand} ${item.name} is ${formatMoney(priceLocal, S.country)} and you hold ${formatMoney(Math.max(0, Math.round(S.money.cash)), S.country)} in cash.`;
+  return '';
+}
+function shopSaveLock(S, item) {
+  if ((S.shopWishlist || []).some(w => w.catalogId === item.id))
+    return `The ${item.brand} ${item.name} is already on your wishlist.`;
+  if ((S.shopWishlist || []).length >= 20)
+    return 'Your wishlist is full (20 items). Buy or remove one first.';
+  return '';
+}
+function cardLimitLock(S, cc) {
+  if (!cc) return 'That card is no longer in your wallet.';
+  if (cc.limitRequestYear === S.year)
+    return `${cc.name} already judged a limit request this year. Ask again next year.`;
+  return '';
+}
+function cardPayLock(S, cc) {
+  if (!cc) return 'That card is no longer in your wallet.';
+  const balancePlayer = cardBalanceInPlayerMoney(S, cc);
+  if (!(balancePlayer > 0)) return `${cc.name} has no balance to pay. The balance is already zero.`;
+  if (S.money.cash < balancePlayer)
+    return `Paying ${cc.name} in full needs ${formatMoney(balancePlayer, S.country)} and you hold ${formatMoney(Math.max(0, Math.round(S.money.cash)), S.country)} in cash, so nothing would be paid.`;
+  return '';
+}
+function tripPlanLock(S, dest) {
+  if (!dest) return 'That destination is no longer on offer.';
+  if (S.player.age < 18) return 'Trips are planned from age 18. Minors travel with family.';
+  if ((S.tripPlans || []).some(pl => pl.destId === dest.id && pl.status === 'planned'))
+    return `You already have a plan for ${eraTripName(dest.name, S.year)}. Take that trip instead of planning it twice.`;
+  if (!tripOnOffer(S, dest)) return `The trip to ${eraTripName(dest.name, S.year)} is not on offer to you.`;
+  return '';
+}
+
 function shopCompareLine(S, entry) {
   if (entry.kind === 'owned') {
     return `${entry.name} (yours), resale about ${aboutMoney(entry.priceLocal, S.country)}${entry.appreciates ? ' · ★ appreciating asset' : ''}`;
@@ -2409,14 +2466,20 @@ export function compareShopItems(S, itemId, otherRef) {
   const a = { kind: 'shop', name: `${item.brand} ${item.name}`, priceLocal: shopItemPriceLocal(S, item), quality: (item.hap || 0) + (item.looks || 0), durabilityMonths: item.durabilityMonths || 0 };
   S.shopLastCompare = { a, b: other, cheaperId: a.priceLocal <= other.priceLocal ? item.id : (otherRef || null), year: S.year };
   const cheaperName = a.priceLocal <= other.priceLocal ? a.name : other.name;
+  const actions = shopPanelActions(S, item, a.priceLocal, 'Done comparing');
   queueScene(S, {
     key: `shop_compare_${item.id}_${S.year}_${S.month}_${S.turn}`,
     baseId: 'shop_compare',
     maxPerLife: 99,
     category: 'lifestyle',
+    infoSnapshot: { actions },
     title: `Compare: ${a.name} vs ${other.name}`,
     text: `Side by side:\n• ${shopCompareLine(S, a)}\n• ${shopCompareLine(S, other)}\n${cheaperName} is the cheaper of the two${a.quality !== other.quality ? `, and ${a.quality >= other.quality ? a.name : other.name} gives the better mood-and-looks lift (+${Math.max(a.quality, other.quality)} vs +${Math.min(a.quality, other.quality)})` : ''}.`,
-    choices: [{ label: 'Done comparing', dismiss: true }]
+    choices: [
+      { label: actions[0].label, dismiss: true },
+      { label: actions[1].label, available: st => !shopBuyLock(st, item, shopItemPriceLocal(st, item)), lockReason: () => shopBuyLock(S, item, a.priceLocal), effect: st => panelRefusal(st, purchaseShopCatalogItem(st, item.id, 'cash'), 'lifestyle') },
+      { label: actions[2].label, available: st => !shopSaveLock(st, item), lockReason: () => shopSaveLock(S, item), effect: st => panelRefusal(st, saveShopItemForLater(st, item.id), 'lifestyle') },
+    ]
   });
   return { ok: true, msg: `Compared ${a.name} with ${other.name}. ${cheaperName} is cheaper.` };
 }
@@ -2433,15 +2496,20 @@ export function askShopkeeperAboutItem(S, itemId) {
   const medianLocal = Math.max(5, Math.round(convertCurrency(medianUsd, 'usa', S.country, S.year)));
   const verdict=item.priceUsd2026<medianUsd?'below the catalog category median':item.priceUsd2026>medianUsd?'above the catalog category median':'at the catalog category median';
   const quality = (item.hap || 0) + (item.looks || 0);
+  const actions = shopPanelActions(S, item, priceLocal, 'Thanks: I will think about it');
   queueScene(S, {
     key: `shop_ask_${item.id}_${S.year}_${S.month}_${S.turn}`,
     baseId: 'shop_ask',
     maxPerLife: 99,
     category: 'lifestyle',
+    infoSnapshot: { actions },
     title: `Ask about the ${item.brand} ${item.name}`,
     text: `${formatMoney(priceLocal,S.country)} · +${item.hap||0} Mood${item.looks?` · +${item.looks} Looks`:''}\nCategory median: ${formatMoney(medianLocal,S.country)} · ${verdict}.${item.appreciates?' Collectible value can change.':''}`,
-
-    choices: [{ label: 'Thanks: I will think about it', dismiss: true }]
+    choices: [
+      { label: actions[0].label, dismiss: true },
+      { label: actions[1].label, available: st => !shopBuyLock(st, item, shopItemPriceLocal(st, item)), lockReason: () => shopBuyLock(S, item, priceLocal), effect: st => panelRefusal(st, purchaseShopCatalogItem(st, item.id, 'cash'), 'lifestyle') },
+      { label: actions[2].label, available: st => !shopSaveLock(st, item), lockReason: () => shopSaveLock(S, item), effect: st => panelRefusal(st, saveShopItemForLater(st, item.id), 'lifestyle') },
+    ]
   });
   recordJournal(S, `Asked the shopkeeper about the ${item.brand} ${item.name}, ${verdict}.`, 'lifestyle');
   return { ok: true, msg: `The shopkeeper says it is ${verdict}.` };
@@ -2558,14 +2626,24 @@ export function cardLimitBenefit(S, ccId) {
   const available = cardAvailableInPlayerMoney(S, cc);
   const limitPlayer = cardLimitInPlayerMoney(S, cc);
   const balancePlayer = cardBalanceInPlayerMoney(S, cc);
+  const actions = [
+    { action: 'dismiss', label: 'Done' },
+    { action: 'cardLimit', ccId: cc.id, label: `Ask ${cc.name} for a higher limit` },
+    { action: 'cardPay', ccId: cc.id, label: balancePlayer > 0 ? `Pay the ${cc.name} balance in full · ${formatMoney(balancePlayer, S.country)}` : `Pay the ${cc.name} balance in full` },
+  ];
   queueScene(S, {
     key: `card_limit_${cc.id}_${S.year}_${S.month}_${S.turn}`,
     baseId: 'card_limit',
     maxPerLife: 99,
     category: 'money',
+    infoSnapshot: { actions },
     title: `${cc.name}, limit & benefits`,
     text: `${cc.name} (${(cc.tier || 'classic').toUpperCase()}): limit ${formatMoney(limitPlayer, S.country)}, balance ${formatMoney(balancePlayer, S.country)}, so ${formatMoney(available, S.country)} is still available to spend. APR ${Math.round((cc.apr || 0.24) * 100)}% a year, cashback ${((cc.cashbackRate || 0.01) * 100).toFixed(1)}%. Perks: ${perks}.${cc.perkUsedYear === S.year ? ' You already used this year’s perk discount.' : ' This year’s perk discount is still unused. Use it on a wishlist item from this screen.'}`,
-    choices: [{ label: 'Done', dismiss: true }]
+    choices: [
+      { label: actions[0].label, dismiss: true },
+      { label: actions[1].label, available: st => !cardLimitLock(st, st.creditCards.find(c => c.id === cc.id)), lockReason: () => cardLimitLock(S, cc), effect: st => panelRefusal(st, requestCardLimitIncrease(st, cc.id), 'money') },
+      { label: actions[2].label, available: st => !cardPayLock(st, st.creditCards.find(c => c.id === cc.id)), lockReason: () => cardPayLock(S, cc), effect: st => { const r = payCreditCard(st, cc.id, true); if (r?.msg) recordJournal(st, /[.!?]$/.test(r.msg) ? r.msg : r.msg + '.', 'money'); return r; } },
+    ]
   });
   return { ok: true, msg: `${cc.name}: ${formatMoney(available, S.country)} available of a ${formatMoney(limitPlayer, S.country)} limit.` };
 }
@@ -3281,14 +3359,24 @@ export function compareTrips(S, destId, otherId) {
   S.tripLastCompare = { a, b, cheaperId: a.costLocal <= b.costLocal ? a.id : b.id, year: S.year };
   const cheaper = a.costLocal <= b.costLocal ? a : b;
   const side = (x) => `• ${x.name}, ${formatMoney(x.costLocal, S.country)} · ${x.days} days · ${x.visaNeeded ? `visa needed: ${x.visaLabel}` : 'no visa needed'}`;
+  const actions = [
+    { action: 'dismiss', label: 'Done comparing' },
+    { action: 'planTrip', destId: a.id, label: `Plan the trip to ${a.name} · ${formatMoney(a.costLocal, S.country)}` },
+    { action: 'planTrip', destId: b.id, label: `Plan the trip to ${b.name} · ${formatMoney(b.costLocal, S.country)}` },
+  ];
   queueScene(S, {
     key: `trip_compare_${dest.id}_${S.year}_${S.month}_${S.turn}`,
     baseId: 'trip_compare',
     maxPerLife: 99,
     category: 'lifestyle',
+    infoSnapshot: { actions },
     title: `Compare: ${a.name} vs ${b.name}`,
     text: `Side by side:\n${side(a)}\n${side(b)}\n${cheaper.name} is the cheaper trip${a.days !== b.days ? `, and ${a.days < b.days ? a.name : b.name} is the shorter one (${Math.min(a.days, b.days)} days vs ${Math.max(a.days, b.days)})` : ''}.`,
-    choices: [{ label: 'Done comparing', dismiss: true }]
+    choices: [
+      { label: actions[0].label, dismiss: true },
+      { label: actions[1].label, available: st => !tripPlanLock(st, vacationFor(st, ALL_VACATIONS.find(v => v.id === a.id))), lockReason: () => tripPlanLock(S, dest), effect: st => panelRefusal(st, planTrip(st, a.id), 'lifestyle') },
+      { label: actions[2].label, available: st => !tripPlanLock(st, vacationFor(st, ALL_VACATIONS.find(v => v.id === b.id))), lockReason: () => tripPlanLock(S, other), effect: st => panelRefusal(st, planTrip(st, b.id), 'lifestyle') },
+    ]
   });
   return { ok: true, msg: `Compared ${a.name} with ${b.name}. ${cheaper.name} is cheaper.` };
 }
@@ -4625,7 +4713,7 @@ export function takePetToVet(S, petId) {
    same way. Turning cover off is always free. */
 export function insurancePremiumLocal(S, policyKey) {
   const basket = getCountry(S.country).monthlyBasket2026;
-  if (policyKey === 'health') return eraLocalCost(basket.foodAdult * 0.22, S.country, S.year);
+  if (policyKey === 'health') return healthInsurancePremiumLocal(S);
   if (policyKey === 'home') return eraLocalCost(basket.utilities * 0.28, S.country, S.year);
   return 0;
 }
@@ -5652,5 +5740,26 @@ export function tickMegaSystemsMonthly(S) {
 export function restoreInformationScene(S,saved){
  const labels={business_quit_notice:'Acknowledge',shop_compare:'Done comparing',shop_ask:'Thanks, close advice',card_limit:'Done',trip_compare:'Done comparing'};
  if(!Object.prototype.hasOwnProperty.call(labels,saved?.baseId)||typeof saved.title!=='string'||typeof saved.text!=='string')return null; /* v2.33: hasOwnProperty.call form, absent-ES2022-safe for iOS Safari <15.4 */
- return{...saved,choices:[{label:labels[saved.baseId],effect:()=>{}}]};
+ /* Weak8-B: a panel saved with its snapshot actions restores with
+    the same real next steps it was queued with, judged against the
+    record as it stands now. An old save without a snapshot keeps
+    the one dismissal it always had. */
+ const actions=Array.isArray(saved.infoSnapshot?.actions)?saved.infoSnapshot.actions.filter(a=>a&&typeof a.label==='string'):[];
+ if(!actions.length)return{...saved,choices:[{label:labels[saved.baseId],effect:()=>{}}]};
+ const lockFor=(st,a)=>{
+  if(a.action==='buy'||a.action==='save'){const item=SHOP_MEGA_CATALOG.find(i=>i.id===a.itemId);if(!item)return 'That item is no longer in the shop.';return a.action==='buy'?shopBuyLock(st,item,shopItemPriceLocal(st,item)):shopSaveLock(st,item);}
+  if(a.action==='cardLimit')return cardLimitLock(st,(st.creditCards||[]).find(c=>c.id===a.ccId));
+  if(a.action==='cardPay')return cardPayLock(st,(st.creditCards||[]).find(c=>c.id===a.ccId));
+  if(a.action==='planTrip')return tripPlanLock(st,vacationFor(st,ALL_VACATIONS.find(v=>v.id===a.destId)));
+  return '';
+ };
+ const run=(st,a)=>{
+  if(a.action==='buy')return panelRefusal(st,purchaseShopCatalogItem(st,a.itemId,'cash'),'lifestyle');
+  if(a.action==='save')return panelRefusal(st,saveShopItemForLater(st,a.itemId),'lifestyle');
+  if(a.action==='cardLimit')return panelRefusal(st,requestCardLimitIncrease(st,a.ccId),'money');
+  if(a.action==='cardPay'){const r=payCreditCard(st,a.ccId,true);if(r?.msg)recordJournal(st,/[.!?]$/.test(r.msg)?r.msg:r.msg+'.','money');return r;}
+  if(a.action==='planTrip')return panelRefusal(st,planTrip(st,a.destId),'lifestyle');
+  return undefined;
+ };
+ return{...saved,choices:actions.map(a=>({label:a.label,dismiss:a.action==='dismiss',available:st=>!lockFor(st,a),lockReason:()=>lockFor(S,a),effect:st=>run(st,a)}))};
 }
