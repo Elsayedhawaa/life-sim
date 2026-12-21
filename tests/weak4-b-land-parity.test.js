@@ -19,9 +19,11 @@ const { purchaseLandPlot } = await import('../src/systems/completeLifeSystems.js
 const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
 
 const BEFORE = { egy: 33, usa: 23, sau: 8, can: 7, gbr: 7, uae: 7, aus: 4, bra: 4, che: 4, deu: 4, fra: 4, ind: 4, ita: 4, jpn: 4, nld: 4, sgp: 4, swe: 4, tur: 4 };
-const AFTER = { egy: 33, usa: 23, sau: 16, can: 16, gbr: 16, uae: 16, aus: 16, bra: 16, che: 16, deu: 16, fra: 16, ind: 16, ita: 16, jpn: 16, nld: 16, sgp: 16, swe: 16, tur: 16 };
+/* Weak5 slice C repin: +12 pre-1975 plots each for egy/usa (measured
+   behaviour change, tests/weak5-c-land-era.test.js), so egy 45, usa 35. */
+const AFTER = { egy: 45, usa: 35, sau: 16, can: 16, gbr: 16, uae: 16, aus: 16, bra: 16, che: 16, deu: 16, fra: 16, ind: 16, ita: 16, jpn: 16, nld: 16, sgp: 16, swe: 16, tur: 16 };
 assert.deepEqual(Object.keys(AFTER).sort(), Object.keys(COUNTRIES).sort(), 'all 18 countries measured');
-assert.equal(LAND_PLOTS.length, 312, '312 plots in total');
+assert.equal(LAND_PLOTS.length, 336, '336 plots in total');
 for (const [c, want] of Object.entries(AFTER)) {
   const rows = LAND_PLOTS.filter(l => l.country === c);
   assert.equal(rows.length, want, `${c} plot count`);
@@ -54,7 +56,7 @@ assert.equal(parity.EXTRA_LAND_PLOTS_W4.length, 179, '179 plots added');
 assert.equal(Object.keys(parity.LAND_EXP_REWRITE_W4).length, 56, '56 templated rows rewritten');
 assert.equal(Object.keys(parity.LAND_REPRICE_W4).length, 31, '31 flat/anachronism rows fixed');
 const touched = LAND_PLOTS.filter(l => l.modelled);
-assert.equal(touched.length, 254, '254 rows carry the modelled label');
+assert.equal(touched.length, 278, '278 rows carry the modelled label');
 for (const l of touched) {
   assert.equal(l.priceBasis, 'modelled', `${l.id} price basis modelled`);
   assert.ok(l.ppm2026 >= l.ppmRange2026[0] && l.ppm2026 <= l.ppmRange2026[1],
@@ -74,10 +76,10 @@ assert.ok(LAND_PLOTS.find(l => l.id === 'land_fra_exp_0').ppm2026 < 20000, 'Vaug
 assert.ok(LAND_PLOTS.find(l => l.id === 'land_tur_w4_sisli').ppm2026 >= 10000, 'Sisli priced in lira scale');
 
 /* Below the built rate: every plot with a comparable city rate sits
-   under the era-c1 ceiling, except the four Egypt commercial plots
-   office-zoning-egy pins at 2.933x their neighbour. Before this slice
+   under the era-c1 ceiling (Egypt commercial plots repriced to the
+   ceiling by Elsayed's 2026-12-20 ruling). Before this slice
    Las Vegas sat at 1.00x and Seattle at 0.29x, and 56 empty-city rows
-   escaped the check entirely; now 285 of 312 rows are checked. */
+   escaped the check entirely; now 309 of 336 rows are checked. */
 const builtRate = (country, city) => Math.max(0,
   ...(NEIGHBORHOODS_BY_COUNTRY[country] || []).filter(r => r.city === city || r.name === city).map(r => r.ppm2026 || 0),
   ...(COMPOUNDS_BY_COUNTRY[country] || []).filter(r => r.city === city).map(r => r.ppm2026 || 0));
@@ -86,10 +88,9 @@ for (const l of LAND_PLOTS) {
   const built = builtRate(l.country, l.city);
   if (!built) continue;
   checked++;
-  if (l.id.startsWith('land_egy_com_')) continue;
   assert.ok(l.ppm2026 / built <= 0.2575, `${l.id} at ${(l.ppm2026 / built).toFixed(3)}x the built rate in ${l.city}`);
 }
-assert.ok(checked >= 285, `below-built check reaches ${checked} rows`);
+assert.ok(checked >= 309, `below-built check reaches ${checked} rows`);
 
 /* The named flat copies and anachronisms are fixed. */
 const byId = id => LAND_PLOTS.find(l => l.id === id);
@@ -158,4 +159,4 @@ for (const [country, id, year] of [['sau', 'land_hs_sau_neom', 2010], ['nld', 'l
   assert.ok(html65.includes('Rivierenbuurt Plot'), 'old district present in 1965');
 }
 
-console.log('weak4-b land parity ok: egy 33 / usa 23 / 16 elsewhere, 179 added + 56 rewritten, modelled ranges, era gates, quote=charge');
+console.log('weak4-b land parity ok: egy 45 / usa 35 / 16 elsewhere, 179 added + 56 rewritten, modelled ranges, era gates, quote=charge');

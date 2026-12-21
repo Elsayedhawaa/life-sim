@@ -1,0 +1,137 @@
+/* Weak5 slice E: balance probes beyond 524 + UI sweep invariants
+   in wider states. 524 probes at base d4239a0e; this slice adds 92
+   (616 total): era-gated catalogue leaks (vacations, universities,
+   jobs, ventures, market instruments, shop/card/IVF refusals,
+   gigs), era price ratios (cheapest car / entry wage / cheapest
+   rent / median phone against the era's own living basket),
+   quote=charge on surfaces the action matrix never touched
+   (licence fee, pet care, gold sale, old-age care tick, renovation,
+   household staff settled, market round trip, furnishing,
+   appearance repeats, syndicate), and save/reload field
+   round-trips plus the stripped old-save shape. Bands and fixtures
+   are stated in scripts/bug-hunt-lib.mjs.
+   Genuine fails found before the fixes, each pinned below:
+   - the cheapest car of 1965 was a Porsche 911 Carrera (the car
+     catalogue held no economy car before 1969 and no car at all
+     before 1965: 108 basket-years in the USA, 733 in Egypt);
+     Beetle/Morris Minor/Cortina rows added for the 1960s.
+   - Dubai, Maldives overwater villas, El Gouna, Sharm, Marsa Alam
+     and the Saudi Red Sea overwater resorts were holidays in 1965,
+     and planTrip enforced none of the offer gates (AlUla could be
+     planned in 1965); conservative era gates added, plan = offer.
+   - a second haircut/outfit in one month charged again and farmed
+     looks/charisma/affection; same-month repeats now refuse free.
+   - a save missing money.loans crashed netWorthLines and a child
+     record without citizenships crashed the children card;
+     ensureExtendedState restores both shapes.
+   Named false positives, not hidden: mainframe 'Trainee Systems
+   Programmer' jobs in 1965 usa/deu/nld/fra/jpn are era-real; the
+   dead player's empty bottom dock is by design; duplicate gift-car
+   ids ('car_gift_<year>') are legitimate and not invariant-flagged.
+   UI sweep: 10 states (child, teen, retired elder, debtor, married
+   business owner with children, expat, dead, deu1965, jpn1980,
+   student) x 25 tab/subtabs + 5 chrome = 300 renders, checked for
+   crashes, undefined/NaN, doubled words, singular counts,
+   duplicate buttons/ids/headings, dead controls, unlabelled
+   buttons and empty folded panels. Headless only.
+   Run directly: node tests/weak5-e-probes.test.js */
+import assert from 'node:assert/strict';
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {}, removeItem() {} };
+const hunt = await import('../scripts/bug-hunt-lib.mjs');
+const { createNewLifeState, ensureExtendedState, computeNetWorthLocal } = await import('../src/core/schema.js');
+const econ = await import('../src/systems/economyEngine.js');
+const cls = await import('../src/systems/completeLifeSystems.js');
+const v = await import('../src/ui/views.js');
+
+const probes = hunt.runBalanceProbes();
+assert.equal(probes.length, 616, `616 balance probes (524 base + 92 weak5-e), got ${probes.length}`);
+const failing = probes.filter(p => !p.pass);
+assert.equal(failing.length, 0, `all balance probes pass; failing: ${JSON.stringify(failing, null, 1)}`);
+
+const count = name => probes.filter(p => p.name === name).length;
+for (const [name, n] of [
+  ['era-vacation-gate', 3], ['era-universities', 3], ['era-jobs-modern', 2],
+  ['era-ventures-modern', 3], ['era-market-gate', 4], ['era-catalogue-refusals', 3],
+  ['era-gigs', 1], ['car-price-basket-era', 9], ['entry-wage-basket-era', 16],
+  ['rent-basket-era', 16], ['phone-price-basket', 4],
+  ['quote-licence-fee', 3], ['quote-pet-care', 3], ['quote-gold-sale', 3],
+  ['quote-old-age-settled', 3], ['quote-renovation', 2], ['quote-staff-settled', 2],
+  ['quote-market-roundtrip', 2], ['quote-furnish-room', 2],
+  ['quote-appearance-repeat', 2], ['quote-syndicate-repeat', 1],
+  ['save-reload-fields', 3], ['old-save-stripped', 2],
+]) assert.equal(count(name), n, `${name} probed ${n}x, got ${count(name)}`);
+
+/* ---- named regressions, pinned so the fixes bite ---- */
+const adult = (country, year) => {
+  const S = createNewLifeState({ country, birthYear: year - 35, seed: 99, wealthClass: 'rich' });
+  ensureExtendedState(S);
+  S.player.age = 35; S.year = year; S.month = 6; S.money.cash = 1e8; S.money.savings = 0;
+  S.legal.citizenships = [country];
+  S.legal.passports = [{ country, issuedYear: year - 2, expiresYear: year + 8 }];
+  return S;
+};
+/* 1965's cheapest car is an economy car, and 1962 has a car at all. */
+for (const [country, year] of [['usa', 1965], ['egy', 1965], ['deu', 1962]]) {
+  const S = adult(country, year);
+  const q = econ.modestCarQuote(S);
+  assert.ok(q && !/Porsche/.test(q.name), `${country} ${year} cheapest car is ${q?.name}, not a Porsche`);
+  assert.equal(q.item.tier, 'economy', `${country} ${year} cheapest car tier is economy (${q.name})`);
+}
+/* Era holidays: not offered and not plannable before their era. */
+{
+  const S = adult('egy', 1965);
+  for (const id of ['dubai', 'alula', 'gouna', 'maldives']) {
+    const r = cls.planTrip(S, id);
+    assert.equal(r.ok, false, `${id} cannot be planned in 1965: ${r.msg}`);
+  }
+  assert.equal((S.tripPlans || []).length, 0, 'no 1965 plan was recorded for a gated trip');
+  const S25 = adult('egy', 2025);
+  assert.equal(cls.planTrip(S25, 'dubai').ok, true, 'Dubai is plannable in 2025');
+}
+/* Appearance repeats refuse free in the same month. */
+{
+  const S = adult('egy', 2025);
+  assert.equal(cls.getHaircut(S, 'fade').ok, true, 'first haircut lands');
+  const c = S.money.cash;
+  const again = cls.getHaircut(S, 'fade');
+  assert.equal(again.ok, false, 'second haircut in one month refuses');
+  assert.equal(S.money.cash, c, 'the refused repeat charged nothing');
+  assert.equal(cls.buyOutfit(S, 'street').ok, true, 'first outfit lands');
+  const c2 = S.money.cash;
+  assert.equal(cls.buyOutfit(S, 'street').ok, false, 'second outfit in one month refuses');
+  assert.equal(S.money.cash, c2, 'the refused outfit charged nothing');
+  S.month = 7;
+  assert.equal(cls.getHaircut(S, 'fade').ok, true, 'a haircut next month is fine again');
+}
+/* Old-save shapes: stripped money arrays and a child without
+   citizenships restore instead of crashing net worth / children. */
+{
+  const S = adult('egy', 2025);
+  const kidId = 'probe_old_kid';
+  S.people[kidId] = { id: kidId, firstName: 'Old', lastName: 'Save', age: 9, alive: true,
+    gender: 'female', residenceCountry: 'egy', city: S.city, rel: { affection: 80, trust: 80 } };
+  S.relations.childIds.push(kidId);
+  const O = JSON.parse(JSON.stringify(S));
+  delete O.money.loans; delete O.money.certificates;
+  ensureExtendedState(O);
+  assert.ok(Number.isFinite(computeNetWorthLocal(O)), 'net worth computes on a save without money.loans');
+  assert.deepEqual(O.people[kidId].citizenships, ['egy'], 'child citizenships backfilled');
+  assert.equal(O.people[kidId].fullName, 'Old Save', 'child full name backfilled from parts');
+  const html = v.renderPeopleTabHtml(O, { peopleSub: 'children' });
+  assert.ok(html.includes('Old Save'), 'children card renders the backfilled child');
+  assert.equal(hunt.checkInvariants(O).filter(f => f.kind === 'save-reload').length, 0,
+    'no save-reload invariant findings after ensure');
+  const raw = JSON.parse(JSON.stringify(S));
+  delete raw.money.loans;
+  assert.ok(hunt.checkInvariants(raw).some(f => f.kind === 'save-reload'),
+    'the invariant names a state that never went through ensure');
+}
+
+/* ---- UI sweep invariants in wider states ---- */
+const ui = await hunt.runUiSweepProbes();
+assert.equal(ui.states.length, 10, `10 sweep states, got ${ui.states.join(',')}`);
+assert.equal(ui.renders, 300, `300 renders (10 states x 25 tab/subtabs + 5 chrome), got ${ui.renders}`);
+assert.equal(ui.buttons, 11169, `11169 buttons inspected, got ${ui.buttons}`); // integrated: weak5-B/D added rendered choices/buttons (+108 vs slice-E alone)
+assert.deepEqual(ui.problems, [], `UI sweep problems: ${ui.problems.slice(0, 10).join(' | ')}`);
+
+console.log(`weak5-e-probes: all assertions passed (616/616 balance, UI sweep ${ui.renders} renders / ${ui.buttons} buttons / ${ui.states.length} states, 0 problems)`);

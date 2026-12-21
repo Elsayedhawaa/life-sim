@@ -403,3 +403,8 @@ weak4-b-land-parity.test.js
 weak4-c-godfile-split.test.js
 weak4-d-ui-sweep.test.js
 weak4-e-balance-probes.test.js
+weak5-a-views-split.test.js
+weak5-b-confirm-audit.test.js
+weak5-c-land-era.test.js
+weak5-d-arbitrage-copy.test.js
+weak5-e-probes.test.js

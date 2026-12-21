@@ -295,3 +295,37 @@ Reviewer ranking, 2026-11-28: estate settlement uses one game rule everywhere â€
 - STILL OPEN: R1-3 weekday text (~70 scenes name a weekday; no day-of-week exists in game state) â€” needs the user's call: strip the weekday words or model weekdays.
 - Note: distribution pins are seeded values with tolerance (failure 0.08 +/-0.05, breakout 0.68 +/-0.08); they catch large drift, not tuning. Deterministic-roll boundary tests not written.
 - HELD (user/main approval): pension cap, childcare bill, entry-tier raises. Also held from the publisher loop: Egypt employer pension 18.75%, school-track decision, 2023+ Egypt fees, other countries' tax tables, Egyptian cafe per-country labour share (batch 19), per-country succession law (W150).
+
+## Weak5 slice C: Egypt commercial land above the below-built ceiling (RESOLVED 2026-12-20)
+
+Found 2026-12-20 while adding pre-1975 Egypt/USA land plots. The four
+Egypt commercial plots are the only rows in the land catalogue above
+era-c1's ceiling of 0.2575x the city's built rate, so
+`tests/era-c1-land-below-built.test.js` is red on exactly these four
+(it was already red on the weak5 base, before this slice). They were
+NOT repriced in weak5-c: `tests/office-zoning-egy.test.js` pins each
+at 2.933x its neighbour's charged ppm, so cutting them to the ceiling
+breaks that pin, and raising the ceiling for commercial zoning
+changes era-c1's rule. Elsayed rules which. Exact figures (2026 ppm):
+
+- `land_egy_com_cairo`: 12,627 EGP/m2, Cairo built 41,800, 0.3021x,
+  ceiling 10,764, excess 1,863; neighbour Zamalek charged 4,305
+  (2.933x); launch 1994.
+- `land_egy_com_newcairo`: 59,176 EGP/m2, New Cairo built 139,445,
+  0.4244x, ceiling 35,907, excess 23,269; neighbour 5th Settlement
+  charged 20,176 (2.933x); launch 1994.
+- `land_egy_com_alex`: 12,424 EGP/m2, Alexandria built 41,131,
+  0.3021x, ceiling 10,591, excess 1,833; neighbour Stanley Corniche
+  charged 4,236 (2.933x); launch 1975.
+- `land_egy_com_oct`: 26,482 EGP/m2, 6th of October built 47,652,
+  0.5557x, ceiling 12,270, excess 14,212; neighbour 6th of October
+  charged 9,029 (2.933x); launch 1975.
+
+`tests/weak5-c-land-era.test.js` pins these figures unchanged and
+asserts no other plot sits above the ceiling, so a silent reprice
+fails there first.
+
+Resolved: Elsayed ruled reprice to ceiling. Cairo 12,627->10,763,
+New Cairo 59,176->35,907, Alexandria 12,424->10,591, 6th of
+October 26,482->12,270 EGP/m2 (floor of 0.2575x built rate).
+office-zoning-egy and weak5-c pins updated to the ceiling figures.

@@ -126,7 +126,7 @@ function adult(country = 'egy', year = 2025, wealth = 'rich') {
    measured and its failures are named, not hidden. */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 524, `524 balance probes (179 + 152 weak3-e + 193 weak4-e, count repinned by that slice), got ${probes.length}`);
+  assert.equal(probes.length, 616, `616 balance probes (179 + 152 weak3-e + 193 weak4-e + 92 weak5-e, count repinned by that slice), got ${probes.length}`);
   for (const name of ['wealth-snowball', 'rent-floor', 'insurance-floor', 'tuition', 'money-sink-ledger']) {
     const rows = probes.filter(p => p.name === name);
     const failing = rows.filter(p => !p.pass);

@@ -125,6 +125,19 @@ export function checkInvariants(S, ctx = {}) {
     if (dest && (S.legal?.citizenships || []).includes(dest) && /visit|tourist/.test(app.kind || app.key || ''))
       bad('visa-open-past-deadline', `visitor visa pending for own citizenship ${dest}`);
   }
+  /* Weak5-E: array shapes the readers reduce/map without guards.
+     A save missing these crashed net worth / the children card;
+     ensureExtendedState restores them, so their absence here means
+     a state that never went through it. Duplicate car ids are NOT
+     flagged: two gift cars in one year legitimately share
+     'car_gift_<year>' (named false positive, schema comment). */
+  if (!Array.isArray(m.loans)) bad('save-reload', 'money.loans is not an array');
+  if (!Array.isArray(m.certificates)) bad('save-reload', 'money.certificates is not an array');
+  for (const id of rel.childIds || []) {
+    const ch = people[id];
+    if (ch && (!Array.isArray(ch.citizenships) || !ch.citizenships.length))
+      bad('save-reload', `child ${ch.firstName || id} has no citizenships array (children card maps it)`);
+  }
   /* journal garbage + template leakage (recent entries only) */
   const gulfEgypt = ['egy', 'sau', 'uae'].includes(S.country);
   for (const j of (S.journal || []).slice(-3)) {
@@ -1821,6 +1834,308 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       return { pass: q.fee > 0 && ratio >= 0.02 && ratio <= 3, value: ratio, detail: `${q.label} at ${q.uniName}: fee ${q.fee} over ${q.years}yr = ${ratio}x basket-year per year (band 0.02-3); degree fixture` };
     });
   }
+
+  /* ---- Weak5 slice E expansion: era-gated catalogue leaks,
+     quote=charge on surfaces the action matrix never touched,
+     save/reload field round-trips and old-save shapes, and era
+     price/wage/rent ratios. Before the fixes: the cheapest car of
+     1965 was a Porsche 911 (the catalogue held no economy car
+     before 1969 and no car at all before 1965), Dubai/Maldives/
+     El Gouna/Sharm/Marsa Alam were holidays in 1965 and planTrip
+     enforced none of the offer gates, a second haircut/outfit in
+     one month charged again and farmed looks/charisma/affection,
+     and a save missing money.loans crashed netWorthLines while a
+     child record without citizenships crashed the children card.
+     Bands stated per probe; fixtures named in details. */
+
+  /* Era vacation gates: resort places are not holidays before
+     their era, and planning enforces the same gate as offering. */
+  for (const year of [1965, 1985, 2025]) {
+    probe('era-vacation-gate', 'egy', year, () => {
+      const S = balanceAdult('egy', year);
+      const offered = id => cls.tripOnOffer(S, ALL_VACATIONS.find(v => v.id === id));
+      const gated = ['dubai', 'maldives', 'gouna', 'sharm', 'marsa_alam', 'red_sea_ummahat', 'alula'];
+      const on = gated.filter(offered);
+      let planNote = '';
+      let planOk = true;
+      if (year === 1965) {
+        const p1 = cls.planTrip(S, 'dubai'), p2 = cls.planTrip(S, 'alula');
+        planOk = p1.ok === false && p2.ok === false && !(S.tripPlans || []).length;
+        planNote = `; planning Dubai/AlUla refused free (ok=${p1.ok}/${p2.ok})`;
+      }
+      const pass = planOk && (year === 1965 ? on.length === 0
+        : year === 1985 ? offered('dubai') && offered('sharm') && !offered('gouna') && !offered('maldives')
+        : on.length === gated.length);
+      return { pass, value: on.length, detail: `${year}: of ${gated.join('/')} offered: ${on.join(',') || 'none'}${planNote}` };
+    });
+  }
+  /* Era catalogue leaks, systematic: no university founded after
+     the year, no software/app job titles in 1965/1980, no
+     ecommerce/SaaS venture before its era, in any country. */
+  for (const year of [1965, 1980, 1995]) {
+    probe('era-universities', 'egy', year, () => {
+      const leaks = [];
+      for (const c of COUNTRY_IDS) for (const u of getUniversitiesFor(c, year))
+        if (u.founded > year) leaks.push(`${c}:${u.name} founded ${u.founded}`);
+      return { pass: leaks.length === 0, value: leaks.length, detail: `${year}: ${leaks.length} universities offered before founding across ${COUNTRY_IDS.length} countries${leaks.length ? ': ' + leaks.slice(0, 5).join('; ') : ''}` };
+    });
+  }
+  for (const year of [1965, 1980]) {
+    probe('era-jobs-modern', 'egy', year, () => {
+      const bad = [];
+      for (const c of COUNTRY_IDS) {
+        const S = balanceAdult(c, year);
+        for (const j of career.listAvailableJobs(S))
+          if (/software|developer|social media|e-commerce|data scientist|mobile app/i.test(j.title)) bad.push(`${c}:${j.title}`);
+      }
+      return { pass: bad.length === 0, value: bad.length, detail: `${year}: ${bad.length} modern-tech job titles offered (mainframe 'Systems Programmer' rows in usa/deu/nld/fra/jpn are era-real and not counted) across ${COUNTRY_IDS.length} countries${bad.length ? ': ' + bad.slice(0, 5).join('; ') : ''}` };
+    });
+  }
+  for (const year of [1965, 1980, 1995]) {
+    probe('era-ventures-modern', 'egy', year, () => {
+      const S = balanceAdult('egy', year);
+      const ids = biz.listAllBusinessVentures(S).map(v => v.id);
+      const bad = ids.filter(id => /ecommerce|saas|crypto|streaming/.test(id));
+      return { pass: bad.length === 0, value: ids.length, detail: `${year}: ${ids.length} ventures offered, modern-platform rows among them: ${bad.join(',') || 'none'}` };
+    });
+  }
+  /* Era refusals charge nothing: market instruments before launch,
+     a future shop item, a card before cards, IVF before 1978. */
+  for (const [year, asset] of [[2005, 'cry_btc'], [1970, 'idx_nasdaq100'], [1980, 'stk_aramco'], [1965, 'idx_sp500']]) {
+    probe('era-market-gate', 'egy', year, () => {
+      const S = balAdult('egy', 1e7); S.year = year; S.player.age = 35;
+      const c0 = S.money.cash;
+      const r = cls.investInMarketAsset(S, asset, 10000);
+      return { pass: r.ok === false && S.money.cash === c0, value: c0 - S.money.cash, detail: `${asset} in ${year} refused free: ${r.msg}` };
+    });
+  }
+  for (const kind of ['shop', 'card', 'ivf']) {
+    probe('era-catalogue-refusals', 'egy', kind === 'ivf' ? 1970 : 1965, () => {
+      const S = balAdult('egy', 1e7);
+      if (kind === 'ivf') S.year = 1970; else S.year = 1965;
+      const c0 = S.money.cash;
+      const item = SHOP_MEGA_CATALOG.find(i => i.yearFrom >= 2010);
+      const r = kind === 'shop' ? cls.purchaseShopCatalogItem(S, item.id)
+        : kind === 'card' ? cls.openCreditCard(S, 'cib_classic')
+        : cls.undergoSurgeryOrFertility(S, 'ivf', 'ivf');
+      return { pass: r.ok === false && S.money.cash === c0, value: c0 - S.money.cash, detail: `${kind === 'shop' ? `${item.brand} ${item.name} (from ${item.yearFrom})` : kind} in ${S.year} refused free: ${r.msg}` };
+    });
+  }
+  probe('era-gigs', 'egy', 1965, () => {
+    const S = balanceAdult('egy', 1965);
+    const found = [];
+    for (let i = 0; i < 80 && found.length < 3; i++) {
+      const g = cls.evaluateGig(S, 'parttime', i);
+      if (['uber', 'freelance_dev', 'content'].includes(g.gig.id)) found.push([i, g]);
+    }
+    const c0 = S.money.cash;
+    const takes = found.map(([i]) => cls.takeSideOrStudentGig(S, 'parttime', i));
+    return { pass: found.length === 3 && found.every(([, g]) => !g.available) && takes.every(t => t.ok === false) && S.money.cash === c0,
+      value: found.length, detail: `1965 gigs ${found.map(([, g]) => `${g.gig.id} available=${g.available} (${g.lockReason})`).join('; ')}; taking each refused, cash unmoved` };
+  });
+
+  /* Era price ratios: the cheapest car, the entry wage and the
+     cheapest rent against the living basket of their own era.
+     The car band is the one the Porsche-only 1965 catalogue broke
+     (108 basket-years in the USA, 733 in Egypt). */
+  for (const country of ['egy', 'usa', 'deu']) {
+    for (const year of [1965, 1995, 2025]) {
+      probe('car-price-basket-era', country, year, () => {
+        const S = balanceAdult(country, year);
+        S.drivingLicence = { valid: true, issuedYear: year - 5, expiresYear: year + 5, country, testsTaken: 1 };
+        econ.setAutoInsuranceTier(S, 'tp');
+        const q = econ.modestCarQuote(S);
+        const ratio = q ? Math.round(100 * q.fullPrice / (balBasket(S) * 12)) / 100 : null;
+        return { pass: ratio != null && ratio >= 0.5 && ratio <= 20, value: ratio, detail: `cheapest car ${q?.name} ${q?.fullPrice} = ${ratio} basket-years (band 0.5-20; Egypt's import-duty eras sit at the top, the Porsche-only catalogue sat at 733); licence fixture` };
+      });
+    }
+  }
+  for (const country of BALANCE_COUNTRIES) {
+    for (const year of [1965, 2025]) {
+      probe('entry-wage-basket-era', country, year, () => {
+        const S = balanceAdult(country, year);
+        const elig = career.listAvailableJobs(S).filter(j => career.jobEligibility(S, j).eligible)
+          .sort((a, b) => a.monthlyGross - b.monthlyGross);
+        const ratio = elig.length ? Math.round(100 * elig[0].monthlyGross / balBasket(S)) / 100 : null;
+        return { pass: ratio != null && ratio >= 0.35 && ratio <= 3.5, value: ratio, detail: `cheapest eligible job ${elig[0]?.title} ${elig[0]?.monthlyGross}/mo = ${ratio} baskets (band 0.35-3.5, entry pay neither starvation nor a printer against living costs)` };
+      });
+    }
+    for (const year of [1965, 1980]) {
+      probe('rent-basket-era', country, year, () => {
+        const S = balanceAdult(country, year);
+        const rent = econ.rentalMoveInQuote(S, getHousingFor(country, year)[0]).monthlyRent;
+        const ratio = Math.round(100 * rent / balBasket(S)) / 100;
+        return { pass: ratio >= 0.25 && ratio <= 2.5, value: ratio, detail: `cheapest rent ${rent}/mo = ${ratio} baskets in ${year} (band 0.25-2.5, same as the 2025 rent floor)` };
+      });
+    }
+  }
+  for (const country of ['egy', 'usa', 'ind', 'bra']) {
+    probe('phone-price-basket', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const prices = SHOP_MEGA_CATALOG.filter(i => i.category === 'phone' && i.yearFrom <= 2025)
+        .map(i => cls.shopItemPriceLocal(S, i)).sort((a, b) => a - b);
+      const basket = balBasket(S);
+      const med = Math.round(100 * prices[Math.floor(prices.length / 2)] / basket) / 100;
+      return { pass: prices[0] < basket && med >= 0.2 && med <= 6, value: med, detail: `cheapest phone ${prices[0]} (under one basket ${basket}), median phone ${prices[Math.floor(prices.length / 2)]} = ${med} baskets (band 0.2-6)` };
+    });
+  }
+
+  /* Quote=charge on surfaces the action matrix never touched:
+     licence test fee, pet feed/vet, gold sale quote, renovation,
+     household staff settled a year, old-age care monthly tick,
+     market invest/liquidate round trip, furnishing a room,
+     appearance repeats, syndicate registration. */
+  for (const country of ['egy', 'usa', 'gbr']) {
+    probe('quote-licence-fee', country, 2025, () => {
+      const S = balAdult(country, 1e7);
+      const q = cls.drivingLicenceFee(S); const c0 = S.money.cash;
+      const r = cls.obtainOrRenewDrivingLicence(S);
+      return { pass: c0 - S.money.cash === q.fee, value: q.fee, detail: `licence test quote ${q.fee} charged ${c0 - S.money.cash} (pass or fail, the test fee is the fee): ${r.msg}` };
+    });
+    probe('quote-pet-care', country, 2025, () => {
+      const S = balAdult(country, 1e7);
+      const pet = cls.petCatalogFor(S)[0]; cls.adoptCompanionPet(S, pet.id);
+      const p = S.pets[0];
+      const feedQ = cls.petFeedCostLocal(S, p), vetQ = cls.petVetCostLocal(S, p);
+      let c0 = S.money.cash; const rf = cls.feedPet(S, p.id); const feedCharged = c0 - S.money.cash;
+      c0 = S.money.cash; const rv = cls.takePetToVet(S, p.id); const vetCharged = c0 - S.money.cash;
+      return { pass: rf.ok && rv.ok && feedCharged === feedQ && vetCharged === vetQ, value: feedQ,
+        detail: `feed quote ${feedQ} charged ${feedCharged}, vet quote ${vetQ} charged ${vetCharged} (quote=charge both)` };
+    });
+    probe('quote-gold-sale', country, 2025, () => {
+      const S = balAdult(country, 1e7);
+      econ.buyGold21k(S, 10);
+      const q = econ.goldSaleQuote(S, 10); const c0 = S.money.cash;
+      const r = econ.sellGold21k(S, 10);
+      return { pass: r.ok && S.money.cash - c0 === q.proceeds, value: q.proceeds, detail: `10g sale quote proceeds ${q.proceeds} (gross ${q.gross} less spread ${q.spread}), received ${S.money.cash - c0}` };
+    });
+    probe('quote-old-age-settled', country, 2025, () => {
+      const S = balAdult(country, 1e7); S.player.age = 80;
+      const q = cls.oldAgeCareQuote(S);
+      const r = cls.chooseOldAgeCare(S, 'home_carer');
+      const c0 = S.money.cash; cls.tickOldAgeCareMonthly(S);
+      const charged = c0 - S.money.cash;
+      const C = clone(S); cls.chooseOldAgeCare(C, 'care_home');
+      const c1 = C.money.cash; cls.tickOldAgeCareMonthly(C);
+      return { pass: r.ok && charged === q.homeCarer.monthly && c1 - C.money.cash === q.careHome.monthly,
+        value: q.homeCarer.monthly, detail: `home carer quote ${q.homeCarer.monthly}/mo ticked ${charged}, care home quote ${q.careHome.monthly}/mo ticked ${c1 - C.money.cash} (quote=charge both); age-80 fixture` };
+    });
+  }
+  for (const country of ['egy', 'usa']) {
+    probe('quote-renovation', country, 2025, () => {
+      const S = balAdult(country, 5e7);
+      const unit = getHousingFor(country, 2025)[0];
+      econ.buyProperty(S, unit.id, country, false, true);
+      const prop = S.housing.properties[0]; prop.conditionPct = 50;
+      const q = cls.renovationCost(prop); const c0 = S.money.cash;
+      const r = cls.renovateProperty(S, prop.id);
+      return { pass: r.ok && c0 - S.money.cash === q && prop.conditionPct === 100, value: q,
+        detail: `renovation quote ${q} at 50% condition charged ${c0 - S.money.cash}, condition now ${prop.conditionPct}%` };
+    });
+    probe('quote-staff-settled', country, 2025, () => {
+      const mk = () => { const S = balAdult(country, 1e7); econ.buyProperty(S, getHousingFor(country, 2025)[0].id, country, false, true); return S; };
+      const A = mk(), B = mk();
+      const q = cls.householdStaffQuote(B, 'cleaner', B.housing.properties[0].id);
+      const hire = cls.hireHouseholdStaff(B, ['cleaner'], B.housing.properties[0].id);
+      const diff = settleYearNet(A) - settleYearNet(B);
+      return { pass: hire.ok && Math.abs(diff - q.monthlyLocal * 12) <= q.monthlyLocal * 12 * 0.05, value: Math.round(diff),
+        detail: `cleaner quote ${q.monthlyLocal}/mo, settled year costs ${Math.round(diff)} vs staffless clone (band within 5% of ${q.monthlyLocal * 12}; money-sink drag on the difference named)` };
+    });
+    probe('quote-market-roundtrip', country, 2025, () => {
+      const S = balAdult(country, 1e7);
+      const amt = balBasket(S) * 12;
+      const c0 = S.money.cash;
+      const r = cls.investInMarketAsset(S, country === 'egy' ? 'idx_egx30' : 'idx_sp500', amt);
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const r2 = cls.liquidateMarketAsset(S, country === 'egy' ? 'idx_egx30' : 'idx_sp500');
+      const got = S.money.cash - c1;
+      return { pass: r.ok && charged === amt && r2.ok && got <= amt && got >= amt * 0.9, value: Math.round(got - amt),
+        detail: `invested a basket-year ${Math.round(amt)} charged ${charged} exact, same-month liquidation returned ${Math.round(got)} (band 90-100% of stake: fees named, no same-month printer)` };
+    });
+    probe('quote-furnish-room', country, 2025, () => {
+      const S = balAdult(country, 5e7);
+      econ.buyProperty(S, getHousingFor(country, 2025)[0].id, country, false, true);
+      const prop = S.housing.properties[0];
+      const opt = cls.furnishingOptions(S, prop, 'living').find(o => o.key === 'budget');
+      const c0 = S.money.cash;
+      const r = cls.furnishPropertyRoom(S, prop.id, 'living', 'budget');
+      return { pass: r.ok && c0 - S.money.cash === opt.priceLocal, value: opt.priceLocal,
+        detail: `budget living room quote ${opt.priceLocal} charged ${c0 - S.money.cash} (quote=charge)` };
+    });
+    probe('quote-appearance-repeat', country, 2025, () => {
+      const S = balAdult(country, 1e7);
+      const c0 = S.money.cash; const h1 = cls.getHaircut(S, 'fade'); const hairCharged = c0 - S.money.cash;
+      const c1 = S.money.cash; const h2 = cls.getHaircut(S, 'fade'); const hairRepeatCharged = c1 - S.money.cash;
+      const o1 = cls.buyOutfit(S, 'street'); const c2 = S.money.cash; const o2 = cls.buyOutfit(S, 'street');
+      return { pass: h1.ok && hairCharged > 0 && h2.ok === false && hairRepeatCharged === 0 && S.money.cash === c2 && o1.ok && o2.ok === false,
+        value: hairCharged, detail: `haircut charged ${hairCharged}, same-month repeat refused free (${h2.msg}); outfit repeat refused free (${o2.msg})` };
+    });
+  }
+  probe('quote-syndicate-repeat', 'egy', 2025, () => {
+    const S = balAdult('egy', 1e7); S.education.degrees = ['medicine'];
+    const c0 = S.money.cash; const r1 = cls.registerProfessionalSyndicate(S);
+    const c1 = S.money.cash; const r2 = cls.registerProfessionalSyndicate(S);
+    return { pass: r1.ok && c0 - c1 > 0 && r2.ok === false && S.money.cash === c1, value: c0 - c1,
+      detail: `Medical Syndicate registration charged ${c0 - c1}, repeat refused free: ${r2.msg}; degree fixture` };
+  });
+
+  /* Save/reload round-trip of a loaded state, field by field, and
+     the old-save shape: arrays/fields a pre-feature save lacks are
+     restored by ensureExtendedState, cash untouched, a settled
+     month and net worth both compute, invariants clean. */
+  for (const country of ['egy', 'usa', 'sau']) {
+    probe('save-reload-fields', country, 2025, () => {
+      const S = balAdult(country, 5e7);
+      hireAtMultiple(S, 4);
+      econ.takePersonalLoan(S, balBasket(S) * 12, 3);
+      econ.buyBankCertificate(S, balBasket(S) * 12, 1);
+      econ.buyGold21k(S, 25); S.money.savings = 123456;
+      econ.buyProperty(S, getHousingFor(country, 2025)[0].id, country, false, false);
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      econ.setAutoInsuranceTier(S, 'tp'); econ.buyModestCarOutright(S);
+      biz.createBusiness(S, 'cafe', 'Probe Cafe');
+      const pet = cls.petCatalogFor(S)[0]; cls.adoptCompanionPet(S, pet.id);
+      cls.toggleInsurancePolicy(S, 'health'); cls.setEstateWillPlan(S, 20);
+      const snap = X => JSON.stringify({
+        cash: X.money.cash, sav: X.money.savings, gold: X.money.goldGrams21k,
+        loans: X.money.loans.map(l => [l.balance, l.monthlyPayment]),
+        certs: X.money.certificates.map(c => [c.principal, c.annualRate]),
+        props: X.housing.properties.map(p => [p.id, p.valueInPlayerMoney]),
+        cars: X.cars.map(c => c.id), biz: X.career.businesses.map(b => b.id),
+        pets: X.pets.map(p => p.id), people: Object.keys(X.people).length,
+        will: X.willPlan, ins: X.insurance, nw: computeNetWorthLocal(X)
+      });
+      const before = snap(S);
+      const C = clone(S);
+      const same = snap(C) === before;
+      S.month = 7; C.month = 7;
+      econ.settleHouseholdMonth(S); econ.settleHouseholdMonth(C);
+      return { pass: same && S.money.cash === C.money.cash && checkInvariants(C).length === 0,
+        value: computeNetWorthLocal(C),
+        detail: `loaded state (loan/cert/gold/property/car/cafe/pet/insurance/will) round-trips field-identical: ${same}; settled month after reload lands on the same cash ${C.money.cash} as the original; salary+licence fixtures` };
+    });
+  }
+  for (const country of ['egy', 'usa']) {
+    probe('old-save-stripped', country, 2025, () => {
+      const S = balAdult(country, 1e7);
+      const kidId = addProbeChild(S, 9);
+      const cash = S.money.cash;
+      const O = JSON.parse(JSON.stringify(S));
+      for (const k of ['gamiya', 'willPlan', 'insurance', 'pets', 'creditCards', 'inventory', 'ledger', 'journal', 'bnplPlans', 'tripPlans']) delete O[k];
+      delete O.money.loans; delete O.money.certificates;
+      delete O.people[kidId].citizenships; delete O.people[kidId].fullName;
+      ensureExtendedState(O);
+      const nw = computeNetWorthLocal(O);
+      O.month = 7; econ.settleHouseholdMonth(O);
+      const kid = O.people[kidId];
+      return { pass: Array.isArray(O.money.loans) && Array.isArray(O.money.certificates)
+          && Array.isArray(kid.citizenships) && kid.citizenships.length > 0 && !!kid.fullName
+          && Number.isFinite(nw) && Number.isFinite(O.money.cash) && checkInvariants(O).length === 0,
+        value: Math.round(nw),
+        detail: `save stripped of gamiya/will/insurance/pets/cards/inventory/ledger/journal/bnpl/tripPlans, money.loans/certificates and the child's citizenships/fullName: ensure restores them (child citizenships ${JSON.stringify(kid.citizenships)}, name "${kid.fullName}"), net worth ${Math.round(nw)} computes, a month settles, cash ${cash} -> ${Math.round(O.money.cash)} by settlement only` };
+    });
+  }
   return probes;
 }
 export function balanceMarkdown(probes) {
@@ -1864,4 +2179,164 @@ export function ledgerMarkdown(ledger, summary) {
     lines.push('');
   }
   return lines.join('\n');
+}
+
+/* ---------------- UI sweep invariants (weak5-E) ----------------
+   The weak4-d sweep renders every tab for a fresh adult/teen in
+   every country. This widens the STATES: a small child, a teen, a
+   retired elder, a debtor, a married business owner with children
+   of three ages, an expat on a work residency, a dead player, two
+   era lives and a student — every tab/subtab plus chrome, checked
+   for the defects a player reads: render crashes, undefined/NaN,
+   doubled words, singular counts, duplicate exact buttons,
+   duplicate ids, dead controls (data-action with no handler in
+   main.js, enabled buttons wired to nothing), unlabelled buttons,
+   empty folded panels, duplicate section headings. Returns
+   { renders, buttons, states, problems } and never throws: a
+   render crash is a problem row, not a harness crash. Views are
+   imported lazily so the balance/action runs stay light.
+   Named false positives: the dead player's bottom dock renders
+   empty by design (no dock for the dead), so chrome emptiness is
+   only flagged for living states; exact-duplicate switch-tab /
+   zoom-floorplan buttons are one control per story line / plan
+   (weak4-d's ruling); 'mazda mazda' / 'at at' are real names /
+   an ASCII-scan artefact. Headless only: layout, overlap and tap
+   targets are outside what this proves. */
+export async function runUiSweepProbes() {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const v = await import('../src/ui/views.js');
+  const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
+  const handled = new Set([...mainSrc.matchAll(/action\s*===\s*'([^']+)'/g)].map(m => m[1]));
+  for (const m of mainSrc.matchAll(/\[([^\]]*)\]\.includes\(action\)/g))
+    for (const a of m[1].matchAll(/'([^']+)'/g)) handled.add(a[1]);
+  const devView = fs.readFileSync(path.join(ROOT, 'src/ui/propertyDevView.js'), 'utf8');
+  for (const a of (devView.match(/DEV_CLOSED_ACTIONS = \[([^\]]*)\]/) || [])[1].matchAll(/'([^']+)'/g)) handled.add(a[1]);
+  const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const TABS = [
+    ['life', 'renderLifeTabHtml', null, [null]],
+    ['education', 'renderEducationTabHtml', null, [null]],
+    ['people', 'renderPeopleTabHtml', 'peopleSub', ['circle', 'marriage', 'children']],
+    ['work', 'renderWorkTabHtml', 'workSub', ['jobs', 'ventures', 'gigs']],
+    ['realestate', 'renderRealEstateTabHtml', 'reSub', ['myhome', 'compounds', 'lands']],
+    ['finance', 'renderFinanceTabHtml', 'finSub', ['cashflow', 'banks', 'cards', 'markets']],
+    ['lifestyle', 'renderLifestyleTabHtml', 'lifeSub', ['cars', 'appearance', 'shop', 'pets', 'travel', 'medical', 'legal']],
+    ['world', 'renderWorldTabHtml', 'worldSub', ['passports', 'gulf', 'global']],
+  ];
+  const DOUBLED_OK = new Set(['mazda mazda', 'at at']);
+  const DUP_BUTTON_OK = new Set(['switch-tab', 'zoom-floorplan']);
+  let renders = 0, buttons = 0;
+  const problems = [];
+  const inspect = (html, ctx, { allowEmpty = false } = {}) => {
+    renders++;
+    if (typeof html !== 'string' || (!allowEmpty && html.trim().length <= 30)) {
+      problems.push(`${ctx}: empty render (length ${html?.length})`); return;
+    }
+    for (const bad of ['undefined', 'NaN', '[object Object]', 'Invalid Date'])
+      if (new RegExp(`\\b${bad.replace(/[[\]]/g, '\\$&')}\\b`).test(html)) problems.push(`${ctx}: renders ${bad}`);
+    for (const node of html.matchAll(/>([^<]+)</g)) {
+      const t = node[1];
+      const words = [...t.matchAll(/[A-Za-z][A-Za-z'-]*/g)];
+      for (let i = 1; i < words.length; i++) {
+        const a = words[i - 1][0].toLowerCase(), b = words[i][0].toLowerCase();
+        if (a === b && a.length > 1 && /^\s+$/.test(t.slice(words[i - 1].index + words[i - 1][0].length, words[i].index))
+          && !DOUBLED_OK.has(`${a} ${b}`))
+          problems.push(`${ctx}: doubled word "${a} ${b}" in "${t.trim().slice(0, 90)}"`);
+      }
+      const sing = t.match(/(?<![\d.])1 (hours|minutes|months|years|days|weeks|rooms|bedrooms|bathrooms)\b/);
+      if (sing) problems.push(`${ctx}: singular count "${sing[0]}" in "${t.trim().slice(0, 90)}"`);
+    }
+    const seenBtn = new Set();
+    for (const [, attrs, inner] of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
+      buttons++;
+      const label = strip(inner);
+      const act = (attrs.match(/data-action="([^"]*)"/) || [])[1];
+      if (act && !handled.has(act)) problems.push(`${ctx}: dead control ${act} "${label.slice(0, 50)}" has no handler in main.js`);
+      if (!/\bdisabled\b/.test(attrs) && !(act || /data-save=/.test(attrs) || /type="submit"/.test(attrs)))
+        problems.push(`${ctx}: enabled button "${label.slice(0, 50)}" is wired to nothing`);
+      if (!label && !/aria-label=/.test(attrs)) problems.push(`${ctx}: button with no label (${attrs.slice(0, 80)})`);
+      const key = attrs.replace(/\s+/g, ' ').trim() + '||' + label;
+      if (seenBtn.has(key) && !DUP_BUTTON_OK.has(act)) problems.push(`${ctx}: duplicate button ${act} "${label.slice(0, 50)}"`);
+      seenBtn.add(key);
+    }
+    const ids = [...html.matchAll(/(?<![-\w])id="([^"]+)"/g)].map(m => m[1]);
+    if (new Set(ids).size !== ids.length)
+      problems.push(`${ctx}: duplicate ids ${ids.filter((x, i) => ids.indexOf(x) !== i).slice(0, 5).join(', ')}`);
+    for (const m of html.matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/g)) {
+      const body = m[2].replace(/<summary[\s\S]*?<\/summary>/, '');
+      if (strip(body).length < 3 && !/<button|<input|<select/.test(body))
+        problems.push(`${ctx}: empty folded panel ${strip(m[2]).slice(0, 60)}`);
+    }
+    const heads = [...html.matchAll(/<h3\b[^>]*>([\s\S]*?)<\/h3>/g)].map(m => strip(m[1])).filter(Boolean);
+    if (new Set(heads).size !== heads.length)
+      problems.push(`${ctx}: duplicate section heading ${heads.filter((x, i) => heads.indexOf(x) !== i).join(', ')}`);
+  };
+  const base = (country, year, age, cash) => {
+    const S = createNewLifeState({ country, birthYear: year - age, seed: 77, wealthClass: 'rich' });
+    ensureExtendedState(S);
+    S.player.age = age; S.year = year; S.month = 6; S.money.cash = cash;
+    S.education.stage = age < 18 ? 'high' : 'completed';
+    S.education.highSchoolScore = age >= 18 ? 85 : null;
+    return S;
+  };
+  const states = {};
+  states.child5 = base('egy', 2025, 5, 0);
+  states.teen17 = base('usa', 2025, 17, 1000);
+  states.elder85 = base('gbr', 2025, 85, 200000);
+  states.elder85.career.retired = true;
+  { const S = base('egy', 2025, 40, 1000000);
+    econ.takePersonalLoan(S, 500000, 5); S.money.cash = 10;
+    cls.openCreditCard(S, 'cib_classic'); S.creditCards[0].balance = 90000;
+    states.inDebt = S; }
+  { const S = base('egy', 2025, 38, 5e7);
+    fam.introducePartnerProspect(S);
+    const partner = S.people[S.relations.partnerId];
+    partner.courtship = { startedAt: S.year * 12 + S.month - 12, lastTimeAt: S.year * 12 + S.month, deferrals: 0, history: [], serial: 0 };
+    if (partner.rel) { partner.rel.affection = 90; partner.rel.trust = 90; }
+    partner.mind = { ...(partner.mind || {}), wantsChildren: true };
+    hireBest(S);
+    S.legal.military = { ...S.legal.military, status: 'completed', travelPermitted: true };
+    econ.rentHousingUnit(S, getHousingFor('egy', 2025)[0].id);
+    fam.proposeEngagement(S); S.month = 8; fam.celebrateWedding(S);
+    /* Children of three ages, fixture records in the shape the game
+       writes (citizenships, familyName) — the shape whose absence
+       crashed this tab before the ensure backfill. */
+    for (const age of [2, 9, 16]) {
+      const id = `probe_kid_${age}`;
+      S.people[id] = { id, firstName: `Kid${age}`, familyName: 'Probe', fullName: `Kid${age} Probe`,
+        age, alive: true, gender: 'female', residenceCountry: 'egy', nationality: 'egy',
+        citizenships: ['egy'], city: S.city, rel: { affection: 80, trust: 80 } };
+      S.relations.childIds.push(id);
+    }
+    biz.createBusiness(S, 'cafe', 'Probe Cafe');
+    const pet = cls.petCatalogFor(S)[0]; cls.adoptCompanionPet(S, pet.id);
+    S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country: 'egy', testsTaken: 1 };
+    econ.setAutoInsuranceTier(S, 'tp'); econ.buyModestCarOutright(S);
+    states.marriedBiz = S; }
+  { const S = base('sau', 2025, 35, 1e6);
+    S.homeCountry = 'egy'; S.legal.citizenships = ['egy'];
+    S.legal.residency = { kind: 'work', country: 'sau', expiresYear: 2026 };
+    states.expat = S; }
+  { const S = base('egy', 2025, 70, 100000);
+    S.gameOver = true; S.player.dead = true; states.dead = S; }
+  states.deu1965 = base('deu', 1965, 30, 50000);
+  states.jpn1980 = base('jpn', 1980, 25, 1e7);
+  { const S = base('ind', 2025, 22, 5000);
+    S.education.stage = 'university'; states.student = S; }
+  for (const [name, S] of Object.entries(states)) {
+    for (const [tab, fn, key, subs] of TABS)
+      for (const sub of subs) {
+        try { inspect(v[fn](S, key ? { [key]: sub } : {}), `${name}/${tab}${sub ? ':' + sub : ''}`); }
+        catch (e) { renders++; problems.push(`${name}/${tab}${sub ? ':' + sub : ''}: render threw: ${e.message}`); }
+      }
+    for (const [fn, args] of [['renderHudHtml', [S]], ['renderNavTabsHtml', [S, 'life']],
+      ['renderBottomDockHtml', [S, 'life', {}]], ['renderStorybookHeroHtml', [S]],
+      ['renderYearReviewHtml', [S, S.year - 1]]]) {
+      try { inspect(v[fn](...args), `${name}/${fn}`, { allowEmpty: name === 'dead' }); }
+      catch (e) { renders++; problems.push(`${name}/${fn}: render threw: ${e.message}`); }
+    }
+  }
+  return { renders, buttons, states: Object.keys(states), problems };
 }
