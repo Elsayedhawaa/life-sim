@@ -521,6 +521,46 @@ function frameCandidates(S, ev, scene, participants) {
       });
     }
   }
+  /* Weak7-D: career and business cards frame from the recorded job
+     and the recorded business. They could frame for tight money or
+     the season, but never for the workplace the card is about. A card
+     whose own words already name the employer or the business is
+     left alone, and no name is invented where none is recorded. */
+  if (category === 'career') {
+    const job = S.career?.employed ? S.career.job : null;
+    if (job?.employer && job?.title && !text.includes(job.employer)) {
+      const months = Number(job.monthsInRole) || 0;
+      out.push({
+        kind: 'career-job', position: 'closing',
+        lines: [
+          `This is your life as ${job.title} at ${job.employer}, and the people there will remember how it went.`,
+          `At ${job.employer}, where you work as ${job.title}, a small thing can become your reputation.`,
+          months > 0
+            ? `You have held the ${job.title} job at ${job.employer} for ${months} month${months === 1 ? '' : 's'}; what happens there follows you home.`
+            : `${job.employer} is where your days are spent right now; what happens there follows you home.`,
+        ],
+      });
+    }
+  }
+  if (category === 'business') {
+    const list = Array.isArray(S.career?.businesses) && S.career.businesses.length
+      ? S.career.businesses : (S.career?.business ? [S.career.business] : []);
+    const biz = list.find((b) => b && !b.dead && b.name);
+    if (biz && !text.includes(biz.name)) {
+      const staff = Array.isArray(biz.staff) ? biz.staff.length
+        : (Number.isFinite(Number(biz.employees)) ? Number(biz.employees) : null);
+      out.push({
+        kind: 'business-record', position: 'closing',
+        lines: [
+          staff != null && staff > 0
+            ? `${biz.name} is yours, and ${staff} employee${staff === 1 ? ' feels' : 's feel'} what you decide there.`
+            : `${biz.name} is yours, and what you decide there lands on your own books.`,
+          `At ${biz.name}, a small decision can stay in the books for months.`,
+          `${biz.name} is where your money is at work right now; this is part of running it.`,
+        ],
+      });
+    }
+  }
   for (const { person } of participants || []) {
     if (!person?.alive || !person.firstName || (person.age ?? 0) < 18) continue;
     const rel = person.rel || {};
@@ -548,9 +588,13 @@ function frameCandidates(S, ev, scene, participants) {
     }
   }
   /* On a money, career or business card the money itself is the
-     context that matters, ahead of the season or the player's age. */
+     context that matters, ahead of the season or the player's age.
+     Weak7-D: on a career or business card the recorded workplace
+     comes first, then the money. */
   if (['money', 'career', 'business'].includes(category)) {
-    out.sort((a, b) => (b.kind.startsWith('money-') ? 1 : 0) - (a.kind.startsWith('money-') ? 1 : 0));
+    const rank = (k) => (k === 'career-job' || k === 'business-record') ? 2
+      : k.startsWith('money-') ? 1 : 0;
+    out.sort((a, b) => rank(b.kind) - rank(a.kind));
   }
   /* Weak6-B: on a school or health card the recorded enrolment or
      medical record is the context that matters, ahead of the season
@@ -561,7 +605,7 @@ function frameCandidates(S, ev, scene, participants) {
   return out;
 }
 
-export const FRAME_KIND_COUNT = 12; /* weak6-B: + school-stage, health-record, health-uninsured */
+export const FRAME_KIND_COUNT = 14; /* weak6-B: + school-stage, health-record, health-uninsured; weak7-D: + career-job, business-record */
 
 /* The frame line for this scene, or null. participants:
    [{ role, person }] actually named in the built words. */

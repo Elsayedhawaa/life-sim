@@ -15,7 +15,7 @@ import { hashSeed, rand, randInt, pick, clamp, nextId } from './rng.js';
 export { nextId };
 import { getCountry, formatMoney, COUNTRIES, missingCountry, citiesInYear, cityExistsInYear, homePlaceForRegion } from '../data/countries.js';
 import { pickFirstName, pickFamilyName, NAME_POOLS } from '../data/names.js';
-import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
+import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry, monthlyBasketWithRentLocal } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
 import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
@@ -643,7 +643,18 @@ export function createNewLifeState(opts = {}) {
   const minMomAge = Math.max(24, 22 + maxOlderSibAge);
   const momAge = randInt(S, minMomAge, minMomAge + 9);
   const dadAge = momAge + randInt(S, 1, 6);
-  const baseMidSalary = eraSalary(cObj.annualSalaryTiers2026.mid / 12, countryId, birthYear);
+  /* Weak7-A + Elsayed ruling 2026-12-21: parents' income is scaled
+     by the LOCAL RENT-INCLUDED basket (food, utilities, transport,
+     phone and standard rent — parents pay rent out of this income),
+     not by each country's salary tier read against a PPP basket.
+     The basket multiple is Egypt's own that year — Egypt's levels
+     are unchanged to the pound — and every other country carries
+     the same multiple of its own rent-included basket, so
+     poor/middle/rich/ultra mean the same thing against local
+     living costs in all 18 countries. MODELLED. */
+  const egyMidMonthly = eraSalary(getCountry('egy').annualSalaryTiers2026.mid / 12, 'egy', birthYear);
+  const basketMultiple = egyMidMonthly / (monthlyBasketWithRentLocal('egy', birthYear) || 1);
+  const baseMidSalary = Math.round(monthlyBasketWithRentLocal(countryId, birthYear) * basketMultiple);
   /* Parents are people, not one fixed pair: job and pay vary by seed
      (hash draws, so the life's random stream does not shift). */
   const dadJobs = (familyTierId === 'wealthy' || familyTierId === 'very_wealthy')
