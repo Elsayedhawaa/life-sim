@@ -32,7 +32,7 @@
 
 import { getMemories } from './npcMemory.js';
 import { hashSeed } from '../core/rng.js';
-import { countryNameInSentence } from '../data/countries.js';
+import { countryNameInSentence, formatMoney } from '../data/countries.js';
 
 export const REPEATABLE_MAX_PER_LIFE = 3;
 export const CATEGORY_STREAK_CAP = 4;
@@ -561,6 +561,44 @@ function frameCandidates(S, ev, scene, participants) {
       });
     }
   }
+  /* Weak8-B: two recorded states no frame could say. A life card
+     lived abroad could frame for distance on a family card, but
+     never for the permit the life actually stands on; a money card
+     could frame for tight or comfortable cash, but never for the
+     debt already on the books. Both read only the record, and a
+     card whose own words already name the permit or the debt is
+     left alone. */
+  if (category === 'life' && S.country && S.homeCountry && S.country !== S.homeCountry) {
+    const res = S.legal?.residency;
+    if (res?.permitName && !text.includes(res.permitName)) {
+      const expiry = res.expiresYear ? `, running to ${res.expiresYear}` : '';
+      const sponsor = res.sponsorName && !text.includes(res.sponsorName)
+        ? ` sponsored by ${res.sponsorName}` : '';
+      out.push({
+        kind: 'residency-record', position: 'closing',
+        lines: [
+          `Your place in ${countryNameInSentence(S.country)} stands on your ${res.permitName}${sponsor}${expiry}; that is the ground under decisions like this.`,
+          `You are living on a ${res.permitName}${sponsor}${expiry}, and it shapes what you can risk here.`,
+          `The ${res.permitName}${expiry} is what lets you be in ${countryNameInSentence(S.country)} at all. Nothing here is decided without it in the room.`,
+        ],
+      });
+    }
+  }
+  if (category === 'money' && !/\b(loan|debt|owe|owed|borrow|credit card|instalment|installment)\b/i.test(text)) {
+    const owed = (S.money?.loans || [])
+      .filter((l) => l && (Number(l.balance) || 0) > 0 && (!l.country || l.country === S.country))
+      .reduce((n, l) => n + (Number(l.balance) || 0), 0);
+    if (owed > 0) {
+      out.push({
+        kind: 'debt-record', position: 'closing',
+        lines: [
+          `You already owe ${formatMoney(Math.round(owed), S.country)} on your loans; every new amount is decided against that.`,
+          `The books already carry ${formatMoney(Math.round(owed), S.country)} of loan debt. This decision lands on top of it, not instead of it.`,
+          `With ${formatMoney(Math.round(owed), S.country)} still owed, there is no such thing as a clean-slate amount right now.`,
+        ],
+      });
+    }
+  }
   for (const { person } of participants || []) {
     if (!person?.alive || !person.firstName || (person.age ?? 0) < 18) continue;
     const rel = person.rel || {};
@@ -593,7 +631,7 @@ function frameCandidates(S, ev, scene, participants) {
      comes first, then the money. */
   if (['money', 'career', 'business'].includes(category)) {
     const rank = (k) => (k === 'career-job' || k === 'business-record') ? 2
-      : k.startsWith('money-') ? 1 : 0;
+      : (k.startsWith('money-') || k === 'debt-record') ? 1 : 0;
     out.sort((a, b) => rank(b.kind) - rank(a.kind));
   }
   /* Weak6-B: on a school or health card the recorded enrolment or
@@ -602,10 +640,15 @@ function frameCandidates(S, ev, scene, participants) {
   if (['school', 'health'].includes(category)) {
     out.sort((a, b) => (/^(school|health)-/.test(b.kind) ? 1 : 0) - (/^(school|health)-/.test(a.kind) ? 1 : 0));
   }
+  /* Weak8-B: on a life card abroad the recorded permit is the
+     context that matters, ahead of the season or the player's age. */
+  if (category === 'life') {
+    out.sort((a, b) => (b.kind === 'residency-record' ? 1 : 0) - (a.kind === 'residency-record' ? 1 : 0));
+  }
   return out;
 }
 
-export const FRAME_KIND_COUNT = 14; /* weak6-B: + school-stage, health-record, health-uninsured; weak7-D: + career-job, business-record */
+export const FRAME_KIND_COUNT = 16; /* weak6-B: + school-stage, health-record, health-uninsured; weak7-D: + career-job, business-record; weak8-B: + residency-record, debt-record */
 
 /* The frame line for this scene, or null. participants:
    [{ role, person }] actually named in the built words. */
