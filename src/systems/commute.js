@@ -30,7 +30,21 @@ export const COMMUTE_MIN = {
 };
 export const COMMUTE_LABEL = { walk: 'on foot', bus: 'by bus or train', car: 'in your own car', taxi: 'by taxi' };
 const SETTLEMENTS = ['city_centre', 'suburb', 'small_town', 'village'];
-const settlementOf = S => SETTLEMENTS.includes(S.housing?.settlement) ? S.housing.settlement : 'suburb';
+const settlementOf = S => {
+  const raw = SETTLEMENTS.includes(S.housing?.settlement) ? S.housing.settlement : 'suburb';
+  /* Weak15-D: Singapore is one city; a legacy village/small-town
+     settlement there must not cut the life off from city work. */
+  if (S.country === 'sgp' && (raw === 'village' || raw === 'small_town')) return 'suburb';
+  return raw;
+};
+/* Weak15-D: one owner for "a car you can actually drive to work
+   here" — not stored abroad, not left broken in the drive, and not
+   sitting in another country. The mode list, the monthly tick and
+   job reach all read this; they used to disagree. */
+export function hasUsableCarHere(S) {
+  return (S.cars || []).some(c => c && c.moveDecision !== 'store'
+    && (!c.country || c.country === S.country) && carUsable(S, c));
+}
 export function validCommute(c) {
   return !!(c && COMMUTE_LABEL[c.mode] && Number.isFinite(Number(c.minutesEach)) && Number(c.minutesEach) > 0);
 }
@@ -47,7 +61,8 @@ function spread(S, mode, job) {
   return 0.8 + (h % 1000) / 2500;
 }
 function eraTraffic(S, mode) {
-  if (mode !== 'car' && mode !== 'bus') return 1;
+  /* Weak15-D: taxis sit in the same traffic as cars. */
+  if (mode !== 'car' && mode !== 'bus' && mode !== 'taxi') return 1;
   return 1 + Math.min(0.2, Math.max(0, (S.year - 1960) * 0.003));
 }
 export function commuteMinutes(S, mode, job = S.career?.job) {
@@ -64,14 +79,16 @@ export function commuteModes(S) {
   const out = [];
   for (const m of ['walk', 'bus', 'car', 'taxi']) {
     if (commuteMinutes(S, m) == null) continue;
-    if (m === 'car' && !((S.cars || []).some(c => carUsable(S, c)) && licenceOk(S))) continue; /* a car left broken in the drive is not a way to work this month */
+    if (m === 'car' && !(hasUsableCarHere(S) && licenceOk(S))) continue; /* a car left broken in the drive is not a way to work this month */
     out.push(m);
   }
   return out;
 }
 export function taxiMonthly(S) {
   const basket = Number(getCountry(S.country)?.monthlyBasket2026?.transport) || 0;
-  return Math.round(eraLocalCost(basket, S.country, S.year) * 2.5);
+  /* Weak15-D: a part-time contract rides about half the days. */
+  const frac = S.career?.job?.employmentFraction === 0.45 ? 0.45 : 1;
+  return Math.round(eraLocalCost(basket, S.country, S.year) * 2.5 * frac);
 }
 
 export function buildCommuteScene(S) {
@@ -102,7 +119,7 @@ export function tickCommute(S) {
      printed "undefined" wherever it was read; it is cleared and asked
      again instead. */
   if (c && !validCommute(c)) j.commute = null;
-  if (j.commute && j.commute.mode === 'car' && !((S.cars || []).length > 0 && licenceOk(S))) { j.commute = null; }
+  if (j.commute && j.commute.mode === 'car' && !(hasUsableCarHere(S) && licenceOk(S))) { j.commute = null; }
   if (!j.commute) {
     const pending = S.activeScene?.key === 'commute_choice' || (S.sceneQueue || []).some(x => x && x.key === 'commute_choice');
     if (!pending && S.player.age >= 16) queueScene(S, buildCommuteScene(S));
@@ -114,10 +131,17 @@ export function tickCommute(S) {
        so a broke month rode free and the quoted monthly sum was
        not the charge. It is a bill like any other: charged, and
        the overdraft is the record of not covering it. */
-    walletMove(S, -taxiMonthly(S), 'Taxi to work', 'general');
+    /* Weak15-D: in the real turn the settlement already carried the
+       fare inside the basket and marked the month; charging here too
+       took it twice. A tick standing alone still charges in full. */
+    if (S.money?._taxiCommuteChargedAt !== S.year * 12 + S.month)
+      walletMove(S, -taxiMonthly(S), 'Taxi to work', 'general');
   }
-  if (total >= 90) S.player.vitals.stress = clamp(S.player.vitals.stress + 1);
-  else if (total <= 40) S.player.vitals.stress = clamp(S.player.vitals.stress - 1);
+  /* Weak15-D: standing wear adapts — a long day stops adding once
+     stress is already high, and a short day is not a monthly stress
+     cure down to zero. */
+  if (total >= 90 && S.player.vitals.stress < 85) S.player.vitals.stress = clamp(S.player.vitals.stress + 1);
+  else if (total <= 40 && S.player.vitals.stress > 30) S.player.vitals.stress = clamp(S.player.vitals.stress - 1);
 }
 
 /* v393 JOB REACH. DESIGN CALL (mine, disclosed): the life holds no map and no per-job address, so reach is read from two recorded
@@ -134,7 +158,7 @@ export function jobReach(S, job) {
   /* design call (parent, v393): only villages are cut off from city work; small towns reach it by bus. */
   const far = where === 'village';
   const cityWork = CITY_TRACKS.has(String(job?.track || '').toLowerCase());
-  const hasCar = (S.cars || []).length > 0 && licenceOk(S);
+  const hasCar = hasUsableCarHere(S) && licenceOk(S);
   if (!far || !cityWork) return { met: true, reason: far ? 'Work like this is found near where you live' : 'Within reach of where you live' };
   if (hasCar) return { met: true, reason: 'Work like this is in the city, and your car gets you there' };
   return { met: false, reason: `Work like this is mostly in the city. From a village you would need a car to reach it` };

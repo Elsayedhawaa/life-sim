@@ -30,7 +30,7 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
 
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
-import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene , propertyDebtPrincipalLocal } from '../core/schema.js';
+import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene , propertyDebtPrincipalLocal, privateHealthCoverActive } from '../core/schema.js';
 import { sendToPrison, isInJail } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, registerCertificate, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
@@ -77,6 +77,7 @@ import {
   marketAssetOnOffer,
   marketPositionName,
   marketAssetYield,
+  investmentTaxRateFor,
   REMITTANCE_CHANNELS
 } from '../data/megaFinanceAndMarkets.js';
 import {
@@ -105,7 +106,8 @@ import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTen
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal, creatorIncomeTargetLocal } from './economyEngine.js';
+import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
 export { petUpkeepLocal };
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
@@ -2548,6 +2550,8 @@ function shopBuyLock(S, item, priceLocal) {
   return '';
 }
 function shopSaveLock(S, item) {
+  if (!isConsumableItem(item) && (S.inventory || []).some(inv => inv.catalogId === item.id))
+    return `You already own the ${item.brand} ${item.name}. It is in your possessions, so there is nothing to save for.`;
   if ((S.shopWishlist || []).some(w => w.catalogId === item.id))
     return `The ${item.brand} ${item.name} is already on your wishlist.`;
   if ((S.shopWishlist || []).length >= 20)
@@ -2862,13 +2866,18 @@ export function settleBondMaturities(S){
   const term=BOND_TERM_MONTHS[pos.assetId];if(!term)continue;
   if(!Array.isArray(pos.lots)||!pos.lots.length){pos.lots=[{principal:pos.costBasisLocal||pos.valueLocal,valueLocal:pos.valueLocal,boughtAbs:now,maturityAbs:now+term,couponPct:0,legacy:true}];continue;}
   for(const lot of [...pos.lots]){
-   if(now<lot.maturityAbs)continue;
-   const proceeds=Math.max(0,Math.round(lot.valueLocal??lot.principal));
+   if(lot.maturityAbs==null||now<lot.maturityAbs)continue;
+   const grossProceeds=Math.max(0,Math.round(lot.valueLocal??lot.principal));
+   /* Weak15-A: a gain over the lot's principal is investment income
+      like any other and is withheld at the country's modelled rate;
+      the principal itself comes back whole. */
+   const gainTax=Math.round(Math.max(0,grossProceeds-(lot.principal||grossProceeds))*investmentTaxRateFor(S.country,S.year,pos.assetId));
+   const proceeds=grossProceeds-gainTax;
    pos.lots.splice(pos.lots.indexOf(lot),1);
-   pos.valueLocal=Math.max(0,Math.round(pos.valueLocal-proceeds));
-   pos.costBasisLocal=Math.max(0,Math.round((pos.costBasisLocal||0)-(lot.principal||proceeds)));
-   walletMove(S,proceeds,`Maturity proceeds: ${marketPositionName(S,pos)} (principal returned)`,'investment');
-   recordJournal(S,`${marketPositionName(S,pos)} matured: ${formatMoney(proceeds,S.country)} principal returned. Coupons on that lot stop.`,'money');
+   pos.valueLocal=Math.max(0,Math.round(pos.valueLocal-grossProceeds));
+   pos.costBasisLocal=Math.max(0,Math.round((pos.costBasisLocal||0)-(lot.principal||grossProceeds)));
+   walletMove(S,proceeds,`Maturity proceeds: ${marketPositionName(S,pos)} (principal returned${gainTax>0?`, ${formatMoney(gainTax,S.country)} tax withheld on the gain`:''})`,'investment');
+   recordJournal(S,`${marketPositionName(S,pos)} matured: ${formatMoney(proceeds,S.country)} returned${gainTax>0?` after ${formatMoney(gainTax,S.country)} tax on the gain over principal`:''}. Coupons on that lot stop.`,'money');
    paid+=proceeds;
   }
   if(!pos.lots.length&&pos.valueLocal<=0)S.investments.splice(S.investments.indexOf(pos),1);
@@ -2877,6 +2886,11 @@ export function settleBondMaturities(S){
 }
 export function investInMarketAsset(S, assetId, amountLocal) {
   ensureExtendedState(S);
+  /* Weak15-A: the Markets card disables buying under 18; the charge
+     itself now says the same, so a stale button cannot invest a
+     child's cash (the December return tick already skips under-18s,
+     which made a child's position a frozen, sellable-at-par loan). */
+  if ((S.player?.age ?? 0) < 18) return { ok: false, msg: 'Investing opens at 18. Nothing was bought and nothing was charged.' };
   const asset0 = GLOBAL_MARKET_ASSETS.find(a => a.id === assetId);
   const asset = asset0 ? { ...asset0, name: marketAssetName(asset0, S.year) } : asset0;
   if (!asset) return { ok: false, msg: 'Market instrument not found.' };
@@ -2888,12 +2902,25 @@ export function investInMarketAsset(S, assetId, amountLocal) {
 
   { const paid = purchase(S, amt, `Invested in ${asset.name}`, 'cash', { category: 'investment' }); if (!paid.ok) return paid; }
   const termMonths=BOND_TERM_MONTHS[asset.id]||null;
-  const lot=termMonths?{principal:amt,valueLocal:amt,boughtAbs:S.year*12+S.month,maturityAbs:S.year*12+S.month+termMonths,couponPct:asset.dividendPct||0}:null;
+  /* Weak15-A: every purchase is a dated lot, not only a bond's. The
+     December return is earned over the months a lot was actually
+     held; before, buying in November collected a full year's gain
+     and payout at the December tick, one month later (measured:
+     1,000,000 EGP of T-Bills bought in November paid a 260,000
+     coupon in December). */
+  const lot={principal:amt,valueLocal:amt,boughtAbs:S.year*12+S.month,
+    ...(termMonths?{maturityAbs:S.year*12+S.month+termMonths,couponPct:asset.dividendPct||0}:{})};
   const existing = S.investments.find(i => i.assetId === asset.id);
   if (existing) {
+    /* A position from an older save has no lots: its held value is
+       one old lot, held long enough to earn a full year, so the new
+       purchase beside it does not borrow its holding period. */
+    if(!Array.isArray(existing.lots)||!existing.lots.length)
+      existing.lots=[{principal:existing.costBasisLocal||existing.valueLocal,valueLocal:existing.valueLocal,boughtAbs:S.year*12+S.month-12,legacy:true,
+        ...(termMonths?{maturityAbs:S.year*12+S.month+termMonths,couponPct:asset.dividendPct||0}:{})}];
     existing.valueLocal += amt;
     existing.costBasisLocal += amt;
-    if(lot){existing.lots=existing.lots||[];existing.lots.push(lot);}
+    existing.lots.push(lot);
   } else {
     S.investments.push({
       assetId: asset.id,
@@ -2902,10 +2929,10 @@ export function investInMarketAsset(S, assetId, amountLocal) {
       shariaCompliant: asset.shariaCompliant,
       valueLocal: amt,
       costBasisLocal: amt,
-      ...(lot?{lots:[lot]}:{})
+      lots:[lot]
     });
   }
-  const maturityNote=lot?` It matures in ${termMonths} months; principal is returned then, coupons stop after maturity.`:'';
+  const maturityNote=termMonths?` It matures in ${termMonths} months; principal is returned then, coupons stop after maturity.`:'';
   recordJournal(S, `Invested ${formatMoney(amt, S.country)} into ${asset.name}.${maturityNote}`, 'money');
   return { ok: true, msg: `Invested ${formatMoney(amt, S.country)} in ${asset.name}!${maturityNote}` };
 }
@@ -2915,10 +2942,16 @@ export function liquidateMarketAsset(S, assetId) {
   const idx = S.investments.findIndex(i => i.assetId === assetId);
   if (idx < 0) return { ok: false, msg: 'Holding not found.' };
   const [pos] = S.investments.splice(idx, 1);
-  const proceeds = Math.max(0, Math.round(pos.valueLocal));
-  walletMove(S, proceeds, `Sold position in ${marketPositionName(S, pos)}`, 'investment');
-  recordJournal(S, `Closed ${marketPositionName(S, pos)} position for ${formatMoney(proceeds, S.country)} (cost basis ${formatMoney(pos.costBasisLocal, S.country)}).`, 'money');
-  return { ok: true, msg: `Sold ${marketPositionName(S, pos)} for ${formatMoney(proceeds, S.country)}!` };
+  const grossProceeds = Math.max(0, Math.round(pos.valueLocal));
+  /* Weak15-A: the gain over cost basis is withheld at the country's
+     modelled investment rate; a loss is not refunded (no loss relief
+     is modelled, and the journal says what was actually received). */
+  const gainTax = Math.round(Math.max(0, grossProceeds - Math.max(0, Math.round(pos.costBasisLocal || 0)))
+    * investmentTaxRateFor(S.country, S.year, pos.assetId));
+  const proceeds = grossProceeds - gainTax;
+  walletMove(S, proceeds, `Sold position in ${marketPositionName(S, pos)}${gainTax > 0 ? ` (${formatMoney(gainTax, S.country)} tax withheld on the gain)` : ''}`, 'investment');
+  recordJournal(S, `Closed ${marketPositionName(S, pos)} position for ${formatMoney(proceeds, S.country)}${gainTax > 0 ? ` after ${formatMoney(gainTax, S.country)} tax on the gain` : ''} (cost basis ${formatMoney(pos.costBasisLocal, S.country)}).`, 'money');
+  return { ok: true, msg: `Sold ${marketPositionName(S, pos)} for ${formatMoney(proceeds, S.country)}${gainTax > 0 ? ` after ${formatMoney(gainTax, S.country)} tax on the gain` : ''}!` };
 }
 
 /* v2.42 — international remittance makes sense only when a living parent
@@ -3323,9 +3356,9 @@ export function surgeryQuoteLocal(S,surg){
  const elective=!!surg.cosmetic||!surg.cures?.length||surg.id==='lasik'||surg.id==='lasik_eye';
  let coverShare=0,coverLabel='';
  if(!elective){
-  if(S.insurance?.health){coverShare=0.75;coverLabel='your private health policy';}
+  if(privateHealthCoverActive(S)){coverShare=0.75;coverLabel='your private health policy';} /* weak15-B: waiting month pays nothing */
   else if(staffTreatmentEligible(S)){coverShare=0.75;coverLabel='staff treatment at your own hospital';}
-  else if(S.insurance?.employerHealth||S.medical?.healthInsurance){coverShare=0.45;coverLabel='your health cover';}
+  else if(S.insurance?.employerHealth||(S.medical?.healthInsurance&&!S.insurance?.health)){coverShare=0.45;coverLabel='your health cover';}
  }
  const youPay=Math.round(full*(1-coverShare));
  return {full,youPay,coverPays:full-youPay,coverShare,coverLabel,elective};
@@ -3749,13 +3782,62 @@ export function takeVacationOrPilgrimage(S, destId) {
   return { ok: true, msg: `Great trip to ${eraTripName(dest.name, S.year)}!${staffNote}${leaveNote}` };
 }
 
-/* Activity prices are 2026 EGP amounts, not USD. Use the same price
-   for the button and the actual charge; a zero price stays free. */
+/* Weak15-D: activity prices are 2026 USD anchors at local cost of
+   living (eraUsdCost, the same basis the leisure event cards use),
+   not EGP amounts converted at the exchange rate — that priced a
+   gym session at 900 EGP in Cairo and $16 in New York. Modelled
+   anchors, disclosed. A gym member's session is inside the monthly
+   membership already charged, so it is not charged twice. A bet
+   stakes about a day's pay, as its label says; it used to be free. */
+export const ACTIVITY_USD2026 = {
+  jog: 0, gym: 60, swim: 75, read: 35, course: 400, meditate: 0,
+  haircut: 60, skincare: 45, dentist: 200, hangout: 40, club: 150,
+  volunteer: 0, drink: 120, smoke: 60, gamble: 0, lottery: 8, party: 200,
+};
 export function activityCostLocal(S, actOrId) {
   const act = typeof actOrId === 'string' ? V1_ACTIVITIES.find(a => a.id === actOrId) : actOrId;
   if (!act) return 0;
-  const egp = eraLocalCost(Math.max(0, Number(act.costEgp) || 0), 'egy', S.year);
-  return Math.round(convertCurrency(egp, 'egy', S.country, S.year));
+  if (act.id === 'gym' && S.leisureMemberships?.gym) return 0;
+  if (act.id === 'gamble') {
+    const gross = Number(S.career?.job?.monthlyGross) || 0;
+    return gross > 0 ? Math.max(1, Math.round(gross / 30))
+      : Math.round(eraUsdCost(40, S.country, S.year));
+  }
+  const usd = ACTIVITY_USD2026[act.id];
+  if (usd == null) {
+    const egp = eraLocalCost(Math.max(0, Number(act.costEgp) || 0), 'egy', S.year);
+    return Math.round(convertCurrency(egp, 'egy', S.country, S.year));
+  }
+  return usd > 0 ? Math.round(eraUsdCost(usd, S.country, S.year)) : 0;
+}
+
+/* Weak15-D country/era gates for habits (modelled, disclosed):
+   alcohol ages follow the country's own rule in broad shape and
+   Saudi Arabia has no legal drink, bet or lottery to buy; the UAE
+   lottery/gaming licence is a 2024 thing; state lotteries are not
+   a 1960 habit. Smoking is an adult purchase. */
+export function activityGate(S, act) {
+  const age = S.player?.age ?? 0, country = S.country, year = S.year;
+  if (S.gameOver) return { ok: false, reason: 'This life is over.', locked: 'over' };
+  if (isInJail(S) && !['jog', 'read', 'meditate'].includes(act.id))
+    return { ok: false, reason: 'Not available while you are inside.', locked: 'jail' };
+  const drinkAge = { usa: 21, egy: 21, uae: 21, ind: 21, jpn: 20 }[country] ?? 18;
+  const smokeAge = { usa: 21, jpn: 20 }[country] ?? 18;
+  const minAge = act.id === 'drink' ? drinkAge
+    : act.id === 'smoke' ? smokeAge
+    : act.id === 'party' ? Math.max(18, act.minAge || 0)
+    : (act.minAge || 0);
+  if (age < minAge) return { ok: false, reason: `Needs age ${minAge}.`, locked: 'age' };
+  if (country === 'sau' && ['drink', 'gamble', 'lottery'].includes(act.id))
+    return { ok: false, reason: 'Not legally available in Saudi Arabia.', locked: 'country' };
+  if (country === 'uae' && ['gamble', 'lottery'].includes(act.id) && year < 2024)
+    return { ok: false, reason: 'No licensed lottery or gaming here yet.', locked: 'era' };
+  if (act.id === 'lottery' && year < 1970)
+    return { ok: false, reason: 'No state lottery to buy a ticket for yet.', locked: 'era' };
+  if (['gym', 'jog', 'swim', 'party'].includes(act.id)
+      && (S.player?.vitals?.health ?? 70) < 25)
+    return { ok: false, reason: 'Your health is too poor for this right now.', locked: 'health' };
+  return { ok: true };
 }
 
 /* Habit cadence (game design, not a real-world rule). A habit declares how
@@ -3768,7 +3850,24 @@ export const CHILD_YEAR_SESSIONS = 1;
 export function activityAvailability(S, actOrId) {
   const act = typeof actOrId === 'string' ? V1_ACTIVITIES.find(a => a.id === actOrId) : actOrId;
   if (!act) return { ok: false, reason: 'Unknown activity.' };
-  if (act.minAge && (S.player?.age ?? 0) < act.minAge) return { ok: false, reason: `Needs age ${act.minAge}.`, locked: 'age' };
+  const gate = activityGate(S, act);
+  if (!gate.ok) return gate;
+  /* Weak15-D: a month has only so many evenings. Four distinct
+     habits a month (a childhood year likewise) — stacking every
+     button every month farmed every bar at once. */
+  {
+    const childYear = S.pacing === 'yearly';
+    const usedThisPeriod = Object.entries(S.habitUse || {})
+      .filter(([id, u]) => id !== act.id && u && u.year === S.year
+        && (childYear || u.month === S.month)).length;
+    const already = S.habitUse?.[act.id];
+    const alreadyThisPeriod = already && already.year === S.year
+      && (childYear || act.repeat === 'year' || already.month === S.month);
+    if (!alreadyThisPeriod && usedThisPeriod >= 4)
+      return { ok: false, reason: childYear
+        ? 'Four habits already fill this year. Available again next year.'
+        : 'Four habits already fill this month. Available again next month.', locked: 'time' };
+  }
   /* Money gate, same rule doDailyActivity charges by: an adult pays cash,
      a child is covered by the parents. Locked on the face with figures,
      never a live button refused after the tap. */
@@ -3809,10 +3908,24 @@ export function doDailyActivity(S, actId) {
      button applied the same hardcoded +Health/+Happiness, which is why
      Read a book gave Smarts +0. `deltas` records what actually moved
      (after clamping) so the UI can show exact numbers and flash the bars. */
-  const fx = act.effects || { health: act.health ?? 3, happiness: act.hap ?? 4, stress: -5, looks: 1 };
+  const fx = { ...(act.effects || { health: act.health ?? 3, happiness: act.hap ?? 4, stress: -5, looks: 1 }) };
+  /* Weak15-D: gains diminish as the bar fills and exercise gains
+     halve in old age — the same session does not add the same points
+     at fitness 95 or age 85 as at fitness 50 and age 25. Losses
+     (drink, smoke, party) are not softened. */
+  const headroom = cur => Math.max(0.25, Math.min(1, (100 - (Number(cur) || 0)) / 50));
+  const ageScale = ['gym', 'jog', 'swim'].includes(actId) && S.player.age >= 75 ? 0.5 : 1;
+  for (const k of ['health', 'smarts', 'happiness']) {
+    if (Number(fx[k]) > 0)
+      fx[k] = Math.max(1, Math.round(fx[k] * headroom(S.player.vitals[k]) * (k === 'health' ? ageScale : 1)));
+  }
+  if (Number(fx.social) > 0)
+    fx.social = Math.max(1, Math.round(fx.social * headroom(S.skills?.charisma ?? 45)));
   const deltas = [];
   const applyVital = (key, label, amount) => {
-    const v = Math.round(Number(amount) || 0);
+    let v = Math.round(Number(amount) || 0);
+    if (key === 'looks' && v > 0)
+      v = Math.max(1, Math.round(v * headroom(S.player.vitals.looks)));
     if (!v) return;
     const before = Number(S.player.vitals[key]) || 0;
     S.player.vitals[key] = clamp(before + v);
@@ -3841,8 +3954,9 @@ export function doDailyActivity(S, actId) {
      the yearly health decline for fit players, so this is the "hit the gym"
      path. (The wellness weekly focus already adds fitness monthly.) */
   if (['gym', 'jog', 'swim'].includes(actId)) {
-    const gain = actId === 'gym' ? 4 : 3;
     const beforeFit = Number(S.skills.fitness) || 50;
+    const gain = Math.max(1, Math.round((actId === 'gym' ? 4 : 3)
+      * headroom(beforeFit) * ageScale));
     S.skills.fitness = clamp(beforeFit + gain);
     const realFit = S.skills.fitness - beforeFit;
     if (realFit !== 0) deltas.push({ key: 'fitness', label: 'Fitness', delta: realFit });
@@ -3861,10 +3975,24 @@ export function doDailyActivity(S, actId) {
   const lineNow = variants && act.line ? variants[((S.habitUse[act.id].total || 1) - 1) % variants.length] : act.line;
   if (lineNow) recordJournal(S, lineNow, 'lifestyle');
 
+  /* Weak15-D: a bet can win, at odds that lose over time (45 in 100
+     to get 1.8x the stake back). The stake was charged above. */
+  let gambleNote = '';
+  if (actId === 'gamble' && cost > 0) {
+    if (chance(S, 0.45)) {
+      const payout = Math.round(cost * 1.8);
+      walletMove(S, payout, 'Winnings from a bet', 'lifestyle');
+      S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
+      gambleNote = ` You won ${formatMoney(payout, S.country)}.`;
+    } else {
+      S.player.vitals.happiness = clamp(S.player.vitals.happiness - 2);
+      gambleNote = ' The house kept the stake.';
+    }
+  }
   const deltaTxt = deltas.length
     ? deltas.map(d => `${d.label} ${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)}`).join(', ')
     : 'no stat change (already maxed)';
-  return { ok: true, msg: `${act.label || act.name}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? `Paid from ${parentsWording(S, { possessive: true })} savings.` : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}`, deltas, actLabel: act.label || act.name };
+  return { ok: true, msg: `${act.label || act.name}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? `Paid from ${parentsWording(S, { possessive: true })} savings.` : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}${gambleNote}`, deltas, actLabel: act.label || act.name };
 }
 
 export function launchCivilLawsuit(S, suitId) {
@@ -4148,15 +4276,21 @@ function gigState(S) {
   return S.career.gigs;
 }
 
-function gigHistoryRead(S, gigId) {
+/* Weak15-C: history is per kind and gig. 'delivery' is both a part-time
+   app gig and a cash gig; one shared record meant cash complaints
+   lowered the app gig's reputation and the months added together.
+   A pre-split record under the bare id is still read, so an old save
+   keeps its history until the gig is next worked. */
+function gigHistoryRead(S, gigId, kind = 'parttime') {
   const byId = S.career?.gigs?.byId || {};
-  return byId[gigId] || { months: 0, reputation: 50, complaints: 0 };
+  return byId[`${kind}:${gigId}`] || byId[gigId] || { months: 0, reputation: 50, complaints: 0 };
 }
 
-function gigHistory(S, gigId) {
+function gigHistory(S, gigId, kind = 'parttime') {
   const st = gigState(S);
-  if (!st.byId[gigId]) st.byId[gigId] = { months: 0, reputation: 50, complaints: 0 };
-  return st.byId[gigId];
+  const key = `${kind}:${gigId}`;
+  if (!st.byId[key]) st.byId[key] = st.byId[gigId] || { months: 0, reputation: 50, complaints: 0 };
+  return st.byId[key];
 }
 
 /* Monthly pay for a gig in the player's own currency. Part-time: the gig's
@@ -4179,11 +4313,24 @@ export function gigMonthlyPayLocal(S, gig, kind = 'parttime') {
     const ratio = (Number(gig.monthlyEGP) || 0) / egyEntryMonthly;
     raw = (eraSalary(cObj.annualSalaryTiers2026.entry, S.country, S.year) / 12) * ratio;
   }
-  /* Modelled hourly cap: skilled gigs at most 1.6x the local entry hourly wage, ordinary gigs 1.1x. A 15h/week tutor no longer out-earns a full-time entry job. */
+  /* Modelled hourly cap: skilled gigs at most 1.6x the local entry hourly wage, ordinary gigs 1.1x. A 15h/week tutor no longer out-earns a full-time entry job.
+     Weak15-C: the same flat cap flattened every cash gig to one figure
+     (4,331 EGP in Egypt 2026 for a dishwasher and an underground casino
+     dealer alike), so the safest cash work paid exactly what the
+     riskiest paid and risk bought nothing. Cash work now carries a
+     modelled risk premium in the cap itself: 1.1x plus 0.3x per risk
+     level, so the data's day-rate order survives into the pay. */
   const skilled=['tutor','language_tutor_online','freelance_dev','translator','graphic_pt','photographer_pt'].includes(gig.id);
   const hours=gigHoursPerWeek(gig,kind)*4.33;
-  const cap=entryHourlyWageLocal(S)*(skilled?1.6:1.1)*hours;
-  return Math.max(1,Math.round(Math.min(raw,cap)));
+  const capMult = kind === 'cash' ? 1.1 + 0.3 * (Number(gig.riskLevel) || 0) : (skilled ? 1.6 : 1.1);
+  const cap=entryHourlyWageLocal(S)*capMult*hours;
+  /* A reputation clients ask for by name pays more (modelled +10% at
+     75+); the starting reputation of 50 pays the plain rate, so a new
+     gig's quoted pay is unchanged. Below 35 the gig stops being
+     offered at all (evaluateGig), rather than paying less forever. */
+  const rep = gigHistoryRead(S, gig.id || '', kind).reputation;
+  const repMult = rep >= 75 ? 1.1 : 1;
+  return Math.max(1,Math.round(Math.min(raw,cap)*repMult));
 }
 
 /* c35: the Nusuk platform exists from 2023 (era agent, 4 Dec 2026). Before that a Hajj place went through the country's Hajj authority and a licensed operator, on paper. */
@@ -4258,8 +4405,19 @@ function gigPayerLabel(S, gig, kind) {
   const id = gig.id || '';
   const hay = `${id} ${gig.label || ''}`.toLowerCase();
   /* c39: say who pays, never a placeholder ("the shop that hires you"), and never a named client the game made up. */
-  if (id === 'tutor' || id === 'language_tutor_online') return `Families in ${S.city}, paid per lesson`;
-  if (id === 'delivery' || id === 'courier_scooter' || id === 'pharmacy_delivery' || /courier|delivery/.test(hay)) return `A pharmacy or shop in ${S.city}, paid per delivery`;
+  if (id === 'tutor') return `Families in ${S.city}, paid per lesson`;
+  if (id === 'language_tutor_online') return 'Families who book lessons online, paid per lesson';
+  /* Weak15-C: who pays follows the era. An app rider is paid by the app;
+     before the app reached this country the same work was a restaurant's
+     or a shop's own delivery round. A ride-hail driver is paid through
+     the app, never by 'a shop or business'. Content work is hired by
+     brands and channels, not by a shop. */
+  if (id === 'uber') return 'Riders who book through the app, paid per trip';
+  if (id === 'content') return 'Brands and channels that hire you to make posts and videos, paid per job';
+  if (id === 'delivery') return S.year >= deliveryAppFrom(S.country)
+    ? 'A food delivery app, paid per delivery'
+    : `A restaurant or shop in ${S.city}, paid per delivery`;
+  if (id === 'courier_scooter' || id === 'pharmacy_delivery' || /courier|delivery/.test(hay)) return `A pharmacy or shop in ${S.city}, paid per delivery`;
   if (['freelance_dev', 'translator', 'graphic_pt', 'photographer_pt'].includes(id)) return `Private clients in ${S.city}, paid per job`;
   if (/barista|caf[eé]/.test(hay)) return `A café in ${S.city}`;
   if (/waiter|kitchen|restaurant|cook|chef/.test(hay)) return `A restaurant in ${S.city}`;
@@ -4271,15 +4429,16 @@ function gigPayerLabel(S, gig, kind) {
   return `A shop or business in ${S.city}`;
 }
 
-function gigRiskLines(S, gig, kind, hoursPerWeek) {
+function gigRiskLines(S, gig, kind, hoursPerWeek, expenses = 0) {
   const risks = [];
   const hay = `${gig.id || ''} ${gig.label || ''}`.toLowerCase();
   const employed = !!(S.career.employed && S.career.job);
   const inSchool = ['primary', 'middle', 'high'].includes(S.education.stage) || !!S.education.university;
   const res = S.legal.residency.kind;
   if (/night/.test(hay)) risks.push('Night shifts: tired days, worse sleep, worse health over time.');
-  if (gig.requiresCar) risks.push('Fuel and wear on your own car come out of your pocket.');
-  if (gig.requiresBike) risks.push('Delivery on a bicycle in traffic. A fall is on you.');
+  if (expenses > 0) risks.push(`Fuel and wear on your own ${gig.requiresCar ? 'car' : 'bicycle or scooter'} come out of the pay: ${formatMoney(expenses, S.country)} a month is already taken off the figure shown.`);
+  else if (gig.requiresCar) risks.push('Fuel and wear on your own car come out of your pocket.');
+  if (gig.requiresBike) risks.push('Delivery on a bicycle or scooter in traffic. A fall is on you.');
   if (employed) risks.push('Your manager may hear you are working a second job. It can count against you at review time.');
   if (inSchool && gig.affectsGrades !== false && hoursPerWeek >= 20) risks.push('These hours eat into study time. Your grades will slip if you keep this up.');
   if (employed && hoursPerWeek + careerHours(S) > 60) risks.push('60+ hour weeks will hurt your health and your job performance.');
@@ -4303,6 +4462,16 @@ function gigRiskLines(S, gig, kind, hoursPerWeek) {
    when, every requirement with met / not-met and the reason, and every risk
    — stated BEFORE the player takes it. The tab renders this; the take
    function enforces it. Never consumes RNG (render-safe). */
+/* Weak15-C: the costs of gig work are charged, not just warned about.
+   Was: the card said fuel and wear 'come out of your pocket' and then
+   paid the gross figure in full. Modelled shares of gross pay: a car
+   gig 25% (fuel, tyres, servicing at delivery mileage), a bicycle or
+   scooter gig 10%. The evaluator quotes net pay and names the amount
+   taken off, so the figure on the card is the figure that lands. */
+export function gigExpensesLocal(gig, grossPay) {
+  const share = gig?.requiresCar ? 0.25 : gig?.requiresBike ? 0.10 : 0;
+  return Math.round(Math.max(0, Number(grossPay) || 0) * share);
+}
 export function gigOfferedHere(S, gig) {
   return !Array.isArray(gig?.countries) || gig.countries.includes(S.country);
 }
@@ -4312,7 +4481,9 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   const gig = list[idx % list.length] || { label: 'Weekend Shift' };
   const label = gig.label || gig.title || gig.name || 'Part-time Shift';
   const hoursPerWeek = gigHoursPerWeek(gig, kind);
-  const pay = gigMonthlyPayLocal(S, gig, kind);
+  const grossPay = gigMonthlyPayLocal(S, gig, kind);
+  const expenses = gigExpensesLocal(gig, grossPay);
+  const pay = Math.max(1, grossPay - expenses);
   const requirements = [];
   const addReq = (reqLabel, met, reason) => requirements.push({ label: reqLabel, met, reason });
 
@@ -4324,6 +4495,15 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   addReq('Available in this era', eraMet, eraMet
     ? `Offered in ${S.year}`
     : (gig.from && S.year < gig.from ? `Did not exist yet in ${S.year} (from ${gig.from})` : `Ended by ${gig.until}`));
+  /* Weak15-C: ride-hailing reached each country in its own year
+     (gigEra.js). The catalogue's global 2009 put an app driver in
+     2010 Cairo, four years before Uber Egypt. */
+  if (gig.id === 'uber') {
+    const from = rideHailFrom(S.country);
+    addReq('Ride-hailing apps here', S.year >= from, S.year >= from
+      ? `Ride-hailing apps operate in ${countryNameInSentence(S.country)}`
+      : `Ride-hailing apps had not launched in ${countryNameInSentence(S.country)} yet in ${S.year} (from ${from})`);
+  }
 
   const minAge = Number(gig.minAge) || 16;
   addReq(`Age ${minAge}+`, S.player.age >= minAge, S.player.age >= minAge
@@ -4337,8 +4517,43 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
     addReq('Valid driving licence', licenceOk, licenceOk ? 'Your licence is valid' : 'Needs a valid driving licence');
   }
   if (gig.requiresBike) {
-    const ownsBike = (S.inventory || []).some(it => /bicycle|bike/i.test(`${it.catalogId || ''} ${it.name || ''}`));
-    addReq('Bicycle', ownsBike, ownsBike ? 'You own a bicycle' : 'Needs a bicycle, you own none, and none is sold in the shops');
+    /* Weak15-C: a scooter does this work too, and both are sold in the
+       shops now. Was: the card itself said no bicycle was sold anywhere,
+       so every delivery gig was locked for every life, forever. */
+    const ownsBike = (S.inventory || []).some(it => /bicycle|bike|scooter|motorcycle/i.test(`${it.catalogId || ''} ${it.name || ''}`));
+    addReq('Bicycle or scooter', ownsBike, ownsBike ? 'You own a bicycle or scooter' : 'Needs your own bicycle or scooter. You own none; both are sold in Shopping');
+  }
+  /* Weak15-C: unlicensed cab driving needs a cab. Was: it asked for
+     nothing at all, so a carless 16-year-old could take it. No licence
+     is asked for: that is what makes it unlicensed. */
+  if (gig.id === 'unlicensed_taxi') {
+    const ownsCar = (S.cars || []).length > 0;
+    addReq('Own car', ownsCar, ownsCar ? 'You own a car' : 'Needs your own car to drive. You own none');
+  }
+  /* Weak15-C: online work needs a machine to do it on. Was: an online
+     language tutor, a content creator and (from the web years) a
+     freelance developer needed no computer, phone or tablet at all.
+     A landline or pager does not count. */
+  const needsDevice = gig.id === 'language_tutor_online' || gig.id === 'content'
+    || (gig.id === 'freelance_dev' && S.year >= 1995)
+    || (gig.id === 'graphic_pt' && S.year >= 1990);
+  if (needsDevice) {
+    const ownsDevice = (S.inventory || []).some(it => ['laptop', 'tablet', 'desktop'].includes(it.category)
+      || (gig.id === 'content' && it.category === 'phone'
+        && /iphone|galaxy|pixel|oneplus|xiaomi|smartphone|razr\+/i.test(`${it.name || ''}`)));
+    addReq('Computer or smartphone', ownsDevice, ownsDevice
+      ? 'You own a computer or smartphone to work on'
+      : 'Needs your own computer or smartphone to work on. You own none; both are sold in Shopping');
+  }
+  if (gig.id === 'photographer_pt') {
+    const ownsCamera = (S.inventory || []).some(it => /camera/i.test(`${it.catalogId || ''} ${it.name || ''}`));
+    addReq('Camera', ownsCamera, ownsCamera ? 'You own a camera' : 'Needs your own camera. You own none; cameras are sold in Shopping');
+  }
+  if (gig.id === 'content') {
+    const creativity = S.skills?.creativity ?? 44;
+    addReq('Creativity 40+', creativity >= 40, creativity >= 40
+      ? `Your creativity is ${creativity}`
+      : `Needs Creativity 40, yours is ${creativity}. Clients hire people who can make something worth watching`);
   }
   if (gig.requiresSmart) {
     const smarts = S.player.vitals.smarts || 0;
@@ -4384,15 +4599,21 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
     addReq('Work permit', true, 'Cash work asks no papers, but it carries the risks below, not a permit.');
   }
 
+  /* Weak15-C: reputation bites. Complaints used to lower a number
+     nothing read, so a gig could be farmed monthly forever however
+     badly it went. Under 35, clients stop calling for this gig. */
+  const hist0 = gigHistoryRead(S, gig.id || label, kind);
+  if (hist0.months > 0 && hist0.reputation < 35)
+    addReq('Reputation with clients', false, `Your reputation for this gig is ${hist0.reputation}/100 after ${hist0.complaints} complaint${hist0.complaints === 1 ? '' : 's'}. Clients have stopped calling for this work`);
   const lock = requirements.find(r => !r.met);
-  const hist = gigHistoryRead(S, gig.id || label);
+  const hist = hist0;
   const key = `side_gig_${S.year}_${S.month}`;
   return {
-    gig, kind, label, pay, hoursPerWeek,
+    gig, kind, label, pay, grossPay, expenses, hoursPerWeek,
     when: gigWhenLabel(gig, kind),
     payer: gigPayerLabel(S, gig, kind),
     requirements,
-    risks: gigRiskLines(S, gig, kind, hoursPerWeek),
+    risks: gigRiskLines(S, gig, kind, hoursPerWeek, expenses),
     available: !lock,
     lockReason: lock ? lock.reason : null,
     monthsWorked: hist.months,
@@ -4418,7 +4639,7 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
   const paid = ev.pay;
   S.money.pendingGigPay={amount:ev.pay,label:ev.label,payer:ev.payer,dueAbs:S.year*12+S.month+1};
 
-  const hist = gigHistory(S, ev.gig.id || ev.label);
+  const hist = gigHistory(S, ev.gig.id || ev.label, kind);
   hist.months += 1;
 
   /* The hours come from somewhere: study, the full-time job, sleep, health. */
@@ -4701,22 +4922,45 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)})` : ''}!` };
 }
 
-/* Creator / Expert Thought-Leadership Channel (Passive Sponsor & Consulting Income) */
+/* Creator / expert channel. Sponsorship income is priced where the
+   audience lives (creatorIncomeTargetLocal, economyEngine), decays in
+   the monthly settlement while the channel is silent, and is not
+   passive: a post costs time and stress every month it is made. */
 export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   ensureExtendedState(S);
   if (S.player.age < 16) return { ok: false, msg: 'Available from age 16+.' };
   if (S.year < 2006) return { ok: false, msg: 'Online creator & video channels emerged from 2006 onward!' };
-  const key = `creator_post_${S.year}_${S.month}`;
-  if (S.cooldowns[key]) return { ok: false, msg: 'Already published content this month, advance to next month!' };
-  S.cooldowns[key] = 999999;
-
   const labels = {
     tech_finance: 'Tech, Career & Finance Breakdown Channel',
     medical_edu: 'Health and Wellness Videos Channel',
     architecture_re: 'Real Estate, Architecture & Interiors Channel',
     lifestyle_food: 'Culinary, Travel & Lifestyle Vlog'
   };
-  S.creatorChannel.niche = labels[niche] || labels.tech_finance;
+  const picked = labels[niche] ? niche : 'tech_finance';
+  /* Weak15-C: health advice is not a niche anyone can pick up. Was: a
+     16-year-old with no qualification could run a health channel and
+     take sponsorship for it. A health degree is the gate, named. */
+  if (picked === 'medical_edu'
+      && !(S.education.degrees || []).some(d => ['medicine', 'dentistry', 'pharmacy', 'nursing'].includes(d)))
+    return { ok: false, msg: 'Health videos need a health degree (medicine, dentistry, pharmacy or nursing). Sponsors and viewers will not take medical advice from an unqualified channel, and neither will the platform for long.' };
+  const key = `creator_post_${S.year}_${S.month}`;
+  if (S.cooldowns[key]) return { ok: false, msg: 'Already published content this month, advance to next month!' };
+  S.cooldowns[key] = 999999;
+
+  /* Weak15-C: changing niche does not carry the audience with it. Was:
+     one click relabelled a food vlog as a health channel with every
+     follower kept. Modelled: 40% of the audience stays for the person,
+     the rest came for the subject and leaves. */
+  let nicheNote = '';
+  const prevNicheId = S.creatorChannel.nicheId || null;
+  if (prevNicheId && prevNicheId !== picked && S.creatorChannel.followers > 0) {
+    const lost = Math.round(S.creatorChannel.followers * 0.6);
+    S.creatorChannel.followers -= lost;
+    nicheNote = ` Changing subject cost you ${lost.toLocaleString()} followers who came for the old videos, not for you.`;
+    recordJournal(S, `You changed your channel from ${S.creatorChannel.niche} to ${labels[picked]} and lost ${lost.toLocaleString()} followers who had come for the old subject.`, 'career');
+  }
+  S.creatorChannel.nicheId = picked;
+  S.creatorChannel.niche = labels[picked];
   const activeHome = S.housing.properties.find(p => p.id === S.housing.currentHomeId);
   const studioMult = (activeHome?.remodeledRooms || []).includes('creator_studio') ? 2.2 : 1.0;
   /* Slice C: an audience is built, not granted. A first post reaches a
@@ -4729,7 +4973,12 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   let churnNote = '';
   if (lastIdx != null && nowIdx - lastIdx > 3 && S.creatorChannel.followers > 0) {
     const silentMonths = nowIdx - lastIdx - 1;
-    const lost = Math.min(S.creatorChannel.followers, Math.round(S.creatorChannel.followers * Math.min(0.5, 0.05 * silentMonths)));
+    /* The monthly settlement already decayed the audience for the
+       silent months it settled; this catch-up takes only the rest, so
+       one silence is never charged twice. */
+    const decayedMonths = Math.max(0, (Number(S.creatorChannel.lastDecayMonthIndex) || 0) - (lastIdx + 2));
+    const unchargedMonths = Math.max(0, silentMonths - decayedMonths);
+    const lost = Math.min(S.creatorChannel.followers, Math.round(S.creatorChannel.followers * Math.min(0.5, 0.05 * unchargedMonths)));
     if (lost > 0) {
       S.creatorChannel.followers -= lost;
       churnNote = ` ${lost.toLocaleString()} followers drifted away during ${silentMonths} quiet month${silentMonths === 1 ? '' : 's'} with no posts.`;
@@ -4743,8 +4992,7 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   S.creatorChannel.followers += gain;
   S.creatorChannel.posts = (S.creatorChannel.posts || 0) + 1;
   S.creatorChannel.lastPostMonthIndex = nowIdx;
-  const usdPerMo = Math.floor(S.creatorChannel.followers / 1000) * 18;
-  const targetIncome = usdPerMo > 0 ? Math.round(convertCurrency(usdPerMo, 'usa', S.country, S.year)) : 0;
+  const targetIncome = creatorIncomeTargetLocal(S);
   const prevIncome = Number(S.creatorChannel.monthlyIncomeLocal) || 0;
   let incomeNote = '';
   if (prevIncome > 0 && targetIncome < prevIncome) {
@@ -4757,12 +5005,25 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
     S.creatorChannel.monthlyIncomeLocal = targetIncome;
   }
 
+  /* A post is work: filming, editing, answering comments. It costs
+     stress every month, and a full-time job feels it at review time. */
+  S.player.vitals.stress = clamp(S.player.vitals.stress + 3);
+  if (S.career.employed && S.career.job)
+    S.career.job.performance = clamp((S.career.job.performance ?? 70) - 1);
+
   if (S.creatorChannel.followers >= 25000 && S.creatorChannel.followers - gain < 25000) {
     recordJournal(S, `Your ${S.creatorChannel.niche} crossed 25,000 subscribers, brand sponsorships now bring in ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month!`, 'milestone');
   }
+  /* Fame bites as well as pays: at 100,000 followers strangers know
+     your face, which lifts your name and costs you privacy. */
+  if (S.creatorChannel.followers >= 100000 && S.creatorChannel.followers - gain < 100000) {
+    S.reputation = clamp((S.reputation ?? 55) + 5);
+    S.player.vitals.stress = clamp(S.player.vitals.stress + 5);
+    recordJournal(S, `Your ${S.creatorChannel.niche} crossed 100,000 followers. Strangers recognise you now; your name carries further, and so does every mistake.`, 'milestone');
+  }
   return {
     ok: true,
-    msg: `+${gain.toLocaleString()} followers (${S.creatorChannel.followers.toLocaleString()} total${S.creatorChannel.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/mo` : ''}).${churnNote}${incomeNote}`
+    msg: `+${gain.toLocaleString()} followers (${S.creatorChannel.followers.toLocaleString()} total${S.creatorChannel.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/mo` : ''}).${nicheNote}${churnNote}${incomeNote} Stress +3.`
   };
 }
 
@@ -5134,8 +5395,13 @@ export function toggleInsurancePolicy(S, policyKey) {
   const label = policyKey === 'health' ? 'Private health cover'
     : policyKey === 'auto' ? 'Car cover'
     : 'Home and plumbing cover';
-  recordJournal(S, `${S.insurance[policyKey] ? 'Started' : 'Stopped'} ${label}.`, 'money');
-  return { ok: true, msg: `${label}: ${S.insurance[policyKey] ? 'on' : 'off'}` };
+  /* Weak15-B: the waiting month is said at purchase, not discovered
+     at the till: a policy bought today pays from next month. */
+  const waitNote = policyKey === 'health' && S.insurance[policyKey]
+    ? ' It starts paying toward bills from next month; this first month is the waiting month every policy carries.'
+    : '';
+  recordJournal(S, `${S.insurance[policyKey] ? 'Started' : 'Stopped'} ${label}.${waitNote}`, 'money');
+  return { ok: true, msg: `${label}: ${S.insurance[policyKey] ? 'on' : 'off'}.${waitNote}` };
 }
 
 export function setEstateWillPlan(S, charityPct = 0) {
@@ -5569,11 +5835,27 @@ export const WEEKLY_FOCUS_MODES = [
   { id: 'mastery_iq', label: 'Study and money (15h reading and code)', desc: 'More smarts, money skills and creativity' }
 ];
 
+/* Weak15-D: the weekly focus is an adult schedule, it is stamped
+   with the month it was set (the December payoff is prorated by
+   months actually lived that way, so switching in November no
+   longer collects a full year), and its label is era-true. */
+export function weeklyFocusLabel(S, spec) {
+  if (spec.id === 'mastery_iq' && S.year < 1990)
+    return 'Study and money (15h reading and study)';
+  if (spec.id === 'balanced' && !(S.career?.employed))
+    return 'Balanced week (14h health · 20h family)';
+  return spec.label;
+}
 export function setWeeklyTimeFocus(S, focusId) {
   ensureExtendedState(S);
+  if ((S.player?.age ?? 0) < 16)
+    return { ok: false, msg: 'A weekly schedule of your own starts at 16.' };
   const spec = WEEKLY_FOCUS_MODES.find(m => m.id === focusId) || WEEKLY_FOCUS_MODES[0];
-  S.timeBudget.focus = spec.id;
-  return { ok: true, msg: `Weekly schedule set: ${spec.label.split('(')[0].trim()}` };
+  if (S.timeBudget.focus !== spec.id) {
+    S.timeBudget.focus = spec.id;
+    S.timeBudget.focusSince = S.year * 12 + S.month;
+  }
+  return { ok: true, msg: `Weekly schedule set: ${weeklyFocusLabel(S, spec).split('(')[0].trim()}` };
 }
 
 /* v2.11 W1 — the 3 run ops now live in businessEngine.runBusinessOp
@@ -6046,17 +6328,42 @@ export function tickMegaSystemsMonthly(S) {
     for (const pos of S.investments) {
       const spec = GLOBAL_MARKET_ASSETS.find(a => a.id === pos.assetId);
       if (!spec) continue;
+      /* Weak15-A: one December return per position per year. The
+         yearly turn calls this once, but nothing stopped a second
+         December tick paying a second full year. */
+      if (pos.lastReturnYear === S.year) continue;
+      pos.lastReturnYear = S.year;
       const shock = (rand(S) - 0.5) * 2 * spec.volatility;
       /* The year's yield, not the modern row figure (T-Bills 2005). */
       const meanRet = marketAssetYield(spec, S.year);
       const divPct = spec.id === 'tbill_egy' ? meanRet : (spec.dividendPct || 0);
       const totalRet = Math.max(-0.42, meanRet + iqAlpha + shock);
-      const divCash = Math.round(pos.valueLocal * divPct);
-      const beforeValue=pos.valueLocal;
-      pos.valueLocal = Math.max(10, Math.round(pos.valueLocal * (1 + totalRet - divPct)));
-      if(Array.isArray(pos.lots)&&beforeValue>0)for(const lot of pos.lots)lot.valueLocal=Math.round((lot.valueLocal??lot.principal)*pos.valueLocal/beforeValue);
+      /* Weak15-A: the return is earned lot by lot over the months
+         each lot was held into December. Buying in November used to
+         collect a full year's gain and payout one month later, and a
+         position under 10 was floored back up to 10 every December
+         (measured: 1 invested became 10). A lot from an older save
+         with no date is treated as held the full year. The payout
+         is withheld at the country's modelled investment rate. */
+      const decAbs = S.year * 12 + 12;
+      if (!Array.isArray(pos.lots) || !pos.lots.length)
+        pos.lots = [{ principal: pos.costBasisLocal || pos.valueLocal, valueLocal: pos.valueLocal, boughtAbs: decAbs - 12, legacy: true,
+          ...(BOND_TERM_MONTHS[spec.id] ? { maturityAbs: decAbs + BOND_TERM_MONTHS[spec.id], couponPct: spec.dividendPct || 0 } : {}) }];
+      const lotSum = pos.lots.reduce((n, l) => n + Math.max(0, Number(l.valueLocal ?? l.principal) || 0), 0);
+      if (lotSum > 0 && Math.abs(lotSum - pos.valueLocal) > pos.lots.length)
+        for (const lot of pos.lots) lot.valueLocal = Math.round(Math.max(0, Number(lot.valueLocal ?? lot.principal) || 0) * pos.valueLocal / lotSum);
+      let divGross = 0;
+      for (const lot of pos.lots) {
+        const held = Math.max(0, Math.min(12, decAbs - (Number(lot.boughtAbs) || decAbs - 12))) / 12;
+        const lotValue = Math.max(0, Number(lot.valueLocal ?? lot.principal) || 0);
+        divGross += Math.round(lotValue * divPct * held);
+        lot.valueLocal = Math.max(0, Math.round(lotValue * (1 + (totalRet - divPct) * held)));
+      }
+      pos.valueLocal = pos.lots.reduce((n, l) => n + Math.max(0, Math.round(l.valueLocal || 0)), 0);
+      const divTax = Math.round(divGross * investmentTaxRateFor(S.country, S.year, pos.assetId));
+      const divCash = divGross - divTax;
       if (divCash > 0) {
-        walletMove(S, divCash, `Annual share of profit paid to owners/coupon: ${marketPositionName(S, pos)}`, 'investment');
+        walletMove(S, divCash, `Annual share of profit paid to owners/coupon: ${marketPositionName(S, pos)}${divTax > 0 ? ` (${formatMoney(divTax, S.country)} tax withheld)` : ''}`, 'investment');
       }
     }
 
@@ -6110,25 +6417,34 @@ export function tickMegaSystemsMonthly(S) {
     }
 
     const foc = S.timeBudget?.focus || 'balanced';
-    if (foc === 'career_surge') {
-      if (S.career.job) S.career.job.performance = clamp(S.career.job.performance + 6);
-      S.skills.wasta = clamp((S.skills.wasta || 35) + 3);
-      S.player.vitals.stress = clamp(S.player.vitals.stress + 6);
-    } else if (foc === 'wellness_longevity') {
-      S.player.vitals.health = clamp(S.player.vitals.health + 4);
-      S.skills.fitness = clamp((S.skills.fitness || 50) + 4);
-      S.player.vitals.stress = clamp(S.player.vitals.stress - 7);
+    /* Weak15-D: prorated by months lived in this focus during the
+       year (an old save with no stamp keeps the full year), and each
+       focus needs its subject: long hours need a job, family time
+       needs living family, sport needs health to spend. */
+    const focusMonths = S.timeBudget?.focusSince
+      ? Math.max(0, Math.min(12, S.year * 12 + 12 - S.timeBudget.focusSince + 1)) : 12;
+    const fscale = n => Math.round(n * focusMonths / 12);
+    if (foc === 'career_surge' && S.career?.employed && S.career.job) {
+      S.career.job.performance = clamp(S.career.job.performance + fscale(6));
+      S.skills.wasta = clamp((S.skills.wasta || 35) + fscale(3));
+      S.player.vitals.stress = clamp(S.player.vitals.stress + fscale(6));
+    } else if (foc === 'wellness_longevity' && !isInJail(S)
+        && (S.player.vitals.health ?? 70) >= 25) {
+      S.player.vitals.health = clamp(S.player.vitals.health + fscale(4));
+      S.skills.fitness = clamp((S.skills.fitness || 50) + fscale(4));
+      S.player.vitals.stress = clamp(S.player.vitals.stress - fscale(7));
     } else if (foc === 'family_harmony') {
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
-      S.values.familyDevotion = clamp((S.values.familyDevotion || 65) + 2);
-      for (const pid of [...S.relations.spouseIds, ...S.relations.childIds]) {
-        const np = S.people[pid];
-        if (np && np.alive && np.rel) np.rel.affection = clamp(np.rel.affection + 3);
+      const family = [...S.relations.spouseIds, ...S.relations.childIds]
+        .map(pid => S.people[pid]).filter(np => np && np.alive);
+      if (family.length) {
+        S.player.vitals.happiness = clamp(S.player.vitals.happiness + fscale(4));
+        S.values.familyDevotion = clamp((S.values.familyDevotion || 65) + fscale(2));
+        for (const np of family) if (np.rel) np.rel.affection = clamp(np.rel.affection + fscale(3));
       }
     } else if (foc === 'mastery_iq') {
-      S.player.vitals.smarts = clamp(S.player.vitals.smarts + 3);
-      S.skills.financialIq = clamp((S.skills.financialIq || 40) + 4);
-      S.skills.creativity = clamp((S.skills.creativity || 40) + 3);
+      S.player.vitals.smarts = clamp(S.player.vitals.smarts + fscale(3));
+      S.skills.financialIq = clamp((S.skills.financialIq || 40) + fscale(4));
+      S.skills.creativity = clamp((S.skills.creativity || 40) + fscale(3));
     }
 
     /* 9. Record 4D Life Telemetry Snapshot */
