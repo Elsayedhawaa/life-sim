@@ -6,7 +6,7 @@
    Read-only against the game: it never edits game state files, it
    only plays in memory and reports. See docs/BUG-HUNT.md. */
 globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {}, removeItem() {} };
-const { createNewLifeState, ensureExtendedState, computeNetWorthLocal, netWorthLines } = await import('../src/core/schema.js');
+const { createNewLifeState, ensureExtendedState, computeNetWorthLocal, netWorthLines, netWorthComponents } = await import('../src/core/schema.js');
 const { advanceSingleTurn, resolveActiveSceneChoice } = await import('../src/core/gameLoop.js');
 const { discretionaryLock } = await import('../src/core/discretionary.js');
 const { COUNTRY_IDS, cityBelongsToCountry } = await import('../src/data/countries.js');
@@ -34,6 +34,7 @@ const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal } = 
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
 const landlord = await import('../src/systems/propertyLandlord.js');
+const moneyTruth = await import('../src/systems/moneyTruth.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -3856,9 +3857,14 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
         value: B.S.money.creditScore - A.S.money.creditScore,
         detail: `same basket-year loan, no income after booking: paid clone score ${A.S.money.creditScore} balance ${Math.round(paid.balance)}; missed clone score ${B.S.money.creditScore} balance ${Math.round(missed.balance)}, ${missed.missedMonths} missed months, in collections: ${!!missed.inCollections} (band collections, balance higher, score at least 100 under)` };
     });
-    /* An overdraft year against a zero-cash clone, neither earning:
-       going six baskets under must not end ahead of starting at
-       zero, and the collections plan must have engaged. */
+    /* Six baskets overdrawn against a zero-cash clone, neither
+       earning: going under must not end ahead of starting at zero,
+       and the collections plan must have engaged. Horizon 30, not
+       12, since court24 (court plan at 24 severe months, ruled
+       keep): at 12 neither clone's plan has engaged and both sit
+       at the credit cap only 0.56-1.49 baskets apart; by 30 both
+       court plans have engaged and the measured gap is 5.85-9.72
+       baskets, inside the unchanged 4-12 band. */
     probe('overdraft-settled', country, 2025, () => {
       const mk = cash => {
         const S = balanceAdult(country, 2025);
@@ -3867,12 +3873,12 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       };
       const basketMo = balBasket(mk(0));
       const A = mk(0), B = mk(-basketMo * 6);
-      settleMonths(A, 12); settleMonths(B, 12);
+      settleMonths(A, 30); settleMonths(B, 30);
       const gap = (B.money.cash - A.money.cash) / basketMo;
       const plan = (B.ledger || []).some(l => /collections repayment plan/i.test(l.label || ''));
       const f = v => Math.round(v * 100) / 100;
       return { pass: gap <= -4 && gap >= -12 && plan, value: f(gap),
-        detail: `six baskets overdrawn against a zero-cash clone, neither earning: after 12 settled months the overdrawn clone sits ${f(-gap)} baskets behind (band 4-12, the hole does not fill itself), collections plan ledgered: ${plan}` };
+        detail: `six baskets overdrawn against a zero-cash clone, neither earning: after 30 settled months (court24 horizon) the overdrawn clone sits ${f(-gap)} baskets behind (band 4-12, the hole does not fill itself), collections plan ledgered: ${plan}` };
     });
   }
   /* The FX round trip carries no spread in unit conversion: fees
@@ -4072,7 +4078,12 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
     });
     /* Overdraft recovery: six baskets under with a 4x-basket
        salary must climb back over zero inside a year; the same
-       hole with no income must stay under, far behind. */
+       hole with no income must stay under, far behind. Score band
+       80, not 100, since court24: at 12 months the no-income clone
+       has not taken the court plan's credit hit yet (score 536,
+       11-12 severe months counted toward the 24), so the measured
+       score gap is 90-135, Germany the low end; the severe-month
+       count is asserted so the court path is still proved. */
     probe('overdraft-recovery-settled', country, 2025, () => {
       const basketMo = balBasket(balanceAdult(country, 2025));
       const mk = mult => {
@@ -4086,9 +4097,10 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const gap = (A.money.cash - B.money.cash) / basketMo;
       const f = v => Math.round(v * 100) / 100;
       return { pass: A.money.cash > 0 && B.money.cash < 0 && gap >= 10
-          && A.money.creditScore >= B.money.creditScore + 100,
+          && A.money.creditScore >= B.money.creditScore + 80
+          && (B.money.insolventMonths || 0) >= 11,
         value: f(gap),
-        detail: `six baskets overdrawn, 12 settled months: on a 4x-basket salary cash ends ${f(A.money.cash / basketMo)} baskets (score ${A.money.creditScore}); with no income ${f(B.money.cash / basketMo)} baskets (score ${B.money.creditScore}); gap ${f(gap)} baskets (band salary clone over zero, no-income under, gap at least 10)` };
+        detail: `six baskets overdrawn, 12 settled months: on a 4x-basket salary cash ends ${f(A.money.cash / basketMo)} baskets (score ${A.money.creditScore}); with no income ${f(B.money.cash / basketMo)} baskets (score ${B.money.creditScore}, ${B.money.insolventMonths} severe months counted toward the court24 plan); gap ${f(gap)} baskets (band salary clone over zero, no-income under, gap at least 10, score at least 80 ahead since court24)` };
     });
     /* A small overdraft on a salary must not reach collections:
        half a basket under, a year settled, back in credit with
@@ -4180,10 +4192,14 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
         value: f(mgrRoi - selfRoi),
         detail: `bakery settled a year: self-run household net ${f(selfRoi)}x capital, manager-run ${f(mgrRoi)}x, manager trails by ${f(selfRoi - mgrRoi)}x capital (band trails by 0-0.5, manager over -0.6; trailing in every country is the named residual)` };
     });
-    /* Rent arrears: a lease signed then no cash and no income for
-       a settled year must end the tenancy (back to the parents'
-       roof on this fixture), keep a shortfall on record and
-       crater the score against the paid clone. */
+    /* Rent arrears: a lease signed then no cash and no income
+       must end the tenancy (back to the parents' roof on this
+       fixture), keep a shortfall on record and crater the score
+       against the paid clone. Horizon 30, not 12, since court24:
+       the tenancy ends inside the first year either way, but at
+       12 the arrears score is 470 in every country because the
+       court plan's credit hit has not landed; by 30 it has
+       (score 300 against 740 paid), inside the unchanged band. */
     probe('rent-arrears-settled', country, 2025, () => {
       const mk = paid => {
         const S = balanceAdult(country, 2025);
@@ -4196,13 +4212,13 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       };
       const A = mk(true), B = mk(false);
       if (!A.r.ok || !B.r.ok) return { pass: false, value: null, detail: `lease refused: ${A.r.msg || B.r.msg}` };
-      settleMonths(A.S, 12); settleMonths(B.S, 12);
+      settleMonths(A.S, 30); settleMonths(B.S, 30);
       const shortfall = (B.S.money.loans || []).some(l => /rental/i.test(l.label || ''))
         || (B.S.ledger || []).some(l => /rental money still owed/i.test(l.label || ''));
       return { pass: A.S.housing.mode === 'rent' && B.S.housing.mode !== 'rent'
           && shortfall && B.S.money.creditScore <= 450 && A.S.money.creditScore >= 650,
         value: B.S.money.creditScore - A.S.money.creditScore,
-        detail: `cheapest lease at ${A.rent}/mo, 12 settled months: paid clone still renting, score ${A.S.money.creditScore}; arrears clone housing mode ${B.S.housing.mode}, rental shortfall on record: ${shortfall}, score ${B.S.money.creditScore} (band tenancy ended, shortfall kept, score at most 450 against at least 650 paid)` };
+        detail: `cheapest lease at ${A.rent}/mo, 30 settled months (court24 horizon): paid clone still renting, score ${A.S.money.creditScore}; arrears clone housing mode ${B.S.housing.mode}, rental shortfall on record: ${shortfall}, score ${B.S.money.creditScore} (band tenancy ended, shortfall kept, score at most 450 against at least 650 paid)` };
     });
     /* The deposit comes back on a lease-to-lease move, to the
        pound, and the cash movement is exactly refund minus the
@@ -4244,25 +4260,33 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
   /* The 1995 mortgage in era money: down plus every instalment
      against the era value of the home, schedule exact. */
   for (const country of BALANCE_COUNTRIES) {
-    probe('mortgage-era-total', country, 1995, () => {
-      const S = balanceAdult(country, 1995);
+    /* Egypt has no bank mortgage market before the 2001 mortgage
+       law, so its era mortgage is priced in 2005, not 1995. */
+    const mortgageYear = country === 'egy' ? 2005 : 1995;
+    probe('mortgage-era-total', country, mortgageYear, () => {
+      const S = balanceAdult(country, mortgageYear);
       hireAtMultiple(S, 10);
-      const unit = cheapestUnit(country, 1995);
+      const unit = cheapestUnit(country, mortgageYear);
       S.money.cash = 1e12; S.money.savings = 0;
       const c0 = S.money.cash;
       const r = econ.buyProperty(S, unit.id, country, true, true);
       const p = S.housing.properties[0];
-      if (!r.ok || !p) return { pass: false, value: null, detail: `1995 mortgage refused at 10x-basket salary fixture: ${r.msg}` };
+      if (!r.ok || !p) return { pass: false, value: null, detail: `${mortgageYear} mortgage refused at 10x-basket salary fixture: ${r.msg}` };
       const total = (c0 - S.money.cash) + p.installmentRemaining;
       const ratio = total / p.nativeValue;
       const sched = Math.abs(p.nativeMonthlyInstallment * p.monthsLeft - p.installmentRemaining) <= p.monthsLeft;
       const f = v => Math.round(v * 1000) / 1000;
       return { pass: ratio >= 1.1 && ratio <= 4.2 && sched, value: f(ratio),
-        detail: `1995 cheapest home era value ${p.nativeValue}, down+closing ${c0 - S.money.cash}, owed ${p.installmentRemaining} = ${p.nativeMonthlyInstallment}x${p.monthsLeft} (schedule exact: ${sched}), total/era value ${f(ratio)} (band 1.1-4.2); salary fixture` };
+        detail: `${mortgageYear} cheapest home era value ${p.nativeValue}, down+closing ${c0 - S.money.cash}, owed ${p.installmentRemaining} = ${p.nativeMonthlyInstallment}x${p.monthsLeft} (schedule exact: ${sched}), total/era value ${f(ratio)} (band 1.1-4.2); salary fixture` };
     });
-    /* The 1965 overdraft year against a zero-cash clone: the
+    /* The 1965 overdraft against a zero-cash clone: the
        collections plan engages in era money too, and the hole
-       does not fill itself. */
+       does not fill itself. Horizon 30 and band 4-11 since
+       court24, as overdraft-settled: at 12 no plan has engaged
+       and the clones sit 0.53-1.20 baskets apart at the cap; at
+       30 both court plans have engaged and the measured era gap
+       is 5.43-9.70 baskets, Egypt the deep end past the old
+       12-month 4-9 band. */
     probe('overdraft-era-settled', country, 1965, () => {
       const mk = cash => {
         const S = balanceAdult(country, 1965);
@@ -4271,12 +4295,382 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       };
       const basketMo = balBasket(mk(0));
       const A = mk(0), B = mk(-basketMo * 6);
-      settleMonths(A, 12); settleMonths(B, 12);
+      settleMonths(A, 30); settleMonths(B, 30);
       const gap = (B.money.cash - A.money.cash) / basketMo;
       const plan = (B.ledger || []).some(l => /collections repayment plan/i.test(l.label || ''));
       const f = v => Math.round(v * 100) / 100;
-      return { pass: gap <= -4 && gap >= -9 && plan, value: f(gap),
-        detail: `1965: six baskets overdrawn against a zero-cash clone, neither earning: after 12 settled months the overdrawn clone sits ${f(-gap)} baskets behind (band 4-9), collections plan ledgered: ${plan}` };
+      return { pass: gap <= -4 && gap >= -11 && plan, value: f(gap),
+        detail: `1965: six baskets overdrawn against a zero-cash clone, neither earning: after 30 settled months (court24 horizon) the overdrawn clone sits ${f(-gap)} baskets behind (band 4-11 since court24), collections plan ledgered: ${plan}` };
+    });
+  }
+  /* ---- Weak11 slice E expansion: collections, money truth, visa
+     and catalogue, settled deeper than the 1426 reached. Every
+     family is generic across the eight balance countries (premium
+     residency is four origins x its two destinations), settled
+     clones where a month must pass and quote=charge where a quote
+     exists. Collections: a frozen balance against a normal loan
+     left unpaid, garnishment above the protected floor, paying a
+     collections debt in halves, and the borrowing gate while a
+     debt stands in collections. Money truth: net-worth lines and
+     components after a settled year, settlement ledger rows
+     against the cash that actually moved, debt against net worth
+     to the unit, the payslip net against the settled pay line,
+     and a cafe's last-month net against its ledger rows. Visa:
+     passport renewal in every country, work-permit renewal in
+     every destination, premium/golden residency from four
+     origins. Catalogue: the median item of every shop category,
+     cheapest/median/dearest housing move-in, the cheapest-requirement
+     card on offer, and the modest car. Named residuals, not
+     band-bent: a first settled month pays a prorated salary (the
+     payslip quote is judged on the second month, where it lands
+     to the unit), and the summary net can sit apart from the
+     settlement rows by the pension contribution the rows carry
+     (the rows against cash is the exact truth judged here). */
+  const collectionsLoan = (S, country, baskets = 12) => {
+    const b = balBasket(S);
+    S.money.loans = [{ id: 'w11_coll', label: 'Collections loan', balance: Math.round(b * baskets),
+      monthlyPayment: Math.round(b), remainingMonths: baskets, annualRate: 0.25,
+      missedMonths: 3, collectionsMonths: 3, inCollections: true, country }];
+    return S.money.loans[0];
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    /* A collections balance is frozen: twelve settled months with
+       no cash and no income leave it to the unit where it stood,
+       count twelve collections months and take the court-order
+       score hit, while the same loan outside collections grows
+       with interest and fees and is sent to collections itself. */
+    probe('collections-frozen-settled', country, 2025, () => {
+      const mk = coll => {
+        const S = balanceAdult(country, 2025);
+        hireAtMultiple(S, 4);
+        S.money.cash = balBasket(S) * 2; S.money.savings = 0;
+        const r = econ.takePersonalLoan(S, balBasket(S) * 12, 3);
+        const loan = S.money.loans[0];
+        const bal0 = loan ? loan.balance : 0;
+        if (coll && loan) { loan.inCollections = true; loan.missedMonths = 3; }
+        S.money.cash = 0; S.career.job = null; S.career.employed = false;
+        return { S, r, bal0 };
+      };
+      const A = mk(true), B = mk(false);
+      if (!A.r.ok || !B.r.ok) return { pass: false, value: null, detail: `loan refused: ${A.r.msg || B.r.msg}` };
+      settleMonths(A.S, 12); settleMonths(B.S, 12);
+      const la = A.S.money.loans[0], lb = B.S.money.loans[0];
+      return { pass: !!la && la.balance === A.bal0 && la.collectionsMonths === 12
+          && !!lb && lb.inCollections && lb.balance > B.bal0
+          && A.S.money.creditScore > B.S.money.creditScore,
+        value: la ? la.balance - A.bal0 : null,
+        detail: `basket-year loan, no cash or income for 12 settled months: in collections the balance stands frozen at ${Math.round(A.bal0)} after ${la?.collectionsMonths} collections months, score ${A.S.money.creditScore}; the normal clone grew to ${lb ? Math.round(lb.balance) : 'gone'} and was sent to collections, score ${B.S.money.creditScore} (band frozen to the unit, normal clone grows and defaults)` };
+    });
+    /* Garnishment: cash standing above the protected floor is
+       taken toward the debt, never more than the month's payment,
+       and the summary debt bucket is exactly what left the
+       balance. A country whose living costs eat the spare cash
+       first garnishes nothing, and the balance still never grows. */
+    probe('collections-garnish-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const b = balBasket(S);
+      const loan = collectionsLoan(S, country);
+      loan.monthlyPayment = Math.round(b * 2);
+      S.money.cash = Math.round(b * 3); S.money.savings = 0;
+      const bal0 = loan.balance;
+      settleMonths(S, 1);
+      const after = S.money.loans[0];
+      const taken = bal0 - (after ? after.balance : 0);
+      const bucket = Math.round(S.money.lastMonthSummary?.debt || 0);
+      return { pass: taken >= 0 && taken <= loan.monthlyPayment && bucket === taken,
+        value: taken,
+        detail: `three baskets in cash, no income, payment two baskets: collectors took ${taken} of the ${bal0} balance in one settled month and the summary debt bucket reads ${bucket} (band 0..one payment, bucket exact; living costs reach the spare cash first in some countries, named)` };
+    });
+    /* Paying a collections debt: half then the rest, each charge
+       exactly the share of the balance named, the record gone at
+       zero and a repeat payment refused free. */
+    probe('collections-pay-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const loan = collectionsLoan(S, country);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const bal0 = loan.balance, c0 = S.money.cash;
+      const r1 = debt.payRecordedDebt(S, 'loan', loan.id, 0.5);
+      const charged1 = c0 - S.money.cash, mid = S.money.cash;
+      const r2 = debt.payRecordedDebt(S, 'loan', loan.id, 1);
+      const charged2 = mid - S.money.cash;
+      const c2 = S.money.cash;
+      const r3 = debt.payRecordedDebt(S, 'loan', loan.id, 1);
+      return { pass: r1.ok && r2.ok && charged1 === Math.ceil(bal0 / 2)
+          && charged1 + charged2 === bal0 && S.money.loans.length === 0
+          && !r3.ok && S.money.cash === c2,
+        value: bal0,
+        detail: `collections balance ${bal0}: half charged ${charged1}, the rest ${charged2}, record cleared, repeat refused free (band quote=charge both halves, total exact)` };
+    });
+    /* While a debt stands in collections no new loan and no new
+       card, both refused free; clearing it reopens borrowing. */
+    probe('collections-credit-gate', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 6);
+      const loan = collectionsLoan(S, country, 6);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0; S.money.creditScore = 750;
+      const c0 = S.money.cash;
+      const loanTry = econ.takePersonalLoan(S, balBasket(S) * 6, 3);
+      const spec = [...cardsOnOffer(S, V1_CREDIT_CARDS)]
+        .sort((a, b2) => ((a.reqScore || 580) - (b2.reqScore || 580)) || ((a.apr || 9) - (b2.apr || 9)))[0];
+      const cardTry = spec ? cls.openCreditCard(S, spec.id) : { ok: false, msg: 'no card on offer' };
+      const charged = c0 - S.money.cash;
+      const pay = debt.payRecordedDebt(S, 'loan', loan.id, 1);
+      const after = econ.takePersonalLoan(S, balBasket(S) * 6, 3);
+      return { pass: !loanTry.ok && !cardTry.ok && charged === 0 && pay.ok && after.ok,
+        value: charged,
+        detail: `collections standing: new loan refused (${loanTry.msg}), new card refused (${cardTry.msg}), charged ${charged}; cleared in full, borrowing reopens: ${after.msg} (band both gates shut free, then open)` };
+    });
+    /* Money truth, net worth: after a settled year with a loan
+       and a card on the books, the named lines sum to the figure,
+       the components sum to the figure, ids are unique and every
+       line is a whole finite unit. */
+    probe('networth-lines-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 24; S.money.savings = balBasket(S) * 6;
+      S.money.loans = [{ id: 'w11_loan', label: 'Loan', balance: Math.round(balBasket(S) * 6),
+        monthlyPayment: Math.round(balBasket(S) / 2), remainingMonths: 12, annualRate: 0.2, country }];
+      S.creditCards = [{ id: 'w11_card', name: 'Card', balance: Math.round(balBasket(S) * 2),
+        limit: Math.round(balBasket(S) * 4), country, apr: 0.3, minPaymentPct: 0.03 }];
+      settleMonths(S, 12);
+      const lines = netWorthLines(S);
+      const total = computeNetWorthLocal(S);
+      const linesSum = lines.reduce((n, l) => n + l.value, 0);
+      const compsSum = netWorthComponents(S).reduce((n, c) => n + c.value, 0);
+      const ids = lines.map(l => l.id);
+      return { pass: linesSum === total && compsSum === total
+          && new Set(ids).size === ids.length
+          && lines.every(l => Number.isInteger(l.value)),
+        value: total,
+        detail: `settled year with loan and card: net worth ${total}, ${lines.length} named lines sum to ${linesSum}, components sum to ${compsSum}, ids unique (band all three exact)` };
+    });
+    /* Money truth, statement: over a settled year the settlement
+       ledger rows sum to the cash that actually moved, to the
+       unit. The summary net is named beside it, not judged: it
+       can sit apart by the pension contribution the rows carry. */
+    probe('statement-rows-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 24; S.money.savings = balBasket(S) * 6;
+      S.money.loans = [{ id: 'w11_loan', label: 'Loan', balance: Math.round(balBasket(S) * 6),
+        monthlyPayment: Math.round(balBasket(S) / 2), remainingMonths: 12, annualRate: 0.2, country }];
+      S.creditCards = [{ id: 'w11_card', name: 'Card', balance: Math.round(balBasket(S) * 2),
+        limit: Math.round(balBasket(S) * 4), country, apr: 0.3, minPaymentPct: 0.03 }];
+      const cash0 = S.money.cash;
+      const ids0 = new Set((S.ledger || []).map(l => l.id));
+      settleMonths(S, 12);
+      const rows = (S.ledger || []).filter(l => !ids0.has(l.id) && l.settlement);
+      const rowsSum = rows.reduce((n, l) => n + (l.delta || 0), 0);
+      const cashDelta = Math.round(S.money.cash - cash0);
+      return { pass: rows.length >= 12 && Math.abs(rowsSum - cashDelta) <= 1,
+        value: Math.round(rowsSum - cashDelta),
+        detail: `settled year: ${rows.length} settlement rows sum to ${Math.round(rowsSum)}, cash moved ${cashDelta}, last summary net ${Math.round(S.money.lastMonthSummary?.net || 0)} named beside it (band rows against cash exact to a unit)` };
+    });
+    /* Money truth, debt: a collections loan and a card together
+       take exactly their balances off net worth against the clean
+       clone, and paying half the loan moves cash into debt with
+       net worth unchanged to the unit. */
+    probe('debt-networth-truth', country, 2025, () => {
+      const base = balanceAdult(country, 2025);
+      base.money.cash = balBasket(base) * 100; base.money.savings = 0;
+      const clean = clone(base), loaded = clone(base);
+      const loanBal = Math.round(balBasket(base) * 6), cardBal = Math.round(balBasket(base) * 2);
+      loaded.money.loans = [{ id: 'w11_coll', label: 'Collections loan', balance: loanBal,
+        monthlyPayment: 100, remainingMonths: 12, annualRate: 0, missedMonths: 3,
+        inCollections: true, country }];
+      loaded.creditCards = [{ id: 'w11_card', name: 'Card', balance: cardBal,
+        limit: cardBal * 4, country, apr: 0.3 }];
+      const diff = computeNetWorthLocal(loaded) - computeNetWorthLocal(clean);
+      const nw0 = computeNetWorthLocal(loaded);
+      const pay = debt.payRecordedDebt(loaded, 'loan', 'w11_coll', 0.5);
+      const nwChange = computeNetWorthLocal(loaded) - nw0;
+      return { pass: diff === -(loanBal + cardBal) && pay.ok && nwChange === 0,
+        value: diff,
+        detail: `collections loan ${loanBal} plus card ${cardBal}: net worth stands ${diff} against the clean clone; paying half the loan (${pay.paidHousehold}) moves net worth by ${nwChange} (band both exact)` };
+    });
+    /* Money truth, salary: the payslip net the Career tab prints
+       is the pay line the settlement posts. The first month pays
+       prorated, named; the second lands to the unit. */
+    probe('salary-net-truth', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 24; S.money.savings = 0;
+      S.month = 1; econ.settleHouseholdMonth(S);
+      const first = moneyTruth.financeSalaryLine(S);
+      const q = moneyTruth.salaryNetFor(S);
+      S.month = 2; econ.settleHouseholdMonth(S);
+      const second = moneyTruth.financeSalaryLine(S);
+      return { pass: q.hasJob && !q.withheld && !!second && second.amount === q.net,
+        value: q.net,
+        detail: `payslip net ${q.net} on gross ${q.gross} (multiplier ${q.salaryMult}): first settled pay line ${first ? first.amount : 'none'} prorated, named; second settled pay line ${second ? second.amount : 'none'} (band quote=settled to the unit)` };
+    });
+    /* Money truth, business: a cafe's last-month net is revenue
+       less costs less tax, and the ledger rows the settlement
+       posted carry the same revenue and costs to the unit. */
+    probe('business-net-truth', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      S.month = 1; econ.settleHouseholdMonth(S);
+      const ids0 = new Set((S.ledger || []).map(l => l.id));
+      S.month = 2; econ.settleHouseholdMonth(S);
+      const bn = moneyTruth.businessLastMonthNet(S, S.career.businesses[0]);
+      const rows = (S.ledger || []).filter(l => !ids0.has(l.id));
+      const rev = rows.filter(l => /Money taken in by the business/.test(l.label || ''))
+        .reduce((n, l) => n + l.delta, 0);
+      const cost = rows.filter(l => /Business costs,/.test(l.label || ''))
+        .reduce((n, l) => n + l.delta, 0);
+      const total = moneyTruth.businessesLastMonthNet(S).totalNet;
+      return { pass: bn.hasPL && bn.revenue - bn.costs - bn.tax === bn.net
+          && rev === bn.revenue && cost === -bn.costs && total === bn.net,
+        value: bn.net,
+        detail: `cafe second settled month: revenue ${bn.revenue} (ledger ${rev}), costs ${bn.costs} (ledger ${cost}), tax ${bn.tax}, net ${bn.net}, portfolio total ${total} (band arithmetic and ledger rows exact)` };
+    });
+    /* Visa: passport renewal quote=charge in every country, the
+       fee a sane share of the basket, validity extended. */
+    probe('passport-renewal-wide', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      S.legal.passports[0].expiresYear = 2025;
+      const q = visa.passportRenewalQuote(S, country);
+      const c0 = S.money.cash;
+      const r = visa.renewPassport(S, country);
+      const charged = c0 - S.money.cash;
+      const share = q.feeLocal / balBasket(S);
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: r.ok && charged === q.feeLocal && share >= 0.02 && share <= 2
+          && S.legal.passports[0].expiresYear === q.newExpiry,
+        value: f(share),
+        detail: `passport renewal quote ${q.feeLocal} charged ${charged} = ${f(share)} monthly baskets (band 0.02-2, quote=charge), valid to ${S.legal.passports[0].expiresYear}` };
+    });
+    /* Visa: a work permit due for renewal in every destination,
+       quote=charge and the expiry moved by the quoted years. */
+    probe('permit-renewal-quote', country, 2025, () => {
+      const S = balanceAdult('egy', 2025);
+      S.country = country; S.homeCountry = 'egy';
+      S.legal.citizenships = ['egy'];
+      S.legal.passports = [{ country: 'egy', issuedYear: 2023, expiresYear: 2030 }];
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      S.legal.residency = { kind: 'work_visa', country, permitName: 'Work Permit',
+        expiresYear: 2025, expiresMonth: 2, sponsorName: 'Employer' };
+      const q = visa.permitRenewalQuote(S);
+      const c0 = S.money.cash;
+      const r = q.ok ? visa.renewCurrentPermit(S) : q;
+      const charged = c0 - S.money.cash;
+      return { pass: q.ok && r.ok && charged === q.fee
+          && S.legal.residency.expiresYear === 2025 + q.years
+          && S.legal.residency.kind === 'work_visa',
+        value: q.ok ? q.fee : null,
+        detail: `work permit in ${country}: renewal quote ${q.ok ? q.fee : q.msg} charged ${charged} for ${q.ok ? q.years : '?'} more years, expiry now ${S.legal.residency.expiresYear}-${S.legal.residency.expiresMonth} (band quote=charge, expiry exact); employed fixture` };
+    });
+    /* Catalogue: the median era-available item of every shop
+       category, quote=charge each on its own clone. A category
+       the year does not sell is named, never silently skipped. */
+    probe('catalogue-shop-wide', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = 1e12; S.money.savings = 0;
+      const cats = [...new Set(SHOP_MEGA_CATALOG.map(i => i.category))];
+      const rows = [], missing = [];
+      let allOk = true;
+      for (const cat of cats) {
+        const list = SHOP_MEGA_CATALOG
+          .filter(i => i.category === cat && (i.yearFrom == null || i.yearFrom <= 2025)
+            && (!i.yearTo || i.yearTo >= 2025))
+          .map(i => [cls.shopItemPriceLocal(S, i), i])
+          .filter(([p]) => p > 0).sort((a, b) => a[0] - b[0]);
+        if (!list.length) { missing.push(cat); continue; }
+        const [price, item] = list[Math.floor(list.length / 2)];
+        const C = clone(S);
+        const c0 = C.money.cash;
+        const r = cls.purchaseShopCatalogItem(C, item.id);
+        const charged = c0 - C.money.cash;
+        if (!r.ok || charged !== price) allOk = false;
+        rows.push(`${cat} ${item.name} ${price}/${charged}${r.ok ? '' : ' REFUSED'}`);
+      }
+      return { pass: allOk && rows.length >= 10,
+        value: rows.length,
+        detail: `median item of ${rows.length} shop categories, quote/charged: ${rows.join('; ')}${missing.length ? `; not sold in 2025: ${missing.join(', ')}` : ''} (band quote=charge every category)` };
+    });
+    /* Catalogue: cheapest, median and dearest housing move-in,
+       quote=charge on the due-on-signing figure, rent and
+       deposit on the lease exactly as quoted. */
+    probe('catalogue-housing-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 10);
+      S.money.cash = 1e12; S.money.savings = 0;
+      const units = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026);
+      const picks = [units[0], units[Math.floor(units.length / 2)], units[units.length - 1]];
+      const rows = [];
+      let allOk = units.length >= 3;
+      for (const u of picks) {
+        const C = clone(S);
+        const q = econ.rentalMoveInQuote(C, u);
+        const c0 = C.money.cash;
+        const r = econ.rentHousingUnit(C, u.id);
+        const charged = c0 - C.money.cash;
+        const ok = r.ok && charged === q.dueOnSigning
+          && C.housing.monthlyRent === q.monthlyRent
+          && C.housing.playerLease?.deposit === q.deposit;
+        if (!ok) allOk = false;
+        rows.push(`${u.name} due ${q.dueOnSigning}/${charged} rent ${q.monthlyRent} deposit ${q.deposit}${r.ok ? '' : ' REFUSED'}`);
+      }
+      return { pass: allOk, value: units.length,
+        detail: `${units.length} listings, cheapest/median/dearest move-in quote/charged: ${rows.join('; ')} (band quote=charge, lease rent and deposit exact)` };
+    });
+    /* Catalogue: the cheapest-requirement card on offer opens on
+       the catalogue terms — limit inside the catalogue band, APR
+       and minimum percentage the catalogue's own, balance zero. */
+    probe('catalogue-card-terms', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 6);
+      S.money.cash = balBasket(S) * 120; S.money.savings = 0; S.money.creditScore = 800;
+      const offers = [...cardsOnOffer(S, V1_CREDIT_CARDS)];
+      const spec = [...offers].sort((a, b) => ((a.reqScore || 580) - (b.reqScore || 580))
+        || ((a.apr || 9) - (b.apr || 9)))[0];
+      if (!spec) return { pass: false, value: null, detail: 'no card on offer' };
+      const r = cls.openCreditCard(S, spec.id);
+      const cc = S.creditCards[0];
+      return { pass: r.ok && !!cc && cc.catalogId === spec.id && cc.balance === 0
+          && cc.apr === spec.apr && cc.minPaymentPct === spec.minPaymentPct
+          && cc.limit >= Math.min(spec.minLimit, spec.maxLimit)
+          && cc.limit <= Math.max(spec.minLimit, spec.maxLimit) * 1.05,
+        value: cc ? cc.limit : null,
+        detail: `${offers.length} cards on offer; ${spec.name} catalogue limit ${spec.minLimit}-${spec.maxLimit}, APR ${spec.apr}, minimum ${spec.minPaymentPct}: opened limit ${cc?.limit}, APR ${cc?.apr}, minimum ${cc?.minPaymentPct}, balance ${cc?.balance} (band terms exact, limit inside the catalogue band)` };
+    });
+    /* Catalogue: the modest car quote=charge with cover in
+       place, the car on the record at the quoted name. */
+    probe('catalogue-car-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = 1e12; S.money.savings = 0;
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      econ.setAutoInsuranceTier(S, 'tp');
+      const q = econ.modestCarQuote(S);
+      const c0 = S.money.cash;
+      const r = econ.buyModestCarOutright(S);
+      const charged = c0 - S.money.cash;
+      return { pass: r.ok && charged === q.cashTotal && S.cars.length === 1
+          && S.cars[0].name === q.name,
+        value: q.cashTotal,
+        detail: `modest car ${q.name}: quote ${q.cashTotal} (price ${q.fullPrice} plus registration ${q.registrationFee}) charged ${charged} (band quote=charge); licence and third-party cover fixture` };
+    });
+  }
+  /* Visa: premium and golden residency, four origins against
+     both destinations — the fee quote is the charge, the capital
+     stays the player's asset and is named, not charged. */
+  for (const origin of ['egy', 'usa', 'gbr', 'deu']) for (const dest of ['sau', 'uae']) {
+    probe('premium-residency-quote', origin, 2025, () => {
+      const S = balanceAdult(origin, 2025);
+      S.money.cash = 1e12; S.money.savings = 0;
+      S.legal.military = { ...S.legal.military, status: 'completed', travelPermitted: true };
+      const q = visa.premiumResidencyQuote(S, dest, 'permanent');
+      const c0 = S.money.cash;
+      const r = q.ok ? visa.applyPremiumOrGoldenResidency(S, dest, 'permanent') : q;
+      const charged = c0 - S.money.cash;
+      return { pass: q.ok && q.eligible && r.ok && charged === q.fee,
+        value: q.ok ? q.fee : null,
+        detail: `${origin}->${dest} permanent residency: fee quote ${q.ok ? q.fee : q.msg} charged ${charged}, capital ${q.ok ? q.capital : '?'} stays invested and uncharged (band fee quote=charge); papers lodged, decision pending: ${r.msg || ''}` };
     });
   }
   return probes;
