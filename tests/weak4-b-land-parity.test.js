@@ -5,7 +5,7 @@
    non-Egypt country holds at least 16 plots, Egypt and USA are not
    grown, every plot names a real district and city, added/repriced
    prices are labelled modelled ranges in local money, era gates hold
-   in the list and in the charge, and quote = charge = deed value. */
+   in the list and in the charge, and quote price + closing = charge, deed = price. */
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.window = { addEventListener() {}, scrollTo() {} };
@@ -16,6 +16,7 @@ const { COUNTRIES } = await import('../src/data/countries.js');
 const { eraLocalHouseCost } = await import('../src/data/economy.js');
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const { purchaseLandPlot } = await import('../src/systems/completeLifeSystems.js');
+const { closingCostsQuote } = await import('../src/systems/economyEngine.js');
 const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
 
 const BEFORE = { egy: 33, usa: 23, sau: 8, can: 7, gbr: 7, uae: 7, aus: 4, bra: 4, che: 4, deu: 4, fra: 4, ind: 4, ita: 4, jpn: 4, nld: 4, sgp: 4, swe: 4, tur: 4 };
@@ -105,9 +106,11 @@ for (const id of ['land_hs_usa_miami', 'land_hs_usa_seattle', 'land_hs_usa_bosto
   assert.notEqual(byId(id).ppm2026, 2575, `${id} off the flat 2575`);
 }
 
-/* Quote = charge = deed value on added and rewritten rows, same
-   country buyer: the cash taken is eraLocalHouseCost(ppm x minArea),
-   the listing formula, and the deed stores that same figure. */
+/* Quote price + closing = charge, deed = price, on added and rewritten
+   rows, same country buyer. Weak11 repin: land is a deed like a home, so
+   closing costs (modelled) join the first payment — fra land_fra_exp_0
+   cash 505,600 -> 520,768 (price 505,600 + 3% closing 15,168), and the
+   deed still stores the price, not price-plus-fees. */
 function base(country, year = 2026) {
   const s = createNewLifeState({ country, seed: 11 });
   ensureExtendedState(s);
@@ -126,9 +129,11 @@ for (const [country, id] of [['fra', 'land_fra_exp_0'], ['jpn', 'land_jpn_w4_ner
   const r = purchaseLandPlot(s, id);
   assert.equal(r.ok, true, `${id}: ${r.msg}`);
   const expected = Math.round(eraLocalHouseCost(plot.ppm2026 * plot.minArea, country, 2026));
-  assert.equal(cash0 - s.money.cash, expected, `${id} cash taken equals the quote`);
-  assert.equal(s.housing.lands[0].nativeValue, expected, `${id} deed value equals the charge`);
-  assert.equal(s.housing.lands[0].valueLocal, expected, `${id} stored local value equals the charge`);
+  const closing = closingCostsQuote(s, eraLocalHouseCost(plot.ppm2026 * plot.minArea, country, 2026), country).native;
+  assert.equal(cash0 - s.money.cash, expected + closing, `${id} cash taken equals the quote price plus closing costs`);
+  assert.equal(s.housing.lands[0].closingCostsNative, closing, `${id} deed records the closing costs paid`);
+  assert.equal(s.housing.lands[0].nativeValue, expected, `${id} deed value equals the price, not price plus fees`);
+  assert.equal(s.housing.lands[0].valueLocal, expected, `${id} stored local value equals the price`);
   assert.equal(s.housing.lands[0].city, plot.city, `${id} deed in ${plot.city}`);
 }
 
@@ -159,4 +164,4 @@ for (const [country, id, year] of [['sau', 'land_hs_sau_neom', 2010], ['nld', 'l
   assert.ok(html65.includes('Rivierenbuurt Plot'), 'old district present in 1965');
 }
 
-console.log('weak4-b land parity ok: egy 45 / usa 35 / 16 elsewhere, 179 added + 56 rewritten, modelled ranges, era gates, quote=charge');
+console.log('weak4-b land parity ok: egy 45 / usa 35 / 16 elsewhere, 179 added + 56 rewritten, modelled ranges, era gates, quote price+closing=charge, deed=price');

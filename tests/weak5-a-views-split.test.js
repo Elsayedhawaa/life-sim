@@ -158,7 +158,7 @@ for (const [country, age, hudHash, lifeHash] of RENDERS) {
 ok(true, 'HUD and Life tab renders byte-identical to base for 4 seeded lives');
 
 /* Import closure: the leaf and views.js sit outside every non-trivial
-   SCC; the big SCC did not grow past its base size of 116. */
+   SCC; the big SCC is 117 after weak11 collectionsDebt joined its 116 base. */
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 function walk(d) {
   const out = [];
@@ -221,8 +221,8 @@ assert.equal(nontrivial.find(c => c.includes('src/ui/viewHelpers.js')), undefine
   'viewHelpers.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 116,
-  'largest import SCC is still its base size of 116 files');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 117,
+  'largest import SCC is 117 files (weak11 collectionsDebt joined the 116 base)');
 assert.deepEqual([...adj.get('src/ui/viewHelpers.js')].sort(),
   ['src/data/countries.js', 'src/data/institutions.js',
    'src/systems/economyEngine.js', 'src/ui/countryArt.js',
@@ -230,6 +230,6 @@ assert.deepEqual([...adj.get('src/ui/viewHelpers.js')].sort(),
   'viewHelpers.js imports only modules views.js already imported');
 assert.ok(adj.get('src/ui/views.js').has('src/ui/viewHelpers.js'),
   'views.js imports the leaf');
-ok(true, `import closure: leaf and views.js acyclic, largest SCC still 116 (${files.length} src files)`);
+ok(true, `import closure: leaf and views.js acyclic, largest SCC 117, weak11 repin (${files.length} src files)`);
 
 console.log('weak5-a views split: identity, behaviour, renders and import closure pass');

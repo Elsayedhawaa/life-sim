@@ -3,8 +3,8 @@
    1970 and 1974 in both countries (every other country had 3-16 in
    1960). After: 12 real-district plots per country with a 1960s
    launchYear/availableFrom, modelled-labelled ranges in local money
-   (EGP/USD), era gate in the list and in the charge, quote = charge
-   = deed value, no duplicate ppm in either country, and no new plot
+   (EGP/USD), era gate in the list and in the charge, quote price + closing = charge,
+   deed = price, no duplicate ppm in either country, and no new plot
    above the era-c1 ceiling (0.2575x its city's built rate).
 
    Elsayed ruled 2026-12-20: reprice the four Egypt commercial
@@ -23,6 +23,7 @@ const { EXTRA_LAND_PLOTS_W5 } = await import('../src/data/landEraW5.js');
 const { eraLocalHouseCost } = await import('../src/data/economy.js');
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const { purchaseLandPlot } = await import('../src/systems/completeLifeSystems.js');
+const { closingCostsQuote } = await import('../src/systems/economyEngine.js');
 const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
 
 /* Counts by era and country, before and after. */
@@ -107,9 +108,10 @@ for (const [id, ppm, built, ratio] of [
   assert.ok(Math.abs(l.ppm2026 / built - ratio) < 0.0001, `${id} at ${ratio}x the built rate`);
 }
 
-/* Quote = charge = deed value, bought in the era itself: the cash
-   taken is eraLocalHouseCost(ppm x minArea), the listing formula,
-   and the deed stores that same figure. */
+/* Quote price + closing = charge, deed = price, bought in the era
+   itself. Weak11 repin: closing costs (modelled) join the first
+   payment — egy land_egy_w5_garden_city 1960 cash 2,985 -> 3,060
+   (price 2,985 + 2.5% closing 75), deed still stores the price. */
 function base(country, year) {
   const s = createNewLifeState({ country, seed: 11 });
   ensureExtendedState(s);
@@ -131,9 +133,11 @@ for (const [country, id, year] of [
   const r = purchaseLandPlot(s, id);
   assert.equal(r.ok, true, `${id} in ${year}: ${r.msg}`);
   const expected = Math.round(eraLocalHouseCost(plot.ppm2026 * plot.minArea, country, year));
-  assert.equal(cash0 - s.money.cash, expected, `${id} cash taken equals the quote in ${year}`);
-  assert.equal(s.housing.lands[0].nativeValue, expected, `${id} deed value equals the charge`);
-  assert.equal(s.housing.lands[0].valueLocal, expected, `${id} stored local value equals the charge`);
+  const closing = closingCostsQuote(s, eraLocalHouseCost(plot.ppm2026 * plot.minArea, country, year), country).native;
+  assert.equal(cash0 - s.money.cash, expected + closing, `${id} cash taken equals the quote price plus closing costs in ${year}`);
+  assert.equal(s.housing.lands[0].closingCostsNative, closing, `${id} deed records the closing costs paid`);
+  assert.equal(s.housing.lands[0].nativeValue, expected, `${id} deed value equals the price, not price plus fees`);
+  assert.equal(s.housing.lands[0].valueLocal, expected, `${id} stored local value equals the price`);
   assert.equal(s.housing.lands[0].city, plot.city, `${id} deed in ${plot.city}`);
 }
 
@@ -164,4 +168,4 @@ for (const [country, id, year] of [
   assert.ok(!htmlUsa.includes('Williamsburg Development Lot'), 'Williamsburg absent in 1965');
 }
 
-console.log('weak5-c land era ok: egy 0->11 in 1960, 12 from 1964 (45 total); usa 0->11 in 1960, 12 from 1965 (35 total); modelled ranges, era gates, quote=charge=deed; 4 Egypt commercial plots repriced to ceiling');
+console.log('weak5-c land era ok: egy 0->11 in 1960, 12 from 1964 (45 total); usa 0->11 in 1960, 12 from 1965 (35 total); modelled ranges, era gates, quote price+closing=charge, deed=price; 4 Egypt commercial plots repriced to ceiling');

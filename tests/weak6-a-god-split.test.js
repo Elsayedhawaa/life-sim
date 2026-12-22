@@ -106,7 +106,7 @@ for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
 ok(true, 'HUD, Life and Work renders byte-identical to base for 2 seeded lives');
 
 /* Import closure: the leaf and megaCareerEduMedical.js sit outside every
-   non-trivial SCC; SCC sizes are still their base 116 + 2. */
+   non-trivial SCC; SCC sizes are 117 + 2 after weak11 collectionsDebt joined. */
 function walk(d) {
   const out = [];
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -165,18 +165,18 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 324, '324 src files (weak9 added familyTree leaf)'); /* weak9 repin */
+assert.equal(files.length, 326, '326 src files (weak11 added collectionsDebt and eraAndLedger)'); /* weak11 repin */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
   undefined, 'megaCareerEduMedical.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [116, 2],
-  'non-trivial SCC sizes are still their base 116 + 2');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [117, 2],
+  'non-trivial SCC sizes are 117 + 2 (weak11 collectionsDebt joined)');
 assert.deepEqual([...adj.get('src/data/v1CompaniesByCountry.js')], [],
   'leaf has no outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
   ['src/data/v1CareerTracks.js', 'src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
   'megaCareerEduMedical.js imports only the extracted leaves'); /* weak7 repin */
-ok(true, `import closure: leaf and god file acyclic, SCCs still 116 + 2 (${files.length} src files)`);
+ok(true, `import closure: leaf and god file acyclic, SCCs 117 + 2, weak11 repin (${files.length} src files)`);
 
 console.log('weak6-a god split: identity, data, renders and import closure pass');

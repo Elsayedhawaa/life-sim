@@ -203,11 +203,22 @@ function building(S) {
     'tower started on the villa plot covering 85%: ' + started.msg.slice(0, 100));
 }
 
-/* mortgage and construction loan: bank reads income, holds the title */
+/* mortgage and construction loan: bank reads income, holds the title.
+   Weak11: Egypt has no bank mortgage before the 2001 mortgage law, so
+   1996 asserts that refusal in full and the approval flow runs in 2006. */
 {
   const S = life('middle', 1960, 1996); S.money.cash = 100000000; S.career.job = null;
-  const item = getHousingFor('egy', 1996)[0];
-  ok(!buyProperty(S, item.id, 'egy', true, true).ok, 'no income: bank refuses the mortgage');
+  S.career.employed = true;
+  S.career.job = { employer: 'Bank', title: 'Manager', track: 'finance', monthlyGross: 1000000 };
+  S.money.creditScore = 800;
+  const preLaw = buyProperty(S, getHousingFor('egy', 1996)[0].id, 'egy', true, true);
+  ok(!preLaw.ok && preLaw.msg === 'Egypt has no bank mortgage market before the 2001 mortgage law. Buy with cash or a builder instalment plan. Nothing was bought and nothing was charged.' && S.money.cash === 100000000,
+    'Egypt 1996, income and credit notwithstanding: no bank mortgage before the 2001 law, nothing charged');
+  S.year = 2006; S.player.age = 46; S.age = 46;
+  const item = getHousingFor('egy', 2006)[0];
+  S.career.employed = false; S.career.job = null;
+  const noIncome = buyProperty(S, item.id, 'egy', true, true);
+  ok(!noIncome.ok && /bank said no/.test(noIncome.msg), 'no income: bank refuses the mortgage: ' + noIncome.msg);
   S.career.employed = true;
   S.career.job = { employer: 'Bank', title: 'Manager', track: 'finance', monthlyGross: 1000000 };
   S.money.creditScore = 800;

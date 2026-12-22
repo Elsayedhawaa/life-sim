@@ -44,7 +44,7 @@ const cls = await import('../src/systems/completeLifeSystems.js');
 const v = await import('../src/ui/views.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1426, `1426 balance probes (524 base + 92 weak5-e + 139 weak6-d + 182 weak7-e + 208 weak8-d + 128 weak9-e + 9 weak9-d + 144 weak10-e), got ${probes.length}`);
+assert.equal(probes.length, 1554, `1554 balance probes (524 base + 92 weak5-e + 139 weak6-d + 182 weak7-e + 208 weak8-d + 128 weak9-e + 9 weak9-d + 144 weak10-e + 128 weak11-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
   `only the named weak7-e pre-integration residual fails (slice-A bands, not bent); failing: ${JSON.stringify(failing)}`);
@@ -135,4 +135,4 @@ assert.equal(ui.renders, 300, `300 renders (10 states x 25 tab/subtabs + 5 chrom
 assert.equal(ui.buttons, 11169, `11169 buttons inspected, got ${ui.buttons}`); // integrated: weak5-B/D added rendered choices/buttons (+108 vs slice-E alone)
 assert.deepEqual(ui.problems, [], `UI sweep problems: ${ui.problems.slice(0, 10).join(' | ')}`);
 
-console.log(`weak5-e-probes: all assertions passed (1426/1426 balance, 39 named weak7-e pre-integration residual fails, UI sweep ${ui.renders} renders / ${ui.buttons} buttons / ${ui.states.length} states, 0 problems)`);
+console.log(`weak5-e-probes: all assertions passed (1554/1554 balance, 39 named weak7-e pre-integration residual fails, UI sweep ${ui.renders} renders / ${ui.buttons} buttons / ${ui.states.length} states, 0 problems)`);

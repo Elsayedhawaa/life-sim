@@ -433,3 +433,8 @@ weak10-b-overdraft-premium.test.js
 weak10-c-manager-rent.test.js
 weak10-d-cards-text.test.js
 weak10-e-probes-ui.test.js
+weak11-a-collections.test.js
+weak11-b-money-truth.test.js
+weak11-c-visas.test.js
+weak11-d-catalogue.test.js
+weak11-e-probes-ui.test.js
