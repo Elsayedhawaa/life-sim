@@ -21,7 +21,7 @@ import { getHospitalsFor, hospitalNameWithPlace } from '../data/institutions.js'
 import { listPhrase } from '../core/listPhrase.js';
 import { salaryCauseRows } from '../systems/causeChains.js';
 import { salaryNetFor } from '../systems/moneyTruth.js';
-import { sectorIconHtml } from './jobIcons.js';
+import { sectorIconHtml } from './jobIcons.js'; import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
 
 export function canApplyNote(age, edu) {
   if (edu.university) return 'Finish your current degree first.';
@@ -165,10 +165,10 @@ export function examCardHtml({ title, facts, figs, reqs, held, heldText, lock, b
 }
 /* v398 REGION NAMES. DESIGN CALL (mine, from common knowledge, no source fetched): the data names Talabat and Careem, which are Gulf and Egypt
    apps. Outside that region the label uses the local equivalent: DoorDash (USA, Canada), Deliveroo (UK), a plain "food delivery app" elsewhere;
-   rides: Uber and Lyft in USA and Canada, Uber elsewhere. The engine's pay and rules are untouched, this is the shown name only. */
+   rides: Uber and Lyft in USA and Canada, Uber elsewhere. Weak15-C: the brand follows the year too (gigEra.js), naming the work before the app arrived. */
 export function gigShownLabel(S, label) {
-  const l = String(label || '');
-  if (['egy', 'uae', 'sau', 'qat', 'kwt', 'bhr', 'omn', 'jor', 'lbn', 'mar', 'tun', 'irq'].includes(S.country)) return l;
+  const l = String(label || ''), year = Number(S.year) || 2026; if (/Talabat/.test(l) && year < deliveryAppFrom(S.country)) return l.replace(/\s*\(Talabat\)/, ''); if (/Uber \/ Careem/.test(l) && year < rideHailFrom(S.country)) return l.replace('Uber / Careem driver', 'Ride-hailing driver');
+  if (['egy', 'uae', 'sau'].includes(S.country)) return l;
   if (/Talabat/.test(l)) return l.replace('Talabat', ['usa', 'can'].includes(S.country) ? 'DoorDash' : S.country === 'gbr' ? 'Deliveroo' : 'food delivery app');
   if (/Uber \/ Careem/.test(l)) return l.replace('Uber / Careem', ['usa', 'can'].includes(S.country) ? 'Uber / Lyft' : 'Uber');
   return l;
@@ -468,5 +468,5 @@ export function renderRetirementCardHtml(S) {
         const total = Number(S.career.monthlyPension) || 0;
         const statePart = Math.max(0, Math.min(total, Number(S.career.statePensionMonthly) || 0));
         const pot = Math.max(0, total - statePart);
-        return 'Next pension: '+esc(formatMoney(total,S.country))+'/mo'+(pot>0?`<br><span class="muted">${esc(formatMoney(statePart,S.country))} from the state and ${esc(formatMoney(pot,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`;
+        return 'Next pension: '+esc(formatMoney(total,S.country))+'/mo before income tax'+(pot>0?`<br><span class="muted">${esc(formatMoney(statePart,S.country))} from the state and ${esc(formatMoney(pot,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`;
 }

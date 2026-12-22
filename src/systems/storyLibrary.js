@@ -10,11 +10,11 @@ import{buildWaterDamageScene}from'./homeWaterDamage.js';
    ========================================================================== */
 
 import { chance, clamp, pick, randInt } from '../core/rng.js';
-import { recordJournal, noteRepair, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS } from '../core/schema.js';
+import { recordJournal, noteRepair, ambitionProgress, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, LIFE_AMBITIONS, privateHealthCoverActive } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { eraLocalCost, eraSalary, convertCurrency } from '../data/economy.js';
 import { rememberDeed, introduceNpcPartner, npcPartnerRecordOf, firstGrandchildOf, recordFirstGrandchild } from './soulEngine.js';
-import { getAutoInsuranceTier } from './economyEngine.js';
+import { getAutoInsuranceTier, carOwnDamageInsured } from './economyEngine.js';
 import { carValueInPlayerMoney } from './carResale.js';
 import { goalIsComplete } from './goalFacts.js';
 
@@ -480,22 +480,29 @@ export function collectExtendedLifeScenes(S, addOnce) {
       addOnce('st_traffic_fender_bender', () => {
         const car = S.cars.find(c => c.moveDecision !== 'store');
         const fixCost = Math.max(80, Math.round(carValueInPlayerMoney(S, car) * 0.08));
-        const insured = ['compreh', 'compreh_pl'].includes(getAutoInsuranceTier(S)); /* v325: only comprehensive tiers cover own bodywork */
+        const insured = carOwnDamageInsured(S, car); /* v325: only comprehensive cover pays own bodywork; weak15-B: Egypt's prepaid yearly cover counts */
+        /* Weak15-B: this scrape was the one claim with no deductible
+           and no record — comprehensive cover restored the car at
+           zero cost and the premium never loaded, while a crash
+           claim leaves a 15% share and loads the premium for three
+           years. Same claim, same share, same record. */
+        const due = insured ? Math.round(fixCost * 0.15) : fixCost;
         return {
           key: 'st_traffic_fender_bender',
           category: 'money',
           title: 'Screeching Brakes in Evening Rush Hour',
-          text: `In bumper-to-bumper evening traffic, a distracted van clips the rear quarter-panel of your ${car.name}.${insured ? ' Your Comprehensive Auto Insurance covers full agency repairs!' : ` Bodywork & paint run ${formatMoney(fixCost, S.country)}.`}`,
+          text: `In bumper-to-bumper evening traffic, a distracted van clips the rear quarter-panel of your ${car.name}.${insured ? ` Your comprehensive cover pays most of the agency repair; your share is ${formatMoney(due, S.country)} of the ${formatMoney(fixCost, S.country)} bill, and the claim loads your premium for a while.` : ` Bodywork & paint run ${formatMoney(fixCost, S.country)}.`}`,
           choices: [
             {
               label: insured
-                ? 'Hand it to your Auto Insurer for authorized agency repair (0 out-of-pocket)'
+                ? `Hand it to your insurer for agency repair (your share ${formatMoney(due, S.country)})`
                 : `Repair properly at an authorized workshop (${formatMoney(fixCost, S.country)})`,
-              available: () => insured || S.money.cash >= fixCost,
+              available: () => S.money.cash >= due,
               effect: (st) => {
-                if (!insured) walletMove(st, -fixCost, `Bodywork repair on ${car.name}`, 'lifestyle');
+                walletMove(st, -due, insured ? `Your share of the bodywork claim on ${car.name}` : `Bodywork repair on ${car.name}`, 'lifestyle');
+                if (insured) { st.carCrashes ??= []; st.carCrashes.push({ carId: car.id, carName: car.name, year: st.year, month: st.month, severity: 'minor', repair: fixCost, paid: due, owed: 0, insured: true, injury: false }); }
                 car.condition = clamp((car.condition || 85) + 8, 20, 100);
-                recordJournal(st, insured ? `Comprehensive auto insurance restored your ${car.name} at zero cost.` : `Paid ${formatMoney(fixCost, st.country)} to restore your ${car.name} to spotless condition.`, 'money');
+                recordJournal(st, insured ? `Comprehensive cover repaired your ${car.name}; you paid your ${formatMoney(due, st.country)} share of the ${formatMoney(fixCost, st.country)} bill.` : `Paid ${formatMoney(fixCost, st.country)} to restore your ${car.name} to spotless condition.`, 'money');
               }
             },
             {
@@ -647,7 +654,13 @@ export function collectExtendedLifeScenes(S, addOnce) {
 
   if (youngChild) {
     addOnce('st_toddler_3am_fever', () => {
-      const erBill = S.insurance?.health ? 0 : eraLocalCost(cObj.healthcare.checkup2026 * 1.5, S.country, S.year);
+      /* Weak15-B: a child's ER bill was free in full under the
+         player's private policy and full price under employer
+         cover — every other bill in the game leaves a quarter
+         under a private policy and about 55% under employer cover.
+         Same shares here, and not in the waiting month. */
+      const erList = eraLocalCost(cObj.healthcare.checkup2026 * 1.5, S.country, S.year);
+      const erBill = Math.round(erList * (privateHealthCoverActive(S) ? 0.25 : S.insurance?.employerHealth ? 0.55 : 1));
       return {
         key: 'st_toddler_3am_fever',
         category: 'family',
@@ -656,17 +669,17 @@ export function collectExtendedLifeScenes(S, addOnce) {
         text: `Little ${youngChild.firstName} wakes burning with a sudden 39.8°C fever in the middle of the night.`,
         choices: [
           {
-            label: `Rush straight to for children emergency care (${erBill > 0 ? formatMoney(erBill, S.country) : 'Covered by Insurance'})`,
+            label: `Rush straight to emergency care for your child (${formatMoney(erBill, S.country)}${erBill < erList ? ' after cover' : ''})`,
             available: () => S.money.cash >= erBill || erBill === 0,
             effect: (st) => {
               if (erBill > 0) walletMove(st, -erBill, `Pediatric night ER visit for ${youngChild.firstName}`, 'medical');
               youngChild.vitals.health = clamp(youngChild.vitals.health + 10);
               youngChild.rel.affection = clamp(youngChild.rel.affection + 8);
-              recordJournal(st, `Carried ${youngChild.firstName} into the for children ER at 3 a.m.; by sunrise the fever broke and they fell asleep on your shoulder.`, 'family');
+              recordJournal(st, `Carried ${youngChild.firstName} into the children's ER at 3 a.m.; by sunrise the fever broke and they fell asleep on your shoulder.`, 'family');
             }
           },
           {
-            label: 'Stay awake applying cool compresses & for children antipyretics until morning clinic',
+            label: 'Stay awake applying cool compresses and child fever medicine until morning clinic',
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 7);
               youngChild.vitals.health = clamp(youngChild.vitals.health + 5);

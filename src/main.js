@@ -2890,7 +2890,21 @@ if (typeof document !== 'undefined') {
 
     /* ---- FINANCE, BANKS, 3D CREDIT CARDS, GOLD VAULT, MARKETS & HAWALA ---- */
     if (action === 'set-lifestyle') {
-      S.money.lifestyleMode = btn.dataset.mode || 'comfortable';
+      /* Weak15-D: only the four named standards exist. */
+      if (['frugal', 'comfortable', 'generous', 'lavish'].includes(btn.dataset.mode))
+        S.money.lifestyleMode = btn.dataset.mode;
+      saveGameToStorage(S);
+      renderApp();
+      return;
+    }
+    if (action === 'cancel-leisure') {
+      /* Weak15-D: a recurring membership can be cancelled; the
+         charge stops from the next settlement. */
+      const kind = btn.dataset.kind;
+      if (kind && S.leisureMemberships?.[kind]) {
+        delete S.leisureMemberships[kind];
+        showToast(kind === 'gym' ? 'Gym membership cancelled.' : 'Subscription cancelled.');
+      }
       saveGameToStorage(S);
       renderApp();
       return;
