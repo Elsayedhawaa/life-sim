@@ -11,7 +11,9 @@
    money: the top-up is exactly the pot spread over 240 months. */
 export const PENSION_PAYOUT_MONTHS = 240;
 
-/* Investment growth on the pot: 4% a year, modelled, applied monthly. */
+/* Weak15-A: pot growth follows the country/era deposit rate in
+   applyPensionGrowth; this constant is kept only as the old flat
+   figure for any reader that still names it. */
 export const PENSION_GROWTH_ANNUAL = 0.04;
 
 /* Headhunter approach: a good performer (75%+, 6 months in role) has an
@@ -65,7 +67,7 @@ export const PENSION_SCHEMES = {
   },
   usa: {
     scheme: 'US 401(k) + Social Security',
-    note: '6% of your pay goes into your 401(k) before you see it, your employer matches 3%, and your Social Security share of tax on wages is in the pot too. You can opt out of the 401(k); Social Security you cannot.',
+    note: '6% of your pay goes into your 401(k) before you see it and your employer matches 3%. Social Security is separate: it builds your state benefit record, it is not in this pot. You can opt out of the 401(k); Social Security you cannot.',
     canOptOut: true
   },
   deu: {

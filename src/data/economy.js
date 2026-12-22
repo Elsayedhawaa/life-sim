@@ -1240,24 +1240,37 @@ export const NOTICE_SEVERANCE_RULES = {
    contribution requirement mirrors the common 12-month rule in the UAE,
    Brazil and Germany). */
 export const UNEMPLOYMENT_BENEFIT = {
-  egy: { shareOfNet: 0.60, cap2026: 6000, months: 6, note: 'Egypt Law 148/2019: benefit tapers 75/65/55/45% over 12 months; paid here: flat 60% for 6 months' },
-  sau: { shareOfNet: 0.55, cap2026: 9000, months: 9, note: 'SANED: 60% of subscription wage for 3 months, then 50% for 9; paid here: 55% for 9' },
-  uae: { shareOfNet: 0.60, cap2026: 10000, months: 3, note: 'UAE ILOE (2023): 60% of basic salary, max AED 10,000/mo in the common band, 3 months per claim' },
+  /* Weak15-A: share names its base. The notes always said "57% of
+     reference gross wage" (France), "70% of last wage" (Netherlands),
+     "40% of average gross" (Turkey) and so on, but the charge took
+     the share of NET pay in every country, so the benefit paid less
+     than its own note in most of the table. base:'gross' rows now
+     take the share of gross (capped as before); base:'net' rows keep
+     the net base their note states. fromYear is when a scheme of
+     this kind first existed there (modelled, the modern name in the
+     note is not claimed for earlier years): UAE ILOE began in 2023
+     and Saudi SANED in 2014, yet both paid a redundant worker in
+     1970. citizenOnly: SANED covers Saudi nationals. wageCeiling2026:
+     India's ESIC scheme insures low-wage workers only, so a wage
+     over the ceiling was never insured and pays nothing. */
+  egy: { share: 0.60, base: 'net', cap2026: 6000, months: 6, note: 'Egypt Law 148/2019: benefit tapers 75/65/55/45% over 12 months; paid here: flat 60% for 6 months' },
+  sau: { share: 0.55, base: 'gross', cap2026: 9000, months: 9, fromYear: 2014, citizenOnly: true, note: 'SANED: 60% of subscription wage for 3 months, then 50% for 9; paid here: 55% for 9' },
+  uae: { share: 0.60, base: 'gross', cap2026: 10000, months: 3, fromYear: 2023, note: 'UAE ILOE (2023): 60% of basic salary, max AED 10,000/mo in the common band, 3 months per claim' },
   gbr: { flat2026: 392, months: 6, note: 'New Style JSA 2024/25: GBP 90.50/week (25+), up to 182 days, flat, not wage-linked' },
-  usa: { shareOfNet: 0.50, cap2026: 2600, months: 6, note: 'US state UI: ~50% wage replacement for 26 weeks; state caps vary, USD 2,600/mo is a mid-state model' },
-  deu: { shareOfNet: 0.60, cap2026: 2900, months: 12, note: 'ALG I: 60% of net (67% with children) up to the contribution ceiling; paid here: 12 months (under-50 rule)' },
-  can: { shareOfNet: 0.55, cap2026: 3000, months: 6, note: 'EI: 55% of insurable earnings, 2025 max about CAD 695/week; paid here: 6 months (26-45 weeks by region)' },
+  usa: { share: 0.50, base: 'gross', cap2026: 2600, months: 6, note: 'US state UI: ~50% wage replacement for 26 weeks; state caps vary, USD 2,600/mo is a mid-state model' },
+  deu: { share: 0.60, base: 'net', cap2026: 2900, months: 12, note: 'ALG I: 60% of net (67% with children) up to the contribution ceiling; paid here: 12 months (under-50 rule)' },
+  can: { share: 0.55, base: 'gross', cap2026: 3000, months: 6, note: 'EI: 55% of insurable earnings, 2025 max about CAD 695/week; paid here: 6 months (26-45 weeks by region)' },
   aus: { flat2026: 1653, months: 12, note: 'JobSeeker single rate 2024: AUD 762.70/fortnight (~AUD 1,653/mo); paid here: 12 months' },
-  nld: { shareOfNet: 0.70, cap2026: 4300, months: 9, note: 'WW: 75% of last wage for 2 months, then 70%, up to the max daily wage; paid here: 70% for 9 months' },
-  fra: { shareOfNet: 0.57, cap2026: 4500, months: 12, note: 'ARE: 57% of reference gross wage; paid here: 12 months (under-53 rule)' },
-  jpn: { shareOfNet: 0.60, cap2026: 300000, months: 6, note: 'Employment insurance: 50-80% of wage by age/wage band (mid-career mostly 50-65%); paid here: 60% for 6 months' },
-  ita: { shareOfNet: 0.75, cap2026: 1800, months: 8, note: 'NASpI: 75% of average wage up to the cap (+25% of the excess); paid here: 8 months' },
+  nld: { share: 0.70, base: 'gross', cap2026: 4300, months: 9, note: 'WW: 75% of last wage for 2 months, then 70%, up to the max daily wage; paid here: 70% for 9 months' },
+  fra: { share: 0.57, base: 'gross', cap2026: 4500, months: 12, note: 'ARE: 57% of reference gross wage; paid here: 12 months (under-53 rule)' },
+  jpn: { share: 0.60, base: 'gross', cap2026: 300000, months: 6, note: 'Employment insurance: 50-80% of wage by age/wage band (mid-career mostly 50-65%); paid here: 60% for 6 months' },
+  ita: { share: 0.75, base: 'gross', cap2026: 1800, months: 8, note: 'NASpI: 75% of average wage up to the cap (+25% of the excess); paid here: 8 months' },
   sgp: null,
-  bra: { shareOfNet: 0.80, cap2026: 2424, months: 5, note: 'Seguro-desemprego 2025: banded formula, max ~BRL 2,424, 3-5 installments; paid here: 80% capped, 5 months' },
-  ind: { shareOfNet: 0.50, cap2026: 10500, months: 3, note: 'Atal Beemit Vyakti Kalyan Yojana (ESIC): 50% of average wage for 90 days, insured low-wage workers; paid here: with the ESIC ceiling' },
-  che: { shareOfNet: 0.70, cap2026: 8645, months: 10, note: 'Swiss ALV: 70% (80% with children/low wage) of insured salary capped at CHF 12,350/mo; paid here: 70% for 10 months' },
-  swe: { shareOfNet: 0.80, cap2026: 27200, months: 10, note: 'A-kassa: 80% of wage up to SEK 34,000/mo for the first 200 days; paid here: 10 months (300-day max)' },
-  tur: { shareOfNet: 0.40, cap2026: 20000, months: 8, note: 'ISKUR: 40% of average gross, capped near 80% of the gross minimum wage; paid here: 8 months' }
+  bra: { share: 0.80, base: 'gross', cap2026: 2424, months: 5, fromYear: 1986, note: 'Seguro-desemprego 2025: banded formula, max ~BRL 2,424, 3-5 installments; paid here: 80% capped, 5 months' },
+  ind: { share: 0.50, base: 'gross', cap2026: 10500, months: 3, wageCeiling2026: 21000, note: 'Atal Beemit Vyakti Kalyan Yojana (ESIC): 50% of average wage for 90 days, insured low-wage workers; paid here: with the ESIC ceiling' },
+  che: { share: 0.70, base: 'gross', cap2026: 8645, months: 10, note: 'Swiss ALV: 70% (80% with children/low wage) of insured salary capped at CHF 12,350/mo; paid here: 70% for 10 months' },
+  swe: { share: 0.80, base: 'gross', cap2026: 27200, months: 10, note: 'A-kassa: 80% of wage up to SEK 34,000/mo for the first 200 days; paid here: 10 months (300-day max)' },
+  tur: { share: 0.40, base: 'gross', cap2026: 20000, months: 8, fromYear: 2002, note: 'ISKUR: 40% of average gross, capped near 80% of the gross minimum wage; paid here: 8 months' }
 };
 
 /* ---- Egypt wage tax, 2005 to 2019: Law 91/2005 art. 8 and art. 13 item 1 (v652 onward) ---------------------------------
@@ -1613,9 +1626,9 @@ export function isNoPersonalIncomeTaxCountry(countryId) {
 
 /* Plain-words reason for a month with no income tax due. Never returns a
    "tax-free jurisdiction" claim for a country that taxes income. */
-export function incomeTaxNote(countryId) {
+export function incomeTaxNote(countryId, year = REFERENCE_YEAR) {
   const prof = economyRow(TAX_PROFILES, countryId, 'TAX_PROFILES');
-  const cur = countryId === 'egy' ? 'EGP' : (countryId === 'gbr' ? '£' : countryId === 'usa' ? '$' : '');
+  const cur = countryId === 'egy' ? 'EGP ' : (countryId === 'gbr' ? '£' : countryId === 'usa' ? '$' : '');
   if (isNoPersonalIncomeTaxCountry(countryId)) {
     return `No personal income tax here, salaries are not taxed in ${countryId === 'uae' ? 'the UAE' : countryId === 'sau' ? 'Saudi Arabia' : 'this country'}.`;
   }
@@ -1623,7 +1636,11 @@ export function incomeTaxNote(countryId) {
   const maxRate = Math.max(...prof.incomeTaxBrackets2026.map(([, r]) => r));
   const maxPct = Number((maxRate * 100).toFixed(1));
   if (first && first[1] === 0 && first[0] !== Infinity) {
-    const threshold = first[0].toLocaleString('en-US');
+    /* Weak15-A: the note quoted the 2026 threshold in every year —
+       "0% on the first £12,570" in 1970, while the charge scaled
+       the band to that year's wages. The quoted threshold is now
+       the era-scaled band the charge actually uses. */
+    const threshold = Math.round(first[0] * Math.max(0.0001, wageFactor(countryId, year))).toLocaleString('en-US');
     return `0, no income tax was due on this month's income. This country taxes income progressively: 0% on the first ${cur}${threshold} a year, then up to ${maxPct}%.`;
   }
   return `0, no income tax was due on this month's income. This country taxes income progressively, up to ${maxPct}%.`;
@@ -1712,8 +1729,18 @@ export function isPensionCitizen(S) {
   if (S?.country === 'uae' || S?.country === 'sau') return citizen;
   return citizen || S?.legal?.residency?.kind === 'permanent_resident';
 }
-export function pensionShareFor(countryId, isCitizenOrPR = true) {
+export function pensionShareFor(countryId, isCitizenOrPR = true, year = REFERENCE_YEAR) {
   const s = economyRow(PENSION_SHARE_OF_SOCIAL, countryId, 'PENSION_SHARE_OF_SOCIAL');
+  /* Weak15-A: the UK row is the auto-enrolment employee minimum
+     (5% of gross = 0.625 of the 8% NI line), a scheme that began
+     in 2012 and reached 5% in 2019. It was charged in 1960. The
+     share now follows the staged minimum: nothing before 2012,
+     1% of gross to 2017, 3% in 2018, 5% from 2019 (modelled on
+     gross, as the row already was, not on qualifying earnings). */
+  if (countryId === 'gbr') {
+    const pctOfGross = year < 2012 ? 0 : year < 2018 ? 0.01 : year < 2019 ? 0.03 : 0.05;
+    return { share: pctOfGross / 0.08, modelled: true };
+  }
   return { share: isCitizenOrPR ? s.citizen : s.expat, modelled: s.modelled };
 }
 
@@ -1730,7 +1757,27 @@ export const EMPLOYER_PENSION_PCT = { aus: 0.12, gbr: 0.03 };
    pension at 9%; an expat in either country gets no employer pension, the
    end-of-service money is the expat payout instead. */
 const EMPLOYER_PENSION_PCT_CITIZEN_ONLY = { uae: 0.125, sau: 0.09 };
-export function employerPensionPctFor(countryId, isCitizenOrPR = true) {
+export function employerPensionPctFor(countryId, isCitizenOrPR = true, year = REFERENCE_YEAR) {
+  /* Weak15-A: neither employer rate is timeless. Australia's
+     Superannuation Guarantee began in 1992 at 3% and reached 12%
+     only in 2025; the UK auto-enrolment employer minimum began in
+     2012 at 1% and reached 3% in 2019. Both were paid at the
+     modern rate in 1960. Modelled step paths, whole years. */
+  if (countryId === 'aus') {
+    if (year < 1992) return 0;
+    if (year < 1996) return 0.03;
+    if (year < 2000) return 0.06;
+    if (year < 2002) return 0.08;
+    if (year < 2013) return 0.09;
+    if (year < 2014) return 0.0925;
+    if (year < 2021) return 0.095;
+    if (year < 2022) return 0.10;
+    if (year < 2023) return 0.105;
+    if (year < 2024) return 0.11;
+    if (year < 2025) return 0.115;
+    return 0.12;
+  }
+  if (countryId === 'gbr') return year < 2012 ? 0 : year < 2018 ? 0.01 : year < 2019 ? 0.02 : 0.03;
   if (EMPLOYER_PENSION_PCT[countryId]) return EMPLOYER_PENSION_PCT[countryId];
   return isCitizenOrPR ? (EMPLOYER_PENSION_PCT_CITIZEN_ONLY[countryId] || 0) : 0;
 }
@@ -1751,7 +1798,7 @@ export function computePayslip(monthlyGross, countryId, year = REFERENCE_YEAR, i
   const overtimePay = workMode === 'overtime' ? computeOvertimePay(baseGross, countryId) : 0;
   const gross = Math.round(baseGross + overtimePay);
   const pay = computeMonthlyNetPay(gross, countryId, year, isCitizenOrPR, opts.household || null);
-  const pension = pensionShareFor(countryId, isCitizenOrPR);
+  const pension = pensionShareFor(countryId, isCitizenOrPR, year);
   /* v2.18 W2 — pay freeze: opts.payFrozen (with opts.payFreezeNote)
      marks the payslip, in plain words, and reports that the gross
      does not rise while the freeze lasts. The freeze itself is
@@ -1771,7 +1818,7 @@ export function computePayslip(monthlyGross, countryId, year = REFERENCE_YEAR, i
   const incomeTax = Math.round(pay.incomeTax);
   const socialSecurity = Math.max(0, gross - incomeTax - net);
   const pensionContribution = Math.round(socialSecurity * pension.share);
-  const employerPension = Math.round(gross * employerPensionPctFor(countryId, isCitizenOrPR));
+  const employerPension = Math.round(gross * employerPensionPctFor(countryId, isCitizenOrPR, year));
   return {
     baseGross,
     overtimePay,
