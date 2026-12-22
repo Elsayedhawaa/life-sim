@@ -61,9 +61,9 @@ const selCatOf = (uiState) => String((uiState && uiState.shopCat) || 'all');
 export function shopCategoryLabel(id) { const k = String(id ?? ''); return SHOP_CATEGORY_WORDS[k] || (k.charAt(0).toUpperCase() + k.slice(1)); }
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
-import{PEOPLE_REQUESTS,peopleRequestAmount}from '../systems/peopleAutonomy.js';
+import{peopleRequestAmount,peopleRequestLine}from '../systems/peopleAutonomy.js';
 import{personMind,canContactPerson}from '../systems/personMind.js';
-import{spouseMind,SPOUSE_DECISIONS,spouseRequestCost}from '../systems/spouseAutonomy.js';
+import{spouseMind,spouseRequestCost,spouseDecisionLine}from '../systems/spouseAutonomy.js';
 import{flyingDutyStatus}from '../systems/dutyEligibility.js';
 import {RURAL_CABIN} from '../data/ruralCabin.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
@@ -252,6 +252,7 @@ import {
   ROOM_SPECIALTY_REMODELS,
   furnishingOptions,
   roomItemSlots, roomItemOptions, roomItemsOf, roomItemCondition, roomItemResaleLocal, roomItemRunningLocal, roomItemAgeMonths,
+  finishingUpgradeQuote, propertyUpgradeQuote, repairRoomItemQuote,
   localPostgradQuote,
   localPostgradOptions,
   postgradParentsCanPay,
@@ -358,7 +359,9 @@ export function careerStatusWord(S) {
   const c = S?.career || {};
   if (isInJail(S)) return `In prison until ${S.legal.jail.untilYear}`;
   if (S?.legal?.military?.status === 'active_duty') return `Military Service (${S.legal.military.monthsRemaining}m left)`;
-  if (c.employed && c.job) return `${c.job.title} · ${c.job.employer}`;
+  /* Weak13-E: a bare old-save job read "undefined · undefined" in
+     the header. Only the recorded words print. */
+  if (c.employed && c.job) return [c.job.title, c.job.employer].filter(Boolean).join(' · ') || 'In work';
   if (c.retired) return 'Retired';
   /* v223 T10 - A FOUNDER OF A BUSINESS THAT TRADES. career.business keeps pointing at the first company he ever opened, so the
      header read "Founder · Hawaa Tech" for a company that closed for want of funding while the Businesses list showed
@@ -366,8 +369,8 @@ export function careerStatusWord(S) {
   const liveBiz = Array.isArray(c.businesses) && c.businesses.length
     ? c.businesses.find(b => b && !b.isBranch && !b.dead)
     : (c.business && !c.business.dead ? c.business : null);
-  if (liveBiz) return `Founder · ${liveBiz.name}`;
-  if (S?.education?.university) return `Student · ${S.education.university.name}`;
+  if (liveBiz) return liveBiz.name ? `Founder · ${liveBiz.name}` : 'Founder';
+  if (S?.education?.university) return S.education.university.name ? `Student · ${S.education.university.name}` : 'Student';
   if (Number(S?.player?.age) < 18) return Number(S?.player?.age) < 6 ? 'Before school' : `${S.education.schoolName || 'School Student'}`;
   /* v223 S14 - one wording for an adult with no work: the Today card says "No work right now", so the chip says the same. */
   return 'No work right now';
@@ -1654,26 +1657,10 @@ export function renderLegacyScreenHtml(S) {
      rel.lastContactYear exactly.
    - Frames are decorative: the existing cards below still carry every
      action. No new systems, no invented text. */
-export function portraitWallCloseness(p) {
-  const r = p.rel || {};
-  const vals = ['affection', 'trust', 'respect', 'chemistry'].map(k => Number(r[k]) || 0);
-  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-}
-export function portraitWallBondLabel(c) {
-  return c >= 75 ? 'very close' : c >= 55 ? 'close' : c >= 35 ? 'cordial' : 'distant';
-}
-/* A person who shares the player's home is not "not seen since" anyone: the
-   record's lastContactYear only counts trips and calls, so a parent at the
-   same table read as a stranger. Parents with no home of their own live in the
-   family home (see familyFortune.parentAssetsLine), so the frame says so. */
-export function portraitWallTouchLabel(S, p) {
-  const lastYear = Number(p?.rel?.lastContactYear) || 0;
-  const birthY = Number(S.player?.birthYear) || 0;
-  const atParentsHome = S?.housing?.mode === 'parents';
-  const sharesHome = (p?.role === 'mother' || p?.role === 'father') && (atParentsHome || !p?.assets?.home);
-  if (sharesHome) return 'Lives with you';
-  return lastYear >= S.year ? 'In touch this year' : (lastYear > birthY ? `Not seen since ${lastYear}` : '');
-}
+/* Portrait-wall bond words live in portraitWall.js; the public
+   names are re-exported by identity. */
+import { portraitWallCloseness, portraitWallBondLabel, portraitWallTouchLabel } from './portraitWall.js';
+export { portraitWallCloseness, portraitWallBondLabel, portraitWallTouchLabel };
 
 export function renderPortraitWallHtml(S, livingPeople) {
   if (!livingPeople || !livingPeople.length) return '';
@@ -1859,7 +1846,7 @@ function renderPeopleTabInnerHtml(S, uiState = {}) {
      second-guessed here. */
   const sub = peopleSubs.some(s => s.id === uiState.peopleSub) ? uiState.peopleSub : 'circle';
   const nav = peopleSubs.length > 1 ? renderSubtabs('people', peopleSubs, sub) : '';
-  const pendingAskHtml = Object.values(S.people || {}).filter(p => p && p.alive && ['friend','extended_kin','sibling','child','father','mother'].includes(p.role) && p.mind?.pending).map(p => `<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('');
+  const pendingAskHtml = Object.values(S.people || {}).filter(p => p && p.alive && p.role!=='spouse'&&p.role!=='boss' && p.mind?.pending).map(p => `<div class="card"><strong>${esc(p.firstName)}</strong>${renderPersonRequest(S,p)}</div>`).join('');
 
   if (sub === 'marriage') {
     return renderEditorialBannerHtml(pickDynamicBanner(S, 'people', 'marriage'), 'Relationships & Marriage') + nav + pendingAskHtml + renderMarriageSubtabHtml(S);
@@ -1900,7 +1887,7 @@ function renderPeopleTabInnerHtml(S, uiState = {}) {
     ...S.relations.childIds.flatMap(id => (S.people[id]?.childIds || []))
   ].filter(Boolean);
 
-  for (const p of Object.values(S.people || {})) { if (p && p.alive && ['friend','extended_kin','sibling','child','father','mother'].includes(p.role) && p.mind?.pending && !orderedIds.includes(p.id)) orderedIds.push(p.id); }
+  for (const p of Object.values(S.people || {})) { if (p && p.alive && p.role!=='spouse'&&p.role!=='boss' && p.mind?.pending && !orderedIds.includes(p.id)) orderedIds.push(p.id); }
   const seen = new Set();
   const livingPeople = [];
   const departedPeople = [];
@@ -2270,7 +2257,7 @@ function renderMarriageSubtabHtml(S) {
         </div>
       ` : ''}
 
-      ${spouses.map(sp=>{const r=sp.relationshipProgress;const m=spouseMind(S,sp);return `<div class="card"><strong>${esc(sp.firstName)} · ${r?.stage==='separated'?'Separated':'Together'}</strong><div class="muted">${m.ambition>65?'Ambitious · ':''}${m.thrift>65?'Careful with money · ':''}${m.independence>55?'Independent · ':''}${m.wantsChildren?'Wants children':'Does not want children'}</div>${m.pending&&S.year*12+S.month-m.pending.at<3?`<p>${esc(SPOUSE_DECISIONS[m.pending.kind])} <span class="muted">Waiting ${S.year*12+S.month-m.pending.at===0?'since this month':(S.year*12+S.month-m.pending.at)+' month'+(S.year*12+S.month-m.pending.at===1?'':'s')}; it closes unsettled after three months.</span>${m.pending.kind==='spending'?` · ${esc(formatMoney(spouseRequestCost(S,'spending'),S.country))}`:''}</p><button class="btn btn-sm" data-action="spouse-decision" data-spouse="${sp.id}" data-accept="yes">Agree</button> <button class="btn btn-sm" data-action="spouse-decision" data-spouse="${sp.id}" data-accept="no">Not now</button>`:''}${r?.affair&&r.affair.status!=='hidden'?'<p>Affair confirmed</p>':''}${r?.courtCase?`<p>${esc(r.courtCase.stage)} · ${Math.max(0,r.courtCase.dueAt-S.year*12-S.month)} mo</p>`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="counsel">Talking help</button>${r?.stage==='separated'?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="reconcile" ${r?.courtCase?'disabled':''}>Make peace</button>`:`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="separate">Separate</button>`}${r?.affair?.status==='discovered'?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="discuss">Discuss affair</button>`:''}<button class="btn btn-sm" data-action="toggle-baby" data-spouse="${sp.id}" ${r?.stage==='separated'?'disabled':''}>${(S.marriage.tryingBySpouse||{})[sp.id] || S.marriage.tryingForBaby ? `✓ Trying for Baby (Pause) with ${esc(sp.firstName)}` : `Try for a baby with ${esc(sp.firstName)}`}</button><button class="btn btn-sm" data-action="divorce" data-spouse="${sp.id}" data-mode="standard">Divorce ${esc(sp.firstName)} and sell what you own together</button><button class="btn btn-sm" data-action="divorce" data-spouse="${sp.id}" data-mode="standard" data-assets="buyout">Divorce ${esc(sp.firstName)}, keep home and car (buyout)</button></div></div>`;}).join('')}
+      ${spouses.map(sp=>{const r=sp.relationshipProgress;const m=spouseMind(S,sp);return `<div class="card"><strong>${esc(sp.firstName)} · ${r?.stage==='separated'?'Separated':'Together'}</strong><div class="muted">${m.ambition>65?'Ambitious · ':''}${m.thrift>65?'Careful with money · ':''}${m.independence>55?'Independent · ':''}${m.wantsChildren?'Wants children':'Does not want children'}</div>${m.pending&&S.year*12+S.month-m.pending.at<3?`<p>${esc(spouseDecisionLine(S,sp,m.pending))} <span class="muted">Waiting ${S.year*12+S.month-m.pending.at===0?'since this month':(S.year*12+S.month-m.pending.at)+' month'+(S.year*12+S.month-m.pending.at===1?'':'s')}; it closes unsettled after three months.</span>${m.pending.kind==='spending'?` · ${esc(formatMoney(spouseRequestCost(S,'spending'),S.country))}`:''}</p><button class="btn btn-sm" data-action="spouse-decision" data-spouse="${sp.id}" data-accept="yes">Agree</button> <button class="btn btn-sm" data-action="spouse-decision" data-spouse="${sp.id}" data-accept="no">Not now</button>`:''}${r?.affair&&r.affair.status!=='hidden'?'<p>Affair confirmed</p>':''}${r?.courtCase?`<p>${esc(r.courtCase.stage)} · ${Math.max(0,r.courtCase.dueAt-S.year*12-S.month)} mo</p>`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="counsel">Talking help</button>${r?.stage==='separated'?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="reconcile" ${r?.courtCase?'disabled':''}>Make peace</button>`:`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="separate">Separate</button>`}${r?.affair?.status==='discovered'?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="discuss">Discuss affair</button>`:''}<button class="btn btn-sm" data-action="toggle-baby" data-spouse="${sp.id}" ${r?.stage==='separated'?'disabled':''}>${(S.marriage.tryingBySpouse||{})[sp.id] || S.marriage.tryingForBaby ? `✓ Trying for Baby (Pause) with ${esc(sp.firstName)}` : `Try for a baby with ${esc(sp.firstName)}`}</button><button class="btn btn-sm" data-action="divorce" data-spouse="${sp.id}" data-mode="standard">Divorce ${esc(sp.firstName)} and sell what you own together</button><button class="btn btn-sm" data-action="divorce" data-spouse="${sp.id}" data-mode="standard" data-assets="buyout">Divorce ${esc(sp.firstName)}, keep home and car (buyout)</button></div></div>`;}).join('')}
       ${spouses.length > 0 ? `
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft)">
           ${S.marriage.pregnancy
@@ -2526,7 +2513,7 @@ function renderChildrenSubtabHtml(S) {
   `;
 }
 
-function renderPersonRequest(S,p){const m=personMind(S,p);if(!canContactPerson(S,p))return '<p class="muted">Taking space · Not accepting contact</p>';const q=m.pending;if(!q||p.role==='spouse'||!p.alive)return '';const now=S.year*12+S.month,waited=now-q.at,expiresAt=q.expiresAt??(q.at+3),left=expiresAt-now;/* Six-lives D: an expired ask is surfaced as closed, never an empty card with only a name; a childhood ask waits 13 months and the words read its own deadline, not a flat three. */if(left<=0)return `<div class="person-request"><p>${esc(PEOPLE_REQUESTS[q.kind]||q.kind)} <span class="muted">This request from ${esc(p.firstName)} waited ${waited} month${waited===1?'':'s'} without an answer and has closed unsettled.</span></p></div>`;return `<div class="person-request"><p>${esc(PEOPLE_REQUESTS[q.kind]||q.kind)}${q.kind==='money'?` · ${esc(formatMoney(peopleRequestAmount(S,p),S.country))}`:''} <span class="muted">Waiting ${waited===0?'since this month':waited===1?'one month':waited+' months'}; it closes unsettled in ${left} month${left===1?'':'s'} if unanswered.</span></p><button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="yes">${q.kind==='call'?'Answer':q.kind==='help'?'Make the time':'Help'}</button> <button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="no">Not now</button></div>`;}
+function renderPersonRequest(S,p){const m=personMind(S,p);if(!canContactPerson(S,p))return '<p class="muted">Taking space · Not accepting contact</p>';const q=m.pending;if(!q||p.role==='spouse'||!p.alive)return '';const now=S.year*12+S.month,at=q.at??now,waited=now-at,expiresAt=q.expiresAt??(at+3),left=expiresAt-now;/* Six-lives D: an expired ask is surfaced as closed, never an empty card with only a name; a childhood ask waits 13 months and the words read its own deadline, not a flat three. */if(left<=0)return `<div class="person-request"><p>${esc(peopleRequestLine(S,p,q))} <span class="muted">This request from ${esc(p.firstName)} waited ${waited} month${waited===1?'':'s'} without an answer and has closed unsettled.</span></p></div>`;return `<div class="person-request"><p>${esc(peopleRequestLine(S,p,q))}${q.kind==='money'?` · ${esc(formatMoney(peopleRequestAmount(S,p),S.country))}`:''} <span class="muted">Waiting ${waited===0?'since this month':waited===1?'one month':waited+' months'}; it closes unsettled in ${left} month${left===1?'':'s'} if unanswered.</span></p><button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="yes">${q.kind==='call'?'Answer':q.kind==='help'?'Make the time':'Help'}</button> <button class="btn btn-sm" data-action="people-decision" data-id="${p.id}" data-accept="no">Not now</button></div>`;}
 /* v619 - A SPEND FROM A PERSON CARD IS TWO TAPS. The home buttons spent 37,450 EGP on one tap and carried no price, and
    the retirement pledge is a monthly commitment taken the same way. The first tap names the amount, the second spends it;
    the pending choice lives in this module, not in the save, so a reload forgets it. */
@@ -3042,12 +3029,17 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
 
   const clubRows = (level) => clubsOpenIn(level, S.year, S.month).map(c => {
     const joined = (edu.clubs || []).includes(c.id);
-    const allowed = level === 'school' ? (age >= 6 && age <= 17 && inSchool) : !!edu.university;
+    /* Weak13-A: two clubs at a time at each level (modelled), the same
+       cap joinClub enforces, said on the card before the click. */
+    const clubCapReached = (edu.clubs || []).filter(id => CLUBS.find(x => x.id === id)?.level === level).length >= 2;
+    const allowed = (level === 'school' ? (age >= 6 && age <= 17 && inSchool) : !!edu.university) && !clubCapReached;
     /* GAME DESIGN (mine, unsourced): a school-age child who is simply
        not enrolled was told "School years over" — wrong, their school
        years are NOT over. Three honest reasons: too young, not
        enrolled, or genuinely past school age. */
-    const lockReason = level === 'school'
+    const lockReason = clubCapReached && !joined
+      ? `You are already in two ${level} clubs. Two at a time is the limit (modelled).`
+      : level === 'school'
       ? (age < 6 ? 'Opens at age 6' : age > 17 ? 'School years over' : 'Enrol at a school first')
       : 'Enrol at university first';
     /* v399 CLUB CARDS. DESIGN CALL (mine): clubs use the same cream card as exams: status icon, name, the club's own description, a chip
@@ -3951,20 +3943,27 @@ export function renderTicketWalletHtml(S) {
   return plans.map(p => {
     const dest = ALL_VACATIONS.find(v => v.id === p.destId);
     const q = dest ? tripExecutionQuote(S, dest) : null;
-    const month = String(p.departMonth).padStart(2, '0');
+    /* Weak13-E: a bare old-save plan printed "undefined/undefined"
+       and "undefined days" on its ticket. Only recorded words
+       print; the destination's own name stands in where the plan
+       kept none. */
+    const departWords = Number.isFinite(Number(p.departYear)) && p.departYear
+      && Number(p.departMonth) >= 1 && Number(p.departMonth) <= 12
+      ? `${p.departYear}/${String(p.departMonth).padStart(2, '0')}` : 'Departure not recorded';
+    const daysWords = Number(p.days) > 0 ? `${Number(p.days)} day${Number(p.days) === 1 ? '' : 's'}` : 'Days not recorded';
     const taken = p.status === 'taken';
     const cancelled = p.status === 'cancelled';
     return `
       <div class="tkt${taken ? ' tkt-taken' : ''}">
         <div class="tkt-stub">
           <span class="tkt-kicker">${taken ? 'Taken' : cancelled ? 'Cancelled' : 'Planned'}</span>
-          <strong class="tkt-dest">${esc(p.name)}</strong>
-          <span class="tkt-when mono">${esc(String(p.departYear))}/${esc(month)}</span>
-          <span class="tkt-days">${esc(String(p.days))} day${Number(p.days) === 1 ? '' : 's'}</span>
+          <strong class="tkt-dest">${esc(p.name || dest?.name || 'Trip not named')}</strong>
+          <span class="tkt-when mono">${esc(departWords)}</span>
+          <span class="tkt-days">${esc(daysWords)}</span>
         </div>
         <div class="tkt-body">
           <div class="tkt-rows">
-            <span class="tkt-row"><span>Travel estimate</span><strong class="figs">${esc(formatMoney(p.costLocal, S.country))}</strong></span>
+            <span class="tkt-row"><span>Travel estimate</span><strong class="figs">${esc(formatMoney(Number(p.costLocal) || 0, S.country))}</strong></span>
             ${q ? `<span class="tkt-row"><span>Total at today's prices</span><strong class="figs">${esc(formatMoney(q.total, S.country))}</strong></span>` : ''}
             <span class="tkt-row"><span>Visa</span><strong>${p.visaNeeded ? esc(p.visaLabel || 'Needed') : 'Not needed'}</strong></span>
             ${taken && p.takenYear ? `<span class="tkt-row"><span>Taken</span><strong>${esc(String(p.takenYear))}</strong></span>` : ''}
@@ -3973,14 +3972,14 @@ export function renderTicketWalletHtml(S) {
                sentence that ran eight lines down the ticket at 390px. Papers
                are a list, not a figure, so they read as a paragraph under the
                rows now. */ ''}
-          ${(p.papers || []).length ? `<p class="tkt-papers"><span class="tkt-papers-label">Papers on the plan</span>${esc((p.papers || []).join(' · '))}</p>` : ''}
+          ${Array.isArray(p.papers) && p.papers.length ? `<p class="tkt-papers"><span class="tkt-papers-label">Papers on the plan</span>${esc(p.papers.join(' · '))}</p>` : ''}
           ${taken
             ? `<span class="tkt-stamp">Taken</span>`
             : cancelled
             ? `<span class="tkt-stamp">Cancelled</span>`
             : `<div class="tkt-actions">
-                <button class="btn btn-sm btn-primary" data-action="take-trip" data-id="${esc(p.destId)}" ${q?.ok ? '' : 'disabled'}>Take This Trip</button>
-                <button class="btn btn-sm" data-action="cancel-trip" data-id="${esc(p.id)}">Cancel plan</button>
+                <button class="btn btn-sm btn-primary" data-action="take-trip" data-id="${esc(p.destId || '')}" ${q?.ok ? '' : 'disabled'}>Take This Trip</button>
+                <button class="btn btn-sm" data-action="cancel-trip" data-id="${esc(p.id || '')}">Cancel plan</button>
                 ${q && !q.ok ? `<span class="muted ui-note-xs">${esc(q.reason)}</span>` : ''}
               </div>`}
         </div>
@@ -4169,12 +4168,14 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
         <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft)">
           <details class="tap-section" data-panel="home-finish-${esc(curProp.id)}"><summary><span>1. How finished the inside is</span><span class="hud-pill">${esc(finishWord(curProp.finishing))} · tap to open</span></summary>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-            ${FINISHING_TIERS.map(ft => `
-              <button type="button" class="btn btn-sm ${curProp.finishing === ft.id ? 'btn-navy' : ''}" data-action="upgrade-finish" data-pid="${curProp.id}" data-fid="${ft.id}" ${curProp.finishing === ft.id ? 'disabled' : ''}>
-                ${esc(finishTierLabel(ft, curProp.country || S.country).split('(')[0].trim())}
+            ${FINISHING_TIERS.map(ft => { const q = finishingUpgradeQuote(S, curProp, ft.id);
+              const name = esc(finishTierLabel(ft, curProp.country || S.country).split('(')[0].trim());
+              return `
+              <button type="button" class="btn btn-sm ${curProp.finishing === ft.id ? 'btn-navy' : ''}" data-action="upgrade-finish" data-pid="${curProp.id}" data-fid="${ft.id}" ${q.ok ? '' : 'disabled'}>
+                ${name}${q.ok ? `, ${esc(formatMoney(q.costLocal, S.country))}` : ''}
               </button>
-              ${curProp.finishing === ft.id ? lockReason('Already your finish', 'Choose a different finish to change it') : ''}
-            `).join('')}
+              ${q.ok ? '' : lockReason(curProp.finishing === ft.id ? 'Already your finish' : ft.availableFrom && S.year < ft.availableFrom ? `Not around yet in ${S.year}` : 'Lower than your finish', curProp.finishing === ft.id ? 'Choose a higher finish to change it' : ft.availableFrom && S.year < ft.availableFrom ? 'Choose a finish that exists in this year' : 'Only a higher finish is an upgrade')}
+            `; }).join('')}
           </div>
           </details>
 
@@ -4230,7 +4231,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
                     <div class="furnish-card">
                       <div class="furnish-body">
                         <div class="furnish-name">${esc(o.styleName)}</div>
-                        <div class="furnish-line">Happiness +${o.moodBonus} · ${valueTxt} · about ${esc(aboutMoney(o.maintenancePerYear, S.country))} a year to keep</div>
+                        <div class="furnish-line">Happiness +${o.moodBonus} · ${valueTxt} · about ${esc(aboutMoney(o.maintenancePerYear, S.country))} a year to keep (estimate, charged monthly)</div>
                         <details class="furnish-more"><summary>What you get</summary>
                           <div class="furnish-art"><img decoding="async" src="${esc(o.drawing)}" alt="${esc(o.styleName)} style for the ${esc(rm.name)}" loading="lazy"></div>
                           <p class="furnish-desc">${esc(o.description)}</p>
@@ -4281,7 +4282,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
                         <summary class="furnish-room-head"><span class="ui-note-sm">${head}</span><span class="muted" style="font-size:0.75rem">tap</span></summary>
                         ${rec ? `<div class="furnish-line">Bought ${esc(monthNameOf(rec.boughtMonth))} ${rec.boughtYear} for ${esc(formatMoney(rec.priceLocal, S.country))} · worth now ${esc(formatMoney(roomItemResaleLocal(S, rec), S.country))}${run ? ` · runs about ${esc(formatMoney(run, S.country))} a month (estimate)` : ''}${cond <= 0 ? ' · stopped working' : cond <= 25 ? ' · failing, costs more to run' : ''}</div>
                         <div class="ui-cluster">
-                          ${cond <= 50 ? `<button class="btn btn-sm" data-action="repair-room-item" data-pid="${curProp.id}" data-room="${rm.no}" data-slot="${slot.key}">Repair it</button>` : ''}
+                          ${cond <= 50 ? `<button class="btn btn-sm" data-action="repair-room-item" data-pid="${curProp.id}" data-room="${rm.no}" data-slot="${slot.key}">Repair it, ${esc(formatMoney(repairRoomItemQuote(S, curProp, rm.no, slot.key).costLocal, S.country))}</button>` : ''}
                           <button class="btn btn-sm" data-action="sell-room-item" data-pid="${curProp.id}" data-room="${rm.no}" data-slot="${slot.key}">Sell it, ${esc(formatMoney(roomItemResaleLocal(S, rec), S.country))}</button>
                         </div>` : ''}
                         ${shown.length ? `<div class="furnish-line">${rec ? 'Replace it with:' : 'Buy one:'}</div>
@@ -4307,8 +4308,10 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
               { k: 'generator', l: '⚡ Silent Backup Generator' }
             ].filter(u => !curProp.isUnit || ['smart_security', 'home_gym'].includes(u.k)).map(u => {
               const has = (curProp.upgrades || []).includes(u.k)||(u.k==='pool'&&curProp.hasPool);
-              return `<button class="btn btn-sm ${has ? 'btn-navy' : ''}" data-action="install-upgrade" data-pid="${curProp.id}" data-upg="${u.k}" ${has ? 'disabled' : ''}>${has ? '✓ ' : ''}${esc(u.l)}</button>`;
+              const q = propertyUpgradeQuote(S, curProp, u.k);
+              return `<button class="btn btn-sm ${has ? 'btn-navy' : ''}" data-action="install-upgrade" data-pid="${curProp.id}" data-upg="${u.k}" ${has || !q.ok ? 'disabled' : ''}>${has ? '✓ ' : ''}${esc(u.l)}${has ? '' : q.ok ? `, ${esc(formatMoney(q.costLocal, S.country))}` : ` (not around yet in ${S.year})`}</button>`;
             }).join('')}
+            <div class="muted ui-note-xs" style="width:100%">Prices are modelled estimates, charged once when you tap.</div>
           </div>
           </details>
 
@@ -4395,7 +4398,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
                 const shopOffer = u.kind === 'shop' && !tenant ? shopOfferFor(S, u) : null;
                 const shopLocal = n => formatMoney(Math.round(convertCurrency(Math.round(n), u.country || S.country, S.country, S.year)), S.country);
                 const tenantStays = tenant ? `, tenant stays (${tenant.name})` : '';
-                const status = u.convertingToPenthouse ? `Being made into a penthouse with the rest of the top floor (${pr.penthouseConversion?.state === 'permit' ? 'waiting for the permit' : 'work under way'}, about ${Math.max(1, Math.round(Number(pr.penthouseConversion?.monthsLeft) || 1))} months left). It cannot be rented, sold or lived in until the penthouse is finished.`
+                const status = u.convertingToPenthouse ? `Being made into a penthouse with the rest of the top floor (${pr.penthouseConversion?.state === 'permit' ? 'waiting for the permit' : 'work under way'}, about ${Math.max(1, Math.round(Number(pr.penthouseConversion?.monthsLeft) || 1))} month${Math.max(1, Math.round(Number(pr.penthouseConversion?.monthsLeft) || 1)) === 1 ? '' : 's'} left). It cannot be rented, sold or lived in until the penthouse is finished.`
                   : u.salePending ? (u.salePending.accepted ? `Offer accepted, closes next month${tenantStays}` : u.salePending.bestOffer ? `${u.salePending.bestOffer.buyer} offers about ${formatMoney(u.salePending.bestOffer.amount,S.country)} (asking about ${formatMoney(u.salePending.asking,S.country)})${tenantStays}` : `Listed for sale, asking about ${formatMoney(u.salePending.asking||0,S.country)}, waiting for a buyer${tenantStays}`)
                   : u.ownerOccupied ? 'You live here'
                   : u.rentedOut && u.tenantMode === 'short_term' ? `Rent to holiday guests, about ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)}/mo`
@@ -4406,7 +4409,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
                   : u.kind === 'office' ? `Empty office. Rent it to a business, or sell it.`
                   : `Empty, would rent for about ${formatMoney(effectiveMonthlyRentLocal(S, u), S.country)} a month`;
                 return `${floorHead}<div class="item-row unit-row" data-unit-row="${pr.id}" data-status="${u.rentedOut?'rented':u.ownerOccupied?'lived':'empty'}" data-kind="${u.kind||'flat'}" data-search="${esc((u.unitLabel+' '+(u.kind||'flat')+' floor '+(u.floor||0)).toLowerCase())}" style="width:100%"><div class="item-row-main">
-                  <strong>${esc(u.unitLabel)}</strong> <span class="muted">${u.kind === 'shop' ? `Ground floor · ${u.areaM2} m² · ${u.shopFrontage} m wide on the street` : u.kind === 'office' ? `Floor ${u.floor} · ${u.areaM2} m² office · ${u.rooms} room(s) · ${u.bathrooms} toilet(s)` : `${flatPhrase(u, pr)} · ${u.bedrooms ? `${u.bedrooms} bed` : 'studio'} · ${u.bathrooms} bath${u.isPenthouse ? ` · terrace ${u.terraceM2} m²` : ''}`} · value ${esc(formatMoney(u.valueInPlayerMoney, S.country))} · condition ${Math.round(u.conditionPct ?? 100)}%</span>                  <span>${esc(status)}</span></div>
+                  <strong>${esc(u.unitLabel)}</strong> <span class="muted">${u.kind === 'shop' ? `Ground floor · ${u.areaM2} m² · ${u.shopFrontage} m wide on the street` : u.kind === 'office' ? `Floor ${u.floor} · ${u.areaM2} m² office · ${u.rooms} room${Number(u.rooms)===1?'':'s'} · ${u.bathrooms} toilet${Number(u.bathrooms)===1?'':'s'}` : `${flatPhrase(u, pr)} · ${u.bedrooms ? `${u.bedrooms} bed` : 'studio'} · ${u.bathrooms} bath${u.isPenthouse ? ` · terrace ${u.terraceM2} m²` : ''}`} · value ${esc(formatMoney(u.valueInPlayerMoney, S.country))} · condition ${Math.round(u.conditionPct ?? 100)}%</span>                  <span>${esc(status)}</span></div>
                   <details class="unit-actions"><summary>Tap for actions</summary><div class="ui-cluster ui-cluster-tight">
                     ${pr.salePending ? '<span class="hud-pill">Whole building listed for sale</span>' : u.convertingToPenthouse ? '<span class="hud-pill">Penthouse work under way</span>' : u.ownerOccupied ? '<span class="hud-pill">Your home</span>' : u.salePending ? (u.salePending.bestOffer&&!u.salePending.accepted?`<button class="btn btn-sm" data-action="sale-accept" data-id="${u.id}">Accept about ${esc(formatMoney(u.salePending.bestOffer.amount,S.country))}</button><button class="btn btn-sm" data-action="sale-counter" data-id="${u.id}">Ask for more</button><button class="btn btn-sm" data-action="sale-wait" data-id="${u.id}">Wait for another buyer</button>`:'<button class="btn btn-sm" disabled>Waiting for a buyer</button>') + (u.salePending.accepted ? '' : `<button class="btn btn-sm" data-action="sale-withdraw" data-id="${u.id}">Call off the sale</button>`) : `                      ${shopOffer ? `<button class="btn btn-sm" data-action="shop-offer-accept" data-id="${u.id}">Accept ${esc(shopLocal(shopOffer.offerNative))} a month</button>${shopOffer.status !== 'countered' && shopOffer.marketNative > shopOffer.offerNative ? `<button class="btn btn-sm" data-action="shop-offer-counter" data-id="${u.id}" data-rent="${shopOffer.marketNative}">Ask for the market rent, ${esc(shopLocal(shopOffer.marketNative))} a month</button><button class="btn btn-sm" data-action="shop-offer-counter" data-id="${u.id}" data-rent="${Math.round((shopOffer.offerNative + shopOffer.marketNative) / 2)}">Ask halfway, ${esc(shopLocal(Math.round((shopOffer.offerNative + shopOffer.marketNative) / 2)))} a month</button>` : ''}<button class="btn btn-sm" data-action="shop-offer-decline" data-id="${u.id}">Say no</button>`
                       : !u.rentedOut ? (u.kind === 'shop' || u.kind === 'office' ? `<button class="btn btn-sm" data-action="unit-rent" data-id="${u.id}">Rent to a business</button>` : `<button class="btn btn-sm" data-action="unit-rent" data-id="${u.id}">Rent out</button><button class="btn btn-sm" data-action="unit-holiday" data-id="${u.id}">Rent to holiday guests</button>`) : ''}
@@ -4443,10 +4446,10 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
               const planRow=(plan,label,complaint)=>{const q=redevelopmentQuote(S,pr.id,{neighbourPlan:plan});return `<div><button class="btn btn-sm" data-action="demolish-prop" data-id="${pr.id}"${plan!=='normal'?` data-plan="${plan}"`:''}>${label}</button> <span class="muted">${esc(formatMoney(q.totalToClear,S.country))} in all · ${q.demolition.months} month${q.demolition.months===1?'':'s'} clearing · ${complaint}</span></div>`;};
               return `<details class="demolish-menu" style="width:100%"><summary><strong>Demolish</strong> <span class="muted">Pull it down and build again · ${rq.plotM2} m² plot stays yours · a tower, building or office can cover 80-90% of the plot</span></summary>${planRow('normal','Normal','day hours, neighbours told')}${planRow('careful','Careful','neighbours told first, screens up, fewest complaints')}${planRow('rushed','Rushed','long hours, sooner, neighbours may complain')}${rq.livesHere?'<div class="muted">You live here, so you move out first.</div>':''}</details>`;})()}
               ${(()=>{if(!pr.units?.length)return '';const pq=penthouseConversionQuote(S,pr.id);const fm=n=>esc(formatMoney(n,S.country));
-                if(pr.penthouseConversion)return `<div class="muted" style="width:100%">Top floor is being made into a penthouse: ${pr.penthouseConversion.state==='permit'?'waiting for the permit':'work under way'}, about ${Math.max(1,Math.round(Number(pr.penthouseConversion.monthsLeft)||1))} months left. The top flats cannot be rented, sold or lived in until it is finished.</div>`;
+                if(pr.penthouseConversion)return `<div class="muted" style="width:100%">Top floor is being made into a penthouse: ${pr.penthouseConversion.state==='permit'?'waiting for the permit':'work under way'}, about ${Math.max(1,Math.round(Number(pr.penthouseConversion.monthsLeft)||1))} month${Math.max(1,Math.round(Number(pr.penthouseConversion.monthsLeft)||1))===1?'':'s'} left. The top flats cannot be rented, sold or lived in until it is finished.</div>`;
                 if(pq.blockers.length)return `<div class="muted" style="width:100%">Make the top floor a penthouse: ${esc(pq.blockers[0])}</div>`;
                 const tenantBit=pq.tenants.length?` ${pq.tenants.map(x=>esc(x.name)).join(', ')} on the top floor ${pq.tenants.length===1?'leaves':'leave'} and ${pq.tenants.length===1?'is':'are'} settled for about ${fm(pq.tenantCost)} (deposit back, plus up to six months of rent left).`:'';
-                return `<button class="btn btn-sm" data-action="penthouse-convert" data-id="${pr.id}">Make the top floor a penthouse · ${fm(pq.totalPlayer)} in all</button><div class="muted" style="width:100%">Floor ${pq.topFloor}: ${pq.topUnits.length} flat${pq.topUnits.length===1?'':'s'} (${pq.areaM2} m²) join into one penthouse with a ${pq.terraceM2} m² terrace. Permit about ${pq.permitMonths} months (fee ${fm(pq.permitFeePlayer)}), then work about ${pq.workMonths} months (${fm(pq.workPlayer)}).${tenantBit} The top floor stands empty until it is done. Building worth about ${fm(pq.valueAfter)}, up from ${fm(pq.valueBefore)}; penthouse rent about ${fm(pq.rentAfterLocal)} a month against about ${fm(pq.rentBeforeLocal)} for the top flats (estimate).</div>`;})()}
+                return `<button class="btn btn-sm" data-action="penthouse-convert" data-id="${pr.id}">Make the top floor a penthouse · ${fm(pq.totalPlayer)} in all</button><div class="muted" style="width:100%">Floor ${pq.topFloor}: ${pq.topUnits.length} flat${pq.topUnits.length===1?'':'s'} (${pq.areaM2} m²) join into one penthouse with a ${pq.terraceM2} m² terrace. Permit about ${pq.permitMonths} month${pq.permitMonths===1?'':'s'} (fee ${fm(pq.permitFeePlayer)}), then work about ${pq.workMonths} month${pq.workMonths===1?'':'s'} (${fm(pq.workPlayer)}).${tenantBit} The top floor stands empty until it is done. Building worth about ${fm(pq.valueAfter)}, up from ${fm(pq.valueBefore)}; penthouse rent about ${fm(pq.rentAfterLocal)} a month against about ${fm(pq.rentBeforeLocal)} for the top flats (estimate).</div>`;})()}
             </div>
           </div>
           </details>
@@ -5842,8 +5845,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + requestBtn + wo + '</div></div>';
       }).join('') + '</div>';
     })()}
-    ${(S.money.personalReceivables||[]).some(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_'))?'<div class="card"><h3>Personal Loans You Funded</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_')).map(l=>'<div class="item-row"><span>'+esc(S.people[l.personId]?.firstName||'Borrower')+' · Owed '+esc(formatMoney(l.balance,l.country))+' · Due '+MONTH_NAMES[(l.dueAt-1)%12]+' '+Math.floor((l.dueAt-1)/12)+((S.year*12+S.month)>l.dueAt?' · '+((S.year*12+S.month)-l.dueAt)+' month'+(((S.year*12+S.month)-l.dueAt)===1?'':'s')+' overdue':'')+' · Actual available savings limit collection.</span><button class="btn btn-sm" data-action="collect-personal-loan" data-id="'+esc(l.id)+'">Request repayment</button></div>').join('')+'</div>':''}
-    ${(S.money.personalReceivables||[]).some(l=>l.status==='written_off')?'<div class="card"><h3>Loans you gave up on</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='written_off').map(l=>'<p>'+esc(S.people[l.personId]?.firstName||'Borrower')+' · '+esc(formatMoney(l.writtenOff,l.country))+' · '+esc(l.reason)+'</p>').join('')+'</div>':''}
+    ${(S.money.personalReceivables||[]).some(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_'))?'<div class="card"><h3>Personal Loans You Funded</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='open'&&!String(l.id).startsWith('receivable_prop_')).map(l=>'<div class="item-row"><span>'+esc(S.people[l.personId]?.firstName||'Borrower')+' · Owed '+esc(formatMoney(Number(l.balance)||0,l.country||S.country))+(Number.isFinite(l.dueAt)?' · Due '+MONTH_NAMES[((l.dueAt-1)%12+12)%12]+' '+Math.floor((l.dueAt-1)/12)+((S.year*12+S.month)>l.dueAt?' · '+((S.year*12+S.month)-l.dueAt)+' month'+(((S.year*12+S.month)-l.dueAt)===1?'':'s')+' overdue':''):' · Due date not recorded')+' · Actual available savings limit collection.</span><button class="btn btn-sm" data-action="collect-personal-loan" data-id="'+esc(l.id)+'">Request repayment</button></div>').join('')+'</div>':''}
+    ${(S.money.personalReceivables||[]).some(l=>l.status==='written_off')?'<div class="card"><h3>Loans you gave up on</h3>'+(S.money.personalReceivables||[]).filter(l=>l.status==='written_off').map(l=>'<p>'+esc(S.people[l.personId]?.firstName||'Borrower')+' · '+esc(formatMoney(Number(l.writtenOff)||0,l.country||S.country))+' · '+esc(l.reason)+'</p>').join('')+'</div>':''}
     ${renderBlockedAccountHtml(S)}
     ${minorFin ? `<div class="card"><p class="muted" style="margin:0">You are ${S.player.age}. This page is your pocket money and what it bought. Bank accounts in your own name, deposits, cards, loans and gold open at 18; until then ${esc(parentsSubjectVerb(S, 'cover', 'covers'))} housing, food and school.</p></div>` : renderFinanceChartsHtml(S)}
     ${minorFin ? '' : renderWorldMarketPanelHtml(S)}
@@ -7902,7 +7905,7 @@ function renderVisaOutcomesHtml(S) {
       ${pending.map(a => `<div class="muted" style="line-height:1.7;margin-bottom:8px"><strong>Waiting:</strong> ${esc(a.label)} — ${a.decisionDate
         ? `decision due ${esc(a.decisionDate)} (${a.monthsLeft === 0 ? 'this month' : `about ${a.monthsLeft} month${a.monthsLeft === 1 ? '' : 's'} left`}${a.interview ? ', interview first' : ''}).`
         : 'no decision date is on the record, so it is decided when time next moves.'} You do not hold it until the decision lands.
-        <button class="btn btn-sm" data-action="withdraw-visa" data-key="${esc(a.key || '')}">Withdraw ${a.label === 'Application' ? 'Visa application' : `${esc(a.label)} application`} (fee not returned)</button></div>`).join('')}
+        <button class="btn btn-sm" data-action="withdraw-visa" data-key="${esc(a.key || '')}">Withdraw ${esc(/^application$/i.test(a.label) ? 'Visa application' : /application$/i.test(a.label) ? a.label : a.label + ' application')} (fee not returned)</button></div>`).join('')}
       ${decisions.length ? `<details class="tap-section" data-panel="visa-decisions"><summary><span>Decisions on your record</span><span class="hud-pill">${decisions.length} decision${decisions.length === 1 ? '' : 's'} · latest: ${esc(visaDecisionLabel(latest))} — ${esc(visaOutcomeWords(latest))}, ${esc(visaDecisionDateWords(latest))} · tap to open</span></summary>
         <div class="muted" style="line-height:1.7">${[...decisions].reverse().map(d => `<div><strong>${esc(visaDecisionLabel(d))}:</strong> ${esc(visaOutcomeWords(d))}${d.reason ? ` — ${esc(d.reason)}` : ''} (${esc(visaDecisionDateWords(d))}).</div>`).join('')}</div>
       </details>` : ''}
