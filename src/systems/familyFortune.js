@@ -11,7 +11,7 @@
 import { recordJournal, recordJournalCapped, seedJournalCapFromJournal, walletMove, recordLedgerEntry, queueScene, wealthClassOf, ensureWealthClass, nextId, MONTH_NAMES } from '../core/schema.js';
 import { parentsWording } from '../core/stateTruth.js';
 import { pruneMemories } from './npcMemory.js';
-import { eraLocalCost, eraLocalHouseCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
+import { eraLocalCost, eraLocalHouseCost, eraLocalRentCost, eraUsdCost, inflationRate, eraDepositRates, convertCurrency } from '../data/economy.js';
 import { NEIGHBORHOODS_BY_COUNTRY } from '../data/megaRealEstate.js';
 import { estateChargePlan } from './companyEstate.js';
 import { estateSettlement } from './estateShares.js';
@@ -2217,7 +2217,7 @@ export function resolveHome(S, how) {
   const res = finalizePropertyPurchase(S, {
     catalogId: h.id, name: h.name, country: S.country, city: h.city, tier: h.tier, rooms: h.rooms,
     shape: shapeForKind(h.kind), areaM2: h.areaM2,
-    nativeValue: o.price, nativeMonthlyRent: Math.round(eraLocalCost(h.monthlyRent2026 || 0, S.country, S.year)),
+    nativeValue: o.price, nativeMonthlyRent: Math.round(eraLocalRentCost(h.monthlyRent2026 || 0, S.country, S.year)),
     downInPlayerLocal: 0, happinessBoost: (h.happinessBoost || 4) + 4
   }, null, { moveIn: how === 'live', gift: true });
   if (!res.ok) return res;
