@@ -221,7 +221,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      people on the street, where this shop's trade is actually decided. */
   const unmanagedMult = businessIsManaged(S, biz) ? 1 : unmanagedRevenueMult(biz);
   const chainLevers = catalogueBiz
-    ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) }
+    ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) + (Number(me.footfallShare) || 0) }
     : leversPre;
   /* v614 - the cause the screen line is priced against has to reach the engine, or the replay is the month it is meant to
      be compared with and every line comes back zero. */
@@ -347,6 +347,12 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      live here - a negative costAdd is its own Staff savings line and never a floor on other, and v775's recorded-total case
      writes no line at all - is documented there, once. */
   applyStaffSavingsFold(biz, pl, me);
+  /* Weak9-B: what the month-effects fold put INTO other costs, named so
+     the rebuilds below (floor cap, recorded total) cannot silently
+     wipe it — a fruit stall's 204,000 stock delivery printed its note
+     and charged nothing because the floor-cap rebuild replaced other. */
+  pl.monthEffectCostInOther = Math.max(0, (Number(me.costAdd) || 0) - (Number(me._roleCostAdd) || 0))
+    + Math.max(0, Math.round((Number(me._roleCostAdd) || 0) * roleScale));
   if (me.notes.length > 0) {
     pl.monthEffectNotes = [...(pl.monthEffectNotes || []), ...me.notes];
     pl.monthEffectsApplied = true;
@@ -678,7 +684,10 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
       /* v876 - the trade cost is one of the lines the call above prices, on the served takings, so it is read back from the
          lines rather than scaled a second time here: adding it again charged the shop twice for one cost. */
       pl.tradeCost = (Array.isArray(pl.overheads) ? (pl.overheads.find(o => o.id === 'tradeCost') || {}).amount : 0) || tradeCostServed;
-      pl.other = Math.max(0, Math.round(goodsServed + ohTotal));
+      /* Weak9-B: the rebuild keeps the month-effect costs already in
+         other (a stock delivery, overtime, marketing goods) — they are
+         real bills, not part of the goods the floor turned away. */
+      pl.other = Math.max(0, Math.round(goodsServed + ohTotal + (Number(pl.monthEffectCostInOther) || 0)));
       pl.stockServedShare = Number(servedShare.toFixed(4));
     }
   }
@@ -699,7 +708,7 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
     const namedFloor = Math.round((Number(pl.rent) || 0) + (Number(pl.wages) || 0) + (Number(pl.manager) || 0) + (Number(pl.employerCosts) || 0));
     const effectiveTotal = Math.max(scaledTotal, namedFloor);
     pl.costFloorRaised = effectiveTotal > scaledTotal ? effectiveTotal - scaledTotal : 0;
-    pl.other = effectiveTotal - pl.namedInsideCost + (Number(pl.decisionCost) || 0) + (Number(pl.safetyCost) || 0);
+    pl.other = effectiveTotal - pl.namedInsideCost + (Number(pl.decisionCost) || 0) + (Number(pl.safetyCost) || 0) + (Number(pl.monthEffectCostInOther) || 0); /* Weak9-B: month-effect bills sit on top of the row's total, as decision and safety costs already did */
     pl.costContradiction = pl.namedInsideCost + ohTotal > scaledTotal ? pl.namedInsideCost + ohTotal - scaledTotal : 0;
     pl.costContradictionNote = pl.costContradiction > 0
       ? 'The row records ' + scaledTotal + ' a month of total cost for a month this size, and the wages, rent and other costs it carries come to ' + (pl.namedInsideCost + ohTotal) + ': the row is too low for the people the trade takes, and the shortfall is ' + pl.costContradiction + '.'

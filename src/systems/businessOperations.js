@@ -1,11 +1,11 @@
 import { businessBookCurrency, setBookCurrency, getBookCurrency } from '../core/businessRecord.js';
 import{growthStage,internationalQuote,internationalReadiness}from './businessInternational.js';
-import { supplierOptions, chosenSupplier } from './businessSuppliers.js';
+import { supplierOptions, chosenSupplier, inputForItem } from './businessSuppliers.js';
 import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
 import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
 import{staffingRequirement}from './businessSafety.js';
 import{businessProfile}from './businessProfiles.js';
-import{hasCatalog,settlesFromCatalog,displayCatalogFor,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,catalogVentureId,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
+import{hasCatalog,settlesFromCatalog,displayCatalogFor,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,catalogVentureId,catalogItemIds,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
 import{getVentureCatalog}from '../data/ventureCatalog.js';
 import{benefitsCost}from './businessBenefits.js';
 import{houseBusiness}from './businessPremises.js';
@@ -176,11 +176,19 @@ export const OPS_SUPPLIERS = {
   ]
 };
 
+/* Weak9-B: a spend returns about one and a half times its cost in
+   takings before the goods those sales carry — a good local ad, not a
+   printer. It was two and a half times, with no goods charged. */
 export const OPS_MARKETING_CHANNELS = [
-  { id: 'flyers', label: 'Flyers & local posters', costFrac: 0.02, revFrac: 0.05, blurb: 'Cheap and local, a poster in the window, flyers on the street.' },
-  { id: 'social', availableFrom: 2008, label: 'Social media ads', costFrac: 0.04, revFrac: 0.10, blurb: 'Reaches people nearby who have never heard of you.' },
-  { id: 'radio', label: 'Radio & local paper', costFrac: 0.08, revFrac: 0.16, blurb: 'The expensive one, the whole neighbourhood hears about you.' }
+  { id: 'flyers', label: 'Flyers & local posters', costFrac: 0.02, revFrac: 0.03, blurb: 'Cheap and local, a poster in the window, flyers on the street.' },
+  { id: 'social', availableFrom: 2008, label: 'Social media ads', costFrac: 0.04, revFrac: 0.06, blurb: 'Reaches people nearby who have never heard of you.' },
+  { id: 'radio', label: 'Radio & local paper', costFrac: 0.08, revFrac: 0.12, blurb: 'The expensive one, the whole neighbourhood hears about you.' }
 ];
+/* Priced on the takings the shop actually settled, not the stored
+   reference month, which can be twice the real one. */
+export function marketingBase(biz) {
+  return Math.max(0, Number(biz?.lastPL?.revenue) || Number(biz?.monthlyRev) || 0);
+}
 
 /* Diminishing returns: the 1st spend on a channel in a month is worth
    full value, the 2nd half, the 3rd a quarter, the 4th and later a
@@ -220,6 +228,20 @@ export function operationsCatalogue(biz){
 }
 export function opsMonthlyUnits(biz) {
   return operationsCatalogue(biz).monthlyUnits;
+}
+/* Weak9-B: the units a month actually sells, from its settled takings
+   at its own ticket, capped at the catalogue figure. A fruit stall
+   filed at 4,000 units a month settled takings for about 600, so a
+   "month of stock" pack bought seven months and the waste charge
+   buried the shop. Packs, the order cap and the stock-out rule all
+   read this one demand. */
+export function opsEffectiveDemand(S, biz) {
+  const cap = opsMonthlyUnits(biz);
+  const rev = Number(biz?.lastPL?.revenue) || 0;
+  if (!(rev > 0)) return cap;
+  const ticket = opsAvgTicket(S, biz);
+  if (!(ticket > 0)) return cap;
+  return Math.max(1, Math.min(cap, Math.round(rev / ticket)));
 }
 /* v2.20 I3 — one unit price per VENTURE, not per business record: a
    branch prices the same goods the same way as its parent. A branch's
@@ -282,6 +304,7 @@ export function addMonthEffect(biz, partial = {}) {
   const me = biz.monthEffects;
   if (partial.revenueMult != null && Number.isFinite(partial.revenueMult)) me.revenueMult = (Number(me.revenueMult) || 1) * partial.revenueMult;
   me.revenueAdd += Math.round(partial.revenueAdd || 0);
+  if (partial.footfallShare != null && Number.isFinite(partial.footfallShare)) me.footfallShare = (Number(me.footfallShare) || 0) + partial.footfallShare;
   me.costAdd += Math.round(partial.costAdd || 0);
   me.repeatRateDelta += Number(partial.repeatRateDelta) || 0;
   me.moraleDelta += Number(partial.moraleDelta) || 0;
@@ -337,6 +360,70 @@ function resetMonthlyTrackers(S, biz) {
   if (biz.opsRota.monthIdx !== now) biz.opsRota = { monthIdx: now, overtime: [], dayOff: [] };
 }
 
+/* Weak9-B operating honesty. One gate, read by the button and by the
+   engine, so a spend the screen disables cannot be bought through the
+   action and a spend the screen prices is the spend that settles.
+   Marketing brings people; it cannot sell past the door, the team, or
+   the floor, and on an anchored catalogue shop the door ceiling (v656)
+   caps every lift, so the spend would buy nothing there at all. */
+export function marketingGate(S, biz) {
+  if (!biz) return { blocked: true, reason: 'No business selected.', headroomRevenue: null };
+  const chain = biz.lastPL?.chain || null;
+  const teamUnits = Number(chain?.serviceUnits) || 0;
+  const soldUnits = Number(chain?.unitsMonth) || 0;
+  const unitPrice = soldUnits > 0 ? (Number(biz.lastPL?.revenue) || 0) / soldUnits : 0;
+  const headroomUnits = teamUnits > 0 ? Math.max(0, teamUnits - soldUnits) : null;
+  const headroomRevenue = headroomUnits == null ? null : Math.round(headroomUnits * unitPrice);
+  const doorFull = biz.premises?.kind === 'home' || (Number(chain?.conversion) || 0) >= 0.295;
+  const teamBound = chain?.limit === 'service' || chain?.limit === 'staff';
+  const chainUnknown = !!chain && chain.known === false;
+  const floorBound = Number(biz.lastPL?.turnedAway) > 0 && Number(biz.lastPL?.floorCapacity) > 0
+    && Number(biz.lastPL?.revenue) >= Number(biz.lastPL?.floorCapacity);
+  const anchoredCatalogue = settlesFromCatalog(biz.typeId) && biz.demandAnchorV656 === true;
+  /* A catalogue shop's ads ride the door (footfallShare, below), so
+     they can fill the gap between what it sold and its street's
+     ceiling — and no further. That gap caps the promise. */
+  const ceilingUnits = Number(chain?.doorCeilingUnits) || 0;
+  const doorHeadroomRevenue = ceilingUnits > 0 && soldUnits > 0 ? Math.round(Math.max(0, ceilingUnits - soldUnits) * unitPrice) : null;
+  const cappedHeadroom = [headroomRevenue, doorHeadroomRevenue].filter(x => x != null);
+  const effectiveHeadroom = cappedHeadroom.length ? Math.min(...cappedHeadroom) : null;
+  const base = { headroomRevenue: effectiveHeadroom, headroomUnits, teamUnits, soldUnits, doorFull, teamBound, chainUnknown, floorBound, anchoredCatalogue };
+  if (anchoredCatalogue && effectiveHeadroom != null && effectiveHeadroom <= 0) return { ...base, blocked: true, kind: 'anchored', reason: 'This shop already takes all the trade its street brings. Paid ads cannot lift it past that door; a busier district, a bigger unit, or better prices are what move it.' };
+  if (doorFull) return { ...base, blocked: true, kind: 'door', reason: biz.premises?.kind === 'home' ? 'A shop at home takes all the trade a house door can. Sign a lease on Places and the spend has somewhere to go.' : 'This shop converts every visitor its street brings. A bigger unit or a busier district is what lifts it.' };
+  if (teamBound) return { ...base, blocked: true, kind: 'team', reason: `Last month the shop sold ${soldUnits.toLocaleString('en-US')} items and the team could hand over ${teamUnits.toLocaleString('en-US')}. More customers cannot become more sales until someone is hired or a shift is added, so the spend would buy nothing.` };
+  if (floorBound) return { ...base, blocked: true, kind: 'floor', reason: 'Last month this place already served everyone its floor can hold and turned people away. More customers cannot become more sales here; a bigger place is what lifts it.' };
+  if (chainUnknown) return { ...base, blocked: true, kind: 'unknown', reason: `${chain.why}. There is no figure for what the team could hand over last month, so there is no honest number to promise you here.` };
+  return { ...base, blocked: false, reason: '' };
+}
+/* Extra sales are not free money: they carry the goods they sell. The
+   share is the month's own goods-and-trade share of takings, bounded. */
+export function directCostShare(biz) {
+  const pl = biz?.lastPL;
+  if (pl && Number(pl.revenue) > 0) {
+    const share = ((Number(pl.goods) || 0) + (Number(pl.tradeCost) || 0)) / Number(pl.revenue);
+    if (share > 0) return Math.min(0.75, Math.max(0.15, share));
+  }
+  return 0.45;
+}
+/* One person, one day: a day's takings shared across the heads who
+   serve them. A sole worker's day off shuts the shop for that day;
+   one of twenty barely dents it. */
+export function dayOffLostSales(biz) {
+  const heads = Math.max(1, (biz?.staff || []).length);
+  const base = Number(biz?.lastPL?.revenue) || Number(biz?.monthlyRev) || 0;
+  return Math.max(1, Math.round(base / 26 / heads));
+}
+/* Trade the shop actually lost last month, priced: the only trade
+   overtime can win back. No lost trade, overtime buys nothing. */
+export function lostTradeRevenue(biz) {
+  const pl = biz?.lastPL; if (!pl) return 0;
+  const chain = pl.chain || {};
+  const sold = Number(chain.unitsMonth) || 0;
+  const unitPrice = sold > 0 ? (Number(pl.revenue) || 0) / sold : 0;
+  const lostUnits = Math.max(Number(chain.queueLost) || 0, Number(chain.lostUnits) || 0);
+  return Math.max(Math.round(lostUnits * unitPrice), Math.round(Number(pl.turnedAway) || 0), Math.round(Number(pl.handsTurnedAway) || 0));
+}
+
 /* ------------------------------------------------------------------ *
    STOCK — order stock (paid on delivery, in next month's P&L).
    ------------------------------------------------------------------ */
@@ -347,13 +434,21 @@ export const OPS_STOCK_PACKS = [
 ];
 
 export function orderStock(S, biz, qty, opts = {}) {
+  if (!biz) return { ok: false, msg: 'No business selected.' };
   setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
-  if (!biz) return { ok: false, msg: 'No business selected.' };
   if(!usesPhysicalStock(biz))return{ok:false,msg:'This business sells services. No stock order required.'};
+  /* Weak9-B: a catalogue shop buys its goods as it sells them and its
+     shelf restocks itself (v558). A stock order here charged the same
+     goods a second time — a month of bakery stock landed as a 250,000
+     cost on a 50,000 month. The shelf is managed on Products. */
+  if (settlesFromCatalog(biz.typeId)) return { ok: false, msg: `${biz.name} buys what it sells as it sells it, and its shelf restocks itself. Ordering stock here would charge the same goods twice, so there is nothing to order; the shelf is on Products.` };
   const q = Math.max(0, Math.round(Number(qty) || 0));
   if (q <= 0) return { ok: false, msg: 'Order how many units? Pick a pack size.' };
+  const demandCap = opsEffectiveDemand(S, biz) * 2;
+  const alreadyComing = (biz.pendingDeliveries || []).reduce((n, d) => n + (Number(d.qty) || 0), 0);
+  if (q + alreadyComing > demandCap) return { ok: false, msg: `That is more than two months of stock for ${biz.name} (${demandCap.toLocaleString('en-US')} units)${alreadyComing ? `, and ${alreadyComing.toLocaleString('en-US')} units are already on their way` : ''}. Stock past what the month sells is wasted, so order at most ${(demandCap - alreadyComing).toLocaleString('en-US')} units.` };
   const unitCost = opsUnitCost(S, biz);
   const cost = Math.round(q * unitCost);
   if ((Number(S.money?.cash) || 0) < cost) {
@@ -411,10 +506,10 @@ export function pricingEffectFor(S, biz) {
 }
 
 export function setPrice(S, biz, itemId, dir) {
+  if (!biz) return { ok: false, msg: 'No business selected.' };
   setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
-  if (!biz) return { ok: false, msg: 'No business selected.' };
   /* v554 — A CATALOGUE BUSINESS PRICES ITS ITEMS, NOT THE OLD THREE-ITEM LIST. This wrote biz.prices, which the catalogue
      settlement never reads, so the toast said the new price while the month went on selling at the old one; and the
      legacy migration ran after the write and reset it as well. Now the migration runs first and the tap moves the item's
@@ -450,13 +545,16 @@ export function setPrice(S, biz, itemId, dir) {
         : ratio <= OPS_PRICE_LOW_RATIO
           ? 'priced low, less profit on each sale, but customers come back'
           : 'Usual price';
-      const eff = { revenueMult: 1, repeatRateDelta: 0 };
       logOps(S, biz, `${label} at ${biz.name} is now ${fmt(S, price)} (usual ${fmt(S, basePrice)}), ${state}.`);
       biz.opsEngaged = true;
       return {
         ok: true, itemId, item: label, price, standard: basePrice, ratio,
-        promised: `${label} at ${fmt(S, price)} (${state}). The whole price list moves next month's money taken in ×${eff.revenueMult.toFixed(3)} and repeat customers ${eff.repeatRateDelta >= 0 ? '+' : ''}${(eff.repeatRateDelta * 100).toFixed(1)}%.`,
-        promisedNumbers: { price, standard: basePrice, ratio, revenueMult: eff.revenueMult, repeatRateDelta: eff.repeatRateDelta },
+        /* Weak9-B: this promised the whole price list moved takings
+           x1.000 whatever the tap did. The tap moves this item's own
+           price; how many sell at it is the door's answer, not a
+           multiplier anyone can promise here. */
+        promised: `${label} at ${fmt(S, price)}, ${Math.round(ratio * 100)}% of the usual ${fmt(S, basePrice)} (${state}). Each sale brings that price; a dearer item sells fewer, a cheaper one sells more.`,
+        promisedNumbers: { price, standard: basePrice, ratio, priceMult: set.mult },
         msg: `${label} at ${biz.name} is now ${fmt(S, price)}, ${state}.`
       };
     }
@@ -495,10 +593,13 @@ export function setPrice(S, biz, itemId, dir) {
    cost and whether they arrive).
    ------------------------------------------------------------------ */
 export function chooseSupplier(S, biz, supplierId) {
+  if (!biz) return { ok: false, msg: 'No business selected.' };
   setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
-  if (!biz) return { ok: false, msg: 'No business selected.' };
+  /* Weak9-B: this supplier only prices stock orders, and a catalogue
+     shop places none (above). Switching it there changed nothing. */
+  if (settlesFromCatalog(biz.typeId)) return { ok: false, msg: `${biz.name} buys its goods as it sells them, so this stock supplier never prices anything for it. Who it buys its inputs from is the choice above.` };
   const sup = opsSuppliersFor(biz).find(s => s.id === supplierId);
   if (!sup) return { ok: false, msg: `Suppliers here: ${opsSuppliersFor(biz).map(s => s.name).join(', ')}.` };
   if (biz.supplier?.id === sup.id) return { ok: false, msg: `${biz.name} already buys from ${sup.name}.` };
@@ -520,40 +621,54 @@ export function chooseSupplier(S, biz, supplierId) {
    a day off costs a little revenue next month and rests them.
    ------------------------------------------------------------------ */
 export function setOvertime(S, biz, staffId) {
+  if (!biz) return { ok: false, msg: 'No business selected.' };
   setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
-  if (!biz) return { ok: false, msg: 'No business selected.' };
   const emp = (biz.staff || []).find(e => e.id === staffId);
   if (!emp) return { ok: false, msg: 'That person does not work here.' };
   if (biz.opsRota.overtime.includes(staffId)) return { ok: false, msg: `${emp.name} is already on overtime this month.` };
   if (biz.opsRota.dayOff.includes(staffId)) return { ok: false, msg: `${emp.name} already has a day off this month, not overtime too.` };
+  /* Weak9-B: overtime was a pure penalty — extra pay and tired staff,
+     and not one extra sale, because nothing read it. Extra hours only
+     win back trade the shop actually turned away, so that is what it
+     is priced on now, and where nobody was turned away it is refused
+     instead of sold. Each person on overtime can win back at most
+     their share of the lost trade, and the goods those sales carry
+     are charged with them. */
+  const lost = lostTradeRevenue(biz);
+  if (lost <= 0) return { ok: false, msg: `Nobody was turned away at ${biz.name} last month, so overtime would buy no extra sales — only extra pay and a tired ${emp.name}. It pays when the queue is losing trade.` };
+  const alreadyOn = biz.opsRota.overtime.length;
+  const heads = Math.max(1, (biz.staff || []).length);
+  const revenueAdd = Math.max(0, Math.round(Math.min(lost / heads, lost - alreadyOn * (lost / heads))));
+  if (revenueAdd <= 0) return { ok: false, msg: `The team already on overtime covers the trade ${biz.name} turned away last month. More overtime would buy nothing.` };
   const cost = Math.max(1, Math.round((Number(emp.wageLocal) || 0) * 0.25));
+  const directCost = settlesFromCatalog(biz.typeId) ? 0 : Math.round(revenueAdd * directCostShare(biz));
   biz.opsRota.overtime.push(staffId);
   emp.morale = clamp(Math.round(Number(emp.morale) || 0) - 6, 5, 100);
-  addMonthEffect(biz, { costAdd: cost, notes: [`Overtime for ${emp.name}, ${fmt(S, cost)} extra pay in this month's costs.`] });
-  logOps(S, biz, `${emp.name} is on overtime at ${biz.name}, ${fmt(S, cost)} extra pay next month, and they are tired (morale ${Math.round(emp.morale)}).`);
+  addMonthEffect(biz, { revenueAdd, costAdd: cost + directCost, notes: [`Overtime for ${emp.name}, ${fmt(S, cost)} extra pay in this month's costs, winning back about ${fmt(S, revenueAdd)} of the trade turned away last month${directCost ? `, and ${fmt(S, directCost)} of goods those sales carry` : ''}.`] });
+  logOps(S, biz, `${emp.name} is on overtime at ${biz.name}, ${fmt(S, cost)} extra pay next month to win back about ${fmt(S, revenueAdd)} of turned-away trade, and they are tired (morale ${Math.round(emp.morale)}).`);
   return {
-    ok: true, staffId, name: emp.name, cost,
-    promised: `Overtime costs ${fmt(S, cost)} extra pay in next month's costs, and ${emp.name}'s morale falls 6 (tired staff make mistakes).`,
-    promisedNumbers: { costAdd: cost, moraleDelta: -6 },
-    msg: `${emp.name} is on overtime, ${fmt(S, cost)} extra pay next month, morale −6.`
+    ok: true, staffId, name: emp.name, cost, revenueAdd, directCost,
+    promised: `Overtime costs ${fmt(S, cost)} extra pay in next month's costs and wins back about ${fmt(S, revenueAdd)} of the ${fmt(S, lost)} of trade turned away last month${directCost ? `, less ${fmt(S, directCost)} of goods those sales carry` : ''}. ${emp.name}'s morale falls 6 (tired staff make mistakes).`,
+    promisedNumbers: { costAdd: cost + directCost, revenueAdd, directCost, moraleDelta: -6 },
+    msg: `${emp.name} is on overtime, ${fmt(S, cost)} extra pay next month, about ${fmt(S, revenueAdd)} of turned-away trade won back, morale −6.`
   };
 }
 
 export function giveDayOff(S, biz, staffId) {
+  if (!biz) return { ok: false, msg: 'No business selected.' };
   setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
-  if (!biz) return { ok: false, msg: 'No business selected.' };
   const emp = (biz.staff || []).find(e => e.id === staffId);
   if (!emp) return { ok: false, msg: 'That person does not work here.' };
   if (biz.opsRota.dayOff.includes(staffId)) return { ok: false, msg: `${emp.name} already has a day off this month.` };
   if (biz.opsRota.overtime.includes(staffId)) return { ok: false, msg: `${emp.name} is on overtime this month, not a day off too.` };
   fulfillEmployeeRequest(S,biz,emp,'rest');
-  const lostSales = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * 0.02));
+  const lostSales = dayOffLostSales(biz); /* Weak9-B: a day's takings across the heads serving them, not a flat 2% a head however big the team */
   biz.opsRota.dayOff.push(staffId);
   emp.morale = clamp(Math.round(Number(emp.morale) || 0) + 8, 5, 100);
   addMonthEffect(biz, { revenueAdd: -lostSales, notes: [`${emp.name} took a day off, ${fmt(S, lostSales)} less money taken in this month (one person short).`] });
@@ -572,29 +687,58 @@ export function giveDayOff(S, biz, staffId) {
    (revenueAdd). Diminishing returns per channel per month.
    ------------------------------------------------------------------ */
 export function spendMarketing(S, biz, channelId) {
+  if (!biz) return { ok: false, msg: 'No business selected.' };
   setBook(S, biz);
   ensureExtendedState(S);
   ensureOpsState(S, biz);
   resetMonthlyTrackers(S, biz);
-  if (!biz) return { ok: false, msg: 'No business selected.' };
   const ch = OPS_MARKETING_CHANNELS.find(c => c.id === channelId);
   if (!ch || (ch.availableFrom && S.year < ch.availableFrom)) return { ok: false, msg: `Channels: ${OPS_MARKETING_CHANNELS.filter(c => !c.availableFrom || S.year >= c.availableFrom).map(c => c.label).join(', ')}.` }; /* Phase 6 era gate */
-  const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
+  /* Weak9-B: the engine now refuses exactly what the screen disables
+     (one gate, marketingGate), the extra sales carry their goods, and
+     saturation is across channels, not per channel — buying all three
+     channels at full value every month was a guaranteed printer
+     (spend 14% of takings, book 31% more takings, no goods charged).
+     The first spend of the month is worth full value, the second half,
+     the third a quarter, whichever channel they are on: the same
+     neighbourhood has only so many people who have not heard of you. */
+  const gate = marketingGate(S, biz);
+  if (gate.blocked) return { ok: false, msg: `${ch.label} would buy nothing here. ${gate.reason}` };
+  const cost = Math.max(1, Math.round(marketingBase(biz) * ch.costFrac));
   if ((Number(S.money?.cash) || 0) < cost) {
     return { ok: false, msg: `${ch.label} costs ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)} in cash.` };
   }
   const n = Number(biz.opsMarketing.counts[channelId] || 0);
-  const factor = OPS_MARKETING_DIMINISH[Math.min(n, OPS_MARKETING_DIMINISH.length - 1)];
-  const revenueAdd = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.revFrac * factor));
+  const sequence = Object.values(biz.opsMarketing.counts).reduce((a, b) => a + (Number(b) || 0), 0);
+  const factor = OPS_MARKETING_DIMINISH[Math.min(sequence, OPS_MARKETING_DIMINISH.length - 1)];
+  let revenueAdd = Math.max(1, Math.round(marketingBase(biz) * ch.revFrac * factor));
+  /* The headroom caps the month's spends together, not each one alone:
+     three spends each under the door's gap still promised past it. */
+  const alreadyPromised = sequence === 0 ? 0 : Math.max(0, Number(biz.opsMarketing.promisedRevenueAdd) || 0);
+  if (gate.headroomRevenue != null) revenueAdd = Math.min(revenueAdd, Math.max(0, gate.headroomRevenue - alreadyPromised));
+  if (revenueAdd <= 0) return { ok: false, msg: `${ch.label} would buy nothing here. The team can hand over no more than it sold last month.` };
+  const directCost = settlesFromCatalog(biz.typeId) ? 0 : Math.round(revenueAdd * directCostShare(biz));
   walletMove(S, -cost, `${ch.label}, ${biz.name}`, 'business');
   biz.opsMarketing.counts[channelId] = n + 1;
-  addMonthEffect(biz, { revenueAdd, notes: [`${ch.label}, about ${aboutMoney(revenueAdd, getBookCurrency() || S.country)} more money taken in next month (estimate) (spend #${n + 1} on this channel this month${n > 0 ? ', worth less than the first' : ''}).`] });
-  logOps(S, biz, `Spent ${fmt(S, cost)} on ${ch.label} for ${biz.name}, ${fmt(S, revenueAdd)} more money taken in next month (spend #${n + 1} on this channel this month).`);
+  biz.opsMarketing.promisedRevenueAdd = alreadyPromised + revenueAdd;
+  /* Weak9-B: on a catalogue shop the ads bring people through the door
+     (footfallShare, the hook the manager and reinvestment already
+     ride), capped by the gate at what the door and team can serve;
+     the items they buy make the takings and carry their own goods.
+     Stamped as flat takings, the v656 door ceiling threw the whole
+     spend away and the month delivered none of it. */
+  if (settlesFromCatalog(biz.typeId)) {
+    const baseRev = Math.max(1, Number(biz.lastPL?.revenue) || Number(biz.monthlyRev) || 1);
+    addMonthEffect(biz, { footfallShare: revenueAdd / baseRev, notes: [`${ch.label}, about ${aboutMoney(revenueAdd, getBookCurrency() || S.country)} more money taken in next month (estimate), from more people through the door (spend #${sequence + 1} this month${sequence > 0 ? ', worth less than the first' : ''}).`] });
+  } else {
+    addMonthEffect(biz, { revenueAdd, costAdd: directCost, notes: [`${ch.label}, about ${aboutMoney(revenueAdd, getBookCurrency() || S.country)} more money taken in next month (estimate)${directCost ? `, and ${fmt(S, directCost)} of goods those extra sales carry` : ''} (spend #${sequence + 1} this month${sequence > 0 ? ', worth less than the first' : ''}).`] });
+  }
+  logOps(S, biz, `Spent ${fmt(S, cost)} on ${ch.label} for ${biz.name}, ${fmt(S, revenueAdd)} more money taken in next month${directCost ? ` less ${fmt(S, directCost)} of goods` : ''} (spend #${sequence + 1} this month).`);
   return {
-    ok: true, channelId, channel: ch.label, cost, revenueAdd, spendNumber: n + 1, factor,
-    promised: `${ch.label} costs ${fmt(S, cost)} now and brings about ${aboutMoney(revenueAdd, getBookCurrency() || S.country)} more money taken in next month (estimate). This is spend #${n + 1} on this channel this month${n === 0 ? ', a second spend on the same channel is worth half as much' : ', diminishing returns, each spend on the same channel is worth less than the one before'}.`,
-    promisedNumbers: { cost, revenueAdd, spendNumber: n + 1, factor },
-    msg: `Spent ${fmt(S, cost)} on ${ch.label}, ${fmt(S, revenueAdd)} more money taken in next month.`
+    ok: true, channelId, channel: ch.label, cost, revenueAdd, directCost, spendNumber: sequence + 1, factor,
+    promised: `${ch.label} costs ${fmt(S, cost)} now and brings about ${aboutMoney(revenueAdd, getBookCurrency() || S.country)} more money taken in next month (estimate)${directCost ? `, of which ${fmt(S, directCost)} goes on the goods those sales carry` : ''}. This is spend #${sequence + 1} this month${sequence === 0 ? ', a second spend this month is worth half as much, whichever channel it is on' : ', diminishing returns, each spend this month is worth less than the one before'}.`,
+    promisedNumbers: { cost, revenueAdd, directCost, spendNumber: sequence + 1, factor },
+    msg: `Spent ${fmt(S, cost)} on ${ch.label}, ${fmt(S, revenueAdd)} more money taken in next month${directCost ? `, less ${fmt(S, directCost)} of goods` : ''}.`
   };
 }
 
@@ -801,7 +945,7 @@ export function applyOperationsEffects(S, biz, opts = {}) {
      written for a model that bought a month's stock in advance and then sold from it. A catalogue business that has
      bought nothing still pays for the goods it sold, on the line. */
   if(usesPhysicalStock(biz) && !hasCatalog(biz.typeId)){
-  const demand = opsMonthlyUnits(biz);
+  const demand = opsEffectiveDemand(S, biz);
   const stock = Math.max(0, Math.round(Number(biz.stockLevel) || 0));
   if (stock <= 0) {
     revenueMult *= OPS_STOCKOUT_MULT;
@@ -811,10 +955,11 @@ export function applyOperationsEffects(S, biz, opts = {}) {
     revenueMult *= m;
     notes.push(`Only ${Number(stock).toLocaleString('en-US')} of the ${Number(demand).toLocaleString('en-US')} units the month usually sells were on hand. Sales fell to ${Math.round(m * 100)}% (money taken in ×${m.toFixed(2)}).`);
   } else if (stock > demand) {
+    /* Weak9-B: the wasted units were already paid for when the delivery
+       landed. Charging their value again billed the same stock twice. */
     const waste = Math.round((stock - demand) * opsBaseUnitCost(S, biz));
     if (waste > 0) {
-      costAdd += waste;
-      notes.push(`Bought ${stock - demand} units more than the ${demand} the month sold, ${fmt(S, waste)} of stock wasted.`);
+      notes.push(`${stock - demand} units more than the ${demand} the month sold went to waste, ${fmt(S, waste)} of stock already paid for and thrown away.`);
     }
   }
   biz.stockLevel = 0; /* sold + wasted — next month needs a new order */
@@ -903,8 +1048,11 @@ ${flat(renderMarketingSectionHtml(S,biz,extras))}<details><summary>Branches &amp
 export function renderStockSectionHtml(S, biz) {
   setBook(S, biz);
   if(!usesPhysicalStock(biz))return `<div class="muted" style="padding:10px">Service business · no stock orders. Prices, team and place affect sales.</div>`;
+  /* Weak9-B: no stock packs for a catalogue shop — it buys as it sells
+     and the shelf restocks itself; the pack charged the goods twice. */
+  if(settlesFromCatalog(biz.typeId))return `<div class="muted" style="padding:10px">Stock · this shop buys what it sells as it sells it, and its shelf restocks itself out of the month's takings. There is no separate stock order to place; the shelf and its prices are on Products.</div>`;
   ensureOpsState(S, biz);
-  const demand = opsMonthlyUnits(biz);
+  const demand = opsEffectiveDemand(S, biz);
   const unitCost = opsUnitCost(S, biz);
   /* v2.20 I3 — the unit cost is what a unit costs to BUY, labelled as
      such, next to the selling price (the average ticket) and the
@@ -980,7 +1128,12 @@ export function renderSuppliersSectionHtml(S, biz, extras = {}) {
   }).join('');
   /* WHAT THE COFFEE IS BOUGHT ON. One row per supplier, three plain facts: what it does to the cost, what it does to the
      cup, and how often it turns up. The choice is free and it is the record the month reads. */
-  const beanNow = chosenSupplier(biz, 'beans');
+  /* Weak9-B: beans are offered only to a shop that sells coffee. A
+     bakery was shown six bean houses and choosing one moved its
+     demand, though it buys no beans. */
+  const buysBeans = catalogItemIds(biz.typeId).some(id => inputForItem(id) === 'beans')
+    || Object.keys(biz.shelf || {}).some(id => inputForItem(id) === 'beans');
+  const beanNow = buysBeans ? chosenSupplier(biz, 'beans') : null;
   const beanRows = supplierOptions('beans').map(sup => {
     const cur = beanNow && beanNow.id === sup.id;
     const price = sup.priceMult < 1 ? `${Math.round((1 - sup.priceMult) * 100)}% cheaper` : sup.priceMult > 1 ? `${Math.round((sup.priceMult - 1) * 100)}% dearer` : 'the usual price';
@@ -994,11 +1147,10 @@ export function renderSuppliersSectionHtml(S, biz, extras = {}) {
   }).join('');
   return `
   <details class="biz-ops-suppliers" style="margin:6px 0;">
-    <summary><strong>Suppliers</strong>, <span class="muted">buying from ${escHtml(biz.supplier.name)} · ${Math.round((Number(biz.supplier.reliability) || 0) * 100)}% of deliveries arrive</span></summary>
-    <div class="muted" style="margin:4px 0;">Switching supplier is free. A cheap supplier can fail to deliver. Then nothing arrives, nothing is charged, and the shelves stay empty.${biz.lastSupplierOutcome ? ` <strong>Last failure:</strong> ${escHtml(biz.lastSupplierOutcome.text)}` : ''}</div>
+    <summary><strong>Suppliers</strong>, <span class="muted">${settlesFromCatalog(biz.typeId) ? (beanNow ? `beans from ${escHtml(beanNow.name)}` : 'goods bought as they sell') : `buying from ${escHtml(biz.supplier.name)} · ${Math.round((Number(biz.supplier.reliability) || 0) * 100)}% of deliveries arrive`}</span></summary>
+    <div class="muted" style="margin:4px 0;">${settlesFromCatalog(biz.typeId) ? 'Switching who you buy from is free. A cheaper house costs less and brings a plainer cup; a dearer one the other way, and any of them can miss a delivery.' : 'Switching supplier is free. A cheap supplier can fail to deliver. Then nothing arrives, nothing is charged, and the shelves stay empty.'}${biz.lastSupplierOutcome ? ` <strong>Last failure:</strong> ${escHtml(biz.lastSupplierOutcome.text)}` : ''}</div>
     ${beanNow ? `<div style="margin:8px 0 2px;"><strong>Beans</strong>, <span class="muted">bought from ${escHtml(beanNow.name)}</span></div>${beanRows}` : ''}
-    <div style="margin:8px 0 2px;"><strong>Shop stock</strong>, <span class="muted">who delivers what you sell off the shelf</span></div>
-    ${rows}
+    ${settlesFromCatalog(biz.typeId) ? '' : `<div style="margin:8px 0 2px;"><strong>Shop stock</strong>, <span class="muted">who delivers what you sell off the shelf</span></div>${rows}`}
     ${extras.groupSupplyHtml || ''}
   </details>`;
 }
@@ -1029,7 +1181,8 @@ export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
   const rows = staff.map(emp => {
     const wage = Number(emp.wageLocal) || 0;
     const otCost = Math.max(1, Math.round(wage * 0.25));
-    const offCost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * 0.02));
+    const offCost = dayOffLostSales(biz);
+    const lost = lostTradeRevenue(biz);
     const onOt = biz.opsRota.overtime.includes(emp.id);
     const onOff = biz.opsRota.dayOff.includes(emp.id);
     return `<div style="padding:4px 0;">
@@ -1038,7 +1191,7 @@ export function renderStaffRotaSectionHtml(S, biz, extras = {}) {
       </div>
       <div style="display:flex;gap:6px;margin-top:4px;">
         ${onOt || onOff ? '<span class="muted" style="font-size:12px;">Work schedule already set for this person this month.</span>' : `
-        <button class="btn btn-sm" data-action="biz-ops-overtime" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}">Overtime, costs ${fmt(S, otCost)} extra pay, morale −6</button>
+        ${lost > 0 ? `<button class="btn btn-sm" data-action="biz-ops-overtime" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}">Overtime, costs ${fmt(S, otCost)} extra pay, wins back turned-away trade, morale −6</button>` : `<button class="btn btn-sm" disabled>Overtime, costs ${fmt(S, otCost)} extra pay</button> ${lockReason('Nobody turned away', 'Last month nobody was turned away here, so overtime would buy no extra sales.')}`}
         <button class="btn btn-sm" data-action="biz-ops-dayoff" data-biz="${escHtml(biz.id)}" data-staff="${escHtml(emp.id)}">Day off, costs ${fmt(S, offCost)} in lost sales, morale +8</button>`}
       </div>
     </div>`;
@@ -1062,8 +1215,8 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
      who pass, the share who buy, and the ticket. A home door converts at the top of the range already, so marketing there
      buys no trade and, because the brand only moves with profit, no brand either. The button says so and is disabled rather
      than taking his money for nothing. */
-  const doorConv = Number(biz.lastPL?.chain?.conversion) || 0;
-  const doorFull = biz.premises?.kind === 'home' || doorConv >= 0.295;
+  const gate = marketingGate(S, biz);
+  const doorFull = gate.doorFull;
   /* v618 - THE FORECAST IS WHAT THE SHOP CAN ACTUALLY SELL. The button promised a share of last month's takings whatever
      the month's limit was. A shop that sold every item its rota could hand over cannot turn more customers into more
      sales, so the promise was 2,113 EGP on a month that then delivered none of it, and the 845 EGP was gone. The forecast
@@ -1080,33 +1233,29 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
      18,240 items against a rota that could hand over 20,760 and still recorded limit 'service', with 2,520 items lost to the
      queue: the slack is at the counter's quiet hours, and the binding hour is the peak. More people through the door become
      more queue, not more sales, so the spend buys nothing and the screen says why. */
-  const teamBound = chainLimit === 'service' || chainLimit === 'staff';
-  const chainUnknown = !!chain && chain.known === false;
+  const teamBound = gate.teamBound;
+  const chainUnknown = gate.chainUnknown;
+  const sequence = Object.values(biz.opsMarketing.counts).reduce((a, b) => a + (Number(b) || 0), 0);
   const rows = OPS_MARKETING_CHANNELS.filter(ch => !ch.availableFrom || S.year >= ch.availableFrom).map(ch => { /* Phase 6 era gate */
-    const cost = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.costFrac));
-    const n = Number(biz.opsMarketing.counts[ch.id] || 0);
-    const factor = OPS_MARKETING_DIMINISH[Math.min(n, OPS_MARKETING_DIMINISH.length - 1)];
-    const promised = Math.max(1, Math.round((Number(biz.monthlyRev) || 0) * ch.revFrac * factor));
-    const revenueAdd = headroomRevenue == null ? promised : Math.min(promised, Math.max(0, headroomRevenue));
+    const cost = Math.max(1, Math.round(marketingBase(biz) * ch.costFrac));
+    const factor = OPS_MARKETING_DIMINISH[Math.min(sequence, OPS_MARKETING_DIMINISH.length - 1)];
+    const promised = Math.max(1, Math.round(marketingBase(biz) * ch.revFrac * factor));
+    const alreadyPromised = sequence === 0 ? 0 : Math.max(0, Number(biz.opsMarketing.promisedRevenueAdd) || 0);
+    const revenueAdd = headroomRevenue == null ? promised : Math.min(promised, Math.max(0, headroomRevenue - alreadyPromised));
+    const directCost = settlesFromCatalog(biz.typeId) ? 0 : Math.round(revenueAdd * directCostShare(biz));
     const capped = revenueAdd < promised;
     const afford = (Number(S.money?.cash) || 0) >= cost;
-    const dimNote = n === 0 ? ''
-      /* the label is escaped once, at the point this string is printed: escaping it here too printed "Flyers &amp; local
-         posters" as "Flyers &amp;amp; local posters" */
-      : `Spend ${n + 1} on ${ch.label} this month, worth ${Math.round(factor * 100)}% of the first (diminishing returns).`;
+    const dimNote = sequence === 0 ? ''
+      : `Spend ${sequence + 1} this month, worth ${Math.round(factor * 100)}% of the first, whichever channel it is on (the same neighbourhood saturates).`;
     return `<div style="padding:4px 0;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">
         <strong>${escHtml(ch.label)}</strong><span class="muted">${escHtml(ch.blurb)}</span>
       </div>
       <div style="display:flex;gap:6px;margin-top:4px;align-items:baseline;flex-wrap:wrap;">
-        ${doorFull
-          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The door is already full', biz.premises?.kind === 'home' ? 'A shop at home takes all the trade a house door can. Sign a lease on Places and the spend has somewhere to go.' : 'This shop converts every visitor its street brings. A bigger unit or a busier district is what lifts it.')}`
-          : teamBound
-          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('The team is the limit', `Last month the shop sold ${soldUnits.toLocaleString('en-US')} items and the team could hand over ${teamUnits.toLocaleString('en-US')}. More customers cannot become more sales until someone is hired or a shift is added, so the spend would buy nothing.`)}`
-          : chainUnknown
-          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('Not recorded', `${chain.why}. There is no figure for what the team could hand over last month, so there is no honest number to promise you here.`)}`
+        ${gate.blocked
+          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason(gate.kind === 'team' ? 'The team is the limit' : gate.kind === 'unknown' ? 'Not recorded' : gate.kind === 'floor' ? 'The floor is full' : 'The door is already full', gate.reason)}`
           : afford
-          ? `<button class="btn btn-sm" data-action="biz-ops-market" data-biz="${escHtml(biz.id)}" data-channel="${escHtml(ch.id)}">Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} money taken in next month</button>`
+          ? `<button class="btn btn-sm" data-action="biz-ops-market" data-biz="${escHtml(biz.id)}" data-channel="${escHtml(ch.id)}">Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} money taken in next month${directCost ? `, less ${fmt(S, directCost)} of goods` : ''}</button>`
           : `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} money taken in next month</button> ${lockReason('Not enough cash', `Need ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)}`)}`}
         ${dimNote ? `<span class="muted" style="font-size:12px;">${escHtml(dimNote)}</span>` : ''}
         ${capped && !teamBound ? `<span class="muted" style="font-size:12px;">The team can hand over ${headroomUnits.toLocaleString('en-US')} more items than it sold last month, so this is what the spend can add.</span>` : ''}
@@ -1115,7 +1264,7 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
   }).join('');
   return `
   <details class="biz-ops-marketing" style="margin:6px 0;">
-    <summary><strong>Marketing</strong>, <span class="muted">spend on a channel now, new customers arrive next month · second spend on the same channel is worth half</span></summary>
+    <summary><strong>Marketing</strong>, <span class="muted">spend now, new customers arrive next month · a second spend this month is worth half, whichever channel it is on</span></summary>
     ${rows}
     ${extras.brandHtml || ''}
   </details>`;
@@ -1177,7 +1326,7 @@ export function renderCashSectionHtml(S, biz, extras = {}) {
   return `
   <details class="biz-ops-cash" style="margin:6px 0;">
     <summary><strong>Cash</strong>, <span class="muted">retained cash ${fmt(S, retained)}${loan ? ` · loan balance ${fmt(S, loan.balance)}` : ' · no business loan'}</span></summary>
-    <div class="muted" style="margin:4px 0;">Retained cash is money already inside the business. Not the monthly profit and loss, which already landed in your household. Withdrawing it is taxed again, under ${escHtml(countryNameInSentence(S.country))}} brackets. Reinvesting lifts next month's money taken in.</div>
+    <div class="muted" style="margin:4px 0;">Retained cash is money already inside the business. Not the monthly profit and loss, which already landed in your household. Withdrawing it is taxed again, under ${escHtml(countryNameInSentence(S.country))} brackets, and the month's withdrawals stack for tax. Reinvesting spends your own cash — half into stock and equipment, half getting trade — and lifts next month's money taken in once. It is spent, not parked.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;">
       <label class="muted">Withdraw <input type="number" data-ops-cash="withdraw" value="${retained}" min="0" max="${retained}" style="width:130px"> (taxed)</label>
       <button class="btn btn-sm" data-action="biz-ops-withdraw" data-biz="${escHtml(biz.id)}">Withdraw</button>

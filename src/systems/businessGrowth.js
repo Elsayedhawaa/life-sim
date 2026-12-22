@@ -80,7 +80,7 @@ import { rand, clamp, hashSeed } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, recordLedgerEntry, ensureExtendedState, queueScene } from '../core/schema.js';
 import { getCountry, formatMoney, aboutMoney } from '../data/countries.js';
 import { pickFirstName, pickFamilyName, pickFullName } from '../data/names.js';
-import { monthsInBusiness, consecutiveProfitableMonths, averageStaffSkill, businessMonthIndex, settleBusinessExitDebt, ventureWageScale, ventureEraFactor } from './businessEngine.js';
+import { monthsInBusiness, consecutiveProfitableMonths, averageStaffSkill, businessMonthIndex, settleBusinessExitDebt, closedBusinessPayChoices, ventureWageScale, ventureEraFactor } from './businessEngine.js';
 import { convertCurrency } from '../data/economy.js';
 import { fireAllStaff, monthlyMidSalary } from './businessStaff.js';
 import { accountBalance } from './companyConstruction.js';
@@ -765,12 +765,17 @@ export function killBusiness(S, biz, cause) {
   recordJournal(S, `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in money from selling parts${debtPaid > 0 ? `, of which ${formatMoney(debtPaid, S.country)} went to pay its debts` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} of business debt is still owed` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs (leaving pay ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}).` : ''}`, 'money');
   /* v532 — the player learns it in the month it happens, in the game, not from a debt row later: the cause, what the
      salvage sale brought, what went to bills, what came back, what is still owed and any severance unpaid. */
+  const [instalmentChoice, fullChoice] = closedBusinessPayChoices(S, name, S.year, S.month);
   queueScene(S, {
     key: `biz_dead_${biz.id}_${S.year}_${S.month}`,
     category: 'money',
     title: `${name} Has Closed`,
     text: `${name} has closed, ${cause}. It was sold off for ${formatMoney(salvage, S.country)} in money from selling parts${debtPaid > 0 ? `; ${formatMoney(debtPaid, S.country)} of that paid its unpaid bills` : ''}${remainder > 0 ? `; ${formatMoney(remainder, S.country)} came back to you` : ''}${debtLeft > 0 ? `; ${formatMoney(debtLeft, S.country)} is still owed and is now in collections` : ''}.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs, leaving pay ${formatMoney(severancePaid, S.country)} paid${severanceUnpaid > 0 ? `, ${formatMoney(severanceUnpaid, S.country)} still owed` : ''}.` : ''}`,
-    choices: [{ label: 'Understood', dismiss: true }]
+    choices: [
+      { label: 'Understood', dismiss: true },
+      { label: instalmentChoice.label, available: instalmentChoice.available, lockReason: instalmentChoice.lockReason, effect: instalmentChoice.effect },
+      { label: fullChoice.label, available: fullChoice.available, lockReason: fullChoice.lockReason, effect: fullChoice.effect },
+    ]
   });
   return { ok: true, salvage, debtPaid, debtLeft, staffCount, severancePaid, severanceUnpaid };
 }
@@ -843,6 +848,7 @@ export function readMonthEffects(biz) {
   return {
     revenueMult: Number(me.revenueMult) || 1,
     revenueAdd: Number(me.revenueAdd) || 0,
+    footfallShare: Number(me.footfallShare) || 0,
     costAdd: Number(me.costAdd) || 0,
     /* v554 — the role part of these two, and the base it was priced on, so the settlement can re-price a role's share
        on the takings the month really made. */

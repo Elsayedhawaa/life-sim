@@ -58,6 +58,7 @@ import { ownerHoursForBusiness, hoursNeededForMode } from './businessCapacity.js
    the source, with the same biz-hire-manager buttons as the branch card.
    No cycle: businessManager never imports this file. */
 import { managerShortlist } from './businessManager.js';
+import { businessSalvage } from '../data/businessValuation.js';
 import { lockReason } from '../ui/lockReason.js';
 
 export const BRANCH_SETUP_SHARE = 0.55; /* of the parent's capital invested */
@@ -255,17 +256,7 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
     return { ok: false, msg: `You already have a branch in ${cityId}. One branch per city. Pick a city with no branch yet.` };
   }
   const costing = branchTypeSetupCost(S, parent, cityId, type.id);
-  /* v2.20 I4 — units are resolved in the BRANCH's city, so the first
-     month's rent is a rent for that city and rentBusinessPremises
-     (which checks unit city vs branch city) accepts it. */
-  /* v561 - A BRANCH OF A TRADE IS THAT TRADE'S KIND OF PLACE. A roastery's branch is a roasting room, not a small shop: the
-     parent's own family is resolved first, and only a trade with no family of its own falls back to the branch type's
-     unit. Parent and branch then agree about what the family's premises are. */
-  const parentUnits = (listCommercialPremises(S, cityId, countryId, book, parent) || []).filter(u => familyOfUnitId(u.unitId) !== 'storage');
-  const unit = parentUnits[0]
-    || (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === type.premisesUnitId)
-    || (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === 'comm_shop')
-    || (listCommercialPremises(S, cityId, countryId, book) || [])[0];
+  const unit = branchUnitFor(S, parent, cityId, type);
   /* v561 - A BRANCH WITHOUT A UNIT IS NOT A BRANCH. A city where nothing can be rented refuses it here, before a penny
      leaves his cash, rather than opening a branch in a house. */
   if (!unit) return { ok: false, msg: `There is no unit to rent in ${cityId} for a ${String(type.label || 'branch').toLowerCase()}. A branch trades from place.` };
@@ -441,6 +432,27 @@ export function openBranchOfType(S, bizRef, cityId, branchTypeRaw = 'shop', opts
   };
 }
 
+/* Weak9-B: one unit resolver for the quote and the charge. The card
+   priced a franchise outlet's rent off the branch type's unit while
+   opening took the parent trade's first unit — two rents for one
+   branch. Both read this now.
+   v2.20 I4 — units are resolved in the BRANCH's city, so the first
+   month's rent is a rent for that city and rentBusinessPremises
+   (which checks unit city vs branch city) accepts it.
+   v561 - A BRANCH OF A TRADE IS THAT TRADE'S KIND OF PLACE. A roastery's branch is a roasting room, not a small shop: the
+   parent's own family is resolved first, and only a trade with no family of its own falls back to the branch type's
+   unit. Parent and branch then agree about what the family's premises are. */
+export function branchUnitFor(S, parent, cityId, type) {
+  const countryId = parent.country || S.country;
+  const book = parent.figuresCurrency || countryId;
+  const parentUnits = (listCommercialPremises(S, cityId, countryId, book, parent) || []).filter(u => familyOfUnitId(u.unitId) !== 'storage');
+  return parentUnits[0]
+    || (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === type.premisesUnitId)
+    || (listCommercialPremises(S, cityId, countryId, book) || []).find(u => u.unitId === 'comm_shop')
+    || (listCommercialPremises(S, cityId, countryId, book) || [])[0]
+    || null;
+}
+
 export function openBranch(S, bizRef, cityId, opts = {}) {
   return openBranchOfType(S, bizRef, cityId, (opts && opts.branchType) || 'shop', opts);
 }
@@ -537,7 +549,7 @@ export function renderBranchesHtml(S, biz) {
             return `<button class="btn btn-sm" data-action="biz-hire-manager" data-biz="${escHtml(b.id)}" data-person="${escHtml(c.personId || '')}" data-name="${escHtml(c.name)}" data-skill="${c.skill}" data-wage="${c.wage}" data-loyalty="${c.loyalty}" ${short > 0 ? 'disabled' : ''} title="Hire ${escHtml(c.name)} to manage ${escHtml(b.name)}, ${escHtml(formatMoney(c.wage, bookOf(b)))}/month">Hire ${escHtml(String(c.name).split(' ')[0])}, ${escHtml(c.tier)} · skill ${c.skill} · ${escHtml(formatMoney(c.wage, bookOf(b)))}/mo</button>${short > 0 ? lockReason('Not enough cash to start a manager', `Need ${formatMoney(short, S.country)} more`) : ''}`;
           }).join('') : ''}
           <button class="btn btn-sm" data-action="biz-branch-sell" data-biz="${escHtml(b.id)}">Sell (worth about ${aboutMoney(businessValuation(b,S), bookOf(b))})</button>
-          <button class="btn btn-sm" data-action="biz-branch-close" data-biz="${escHtml(b.id)}">Close (money from selling parts ${formatMoney(Math.round((b.capitalInvested || 0) * 0.5), bookOf(b))})</button>
+          <button class="btn btn-sm" data-action="biz-branch-close" data-biz="${escHtml(b.id)}">Close (money from selling parts ${formatMoney(businessSalvage(b), bookOf(b))} before leaving pay and unpaid bills)</button>
         </div>
       </div>`;
     }).join('');
@@ -557,7 +569,7 @@ export function renderBranchesHtml(S, biz) {
     const typeBtns = Object.values(BRANCH_TYPES).map(t => {
       const costing = branchTypeSetupCost(S, parent, c, t.id);
       const price = costing.fundedByFranchisee
-        ? `person who bought the brand shop pays setup, you pay rent ${formatMoney((listCommercialPremises(S, c, parent.country || S.country, bookOf(parent)) || []).find(u => u.unitId === t.premisesUnitId)?.monthlyRentLocal || 0, bookOf(parent))}`
+        ? `person who bought the brand shop pays setup, you pay rent ${formatMoney(branchUnitFor(S, parent, c, t)?.monthlyRentLocal || 0, bookOf(parent))}`
         : formatMoney(costing.setupCost, bookOf(parent));
       return `<button class="btn btn-sm" data-action="biz-branch-open" data-biz="${escHtml(parent.id)}" data-city="${escHtml(c)}" data-branch-type="${escHtml(t.id)}" title="${escHtml(costing.reason)} ${escHtml(t.desc)}">${escHtml(t.label)} in ${escHtml(c)} (${escHtml(price)})</button>`;
     }).join(' ');

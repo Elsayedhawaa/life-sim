@@ -560,8 +560,16 @@ export function withdrawBusinessCash(S, bizRef, amount) {
     return { ok: false, msg: `Cannot withdraw ${money(S, amt)}, ${biz.name} holds only ${money(S, retained)} in retained cash. This is retained cash, NOT the monthly P&L (which already landed in your household).` };
   }
   if((biz.familyCoOwners||[]).length)return{ok:false,msg:'Retained cash belongs to all part-owners. Use a council distribution, not a personal withdrawal.'};
-  const taxInfo = computeBusinessTax(S, amt, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
-  const tax = Math.round(taxInfo.tax || 0);
+  /* Weak9-B: splitting one withdrawal into a hundred small ones used
+     to restart the personal bands every time and shave the tax. The
+     month's withdrawals stack: this one is taxed as the top slice of
+     everything withdrawn this month. */
+  const wIdx = S.year * 12 + S.month;
+  const prior = biz.withdrawalTaxMonth && biz.withdrawalTaxMonth.idx === wIdx ? Math.max(0, Number(biz.withdrawalTaxMonth.total) || 0) : 0;
+  const taxOn = x => Math.round(computeBusinessTax(S, x, biz.country || S.country, biz.figuresCurrency || biz.country || S.country).tax || 0);
+  const taxInfo = computeBusinessTax(S, prior + amt, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
+  const tax = Math.max(0, taxOn(prior + amt) - taxOn(prior));
+  biz.withdrawalTaxMonth = { idx: wIdx, total: prior + amt };
   const net = amt - tax;
   biz.retainedCash = retained - amt;
   walletMove(S, amt, `Withdrew ${money(S, amt)} retained cash from ${biz.name}`, 'business');
@@ -586,13 +594,21 @@ export function reinvestBusinessCash(S, bizRef, amount) {
   const base = Math.max(1000, Number(biz.monthlyRev) || 0);
   const lift = Math.min(0.25, amt / (base * 4));
   const boost = 1 + lift;
-  walletMove(S, -amt, `Reinvested ${money(S, amt)} of personal cash into ${biz.name} retained cash`, 'business');
-  biz.retainedCash = Math.round((biz.retainedCash || 0) + amt);
+  /* Weak9-B: reinvested cash used to sit in retained cash, withdrawable
+     and counted in the sale price at face value, AND buy a month of
+     +25% takings — the same money earning and staying whole, every
+     month. Reinvesting spends it: half becomes stock and equipment
+     the business carries as capital, half is spent getting trade
+     (ads, fit-out, training) and is gone. The boost is what it buys. */
+  const toCapital = Math.round(amt / 2);
+  const spentOnGrowth = amt - toCapital;
+  walletMove(S, -amt, `Reinvested ${money(S, amt)} of personal cash into ${biz.name}`, 'business');
+  biz.capitalInvested = Math.round((Number(biz.capitalInvested) || 0) + toCapital);
   biz.reinvestBoost = boost;
-  recordJournal(S, `Reinvested ${money(S, amt)} of your own cash into ${biz.name}, retained cash is now ${money(S, biz.retainedCash)}, and next month's money taken in grows ×${boost.toFixed(2)} (the boost is used once, next month only). This is retained cash, NOT the monthly P&L (which already landed in your household).`, 'money');
+  recordJournal(S, `Reinvested ${money(S, amt)} of your own cash into ${biz.name}: ${money(S, toCapital)} went into stock and equipment the business now carries, ${money(S, spentOnGrowth)} was spent getting trade, and next month's money taken in grows ×${boost.toFixed(2)} (the boost is used once, next month only). The money is spent, not parked — it does not sit in retained cash to withdraw.`, 'money');
   return {
-    ok: true, amount: amt, retainedCash: biz.retainedCash, boost,
-    msg: `Reinvested ${money(S, amt)} into ${biz.name}, retained cash ${money(S, biz.retainedCash)}, next month's money taken in ×${boost.toFixed(2)}. This is retained cash, NOT the monthly P&L (which already landed).`
+    ok: true, amount: amt, retainedCash: Math.round(biz.retainedCash || 0), capitalInvested: biz.capitalInvested, toCapital, spentOnGrowth, boost,
+    msg: `Reinvested ${money(S, amt)} into ${biz.name}: ${money(S, toCapital)} into stock and equipment, ${money(S, spentOnGrowth)} spent getting trade, next month's money taken in ×${boost.toFixed(2)}. The money is spent, not parked in retained cash.`
   };
 }
 
