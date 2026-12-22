@@ -13,9 +13,12 @@
  * garden. Grandparents are almost never recorded by the engine, so
  * no row may invent them.
  *
- * This leaf reads recorded state only and draws five generation rows:
+ * This leaf reads recorded state only and draws generation rows:
  * grandparents; parents, uncles and aunts; you and your generation
- * (siblings, spouse, partner, ex-spouse); children; grandchildren.
+ * (siblings, spouse, partner, ex-spouse); children; grandchildren;
+ * great-grandchildren (weak10-E: a grandchild's or cousin's baby,
+ * left by the autonomy engine as role 'friend' with a recorded
+ * "<mother>'s Son" label, used to vanish; parentage now places it).
  * A row with nobody on record is not drawn. Absent people (the parent
  * a single-parent or orphan start never had) are never shown and
  * never invented. The dead stay in their generation, marked with
@@ -72,6 +75,7 @@ export function familyTreeRows(S) {
     yours: { id: 'yours', title: 'You and your generation', entries: [] },
     children: { id: 'children', title: 'Children', entries: [] },
     grandchildren: { id: 'grandchildren', title: 'Grandchildren', entries: [] },
+    greatGrandchildren: { id: 'greatGrandchildren', title: 'Great-grandchildren', entries: [] },
     other: { id: 'other', title: 'Also on record', entries: [] }
   };
   const seen = new Set(['player']);
@@ -111,7 +115,13 @@ export function familyTreeRows(S) {
     const rec = p.partnerRecord;
     if (rec && ['introduced', 'engaged', 'married', 'widowed'].includes(rec.stage) && rec.partnerId)
       ids.push(rec.partnerId);
-    return ids.map(byId).filter(x => x && x.id !== p.id
+    /* Weak10-E: the kin's own record ending the partnership counts
+       too. A sibling whose partnerRecord reads divorced but whose
+       spouseIds still lists the ex (the shape a divorce leaves on
+       some saves) drew the ex as a sister-in-law, because only the
+       partner's record was asked. */
+    const kinEndedId = rec && ['ended', 'divorced'].includes(rec.stage) ? rec.partnerId : null;
+    return ids.map(byId).filter(x => x && x.id !== p.id && x.id !== kinEndedId
       && !['ended', 'divorced'].includes(x.partnerRecord?.stage)
       && !/ex-|former/i.test(recordedLabel(x)));
   };
@@ -221,8 +231,16 @@ export function familyTreeRows(S) {
       ? recordedLabel(p)
       : p.gender === 'f' ? 'Sister' : p.gender === 'm' ? 'Brother' : 'Sibling'),
     partner => (partner.gender === 'f' ? 'Sister-in-law' : 'Brother-in-law'));
-  const cousins = all.filter(p => p.role === 'cousin' || /^cousin$/i.test(recordedLabel(p)));
-  for (const p of cousins.sort(oldestFirst)) add('yours', p, 'Cousin');
+  /* Weak10-E: an uncle's or aunt's recorded child is a cousin in
+     your generation (the autonomy engine leaves such a baby as
+     role 'friend' labelled "<mother>'s Son", so parentage is the
+     only record of the generation). */
+  const uncleAuntIds = new Set(unclesAunts.map(p => p.id));
+  const cousins = all.filter(p => p.role === 'cousin' || /^cousin$/i.test(recordedLabel(p))
+    || (p.parentIds || []).some(id => uncleAuntIds.has(id)));
+  for (const p of cousins.sort(oldestFirst))
+    add('yours', p, /^cousin$/i.test(recordedLabel(p)) || p.role === 'cousin'
+      ? 'Cousin' : recordedLabel(p) || 'Cousin');
 
   /* Children, with their partners, then nephews and nieces. A child
      is a child from childIds, from their own parentIds naming the
@@ -241,28 +259,61 @@ export function familyTreeRows(S) {
     p => (/^(nephew|niece)$/i.test(recordedLabel(p)) ? recordedLabel(p)
       : p.gender === 'f' ? 'Niece' : 'Nephew'),
     () => 'In-law');
+  /* Weak10-E: a cousin's recorded child stands in the children
+     generation under their recorded label ("Cousin's son"); the
+     engine leaves that baby as role 'friend', so it used to vanish
+     from the tree altogether. */
+  const cousinIds = new Set(cousins.map(p => p.id));
+  const cousinChildren = all.filter(p => (p.parentIds || []).some(id => cousinIds.has(id)));
+  for (const p of cousinChildren.sort(oldestFirst))
+    add('children', p, recordedLabel(p) || (p.gender === 'f' ? "Cousin's daughter" : "Cousin's son"));
 
   /* Grandchildren: recorded role, a child's own child list, or
-     parentIds naming one of the children. */
+     parentIds naming one of the children — or a nephew or niece,
+     whose child is the same generation. Their partners stand
+     beside them, as a child's do; a grandchild's husband used to
+     fall into "Also on record". */
   const placedChildIds = new Set(children.map(p => p.id));
+  const nephewNieceIds = new Set(nephewsNieces.map(p => p.id));
   const grandchildIds = new Set();
   for (const child of children)
     for (const id of child.childIds || []) grandchildIds.add(id);
   const grandchildren = all.filter(p => grandchildIds.has(p.id)
     || p.role === 'grandchild'
-    || (p.parentIds || []).some(id => placedChildIds.has(id)));
-  for (const p of grandchildren.sort(oldestFirst))
-    add('grandchildren', p, /^grand(son|daughter)$/i.test(recordedLabel(p))
-      ? recordedLabel(p)
-      : p.gender === 'f' ? 'Granddaughter' : p.gender === 'm' ? 'Grandson' : 'Grandchild');
+    || (p.parentIds || []).some(id => placedChildIds.has(id) || nephewNieceIds.has(id)));
+  addUnits('grandchildren', grandchildren,
+    p => (/^grand(son|daughter)$/i.test(recordedLabel(p)) ? recordedLabel(p)
+      : p.role === 'grandchild' || (p.parentIds || []).some(id => placedChildIds.has(id))
+        ? (p.gender === 'f' ? 'Granddaughter' : p.gender === 'm' ? 'Grandson' : 'Grandchild')
+        : recordedLabel(p) || `${(nephewsNieces.find(n => (p.parentIds || []).includes(n.id))?.firstName) || 'Family'}'s ${p.gender === 'f' ? 'daughter' : 'son'}`),
+    () => 'In-law');
+
+  /* Great-grandchildren: a grandchild's recorded child, or the
+     recorded word itself. The engine leaves that baby as role
+     'friend' labelled "<mother>'s Son"; it used to be dropped. */
+  const grandchildPlacedIds = new Set(grandchildren.map(p => p.id));
+  const greatGrandchildren = all.filter(p => ['great_grandchild', 'great-grandchild'].includes(p.role)
+    || /^great-grand(son|daughter|child)\b/i.test(recordedLabel(p))
+    || (p.parentIds || []).some(id => grandchildPlacedIds.has(id)));
+  addUnits('greatGrandchildren', greatGrandchildren,
+    p => (/^great-grand(son|daughter|child)$/i.test(recordedLabel(p)) ? recordedLabel(p)
+      : p.gender === 'f' ? 'Great-granddaughter' : p.gender === 'm' ? 'Great-grandson' : 'Great-grandchild'),
+    () => 'In-law');
 
   /* Recorded family whose generation the record does not state is
      kept, plainly, rather than placed by a guess or dropped. */
+  /* Weak10-E: an ex named by the kin's ended record is history even
+     when their own label still reads in-law and inLawIds still lists
+     them — they used to reappear here as "Also on record". */
+  const endedPartnerIds = new Set(all
+    .filter(p => ['ended', 'divorced'].includes(p.partnerRecord?.stage) && p.partnerRecord.partnerId)
+    .map(p => p.partnerRecord.partnerId));
   const unplaced = all.filter(p => ((rel.extendedKinIds || []).includes(p.id)
     || (rel.inLawIds || []).includes(p.id)
     || ['extended_kin', 'in-law', 'in_law'].includes(p.role))
     /* A child's or sibling's ex is history, not family: the breakup
        record labels them ex and ends their partner record. */
+    && !endedPartnerIds.has(p.id)
     && !/ex-|former/i.test(recordedLabel(p))
     && !['ended', 'divorced'].includes(p.partnerRecord?.stage));
   for (const p of unplaced.sort(oldestFirst)) {

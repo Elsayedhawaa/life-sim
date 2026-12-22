@@ -1032,7 +1032,11 @@ function chapterBeats(S, id) {
   if (id === 'building') {
     if(!employed&&!hasBusiness&&hasWorkHistory(S))open('Find your next job');
     if (employed) done(`Working${S.career.job?.title ? ` as ${S.career.job.title}` : ''}`);
-    if (hasBusiness) done(`Running ${liveBiz.name || 'your business'}${liveBiz.employees ? ` with ${liveBiz.employees} employees` : ''}`);
+    /* Weak10-E: "with 1 employees" on the Life tab; the word
+       follows the count, and the staff array outranks the legacy
+       headcount when both are on the record. */
+    const staffCount = Array.isArray(liveBiz?.staff) ? liveBiz.staff.length : liveBiz?.employees;
+    if (hasBusiness) done(`Running ${liveBiz.name || 'your business'}${staffCount ? ` with ${staffCount} employee${staffCount === 1 ? '' : 's'}` : ''}`);
     if (homes > 0) done(`${homes} ${homes === 1 ? 'home' : 'homes'} owned`);
     else if (S.housing?.mode === 'rent') done('Renting a home of your own');
     else open('Get a home of your own');

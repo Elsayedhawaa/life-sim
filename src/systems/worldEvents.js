@@ -40,6 +40,7 @@ import { getCountry, formatMoney, unknownCountryStrict, warnUnknownCountryOnce }
 import { queueScene, recordJournal, ensureExtendedState } from '../core/schema.js';
 import { playerSavingsRate } from './economyEngine.js';
 import { WORLD_EVENTS, POLICY_RATE_ANCHORS, eventHeadline, eventMeaning } from '../data/worldEvents.js';
+import { creditScore } from './familyName.js';
 
 export { WORLD_EVENTS };
 
@@ -82,6 +83,27 @@ export function eraLoanRates(countryId, year) {
     mortgageRate: Number(Math.max(0.005, policy + 0.02).toFixed(4)),
     personalLoanRate: Number(Math.max(0.01, policy + 0.055).toFixed(4)),
   };
+}
+
+/* Weak10-A: the mortgage rate THIS applicant is charged, one owner for
+   every quote and every booking (compound plan, catalogue home,
+   construction loan, market panel). The era/country base is
+   eraLoanRates (policy anchor + 2 points) plus any plan add-on (FHA
+   insurance); on top of it the score the lender reads prices the risk
+   the way Weak9-C priced cards and personal loans — 700 is the pivot,
+   roughly 1 point per 100 score points, clamped to -1.5/+2 points
+   (secured lending, so narrower than the card spread). The world
+   events' rate shift is deliberately not added: the policy anchor
+   already carries the era's crisis rate, and adding the shift on top
+   priced a 2025 Egyptian mortgage (34%) over the same borrower's
+   unsecured personal loan (29.2%) and a 2009 American one at the
+   0.5% floor. MODELLED spread, disclosed; no source claimed. A caller with no applicant gets the era base. */
+export function mortgageRateFor(S, countryId, plan = null) {
+  const cid = countryId || S?.country;
+  const base = eraLoanRates(cid, S?.year).mortgageRate + ((Number(plan?.aprAdd) || 0) / 100);
+  if (!S || !S.money) return Number(Math.max(0.005, base).toFixed(4));
+  const scoreSpread = Math.max(-0.015, Math.min(0.02, (700 - (creditScore(S) || 650)) * 0.0001));
+  return Number(Math.max(0.005, base + scoreSpread).toFixed(4));
 }
 
 /* Standard amortisation: the monthly payment on a loan of `principal`
@@ -244,7 +266,9 @@ export function getMarketState(S, countryId) {
     salaryMult: Number(eff.salary.toFixed(4)),
     rateShift: Number(eff.rateShift.toFixed(4)),
     policyRate: rates.policyRate,
-    mortgageRate: rates.mortgageRate,
+    /* Weak10-A: the panel prints the rate this player would be charged
+       (mortgageRateFor), not the flat era base nobody is booked at. */
+    mortgageRate: mortgageRateFor(S, cid),
     savingsRate: playerSavingsRate(S),
     activeEvents,
     history: (S.worldEvents.history || []).map((h) => ({ ...h })),
