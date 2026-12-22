@@ -4980,23 +4980,25 @@ export const SCHOOLS = {
     },
     {
       "id": "aus_priv_sch",
-      "name": "Australia Private Academy",
+      "name": "Local private school",
       "country": "aus",
       "city": "",
       "tier": "private",
-      "annualTuition2026": 8250,
-      "academicBoost": 1.32,
-      "founded": 1955
+      "annualTuition2026": 35000,
+      "academicBoost": 1.08,
+      "founded": 1955,
+      "modelled": true
     },
     {
       "id": "aus_intl_sch",
-      "name": "Australia International School (IB/IGCSE)",
+      "name": "Local international school (IB/IGCSE)",
       "country": "aus",
       "city": "",
       "tier": "international",
-      "annualTuition2026": 21750,
-      "academicBoost": 1.58,
-      "founded": 1978
+      "annualTuition2026": 45000,
+      "academicBoost": 1.15,
+      "founded": 1978,
+      "modelled": true
     }
   ],
   "nld": [
@@ -5146,23 +5148,25 @@ export const SCHOOLS = {
     },
     {
       "id": "jpn_priv_sch",
-      "name": "Japan Private Academy",
+      "name": "Local private school",
       "country": "jpn",
       "city": "",
       "tier": "private",
-      "annualTuition2026": 825000,
-      "academicBoost": 1.32,
-      "founded": 1955
+      "annualTuition2026": 1200000,
+      "academicBoost": 1.08,
+      "founded": 1955,
+      "modelled": true
     },
     {
       "id": "jpn_intl_sch",
-      "name": "Japan International School (IB/IGCSE)",
+      "name": "Local international school (IB/IGCSE)",
       "country": "jpn",
       "city": "",
       "tier": "international",
-      "annualTuition2026": 2175000,
-      "academicBoost": 1.58,
-      "founded": 1978
+      "annualTuition2026": 2500000,
+      "academicBoost": 1.15,
+      "founded": 1978,
+      "modelled": true
     }
   ],
   "ita": [
@@ -5240,23 +5244,25 @@ export const SCHOOLS = {
     },
     {
       "id": "sgp_priv_sch",
-      "name": "Singapore Private Academy",
+      "name": "Local private school",
       "country": "sgp",
       "city": "",
       "tier": "private",
-      "annualTuition2026": 7425,
-      "academicBoost": 1.32,
-      "founded": 1955
+      "annualTuition2026": 15000,
+      "academicBoost": 1.08,
+      "founded": 1955,
+      "modelled": true
     },
     {
       "id": "sgp_intl_sch",
-      "name": "Singapore International School (IB/IGCSE)",
+      "name": "Local international school (IB/IGCSE)",
       "country": "sgp",
       "city": "",
       "tier": "international",
-      "annualTuition2026": 19575,
-      "academicBoost": 1.58,
-      "founded": 1978
+      "annualTuition2026": 45000,
+      "academicBoost": 1.15,
+      "founded": 1978,
+      "modelled": true
     }
   ],
   "bra": [
@@ -5272,23 +5278,25 @@ export const SCHOOLS = {
     },
     {
       "id": "bra_priv_sch",
-      "name": "Brazil Private Academy",
+      "name": "Local private school",
       "country": "bra",
       "city": "",
       "tier": "private",
-      "annualTuition2026": 27775,
-      "academicBoost": 1.32,
-      "founded": 1955
+      "annualTuition2026": 60000,
+      "academicBoost": 1.08,
+      "founded": 1955,
+      "modelled": true
     },
     {
       "id": "bra_intl_sch",
-      "name": "Brazil International School (IB/IGCSE)",
+      "name": "Local international school (IB/IGCSE)",
       "country": "bra",
       "city": "",
       "tier": "international",
-      "annualTuition2026": 73225,
-      "academicBoost": 1.58,
-      "founded": 1978
+      "annualTuition2026": 120000,
+      "academicBoost": 1.15,
+      "founded": 1978,
+      "modelled": true
     }
   ],
   "ind": [
@@ -5304,23 +5312,25 @@ export const SCHOOLS = {
     },
     {
       "id": "ind_priv_sch",
-      "name": "India Private Academy",
+      "name": "Local private school",
       "country": "ind",
       "city": "",
       "tier": "private",
-      "annualTuition2026": 459250,
-      "academicBoost": 1.32,
-      "founded": 1955
+      "annualTuition2026": 180000,
+      "academicBoost": 1.08,
+      "founded": 1955,
+      "modelled": true
     },
     {
       "id": "ind_intl_sch",
-      "name": "India International School (IB/IGCSE)",
+      "name": "Local international school (IB/IGCSE)",
       "country": "ind",
       "city": "",
       "tier": "international",
-      "annualTuition2026": 1210750,
-      "academicBoost": 1.58,
-      "founded": 1978
+      "annualTuition2026": 900000,
+      "academicBoost": 1.15,
+      "founded": 1978,
+      "modelled": true
     }
   ],
   "che": [
@@ -11510,7 +11520,20 @@ export function getHousingFor(countryId, year) {
   /* No home is listed in a city that did not exist yet (New Cairo
      2000, Sheikh Zayed 1995), whatever the row's launch year says. */
   return list.filter(h => (h.launchYear || 1900) <= year
-    && !({ 'New Cairo': 2000, 'Sheikh Zayed': 1995 }[h.city] > year)); /* Phase 6: no future-launch fallback */
+    && !({ 'New Cairo': 2000, 'Sheikh Zayed': 1995 }[h.city] > year)) /* Phase 6: no future-launch fallback */
+    /* Weak12 slice D: the generic tier rows were named for the whole
+       country ("India Modest Apartment", city Bengaluru) and the lease
+       card printed that name with no city at all. A generic row reads
+       as what it is — tier and city — like the local school/hospital
+       placeholders; district rows keep their district names. */
+    .map(h => {
+      const m = /^.+ (Modest|Standard) Apartment$/.exec(h.name || '')
+        || /^.+ Upscale Residence$/.exec(h.name || '');
+      if (!m || !h.city) return h;
+      const tier = m[1] || 'Upscale';
+      const kind = tier === 'Upscale' ? 'residence' : 'apartment';
+      return { ...h, name: `${tier} ${kind}, ${h.city}` };
+    });
 }
 
 /* Hospitals sit in a city, and a screen that names one for a player in
@@ -11614,4 +11637,47 @@ for (const h of EXTRA_HOUSING_E) (HOUSING_CATALOG[h.country] ||= []).push(h);
 for (const h of EXTRA_HOUSING_W3) {
   const list = (HOUSING_CATALOG[h.country] ||= []);
   if (!list.some(x => x.id === h.id || (x.name === h.name && (x.city || '') === (h.city || '')))) list.push(h);
+}
+
+/* Weak12 slice D: the five thinnest catalogues (ind/sgp/aus/bra/jpn) listed
+   3-6 universities against Egypt's 18, and India's only ordinary-cutoff row
+   was a private institute at 400,000 a year — a normal score with normal
+   money had no affordable public university at home. Real names with real
+   founding years (the era gate), spread by cutoff and sector so the choice
+   is a decision, not a dump. Tuition is a MODELLED local budget anchored to
+   each country's existing rows (feeBasis says so on the card); the budget
+   the card quotes is annualUniversityBudget, the same figure enrolment
+   charges. Cities join UNIVERSITY_CITY so no screen invents a place. */
+const EXTRA_UNIVERSITIES_D = [
+  // ind 3 -> 7: affordable public routes beside IIT/NIT/Manipal
+  { id: 'd-uni-delhi', name: 'University of Delhi', country: 'ind', city: 'Delhi', sector: 'public', annualTuition2026: 25000, cutoff: 72, prestige: 8, founded: 1922 },
+  { id: 'd-uni-mumbai', name: 'University of Mumbai', country: 'ind', city: 'Mumbai', sector: 'public', annualTuition2026: 30000, cutoff: 68, prestige: 7, founded: 1857 },
+  { id: 'd-uni-anna', name: 'Anna University', country: 'ind', city: 'Chennai', sector: 'public', annualTuition2026: 50000, cutoff: 70, prestige: 7, founded: 1978 },
+  { id: 'd-uni-srm', name: 'SRM Institute of Science and Technology', country: 'ind', city: 'Chennai', sector: 'private', annualTuition2026: 200000, cutoff: 65, prestige: 7, founded: 1985 },
+  // bra 4 -> 7: free federal routes outside São Paulo state, one private
+  { id: 'd-uni-ufrj', name: 'Federal University of Rio de Janeiro', country: 'bra', city: 'Rio de Janeiro', sector: 'public', annualTuition2026: 0, cutoff: 80, prestige: 8, founded: 1920 },
+  { id: 'd-uni-ufmg', name: 'Federal University of Minas Gerais', country: 'bra', city: 'Belo Horizonte', sector: 'public', annualTuition2026: 0, cutoff: 78, prestige: 8, founded: 1927 },
+  { id: 'd-uni-pucsp', name: 'Pontifical Catholic University of São Paulo', country: 'bra', city: 'São Paulo', sector: 'private', annualTuition2026: 36000, cutoff: 72, prestige: 7, founded: 1946 },
+  // sgp 4 -> 7: the applied/design public routes and one private route,
+  // each era-gated to its real founding (none stands in 1990)
+  { id: 'd-uni-sutd', name: 'Singapore University of Technology and Design', country: 'sgp', city: 'Singapore', sector: 'public', annualTuition2026: 12000, cutoff: 75, prestige: 7, founded: 2009 },
+  { id: 'd-uni-sit', name: 'Singapore Institute of Technology', country: 'sgp', city: 'Singapore', sector: 'public', annualTuition2026: 10000, cutoff: 68, prestige: 6, founded: 2009 },
+  { id: 'd-uni-jcu-sg', name: 'James Cook University Singapore', country: 'sgp', city: 'Singapore', sector: 'private', annualTuition2026: 28000, cutoff: 60, prestige: 6, founded: 2003 },
+  // jpn 5 -> 8: two more national universities and the private peer of Waseda
+  { id: 'd-uni-tohoku', name: 'Tohoku University', country: 'jpn', city: 'Sendai', sector: 'public', annualTuition2026: 535800, cutoff: 82, prestige: 9, founded: 1907 },
+  { id: 'd-uni-nagoya', name: 'Nagoya University', country: 'jpn', city: 'Nagoya', sector: 'public', annualTuition2026: 535800, cutoff: 80, prestige: 8, founded: 1939 },
+  { id: 'd-uni-keio', name: 'Keio University', country: 'jpn', city: 'Tokyo', sector: 'private', annualTuition2026: 1100000, cutoff: 84, prestige: 9, founded: 1858 },
+  // aus 6 -> 9: Melbourne/Adelaide choice beside the Sydney pair
+  { id: 'd-uni-monash', name: 'Monash University', country: 'aus', city: 'Melbourne', sector: 'public', annualTuition2026: 11000, cutoff: 78, prestige: 8, founded: 1958 },
+  { id: 'd-uni-adelaide', name: 'University of Adelaide', country: 'aus', city: 'Adelaide', sector: 'public', annualTuition2026: 10000, cutoff: 76, prestige: 8, founded: 1874 },
+  { id: 'd-uni-rmit', name: 'RMIT University', country: 'aus', city: 'Melbourne', sector: 'public', annualTuition2026: 11000, cutoff: 70, prestige: 7, founded: 1887 },
+];
+for (const u of EXTRA_UNIVERSITIES_D) {
+  const list = (UNIVERSITIES[u.country] ||= []);
+  if (!list.some(x => x.id === u.id)) {
+    const { city, ...row } = u;
+    list.push({ ...row, modelled: true,
+      feeBasis: 'Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate.' });
+    UNIVERSITY_CITY[u.id] = city;
+  }
 }
