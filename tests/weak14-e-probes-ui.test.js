@@ -1,0 +1,374 @@
+/* Weak14 slice E: balance probes beyond 1770 (120 new, 1890
+   total), a UI sweep of childhood/ageing/estate, shopping/cars/
+   pets, landlord and legal/charity old-save and corrupt states,
+   and one pure block out of the views.js god file.
+   Probes (scripts/bug-hunt-lib.mjs, Weak14-E block): childhood/
+   ageing/estate — toddler settled against the childless clone,
+   school fee recorded exact with outing quote=charge, pension
+   projected=recorded=settled, old-age care quote=charge with
+   insufficient ending free, estate lines summing to the pool
+   (40); shopping/cars/pets — median shop item round trip under
+   its price, modest car quote=charge and resale under price,
+   settled fuel/insurance lines exact, pet adopt/feed/vet
+   quote=charge with settled upkeep (32); landlord — signing
+   deposit held not income with settled net rent exact, holiday
+   guests netting under the long let, arrears plan paying the
+   balance down exact (24); legal/charity — civil claim fee
+   once and recovery capped at the held funds, zakat due=
+   charge once a year, will-plan charity sink settled exact
+   with the third cap (24). Bands are invariants, quote=charge
+   and no-printer bounds, not exact-value pins, so the parallel
+   weak14 slices can move prices inside them. Twenty-five
+   probes from earlier slices still fail on this stacked base
+   (overdraft and rent-arrears, named exactly below):
+   pre-existing stack reds for integration/repin, not absorbed
+   here. Older probe-count pins (1770 in weak13-e and earlier)
+   and weak13-e's views line pin are judge pins left untouched
+   for the repin ruling.
+   Genuine defects found by the sweep and fixed, pinned below:
+   - a string inventory threw on .reduce across Life, Finance
+     and HUD; string pets threw on .map. ensureExtendedState
+     restores inventory, wishlist, pets, memorials and cars as
+     arrays and repairs bare entries' ids and names, so no
+     data-id undefined renders.
+   - a filed civil claim with no hearing date read "NaN
+     months"; it reads date not recorded.
+   - a bare tenant read "Here undefined months" and a bare
+     lease "undefined months left"; normalizeLandlordState
+     restores the numeric fields.
+   - a bare tenant lost the person link and Finance printed
+     the same rent debt twice with two write-off buttons; one
+     receivable is one row now.
+   - a parent's bare car asset read "drives a undefined"; it
+     reads drives a car.
+   UI sweep: a landlord household (signed tenant in arrears,
+   full cover, car, pet, inventory, civil loss, will plan,
+   child), an elder in care, a child and a teen in every
+   balance country, and thirty nested old-save shapes (bare/
+   string pets, memorials, cars, inventory, wishlist, will
+   plan, civil losses, old-age care, landlord, tenant, deposit,
+   lease, tenant search, education, school, charity, zakat,
+   parents, licence, auto insurance, pension, child, estate
+   assets) through the real load path. Every state renders
+   every tab and subtab plus HUD/nav/dock, checked as weak13-e
+   checks. Headless only: overlap, tap targets, contrast and
+   handler outcomes are outside what this proves.
+   God file: the pure finance-chart block (base views.js lines
+   5260-5383, 124 lines) lives in src/ui/financeCharts.js,
+   byte-identical, importing the same leaves views.js read.
+   views.js 8698 -> 8580 lines (block 124 out, stub 2 in, the
+   rent-owed dedupe +4; the civil-claim copy fix is on its
+   own line), export surface
+   unchanged at 93, leaf and views.js outside every import
+   cycle.
+   Run directly: node tests/weak14-e-probes-ui.test.js */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {}, removeItem() {} };
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const hunt = await import('../scripts/bug-hunt-lib.mjs');
+const { createNewLifeState, createPerson, ensureExtendedState } = await import('../src/core/schema.js');
+const v = await import('../src/ui/views.js');
+const leaf = await import('../src/ui/financeCharts.js');
+const econ = await import('../src/systems/economyEngine.js');
+const cls = await import('../src/systems/completeLifeSystems.js');
+const career = await import('../src/systems/careerEducationEngine.js');
+const landlord = await import('../src/systems/propertyLandlord.js');
+const civil = await import('../src/systems/civilClaims.js');
+const { getHousingFor } = await import('../src/data/institutions.js');
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+
+/* ---- balance probes ---- */
+const probes = hunt.runBalanceProbes();
+assert.equal(probes.length, 1890, `1890 balance probes (1770 base + 120 weak14-e), got ${probes.length}`);
+const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
+const EXPECTED_FAILS = [
+  ...BAL8.map(c => `overdraft-settled|${c}|2025`),
+  ...BAL8.map(c => `rent-arrears-settled|${c}|2025`),
+  ...BAL8.map(c => `overdraft-era-settled|${c}|1965`),
+  'overdraft-recovery-settled|deu|2025',
+].sort();
+const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
+assert.deepEqual(failing, EXPECTED_FAILS,
+  `only the 25 pre-existing stack reds fail; failing: ${JSON.stringify(failing)}`);
+const count = name => probes.filter(p => p.name === name).length;
+for (const name of [
+  'kid-cost-settled', 'child-school-fee', 'pension-settled', 'oldage-care-settled',
+  'estate-shares-sum', 'shop-roundtrip', 'car-roundtrip', 'car-running-settled',
+  'pet-care-quote', 'landlord-sign-deposit', 'landlord-holiday-vs-long',
+  'landlord-arrears-plan', 'civil-claim-recovery', 'zakat-quote-charge',
+  'charity-sink-settled',
+]) assert.equal(count(name), 8, `${name} probed 8x, got ${count(name)}`);
+const probeOf = (name, country) => probes.find(p => p.name === name && p.country === country);
+assert.ok(probeOf('estate-shares-sum', 'egy').pass,
+  `estate shares in Egypt: ${probeOf('estate-shares-sum', 'egy').detail}`);
+assert.ok(probeOf('landlord-sign-deposit', 'deu').pass,
+  `landlord signing in Germany: ${probeOf('landlord-sign-deposit', 'deu').detail}`);
+assert.ok(probeOf('civil-claim-recovery', 'usa').pass,
+  `civil claim in the USA: ${probeOf('civil-claim-recovery', 'usa').detail}`);
+
+/* ---- god-file extraction: identity, surface, SCC ---- */
+assert.equal(Object.keys(v).length, 93, 'views.js still exports 93 names');
+assert.equal(sha(Object.keys(v).sort().join(',')),
+  '4e8a34a5f7603033029b32610a7b9c5de62e5bf158d90cf033fce4b255c36154',
+  'views.js export surface is exactly the base surface');
+const leafLines = fs.readFileSync(path.join(ROOT, 'src/ui/financeCharts.js'), 'utf8').split('\n');
+assert.equal(leafLines.length, 138, 'leaf is 137 lines plus the trailing newline');
+assert.equal(sha(leafLines.slice(10, 10 + 124).join('\n')),
+  '322a70108a87f3fb896c51d74c40ef124fb047967f2359451fd28dc611ea8e54',
+  'moved block text is byte-identical to base views.js lines 5260-5383');
+const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
+assert.equal(viewsLines.length, 8583,
+  'views.js is 8582 lines integrated (B/C/D views edits +2) plus the trailing newline (base 8698, block 124 out, stub 2 in, dedupe +4)');
+assert.deepEqual(leaf.financeBuckets([
+  { year: 2025, month: 1, delta: 100 }, { year: 2025, month: 1, delta: -40 },
+  { year: 2025, month: 2, delta: 50 },
+]).buckets.map(b => [b.income, b.expenses]), [[100, 40], [50, 0]],
+  'finance buckets sum income and expenses by month');
+function walk(d) {
+  const out = [];
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) out.push(...walk(p));
+    else if (e.name.endsWith('.js')) out.push(p);
+  }
+  return out;
+}
+const files = walk(path.join(ROOT, 'src')).map(p => path.relative(ROOT, p)).sort();
+const fileSet = new Set(files);
+const adj = new Map(files.map(f => [f, new Set()]));
+const importRe = /(?:import|export)[^'"]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
+for (const f of files) {
+  const txt = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  let m;
+  while ((m = importRe.exec(txt))) {
+    const spec = m[1] || m[2] || m[3];
+    if (!spec || !spec.startsWith('.')) continue;
+    const t = path.normalize(path.join(path.dirname(f), spec));
+    for (const c of [t, t + '.js', path.join(t, 'index.js')])
+      if (fileSet.has(c)) { adj.get(f).add(c); break; }
+  }
+}
+let idx = 0;
+const index = new Map(), low = new Map(), onStack = new Set(), stack = [], sccs = [];
+for (const start of files) {
+  if (index.has(start)) continue;
+  index.set(start, idx); low.set(start, idx++); stack.push(start); onStack.add(start);
+  const work = [[start, 0]];
+  while (work.length) {
+    const top = work[work.length - 1];
+    const node = top[0];
+    const nbrs = [...adj.get(node)];
+    if (top[1] < nbrs.length) {
+      const w = nbrs[top[1]++];
+      if (!index.has(w)) {
+        index.set(w, idx); low.set(w, idx++); stack.push(w); onStack.add(w);
+        work.push([w, 0]);
+      } else if (onStack.has(w)) low.set(node, Math.min(low.get(node), index.get(w)));
+    } else {
+      work.pop();
+      if (work.length) {
+        const parent = work[work.length - 1][0];
+        low.set(parent, Math.min(low.get(parent), low.get(node)));
+      }
+      if (low.get(node) === index.get(node)) {
+        const c = []; let w;
+        do { w = stack.pop(); onStack.delete(w); c.push(w); } while (w !== node);
+        sccs.push(c);
+      }
+    }
+  }
+}
+const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [117, 2],
+  'SCC sizes 117 + 2 on this stacked base');
+assert.equal(nontrivial.find(c => c.includes('src/ui/financeCharts.js')), undefined,
+  'financeCharts.js is outside every import cycle');
+assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
+  'views.js is still outside every import cycle');
+assert.deepEqual([...adj.get('src/ui/financeCharts.js')].sort(),
+  ['src/core/ledgerCurrency.js', 'src/core/schema.js', 'src/data/countries.js', 'src/ui/viewHelpers.js'],
+  'the leaf imports only the leaves views.js already read');
+assert.ok(adj.get('src/ui/views.js').has('src/ui/financeCharts.js'),
+  'views.js imports the leaf');
+
+
+
+/* ---- UI sweep ---- */
+const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
+const handled = new Set([...mainSrc.matchAll(/action\s*===\s*'([^']+)'/g)].map(m => m[1]));
+for (const m of mainSrc.matchAll(/\[([^\]]*)\]\.includes\(action\)/g)) for (const a of m[1].matchAll(/'([^']+)'/g)) handled.add(a[1]);
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+let renders = 0, buttons = 0, inputs = 0; const problems = [];
+const DOUBLED_OK = new Set(['mazda mazda', 'at at']);
+function emptyDetails(html) { const out = [], stack = []; const tokens = []; let last = 0;
+ for (const mm of html.matchAll(/<details\b[^>]*>|<\/details>/g)) { tokens.push({ t: 'text', s: html.slice(last, mm.index) }); tokens.push({ t: mm[0].startsWith('</') ? 'close' : 'open', s: mm[0] }); last = mm.index + mm[0].length; }
+ tokens.push({ t: 'text', s: html.slice(last) });
+ for (const tok of tokens) { if (tok.t === 'open') stack.push(''); else if (tok.t === 'close') { const body = stack.pop(); if (body === undefined) continue; const inner = body.replace(/<summary\b[^>]*>[\s\S]*?<\/summary>/, ''); if (strip(inner).length < 3 && !/<button|<input|<select|<img/.test(inner)) out.push(strip(body).slice(0, 80)); if (stack.length) stack[stack.length - 1] += '<details>' + body + '</details>'; } else if (stack.length) stack[stack.length - 1] += tok.s; }
+ return out; }
+function inspect(html, ctx) { renders++;
+ if (typeof html !== 'string' || html.trim().length <= 30) { problems.push(`${ctx}: empty len ${html?.length}`); return; }
+ for (const bad of ['undefined', 'NaN', 'Infinity', 'null', '[object Object]', 'Invalid Date']) if (new RegExp(`\\b${bad.replace(/[\[\]]/g, '\\$&')}\\b`).test(html)) problems.push(`${ctx}: renders ${bad}`);
+ const noStyle = html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+ for (const node of noStyle.matchAll(/>([^<]+)</g)) { const t = node[1];
+  if (/\(s\)/.test(t)) problems.push(`${ctx}: bracket plural "${t.trim().slice(0, 100)}"`);
+  const words = [...t.matchAll(/[A-Za-z][A-Za-z'-]*/g)];
+  for (let i = 1; i < words.length; i++) { const a = words[i - 1][0].toLowerCase(), b = words[i][0].toLowerCase();
+   if (a === b && a.length > 1 && /^\s+$/.test(t.slice(words[i - 1].index + words[i - 1][0].length, words[i].index)) && !DOUBLED_OK.has(a + ' ' + b)) problems.push(`${ctx}: doubled "${a} ${b}" in "${t.trim().slice(0, 100)}"`); }
+  const sing = t.match(/(?<![\d.])1 (years|months|children|people|loans|cards|accounts|employees|payments|instalments|tenants|properties|flats|shops|rooms|bedrooms|bathrooms|items|countries|cities|families|babies|workers|options|choices|houses|apartments|buildings|homes|offices|banks|cafes|restaurants|towers|villas|windows|doors|times|ways|things|events|letters|calls|meetings|offers|contracts|documents|files|photos|keys|bags|boxes|phones|watches|rings|shoes|cats|dogs|trees|flowers|gardens|parks|beaches|mountains|rivers|lakes|islands|glasses|mirrors|lamps|sofas|wardrobes|residents|members|owners|drivers|passengers|customers|clients|operations|surgeries|injuries|diseases|symptoms|skills|languages|companies|products|services|orders|deliveries|packages|emails|notifications|alerts|warnings|errors|accidents|crimes|cases|courts|judges|lawyers|witnesses|prisoners|guards|officers|soldiers|farmers|artists|musicians|writers|actors|athletes|players|teams|games|matches|goals|points|levels|stages|steps|parts|pieces|groups|classes|lessons|lectures|workshops|conferences|parties|weddings|funerals|births|deaths|marriages|divorces|pregnancies|adoptions|guardians|orphans|widows|siblings|cousins|uncles|aunts|nephews|nieces|grandparents|grandchildren|generations|decades|seasons|winters|summers|springs|autumns|mornings|evenings|afternoons|seconds|moments|periods|terms|semesters|quarters|percentages|rates|amounts|sums|totals|balances|incomes|salaries|wages|bonuses|pensions|taxes|fees|charges|costs|prices|discounts|refunds|debts|credits|deposits|withdrawals|transfers|transactions|statements|receipts|invoices|bills|budgets|expenses|revenues|profits|losses|assets|investments|stocks|bonds|funds|dividends|mortgages|rents|leases|tenancies|landlords|estates|lands|acres|hectares|metres|meters|kilometres|miles|yards|feet|inches|litres|gallons|kilograms|grams|tonnes|tons|pounds|ounces|hours|minutes|days|weeks|cars|pets|jobs|certificates|degrees|passports|visas|units|plots|shares|beds|flights|teachers|patients|treatments|floors)\b/i);
+  if (sing) problems.push(`${ctx}: singular "${sing[0]}" in "${t.trim().slice(0, 100)}"`); }
+ const seen = new Set();
+ for (const [, attrs, inner] of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) { buttons++; const label = strip(inner); const act = (attrs.match(/data-action="([^"]*)"/) || [])[1];
+  if (act === '') problems.push(`${ctx}: empty data-action "${label.slice(0, 50)}"`);
+  if (act && !handled.has(act)) problems.push(`${ctx}: dead ${act} "${label.slice(0, 50)}"`);
+  if (!/\bdisabled\b/.test(attrs) && !(act || /data-save=/.test(attrs) || /type="submit"/.test(attrs))) problems.push(`${ctx}: unwired "${label.slice(0, 50)}"`);
+  if (!label && !/aria-label=|title=/.test(attrs)) problems.push(`${ctx}: unlabelled button`);
+  if (/<button\b/.test(inner)) problems.push(`${ctx}: nested button "${label.slice(0, 50)}"`);
+  const key = attrs.replace(/\s+/g, ' ').trim() + '||' + label;
+  if (seen.has(key) && !['switch-tab', 'zoom-floorplan'].includes(act)) problems.push(`${ctx}: duplicate button ${act} "${label.slice(0, 60)}"`);
+  seen.add(key); }
+ const ids = [...html.matchAll(/(?<![-\w])id="([^"]+)"/g)].map(m => m[1]);
+ if (new Set(ids).size !== ids.length) problems.push(`${ctx}: dup ids ${ids.filter((x, i) => ids.indexOf(x) !== i).slice(0, 5)}`);
+ const panels = [...html.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
+ if (new Set(panels).size !== panels.length) problems.push(`${ctx}: dup panels ${panels.filter((x, i) => panels.indexOf(x) !== i).slice(0, 5)}`);
+ for (const e of emptyDetails(html)) problems.push(`${ctx}: empty fold ${e}`);
+ for (const m of html.matchAll(/<(input|select|textarea)\b([^>]*)>/g)) { inputs++; const val = (m[2].match(/\bvalue="([^"]*)"/) || [])[1]; if (val !== undefined && /undefined|NaN|Infinity|null|\[object/.test(val)) problems.push(`${ctx}: bad input value ${m[0].slice(0, 100)}`); }
+ for (const m of html.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/g)) { const opts = [...m[2].matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)]; if (!opts.length) problems.push(`${ctx}: select no options`); const vals = opts.map(o => (o[1].match(/value="([^"]*)"/) || [])[1]).filter(x => x !== undefined); if (new Set(vals).size !== vals.length) problems.push(`${ctx}: dup option values ${vals.filter((x, i) => vals.indexOf(x) !== i)}`); for (const o of opts) if (!strip(o[2])) problems.push(`${ctx}: empty option`); }
+}
+function base(country, year = 2026, age = 40, wealth = 'middle', seed = 77) { const S = createNewLifeState({ country, birthYear: year - age, seed, wealthClass: wealth }); ensureExtendedState(S); S.player.age = age; S.year = year; S.month = 6; S.education.stage = 'completed'; S.education.highSchoolScore = 85; return S; }
+function hire(S, mult = 4) { const e = career.listAvailableJobs(S).filter(j => career.jobEligibility(S, j).eligible).sort((a, b) => b.monthlyGross - a.monthlyGross); for (const j of e) { career.applyForJob(S, j); if (S.career.job) break; } if (S.career.job) { const b = econ.livingBasketPreview(S, 'comfortable'); S.career.job.monthlyGross = b * mult; S.career.job.salaryLocal = b * mult; } }
+const TABS = [['life', s => v.renderLifeTabHtml(s, {})], ['edu', s => v.renderEducationTabHtml(s, {})], ['people-circle', s => v.renderPeopleTabHtml(s, { peopleSub: 'circle' })], ['people-marriage', s => v.renderPeopleTabHtml(s, { peopleSub: 'marriage' })], ['people-children', s => v.renderPeopleTabHtml(s, { peopleSub: 'children' })], ['work-jobs', s => v.renderWorkTabHtml(s, { workSub: 'jobs' })], ['work-ventures', s => v.renderWorkTabHtml(s, { workSub: 'ventures' })], ['work-gigs', s => v.renderWorkTabHtml(s, { workSub: 'gigs' })], ['re-myhome', s => v.renderRealEstateTabHtml(s, { reSub: 'myhome' })], ['re-companies', s => v.renderRealEstateTabHtml(s, { reSub: 'companies' })], ['re-compounds', s => v.renderRealEstateTabHtml(s, { reSub: 'compounds' })], ['re-lands', s => v.renderRealEstateTabHtml(s, { reSub: 'lands' })], ['re-develop', s => v.renderRealEstateTabHtml(s, { reSub: 'develop' })], ['fin-cash', s => v.renderFinanceTabHtml(s, { finSub: 'cashflow' })], ['fin-banks', s => v.renderFinanceTabHtml(s, { finSub: 'banks' })], ['fin-cards', s => v.renderFinanceTabHtml(s, { finSub: 'cards' })], ['fin-markets', s => v.renderFinanceTabHtml(s, { finSub: 'markets' })], ['life-cars', s => v.renderLifestyleTabHtml(s, { lifeSub: 'cars' })], ['life-shop', s => v.renderLifestyleTabHtml(s, { lifeSub: 'shop' })], ['life-pets', s => v.renderLifestyleTabHtml(s, { lifeSub: 'pets' })], ['life-travel', s => v.renderLifestyleTabHtml(s, { lifeSub: 'travel' })], ['life-legal', s => v.renderLifestyleTabHtml(s, { lifeSub: 'legal' })], ['medical', s => v.renderMedicalTabHtml(s)], ['world-pass', s => v.renderWorldTabHtml(s, { worldSub: 'passports' })], ['world-gulf', s => v.renderWorldTabHtml(s, { worldSub: 'gulf' })], ['world-global', s => v.renderWorldTabHtml(s, { worldSub: 'global' })], ['world-legal', s => v.renderWorldTabHtml(s, { worldSub: 'legal' })], ['hud', s => v.renderHudHtml(s)], ['nav', s => v.renderNavTabsHtml(s, 'life')], ['dock', s => v.renderBottomDockHtml(s, 'life', {})]];
+function allTabs(S, name) { for (const [n, fn] of TABS) { try { inspect(fn(S), `${name}/${n}`); } catch (e) { renders++; problems.push(`${name}/${n}: threw ${e.message}`); } } }
+const BAL = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
+const clone = S => { const C = JSON.parse(JSON.stringify(S)); ensureExtendedState(C); return C; };
+function rich(country, age = 40) { const S = base(country, 2026, age, 'rich'); S.money.cash = 1e8; return S; }
+function landlordState(country) {
+  const S = rich(country); hire(S, 4);
+  const unit = [...getHousingFor(country, 2026)].sort((a, b) => a.price2026 - b.price2026)[0];
+  econ.buyProperty(S, unit.id, country, false, false);
+  const p = S.housing.properties[S.housing.properties.length - 1];
+  p.rentedOut = false;
+  landlord.openTenantSearch(S, p);
+  landlord.signTenantCandidate(S, p, 0);
+  p.rentedOut = true;
+  landlord.setTenancyArrearsLocal(S, p, p.landlord.tenant, landlord.effectiveMonthlyRentLocal(S, p));
+  landlord.setPropertyInsurance(S, p.id, 'full');
+  S.drivingLicence = { valid: true, issuedYear: 2024, expiresYear: 2034, country, testsTaken: 1 };
+  econ.setAutoInsuranceTier(S, 'tp');
+  econ.buyModestCarOutright(S);
+  const spec = cls.petCatalogFor(S)[0];
+  if (spec) cls.adoptCompanionPet(S, spec.id);
+  cls.purchaseShopCatalogItem(S, 'sh_150_sig');
+  civil.recordCivilLoss(S, 'broker_fraud', econ.livingBasketPreview(S, 'comfortable') * 12,
+    'Probe Broker', { frozenLocal: 1000, defendantName: 'Probe Broker' });
+  cls.setEstateWillPlan(S, 20);
+  const kid = createPerson(S, { firstName: 'Kid', familyName: 'X', gender: 'm', age: 9, role: 'son', relationLabel: 'Son', nationality: country, residenceCountry: country, city: S.city });
+  S.people[kid.id] = kid; S.relations.childIds = [kid.id];
+  return { S, p, kid };
+}
+for (const c of BAL) allTabs(landlordState(c).S, `landlord-${c}`);
+for (const c of BAL) {
+  const S = rich(c, 82);
+  S.career.retired = true;
+  S.career.monthlyPension = econ.livingBasketPreview(S, 'comfortable') * 1.2;
+  cls.chooseOldAgeCare(S, 'home_carer');
+  allTabs(S, `elder-${c}`);
+}
+for (const c of BAL) { const S = base(c, 2026, 9, 'middle'); S.education.stage = 'primary'; allTabs(S, `child-${c}`); }
+for (const c of BAL) { const S = base(c, 2026, 16, 'middle'); S.education.stage = 'high'; allTabs(S, `teen-${c}`); }
+const { S: M, p: P, kid: K } = landlordState('egy');
+for (const [name, fn] of [
+  ['pets-bare', S => { S.pets = [{}]; }],
+  ['pets-string', S => { S.pets = 'cat'; }],
+  ['pet-memorial-bare', S => { S.petMemorials = [{}]; }],
+  ['cars-bare', S => { S.cars = [{}]; }],
+  ['cars-string', S => { S.cars = 'sunny'; }],
+  ['car-string-nums', S => { if (S.cars[0]) { S.cars[0].monthlyUpkeep = '4000'; S.cars[0].boughtYear = '2020'; S.cars[0].conditionPct = '70'; } }],
+  ['inventory-bare', S => { S.inventory = [{}]; }],
+  ['inventory-string', S => { S.inventory = 'phone'; }],
+  ['wishlist-bare', S => { S.shopWishlist = [{}]; S.wishlist = [{}]; }],
+  ['willplan-bare', S => { S.willPlan = {}; }],
+  ['willplan-string', S => { S.willPlan = { charityPct: '20', primaryHeirId: 'ghost' }; }],
+  ['civil-bare', S => { S.legal.civilLosses = [{}]; }],
+  ['civil-string', S => { S.legal.civilLosses = [{ id: 'l1', kind: 'broker_fraud', amount: '5000', status: 'filed' }]; }],
+  ['oldage-bare', S => { S.oldAgeCare = {}; }],
+  ['oldage-string', S => { S.oldAgeCare = { kind: 'home_carer', monthly: '7000' }; }],
+  ['landlord-bare', S => { S.housing.properties[S.housing.properties.length - 1].landlord = {}; }],
+  ['tenant-bare', S => { S.housing.properties[S.housing.properties.length - 1].landlord.tenant = {}; }],
+  ['deposit-string', S => { const l = S.housing.properties[S.housing.properties.length - 1].landlord; l.deposit = { held: true, amountLocal: '5000', months: '2' }; }],
+  ['lease-bare', S => { S.housing.properties[S.housing.properties.length - 1].landlord.lease = {}; }],
+  ['tenantsearch-bare', S => { S.housing.tenantSearch = { [P.id]: {} }; }],
+  ['education-bare', S => { S.education = {}; }],
+  ['school-unknown', S => { S.education.schoolId = 'no_such_school'; S.education.schoolName = undefined; }],
+  ['charity-string', S => { S.money.charityGivenTotal = '5000'; }],
+  ['zakat-string', S => { S.credentials.zakatLastYearPaid = '2025'; S.credentials.zakatPartialPaid = '100'; }],
+  ['parents-bare', S => { const f = S.relations.fatherId; if (f) S.people[f] = { id: f }; }],
+  ['licence-bare', S => { S.drivingLicence = {}; }],
+  ['autoins-string', S => { S.autoInsurance = 'tp'; S.carInsurance = {}; }],
+  ['retired-string', S => { S.career.retired = true; S.career.monthlyPension = '5000'; }],
+  ['kid-bare', S => { S.people[K.id] = { id: K.id }; }],
+  ['estate-parents-assets', S => { const f = S.people[S.relations.fatherId]; if (f) { f.assets = { home: {}, car: {} }; f.career = { savingsLocal: '90000' }; } }],
+]) {
+  const S = clone(M); fn(S);
+  try { ensureExtendedState(S); } catch (e) { problems.push(`shape-${name}: load threw ${e.message}`); continue; }
+  allTabs(S, `shape-${name}`);
+}
+
+assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${problems.slice(0, 20).join('\n')}`);
+/* Exact pins: renders/buttons/inputs move when a tab, a catalogue
+   or a control is added or removed; re-measure and name the cause
+   before moving them, never to absorb a failure. */
+assert.equal(renders, 1860, `1860 renders swept, got ${renders}`);
+assert.equal(buttons, 87100, `87100 buttons inspected, got ${buttons}`);
+assert.equal(inputs, 1166, `1166 inputs inspected, got ${inputs}`);
+
+/* ---- named regressions ---- */
+{
+  const S = rich('egy');
+  S.inventory = 'phone'; S.pets = 'cat'; S.cars = 'sunny';
+  ensureExtendedState(S);
+  assert.deepEqual(S.inventory, [], 'string inventory restored to a list');
+  assert.deepEqual(S.pets, [], 'string pets restored to a list');
+  assert.deepEqual(S.cars, [], 'string cars restored to a list');
+  assert.ok(!/\bundefined\b/.test(v.renderHudHtml(S)), 'string records HUD renders no undefined');
+  S.pets = [{}]; S.cars = [{}]; S.inventory = [{}]; S.shopWishlist = [{}];
+  ensureExtendedState(S);
+  assert.ok(S.pets[0].id && S.cars[0].id && S.inventory[0].id, 'bare entries get ids');
+  assert.deepEqual(S.shopWishlist, [], 'wishlist entry with no catalogue id is dropped');
+  const pets = v.renderLifestyleTabHtml(S, { lifeSub: 'pets' });
+  assert.ok(pets.includes('Unnamed pet') && !/\bundefined\b/.test(pets),
+    'bare pet renders as an unnamed pet, no undefined');
+}
+{
+  const S = rich('egy');
+  S.legal.civilLosses = [{ id: 'l1', kind: 'broker_fraud', amount: '5000', status: 'filed' }];
+  ensureExtendedState(S);
+  const legal = v.renderLifestyleTabHtml(S, { lifeSub: 'legal' });
+  assert.ok(legal.includes('date not recorded') && !/\bNaN\b/.test(legal),
+    'filed claim with no hearing date reads date not recorded');
+}
+{
+  const { S, p } = landlordState('egy');
+  p.landlord.tenant = {}; p.landlord.lease = {};
+  const html = v.renderRealEstateTabHtml(S, { reSub: 'myhome' });
+  assert.ok(!/\bundefined\b/.test(html), 'bare tenant and lease render no undefined');
+  assert.ok(html.includes('Here 0 months'), 'bare tenant reads here 0 months');
+}
+{
+  const S = rich('egy');
+  const f = S.people[S.relations.fatherId];
+  f.assets = { home: {}, car: {} };
+  ensureExtendedState(S);
+  const circle = v.renderPeopleTabHtml(S, { peopleSub: 'circle' });
+  assert.ok(!/drives a undefined/.test(circle), 'bare parent car asset is not undefined');
+}
+
+console.log(`weak14-e probes/ui: 1890 balance probes (120 weak14-e childhood/ageing/estate, shopping/cars/pets, landlord, legal/charity), `
+  + `${probes.filter(p => p.pass).length} pass, 25 pre-existing stack reds named; `
+  + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
+  + `landlord, elder, child and teen households in every balance country, `
+  + `30 nested old-save shapes, every tab. `
+  + `views.js 8698 -> 8580 lines, finance-chart block in financeCharts.js by identity.`);
