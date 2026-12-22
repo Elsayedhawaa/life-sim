@@ -257,6 +257,7 @@ import {
   openTenantSearch,
   signTenantCandidate,
   closeTenantSearch,
+  findPropertyOrUnit,
   giveTenantTime,
   startEviction,
   renewLease,
@@ -1373,18 +1374,22 @@ if (typeof document !== 'undefined') {
        leases, maintenance). Every one states its cost and effect
        before the player commits — the cost is on the button. */
     if (action === 'landlord-find-tenant') {
-      /* v676w - the button asks who is interested; the card then lists them with their pay and the rent as a share of it. */
-      handleActionResult(openTenantSearch(S, (S.housing?.properties || []).find(p => p.id === btn.dataset.id)));
+      /* v676w - the button asks who is interested; the card then lists them with their pay and the rent as a share of it.
+         Weak14-C: a flat inside a building is a unit, not a top-level
+         property, so this lookup never found it and the Find/Sign
+         buttons on every flat's landlord card answered "Property not
+         found". One lookup for homes and units alike. */
+      handleActionResult(openTenantSearch(S, findPropertyOrUnit(S, btn.dataset.id)));
       return;
     }
 
     if (action === 'landlord-sign-tenant') {
-      handleActionResult(signTenantCandidate(S, (S.housing?.properties || []).find(p => p.id === btn.dataset.id), Number(btn.dataset.index) || 0, { postNow: true }));
+      handleActionResult(signTenantCandidate(S, findPropertyOrUnit(S, btn.dataset.id), Number(btn.dataset.index) || 0, { postNow: true }));
       return;
     }
 
     if (action === 'landlord-close-search') {
-      handleActionResult(closeTenantSearch(S, (S.housing?.properties || []).find(p => p.id === btn.dataset.id)));
+      handleActionResult(closeTenantSearch(S, findPropertyOrUnit(S, btn.dataset.id)));
       return;
     }
 

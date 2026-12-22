@@ -11,7 +11,7 @@ import { convertCurrency } from '../data/economy.js';
 import { MONTH_NAMES } from '../core/schema.js';
 import {
   landlordSummary, arrearsCapClause, tenancyStandingWord, tenancyPaymentStanding, tenancyMonthsPaid, rentAffordabilityClause, tenantSearchFor, tenantCandidateList, tenantPayNeededNative, TENANT_MAX_RENT_SHARE, marketStateFor, voidMonthCostLocal, voidMonthCostPriced, homeSaleQuote, depositAtSigning, tenancyOverLine, rentAffordability,
-  leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal, migrateBuildingUnits, allLettableHomes,
+  leaseRenewalDeadline, tenantArrearsLocal, tenancyArrearsPaceLocal, arrearsUnaccountedClause, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, migrateBuildingUnits, allLettableHomes,
   propertyChargesForMonth, normalizePropertyInsurance, insuranceClaimFor, insuranceClaimBreakdown, insuranceClaimWords, HOME_COVER, isShopOrOffice, buildingOfUnit } from '../systems/propertyLandlord.js';
 import { tenantHireCandidates, tenantShopJob } from '../systems/tenantShopHiring.js';
 
@@ -181,7 +181,7 @@ function renderTenantCardHtml(S, prop) {
     tenantLine = `
       <div style="margin:6px 0">
         <strong>Tenant: ${esc(t.name)}</strong>, ${t.jobLost ? `out of work, was ${/^[aeiou]/i.test(t.jobTitle) ? 'an' : 'a'} ${esc(t.jobTitle)}` : `${esc(t.jobTitle)} at ${esc(t.employer)}, earning <strong class="figs">${esc(tenantPayText(S, prop, person, t))} a month</strong>`}${affordClause ? ` · ${esc(affordClause)}` : ''} · Pays on time: ${esc(relWord === 'strained' ? 'often late' : relWord)}${t.monthsHere > 0 ? ` (${monthsPaid} of ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} paid on time)` : ''}
-        <br><span class="muted">Here ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · what they owe waits until they work again, and stops growing after six months' : (pace.growsLocal > 0 ? ' · what they owe grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · what they owe waits until they work again')) : ' · what they owe waits until rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Court case to make them leave, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${graceWords(S, t)}</span>
+        <br><span class="muted">Here ${t.monthsHere} month${t.monthsHere === 1 ? '' : 's'} · ${t.lateMonths > 0 ? `${t.lateMonths} late payment${t.lateMonths === 1 ? '' : 's'} · ` : ''}Owes <strong class="figs">${esc(formatMoney(tenantArrearsLocal(S, prop, t), S.country))}</strong>${arrearsCapClause(S, prop, t) ? `, ${esc(arrearsCapClause(S, prop, t))}` : ''}${arrearsUnaccountedClause(S, prop, t) ? `, ${esc(arrearsUnaccountedClause(S, prop, t))}` : ''}${(() => { const pace = tenancyArrearsPaceLocal(S, prop, t); if (!pace) return ''; return pace.payingLocal > 0 ? ` · paying <strong class="figs">${esc(formatMoney(pace.payingLocal, S.country))}</strong> a month off it while they work` : (pace.waiting === 'work' ? (pace.capped ? ' · what they owe waits until they work again, and stops growing after six months' : (pace.growsLocal > 0 ? ' · what they owe grows <strong class="figs">' + esc(formatMoney(pace.growsLocal, S.country)) + '</strong> a month while they are out of work' : ' · what they owe waits until they work again')) : ' · what they owe waits until rent comes in'); })()}${t.eviction ? ` · <strong class="text-bad">Court case to make them leave, ${t.eviction.monthsLeft} month${t.eviction.monthsLeft === 1 ? '' : 's'} left at ${esc(t.eviction.court)}</strong>` : ''}${sum.noticeToLeave ? ` · <strong>Notice to leave: ${Math.max(1, Math.round(Number(sum.noticeToLeave.monthsLeft) || 1))} month${Math.round(Number(sum.noticeToLeave.monthsLeft) || 1) === 1 ? '' : 's'} left, rent due until they go</strong>` : ''}${graceWords(S, t)}</span>
       </div>`;
   } else {
     const afford = rentAffordability(S, prop);
@@ -209,7 +209,7 @@ function renderTenantCardHtml(S, prop) {
     const search = noNewTenant ? null : tenantSearchFor(S, prop);
     const payWords = (c) => homeMoneyBoth(S, Number.isFinite(Number(c.wageNative)) ? c.wageNative : c.incomeNative, homeCountry);
     const candidatesHtml = search ? `
-      <div style="margin:8px 0 2px"><strong>${search.list.length} ${search.list.length === 1 ? 'person' : 'people'} asked about ${esc(prop.name)}</strong> <span class="muted">· the rent is ${rentWords}</span></div>
+      <div style="margin:8px 0 2px"><strong>${search.list.length} ${search.list.length === 1 ? 'person' : 'people'} asked about ${esc(prop.name)}</strong> <span class="muted">· the rent is ${rentWords} · signing takes a deposit of ${esc(formatMoney(Math.round(convertCurrency(effectiveMonthlyRentNative(S, prop) * law.depositMonths, prop.country || S.country, S.country, S.year)), S.country))} (${law.depositMonths} ${law.depositMonths === 1 ? "month's" : "months'"} rent, held for the tenant, not income) · you receive ${esc(formatMoney(sum.rentNet.net, S.country))}/mo after the ${esc(formatMoney(sum.rentNet.fee, S.country))} agent fee (modelled estimate)</span></div>
       ${search.list.map((c, i) => `
         <div class="item-row" style="padding:6px 0;border-top:1px solid var(--line-soft)">
           <div class="item-row-main">
@@ -360,8 +360,12 @@ function renderTenantCardHtml(S, prop) {
     }
     actions.push(`<button class="btn btn-sm" data-action="landlord-renew" data-id="${esc(prop.id)}" data-mode="sell">Sell with the tenant in it · you keep about ${esc(aboutMoney(homeSaleQuote(S, prop, { withTenant: true }).netProceeds, S.country))} after fees</button>`);
   }
-  if (t) {
-    actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End the contract</button>`);
+  if (t && sum.noticeToLeave) {
+    actions.push(`<span class="muted">Notice to leave is running: ${Math.max(1, Math.round(Number(sum.noticeToLeave.monthsLeft) || 1))} month${Math.round(Number(sum.noticeToLeave.monthsLeft) || 1) === 1 ? '' : 's'} left.</span>`);
+  } else if (t) {
+    /* Weak14-C: the button states the notice it gives, so the cost
+       in time is known before the tap, like every other button. */
+    actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End the contract${sum.lease.monthsLeft > 0 ? ` (${law.noticeMonths} month${law.noticeMonths === 1 ? "'s" : "s'"} notice, rent due until they leave)` : ''}</button>`);
   }
   if ((prop.conditionPct ?? 100) < 98) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-maintain" data-id="${esc(prop.id)}">Keep it in good shape · ${esc(formatMoney(maintainCost, S.country))} (condition +10)</button>`);

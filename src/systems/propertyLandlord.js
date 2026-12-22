@@ -58,7 +58,7 @@ import { specType, specHouseholds, SHOP_TRADES, districtStanding, PERMIT_MODEL, 
 import { setPropertyValueLocal } from './propertyValue.js';
 import { closePlayerLease } from './playerTenancy.js';
 import {
-  evictionLawFor, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
+  evictionLawFor, rentRaiseCapPct, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
 } from '../data/propertyLandlordData.js';
 
 /* ------------------------------------------------------------------ *
@@ -108,6 +108,19 @@ export function normalizeLandlordState(S, prop) {
   }
   if (!L.lease || typeof L.lease !== 'object') {
     L.lease = { termMonths: 12, monthsLeft: 12, count: 0, renewalOffered: false };
+  }
+  /* Weak14-E: a bare lease/tenant/deposit record read "undefined
+     months left" and "Here undefined months" on the landlord
+     card. Restore the numeric fields here, the one normaliser. */
+  if (!Number.isFinite(Number(L.lease.termMonths))) L.lease.termMonths = 12;
+  if (!Number.isFinite(Number(L.lease.monthsLeft))) L.lease.monthsLeft = L.lease.termMonths;
+  if (!Number.isFinite(Number(L.deposit.amountLocal))) L.deposit.amountLocal = 0;
+  if (!Number.isFinite(Number(L.deposit.months))) L.deposit.months = 0;
+  if (L.tenant && typeof L.tenant === 'object') {
+    if (!L.tenant.name) L.tenant.name = 'Tenant';
+    if (!Number.isFinite(Number(L.tenant.monthsHere))) L.tenant.monthsHere = 0;
+    if (!Number.isFinite(Number(L.tenant.lateMonths))) L.tenant.lateMonths = 0;
+    if (!Number.isFinite(Number(L.tenant.arrearsLocal))) L.tenant.arrearsLocal = 0;
   }
   if (!Array.isArray(L.damage)) L.damage = [];
   if (!Array.isArray(L.pendingMoves)) L.pendingMoves = [];
@@ -975,6 +988,11 @@ export const MANAGEMENT_CUT_PCT = 12;
 export const MANAGEMENT_NET_SHARE = 0.88; /* = 1 - MANAGEMENT_CUT_PCT / 100 */
 export function rentNetOfManagement(S, prop) {
   const gross = effectiveMonthlyRentLocal(S, prop);
+  /* Weak14-C: holiday guests are already quoted NET (platform,
+     cleaning, wear and tax came out in holidayGuestsQuote), so the
+     12% management cut was taken a second time and the month paid
+     88% of the quoted net. The quote is the charge. */
+  if (prop.tenantMode === 'short_term') return { gross, fee: 0, net: gross, cutPct: 0 };
   const net = Math.round(gross * MANAGEMENT_NET_SHARE);
   return { gross, fee: gross - net, net, cutPct: MANAGEMENT_CUT_PCT };
 }
@@ -1307,7 +1325,7 @@ export function signTenant(S, prop, cand, opts = {}) {
   if (!S.people) S.people = {};
   S.people[person.id] = person;
 
-  const law = evictionLawFor(countryId);
+  const law = evictionLawFor(countryId, S.year);
   const depositMonths = law.depositMonths;
   const depositNative = Math.round(rentNative * depositMonths);
   const depositLocal = Math.round(convertCurrency(depositNative, countryId, S.country, S.year));
@@ -1340,6 +1358,7 @@ export function signTenant(S, prop, cand, opts = {}) {
   writeRentInForce(S, prop, Math.round(rentNative)); /* v676aw - the stored rent is the rent signed */
   if (prop.rentStaleValue) delete prop.rentStaleValue;
   L.voidMonths = 0;
+  L.noticeToLeave = null;
   const depositLabel = `Deposit from ${person.fullName}, ${prop.name} (${depositMonths} ${depositMonths === 1 ? "month's" : "months'"} rent, held)`;
   if (opts.postNow) {
     walletMove(S, depositLocal, `${depositLabel} — held for the tenant, not income`, 'tenant_deposit');
@@ -1560,6 +1579,20 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
     return; // an evicted tenant pays nothing while the case runs
   }
 
+  /* --- Weak14-C: notice to leave runs down; rent was due all along
+     (landlordRentForMonth never paused for it), and the deposit
+     settles on the month they actually go. --- */
+  if (L.noticeToLeave && !t.eviction) {
+    L.noticeToLeave.monthsLeft -= 1;
+    if (L.noticeToLeave.monthsLeft <= 0) {
+      const offMarket = !!L.noticeToLeave.offMarket;
+      L.noticeToLeave = null;
+      endTenancy(S, prop, 'the notice you gave them ran out');
+      if (offMarket) { prop.rentedOut = false; prop.tenantMode = 'long_term'; writeStoredRent(S, prop); }
+      return;
+    }
+  }
+
   /* --- Job loss: the tenant stops being able to pay. --- */
   /* v676ci - A JOB AT HIS OWN SHOP IS NOT LOST TO A DICE ROLL. The roll would zero her pay and leave her staff row on the
      payroll, two writers for one employment. That job ends when he ends it, or when the tenancy does. */
@@ -1573,11 +1606,11 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       key: `tenant_job_${prop.id}_${S.year}_${S.month}`,
       category: 'money',
       title: `Your tenant lost their job. ${prop.name}`,
-      text: `${t.name} (${t.jobTitle} at ${t.employer}) lost their job and cannot pay the ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} monthly rent in full. They owe nothing yet, but next month's rent will fall short. Giving them time costs you the shortfall each month; forcing out costs ${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country).costRentMonths), S.country)} in court costs and takes ${evictionLawFor(prop.country || S.country).noticeMonths + evictionLawFor(prop.country || S.country).courtMonths} months, during which they pay nothing.`,
+      text: `${t.name} (${t.jobTitle} at ${t.employer}) lost their job and cannot pay the ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} monthly rent in full. They owe nothing yet, but next month's rent will fall short. Giving them time costs you the shortfall each month; forcing out costs ${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country, S.year).costRentMonths), S.country)} in court costs and takes ${evictionLawFor(prop.country || S.country, S.year).noticeMonths + evictionLawFor(prop.country || S.country, S.year).courtMonths} months, during which they pay nothing.`,
       choices: [
         { label: 'Give them 3 months to find work (they pay what they can; you cover the shortfall)', effect: () => giveTenantTime(S, prop.id) },
         { label: 'Give them 1 month to find work, then decide again', effect: () => giveTenantTime(S, prop.id, 1) },
-        { label: `Start forcing out (${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country).costRentMonths), S.country)}, ${evictionLawFor(prop.country || S.country).noticeMonths + evictionLawFor(prop.country || S.country).courtMonths} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) }
+        { label: `Start forcing out (${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country, S.year).costRentMonths), S.country)}, ${evictionLawFor(prop.country || S.country, S.year).noticeMonths + evictionLawFor(prop.country || S.country, S.year).courtMonths} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) }
       ]
     },{kind:'job',propId:prop.id,tenantId:t.personId}));
   }
@@ -1655,7 +1688,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       return;
     }
   }
-  if (L.lease.monthsLeft <= 0 && !L.lease.renewalOffered) {
+  if (L.lease.monthsLeft <= 0 && !L.lease.renewalOffered && !L.noticeToLeave) {
     /* v676x - THE LEASE END IS THE CARD'S DECISION, NOT THE TICK'S. v646 ended an impossible tenancy here, with a line, before the
        player ever saw a choice. The card now carries it (leaseRenewalScene), so the lease end opens the offer and the player decides
        between letting them go and selling with them in place. A lease that has already ended gets the same card on the next render. */
@@ -2365,6 +2398,8 @@ export function agreePaymentPlan(S, propId) {
   const L = prop && normalizeLandlordState(S, prop);
   const t = L && L.tenant;
   if (!t) return { ok: false, msg: 'There is no tenant at this property.' };
+  if (t.paymentPlan) return { ok: false, msg: `${t.name} is already on a payment plan at ${prop.name}: half a month extra toward the late payments each month. Nothing was changed.` };
+  if (!(tenantArrearsLocal(S, prop, t) > 0)) return { ok: false, msg: `${t.name} owes no rent at ${prop.name}, so there is nothing to agree a payment plan over.` };
   t.paymentPlan = true;
   t.arrearsSceneKey = null;
   t.relationship = clamp(t.relationship + 5);
@@ -2379,6 +2414,9 @@ export function writeOffArrears(S, propId) {
   const soldRefusal = soldTenantRefusal(S, prop, 'they cannot be asked to leave over the late payments');
   if (soldRefusal) return soldRefusal;
   const lost = tenantArrearsLocal(S, prop, t);
+  /* Weak14-C: writing off nothing still sent the tenant away the
+     same day — a free instant ending wearing a debt's clothes. */
+  if (!(lost > 0)) return { ok: false, msg: `${t.name} owes no rent at ${prop.name}, so there is nothing to write off. Ending the tenancy takes notice, like any other.` };
   const name = t.name;
   const rec = tenancyArrearsReceivable(S, prop, t);
   if (rec) { rec.balance = 0; rec.writtenOff = lost; rec.status = 'written_off'; rec.reason = `Written off by the landlord at ${prop.name}`; rec.writtenYear = S.year; rec.writtenMonth = S.month; }
@@ -2396,7 +2434,7 @@ export function writeOffArrears(S, propId) {
    so its body disagreed with the card headline. Offer, restore and
    reconcile all build through here. */
 export function arrearsSceneParts(S, prop, t) {
-  const law = evictionLawFor(prop.country || S.country);
+  const law = evictionLawFor(prop.country || S.country, S.year);
   const months = law.noticeMonths + law.courtMonths;
   const cost = Math.round(effectiveMonthlyRentLocal(S, prop) * law.costRentMonths);
   const owedLocal = tenantArrearsLocal(S, prop, t);
@@ -2445,6 +2483,13 @@ export function giveTenantTime(S, propId, months = 3) {
   const L = normalizeLandlordState(S, prop);
   if (!L.tenant) return { ok: false, msg: 'There is no tenant at this property.' };
   if (!L.tenant.jobLost) return { ok: false, msg: `${L.tenant.name} has a job. There is nothing to give them time for.` };
+  /* Weak14-C: the same grant could be given again every tap, each
+     time restarting the countdown and adding goodwill, so three
+     months never ran out. Time already running is the time given. */
+  if (Number(L.tenant.graceMonthsLeft) > 0) {
+    const left = Math.round(Number(L.tenant.graceMonthsLeft));
+    return { ok: false, msg: `${L.tenant.name} already has time to find work at ${prop.name}: ${left} month${left === 1 ? '' : 's'} left. Nothing was changed.` };
+  }
   const soldRefusal = soldTenantRefusal(S, prop, 'you cannot promise to cover their rent');
   if (soldRefusal) return soldRefusal;
   /* v676cn - THE GRANT IS STORED ONCE AND NEVER DECREMENTED. The card printed graceMonthsLeft as if it were what the player gave,
@@ -2470,7 +2515,16 @@ export function startEviction(S, propId) {
   const soldRefusal = soldTenantRefusal(S, prop, 'forcing out cannot be started');
   if (soldRefusal) return soldRefusal;
   if (L.tenant.eviction) return { ok: false, msg: `Forcing out of ${L.tenant.name} is already running at ${prop.name}.` };
-  const law = evictionLawFor(prop.country || S.country);
+  /* Weak14-C: a court case needs grounds. Forcing out could be
+     started against a tenant who had paid every month, mid lease,
+     for no reason the game ever stated. Arrears or no pay are the
+     grounds the game models; ending a paying tenancy is the notice
+     route, with its own months. */
+  if (!L.tenant.jobLost && !(tenantArrearsLocal(S, prop, L.tenant) > 0)) {
+    const law0 = evictionLawFor(prop.country || S.country, S.year);
+    return { ok: false, msg: `${L.tenant.name} owes no rent and has a job, so there are no grounds to force them out of ${prop.name}. Give notice instead: ${law0.noticeMonths} month${law0.noticeMonths === 1 ? '' : 's'} here, rent still due until they go. Nothing was charged.` };
+  }
+  const law = evictionLawFor(prop.country || S.country, S.year);
   const months = law.noticeMonths + law.courtMonths;
   const rentLocal = effectiveMonthlyRentLocal(S, prop);
   const cost = Math.round(rentLocal * law.costRentMonths);
@@ -2683,6 +2737,31 @@ export function endTenancy(S, prop, reason = 'left') {
   if (!L.tenant) return { ok: false, msg: 'There is no tenant at this property.' };
   const t = L.tenant;
   const name = t.name;
+  /* Weak14-C: A LANDLORD ENDING A TENANCY GIVES NOTICE, BY COUNTRY.
+     "End the contract" sent a paying tenant out the same day, mid
+     lease, with no notice at all — the whole eviction law beside it
+     (notice months, court, cost) could be walked around with one
+     free button. A landlord-initiated ending now runs the country's
+     notice period first: rent keeps coming in, the deposit is
+     settled when they actually leave, and the card counts it down.
+     A tenant leaving on their own, at a lease end, over damage or a
+     rise, or under a court order, still leaves when that happens. */
+  const landlordEnding = /^you (ended|took|moved)/.test(String(reason));
+  if (landlordEnding && !t.eviction && Number(L.lease?.monthsLeft) > 0) {
+    if (L.noticeToLeave) {
+      const left = Math.max(1, Math.round(Number(L.noticeToLeave.monthsLeft) || 1));
+      return { ok: false, notice: true, msg: `${name} already has notice to leave ${prop.name}: ${left} month${left === 1 ? '' : 's'} left, rent still due until they go. Nothing was changed.` };
+    }
+    const law = evictionLawFor(prop.country || S.country, S.year);
+    const months = Math.max(1, Math.min(Math.round(law.noticeMonths) || 1, Math.round(Number(L.lease.monthsLeft))));
+    L.noticeToLeave = { monthsLeft: months, months, reason, offMarket: /took it off/.test(String(reason)),
+      givenYear: S.year, givenMonth: S.month };
+    t.relationship = clamp(t.relationship - 10);
+    recordJournal(S, `You gave ${name} notice to leave ${prop.name}: ${months} month${months === 1 ? "'s" : "s'"} notice, the notice period here (modelled estimate). Rent is still due until they go, and the deposit is settled when they leave.`, 'housing');
+    return { ok: true, notice: true, noticeMonths: months,
+      msg: `${name} has ${months} month${months === 1 ? "'s" : "s'"} notice to leave ${prop.name}. Rent is still due until they go; the deposit is settled when they leave.` };
+  }
+  L.noticeToLeave = null;
   const deductions = (L.damage || [])
     .filter(d => d.tenantCaused && (d.status === 'open' || d.status === 'ignored'))
     .map(d => ({ label: d.label, costLocal: d.costLocal }));
@@ -2703,7 +2782,7 @@ export function endTenancy(S, prop, reason = 'left') {
   const depositLocal = L.deposit.held ? L.deposit.amountLocal : 0;
   const deductible = Math.min(total,depositLocal);
   const remainder = Math.max(0,depositLocal-deductible);
-  for(const d of L.damage||[])if(d.tenantCaused&&(d.status==='open'||d.status==='ignored')){d.tenantCaused=false;d.previousTenantDamage=true;}
+  for(const d of L.damage||[])if(d.tenantCaused&&(d.status==='open'||d.status==='ignored'||d.status==='cheap-fixed')){d.tenantCaused=false;d.previousTenantDamage=true;} /* Weak14-C: a cheap fix the old tenant's deposit paid for can break again under the NEXT tenant; it was still marked tenant-caused, so the new tenant's deposit was charged for the old tenant's window. */
   releaseTenantShopJob(S, prop, t); /* v676ci - a tenancy that ends takes the job at his shop with it */
   L.tenant = null;
   L.voidMonths = 0;
@@ -2726,6 +2805,7 @@ export function endTenancy(S, prop, reason = 'left') {
   L.depositSettlement = {
     tenantName: name,
     reason,
+    arrearsKeptLocal: arrearsCovered,
     items: deductions,
     totalLocal: deductible,
     damageTotalLocal: total,
@@ -2734,13 +2814,13 @@ export function endTenancy(S, prop, reason = 'left') {
     depositLocal,
     status: 'pending'
   };
-  recordJournal(S, `${name} left ${prop.name} (${reason}). Damage found: ${deductions.map(d => `${d.label.toLowerCase()} (${formatMoney(d.costLocal, S.country)})`).join(', ')}, ${formatMoney(total, S.country)} against a ${formatMoney(depositLocal, S.country)} deposit. Decide what to do with it.`, 'money');
+  recordJournal(S, `${name} left ${prop.name} (${reason}). Damage found: ${deductions.map(d => `${d.label.toLowerCase()} (${formatMoney(d.costLocal, S.country)})`).join(', ')}, ${formatMoney(total, S.country)} against a ${formatMoney(depositLocal, S.country)} deposit. Decide what to do with it.${arrearsNote}`, 'money');
   queueScene(S, decorateLandlordScene(S, {
     key:`deposit_${prop.id}_${S.year}_${S.month}`,category:'money',title:`Deposit · ${prop.name}`,
     text:`Damage ${formatMoney(total,S.country)} · Deposit ${formatMoney(depositLocal,S.country)} · Uncovered ${formatMoney(Math.max(0,total-deductible),S.country)}.`,
     choices:[{label:`Deduct ${formatMoney(deductible,S.country)} · Return ${formatMoney(remainder,S.country)}`,effect:()=>settleDeposit(S,prop.id,'keep')},{label:`Return full ${formatMoney(depositLocal,S.country)}`,effect:()=>settleDeposit(S,prop.id,'return')},{label:`Deduct half the damage, ${formatMoney(Math.round(deductible/2),S.country)} · Return ${formatMoney(depositLocal-Math.round(deductible/2),S.country)}`,effect:()=>settleDeposit(S,prop.id,'half')}]
   },{kind:'deposit',propId:prop.id,settlement:L.depositSettlement}));
-  return { ok: true, msg: `${name} left. Damage of ${formatMoney(total, S.country)}, decide what happens to the deposit.`, deductions, totalLocal: total, remainderLocal: remainder };
+  return { ok: true, msg: `${name} left. Damage of ${formatMoney(total, S.country)}, decide what happens to the deposit.${arrearsNote}`, deductions, totalLocal: total, remainderLocal: remainder };
 }
 
 
@@ -2773,7 +2853,7 @@ export function settleDeposit(S, propId, choice) {
   const L = normalizeLandlordState(S, prop);
   const st = L.depositSettlement;
   if (!st || st.status !== 'pending') return { ok: false, msg: 'There is no deposit dispute waiting at this property.' };
-  const law = evictionLawFor(prop.country || S.country);
+  const law = evictionLawFor(prop.country || S.country, S.year);
   if (choice === 'keep') {
     st.totalLocal=Math.min(Math.max(0,st.totalLocal||0),Math.max(0,st.depositLocal||0));
     st.remainderLocal=Math.max(0,st.depositLocal-st.totalLocal);
@@ -2781,7 +2861,10 @@ export function settleDeposit(S, propId, choice) {
       payDepositOut(S, st.remainderLocal, `Deposit returned to ${st.tenantName} after deductions. ${prop.name}`);
     }
     L.deposit.held = false;
-    L.deposit.keptLocal = st.totalLocal;
+    /* Weak14-C: kept means everything kept. The arrears part was
+       taken before the damage choice and then dropped from the
+       record, so kept + returned no longer came to the deposit. */
+    L.deposit.keptLocal = st.totalLocal + (Number(st.arrearsKeptLocal) || Number(L.deposit.arrearsKeptLocal) || 0);
     L.deposit.returnedLocal = st.remainderLocal;
     st.status = 'kept';
     recordJournal(S, `You kept ${formatMoney(st.totalLocal, S.country)} of ${st.tenantName}'s deposit for the damage at ${prop.name} and returned ${formatMoney(st.remainderLocal, S.country)}.`, 'money');
@@ -2793,7 +2876,7 @@ export function settleDeposit(S, propId, choice) {
     }
     L.deposit.held = false;
     L.deposit.returnedLocal = st.depositLocal;
-    L.deposit.keptLocal = 0;
+    L.deposit.keptLocal = Number(st.arrearsKeptLocal) || Number(L.deposit.arrearsKeptLocal) || 0;
     st.status = 'returned';
     recordJournal(S, `You returned ${st.tenantName}'s full ${formatMoney(st.depositLocal, S.country)} deposit for ${prop.name}, damage and all.`, 'money');
     return { ok: true, msg: `Returned the full ${formatMoney(st.depositLocal, S.country)} deposit.` };
@@ -2803,7 +2886,7 @@ export function settleDeposit(S, propId, choice) {
     const returned = Math.max(0, st.depositLocal - kept);
     if (returned > 0) payDepositOut(S, returned, `Deposit returned to ${st.tenantName} after half the damage was deducted. ${prop.name}`);
     L.deposit.held = false;
-    L.deposit.keptLocal = kept;
+    L.deposit.keptLocal = kept + (Number(st.arrearsKeptLocal) || Number(L.deposit.arrearsKeptLocal) || 0);
     L.deposit.returnedLocal = returned;
     st.status = 'half';
     recordJournal(S, `You deducted half the damage from ${st.tenantName}'s deposit at ${prop.name}, ${formatMoney(kept, S.country)}, and returned ${formatMoney(returned, S.country)}. The rest of the damage is your cost.`, 'money');
@@ -2931,6 +3014,25 @@ function stampSignedRent(S, prop) {
   L.lease.signedRentNative = Math.round(effectiveMonthlyRentNative(S, prop));
   L.lease.signedRentLocal = Math.round(effectiveMonthlyRentLocal(S, prop));
 }
+/* Weak14-C: a deposit is a number of months of the rent in force.
+   When a rise is agreed the tenant tops it up to the same number of
+   months at the new rent, held like the rest of it — not income —
+   and the record says how much of it arrived as a top-up. */
+function topUpDepositToRent(S, prop) {
+  const L = prop && prop.landlord;
+  if (!L || !L.tenant || !L.deposit?.held) return 0;
+  const months = Math.max(0, Math.round(Number(L.deposit.months) || 0));
+  if (!months) return 0;
+  const due = months * effectiveMonthlyRentLocal(S, prop);
+  const held = Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0));
+  const topUp = Math.max(0, due - held);
+  if (!topUp) return 0;
+  walletMove(S, topUp, `Deposit top-up from ${L.tenant.name}, ${prop.name} (${months} ${months === 1 ? "month's" : "months'"} rent at the new rent, held) — held for the tenant, not income`, 'tenant_deposit');
+  L.deposit.amountLocal = held + topUp;
+  L.deposit.topUpLocal = (Number(L.deposit.topUpLocal) || 0) + topUp;
+  recordJournal(S, `${L.tenant.name} topped the deposit on ${prop.name} up by ${formatMoney(topUp, S.country)} to ${formatMoney(L.deposit.amountLocal, S.country)}, ${months} ${months === 1 ? "month's" : "months'"} rent at the new rent. It is held for them, not income.`, 'money');
+  return topUp;
+}
 export function renewLease(S, propId, choice, raisePct = 5) {
   ensureExtendedState(S);
   const prop = findPropertyOrUnit(S, propId);
@@ -2948,6 +3050,15 @@ export function renewLease(S, propId, choice, raisePct = 5) {
      card route won because it wrote the lease without asking the question. The check lives here, in the writer both
      routes call, so no route can sign a term the door would have refused. A tenant with no pay does not renew at all:
      they take the no-pay path, three months to find work or the end of the tenancy. */
+  if (choice === 'raise') {
+    /* Weak14-C: rent rises have a country ceiling at a renewal
+       (modelled estimate, propertyLandlordData). Above it the rise
+       is refused in plain words, never silently cut. */
+    const cap = rentRaiseCapPct(prop.country || S.country);
+    if ((Number(raisePct) || 5) > cap) {
+      return { ok: false, msg: `A rent rise here is capped at ${cap}% at one renewal (modelled estimate). Ask for ${cap}% or less, or renew at the same rent. Nothing was changed.` };
+    }
+  }
   if (choice === 'same' || choice === 'raise') {
     const over = tenancyOverLine(S, prop, t);
     if (!(over.payLocal > 0)) {
@@ -2961,6 +3072,14 @@ export function renewLease(S, propId, choice, raisePct = 5) {
     }
   }
   if (choice === 'same' || choice === 'anyway') {
+    /* Weak14-C: the tenant answers a renewal too. A tenancy worn
+       down to the same standing at which ignored damage sends them
+       out does not sign another year because the button was tapped. */
+    if (Number(t.relationship) < 15 && Number(L.lease.monthsLeft) <= 0) {
+      const who = t.name;
+      endTenancy(S, prop, 'chose not to renew');
+      return { ok: true, outcome: 'left', msg: `${who} chose not to renew the lease on ${prop.name} and moved out. The deposit was settled as they left.` };
+    }
     L.lease.monthsLeft = 12;
     L.lease.timeGiven = false; /* v676ck - a new term starts with no grace behind it */
     L.lease.renewalOffered = false;
@@ -2995,6 +3114,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       t.relationship = clamp(t.relationship - 5);
       recordJournal(S, `${t.name} accepted a ${pct}% rent rise on ${prop.name}. Now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month for another 12 months.`, 'money');
     stampSignedRent(S, prop);
+    topUpDepositToRent(S, prop);
       return { ok: true, outcome: 'accepted', pct, msg: `${t.name} accepted the ${pct}% rise, ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.` };
     }
     if (rand(S) < 0.5) {
@@ -3010,6 +3130,7 @@ export function renewLease(S, propId, choice, raisePct = 5) {
       t.relationship = clamp(t.relationship - 3);
       recordJournal(S, `${t.name} pushed back on the ${pct}% rise at ${prop.name} and you met halfway at ${halfPct}%. Now ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.`, 'money');
     stampSignedRent(S, prop);
+    topUpDepositToRent(S, prop);
       return { ok: true, outcome: 'negotiated', pct: halfPct, msg: `${t.name} negotiated you down to ${halfPct}%, ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)}/month.` };
     }
     const name = t.name;
@@ -3080,11 +3201,23 @@ export function settleDepositOnSale(S, prop, saleNote) {
     L.deposit.held=false;L.deposit.keptLocal=kept;L.deposit.returnedLocal=returned;st.status='sale-settled';
   }
   if (t && L.deposit.held) {
+    /* Weak14-C: the sale route settled damage only and handed the
+       rest back over arrears the tenant still owed, while every
+       other ending takes arrears first. One order, every route:
+       arrears, then damage, then the rest returns. */
+    const arrearsOwed = tenantArrearsLocal(S, prop, t);
+    const arrearsCovered = Math.min(arrearsOwed, Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0)));
+    if (arrearsCovered > 0) {
+      collectTenancyArrears(S, prop, t, arrearsCovered);
+      L.deposit.amountLocal -= arrearsCovered;
+      L.deposit.arrearsKeptLocal = arrearsCovered;
+    }
     const deductions = (L.damage || [])
       .filter(d => d.tenantCaused && (d.status === 'open' || d.status === 'ignored'))
       .reduce((a, d) => a + d.costLocal, 0);
-    kept = Math.min(deductions, L.deposit.amountLocal);
-    returned = Math.max(0, L.deposit.amountLocal - kept);
+    for (const d of L.damage || []) if (d.tenantCaused) { d.tenantCaused = false; d.previousTenantDamage = true; }
+    kept = arrearsCovered + Math.min(deductions, L.deposit.amountLocal);
+    returned = Math.max(0, L.deposit.amountLocal - Math.min(deductions, L.deposit.amountLocal));
     if (returned > 0) payDepositOut(S, returned, `Deposit returned to ${name}. ${prop.name} ${saleNote}`);
     L.deposit.held = false;
     L.deposit.keptLocal = kept;
@@ -3486,6 +3619,7 @@ export function landlordSummary(S, prop) {
       return fromDiary > 0 ? { ...dep, rentAtSigningLocal: fromDiary } : dep;
     })(),
     depositSettlement: L.depositSettlement,
+    noticeToLeave: L.noticeToLeave || null,
     lease: L.lease,
     damage: (L.damage || []).filter(d => d.status === 'open' || d.status === 'ignored' || d.status === 'cheap-fixed'),
     voidMonths: L.voidMonths,
@@ -3493,7 +3627,7 @@ export function landlordSummary(S, prop) {
     rentLocal: effectiveMonthlyRentLocal(S, prop),
     rentNet: rentNetOfManagement(S, prop),
     market,
-    law: evictionLawFor(prop.country || S.country)
+    law: evictionLawFor(prop.country || S.country, S.year)
   };
 }
 
@@ -4768,6 +4902,13 @@ export function stopUnitLease(S, unitId) {
   let note = '';
   if (unit.landlord?.tenant) {
     const ended = endTenancy(S, unit, 'you took it off the rental market');
+    /* Weak14-C: notice given is not a tenant gone. The flat stays
+       let, and rent stays due, until the notice runs out; only then
+       does it come off the market (the tick does that part). */
+    if (ended?.notice) {
+      if (building) syncBuildingTotals(S, building);
+      return { ok: ended.ok, notice: true, msg: ended.msg, unit };
+    }
     note = ended?.msg ? ` ${ended.msg}` : '';
   }
   unit.rentedOut = false; unit.tenantMode = 'long_term';
