@@ -13,7 +13,7 @@ import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, sibl
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
-import{personalLoanGates,loanMonthlyPayment,personalLoanRate,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote}from'../systems/economyEngine.js';
+import{personalLoanGates,loanMonthlyPayment,personalLoanRate,cardMinimumDue,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote,carValueInPlayerMoney}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
@@ -103,7 +103,7 @@ import {
   eraUsdCost,
   eraLocalHouseCost, eraBuildCostPerM2
 } from '../data/economy.js';
-import { eraLoanRates, monthlyMortgagePayment } from '../systems/worldEvents.js';
+import { mortgageRateFor, monthlyMortgagePayment } from '../systems/worldEvents.js';
 import {
   MAJORS,
   EMPLOYERS,
@@ -4311,6 +4311,11 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
                       const head = rec
                         ? `${esc(slot.label)}: ${esc(rec.brand)} ${esc(rec.name)} · ${cond}% ${condWord(cond)} · ${ageY} year${ageY === 1 ? '' : 's'} old`
                         : `${esc(slot.label)}: none yet${opts.length ? ` · from about ${esc(aboutMoney(opts[0].priceLocal, S.country))}` : ' · not sold here in ' + S.year}`;
+                      /* Weak10-E: a slot with nothing owned and nothing
+                         sold in this era (a TV or dishwasher in 1965)
+                         drew a folded card that opened to nothing.
+                         It is a plain line now; there is no tap. */
+                      if (!rec && !shown.length) return `<div class="furnish-thing"><span class="ui-note-sm">${head}</span></div>`;
                       return `<details class="furnish-thing"${rec && cond <= 25 ? ' open' : ''}>
                         <summary class="furnish-room-head"><span class="ui-note-sm">${head}</span><span class="muted" style="font-size:0.75rem">tap</span></summary>
                         ${rec ? `<div class="furnish-line">Bought ${esc(monthNameOf(rec.boughtMonth))} ${rec.boughtYear} for ${esc(formatMoney(rec.priceLocal, S.country))} · worth now ${esc(formatMoney(roomItemResaleLocal(S, rec), S.country))}${run ? ` · runs about ${esc(formatMoney(run, S.country))} a month (estimate)` : ''}${cond <= 0 ? ' · stopped working' : cond <= 25 ? ' · failing, costs more to run' : ''}</div>
@@ -4604,7 +4609,7 @@ function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
      mortgage rate instead of the old 0%-interest flat division. */
   let monthlyPlayer = selPlan.years > 0 ? Math.round((fullPlayer - (downPlayer - closingPlayer)) / (selPlan.years * 12)) : 0;
   if (selPlan.years > 0 && selPlan.aprModel) {
-    const rate = eraMortgageApr(propMarket, S.year, selPlan);
+    const rate = mortgageRateFor(S, propMarket, selPlan); /* Weak10-A: the quote prices this borrower, as the booking does */
     const nativeMonthly = monthlyMortgagePayment(rawNative - Math.round(rawNative * downPct), selPlan.years, rate);
     monthlyPlayer = Math.round(convertCurrency(nativeMonthly, propMarket, S.country, S.year));
   }
@@ -4616,11 +4621,9 @@ function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
   return { fullPlayer, totalPlayer, downPlayer, closingPlayer, monthlyPlayer, areaM2: selUnit.area, grantNative: grant.grantNative, grantPlayer, grantLabel: grant.label, marketNative };
 }
 
-/* v2.45: the APR a bank-mortgage plan charges in this country and year:
-   the era mortgage rate plus any plan add-on (e.g. FHA insurance). */
-export function eraMortgageApr(countryId, year, plan) {
-  return eraLoanRates(countryId, year).mortgageRate + ((Number(plan?.aprAdd) || 0) / 100);
-}
+/* Weak10-A: eraMortgageApr is gone — mortgageRateFor (worldEvents) is
+   the one owner, priced by era, country, plan add-on and this
+   borrower's credit score, and the booking charges the same figure. */
 
 export function propertyPaymentBudgetHtml(S, monthly) {
   if (!(monthly > 0)) return '';
@@ -4836,7 +4839,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
           ${FINISHING_TIERS.map(f => `<option value="${f.id}" ${f.id === selFinish.id ? 'selected' : ''}>${esc(finishTierLabel(f, propMarket))}</option>`).join('')}
         </select>
         <select class="filter-select" data-filter="rePlanId" aria-label="Payment Plan">
-          ${shownPlans.map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}${p.aprModel ? ` (${(eraMortgageApr(propMarket, S.year, p) * 100).toFixed(1)}%/yr est. ${S.year})` : ''}</option>`).join('')}
+          ${shownPlans.map(p => `<option value="${p.id}" ${p.id === selPlan.id ? 'selected' : ''}>${esc(p.label)}${p.aprModel ? ` (${(mortgageRateFor(S, propMarket, p) * 100).toFixed(1)}%/yr for your credit score, est. ${S.year})` : ''}</option>`).join('')}
         </select>
         <input type="search" class="filter-input" data-filter="reQuery" placeholder="Search developments, districts" aria-label="Search developments, districts" value="${esc(uiState.reQuery || '')}">
       </div>
@@ -6258,7 +6261,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
               ${cc.balance > 0 ? `
                 <div class="ui-cluster">
                   <button class="btn btn-primary btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="1">Pay Full (${esc(formatMoney(balancePlayer, S.country))})</button>
-                  <button class="btn btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="0">Pay minimum (${esc(formatMoney(Math.round(convertCurrency(Math.min(cc.balance,Math.max(10,Math.round(cc.balance*.1))), cc.country || S.country, S.country, S.year)),S.country))})</button>
+                  <button class="btn btn-sm" data-action="pay-card" data-id="${cc.id}" data-full="0">Pay minimum (${esc(formatMoney(Math.round(convertCurrency(cardMinimumDue(S, cc), cc.country || S.country, S.country, S.year)),S.country))})</button>
                 </div>
               ` : `<span class="muted">✓ Zero Balance · ${cc.cashbackRate != null ? (cc.cashbackRate > 0 ? `${(cc.cashbackRate * 100).toFixed(1)}% Cashback Active` : 'No cashback') : 'Cashback not set'}</span>`}
               <div class="ui-cluster ui-mt-2">
