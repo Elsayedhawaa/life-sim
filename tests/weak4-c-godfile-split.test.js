@@ -73,7 +73,7 @@ assert.deepEqual(leaf.VAC_ACTIVITIES.egy[0],
 ok(true, '114 destinations, 5 airfare classes, 10 hotel tiers, 123 activities unchanged');
 
 /* Import closure: the leaf imports nothing and sits outside every
-   non-trivial SCC; the big SCC did not grow past its base size of 116. */
+   non-trivial SCC; the big SCC is 117 after weak11 collectionsDebt joined its 116 base. */
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const leafSrc = fs.readFileSync(path.join(root, 'src/data/vacationCatalogue.js'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -140,13 +140,13 @@ assert.equal(nontrivial.find(c => c.includes('src/data/vacationCatalogue.js')), 
   'vacationCatalogue.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')), undefined,
   'megaCareerEduMedical.js is still outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 116,
-  'largest import SCC is still its base size of 116 files');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 117,
+  'largest import SCC is 117 files (weak11 collectionsDebt joined the 116 base)');
 assert.equal(adj.get('src/data/vacationCatalogue.js').size, 0,
   'vacationCatalogue.js has zero outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
   ['src/data/v1CareerTracks.js', 'src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
   'megaCareerEduMedical.js outgoing edges are exactly the three extracted leaves'); /* weak7 repin */
-ok(true, `import closure: leaf acyclic, largest SCC still 116 (${files.length} src files)`);
+ok(true, `import closure: leaf acyclic, largest SCC 117, weak11 repin (${files.length} src files)`);
 
 console.log('weak4-c god-file split: identity, hashes and import closure pass');

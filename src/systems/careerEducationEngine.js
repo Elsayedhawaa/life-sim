@@ -1674,7 +1674,22 @@ const ERA_TRACK_TITLES = {
   sovereign_pe: [{ before: 2005, label: 'Merchant & Investment Banking', rungs: ['Junior Merchant Banking Associate', 'Merchant Banking Lead', 'Principal Merchant Banker', 'Director of Merchant Banking'] }],
   media_film: [{ before: 2008, label: 'Cinema & Broadcast Production' }],
   hospitality_luxury: [{ before: 2017, label: '5-Star Resort & Luxury Hotel Management' }],
-  product: [{ before: 2000, label: 'Product & Brand Management', rungs: ['Assistant Brand Manager', 'Brand Manager', 'Senior Brand Manager', 'Product Group Director', 'VP of Product Marketing'] }]
+  product: [{ before: 2000, label: 'Product & Brand Management', rungs: ['Assistant Brand Manager', 'Brand Manager', 'Senior Brand Manager', 'Product Group Director', 'VP of Product Marketing'] }],
+  /* weak11-d: the extra tracks' modern labels leaked into early eras (Jebel Ali port opened 1979,
+     DIFC in 2004, mRNA as a job label is 2020s, sukuk issuance is 2000s). The work is older than
+     the label, so the era prints its own words; rungs and pay are untouched. Years are modelled
+     label bounds, not founding claims. */
+  petroleum_energy: [{ before: 1975, label: 'Petroleum & Upstream Energy' }],
+  supply_chain_ports: [{ before: 1980, label: 'Maritime Ports & Shipping' }, { before: 2000, label: 'Maritime Ports, Suez & Shipping' }],
+  urban_masterplan: [{ before: 1990, label: 'Architecture & Urban Planning' }],
+  mining_minerals: [{ before: 2010, label: 'Mining, Gold & Phosphate' }],
+  agritech_food: [{ before: 2010, label: 'Agriculture, Food & Cold Chain' }],
+  edtech_curriculum: [{ before: 2010, label: 'International School Leadership' }],
+  biotech_genomics: [{ before: 2020, label: 'Biotechnology & Genomics R&D' }],
+  international_arb: [{ before: 2004, label: 'International Commercial Arbitration' }],
+  robotics_automation: [{ before: 2010, label: 'Industrial Robotics & Automation' }],
+  islamic_finance: [{ before: 2000, label: 'Islamic Banking & Treasury' }],
+  renewable_solar: [{ before: 2015, label: 'Renewable Solar & Desalination' }]
 };
 /* v420 DESIGN CALL (tuning): first year a V1 emerging track exists as a job, where the data's own availableFrom is too early. Cloud/DevOps follows AWS 2006 and the DevOps term 2009. (Mobile apps 2008 and digital content 2005 already come from the track data's own availableFrom; w435 pins both.) */
 /* v670 - WHEN A TRACK FIRST EXISTS. A gated track is ABSENT before its year, not greyed out and not shown as "not yet

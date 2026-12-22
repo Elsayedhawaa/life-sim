@@ -222,7 +222,7 @@ function engagedAdult() {
 
   const uae = hunt.runLife({ country: 'uae', wealthClass: 'middle', birthYear: 1980, seed: 20524328, gender: 'm' });
   assert.equal(uae.endedBy, 'death', 'the UAE middle b1980 life dies instead of looping at 18');
-  assert.equal(uae.diedAge, 77, 'the UAE life dies at 77'); /* weak10 repin: overdraft/premium/manager changes shifted the seeded trajectory */
+  assert.equal(uae.diedAge, 79, 'the UAE life dies at 79'); /* weak11 repin (court24 ruled): collections/closing-cost trajectory shifted the seeded life, 77 -> 79, still no findings */
   assert.deepEqual(uae.findings, [], 'the UAE life has no findings');
 }
 console.log('ok bug-hunt 72 fixes');

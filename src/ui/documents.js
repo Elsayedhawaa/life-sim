@@ -202,8 +202,12 @@ function buildMrzLines(passCountryCode, player, docNo, issuedYear, expiresYear, 
    ICAO data-page spread with its derived document number still renders
    below, unchanged. */
 export function renderPassportVisualHtml(S) {
-  const passports = S.legal.passports?.length
-    ? S.legal.passports
+  /* Weak11-E: a bare old-save passport record with no country on it
+     threw Unknown country and took the World tab down; only records
+     naming a real country draw a booklet. */
+  const heldPassports = (S.legal.passports || []).filter(pp => pp && COUNTRIES[pp.country]);
+  const passports = heldPassports.length
+    ? heldPassports
     : [{ country: S.homeCountry, issuedYear: S.year, expiresYear: S.year + 7 }];
   const citizenshipNames = (S.legal.citizenships || [S.homeCountry])
     .map(c => getCountry(c).name).join(', ');
@@ -254,8 +258,12 @@ export function renderPassportVisualHtml(S) {
    Follow-up: the EXPIRED stamp and the expiry dates pin #B42318 on the cream page (Dark's salmon
    text-bad was 2.3 and 3.1 contrast); #B42318 on #FDECEB / #FCF9F2 is about 6:1. */
 export function renderPassportDocumentHtml(S) {
-  const passports = S.legal.passports?.length
-    ? S.legal.passports
+  /* Weak11-E: a bare old-save passport record with no country on it
+     threw Unknown country and took the World tab down; only records
+     naming a real country draw a booklet. */
+  const heldPassports = (S.legal.passports || []).filter(pp => pp && COUNTRIES[pp.country]);
+  const passports = heldPassports.length
+    ? heldPassports
     : [{ country: S.homeCountry, issuedYear: S.year, expiresYear: S.year + 7 }];
 
   const hostCountry = getCountry(S.country);
@@ -351,9 +359,13 @@ export function renderPassportDocumentHtml(S) {
     return (Number(b.expiresYear) || 0) - (Number(a.expiresYear) || 0);
   });
   for (const tv of w129Foils.slice(0, 4)) {
+    /* Weak11-C: an old foil with no region label or expiry on the record
+       still prints as a visitor visa; it must not crash the booklet. */
     stamps.push({
-      port: `${tv.regionLabel.toUpperCase()} CONSULATE`,
-      kind: w129FoilLive(tv) ? `VISA VALID → ${tv.expiresYear}` : `VISA EXPIRED → ${tv.expiresYear}`,
+      port: `${String(tv.regionLabel || 'Visitor visa').toUpperCase()} CONSULATE`,
+      kind: Number(tv.expiresYear) > 0
+        ? (w129FoilLive(tv) ? `VISA VALID → ${tv.expiresYear}` : `VISA EXPIRED → ${tv.expiresYear}`)
+        : 'VISA STAMPED',
       year: tv.issuedYear,
       color: '#9A3412',
       rot: -2

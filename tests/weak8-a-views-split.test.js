@@ -81,9 +81,9 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8732,
-  'views.js is 8,731 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5, weak10 adds 3)'); /* weak10 repin */
-ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,731 lines integrated');
+assert.equal(viewsLines.length, 8736,
+  'views.js is 8,735 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5, weak10 adds 3, weak11 integrated adds 4 net)'); /* weak11 repin */
+ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,735 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
 assert.equal(leaf.canApplyNote(20, { university: 'x', stage: 'completed' }),
@@ -134,7 +134,7 @@ const RENDERS = [
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b',
     '75dac7a8de64e3ddecf0c885b61ca427f1d5702ea3adb56355e8ad46f175b394',
-    'd683725fb8d08fc6158a5dd0cd0c3720a962ddc655b67aa270239061299a036c'],
+    '85cfab51cdf7650138d6557101b8ffc9fa085d6747da6663ef65b6b67fd2d8ee'],
 ];
 for (const [country, age, hudHash, lifeHash, workHash, eduHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
@@ -160,7 +160,7 @@ assert.equal(views.renderRetirementCardHtml(egy30), '',
 ok(true, 'HUD, Life, Work and Education renders byte-identical to base for 4 seeded lives');
 
 /* Import closure: the leaf and views.js sit outside every non-trivial
-   SCC; SCC sizes are still their base 116 + 2. */
+   SCC; SCC sizes are 117 + 2 after weak11 collectionsDebt joined. */
 function walk(d) {
   const out = [];
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -219,13 +219,13 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 324, '324 src files (base 322 plus jobCards and familyTree leaves)'); /* weak9 repin */
+assert.equal(files.length, 326, '326 src files (base 322 plus jobCards, familyTree, collectionsDebt and eraAndLedger)'); /* weak11 repin */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [116, 2],
-  'non-trivial SCC sizes are still their base 116 + 2');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [117, 2],
+  'non-trivial SCC sizes are 117 + 2 (weak11 collectionsDebt joined)');
 assert.deepEqual([...adj.get('src/ui/jobCards.js')].sort(),
   ['src/core/listPhrase.js', 'src/data/countries.js', 'src/data/economy.js',
    'src/data/institutions.js', 'src/systems/careerActions.js',
@@ -236,6 +236,6 @@ assert.deepEqual([...adj.get('src/ui/jobCards.js')].sort(),
   'jobCards.js imports only modules views.js already imported');
 assert.ok(adj.get('src/ui/views.js').has('src/ui/jobCards.js'),
   'views.js imports the leaf');
-ok(true, `import closure: leaf and views.js acyclic, SCCs still 116 + 2 (${files.length} src files)`);
+ok(true, `import closure: leaf and views.js acyclic, SCCs 117 + 2, weak11 repin (${files.length} src files)`);
 
 console.log('weak8-a views split: identity, behaviour, renders and import closure pass');

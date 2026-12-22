@@ -90,7 +90,7 @@ assert.deepEqual(cls.furnishingOptions({ country: 'egy', year: 2026 }, prop, 'di
 ok(true, 'furnishingOptions era gates and exact 2026 Egypt prices match base');
 
 /* Import closure: the leaf imports nothing, and sits outside every
-   non-trivial SCC; the big SCC did not grow past its base size of 116. */
+   non-trivial SCC; the big SCC is 117 after weak11 collectionsDebt joined its 116 base. */
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const leafSrc = fs.readFileSync(path.join(root, 'src/systems/furnishingStyles.js'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -139,10 +139,10 @@ for (const f of files) if (!index.has(f)) strong(f);
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
 const leafScc = nontrivial.find(c => c.includes('src/systems/furnishingStyles.js'));
 assert.equal(leafScc, undefined, 'furnishingStyles.js is outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 116,
-  'largest import SCC is still its base size of 116 files');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 117,
+  'largest import SCC is 117 files (weak11 collectionsDebt joined the 116 base)');
 assert.equal(adj.get('src/systems/furnishingStyles.js').size, 0,
   'furnishingStyles.js has zero outgoing import edges');
-ok(true, `import closure: leaf acyclic, largest SCC still 116 (${files.length} src files)`);
+ok(true, `import closure: leaf acyclic, largest SCC 117, weak11 repin (${files.length} src files)`);
 
 console.log('weak3-d furnishing styles split: equivalence and import closure pass');

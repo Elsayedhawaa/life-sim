@@ -12,6 +12,8 @@ import{eraDepositRates}from'./economy.js';
 import{worldEventEffects}from'../systems/worldEvents.js';
 import{bookNarrativeLoan,narrativeLoanQuote,payNarrativeLoan}from'../systems/narrativeLoans.js';
 import{recordRepaidLoan}from'../systems/deedRecords.js';
+import{closeCollectionsDebt}from'../systems/collectionsDebt.js';
+import{householdAmount,recordAmount,stampRecordCountry}from'../systems/recordCountry.js';
 import {topUpPrivatePension} from '../systems/careerMarket.js';
 import {computeZakatDueLocal,payAnnualZakat,payPartialZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
@@ -2049,11 +2051,23 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, A, 'Inheritance received', 'money');
               let remaining = A;
+              /* Weak11-A: a loan's balance is its own country's money.
+                 Paying it 1:1 from household cash cleared a foreign
+                 debt at a fraction of its cost. Convert both ways;
+                 a collections debt cleared here ends like any other. */
               for (const loan of st.money.loans || []) {
-                const paid = Math.min(remaining, Math.max(0, Number(loan.balance) || 0));
+                const loanCountry = stampRecordCountry(st, loan);
+                const owedNative = Math.max(0, Number(loan.balance) || 0);
+                if (!owedNative || remaining <= 0) continue;
+                const clearCost = householdAmount(st, owedNative, loanCountry);
+                const paid = Math.min(remaining, clearCost);
                 if (!paid) continue;
-                loan.balance -= paid; remaining -= paid; if (loan.balance <= 0) recordRepaidLoan(st, loan);
+                const paidNative = paid >= clearCost ? owedNative : Math.min(owedNative, recordAmount(st, paid, loanCountry));
+                loan.balance = Math.max(0, Math.round((owedNative - paidNative) * 100) / 100);
+                remaining -= paid;
+                if (loan.creditorPersonId && st.people[loan.creditorPersonId]) { const person = st.people[loan.creditorPersonId]; person.career ??= {}; person.career.savingsLocal = (person.career.savingsLocal || 0) + convertCurrency(paidNative, loanCountry, person.residenceCountry || st.country, st.year); }
                 walletMove(st, -paid, `Inheritance repayment: ${loan.label || 'loan'}`, 'debt');
+                if (loan.balance <= 0) { if (loan.inCollections) closeCollectionsDebt(st, loan, { journal: false }); else recordRepaidLoan(st, loan); }
               }
               st.money.loans = (st.money.loans || []).filter(loan => loan.balance > 0);
               const paid = A - remaining;

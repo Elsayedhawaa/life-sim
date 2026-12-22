@@ -38,6 +38,7 @@ import { formatMoney, getCountry, countryNameInSentence } from '../data/countrie
 import { recordJournal, walletMove } from '../core/schema.js';
 import { clamp } from '../core/rng.js';
 import { rememberDeed } from './soulEngine.js';
+import { closingCostsQuote } from './economyEngine.js';
 import { homeKeeper } from './familyFortune.js';
 
 const UPKEEP_SHARE = 0.005; /* annual upkeep: 0.5% of the home's recorded value, a rule, not a study */
@@ -56,7 +57,13 @@ export function parentsHomeGiftOptions(S) {
     .filter(h => (h.launchYear || 0) <= S.year)
     .map(h => {
       const priceNative = Math.round(eraLocalHouseCost(h.price2026, R, S.year));
-      return { id: h.id, name: h.name, kind: h.kind, tier: h.tier, rooms: h.rooms, areaM2: h.areaM2, priceNative, pricePlayer: Math.round(convertCurrency(priceNative, R, S.country, S.year)) };
+      /* Weak11-B: the deed's closing costs (modelled) are part of
+         what signing takes, quoted here and charged below — this
+         route used to hand over a title with no fees at all. */
+      const closingNative = closingCostsQuote(S, priceNative, R).native;
+      const pricePlayer = Math.round(convertCurrency(priceNative, R, S.country, S.year));
+      const closingPlayer = Math.round(convertCurrency(closingNative, R, S.country, S.year));
+      return { id: h.id, name: h.name, kind: h.kind, tier: h.tier, rooms: h.rooms, areaM2: h.areaM2, priceNative, closingNative, pricePlayer, closingPlayer, totalPlayer: pricePlayer + closingPlayer };
     })
     .filter(o => o.priceNative > 0)
     .sort((a, b) => a.priceNative - b.priceNative);
@@ -68,12 +75,13 @@ export function buyParentsHomeGift(S, catalogId) {
   if (!q.ok) return { ok: false, msg: q.reason };
   const opt = q.options.find(o => o.id === catalogId);
   if (!opt) return { ok: false, msg: 'Property not found.' };
-  if (S.money.cash < opt.pricePlayer) {
-    return { ok: false, msg: `Need ${formatMoney(opt.pricePlayer, S.country)} cash, a home for your parents is bought outright, not on a plan you would still owe on.` };
+  if (S.money.cash < opt.totalPlayer) {
+    return { ok: false, msg: `Need ${formatMoney(opt.totalPlayer, S.country)} cash: ${formatMoney(opt.pricePlayer, S.country)} price plus ${formatMoney(opt.closingPlayer, S.country)} closing costs (modelled). A home for your parents is bought outright, not on a plan you would still owe on.` };
   }
   const keeper = S.people[q.keeperId];
   const father = S.people?.[S.relations?.fatherId], mother = S.people?.[S.relations?.motherId];
   walletMove(S, -opt.pricePlayer, `Bought your parents a home: ${opt.name}`, 'family');
+  if (opt.closingPlayer > 0) walletMove(S, -opt.closingPlayer, `Closing costs on your parents' home: ${opt.name} (notary, transfer tax, registration, modelled)`, 'family');
   keeper.career = keeper.career || {}; keeper.assets = keeper.assets || {};
   /* Trade-in: the old recorded home's value returns to their savings, the
      same rule syncParentAssets applies to its own upgrades (design call 5). */
@@ -82,14 +90,14 @@ export function buyParentsHomeGift(S, catalogId) {
     traded = keeper.assets.home.country ? Math.round(convertCurrency(keeper.assets.home.price, keeper.assets.home.country, q.country, S.year)) : 0;
     keeper.career.savingsLocal = (Number(keeper.career.savingsLocal) || 0) + traded;
   }
-  keeper.assets.home = { id: opt.id, kind: opt.kind, tier: opt.tier, price: opt.priceNative, country: q.country, year: S.year, estate: false, giftedByPlayer: true };
+  keeper.assets.home = { id: opt.id, kind: opt.kind, tier: opt.tier, price: opt.priceNative, closingCostsNative: opt.closingNative, closingCostsModelled: true, country: q.country, year: S.year, estate: false, giftedByPlayer: true };
   const downgrade = traded > opt.priceNative;
   for (const p of [father, mother]) {
     if (p?.alive) rememberDeed(S, p, 'gift', `You bought the family a home (${opt.name}).`, downgrade ? { affection: 4, trust: 4, respect: 2 } : { affection: 15, trust: 12, respect: 8 });
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 6);
   if (S.values) S.values.familyDevotion = clamp((S.values.familyDevotion || 65) + 3);
-  recordJournal(S, `You bought your parents a home outright: ${opt.name} in ${countryNameInSentence(q.countryName)} for ${formatMoney(opt.pricePlayer, S.country)}${traded > 0 ? `; their old home's value (${formatMoney(traded, q.country)}) went back to their savings` : ''}. The title is theirs now.`, 'milestone');
+  recordJournal(S, `You bought your parents a home outright: ${opt.name} in ${countryNameInSentence(q.countryName)} for ${formatMoney(opt.pricePlayer, S.country)} plus ${formatMoney(opt.closingPlayer, S.country)} closing costs (modelled)${traded > 0 ? `; their old home's value (${formatMoney(traded, q.country)}) went back to their savings` : ''}. The title is theirs now.`, 'milestone');
   return { ok: true, msg: `Bought your parents ${opt.name}. The title is theirs.`, prop: keeper.assets.home };
 }
 

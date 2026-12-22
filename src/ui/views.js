@@ -2584,8 +2584,8 @@ export function renderParentsHomeGiftHtml(S) {
           if (!gq.ok) return '';
           const shown = gq.options.slice(0, 8);
           return `<details class="cause-block"${personSpendPending && personSpendPending.startsWith('home:') ? ' open' : ''}><summary>Buy your parents a home with cash, in their names</summary><p class="muted">You pay the full price in cash, and the home is theirs, in their names. They pay its running cost from their savings (0.5% of its value a year). If one parent dies, the other keeps the home. When both are gone, its value goes into what they leave behind, before that is shared out.${gq.currentHome ? ' The value of their home now goes back into their savings.' : ''} Cash only: a home you are still paying for in instalments would be yours, not theirs.</p>${shown.map(o => `<div class="item-row"><div class="item-row-main"><strong>${esc(o.name)}</strong><span>${(() => { const kind = { compound_apt: 'Flat in a compound', apartment: 'Apartment', villa: 'Villa' }[o.kind] || String(o.kind || 'home').replace(/_/g, ' '); return String(o.name || '').toLowerCase().endsWith(kind.toLowerCase()) ? '' : esc(kind) + ' · '; })()}${o.rooms} room${o.rooms === 1 ? '' : 's'} · ${o.areaM2} m²</span></div>${personSpendPending === `home:${o.id}`
-                ? `<button class="btn btn-sm btn-primary" data-action="buy-parents-home-confirm" data-id="${o.id}">Confirm ${esc(formatMoney(o.pricePlayer, S.country))}</button> <button class="btn btn-sm" data-action="buy-parents-home-cancel">Cancel</button>`
-                : `<button class="btn btn-sm ${S.money.cash >= o.pricePlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.pricePlayer ? '' : 'disabled'}>Buy for about ${esc(aboutMoney(o.pricePlayer, S.country))}</button>`}</div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
+                ? `<button class="btn btn-sm btn-primary" data-action="buy-parents-home-confirm" data-id="${o.id}">Confirm ${esc(formatMoney(o.totalPlayer, S.country))} (price + closing costs)</button> <button class="btn btn-sm" data-action="buy-parents-home-cancel">Cancel</button>`
+                : `<button class="btn btn-sm ${S.money.cash >= o.totalPlayer ? 'btn-primary' : ''}" data-action="buy-parents-home" data-id="${o.id}" ${S.money.cash >= o.totalPlayer ? '' : 'disabled'}>Buy for about ${esc(aboutMoney(o.totalPlayer, S.country))} with closing costs included</button>`}</div>`).join('')}${gq.options.length > shown.length ? `<p class="muted">Showing the ${shown.length} cheapest of ${gq.options.length} homes.</p>` : ''}</details>`;
         }
 
 function renderNpcCardHtml(S, p) {
@@ -3010,6 +3010,10 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
                 <span>${fee > 0 ? `${esc(formatMoney(fee, S.country))}/yr${age < 6 ? ` from September ${feeYear}` : ''}` : 'Free'} · ${esc(sysLabel)}</span>
                 <span class="muted">Adds ${schoolBoostWords(S, sc)} to a pupil's studies${sc.city ? ` · ${esc(sc.city)}` : ''}</span>
                 ${fee>0?`<span class="muted">${esc(payerLine)}</span>`:''}
+                ${/* weak11-d: an expensive school is a total, not a year. Years left to 18 at
+                     this year's fee, modelled and labelled; the boost is already on the row,
+                     so a dear school with few years left and family paying can be the right one. */''}
+                ${fee>0 && age < 18 ? `<span class="muted">About ${esc(formatMoney(fee * Math.max(1, 18 - Math.max(age, 6)), S.country))} in fees to age 18 at this year's fee (modelled; fees move)</span>` : ''}
                 ${isCurrent && inSchool ? `<details class="school-cause"><summary>What this school does for you</summary>${schoolGrowthCauseRows(S).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Yearly growth is an estimate; school quality multipliers are approximate, not measured from real schools.</p></details>` : ''}
               </div>
               ${isCurrent
@@ -4637,8 +4641,11 @@ export function propertyPaymentBudgetHtml(S, monthly) {
 function landListingPrice(S, pl) {
   const area = pl.minArea || 400;
   const nativeCost = eraLocalHouseCost(pl.ppm2026 * area, pl.country, S.year);
-  const costPlayer = Math.round(convertCurrency(nativeCost, pl.country, S.country, S.year));
-  return { costPlayer, areaM2: area };
+  const pricePlayer = Math.round(convertCurrency(nativeCost, pl.country, S.country, S.year));
+  /* Weak11-B: closing costs (modelled) are part of the deed price
+     the button gates on, the same figure purchaseLandPlot charges. */
+  const closingPlayer = Math.round(convertCurrency(closingCostsQuote(S, nativeCost, pl.country).native, pl.country, S.country, S.year));
+  return { costPlayer: pricePlayer + closingPlayer, pricePlayer, closingPlayer, areaM2: area };
 }
 
 /* One listing for the compare table, re-priced with the current unit /
@@ -4818,7 +4825,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
 
   return `
     ${renderEditorialBannerHtml(selUnit.shape === 'chalet' ? 'coastal_summer_chalet_ink.jpg' : pickDynamicBanner(S, 'realestate', 'compounds'), 'Homes to rent or buy')}
-    ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),S.country))} + ${esc(formatMoney(closingCostsQuote(S,eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),'usa').native,S.country))} closing costs</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p>${(S.housing.properties||[]).some(p=>p.catalogId===RURAL_CABIN.id||p.ruralCabin)?'<button class="btn" disabled>Owned</button><p class="muted">You already own this cabin; it is one listing, not a repeat purchase.</p>':`<button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.money.cash>=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year)+closingCostsQuote(S,eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),'usa').native?'':'disabled'}>Buy cabin</button>`}</div>`:''}
+    ${propMarket==='usa'?`<div class="card"><img decoding="async" src="assets/homes/usa-woodland-cabin.jpg" alt="Woodland Cabin exterior" style="width:100%;max-height:260px;object-fit:contain"><h3>Woodland Cabin <span title="Pennsylvania example; prices and costs are estimates." aria-label="Information">ⓘ</span></h3><p>109 m² · 2 bedrooms · Rural getaway</p><strong>${esc(formatMoney(Math.round(convertCurrency(eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),'usa',S.country,S.year)),S.country))} + ${esc(formatMoney(Math.round(convertCurrency(closingCostsQuote(S,eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),'usa').native,'usa',S.country,S.year)),S.country))} closing costs (modelled)</strong><p>Tax ${esc(formatMoney(eraLocalCost(576,'usa',S.year),'usa'))}/yr · Insurance ${esc(formatMoney(eraLocalCost(420,'usa',S.year),'usa'))}/yr<br>Maintenance 3%/yr · Personal use</p>${(S.housing.properties||[]).some(p=>p.catalogId===RURAL_CABIN.id||p.ruralCabin)?'<button class="btn" disabled>Owned</button><p class="muted">You already own this cabin; it is one listing, not a repeat purchase.</p>':`<button class="btn" data-action="buy-rural-cabin" ${S.country==='usa'&&S.player.age>=18&&S.money.cash>=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year)+closingCostsQuote(S,eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year),'usa').native?'':'disabled'}>Buy cabin</button>`}</div>`:''}
     <div class="card card-elevated">
       <div class="section-head">
         <h2>${icon('realestate', 18)} Where to live (${esc(mktCountryObj.name)})</h2>
@@ -4885,7 +4892,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
               ${renderHomeTypeArt(selUnit.shape, propMarket, 88, selUnit.styleId || selUnit.id)}
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer && dev.developer !== dev.name ? `· ${esc(canonicalDeveloperName(dev.developer))}` : ''} (${esc(mktCountryObj.name)})</strong>
-                <span>Total: <strong class="figs">${esc(formatMoney(totalPlayer, S.country, true))}</strong> (${esc(formatMoney(fullPlayer, S.country, true))} price + ${esc(formatMoney(closingPlayer, S.country, true))} closing costs) · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : `pay it all in cash at signing`} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
+                <span>Total: <strong class="figs">${esc(formatMoney(totalPlayer, S.country, true))}</strong> (${esc(formatMoney(fullPlayer, S.country, true))} price + ${esc(formatMoney(closingPlayer, S.country, true))} closing costs, modelled) · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : `pay it all in cash at signing`} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
                 ${grantPlayer > 0 ? `<span class="text-good">The ${esc(grantLabel)} takes ${esc(formatMoney(grantPlayer, S.country, true))} off this price; the total above is after the grant.</span>` : ''}
                 ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Garden cost about ${esc(aboutMoney(up,S.country))} a year` : ''}</span>`; })()}
                 ${saving ? `<span class="text-good">You are saving for this. See Life Goals on the Timeline tab.</span>` : ''}
@@ -5255,7 +5262,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
           facts: `Land is for: ${esc(zoningWord(pl.zoning))}`,
           figs: [['DEED PRICE', `<span class="figs ui-ink">${esc(formatMoney(costPlayer, S.country, true))}</span>`], [S.money.cash < 0 ? 'CASH BELOW ZERO' : 'YOU HOLD', `<span class="figs ui-ink">${esc(formatMoney(Math.abs(S.money.cash), S.country, true))}</span>`]],
           reqs: [], chip: canBuyLand ? ['#2F6B4F', 'CAN BUY'] : S.player.age < 18 ? ['#B03A2E', 'UNDER 18'] : ['#8A5E12', 'NEED CASH'],
-          note: `The price is for all this land. Garden and building size are set when you build.${saving ? ' <span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>' : ''}`,
+          note: `The price is for all this land, closing costs (modelled) included. Garden and building size are set when you build.${saving ? ' <span class="text-good">Saving for this, see Life Goals on the Timeline tab.</span>' : ''}`,
           actions: `<button class="btn btn-sm ${S.money.cash >= costPlayer ? 'btn-primary' : ''}" data-action="buy-land" data-id="${pl.id}" ${canBuyLand ? '' : 'disabled'}>Buy Plot</button>
               ${canBuyLand ? '' : lockReason(S.player.age < 18 ? `You must be 18 to buy (you are ${S.player.age})` : `${formatMoney(costPlayer - S.money.cash, S.country)} short of the ${formatMoney(costPlayer, S.country)} deed price`, '')}
               <button class="btn btn-sm" data-action="save-for-listing" data-kind="land" data-ref="${pl.id}" data-name="${esc(pl.name)}" data-full="${costPlayer}" data-down="${costPlayer}">Save for this plot</button>
@@ -5274,75 +5281,11 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
    recordLedgerEntry shape: year, month, age, label, category, account,
    delta, balanceAfter), so any pound in the balance traces back to the
    line that moved it. */
-/* P4 - THE FLAG IS NOT A MISSED PAYMENT. inCollections means "balance frozen, no interest, paid by instalment": a business-exit shortfall is
-   created in that state with missedMonths 0 and is paid on time to zero, and a defaulted loan goes back to missedMonths 0 on its first
-   payment. The card said "overdue" for all of them. It says overdue only while a payment is actually missed. */
-export function loanCollectionsWord(l) {
-  if (Number(l.missedMonths) > 0) return 'overdue, no new interest';
-  if (l.purpose === 'business_exit') return 'unpaid bills from the closed shop, paid by instalment, no interest';
-  return 'in collections, being paid, no new interest';
-}
-
-function ledgerGroupOf(e) {
-  const c = String(e.category || 'general');
-  if (c === 'tenant_deposit') return 'deposit'; /* P4 - a held tenant deposit is its own group, not spending on the home */
-  if (c === 'career' || c === 'business' || c.startsWith('career_')) return 'work';
-  if (c === 'housing' || c === 'family_home' || c === 'family_villa' || c === 'family_owned' || c === 'family_owned_upscale') return 'home';
-  if (c === 'living' || c === 'lifestyle') return 'living';
-  if (c === 'medical' || c.startsWith('medical_')) return 'health';
-  if (c === 'visa' || c === 'golden_visa' || c === 'golden') return 'visa';
-  if (c === 'bank' || c === 'banking' || c === 'banks' || c === 'debt' || c === 'card' || c === 'cards') return 'bank';
-  if (c === 'education') return 'education';
-  if (c === 'family' || c.startsWith('family') || c === 'inheritance' || c === 'money_help' || c === 'supported_crisis') return 'family';
-  if (c === 'gold' || c === 'investment') return 'investments';
-  if (c === 'car' || c === 'cars') return 'cars';
-  return 'other';
-}
-
-const LEDGER_FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'in', label: 'Money In' },
-  { id: 'out', label: 'Money Out' },
-  { id: 'work', label: 'Work & Business' },
-  { id: 'home', label: 'Home' },
-  { id: 'living', label: 'Living' },
-  { id: 'health', label: 'Health' },
-  { id: 'visa', label: 'Travel & Visa' },
-  { id: 'bank', label: 'Bank & Debt' },
-  { id: 'family', label: 'Family' },
-  { id: 'education', label: 'Education' },
-  { id: 'investments', label: 'Gold & Investments' },
-  { id: 'cars', label: 'Cars' },
-  { id: 'deposit', label: 'Tenant Deposits' },
-  { id: 'other', label: 'Other' }
-];
-
-/* ============================================================================
-   v2.13 Worker 4 — ERA SKIN + FINANCE CHARTS
-   Era bands are decades, driven ONLY by S.year (never a setting). Years
-   before 1960 clamp to the Sixties, years after 2029 clamp to the 2020s
-   (lives run 1960–2025, so in practice every life lands on its own band).
-   The CSS lives in styles/main.css as #app.era-XXXX rules; main.js sets
-   the class on the #app root at every render.
-   ========================================================================== */
-export const ERA_BANDS = [
-  { from: 1960, to: 1969, cls: 'era-1960s', name: 'The Sixties' },
-  { from: 1970, to: 1979, cls: 'era-1970s', name: 'The Seventies' },
-  { from: 1980, to: 1989, cls: 'era-1980s', name: 'The Eighties' },
-  { from: 1990, to: 1999, cls: 'era-1990s', name: 'The Nineties' },
-  { from: 2000, to: 2009, cls: 'era-2000s', name: 'The 2000s' },
-  { from: 2010, to: 2019, cls: 'era-2010s', name: 'The 2010s' },
-  { from: 2020, to: 2029, cls: 'era-2020s', name: 'The 2020s' }
-];
-export const ERA_CLASSES = ERA_BANDS.map(b => b.cls);
-export function eraForYear(year) {
-  const y = Number(year) || 1960;
-  if (y < 1960) return ERA_BANDS[0];
-  if (y > 2029) return {...ERA_BANDS[ERA_BANDS.length - 1],from:Math.floor(y/10)*10,to:Math.floor(y/10)*10+9,name:'The '+Math.floor(y/10)*10+'s'};
-  return ERA_BANDS.find(b => y >= b.from && y <= b.to) || ERA_BANDS[ERA_BANDS.length - 1];
-}
-export function eraClassForYear(year) { return eraForYear(year).cls; }
-export function eraNameForYear(year) { return eraForYear(year).name; }
+/* Weak11-E: era bands, ledger grouping and the collections
+   wording live in eraAndLedger.js; the public names are
+   re-exported by identity, the two helpers stay private. */
+import { ledgerGroupOf, LEDGER_FILTERS, loanCollectionsWord, ERA_BANDS, ERA_CLASSES, eraForYear, eraClassForYear, eraNameForYear } from './eraAndLedger.js';
+export { loanCollectionsWord, ERA_BANDS, ERA_CLASSES, eraForYear, eraClassForYear, eraNameForYear };
 
 /* v2.13 Worker 4 — the net-worth history recorder lives in gameLoop.js
    (v2.18 W3: recorded from the yearly advance, not from the render).
@@ -6279,8 +6222,8 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
 
       ${S.bnplPlans.length > 0 ? `
         <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)">
-          <strong style="font-size:0.84rem">Active ${esc(bnpl.name)} Split Plans (${S.bnplPlans.length}):</strong>
-          ${S.bnplPlans.map(bp => `<div class="muted">• ${esc(bp.label)}, <strong class="figs">${esc(formatMoney(Math.round(convertCurrency(bp.monthlyPay, bp.country || S.country, S.country, S.year)), S.country))}/mo</strong> (${bp.monthsLeft} splits left) · ${esc(formatMoney(Math.round(convertCurrency(bp.balanceRemaining??bp.monthlyPay*bp.monthsLeft, bp.country || S.country, S.country, S.year)),S.country))} remaining</div>`).join('')}
+          <strong style="font-size:0.84rem">Active ${esc(bnpl.name)} plans (${S.bnplPlans.length}):</strong>
+          ${S.bnplPlans.map(bp => `<div class="muted">• ${esc(bp.label || 'Instalment plan')}, <strong class="figs">${esc(formatMoney(Math.round(convertCurrency(Number(bp.monthlyPay) || 0, bp.country || S.country, S.country, S.year)), S.country))}/mo</strong> (${Number(bp.monthsLeft) || 0} splits left) · ${esc(formatMoney(Math.round(convertCurrency(Number(bp.balanceRemaining ?? (Number(bp.monthlyPay) || 0) * (Number(bp.monthsLeft) || 0)) || 0, bp.country || S.country, S.country, S.year)),S.country))} remaining</div>`).join('')}
         </div>
       ` : ''}
     </div>
@@ -7298,6 +7241,11 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
               <span class="ui-block">Cash with registration: <strong class="figs ui-nowrap">${esc(formatMoney(cashTotal, S.country, true))}</strong>${S.country === 'egy' ? ' · ' + esc(egyPriceLabel(egyRow)) : ''}${S.country === 'egy' && !egyRow ? ' · availability unconfirmed' : ''}${S.country === 'egy' && egyRow && egyRow.baseTrimPriced ? " · priced from its base model's entry trim" : ''}</span>
               <span class="ui-block">Down payment, ${Math.round(_terms.downPct * 100)}%, including registration: <span class="figs ui-nowrap">${esc(formatMoney(down25, S.country, true))}</span></span>
               <span class="ui-block">${_terms.months} payments if the bank approves</span>
+              <span class="ui-block"><span class="figs ui-nowrap">${esc(formatMoney(Math.round(Math.round((pLocal - Math.round(pLocal * _terms.downPct)) * _terms.markup) / _terms.months), S.country, true))}</span> a month · loan total <span class="figs ui-nowrap">${esc(formatMoney(down25 + Math.round((pLocal - Math.round(pLocal * _terms.downPct)) * _terms.markup), S.country, true))}</span> against ${esc(formatMoney(cashTotal, S.country, true))} cash</span>
+              ${/* weak11-d catalogue-as-decisions: the cheapest car is not always the cheap car.
+                   Fuel is the engine's own monthly figure for this row, depreciation the
+                   catalogue's own rate; both modelled, and labelled so. */''}
+              <span class="muted ui-block">${car.seats ? `${car.seats} seats · ` : ''}${car.ev ? 'electric' : car.hybrid ? 'hybrid' : 'petrol'} · safety ${car.safety}/10${car.safety <= 5 ? ' — weak in a crash' : ''} · fuel about ${esc(formatMoney(monthlyCarFuelCost(S, { catalogId: car.id }), S.country))}/month · loses about ${car.depreciationPct}% of its value a year (modelled)</span>
               ${(() => { const vs = variantsForBase(car.id).filter((v) => S.country !== 'egy' || ((S.year < EGY_CURRENT_LIST_YEAR || !((egyAvailabilityFor(v.row.brandName, v.row.model) || {}).status === 'not_sold')) && egyPriceCurrent(S, v.id))); return vs.length ? `<span class="muted">Also sold as ${vs.map(v => esc(v.label)).join(', ')} — search that name to buy it.</span>` : ''; })()}
               </div>
             </div>
@@ -7469,7 +7417,8 @@ function renderShoppingMallSubtabHtml(S, uiState) {
             <div class="shop-primary-actions">${ownedItem ? '<button class="btn" disabled>Owned</button><span class="muted">You already own this. It is in your possessions above.</span>' : `<button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy</button>`}<button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more in cash</div>`:''}
             ${variant?`<div class="shop-variant"><span>Better finish:</span> <strong class="figs">${esc(formatMoney(vPrice,S.country))}</strong>${(() => { const bd = effectiveDurabilityMonths(it), vd = effectiveDurabilityMonths(variant); return bd > 0 && bd < 9999 ? `<span class="muted">Working life about ${Math.round(bd / 12 * 10) / 10} years against ${Math.round(vd / 12 * 10) / 10} for the better finish: ${esc(formatMoney(Math.round(pLocal / (bd / 12)), S.country))} a year against ${esc(formatMoney(Math.round(vPrice / (vd / 12)), S.country))}.</span>` : ''; })()} <button class="btn btn-sm" data-action="buy-shop-item" data-id="${variant.id}" data-pay="cash" ${S.money.cash>=vPrice?'':'disabled'}>Buy better finish</button></div>`:''}
-            <details class="shop-options"><summary>More choices</summary><div class="shop-more-actions">
+            <details class="shop-options"><summary>More choices</summary>${it.desc?`<div class="muted">${esc(it.desc)}</div>`:''}
+            ${(() => { const d = effectiveDurabilityMonths(it); return d > 0 && d < 9999 && !isConsumableItem(it) ? `<div class="muted">Life about ${Math.round(d / 12 * 10) / 10} years · ${esc(formatMoney(Math.round(pLocal / (d / 12)), S.country))}/yr (modelled)${d <= 36 ? ' — short-lived' : ''}</div>` : it.appreciates ? '<div class="muted">Holds value rather than wearing out (modelled)</div>' : ''; })()}<div class="shop-more-actions">
               <span>Cash · paid now</span>
               ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(cardAvailableInPlayerMoney(S,cc),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${cardAvailableInPlayerMoney(S,cc)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):`<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards" aria-label="Cards, to pay for ${esc(S.year > 2035 && Number(it.yearTo) >= 9999 && !it.timeless ? `${it.brand} ${shopCategoryLabel(it.category).replace(/s$/,'').toLowerCase()} (current model)` : it.name)}">Cards</button></div>`}
               <button class="btn btn-sm" data-action="shop-finance" data-sub="banks" aria-label="Bank loan, to pay for ${esc(S.year > 2035 && Number(it.yearTo) >= 9999 && !it.timeless ? `${it.brand} ${shopCategoryLabel(it.category).replace(/s$/,'').toLowerCase()} (current model)` : it.name)}">Bank loan</button><span class="muted">Apply in Finance, then buy with cash.</span>
@@ -7959,6 +7908,46 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
 /* ============================================================================
    TAB 7: PASSPORT & MIGRATION (Passports | Gulf Kafala Work Visas | Study & Consular Visas)
    ========================================================================== */
+/* Weak11-C visas fold + outcome clarity. One outcomes card on every visa
+   subtab, so an application lodged on the Gulf or study page is still
+   waiting in sight there, and a decision never vanishes because the
+   player is a citizen at home or because it is older than the last four.
+   Waiting applications are never folded: the withdraw choice is waiting.
+   Past decisions fold, with the count and the latest outcome on the head
+   before the tap. Unknown outcomes and missing dates say so in plain
+   words instead of printing the record's raw code or a blank. */
+const VISA_KIND_LABELS = { tourist: 'Tourist visa', skilled: 'Work visa', gulf: 'Gulf work visa', study: 'Study abroad', sponsorship: 'Employer sponsorship', citizenship: 'Citizenship', chancenkarte: 'Germany Chancenkarte', golden: 'Golden / premium residency', family: 'Family / spouse residence' };
+function visaDecisionLabel(d) { return d?.label || VISA_KIND_LABELS[d?.kind] || 'Application'; }
+function visaOutcomeWords(d) {
+  return ['granted', 'refused', 'withdrawn'].includes(d?.outcome)
+    ? d.outcome : 'outcome not named on the record';
+}
+function visaDecisionDateWords(d) {
+  const m = Number(d?.month), y = Number(d?.year);
+  if (Number.isFinite(y) && y > 0 && m >= 1 && m <= 12) return `${monthNameOf(m)} ${y}`;
+  if (Number.isFinite(y) && y > 0) return `${y}`;
+  return 'date not on the record';
+}
+function renderVisaOutcomesHtml(S) {
+  const pending = pendingApplicationsView(S);
+  const decisions = S.legal.visaDecisions || [];
+  if (!pending.length && !decisions.length) return '';
+  const latest = decisions[decisions.length - 1];
+  return `
+    <div class="card">
+      <div class="section-head">
+        <h3>Your visa applications and decisions</h3>
+        <span class="hud-pill">${pending.length ? `${pending.length} waiting · ` : ''}${decisions.length} decision${decisions.length === 1 ? '' : 's'} on record</span>
+      </div>
+      ${pending.map(a => `<div class="muted" style="line-height:1.7;margin-bottom:8px"><strong>Waiting:</strong> ${esc(a.label)} — ${a.decisionDate
+        ? `decision due ${esc(a.decisionDate)} (${a.monthsLeft === 0 ? 'this month' : `about ${a.monthsLeft} month${a.monthsLeft === 1 ? '' : 's'} left`}${a.interview ? ', interview first' : ''}).`
+        : 'no decision date is on the record, so it is decided when time next moves.'} You do not hold it until the decision lands.
+        <button class="btn btn-sm" data-action="withdraw-visa" data-key="${esc(a.key || '')}">Withdraw ${a.label === 'Application' ? 'Visa application' : `${esc(a.label)} application`} (fee not returned)</button></div>`).join('')}
+      ${decisions.length ? `<details class="tap-section" data-panel="visa-decisions"><summary><span>Decisions on your record</span><span class="hud-pill">${decisions.length} decision${decisions.length === 1 ? '' : 's'} · latest: ${esc(visaDecisionLabel(latest))} — ${esc(visaOutcomeWords(latest))}, ${esc(visaDecisionDateWords(latest))} · tap to open</span></summary>
+        <div class="muted" style="line-height:1.7">${[...decisions].reverse().map(d => `<div><strong>${esc(visaDecisionLabel(d))}:</strong> ${esc(visaOutcomeWords(d))}${d.reason ? ` — ${esc(d.reason)}` : ''} (${esc(visaDecisionDateWords(d))}).</div>`).join('')}</div>
+      </details>` : ''}
+    </div>`;
+}
 function renderWorldTabInnerHtml(S, uiState = {}) {
   /* v411 (mine, disclosed): one passport-validity check for the whole World tab. Every departure
      handler below already refuses an expired passport with 'Your passport is expired...' via
@@ -7996,7 +7985,7 @@ function renderWorldTabInnerHtml(S, uiState = {}) {
         <h2>${icon('passport', 18)} ${S.year >= 2008 ? 'Your passport and visas' : 'Your passport and visas'}</h2>
         ${S.legal.travelBanInCountry ? `<span class="hud-pill text-bad">TRAVEL BAN (${esc(getCountry(S.legal.travelBanInCountry).name)})</span>` : `<span class="hud-pill">${validBooklets} valid passport${validBooklets === 1 ? '' : 's'}</span>`}
       </div>
-      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>${S.legal.residency.kind === 'citizen' && S.legal.citizenships.includes(S.country) ? `You are a citizen of ${esc(countryNameInSentence(S.country))}.` : `Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(S.legal.residency.kind.replace(/_/g,' '))}`}${S.legal.residency.kind === 'citizen' ? '' : `<br>${esc(S.legal.residency.permitName||'')}`}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before it ends. You cannot renew earlier; letting it end puts you in the 60 days extra time.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} ${esc(MODELLED_MARK)} for ${q.years} more year${q.years===1?'':'s'}. If it ends without renewal you get 60 days extra time.`:`<br>This permit is ending now. If it ends without renewal you get 60 days extra time.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> you cannot come back until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}${pendingApplicationsView(S).map(a=>`<br><strong>Waiting:</strong> ${esc(a.label)} — decision due ${esc(a.decisionDate)} (about ${a.monthsLeft} month${a.monthsLeft===1?'':'s'} left${a.interview?', interview first':''}). You do not hold it until the decision lands.`).join('')}<br>Moving does not give you a new citizenship or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid university fees are not refunded.</strong>':''}</div>
+      <div style="padding:12px;margin-bottom:12px;background:#edf3ec;color:#26221B;border-radius:10px;font-size:.86rem;line-height:1.8"><strong>Living in ${esc(countryNameInSentence(S.country))}</strong><br>${S.legal.residency.kind === 'citizen' && S.legal.citizenships.includes(S.country) ? `You are a citizen of ${esc(countryNameInSentence(S.country))}.` : `Citizenship: ${esc(S.legal.citizenships.map(c=>countryNameInSentence(c)).join(', '))}<br>Status: ${esc(String(S.legal.residency.kind || 'not recorded').replace(/_/g,' '))}`}${S.legal.residency.kind === 'citizen' ? '' : `<br>${esc(S.legal.residency.permitName||'')}`}${S.legal.residency.expiresYear?` · expires ${esc(monthNameOf(S.legal.residency.expiresMonth||12))} ${S.legal.residency.expiresYear}`:''}${(()=>{const r=S.legal.residency;if(!r.expiresYear||!['work_visa','student_visa','gulf_iqama','golden_visa'].includes(r.kind))return '';const monthsLeft=(r.expiresYear*12+(r.expiresMonth||12))-(S.year*12+S.month);if(monthsLeft>2){const opens=r.expiresYear*12+(r.expiresMonth||12)-2;return `<br>Renewal opens ${esc(monthNameOf(((opens-1)%12)+1))} ${Math.floor((opens-1)/12)}, two months before it ends. You cannot renew earlier; letting it end puts you in the 60 days extra time.`;}const q=permitRenewalQuote(S);return q.ok?`<br><strong>Renewal is open now</strong>: ${esc(formatMoney(q.fee,S.country))} ${esc(MODELLED_MARK)} for ${q.years} more year${q.years===1?'':'s'}. If it ends without renewal you get 60 days extra time.`:`<br>This permit is ending now. If it ends without renewal you get 60 days extra time.`;})()}${activeEntryBans(S).map(b=>`<br><strong>Entry ban, ${esc(countryNameInSentence(b.country))}:</strong> you cannot come back until ${b.untilYear}${b.reason?` (${esc(b.reason)})`:''}. Visa desks for ${esc(countryNameInSentence(b.country))} will refuse you until then.`).join('')}<br>Moving does not give you a new citizenship or passport.${S.education.university?.international||S.postgrad?.active?.international?'<br><strong>Leaving this country ends your full-time study here. Paid university fees are not refunded.</strong>':''}</div>
       ${/* Batch31 audit: the passport booklet printed open, both pages,
             about 90 words between the status line and the renew button —
             the choice waiting when it has expired. The booklet folds
@@ -8008,7 +7997,6 @@ function renderWorldTabInnerHtml(S, uiState = {}) {
         ${(S.legal.citizenships || []).map(c => { const q = passportRenewalQuote(S, c); const adj = getCountry(c).adjective; return `<button class="btn btn-navy btn-sm" data-action="renew-passport" data-country="${c}" ${q.alreadyRenewedThisYear ? 'disabled' : ''}>${q.alreadyRenewedThisYear ? `${esc(adj)} passport renewed this year · valid to ${q.currentExpiry}` : `Renew ${esc(adj)} ${(S.year >= 2008 ? 'new ' : '')}passport · ${esc(formatMoney(q.feeLocal, S.country))} · valid to ${q.newExpiry}${q.minor ? ' (your parents pay it)' : ''}`}</button>`; }).join('')}
         ${passportRenewalQuote(S).minor ? `<span class="muted">Your parents handle your passport until you are 18 and pay the fee from their savings, not your cash.</span>` : ''}
         ${(() => { const q = permitRenewalQuote(S); return q.ok ? `<button class="btn btn-sm btn-primary" data-action="renew-permit">Renew ${esc(q.permitName)} · ${esc(formatMoney(q.fee, S.country))} · ${q.years} more year${q.years === 1 ? '' : 's'}</button>` : ''; })()}
-        ${pendingApplicationsView(S).map(a => `<button class="btn btn-sm" data-action="withdraw-visa" data-key="${esc(a.key)}">Withdraw ${esc(a.label)} application (fee not returned)</button>`).join('')}
         ${S.country !== S.homeCountry ? (S.legal.travelBanInCountry === S.country
           ? `<button class="btn btn-sm" data-action="return-home" disabled>Move back for good to ${esc(countryNameInSentence(S.homeCountry))}</button>${lockReason('Debt travel ban', `You cannot leave ${esc(countryNameInSentence(S.country))} until the debts behind the ban are settled`)}`
           : `<button class="btn btn-sm" data-action="return-home">Move back for good to ${esc(countryNameInSentence(S.homeCountry))}</button>`) : ''}
@@ -8025,7 +8013,6 @@ function renderWorldTabInnerHtml(S, uiState = {}) {
             ${ce.ok ? `<button class="btn btn-sm btn-primary" data-action="apply-citizenship" ${S.money.cash >= ce.fee ? '' : 'disabled'}>Apply for ${esc(getCountry(S.country).adjective)} citizenship · ${esc(formatMoney(ce.fee, S.country))}</button>${S.money.cash >= ce.fee ? '' : lockReason('Not enough cash for the naturalisation fee', `Need ${esc(formatMoney(Math.round(ce.fee - S.money.cash), S.country))} more`)}` : (ce.countedMonths >= ce.citizenshipYears * 12 ? `<span class="muted">${esc(ce.reason)}</span>` : '')}
             ${sp && !fl ? `<button class="btn btn-sm btn-primary" data-action="apply-family-route">Apply for family / spouse residence through ${esc(sp.firstName)}</button>` : (sp && fl && !/already hold/.test(fl) ? `<span class="muted">Family route through ${esc(sp.firstName)}: ${esc(fl)}</span>` : '')}
           </div>`; })()}
-        ${(S.legal.visaDecisions || []).length ? `<div class="muted" style="margin-top:10px">${(S.legal.visaDecisions || []).slice(-4).map(d => `<div><strong>${esc(d.label)}:</strong> ${esc(d.outcome)}${d.reason ? ` — ${esc(d.reason)}` : ''} (${esc(monthNameOf(d.month))} ${d.year}).</div>`).join('')}</div>` : ''}
       ` : ''}
     </div>
 
@@ -8053,6 +8040,8 @@ function renderWorldTabInnerHtml(S, uiState = {}) {
       </div>`;
     })()}
 
+    ${renderVisaOutcomesHtml(S)}
+
     ${S.player.age >= 18 ? `
       <div class="card">
         <div class="section-head">
@@ -8060,7 +8049,7 @@ function renderWorldTabInnerHtml(S, uiState = {}) {
           <span class="muted">${S.year >= 2008 ? 'They check your bank money, your job and home here, and a clean record' : 'They check the trip, your ties here, and a sponsor where the route needs one'}</span>
         </div>
         ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above. ${(S.legal.touristVisas || []).some(tv => tv.expiresYear > S.year) ? 'Travel on visas already stamped waits until then too.' : 'Visas and travel wait until then.'}</p>` : ''}
-        <details class="tap-section" data-panel="tourist-visas"><summary><span>See the ${embassyDeskSpecs(S).length} visa${embassyDeskSpecs(S).length === 1 ? '' : 's'}</span>${!passOk ? '<span class="hud-pill">Passport expired</span>' : ''}</summary>
+        <details class="tap-section" data-panel="tourist-visas"><summary><span>See the ${embassyDeskSpecs(S).length} visa${embassyDeskSpecs(S).length === 1 ? '' : 's'}</span><span class="hud-pill">${!passOk ? 'Passport expired · ' : ''}${(() => { const specs = embassyDeskSpecs(S); const stamped = specs.filter(vs => (S.legal.touristVisas || []).some(tv => tv.id === vs.id && tv.expiresYear > S.year)).length; const free = specs.filter(vs => !(S.legal.touristVisas || []).some(tv => tv.id === vs.id && tv.expiresYear > S.year) && visaFreeForSpec(S, vs)).length; const waiting = pendingApplicationsView(S).filter(a => a.kind === 'tourist').length; const parts = [stamped ? `${stamped} stamped` : '', free ? `${free} visa-free` : '', waiting ? `${waiting} waiting` : ''].filter(Boolean); return parts.length ? `${parts.join(' · ')} · tap to open` : 'none stamped yet · tap to open'; })()}</span></summary>
         ${embassyDeskSpecs(S).map(vs => {
           /* v670 - the fee, the validity and the rule code are the year's (see VISA_ERA in visaMigrationEngine): a 1997 US
              application is $45 and a 1997 UK visit visa is GBP 33. Where a fee is a game figure rather than a published one,
@@ -8119,8 +8108,14 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
   if (S.player.age < 18) return `<div class="card"><p class="muted">Gulf work & residency channels open at age 18.</p></div>`;
   const gulfTargets = ['uae', 'sau'].filter(c => !(S.legal.citizenships || []).includes(c));
   const gulfTarget = gulfTargets.includes(uiState.gulfTarget) ? uiState.gulfTarget : (gulfTargets[0] || 'uae');
+  /* Weak11-C: the fold head counts the ways actually open for the chosen
+     country, from the same locks the cards inside print. The country
+     choice itself stays outside the fold, in sight. */
+  const gulfLocks = GULF_ENTRY_CHANNELS.map(ch => gulfChannelLock(S, gulfTarget, ch.id));
+  const gulfOpenCount = gulfLocks.filter(l => !l).length;
 
   return `
+    ${renderVisaOutcomesHtml(S)}
     <div class="card card-elevated">
       <div class="section-head">
         <h3>${icon('plane', 18)} Gulf work visas (kafala, tax-free pay)</h3>
@@ -8130,10 +8125,10 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
         </div>
       </div>
       ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; the channels below are paused until then.</p>` : ''}
-      <details class="tap-section" data-panel="gulf-visas"><summary><span>See the ${GULF_ENTRY_CHANNELS.length} ways in</span><span class="hud-pill">${gulfTarget === 'sau' ? 'Saudi Arabia' : 'UAE'}</span></summary>
-      ${GULF_ENTRY_CHANNELS.map(ch => {
+      <details class="tap-section" data-panel="gulf-visas"><summary><span>See the ${GULF_ENTRY_CHANNELS.length} ways in</span><span class="hud-pill">${gulfTarget === 'sau' ? 'Saudi Arabia' : 'UAE'} · ${gulfOpenCount} of ${GULF_ENTRY_CHANNELS.length} open · tap to open</span></summary>
+      ${GULF_ENTRY_CHANNELS.map((ch, chi) => {
         const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) : 'No Fee';
-        const lock = gulfChannelLock(S, gulfTarget, ch.id); /* Batch12: same lock the engine refuses with */
+        const lock = gulfLocks[chi]; /* Batch12: same lock the engine refuses with */
         return `
 ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, salary multiplier and scam risk are the catalog's own;
             the scam warning keeps its ⚠ and percentage verbatim. Chip YOU LIVE HERE when already resident, else OPEN. */''}
@@ -8189,6 +8184,7 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
   const globalTargets = ['gbr', 'deu', 'can', 'usa', 'aus', 'nld', 'fra', 'sgp', 'jpn', 'ita'].filter(c => c !== S.country);
 
   return `
+    ${renderVisaOutcomesHtml(S)}
     ${renderStudyAbroadHtml(S,uiState)}
 
     <div class="card">
@@ -8201,7 +8197,7 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
            grid; a lock that closes one route sits under that button. */
         const common = locks.every(l => l && l === locks[0]) ? locks[0] : '';
         return `${common ? `<p class="muted" style="margin:0 0 8px">${esc(common)}</p>` : ''}
-      <details class="tap-section" data-panel="work-abroad-visas"><summary><span>See the ${globalTargets.length} countries</span></summary>
+      <details class="tap-section" data-panel="work-abroad-visas"><summary><span>See the ${globalTargets.length} countries</span><span class="hud-pill">${locks.filter(l => !l).length} of ${globalTargets.length} route${globalTargets.length === 1 ? '' : 's'} open · tap to open</span></summary>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px">
         ${globalTargets.map((cid, i) => {
           const co = getCountry(cid);
@@ -8219,16 +8215,24 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
       </details>`; })()}
     </div>
 
-    <div class="card">
-      <div class="section-head"><h3>Premium, golden and opportunity-card routes</h3></div>
-      ${[['sau', 'permanent', 'Saudi Premium Residency (permanent)'], ['sau', 'annual', 'Saudi Premium Residency (1 year)'], ['uae', 'permanent', 'UAE Investor Golden Visa (10 years)']].map(([dest, tier, label]) => {
+    ${(() => {
+      /* Weak11-C: the premium/golden/opportunity rows were the long open
+         tail of this page. They fold as one card; the head counts the
+         routes whose Apply button is live right now, and the fold stands
+         open when one is, so a route you can take is never hidden. */
+      const rows = [['sau', 'permanent', 'Saudi Premium Residency (permanent)'], ['sau', 'annual', 'Saudi Premium Residency (1 year)'], ['uae', 'permanent', 'UAE Investor Golden Visa (10 years)']].map(([dest, tier, label]) => {
         const q = premiumResidencyQuote(S, dest, tier);
-        if (!q.ok) return `<div class="item-row"><div class="item-row-main"><strong>${label}</strong><span>${esc(q.msg)}</span></div><button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="${dest}" data-tier="${tier}" disabled>Apply</button></div>`;
-        return `<div class="item-row"><div class="item-row-main"><strong>${label}</strong><span>Fee ${esc(formatMoney(q.fee, S.country))}${q.capital ? ` · capital you must still hold after the fee: ${esc(formatMoney(q.capital, S.country))}` : ''}${q.eligible ? '' : ' · you do not hold enough yet'}</span></div><button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="${dest}" data-tier="${tier}" ${q.eligible ? '' : 'disabled'}>Apply</button></div>`;
-      }).join('')}
-      ${(() => { const pts = computeChancenkartePoints(S); const open = S.year >= 2024 && S.country !== 'deu' && !visaApplicationBlock(S, 'chancenkarte_deu', 'Chancenkarte');
-        return `<div class="item-row"><div class="item-row-main"><strong>Germany Chancenkarte (Opportunity Card)</strong><span>${S.year < 2024 ? 'Germany introduced it in June 2024.' : S.country === 'deu' ? 'You already live in Germany.' : `Your points: ${pts} of the 6 needed. The blocked-account living proof is paid with the application.`}</span></div><button class="btn btn-sm btn-primary" data-action="apply-chancenkarte" ${open && pts >= 6 ? '' : 'disabled'}>Apply</button></div>`; })()}
-    </div>
+        if (!q.ok) return { applyable: false, html: `<div class="item-row"><div class="item-row-main"><strong>${label}</strong><span>${esc(q.msg)}</span></div><button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="${dest}" data-tier="${tier}" disabled>Apply</button></div>` };
+        return { applyable: !!q.eligible, html: `<div class="item-row"><div class="item-row-main"><strong>${label}</strong><span>Fee ${esc(formatMoney(q.fee, S.country))}${q.capital ? ` · capital you must still hold after the fee: ${esc(formatMoney(q.capital, S.country))}` : ''}${q.eligible ? '' : ' · you do not hold enough yet'}</span></div><button class="btn btn-sm btn-primary" data-action="apply-premium-res" data-dest="${dest}" data-tier="${tier}" ${q.eligible ? '' : 'disabled'}>Apply</button></div>` };
+      });
+      const pts = computeChancenkartePoints(S); const chOpen = S.year >= 2024 && S.country !== 'deu' && !visaApplicationBlock(S, 'chancenkarte_deu', 'Chancenkarte');
+      rows.push({ applyable: !!(chOpen && pts >= 6), html: `<div class="item-row"><div class="item-row-main"><strong>Germany Chancenkarte (Opportunity Card)</strong><span>${S.year < 2024 ? 'Germany introduced it in June 2024.' : S.country === 'deu' ? 'You already live in Germany.' : `Your points: ${pts} of the 6 needed. The blocked-account living proof is paid with the application.`}</span></div><button class="btn btn-sm btn-primary" data-action="apply-chancenkarte" ${chOpen && pts >= 6 ? '' : 'disabled'}>Apply</button></div>` });
+      const applyable = rows.filter(r => r.applyable).length;
+      return `<div class="card">
+      <details class="tap-section" data-panel="premium-visas"${applyable ? ' open' : ''}><summary><span>Premium, golden and opportunity-card routes</span><span class="hud-pill">${rows.length} routes · ${applyable ? `${applyable} you can apply for now` : 'none you can apply for yet'} · tap to open</span></summary>
+      ${rows.map(r => r.html).join('')}
+      </details>
+    </div>`; })()}
   `;
 }
 

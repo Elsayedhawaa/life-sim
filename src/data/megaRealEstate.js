@@ -464,6 +464,11 @@ export function paymentPlanOnMarket(plan, country, year) {
   if (!plan) return false;
   const own = paymentPlanCountry(plan);
   if (own && country && own !== country) return false;
+  /* Weak11-B: a plan's own country list and launch year are era
+     gates, not decoration — a Saudi home-finance plan did not exist
+     in 1960 and a Singapore plan is not sold in Egypt. */
+  if (Array.isArray(plan.countries) && plan.countries.length && country && !plan.countries.includes(country)) return false;
+  if (plan.launchYear && year && year < plan.launchYear) return false;
   if (plan.aprModel && country === 'egy' && year < EGY_MORTGAGE_LAW_YEAR) return false;
   return true;
 }

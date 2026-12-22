@@ -8,7 +8,7 @@ import { MARGIN_ASSUMPTIONS, bestLandRow, landPriceOf, landRowsForDistrict, land
 import { wageFactor, priceFactor, convertCurrency } from '../data/economy.js';
 import { formatMoney, missingCountry } from '../data/countries.js';
 import { nextId, walletMove, recordJournal, recordJournalCapped, moneyEvent } from '../core/schema.js';
-import { purchase } from '../systems/economyEngine.js';
+import { purchase, propertyOwnershipBlock, closingCostsQuote } from '../systems/economyEngine.js';
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract, accountBalance, companyBookCurrency } from './companyConstruction.js';
 import { settleSupermarketMonth } from './supermarketBusiness.js';
 import { flatBedsFor, flatBathsFor } from './landSpec.js';
@@ -560,6 +560,11 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
   /* the slice keeps building in the player's own country: a cross-border buy would need an exchange rate and a
      second cash book, so it refuses in words instead of charging one currency's price against another's cash */
   if (country !== S.country) return { ok: false, msg: 'You can only build in the country you live in for now.' };
+  /* Weak11-B/C: a developer plot is a deed — the same age,
+     foreigner and residence gate as a home, whoever pays. A minor
+     could buy a plot here while every home route refused. */
+  const ownBlock = propertyOwnershipBlock(S, country, null);
+  if (ownBlock) return { ok: false, msg: ownBlock };
   const market = getMarket(country, era, city);
   if (!market) return { ok: false, msg: 'No sourced prices for ' + (city || country) + ' in ' + era + ', so a plot cannot be priced here.' };
   if (!(sizeSqm > 0) || !(floors > 0)) return { ok: false, msg: 'Give the plot a size and at least one floor.' };
@@ -592,22 +597,26 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
   /* v527 — A PLOT BOUGHT FROM A CONSTRUCTION COMPANY'S OWN CARD IS PAID BY THAT COMPANY, from its own account, and says so.
      It used to leave the player's cash whatever the card was, with the company balance untouched. The plot is then the
      company's. A short account refuses in words before anything moves; the player's cash is never the fallback. */
+  /* Closing costs (modelled) ride with the deed price, from the
+     same account that pays for the plot. */
+  const closingCost = closingCostsQuote(S, cost, country).native;
   if (payer) {
     const c = ensureConstruction(S, payer);
     const book = companyBookCurrency(S, payer);
-    const inBook = Math.round(convertCurrency(cost, S.country, book, S.year));
-    if (accountBalance(payer) < inBook) return { ok: false, msg: `The plot costs ${formatMoney(inBook, book)} and the company account holds ${formatMoney(accountBalance(payer), book)}. Move money in first.` };
+    const inBook = Math.round(convertCurrency(cost + closingCost, S.country, book, S.year));
+    if (accountBalance(payer) < inBook) return { ok: false, msg: `The plot costs ${formatMoney(inBook, book)} with closing costs (modelled) and the company account holds ${formatMoney(accountBalance(payer), book)}. Move money in first.` };
     c.treasury.balance = accountBalance(payer) - inBook;
-    c.log = [{ year: S.year, month: S.month, text: `Bought a ${sizeSqm} m² plot in ${district || (city ? cityLabel(city) : 'the city')} for ${formatMoney(inBook, book)} from the company account.` }].concat(c.log || []).slice(0, 40);
-    recordJournal(S, `${payer.name}: bought a ${sizeSqm} m² plot for ${formatMoney(inBook, book)}, paid from the company account, not your cash.`, 'career');
+    c.log = [{ year: S.year, month: S.month, text: `Bought a ${sizeSqm} m² plot in ${district || (city ? cityLabel(city) : 'the city')} for ${formatMoney(inBook, book)} from the company account, closing costs (modelled) included.` }].concat(c.log || []).slice(0, 40);
+    recordJournal(S, `${payer.name}: bought a ${sizeSqm} m² plot for ${formatMoney(inBook, book)} with closing costs (modelled), paid from the company account, not your cash.`, 'career');
   } else {
-    if (S.money.cash < cost) return { ok: false, msg: 'Not enough cash for that plot.' };
+    if (S.money.cash < cost + closingCost) return { ok: false, msg: `Not enough cash for that plot: ${formatMoney(cost, S.country)} price plus ${formatMoney(closingCost, S.country)} closing costs (modelled).` };
     const paid = purchase(S, cost, `Bought a ${sizeSqm} m² plot for ${floors} ${floors === 1 ? 'floor' : 'floors'}`, 'cash', { category: 'housing' });
     if (!paid.ok) return paid;
+    if (closingCost > 0) { const cp = purchase(S, closingCost, `Closing costs on the ${sizeSqm} m² plot (notary, transfer tax, registration, modelled)`, 'cash', { category: 'housing' }); if (!cp.ok) { walletMove(S, cost, 'Plot price refunded: purchase did not complete', 'housing'); return cp; } }
   }
   const plot = {
     id: nextId(S, 'plot'), country, era, city: city ? cityLabel(city) : null, cityId: cityId(city), sizeSqm, floors, district: district || null,
-    landCost: cost, landPerSqm: district ? (perPlotSqm ?? Math.round(cost / sizeSqm)) : landPricePerSqm(market), currency: market.currency,
+    landCost: cost, closingCostsNative: closingCost, closingCostsModelled: true, landPerSqm: district ? (perPlotSqm ?? Math.round(cost / sizeSqm)) : landPricePerSqm(market), currency: market.currency,
     boughtYear: S.year, boughtMonth: S.month, ownerCompanyId: payer ? payer.id : null
   };
   S.propertyDev.plots.push(plot);
