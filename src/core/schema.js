@@ -3113,7 +3113,11 @@ function ensureExtendedStateInner(S, opts) {
      registration, tax or closing-cost debt is invented for them. */
   if (S.drivingLicence.valid && !S.drivingLicence.country)
     S.drivingLicence.country = S.homeCountry || S.country;
-  for (const car of (S.cars || [])) {
+  if (!Array.isArray(S.cars)) S.cars = [];
+  S.cars = S.cars.filter(car => car && typeof car === 'object');
+  for (const car of S.cars) {
+    if (!car.id) car.id = nextId(S, 'car');
+    if (!car.name) car.name = 'Car';
     if (!car.title) car.title = { country: car.country || S.country, owner: 'player',
       registeredYear: car.boughtYear || S.year, registrationTaxPaidLocal: 0, grandfathered: true };
     if (!car.registration) car.registration = { totalPaid: 0, renewals: 0, paidYear: S.year };
@@ -3137,9 +3141,17 @@ function ensureExtendedStateInner(S, opts) {
         : Math.max(0, Math.round(convertCurrency(Number(car.valueLocal) || 0, S.country, car.country, S.year)));
     }
   }
-  if (!S.inventory) S.inventory = [];
+  /* Weak14-E: a string or bare-entry inventory/wishlist/pets/cars
+     record threw on .reduce/.map or rendered data-id undefined
+     across tabs. Restore the arrays and the entry ids/names here,
+     the one migration point, like the property names below. */
+  if (!Array.isArray(S.inventory)) S.inventory = [];
+  S.inventory = S.inventory.filter(it => it && typeof it === 'object');
+  for (const it of S.inventory) { if (!it.id) it.id = nextId(S, 'inv'); if (!it.name) it.name = 'Saved item'; }
   if (!S.bnplPlans) S.bnplPlans = [];
-  if (!S.shopWishlist) S.shopWishlist = []; // v2.12 W6: saved-for-later shop items { id, catalogId, name, priceLocal, addedYear }
+  if (!Array.isArray(S.shopWishlist)) S.shopWishlist = []; // v2.12 W6: saved-for-later shop items { id, catalogId, name, priceLocal, addedYear }
+  S.shopWishlist = S.shopWishlist.filter(it => it && typeof it === 'object' && it.catalogId);
+  for (const it of S.shopWishlist) { if (!it.id) it.id = nextId(S, 'wish'); if (!it.name) it.name = 'Saved item'; }
   if (!S.tripPlans) S.tripPlans = []; // v2.12 W6: planned trips { id, destId, name, country, costLocal, days, departYear, departMonth, papers, visaNeeded, visaLabel, status }
   if (S.shopLastCompare === undefined) S.shopLastCompare = null; // v2.12 W6: last shop comparison { a, b, cheaperId, year }
   if (S.tripLastCompare === undefined) S.tripLastCompare = null; // v2.12 W6: last destination comparison { a, b, cheaperId, year }
@@ -3196,7 +3208,23 @@ function ensureExtendedStateInner(S, opts) {
   if (!S.values) {
     S.values = { integrity: 60, familyDevotion: 65, ambitionDrive: 60 };
   }
-  if (!S.pets) S.pets = [];
+  if (!Array.isArray(S.pets)) S.pets = [];
+  S.pets = S.pets.filter(pt => pt && typeof pt === 'object');
+  for (const pt of S.pets) {
+    if (!pt.id) pt.id = nextId(S, 'pet');
+    if (!pt.name) pt.name = 'Unnamed pet';
+    if (!pt.species) pt.species = 'pet';
+    if (!pt.adoptedYear) pt.adoptedYear = S.year;
+  }
+  if (!Array.isArray(S.petMemorials)) S.petMemorials = [];
+  S.petMemorials = S.petMemorials.filter(m => m && typeof m === 'object');
+  for (const m of S.petMemorials) {
+    if (!m.name) m.name = 'Unnamed pet';
+    if (!m.species) m.species = 'pet';
+    if (!m.adoptedYear) m.adoptedYear = S.year;
+    if (!m.diedYear) m.diedYear = S.year;
+    if (m.ageYears == null) m.ageYears = 0;
+  }
   S.prefs ??= {}; if (S.prefs.hardLifeEvents === undefined) S.prefs.hardLifeEvents = true;
   if (!S.insurance) {
     S.insurance = { health: false, auto: false, home: false, employerHealth: false };
