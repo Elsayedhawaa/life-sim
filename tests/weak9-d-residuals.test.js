@@ -108,14 +108,12 @@ function choiceBlocks() {
   return blocks.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 const REMAINING = [
-  ['src/data/eventsMoneyHealthCareer.js', 2, 'info', 'wage tax statement'],
   ['src/systems/businessEngine.js', 1, 'info', 'business moved out of storage'],
   ['src/systems/businessEngine.js', 1, 'info', 'business moved out of retired family'],
   ['src/systems/businessEngine.js', 1, 'info', 'business housed from home'],
   ['src/systems/businessEngine.js', 1, 'info', 'business move restored, held'],
   ['src/systems/businessEngine.js', 1, 'info', 'business move restored'],
   ['src/systems/completeLifeSystems.js', 1, 'restore-info', 'information scene restore'],
-  ['src/systems/marriageFamilyEngine.js', 2, 'runtime-multi', 'divorce agreement, custody spread'],
   ['src/systems/soulEngine.js', 2, 'runtime-multi', 'ask for help, amount spread'],
   ['src/systems/visaMigrationEngine.js', 2, 'wizard', 'move-home preview step'],
   ['src/systems/worldEvents.js', 1, 'info', 'world news acknowledgement'],
@@ -125,10 +123,10 @@ const REMAINING = [
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
   assert.equal(blocks.length, 767, '767 labelled choice blocks in src');
-  assert.equal(total, 2329, '2,329 labelled choices across those blocks, seven more than the weak8 audit');
-  assert.equal(atMostTwo.length, 11, '11 blocks at most two choices remain after lifting four genuine scenes');
+  assert.equal(total, 2331, '2,331 labelled choices across those blocks, two more than the weak9 audit'); /* weak10 repin */
+  assert.equal(atMostTwo.length, 9, '9 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
   assert.equal(atMostTwo.filter((b) => b.n === 1).length, 7, '7 one-choice blocks remain');
-  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 4, '4 two-choice blocks remain');
+  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 2, '2 two-choice blocks remain'); /* weak10 repin */
   assert.deepEqual(
     atMostTwo.map((b) => [b.file, b.n]),
     REMAINING.map(([file, n]) => [file, n]),
@@ -137,9 +135,9 @@ const REMAINING = [
   const byClass = {};
   for (const [, , cls] of REMAINING) byClass[cls] = (byClass[cls] || 0) + 1;
   assert.deepEqual(byClass,
-    { info: 7, wizard: 1, 'runtime-multi': 2, 'restore-info': 1 },
-    'remaining classes are exactly 7 info, 1 wizard, 2 runtime-multi and 1 restore-info');
-  console.log(`audit: 767 blocks, 15 -> 11 at most two choices (10+5 -> 7+4), avg ${(2322 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`);
+    { info: 6, wizard: 1, 'runtime-multi': 1, 'restore-info': 1 },
+    'remaining classes are exactly 6 info, 1 wizard, 1 runtime-multi and 1 restore-info'); /* weak10 repin */
+  console.log(`audit: 767 blocks, 11 -> 9 at most two choices (7+4 -> 7+2), avg ${(2329 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`); /* weak10 repin */
 }
 
 function setup(country = 'usa', seed = 4242) {
@@ -316,7 +314,7 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
 /* ---- balance probes: counts and the residual figures ---- */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 1282, `1282 balance probes (1145 base + 9 weak9-d + 128 weak9-e), got ${probes.length}`);
+  assert.equal(probes.length, 1426, `1426 balance probes (1145 base + 9 weak9-d + 128 weak9-e + 144 weak10-e), got ${probes.length}`);
   const failing = probes.filter((p) => !p.pass).map((p) => `${p.name}|${p.country}|${p.year}`).sort();
   assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
   const count = (name) => probes.filter((p) => p.name === name).length;
@@ -335,7 +333,7 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
     `the 20m German estate pays an effective 0.226 modelled tax: ${probeOf('estate-tax-wide', 'deu').detail}`);
   assert.equal(probeOf('cafe-exit-owner-fulltime', 'deu').value, 0.25,
     `the German cafe owner-full-time returns 0.25x capital and survives to a sale: ${probeOf('cafe-exit-owner-fulltime', 'deu').detail}`);
-  console.log('probes: 1282/1282 pass, Japan yield 0.006, era ratios 10.1/8.7, estate tax modelled');
+  console.log('probes: 1426/1426 pass, Japan yield 0.006, era ratios 10.1/8.7, estate tax modelled');
 }
 
 console.log('weak9-d residuals pass');

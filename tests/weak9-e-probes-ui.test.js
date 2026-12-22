@@ -78,7 +78,7 @@ const career = await import('../src/systems/careerEducationEngine.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1282, `1282 balance probes (1145 base + 128 weak9-e + 9 weak9-d), got ${probes.length}`);
+assert.equal(probes.length, 1426, `1426 balance probes (1145 base + 128 weak9-e + 9 weak9-d + 144 weak10-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -94,8 +94,8 @@ for (const [name, n] of [
 const probeOf = (name, country) => probes.find(p => p.name === name && p.country === country);
 assert.ok(probeOf('spouse-income-share', 'egy').value < probeOf('spouse-income-share', 'usa').value,
   `traditional-provider Egypt shares less of a spouse wage than shared-split USA: ${probeOf('spouse-income-share', 'egy').detail} | ${probeOf('spouse-income-share', 'usa').detail}`);
-assert.ok(probeOf('business-ops-settled', 'egy').value < 0,
-  `premium pricing trails doing nothing in Egypt, the named residual: ${probeOf('business-ops-settled', 'egy').detail}`);
+assert.ok(probeOf('business-ops-settled', 'egy').value >= 0,
+  `premium pricing no longer trails doing nothing in Egypt after weak10 wired it to catalogue shops: ${probeOf('business-ops-settled', 'egy').detail}`); /* weak10 repin */
 assert.ok(probeOf('leverage-cafe-settled', 'egy').value < -0.5,
   `borrowing into a cafe at Egypt's rate trails cash by over half the amount: ${probeOf('leverage-cafe-settled', 'egy').detail}`);
 assert.equal(probeOf('fx-roundtrip', 'usa').value, 10000,
@@ -380,7 +380,7 @@ assert.equal(disabledButtons, 1883, `1883 disabled buttons inspected, got ${disa
   assert.equal(econ.personalLoanRate(mk('usa', 680)), 0.0857, 'USA personal loan at 680 is 8.57% (weak9-c pivot-700 spread)');
 }
 
-console.log(`weak9-e probes/ui: 1282/1282 balance probes (128 weak9-e + 9 weak9-d family/business/banking), `
+console.log(`weak9-e probes/ui: 1426/1426 balance probes (128 weak9-e + 9 weak9-d family/business/banking), `
   + `${renders} renders, ${buttons} buttons (${disabledButtons} disabled), ${inputs} inputs, 0 problems; `
   + `married owners every country x 1965/1995/2026 + wealth x age + relationship states `
   + `+ banking-loaded/broke every country + multi/manager/dead businesses + 28 nested old-save shapes, `
