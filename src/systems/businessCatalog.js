@@ -47,6 +47,27 @@ import { footfallBandFor } from '../data/footfallBands.js';
 import { anchoredShopMonthlyDemand } from '../data/ventureCatalog.js';
 import { catalogLocalPrice, catalogPriceLocal } from './catalogPrice.js';
 
+/* Weak10-B: ONE OWNER for premium/value positioning. The run-op quote
+   (businessEngine), the non-catalogue month's revenue/cost multipliers
+   and the catalogue month's wanted units all read this table, so the
+   promised effect is the charged effect. Modelled figures, not a
+   sourced elasticity: premium is dearer, better-presented trade that
+   takes up to 9% more money where counter and shelf can serve it, at
+   3% more other costs, and repeat customers drift away monthly
+   (businessMonthly); value is the mirror. Before this, a catalogue
+   shop (cafe, bakery, salon...) never saw the 9%: its takings come
+   from the door chain, which read neither pricingDir nor the revenue
+   multiplier it fed, while the +3% costs and the repeat erosion
+   landed in full — premium trailed doing nothing in every country
+   the weak9-E probe settled (Egypt -0.059x capital in a year). */
+export const PRICING_POSITIONING = {
+  premium: { dir: 1, revMult: 1.09, costMult: 1.03 },
+  value: { dir: -1, revMult: 0.93, costMult: 0.97 },
+};
+export function pricingPositioningFor(biz) {
+  const dir = Number(biz?.buffs?.pricingDir || 0);
+  return dir === 1 ? PRICING_POSITIONING.premium : dir === -1 ? PRICING_POSITIONING.value : null;
+}
 export const CATALOG_MIN_PRICE_MULT = 0.5;
 export const CATALOG_MAX_PRICE_MULT = 2;
 /* v594 - ONE HOURS FIGURE FOR THE WHOLE SHOP. This was 160 hours, four weeks of a month that is 4.345 weeks long, so the
@@ -725,7 +746,13 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
      the month's stock, which for a shop that keeps no shelf is half the trade it can do. Both read the one supplier record. */
   const supplierQuality = businessQualityMult(biz);
   const supplierShort = biz.supplierShortInputs && biz.supplierShortInputs.beans ? 0.5 : 1;
-  const wantedUnits = Math.round((frontage ? (rushCapped ? Math.max(0, Math.round(rushUnits)) : doorUnits) : audience) * supplierQuality * supplierShort);
+  /* Weak10-B: positioning reaches the catalogue month here, as wanted
+     units at the item prices on the list. The service cap, the rush
+     cap above and the shelf still bind in the settle below, so a shop
+     that cannot serve more gains less than the quoted 9% — the quote
+     says "up to" for exactly this reason. */
+  const positioning = pricingPositioningFor(biz);
+  const wantedUnits = Math.round((frontage ? (rushCapped ? Math.max(0, Math.round(rushUnits)) : doorUnits) : audience) * supplierQuality * supplierShort * (positioning ? positioning.revMult : 1));
   /* once a shop has a shelf it keeps one: an empty shelf is a shop that cannot sell, not a shop without stock (v837: the
      rule itself lives in shopHasShelf, so the month and the shelf write-back cannot answer it differently) */
   const hasShelf = shopHasShelf(biz);

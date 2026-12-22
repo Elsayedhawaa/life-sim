@@ -775,6 +775,28 @@ export function monthlyStaffTick(S, biz) {
       }));
     }
   }
+  /* Weak10-C: a manager-run shop does not sit empty forever. Measured
+     on the Egypt manager cafe: the sole hand quit in month 26, nobody
+     replaced them, and the cafe then took 0 a month against about
+     50,000 of rent, manager wage and overheads for the rest of the
+     three years — a zombie the owner was never forced to close. The
+     manager is paid to run the place, so when a quit empties the
+     roster the manager hires the replacement at the real starting
+     cost if the cash is there, and the journal names it. With no
+     cash the post stays empty and the quit card above is the owner's
+     decision, as before. */
+  if (quitters.length > 0 && biz.manager && !biz.dead && staff.length === 0) {
+    const role = quitters[quitters.length - 1].role;
+    const book = biz.figuresCurrency || biz.country || S.country;
+    const wage = hireWageFor(S, biz, role, 1);
+    const charge = Math.round(convertCurrency(wage, book, S.country, S.year));
+    if (S.money.cash >= charge) {
+      const r = hireBusinessEmployee(S, biz, role);
+      if (r.ok) {
+        recordJournal(S, `${biz.manager.name || 'The manager'} hired a replacement ${role} at ${biz.name} after the last hand quit, starting cost ${formatMoney(wage, book)}. The shop does not sit empty under a manager.`, 'career');
+      }
+    }
+  }
   biz.employees = staff.length;
   if (quitters.length > 0) stampMonthEffects(S, biz);
   return quitters;

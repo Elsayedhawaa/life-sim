@@ -132,7 +132,10 @@ export function ensureBusinessContract(S, biz) {
   if (biz.misses === undefined) biz.misses = 0;
   if (biz.debtLocal === undefined) biz.debtLocal = 0;
   if (biz.monthsLosing === undefined) biz.monthsLosing = 0;
-  if (!biz.buffs) biz.buffs = { rdUntil: 0, bonusUntil: 0, pricingUntil: 0, pricingDir: 1 };
+  /* Weak10-B: a shop with no buff record is balanced, not silently
+     premium — normalizeBusiness already defaults pricingDir to 0, and
+     the two defaults disagreed on what an old shop was charging. */
+  if (!biz.buffs) biz.buffs = { rdUntil: 0, bonusUntil: 0, pricingUntil: 0, pricingDir: 0 };
   if (!biz.lastOpUsed) biz.lastOpUsed = { rd: 0, bonus: 0, pricing: 0 };
   if (!Array.isArray(biz.history)) biz.history = [];
   if (biz.heirId === undefined) biz.heirId = null;
