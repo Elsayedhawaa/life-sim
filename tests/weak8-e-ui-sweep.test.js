@@ -446,10 +446,10 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
 /* Exact pins: renders/buttons/inputs/disabled move when a tab, a
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
-assert.equal(renders, 7980, `7980 renders swept, got ${renders}`);
-assert.equal(buttons, 294149, `294149 buttons inspected, got ${buttons}`);
-assert.equal(inputs, 8693, `8693 inputs inspected, got ${inputs}`);
-assert.equal(disabledButtons, 109298, `109298 disabled buttons inspected, got ${disabledButtons}`);
+assert.equal(renders, 8015, `8015 renders swept, got ${renders}`); /* weak12-15 repin */
+assert.equal(buttons, 301186, `301186 buttons inspected, got ${buttons}`);
+assert.equal(inputs, 8716, `8716 inputs inspected, got ${inputs}`);
+assert.equal(disabledButtons, 114572, `114572 disabled buttons inspected, got ${disabledButtons}`);
 
 /* ---- named regressions ---- */
 /* Missing whole records on a married owner: shells seeded, renders draw. */

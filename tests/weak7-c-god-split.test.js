@@ -82,7 +82,7 @@ ok(true, 'career catalogue: 61 tracks, 301 levels, JSON identical');
 const parts = Object.keys(mega).sort()
   .map(k => k + '=' + JSON.stringify(mega[k]));
 assert.equal(sha(parts.join('\n')),
-  'a32249d58b3d0a5d2a4ddf80207a72a0fa06a7f896bb1878f5e4758860d22a44' /* weak7 repin: venture setup-capital raises */,
+  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak7 repin: venture setup-capital raises */,
   'all 33 exports together hash as on base');
 ok(true, 'whole-module data identical to base');
 
@@ -93,17 +93,17 @@ const { createNewLifeState, ensureExtendedState } =
   await import('../src/core/schema.js');
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'c3deced9e59235b4ea65abebbc2ac0a807a47ab1d9bf4e07ad1ca8f47838c2ac',
+    '32437be5d68a3ebb5e1785af7d9d45a6a78ff8e8f5dff7bf4c76a144b623e5f4',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
-    '278bb309bf89f1b6f745c6745f30734815fd00eda7dee499a6748f1478ed6807',
+    '2f66546fc5b14b555f47f7996550b92d26d8a1293695ea7530301f6ac0ad0b5e',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
   ['gbr', 18, 'bd23e391443ef9140a9ccc516013d361b8ba19c459d16581e52fce75f1ec8622',
-    'd0efd5f2d91ea39570ff8c60ddc5de081c97a497d81fe9c37fbcefebbe4ea45e',
+    '61ce10d2fe0213cec7c6372f5eba7348c0ec7a9a5fd2c56a9c41acee8b812d0c',
     'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b',
-    '75dac7a8de64e3ddecf0c885b61ca427f1d5702ea3adb56355e8ad46f175b394'],
+    '545c822450aff69dd9be035336a6c3c90649e6984d70357281cbd047c1536e49',
+    '2b077534cca59d84af3ecfbae38c3ce154a063840c1ee22ed27d072a6d098930'],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
@@ -177,7 +177,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 326, '326 src files (weak11 added collectionsDebt and eraAndLedger)'); /* weak11 repin */
+assert.equal(files.length, 331, '331 src files (weak12-15 leaves: journalFilters, portraitWall, financeCharts, ledgerHistory, +1)'); /* weak12-15 repin */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

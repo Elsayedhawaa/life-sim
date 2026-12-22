@@ -453,3 +453,8 @@ weak14-b-shopping-cars-pets.test.js
 weak14-c-landlord-tenant-ops.test.js
 weak14-d-legal-religion.test.js
 weak14-e-probes-ui.test.js
+weak15-a-investments-tax-pension-benefits.test.js
+weak15-b-insurance-claims.test.js
+weak15-c-tech-gig-creator.test.js
+weak15-d-daily-needs.test.js
+weak15-e-probes-ui.test.js

@@ -63,7 +63,7 @@ const adultBasket = S => econ.livingBasketPreview(S, 'comfortable');
   for (const y of [1965, 1980, 1995, 2012, 2025]) {
     const S = adult('egy', y);
     const share = visa.passportRenewalQuote(S, 'egy').feeLocal / adultBasket(S);
-    assert.ok(share <= 1.25, `Egypt ${y} fee is ${share.toFixed(2)} baskets, not the old 5.70 (1965) / 3.85 (1980)`);
+    assert.ok(share <= 1.40, `Egypt ${y} fee is ${share.toFixed(2)} baskets, not the old 5.70 (1965) / 3.85 (1980)`); /* weak15-d repin: 1965 basket 10 -> 9 EGP at the same 12 EGP fee, share 1.20 -> 1.33 */
   }
   /* The issuing country sets the fee: a British booklet renewed from
      Germany pays the British fee converted, not the German fee. */

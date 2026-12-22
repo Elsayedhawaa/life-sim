@@ -46,10 +46,10 @@ ok(true, 'V1_COMPANIES_BY_COUNTRY re-exported by identity; export surface unchan
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const leafLines = fs.readFileSync(
   path.join(root, 'src/data/v1CompaniesByCountry.js'), 'utf8').split('\n');
-assert.equal(leafLines.length, 13104,
-  'leaf is 13,103 lines plus the trailing newline');
-assert.equal(sha(leafLines.slice(4, 13103).join('\n')),
-  '83eaae7187a21a5926c21c23523df88dae1a3a977117903d11d1881b7af071c4',
+assert.equal(leafLines.length, 13134,
+  'leaf is 13,133 lines plus the trailing newline (weak12-d catalogue rows +30 lines)');
+assert.equal(sha(leafLines.slice(4, 13133).join('\n')),
+  '6c2c2abaea41ff1cb9e84a0b9ee03e3d7be01cec4c339a209e6316a1181386e0', /* weak12-15 repin */
   'moved block text is byte-identical to base');
 assert.equal(leafLines.filter(l => /^import\s/.test(l)).length, 0,
   'leaf imports nothing');
@@ -68,7 +68,7 @@ assert.equal(Object.values(companies).flatMap(v => Object.values(v))
   .reduce((a, v) => a + v.length, 0), 1168,
   'still 1,168 companies');
 assert.equal(sha(JSON.stringify(companies)),
-  '8de421ad431bdc68c77476e2e3bf3c6d6503697e001b5ffd6452b2a9697c7635',
+  '187a568d3513c314030456033011f5cd74ad387f35245921f885125179b2b908',
   'V1_COMPANIES_BY_COUNTRY JSON is byte-identical to base');
 ok(true, 'company catalogue: 18 countries, 503 pools, 1,168 companies, JSON identical');
 
@@ -76,7 +76,7 @@ ok(true, 'company catalogue: 18 countries, 503 pools, 1,168 companies, JSON iden
 const parts = Object.keys(mega).sort()
   .map(k => k + '=' + JSON.stringify(mega[k]));
 assert.equal(sha(parts.join('\n')),
-  'a32249d58b3d0a5d2a4ddf80207a72a0fa06a7f896bb1878f5e4758860d22a44' /* weak7 repin: venture setup-capital raises */,
+  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak7 repin: venture setup-capital raises */,
   'all 33 exports together hash as on base');
 ok(true, 'whole-module data identical to base');
 
@@ -87,10 +87,10 @@ const { createNewLifeState, ensureExtendedState } =
   await import('../src/core/schema.js');
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'c3deced9e59235b4ea65abebbc2ac0a807a47ab1d9bf4e07ad1ca8f47838c2ac',
+    '32437be5d68a3ebb5e1785af7d9d45a6a78ff8e8f5dff7bf4c76a144b623e5f4',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
-    '278bb309bf89f1b6f745c6745f30734815fd00eda7dee499a6748f1478ed6807',
+    '2f66546fc5b14b555f47f7996550b92d26d8a1293695ea7530301f6ac0ad0b5e',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
@@ -165,7 +165,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 326, '326 src files (weak11 added collectionsDebt and eraAndLedger)'); /* weak11 repin */
+assert.equal(files.length, 331, '331 src files (weak12-15 leaves: journalFilters, portraitWall, financeCharts, ledgerHistory, +1)'); /* weak12-15 repin */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

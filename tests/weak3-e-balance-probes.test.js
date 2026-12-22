@@ -16,7 +16,7 @@ globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setI
 const hunt = await import('../scripts/bug-hunt-lib.mjs');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1554, `1554 balance probes (179 base + 152 weak3-e + 193 weak4-e + 92 weak5-e + 139 weak6-d + 182 weak7-e + 208 weak8-d + 128 weak9-e + 9 weak9-d + 144 weak10-e + 128 weak11-e), got ${probes.length}`);
+assert.equal(probes.length, 2010, `2010 balance probes (179 base + 152 weak3-e + 193 weak4-e + 92 weak5-e + 139 weak6-d + 182 weak7-e + 208 weak8-d + 128 weak9-e + 9 weak9-d + 144 weak10-e + 128 weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e + 120 weak15-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
   `only the named weak7-e pre-integration residual fails (slice-A bands, not bent); failing: ${JSON.stringify(failing)}`);
