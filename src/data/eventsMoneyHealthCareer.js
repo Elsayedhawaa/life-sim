@@ -15,7 +15,7 @@ import{recordRepaidLoan}from'../systems/deedRecords.js';
 import {topUpPrivatePension} from '../systems/careerMarket.js';
 import {computeZakatDueLocal,payAnnualZakat,payPartialZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
-import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
+import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,personalLoanRate,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
 import {recordCivilLoss} from '../systems/civilClaims.js';
 /* ============================================================================
    World Life 2.5 — Money / Health / Career / School / University / Gulf events
@@ -2555,7 +2555,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
          booked (economyEngine, bookLoanAtRate), so an offer above it would be a card that quotes
          money and then refuses it on the tap. The offer is capped at the headroom the bank has,
          and a player with none gets no offer at all. */
-      const amount=Math.min(eraUsdCost(20000, S.country, S.year), personalLoanHeadroomLocal(S));if(!(amount>0))return null;const rate=Number((eraDepositRates(S.country,S.year).cd1Yr+.055+worldEventEffects(S,S.country).rateShift).toFixed(4)),r=rate/12,pay=Math.ceil(amount*r/(1-Math.pow(1+r,-12)));
+      const amount=Math.min(eraUsdCost(20000, S.country, S.year), personalLoanHeadroomLocal(S));if(!(amount>0))return null;const rate=personalLoanRate(S),r=rate/12,pay=Math.ceil(amount*r/(1-Math.pow(1+r,-12))); /* Weak9-C: quote the rate takePersonalLoan books, not a second formula */
       return{key:'ev_money_loan_offer',category:'money',title:'A Bank Loan Offer',text:`Consider ${formatMoney(amount,S.country)} over one year at ${(rate*100).toFixed(1)}% annual, approximately ${aboutMoney(pay, S.country)}/month for the full amount. The bank uses the same current rate, credit checks and monthly repayment schedule as the Bank tab. This is not free income.`,choices:[{label:'Borrow the offered amount',effect:st=>takePersonalLoan(st,amount,1)},{label:'Borrow half',effect:st=>takePersonalLoan(st,Math.floor(amount/2),1)},{label:'Refuse the loan',effect:st=>{}}]};
     },
   },
@@ -11139,7 +11139,13 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const r=S.legal.residency;if(S.career.employed||!['grace_period','overstay'].includes(r.kind))return null;
       const fee=Math.round(convertCurrency(450,'usa',S.country,S.year));
-      return{key:'ev_gulf_job_loss_grace',category:'life',title:'Your Grace Period',text:`Your status: ${r.kind}. You have ${r.graceMonthsLeft||0} month${(r.graceMonthsLeft||0)===1?'':'s'} of grace left. This card does not give you a job or a sponsor. To go home, use the Passport tab: the flight is ${formatMoney(fee,S.country)} if you can pay it, and there is help to get home if you cannot. An entry ban still counts.`,choices:[{label:'Return home through Passport route',effect:st=>returnToHomeCountry(st)},{label:'Stay and handle work/permit in Passport',effect:st=>{}}]};
+      /* Weak9-D: the third real route out of grace is residence you pay
+         for yourself, at the same quote and eligibility the Passport
+         route charges; locked with the figures when the money does
+         not reach it. */
+      const q=premiumResidencyQuote(S);
+      const route=S.country==='sau'?'permanent premium residency':'10-year investor residency';
+      return{key:'ev_gulf_job_loss_grace',category:'life',title:'Your Grace Period',text:`Your status: ${r.kind}. You have ${r.graceMonthsLeft||0} month${(r.graceMonthsLeft||0)===1?'':'s'} of grace left. This card does not give you a job or a sponsor. To go home, use the Passport tab: the flight is ${formatMoney(fee,S.country)} if you can pay it, and there is help to get home if you cannot. An entry ban still counts.${q.ok?` Residence you pay for yourself (${route}) is ${formatMoney(q.fee,S.country)}${q.capital?` with ${formatMoney(q.capital,S.country)} of liquid capital required after the fee`:''}, and ${q.eligible?'your balances qualify':'your balances do not qualify yet'}.`:''}`,choices:[{label:'Return home through Passport route',effect:st=>returnToHomeCountry(st)},{label:'Stay and handle work/permit in Passport',effect:st=>{}},{label:q.ok?`Apply for ${route} · ${formatMoney(q.fee,S.country)}`:`Apply for ${route}`,available:()=>!!q.ok&&q.eligible,lockReason:()=>q.ok?`That residence needs ${formatMoney(q.fee,S.country)}${q.capital?` and ${formatMoney(q.capital,S.country)} of liquid capital after the fee`:''}, and your balances do not reach it yet.`:'That residence route is not on offer here.',effect:st=>applyPremiumOrGoldenResidency(st,st.country)}]};
     },
   },
   {
