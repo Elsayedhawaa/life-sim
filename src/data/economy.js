@@ -553,6 +553,26 @@ export function eraLocalHouseCost(amount2026Local, countryId, year) {
   return Math.round(raw / 5) * 5;
 }
 
+/* Weak9-D: era RENT, modelled. Rent was priced on CPI alone while the
+   same home's price rode the house-price factor, so in 1965 Britain a
+   tenant paid 53 pounds a month for a flat the era priced at 3,278:
+   a 19% gross yield, and double what the landlord side of the game
+   (value x era yield) would ever receive for it. Neither index is the
+   rent index: housing costs outran consumer prices over 1960-2026,
+   and rents never fell as far as asset prices in a crash. The modelled
+   rent factor is the geometric mean of the two, labelled an estimate;
+   at the reference year both factors are 1 and nothing moves. */
+export function eraRentFactor(countryId, year) {
+  return Math.sqrt(Math.max(0, priceFactor(countryId, year)) * Math.max(0, housePriceFactor(countryId, year)));
+}
+export function eraLocalRentCost(amount2026Local, countryId, year) {
+  const raw = (Number(amount2026Local) || 0) * eraRentFactor(countryId, year) * liraDenominationFactor(countryId, year);
+  if (raw <= 0) return 0;
+  if (raw < 10) return Math.round(raw * 100) / 100;
+  if (raw < 200) return Math.round(raw);
+  return Math.round(raw / 5) * 5;
+}
+
 
 /* v627 - A COUNTRY WITH NO EXCHANGE RATE IS NOT A DOLLAR COUNTRY.
    The old line was `FX_PER_USD_ANCHORS[countryId] ? countryId : 'usa'`, so any code the table did

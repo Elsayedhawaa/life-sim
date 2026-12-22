@@ -7,6 +7,9 @@
    Chase Freedom Unlimited 2016 (the plain Chase Freedom of 2009 is a different card, so it is not shown before 2016). Europe first-card year 1970 is tuning: Eurocard dates to 1964 and Sweden had a card system from 1962.
    TUNING ("safe later year"): every other year below is a deliberately late estimate, never earlier than the product plausibly existed. */
 import { unknownCountryStrict, warnUnknownCountryOnce } from './countries.js';
+import { eraDepositRates } from './economy.js';
+import { POLICY_RATE_ANCHORS } from './worldEvents.js';
+import { creditScore } from '../systems/familyName.js';
 export const CARD_COUNTRY_FIRST = { usa: 1958, gbr: 1966, can: 1968, fra: 1967, jpn: 1961, aus: 1974, deu: 1970, ita: 1970, nld: 1970, sgp: 1980, bra: 1990, ind: 1995, che: 1970, swe: 1970, tur: 1990, egy: 1992, sau: 1995, uae: 1995 };
 export const CARD_TIER_FIRST = { classic: 0, gold: 1985, platinum: 1990, infinite: 2003, islamic: 1995 };
 export const CARD_AVAILABLE_FROM = {
@@ -47,6 +50,53 @@ function generic(base, tier, country) {
   const label = tier === 'gold' ? 'Gold' : 'Classic';
   return { ...base, id: `generic_${country}_${tier}`, bankId: 'generic', tier, name: `${label} Credit Card (your bank)`, cashbackRate: 0, reqScore: Math.min(base.reqScore || 580, 620), perks: ['Revolving credit at your bank'], generic: true };
 }
+/* Weak9-C: a card's APR is priced for THIS applicant in THIS year, not
+   read flat off the catalogue. The catalogue figure is the product's
+   rate for a 700 score at the reference year's policy rate; the offer
+   moves with the country's policy rate since then (a 1981 American card
+   and a 2012 one are not the same price of money) and with the score
+   the lender reads (700 is the pivot, roughly 3 points of APR per 100
+   score points, clamped to -4/+4.5 points). The floor is the best
+   certificate the country can pay — the deposit anchor at the most
+   generous bank factor (1.4, economyEngine's clamp) — plus 2 points,
+   so revolving on the card while cash sits in a certificate can never
+   pocket a spread. MODELLED spreads, disclosed; no source claimed.
+   cardsOnOffer is the one list both the apply screen and the booking
+   read, so the APR quoted is the APR booked. The catalogue rows are
+   never mutated: priced offers are copies. A caller with no applicant
+   (cardSpecById's year-9999 lookup for a held card's perks) gets the
+   catalogue figure, because there is nobody to price for. */
+function policyRateAt(country, year) {
+  const anchors = POLICY_RATE_ANCHORS[country] || POLICY_RATE_ANCHORS.usa;
+  const y = Math.floor(Number(year) || 2026);
+  if (y <= anchors[0][0]) return anchors[0][1];
+  const last = anchors[anchors.length - 1];
+  if (y >= last[0]) return last[1];
+  for (let i = 1; i < anchors.length; i++) {
+    if (y <= anchors[i][0]) {
+      const [y0, r0] = anchors[i - 1];
+      const [y1, r1] = anchors[i];
+      return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+    }
+  }
+  return last[1];
+}
+export function pricedCardApr(S, spec) {
+  const base = Number(spec?.apr);
+  if (!Number.isFinite(base) || !S || !S.money || !(Number(S.year) < 9000)) return spec?.apr;
+  const eraShift = policyRateAt(S.country, S.year) - policyRateAt(S.country, 2026);
+  const score = creditScore(S) || 650;
+  const scoreSpread = Math.max(-0.04, Math.min(0.045, (700 - score) * 0.0003));
+  const dep = eraDepositRates(S.country, S.year);
+  const certFloor = Math.max(dep.cd1Yr, dep.cd3Yr) * 1.4 + 0.02;
+  /* Rounded up, never down: rounding to nearest could dip the priced
+     APR a hair under the certificate floor it is floored over. */
+  return Math.ceil(Math.max(0.03, Math.min(0.65, Math.max(base + eraShift + scoreSpread, certFloor))) * 10000) / 10000;
+}
+function pricedOffer(S, spec) {
+  const apr = pricedCardApr(S, spec);
+  return apr === spec.apr ? spec : { ...spec, apr };
+}
 export function cardsOnOffer(S, catalogs) {
   const country = S.country;
   const year = S.year;
@@ -59,7 +109,7 @@ export function cardsOnOffer(S, catalogs) {
   const base = (t) => all.find(c => c.tier === t) || all.find(c => c.tier === 'classic') || all[0];
   if (!named.some(c => c.tier === 'classic') && base('classic')) out.unshift(generic(base('classic'), 'classic', country));
   if (year >= CARD_TIER_FIRST.gold && !named.some(c => c.tier === 'gold') && base('gold')) out.splice(1, 0, generic(base('gold'), 'gold', country));
-  return out;
+  return out.map(spec => pricedOffer(S, spec));
 }
 export function cardSpecById(S, id, catalogs) {
   return cardsOnOffer({ country: S.country, year: 9999 }, catalogs).concat(cardsOnOffer(S, catalogs)).find(c => c.id === id) || null;

@@ -81,9 +81,9 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8724,
-  'views.js is 8,723 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e integration adds 56)');
-ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,723 lines integrated');
+assert.equal(viewsLines.length, 8729,
+  'views.js is 8,728 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5)'); /* weak9 repin */
+ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,728 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
 assert.equal(leaf.canApplyNote(20, { university: 'x', stage: 'completed' }),
@@ -219,7 +219,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 323, '323 src files (base 322 plus the leaf)');
+assert.equal(files.length, 324, '324 src files (base 322 plus jobCards and familyTree leaves)'); /* weak9 repin */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,

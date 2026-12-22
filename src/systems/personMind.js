@@ -5,13 +5,17 @@ export function personMind(S,p){
  const wantsKids=()=>(t.warmth??v('family'))>=45&&(t.traditionalism??50)>=25;
  if(!p.mind){
  p.mind={ambition:t.ambition??v('ambition'),family:t.warmth??v('family'),independence:t.pride??v('independence'),thrift:100-(t.materialism??v('materialism')),adventure:v('adventure'),loyalty:t.reliability??v('loyalty'),wantsChildren:wantsKids(),goal:null,history:[]};}
- else if(typeof p.mind.wantsChildren!=='boolean'){
- /* A mind record written before this field existed read as "does not want
-    children" to every caller, because !undefined is true: the switch refused,
-    the spouse card said she did not want them, and the Children tab told the
-    player to switch on something that could never turn on. An absent field is
-    not an opinion, so it is filled by the same rule a fresh record uses. */
- p.mind.wantsChildren=wantsKids();
+ else{
+ /* A mind record written before a field existed: wantsChildren absent read
+    as "does not want children" to every caller (!undefined is true), a
+    missing history crashed rememberChoice on the monthly spouse tick, and
+    missing numeric fields fed NaN into chance rolls. An absent field is
+    not an opinion, so each is filled by the same rule a fresh record uses,
+    only where absent or the wrong type; recorded values never move. */
+ if(typeof p.mind.wantsChildren!=='boolean')p.mind.wantsChildren=wantsKids();
+ if(!Array.isArray(p.mind.history))p.mind.history=[];
+ const derived={ambition:t.ambition??v('ambition'),family:t.warmth??v('family'),independence:t.pride??v('independence'),thrift:100-(t.materialism??v('materialism')),adventure:v('adventure'),loyalty:t.reliability??v('loyalty')};
+ for(const k of Object.keys(derived))if(!Number.isFinite(p.mind[k]))p.mind[k]=derived[k];
  }
  return p.mind;
 }

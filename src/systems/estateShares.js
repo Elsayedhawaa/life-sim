@@ -18,7 +18,65 @@
    card prints that reason instead of a guess. */
 
 import { computeNetWorthLocal, netWorthLines } from '../core/schema.js';
-import { convertCurrency } from '../data/economy.js';
+import { convertCurrency, eraLocalCost } from '../data/economy.js';
+
+/* Weak9-D: estate/inheritance tax, one owner. Until now only the UK
+   paid this tax in the game (40% above an era-scaled 325,000), so a
+   20-million estate in Germany or France passed untaxed while the
+   card disclosed the gap. The schedules below are MODELLED
+   simplifications of each country's real direct-line rules, labelled
+   as estimates wherever printed: one allowance and one bracket ladder
+   struck on the whole estate after charity, allowances and thresholds
+   era-scaled like the UK band always was. Per-heir allowances,
+   spouse exemptions, business reliefs and state/cantonal variation
+   are not modelled. Countries with no estate or inheritance tax in
+   reality (Egypt, Saudi, UAE, Canada, Australia, Singapore, India,
+   Sweden) pay none here either; Switzerland is cantonal and direct
+   heirs are exempt in most cantons, modelled as none. */
+const ESTATE_TAX_MODEL = {
+  gbr: { allowance: 325000, brackets: [[Infinity, 0.40]], label: 'UK inheritance tax, modelled: 40% above a 325,000 pound band, scaled to the era' },
+  usa: { allowance: 13990000, brackets: [[Infinity, 0.40]], label: 'US federal estate tax, modelled: 40% above a 13,990,000 dollar exemption, scaled to the era (state taxes not modelled)' },
+  deu: { allowance: 400000, brackets: [[75000, 0.07], [300000, 0.11], [600000, 0.15], [6000000, 0.19], [13000000, 0.23], [26000000, 0.27], [Infinity, 0.30]], label: 'German inheritance tax, modelled: class-I brackets of 7-30% above a 400,000 euro allowance, scaled to the era' },
+  jpn: { allowance: 36000000, brackets: [[10000000, 0.10], [30000000, 0.15], [50000000, 0.20], [100000000, 0.30], [200000000, 0.40], [300000000, 0.45], [600000000, 0.50], [Infinity, 0.55]], label: 'Japanese inheritance tax, modelled: 10-55% brackets above a 36,000,000 yen basic deduction (one statutory heir), scaled to the era' },
+  fra: { allowance: 100000, brackets: [[8072, 0.05], [12109, 0.10], [15932, 0.15], [552324, 0.20], [902838, 0.30], [1805677, 0.40], [Infinity, 0.45]], label: 'French inheritance tax, modelled: direct-line brackets of 5-45% above a 100,000 euro allowance, scaled to the era' },
+  nld: { allowance: 25000, brackets: [[154197, 0.10], [Infinity, 0.20]], label: 'Dutch inheritance tax, modelled: 10% then 20% above a 25,000 euro allowance, scaled to the era' },
+  ita: { allowance: 1000000, brackets: [[Infinity, 0.04]], label: 'Italian inheritance tax, modelled: 4% above a 1,000,000 euro direct-line allowance, scaled to the era' },
+  bra: { allowance: 0, brackets: [[Infinity, 0.04]], label: 'Brazilian ITCMD, modelled at a flat 4% (the real tax is state-set, roughly 2-8%)' },
+  tur: { allowance: 2300000, brackets: [[Infinity, 0.05]], label: 'Turkish inheritance tax, modelled at a flat 5% above a 2,300,000 lira exemption, scaled to the era (real brackets run 1-10%)' },
+};
+const ESTATE_TAX_NONE = {
+  egy: 'Egypt has no inheritance tax, so none is charged here',
+  sau: 'Saudi Arabia has no inheritance tax, so none is charged here',
+  uae: 'the UAE has no inheritance tax, so none is charged here',
+  can: 'Canada has no estate tax (a deemed sale at death is not modelled), so none is charged here',
+  aus: 'Australia has no estate or inheritance tax, so none is charged here',
+  sgp: 'Singapore abolished estate duty, so none is charged here',
+  ind: 'India abolished estate duty, so none is charged here',
+  swe: 'Sweden abolished inheritance tax, so none is charged here',
+  che: 'Swiss inheritance tax is cantonal and direct heirs are exempt in most cantons, modelled as none here',
+};
+export function estateTaxLabel(country) {
+  return ESTATE_TAX_MODEL[country]?.label || ESTATE_TAX_NONE[country]
+    || 'no estate tax is modelled for this country, so none is charged here';
+}
+export function estateTaxLocal(country, taxableAfterCharity, year) {
+  const model = ESTATE_TAX_MODEL[country];
+  const base = Math.max(0, Number(taxableAfterCharity) || 0);
+  if (!model || base <= 0) return 0;
+  const allowance = model.allowance > 0 ? eraLocalCost(model.allowance, country, year) : 0;
+  let rest = Math.max(0, base - allowance);
+  if (rest <= 0) return 0;
+  let tax = 0, floor = 0;
+  for (const [cap2026, rate] of model.brackets) {
+    const cap = cap2026 === Infinity ? Infinity : eraLocalCost(cap2026, country, year);
+    const slice = Math.min(rest, Math.max(0, cap - floor));
+    tax += slice * rate;
+    rest -= slice;
+    floor = cap;
+    if (rest <= 0) break;
+  }
+  return Math.round(tax);
+}
 
 const isParentRole = (p) => p && (p.role === 'father' || p.role === 'mother');
 const clampPct = (v) => Math.max(0, Math.min(33, Number(v) || 0));

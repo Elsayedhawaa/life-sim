@@ -52,6 +52,7 @@ import {
   statutoryMinMonthlyGross,
   jobLegalFloorGross,
   eraLocalHouseCost,
+  eraLocalRentCost,
   housePriceFactor,
   hasHousePriceSeries,
 } from '../data/economy.js';
@@ -81,7 +82,7 @@ import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenan
 import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
 /* v2.15 W2 — career market: the pension pot accrues in the settlement. */
 import { accruePensionMonth, pensionSlipFor, pensionCitizenFor } from './careerMarket.js';
-import { adjustCreditScore } from './creditScoreScale.js';
+import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
 import { moneySinkQuote, applyMoneySinkEffects } from './moneySinks.js';
 
 const LIFESTYLE_MULTS = {
@@ -183,9 +184,16 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
        once; the limit check and the balance both live in that money. */
     const cardCountry = stampRecordCountry(S, card);
     const amtCard = recordAmount(S, amt, cardCountry);
-    if ((card.limit - card.balance) < amtCard) return { ok: false, msg: 'Credit card limit insufficient.' };
-    card.balance = Math.round(card.balance + amtCard);
+    /* Weak9-C: spending a foreign card is a currency conversion, and
+       conversions are not free — the issuer's 1.5% foreign-transaction
+       fee rides on the card balance as its own ledger line. Mid-rate
+       conversion stays the valuation rule everywhere else; the spread
+       is charged where money actually crosses. MODELLED 1.5%. */
+    const fxFeeCard = cardCountry === S.country ? 0 : Math.round(amtCard * 0.015);
+    if ((card.limit - card.balance) < amtCard + fxFeeCard) return { ok: false, msg: 'Credit card limit insufficient.' };
+    card.balance = Math.round(card.balance + amtCard + fxFeeCard);
     recordLedgerEntry(S, amt, `${label} (card: ${card.name})`, opts.category || 'lifestyle', 'card', householdAmount(S, card.balance, cardCountry));
+    if (fxFeeCard > 0) recordLedgerEntry(S, householdAmount(S, fxFeeCard, cardCountry), `Foreign transaction fee, ${card.name} (1.5% on ${label})`, 'bank', 'card', householdAmount(S, card.balance, cardCountry));
     const cb = Math.round(amt * (card.cashbackRate || 0.01));
     if (cb > 0) walletMove(S, cb, `Card cashback on ${label}`, 'bank');
     return { ok: true, paid: 0, cardCharged: amt };
@@ -606,7 +614,10 @@ export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) 
     + (S.housing?.properties || []).reduce((n, pr) => n + (pr.rentedOut
       ? Math.round(convertCurrency(Number(pr.nativeMonthlyRent) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
   const alreadyLocal = Math.round(
-    (S.money.loans || []).reduce((n, l) => n + (Number(l.monthlyPayment) || 0), 0)
+    /* Weak9-C: a loan's payment is its own country's money; the bank
+       reads it converted, never relabelled (a 500 USD payment is not
+       500 EGP of debt service). */
+    (S.money.loans || []).reduce((n, l) => n + convertCurrency(Number(l.monthlyPayment) || 0, l.country || S.country, S.country, S.year), 0)
     + (S.housing?.properties || []).reduce((n, pr) => n + (pr.monthsLeft > 0
       ? Math.round(convertCurrency(Number(pr.nativeMonthlyInstallment) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
   const score = creditScore(S);
@@ -856,10 +867,100 @@ function debtCanPay(S, netDelta, amount) {
   return (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta >= amount;
 }
 
+/* Weak9-C: late-fee and minimum-payment floors were flat numbers
+   (10 / 25) in every currency and era — 25 yen in 2025 Tokyo, 25 EGP
+   in 1965 Cairo. A floor is a US-dollar figure priced at the debt
+   country's own cost level in that year (eraUsdCost). */
+export function feeFloorLocal(S, countryId, usd) {
+  return Math.max(1, Math.round(eraUsdCost(usd, countryId || S.country, S.year)));
+}
+
 function debtMissedWarning(S,key,title,text){queueScene(S,buildDebtWarningScene(S,{key:key+'_'+S.year+'_'+S.month,title,text}));}
+/* Weak9-D: the warning was a one-choice acknowledgement while the
+   third miss (repossession, foreclosure, collections, closure) was
+   already priced into the text. The genuine decision is paying: the
+   two missed payments to stop the chain, or the whole balance to end
+   the debt. The debt is re-resolved from the warning key at build,
+   lock and effect time, so a restored card judges the record as it
+   stands and never charges a debt that is already gone. */
+function debtWarningTarget(S,key){
+ const m=/^missed_(loan|card|bnpl|biz|inst)_(.+?)(?:_final)?_\d+_\d+$/.exec(String(key||''));
+ if(!m)return null;
+ const kind=m[1],id=m[2];
+ if(kind==='loan'){const rec=(S.money.loans||[]).find(l=>l.id===id);if(!rec)return null;
+  const country=stampRecordCountry(S,rec);
+  return{kind,rec,country,name:rec.label,arrears:Math.min(rec.balance,2*(Number(rec.monthlyPayment)||0)),full:Math.max(0,Number(rec.balance)||0)};}
+ if(kind==='card'){const rec=(S.creditCards||[]).find(c=>c.id===id);if(!rec)return null;
+  const country=stampRecordCountry(S,rec);
+  const minDue=Math.min(rec.balance,Math.max(10,Math.round(rec.balance*0.05)));
+  return{kind,rec,country,name:rec.name,arrears:Math.min(rec.balance,2*minDue),full:Math.max(0,Number(rec.balance)||0)};}
+ if(kind==='bnpl'){const rec=(S.bnplPlans||[]).find(p=>p.id===id);if(!rec)return null;
+  const country=stampRecordCountry(S,rec);
+  return{kind,rec,country,name:rec.label,arrears:Math.min(rec.balanceRemaining||0,2*(Number(rec.monthlyPay)||0)),full:Math.max(0,Number(rec.balanceRemaining)||0)};}
+ if(kind==='biz'){const rec=(S.career.businesses||[]).find(b=>b.id===id&&!b.dead);if(!rec)return null;
+  const country=rec.figuresCurrency||rec.country||S.country;
+  const full=Math.max(0,Math.round(Number(rec.debtLocal)||0));
+  return{kind,rec,country,name:rec.name,arrears:Math.ceil(full/2),full};}
+ const rec=(S.housing.properties||[]).find(p=>p.id===id);if(!rec)return null;
+ const country=rec.country||S.country;
+ const full=Math.max(0,Math.round(Number(rec.nativeInstallmentRemaining)||0));
+ return{kind,rec,country,name:rec.name,arrears:Math.min(full,2*(Number(rec.nativeMonthlyInstallment)||0)),full};
+}
+function payDebtWarningTarget(st,key,which){
+ const t=debtWarningTarget(st,key);if(!t)return;
+ const native=Math.round(which==='full'?t.full:t.arrears);
+ if(!(native>0))return;
+ if(t.kind==='biz'){repayBusinessDebt(st,t.rec.id,householdAmount(st,native,t.country));return;}
+ const household=householdAmount(st,native,t.country);
+ if((Number(st.money.cash)||0)<household)return;
+ walletMove(st,-household,`Paid ${which==='full'?'in full':'the missed payments'}: ${t.name}`,'debt');
+ const rec=t.rec;
+ if(t.kind==='loan'){rec.balance=Math.max(0,Math.round(rec.balance-native));rec.missedMonths=0;
+  if(rec.balance<=0){st.money.loans=st.money.loans.filter(l=>l!==rec);recordRepaidLoan(st,rec);adjustCreditScore(st,10);}}
+ else if(t.kind==='card'){rec.balance=Math.max(0,Math.round(rec.balance-native));rec.missedMonths=0;
+  if(rec.balance<=0)adjustCreditScore(st,8);}
+ else if(t.kind==='bnpl'){rec.balanceRemaining=Math.max(0,Math.round(rec.balanceRemaining-native));rec.missedMonths=0;
+  rec.monthsLeft=rec.balanceRemaining>0?Math.max(1,Math.ceil(rec.balanceRemaining/Math.max(1,rec.monthlyPay||1))):0;
+  if(rec.balanceRemaining<=0)st.bnplPlans=st.bnplPlans.filter(p=>p!==rec);}
+ else{rec.nativeInstallmentRemaining=Math.max(0,Math.round(rec.nativeInstallmentRemaining-native));
+  rec.installmentRemaining=Math.round(convertCurrency(rec.nativeInstallmentRemaining,t.country,st.country,st.year));
+  rec.missedMonths=0;
+  if(rec.nativeInstallmentRemaining<=0){rec.monthsLeft=0;if(rec.bankLoan)rec.bankLoan.titleHeld=false;}
+  else if(which==='arrears')rec.monthsLeft=Math.max(1,(Number(rec.monthsLeft)||1)-2);}
+ const left=debtWarningTarget(st,key);
+ recordJournal(st,which==='full'
+  ?`You paid ${t.name} off in full: ${formatMoney(household,st.country)}. Nothing is owed on it now, and the missed-payment chain stops here.`
+  :`You paid the missed payments on ${t.name}: ${formatMoney(household,st.country)}. ${left&&left.full>0?`${formatMoney(householdAmount(st,left.full,left.country),st.country)} is still owed, but the missed-payment count is back to zero.`:'Nothing is owed on it now.'}`,'money');
+}
 export function buildDebtWarningScene(S,q){
  if(!q?.key||!q?.title||!q?.text)return null;
- return{key:q.key,category:'money',title:q.title,text:q.text,debtWarningSnapshot:q,choices:[{label:'Acknowledge warning · no payment',effect:st=>{st.money.debtWarningAcknowledgments??=[];if(!st.money.debtWarningAcknowledgments.includes(q.key))st.money.debtWarningAcknowledgments.push(q.key);}}]};
+ const t=debtWarningTarget(S,q.key);
+ const payChoice=(which)=>{
+  const amount=t?Math.round(which==='full'?t.full:t.arrears):0;
+  const household=t?householdAmount(S,amount,t.country):0;
+  const label=!t||amount<=0
+   ?(which==='full'?'Pay it off in full':'Pay the missed payments now')
+   :t.kind==='biz'&&which==='arrears'
+    ?`Pay half the unpaid bills now · ${formatMoney(household,S.country)}`
+    :which==='full'
+     ?`Pay it off in full · ${formatMoney(household,S.country)}`
+     :`Pay the two missed payments now · ${formatMoney(household,S.country)}`;
+  return{payLabel:label,
+   available:st=>{const now=debtWarningTarget(st,q.key);if(!now)return false;
+    const amt=Math.round(which==='full'?now.full:now.arrears);
+    return amt>0&&(Number(st.money.cash)||0)>=householdAmount(st,amt,now.country);},
+   lockReason:st=>{const now=debtWarningTarget(st,q.key);
+    if(!now||!(which==='full'?now.full:now.arrears))return 'That debt is no longer owed, so there is nothing to pay.';
+    const amt=householdAmount(st,Math.round(which==='full'?now.full:now.arrears),now.country);
+    return `That payment is ${formatMoney(amt,st.country)} and you hold ${formatMoney(Math.max(0,Math.round(Number(st.money.cash)||0)),st.country)} in cash.`;},
+   effect:st=>payDebtWarningTarget(st,q.key,which)};
+ };
+ const arrearsChoice=payChoice('arrears'),fullChoice=payChoice('full');
+ return{key:q.key,category:'money',title:q.title,text:q.text,debtWarningSnapshot:q,choices:[
+  {label:'Acknowledge warning · no payment',effect:st=>{st.money.debtWarningAcknowledgments??=[];if(!st.money.debtWarningAcknowledgments.includes(q.key))st.money.debtWarningAcknowledgments.push(q.key);}},
+  {label:arrearsChoice.payLabel,available:arrearsChoice.available,lockReason:arrearsChoice.lockReason,effect:arrearsChoice.effect},
+  {label:fullChoice.payLabel,available:fullChoice.available,lockReason:fullChoice.lockReason,effect:fullChoice.effect},
+ ]};
 }
 export function restoreDebtWarningScene(S,saved){
  const q=saved?.debtWarningSnapshot||(saved?.key?.startsWith('missed_')?{key:saved.key,title:saved.title,text:saved.text}:null);
@@ -1266,7 +1367,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       if(plan.balanceRemaining>0){plan.monthsLeft=Math.max(1,plan.monthsLeft);activeBnpl.push(plan);}
     } else {
       plan.missedMonths += 1;
-      const fee = Math.max(10, Math.round(plan.monthlyPay * 0.10));
+      const fee = Math.max(feeFloorLocal(S, planCountry, 10), Math.round(plan.monthlyPay * 0.10));
       plan.balanceRemaining = Math.round(plan.balanceRemaining + fee);
       recordLedgerEntry(S, householdAmount(S, fee, planCountry), `Late fee on ${plan.label} (miss ${plan.missedMonths})`, 'debt', 'bnpl', householdAmount(S, plan.balanceRemaining, planCountry));
       adjustCreditScore(S, -12);
@@ -1311,7 +1412,13 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         cc.balance += interest;
         recordLedgerEntry(S, householdAmount(S, interest, cardCountry), `Card interest (${cc.name})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
       }
-      const minDue = Math.min(cc.balance,Math.max(10, Math.round(cc.balance * 0.05)));
+      /* Weak9-C: the minimum is the card's own minPaymentPct (stored
+         at opening from the catalogue; 5% for a save from before),
+         never under this month's interest plus 1% of the balance —
+         a 2% minimum on a 30% APR card otherwise amortises backwards
+         forever. The floor is priced in the card's money and era. */
+      const minPct = Number(cc.minPaymentPct) > 0 ? Number(cc.minPaymentPct) : 0.05;
+      const minDue = Math.min(cc.balance, Math.max(feeFloorLocal(S, cardCountry, 10), Math.round(cc.balance * minPct), interest + Math.round(cc.balance * 0.01)));
       const minHousehold = householdAmount(S, minDue, cardCountry);
       if (cc.missedMonths == null) cc.missedMonths = 0;
       if (avail() >= minHousehold) {
@@ -1319,10 +1426,10 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         d -= minHousehold;
         cc.balance = Math.max(0, cc.balance - minDue);
         cc.missedMonths = 0;
-        if (cc.balance === 0) adjustCreditScore(S, 8);
+        if (cc.balance === 0) cardPayoffScoreGain(S);
       } else {
         cc.missedMonths += 1;
-        const fee = Math.max(25, Math.round(cc.balance * 0.05));
+        const fee = Math.max(feeFloorLocal(S, cardCountry, 25), Math.round(cc.balance * 0.05));
         cc.balance = Math.round(cc.balance + fee);
         recordLedgerEntry(S, householdAmount(S, fee, cardCountry), `Late fee on ${cc.name} (miss ${cc.missedMonths})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
         adjustCreditScore(S, -15);
@@ -1372,9 +1479,28 @@ export function bankRateFactor(S) {
 /* What a given bank actually pays on savings this year, policy anchor,
    bank factor and world shift all in — the one number the Bank tab shows
    per bank, so the button and the settlement can never disagree. */
+/* Weak9-C: the certificate curve is a curve, not two buckets. Terms
+   used to price as cd1Yr for 1-2 years and cd3Yr for 3-10, so in an
+   inverted market (Egypt/India/Brazil, where the 1-year anchor sits
+   over the 3-year) a 2-year lock collected the 1-year rate for twice
+   as long, and a 10-year lock collected the 3-year rate for a decade —
+   the long lock was free. The base rate now interpolates between the
+   1- and 3-year anchors on log term and continues past 3 years at
+   half slope, floored at the savings anchor (a locked certificate
+   never pays under the instant-access account). An inverted curve
+   stays inverted — that is real in Egypt — it just prices every term
+   on the way down instead of handing the short rate to long locks. */
+export function cdBaseRateForTerm(rates, termYears = 1) {
+  const term = Math.max(1, Math.min(10, Number(termYears) || 1));
+  const slope = rates.cd3Yr - rates.cd1Yr;
+  const base = term <= 3
+    ? rates.cd1Yr + slope * (Math.log(term) / Math.log(3))
+    : rates.cd3Yr + slope * 0.5 * (Math.log(term / 3) / Math.log(3));
+  return Math.max(rates.savings, base);
+}
 export function bankEffectiveCdRate(S, termYears = 1) {
   const rates = eraDepositRates(S.country, S.year);
-  const base = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
+  const base = cdBaseRateForTerm(rates, termYears);
   return Math.max(0.001, base * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
 }
 /* Weak5-D: the best certificate rate ANY bank in the country pays this
@@ -1394,8 +1520,11 @@ export function bestBankCdRate(S) {
   const factors = banks.length ? banks.map(b => bankRateFactorFor(S, b)) : [1];
   let best = 0.001;
   for (const factor of factors) {
-    for (const base of [rates.cd1Yr, rates.cd3Yr]) {
-      best = Math.max(best, base * factor + shift);
+    /* Every term the desk sells (Weak9-C curve), not only the anchors:
+       a 10-year lock on a rising curve pays over cd3Yr, and a cash
+       loan floored under it would print the difference. */
+    for (const term of [1, 2, 3, 5, 10]) {
+      best = Math.max(best, cdBaseRateForTerm(rates, term) * factor + shift);
     }
   }
   return best;
@@ -2200,7 +2329,7 @@ function settleHouseholdMonthRows(S) {
         // Missed instalment: late fee capitalised, score hit, warning, then
         // foreclosure of THIS property (auctioned at 70% of value).
         prop.missedMonths = (prop.missedMonths || 0) + 1;
-        const feeLocal = Math.max(10, Math.round(instLocal * 0.05));
+        const feeLocal = Math.max(feeFloorLocal(S, S.country, 10), Math.round(instLocal * 0.05));
         const feeNative = Math.round(convertCurrency(feeLocal, S.country, prop.country, S.year));
         prop.nativeInstallmentRemaining = (prop.nativeInstallmentRemaining || 0) + feeNative;
         prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining, prop.country, S.country, S.year));
@@ -2535,8 +2664,13 @@ function settleHouseholdMonthRows(S) {
     }
     if (!debtCanPay(S, netDelta, payHousehold)) {
       loan.missedMonths = (loan.missedMonths || 0) + 1;
-      const fee = Math.max(10, Math.round(payAmt * 0.05));
-      loan.balance = Math.round(loan.balance + fee);
+      const fee = Math.max(feeFloorLocal(S, loanCountry, 10), Math.round(payAmt * 0.05));
+      /* Weak9-C: a missed month still accrues interest. It used to
+         capitalise only the late fee, so on a large balance missing
+         was cheaper than the interest a paying month charges. The
+         interest and the fee are separate ledger lines, one balance. */
+      loan.balance = Math.round(loan.balance + scheduledInterest + fee);
+      if (scheduledInterest > 0) recordLedgerEntry(S, householdAmount(S, scheduledInterest, loanCountry), `Interest on ${loan.label}`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
       recordLedgerEntry(S, householdAmount(S, fee, loanCountry), `Late fee on ${loan.label} (miss ${loan.missedMonths})`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
       adjustCreditScore(S, -12);
       if (loan.missedMonths === 2) {
@@ -3292,7 +3426,7 @@ export function personalLoanGates(S) {
   if ((S.money.loans||[]).some(l=>l.inCollections)) return 'A loan is in collections. No new borrowing until it is cleared.';
   if ((S.money.loans||[]).some(l=>l.missedMonths>0)) return 'A loan payment is in arrears. Catch up before borrowing again.';
   const now=S.year*12+S.month;
-  if (S.money.lastPersonalLoanAbs!=null&&now-S.money.lastPersonalLoanAbs<6) return `Estimated cooling-off: wait ${6-(now-S.money.lastPersonalLoanAbs)} more month(s) between personal loans.`;
+  if (S.money.lastPersonalLoanAbs!=null&&now-S.money.lastPersonalLoanAbs<6) { const wait=6-(now-S.money.lastPersonalLoanAbs); return `Estimated cooling-off: wait ${wait} more month${wait===1?'':'s'} between personal loans.`; }
   if (S.rules?.creditLimit&&Number(S.money.creditCap)>0&&S.money.cash<=-Number(S.money.creditCap)+0.5) return 'You are at your credit limit. No new borrowing until cash is back above it.';
   if (S.money.cash<0) return `Cash is ${formatMoney(S.money.cash,S.country)}. Clear the overdraft before new borrowing.`;
   if (creditScore(S) < 560) return `Credit score (${creditScore(S)}) is too low for approval.`;
@@ -3304,7 +3438,7 @@ export function personalLoanAffordability(S,monthlyPayment){
  const net=Math.round(computeMonthlyNetPay(gross,S.country,S.year,true).net+(Number(S.creatorChannel?.monthlyIncomeLocal)||0));
  const essentials=Math.round(livingBasketBreakdown(S,'modest').total);
  const rent=S.housing?.mode==='rent'?Math.round(Number(S.housing.monthlyRent)||0):0;
- const already=(S.money.loans||[]).reduce((n,l)=>n+(Number(l.monthlyPayment)||0),0);
+ const already=(S.money.loans||[]).reduce((n,l)=>n+Math.round(convertCurrency(Number(l.monthlyPayment)||0,l.country||S.country,S.country,S.year)),0); /* Weak9-C: converted, not relabelled */
  const residual=net-essentials-rent-already-Math.round(monthlyPayment);
  const liquid=Math.max(0,S.money.cash)+Math.max(0,S.money.savings||0);
  return {ok:residual>=0||liquid>=Math.round(monthlyPayment)*12,net,essentials,rent,already,residual,liquid};
@@ -3322,11 +3456,22 @@ export function loanMonthlyPayment(amt, annualRate, years) {
    1.5pp over the best certificate rate in the country (bestBankCdRate),
    so borrowing then switching banks to lock a certificate can never
    pocket a spread; where the old anchor + 5.5pp already prices over
-   that floor, the rate is unchanged. */
+   that floor, the rate is unchanged. Weak9-E: the score priced nothing
+   — a 580 borrower paid a 850 borrower's rate, the score only gated
+   approval. A weaker score now pays for its risk: +1pp per 100 points
+   under the 680 a new life starts with, capped at +3pp. At or over
+   680 the quoted rate is exactly what it was, so no existing quote
+   moves and the arbitrage floor still binds underneath. */
 export function personalLoanRate(S) {
   const rates = eraDepositRates(S.country, S.year);
-  const anchored = rates.cd1Yr + 0.055 + worldEventEffects(S, S.country).rateShift;
-  return Number(Math.max(anchored, bestBankCdRate(S) + 0.015).toFixed(4));
+  /* Weak9-C: the rate is priced for the borrower, not flat by country.
+     700 is the pivot; roughly 2 points of APR per 100 score points,
+     clamped to -2/+2.8. The Bank tab quotes this function and the
+     booking charges it, so quote and charge move together. */
+  const scoreSpread = Math.max(-0.02, Math.min(0.028, (700 - (creditScore(S) || 650)) * 0.0002));
+  const anchored = rates.cd1Yr + 0.055 + scoreSpread + worldEventEffects(S, S.country).rateShift;
+  /* Rounded up so the floor over the best certificate survives rounding. */
+  return Math.ceil(Math.max(anchored, bestBankCdRate(S) + 0.015) * 10000) / 10000;
 }
 /* THE CEILING IS THE BANK'S, AND IT LIVES WHERE THE LOAN IS BOOKED. The Borrow card
    has quoted 18x the monthly rent basket (Express 3x, Standard 8x, Executive 18x)
@@ -3339,7 +3484,9 @@ export function personalLoanCeilingLocal(S) {
   return Math.max(0, Math.round(eraLocalCost((cObj.monthlyBasket2026?.rentStandard || 0) * 18, S.country, S.year)));
 }
 export function personalLoanHeadroomLocal(S) {
-  const owed = (S?.money?.loans || []).reduce((a, l) => a + (Number(l.balance) || 0), 0);
+  /* Weak9-C: owed is converted into the player's money before it is
+     read against a ceiling in the player's money. */
+  const owed = (S?.money?.loans || []).reduce((a, l) => a + convertCurrency(Number(l.balance) || 0, l.country || S.country, S.country, S.year), 0);
   return Math.max(0, personalLoanCeilingLocal(S) - owed);
 }
 function bookLoanAtRate(S, amount, years, annualRate, label) {
@@ -3461,7 +3608,7 @@ export function resolveCurrentHome(S) {
 }
 
 export function rentalMoveInQuote(S, item) {
-  const monthlyRent = Math.round(eraLocalCost(item.monthlyRent2026, S.country, S.year) * worldEventEffects(S, S.country).housePrice);
+  const monthlyRent = Math.round(eraLocalRentCost(item.monthlyRent2026, S.country, S.year) * worldEventEffects(S, S.country).housePrice);
   // New explicit leases: one setup fee, one refundable deposit, one rent reserve.
   const moveInFee = monthlyRent, deposit = monthlyRent, reserve = monthlyRent;
   return { monthlyRent, moveInFee, deposit, reserve, dueOnSigning: moveInFee + deposit, cashRequired: moveInFee + deposit + reserve };
@@ -3517,10 +3664,11 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
   if (!item) return { ok: false, msg: 'Property not found.' };
 
   /* v2.45: purchase prices scale with the BIS house-price factor (a 1989 UK
-     home was ~20% of its 2026 price, not the CPI-implied ~35%); rents stay
-     on CPI — real rents tracked consumer prices, not purchase prices. */
+     home was ~20% of its 2026 price, not the CPI-implied ~35%).
+     Weak9-D: rents ride the modelled rent factor (geometric mean of CPI
+     and house prices, eraLocalRentCost), not CPI alone. */
   const nativePrice = Math.round(eraLocalHouseCost(item.price2026, targetCountry, S.year) * worldEventEffects(S, targetCountry).housePrice);
-  const nativeRentYield = Math.round(eraLocalCost(item.monthlyRent2026, targetCountry, S.year) * worldEventEffects(S, targetCountry).housePrice);
+  const nativeRentYield = Math.round(eraLocalRentCost(item.monthlyRent2026, targetCountry, S.year) * worldEventEffects(S, targetCountry).housePrice);
 
   if (!useInstallments) {
     const costInPlayerLocal = Math.round(convertCurrency(nativePrice, targetCountry, S.country, S.year));
@@ -3948,21 +4096,48 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   for(const couple of S.marriage?.couples||[])for(const key of ['mahrPrompt','mahrPromptPaid','mahrDeferred','mahrDeferredPaid','qaimaValueLocal'])if(Number.isFinite(couple.money?.[key]))couple.money[key]=Math.round(convertCurrency(couple.money[key],fromCountry,toCountry,S.year));
   for(const contract of S.marriage?.contracts||[])for(const key of ['mahrPrompt','mahrPromptPaid','mahrDeferred','mahrDeferredPaid','qaimaValueLocal'])if(Number.isFinite(contract[key]))contract[key]=Math.round(convertCurrency(contract[key],fromCountry,toCountry,S.year));
 
-  /* Liquidate certificates cleanly on international bank move (without penalty) */
+  /* Weak9-C: breaking a certificate early on a move pays the break
+     penalty a real desk charges — modelled at 2% of principal with
+     over a year left, 1% inside the last year, nothing at maturity.
+     It used to liquidate at par, so a 5-year lock was escapable free
+     by moving country. The penalty is named on the ledger line. */
   for (const cd of S.money.certificates) {
-    const valNew = Math.round(convertCurrency(cd.principal, cd.country || fromCountry, toCountry, S.year));
-    moveBalance(S, 'savings', valNew, `Certificate liquidated on move (${cd.bankName})`, 'bank');
+    const monthsLeft = ((Number(cd.maturityYear) || S.year) - S.year) * 12 + ((Number(cd.maturityMonth) || S.month) - S.month);
+    const penaltyPct = monthsLeft > 12 ? 0.02 : monthsLeft > 0 ? 0.01 : 0;
+    const penalty = Math.round((Number(cd.principal) || 0) * penaltyPct);
+    const valNew = Math.round(convertCurrency((Number(cd.principal) || 0) - penalty, cd.country || fromCountry, toCountry, S.year));
+    moveBalance(S, 'savings', valNew, penalty > 0
+      ? `Certificate broken on move (${cd.bankName}), ${formatMoney(penalty, cd.country || fromCountry)} early-break penalty`
+      : `Certificate liquidated on move (${cd.bankName})`, 'bank');
   }
   S.money.certificates = [];
 
   /* A car the player chose to store abroad keeps its loan in that
      country's money too; every other loan converts with the wallet. */
   const storedCarIds = new Set((S.cars || []).filter(car => car.moveDecision === 'store').map(car => car.id));
+  /* Weak9-C: a converted personal loan reprices to the destination's
+     personal rate when that is dearer. The balance used to convert at
+     mid-rate while the origin country's cheap rate travelled with it,
+     so borrowing where money is cheap, moving, and locking a dear
+     country's certificate pocketed the spread. Secured, business,
+     student and person-to-person loans keep their own terms; a move
+     to cheaper money never cuts a contracted rate. */
+  const destPersonalRate = personalLoanRate({ ...S, country: toCountry });
   for (const loan of S.money.loans) {
     if (loan.carId && storedCarIds.has(loan.carId)) { loan.country = loan.country || fromCountry; loan.keepOriginalCurrency = true; continue; }
     loan.balance = Math.round(convertCurrency(loan.balance, fromCountry, toCountry, S.year));
     loan.monthlyPayment = Math.round(convertCurrency(loan.monthlyPayment, fromCountry, toCountry, S.year));
     loan.country = toCountry;
+    const repriceable = !loan.flatMarkup && !loan.inCollections && !loan.carId && !loan.creditorPersonId
+      && loan.purpose !== 'business' && loan.assetKind !== 'business' && !loan.narrativeKind && !loan.deferredEducation;
+    if (repriceable && destPersonalRate > (Number(loan.annualRate) || 0)) {
+      const was = Number(loan.annualRate) || 0;
+      loan.annualRate = destPersonalRate;
+      if (loan.remainingMonths > 0 && loan.balance > 0) {
+        loan.monthlyPayment = loanMonthlyPayment(loan.balance, destPersonalRate, Math.max(1, Math.round(loan.remainingMonths / 12)));
+      }
+      recordJournal(S, `${loan.label} now sits in ${countryNameInSentence(toCountry)} money and repriced from ${(was * 100).toFixed(1)}% to ${(destPersonalRate * 100).toFixed(1)}% a year, the personal rate there. The payment is ${formatMoney(loan.monthlyPayment, toCountry)} a month.`, 'money');
+    }
   }
 
   /* Cars on a move: a ship/store decision already made (move home) is

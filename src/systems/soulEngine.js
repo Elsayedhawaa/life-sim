@@ -12,7 +12,7 @@ import{personMind,canContactPerson}from './personMind.js';
    ========================================================================== */
 
 import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
-import { estateSettlement, estateValue, heirsOf } from './estateShares.js';
+import { estateSettlement, estateValue, heirsOf, estateTaxLocal } from './estateShares.js';
 import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple, closePartnerOnDeath, MONTH_NAMES } from '../core/schema.js';
 import { childActionGate } from '../core/stateTruth.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords, COUNTRY_IDS } from '../data/countries.js';
@@ -1729,10 +1729,12 @@ export function buildEstateRecord(S, person) {
      fortune escaped the will's charity share entirely. */
   const charity = Math.round(Math.max(0, totalGross - debtsPaid) * charityPct / 100);
   const spouseAlive = !!heirsOf(S, person.id)?.spouse;
+  /* Weak9-D: the modelled schedule for the estate's country (estateShares
+     owns it). A surviving spouse with no company or fortune passing is
+     modelled as exempt, as most of these systems treat a spouse. */
   let tax = 0;
-  if (estateCountry === 'gbr' && (company.entries.length || fortuneGross > 0 || !spouseAlive)) {
-    const nilBand = Math.round(eraLocalCost(325000, 'gbr', S.year));
-    tax = Math.round(Math.max(0, totalGross - debtsPaid - charity - nilBand) * 0.40);
+  if (company.entries.length || fortuneGross > 0 || !spouseAlive) {
+    tax = estateTaxLocal(estateCountry, totalGross - debtsPaid - charity, S.year);
   }
   const fortuneCashEstate = fortunePreview
     ? Math.round(convertCurrency(fortunePreview.cashAssets || 0, S.country, estateCountry, S.year)) : 0;

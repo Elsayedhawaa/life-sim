@@ -2875,6 +2875,57 @@ export function sellBusiness(S, bizRef) {
   return { ok: true, msg: `Sold ${bName}: ${formatMoney(exit.proceeds, S.country)} paid to you after ${formatMoney(exit.debtPaid, S.country)} of bills${exit.shortfall ? `; ${formatMoney(exit.shortfall, S.country)} still owed in collections` : ''}.`, ...exit };
 }
 
+/* Weak9-D: a closure card was a one-choice notice even when the
+   salvage left a collections debt on the books. The genuine decision
+   is paying that debt: the first collections instalment, or the whole
+   shortfall at once. The loan is re-resolved by name and closure
+   month at lock and effect time, so the card never charges a debt
+   that is already settled; with no shortfall both payments lock with
+   the reason said. Shared by both closure paths (here and growth). */
+export function closedBusinessPayChoices(S, name, year, month) {
+  const findLoan = (st) => (st.money.loans || []).find(l => l.purpose === 'business_exit'
+    && l.label === `Business exit shortfall: ${name} (closed ${year})`
+    && Number(l.closedYear) === Number(year) && Number(l.closedMonth) === Number(month)
+    && Number(l.balance) > 0) || null;
+  const loan = findLoan(S);
+  const payChoice = (which) => {
+    const amount = loan ? Math.min(Math.round(loan.balance), which === 'full' ? Math.round(loan.balance) : Math.max(1, Math.round(loan.monthlyPayment) || 1)) : 0;
+    return {
+      label: amount > 0
+        ? (which === 'full'
+          ? `Pay the collections debt in full · ${formatMoney(amount, S.country)}`
+          : `Pay the first collections instalment · ${formatMoney(amount, S.country)}`)
+        : (which === 'full' ? 'Pay the collections debt in full' : 'Pay the first collections instalment'),
+      available: (st) => {
+        const now = findLoan(st);
+        if (!now) return false;
+        const amt = Math.min(Math.round(now.balance), which === 'full' ? Math.round(now.balance) : Math.max(1, Math.round(now.monthlyPayment) || 1));
+        return amt > 0 && (Number(st.money.cash) || 0) >= amt;
+      },
+      lockReason: (st) => {
+        const now = findLoan(st);
+        if (!now) return `No collections debt stands from ${name}: the money from selling parts covered its unpaid bills.`;
+        const amt = Math.min(Math.round(now.balance), which === 'full' ? Math.round(now.balance) : Math.max(1, Math.round(now.monthlyPayment) || 1));
+        return `That payment is ${formatMoney(amt, st.country)} and you hold ${formatMoney(Math.max(0, Math.round(Number(st.money.cash) || 0)), st.country)} in cash.`;
+      },
+      effect: (st) => {
+        const now = findLoan(st);
+        if (!now) return;
+        const amt = Math.min(Math.round(now.balance), which === 'full' ? Math.round(now.balance) : Math.max(1, Math.round(now.monthlyPayment) || 1));
+        if (!(amt > 0) || (Number(st.money.cash) || 0) < amt) return;
+        walletMove(st, -amt, `Collections payment, ${name} (closed)`, 'business');
+        now.balance = Math.max(0, Math.round(now.balance) - amt);
+        now.missedMonths = 0;
+        if (now.balance <= 0) st.money.loans = st.money.loans.filter(l => l !== now);
+        recordJournal(st, now.balance > 0
+          ? `You paid ${formatMoney(amt, st.country)} toward the collections debt from ${name}. ${formatMoney(now.balance, st.country)} is still owed.`
+          : `You paid the collections debt from ${name} in full: ${formatMoney(amt, st.country)}. Nothing from that closure is owed now.`, 'money');
+      },
+    };
+  };
+  return [payChoice('instalment'), payChoice('full')];
+}
+
 /* Close a business (failure, or a forced closure). Salvage = half the
    capital invested. Staff are fired through W2's fireAllStaff — they
    lose their jobs. With viaSettlement the salvage is RETURNED, not
@@ -2921,13 +2972,20 @@ export function closeBusiness(S, biz, reason, opts = {}) {
      tells the player the business closed — queueing the engine's
      "Has Closed" scene too would say it twice. The journal above
      still records it. The settlement's miss-3 close keeps the scene. */
-  if (!opts.quietScene) queueScene(S, {
-    key: `biz_closed_${target.id}_${S.year}_${S.month}`,
-    category: 'money',
-    title: `${target.name} Has Closed`,
-    text: `${target.name} could not keep paying its bills and has closed (${reason}). The money from selling parts sale returned ${formatMoney(exit.proceeds, S.country)} after unpaid bills; ${formatMoney(exit.shortfall, S.country)} remains owed in collections.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`,
-    choices: [{ label: 'Understood', dismiss: true }]
-  });
+  if (!opts.quietScene) {
+    const [instalmentChoice, fullChoice] = closedBusinessPayChoices(S, target.name, S.year, S.month);
+    queueScene(S, {
+      key: `biz_closed_${target.id}_${S.year}_${S.month}`,
+      category: 'money',
+      title: `${target.name} Has Closed`,
+      text: `${target.name} could not keep paying its bills and has closed (${reason}). The money from selling parts sale returned ${formatMoney(exit.proceeds, S.country)} after unpaid bills; ${formatMoney(exit.shortfall, S.country)} remains owed in collections.${staffCount > 0 ? ` ${staffCount} employee${staffCount > 1 ? 's' : ''} lost their jobs.` : ''}`,
+      choices: [
+        { label: 'Understood', dismiss: true },
+        { label: instalmentChoice.label, available: instalmentChoice.available, lockReason: instalmentChoice.lockReason, effect: instalmentChoice.effect },
+        { label: fullChoice.label, available: fullChoice.available, lockReason: fullChoice.lockReason, effect: fullChoice.effect },
+      ]
+    });
+  }
   return { ok: true, msg: `${target.name} closed, money from selling parts ${formatMoney(salvage, S.country)}.`, salvage: exit.proceeds, grossSalvage: salvage, debtPaid: exit.debtPaid, shortfall: exit.shortfall, staffCount, severancePaid, severanceUnpaid };
 }
 

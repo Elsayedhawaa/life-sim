@@ -123,7 +123,7 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const html = renderFinanceTabHtml(S, { finSub: 'banks' });
   const vis = strip(visibleHtml(html));
   ok(vis.includes('Savings Account used first if a bill would leave your cash short EMPTY APY 9.16% BALANCE 0 EGP Why this rate Where it came from: nothing saved here yet.')
-    && vis.includes('Bank certificate that pays high interest Locked away for 1, 3 or 5 years; interest paid monthly, principal back at maturity NEED CASH APY 16.7% Lock 22,000 EGP for 1 year at 16.7%/yr Lock 22,000 EGP for 3 years at 14.7%/yr Lock 22,000 EGP for 5 years at 14.7%/yr')
+    && vis.includes('Bank certificate that pays high interest Locked away for 1, 3 or 5 years; interest paid monthly, principal back at maturity NEED CASH APY 16.7% Lock 22,000 EGP for 1 year at 16.7%/yr Lock 22,000 EGP for 3 years at 14.7%/yr Lock 22,000 EGP for 5 years at 14.2%/yr')
     && count(vis, /Commercial International Bank/g) === 2
     && !vis.includes('What this rate is made of'),
     `bank named on passbook and head only, lock amount exact: ${visibleWords(html)} visible words on main shape`);

@@ -109,7 +109,7 @@ import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBank
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
-import { adjustCreditScore } from './creditScoreScale.js';
+import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
 /* weak3 slice D: the furnishing styles catalogue is a pure leaf module
    (imports nothing, outside the systems import cycle). The public names
    are re-exported so every existing import from here is unchanged; the
@@ -2531,12 +2531,43 @@ export function openCreditCard(S, cardId) {
   if (creditScore(S) < (spec.reqScore || 580)) {
     return { ok: false, msg: `Requires ${spec.reqScore} credit score (yours: ${creditScore(S)}).` };
   }
+  /* Weak9-C: approval reads the same record every other lender reads.
+     A card used to open during debt relief, with a loan in collections
+     or in arrears, and with no income at all — the catalogue's
+     reqIncome was written and never read, and the limit floor handed
+     an unemployed applicant the card's minimum limit anyway. */
+  if (S.year <= S.money.bankruptUntilYear || S.money.creditBlocked) return { ok: false, msg: `Debt relief blocks new credit until ${S.money.bankruptUntilYear}. No card opens inside it.` };
+  if ((S.money.loans || []).some(l => l.inCollections)) return { ok: false, msg: 'A loan is in collections. No new card until it is cleared.' };
+  if ((S.money.loans || []).some(l => l.missedMonths > 0)) return { ok: false, msg: 'A loan payment is in arrears. Catch up before a new card.' };
+  const liquidLocal = Math.max(0, Number(S.money.cash) || 0) + Math.max(0, Number(S.money.savings) || 0);
+  const monthlyIncomeLocal = Math.round(
+    (Number(S.career?.job?.monthlyGross ?? S.career?.job?.salaryLocal) || 0)
+    + (S.relations?.spouseIds || []).reduce((n, id) => { const sp = S.people?.[id]; return n + convertCurrency(Number(sp?.career?.monthlyIncomeNative) || 0, sp?.residenceCountry || S.country, S.country, S.year); }, 0)
+    + (Number(S.creatorChannel?.monthlyIncomeLocal) || 0)
+    + (S.housing?.properties || []).reduce((n, pr) => n + (pr.rentedOut
+      ? Math.round(convertCurrency(Number(pr.nativeMonthlyRent) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
+  const reqIncomeLocal = spec.reqIncome ? eraLocalCost(spec.reqIncome, S.country, S.year) : 0;
+  if (reqIncomeLocal > 0 && monthlyIncomeLocal * 12 < reqIncomeLocal && liquidLocal < reqIncomeLocal) {
+    return { ok: false, msg: `${spec.name} needs ${formatMoney(reqIncomeLocal, S.country)} a year of income (yours: ${formatMoney(monthlyIncomeLocal * 12, S.country)}), or that much held in cash and savings.` };
+  }
 
   const floorLocal = eraLocalCost(spec.minLimit || 5000, S.country, S.year);
   const capLocal = eraLocalCost(spec.maxLimit || 50000, S.country, S.year);
-  const limitLocal = creditCardLimitLocal({ monthlyGross: S.career?.job?.monthlyGross || 0,
+  let limitLocal = creditCardLimitLocal({ monthlyGross: S.career?.job?.monthlyGross || 0,
     age: S.player.age, score: creditScore(S), floor: floorLocal, cap: capLocal,
-    liquidLocal: Math.max(0, Number(S.money.cash) || 0) + Math.max(0, Number(S.money.savings) || 0) });
+    liquidLocal });
+  /* Weak9-C: limits aggregate. Each card used to size its limit off
+     the same income in isolation, so opening every card in the
+     catalogue multiplied one income into nine limits. The wallet's
+     total limit is capped at six months of income or half the liquid
+     money held, whichever is larger (modelled), never under this
+     card's own floor for a first card. */
+  const heldLimitLocal = (S.creditCards || []).reduce((n, c) => n + convertCurrency(Number(c.limit) || 0, c.country || S.country, S.country, S.year), 0);
+  const walletCeilingLocal = Math.max(floorLocal, monthlyIncomeLocal * 6, Math.round(liquidLocal * 0.5));
+  if (heldLimitLocal + floorLocal > walletCeilingLocal) {
+    return { ok: false, msg: `Your cards already carry ${formatMoney(Math.round(heldLimitLocal), S.country)} of limit on ${formatMoney(monthlyIncomeLocal, S.country)} a month of income. The bank will not add another until income or savings rise, or a card closes.` };
+  }
+  limitLocal = Math.min(limitLocal, Math.max(floorLocal, walletCeilingLocal - Math.round(heldLimitLocal)));
   S.creditCards.push({
     id: nextId(S, 'cc'),
     catalogId: spec.id,
@@ -2550,6 +2581,9 @@ export function openCreditCard(S, cardId) {
     balance: 0,
     country: S.country,
     apr: spec.apr || 0.24,
+    /* Weak9-C: the card's own minimum-payment share travels with the
+       record; the settlement reads it instead of a flat 5%. */
+    minPaymentPct: Number(spec.minPaymentPct) > 0 ? Number(spec.minPaymentPct) : 0.05,
     cashbackRate: spec.cashbackRate ?? 0.01
   });
   recordJournal(S, `Approved for ${spec.name} (${spec.tier.toUpperCase()}) with a ${formatMoney(limitLocal, S.country)} limit, set from your pay, age and credit score. The bank reviews it each year and raises it as your income and record grow, up to ${formatMoney(capLocal, S.country)} on this card.`, 'money');
@@ -2570,7 +2604,7 @@ export function payCreditCard(S, ccId, full = true) {
   const payCard = Math.min(cc.balance, Math.round(convertCurrency(pay, S.country, cardCountry, S.year)));
   walletMove(S, -pay, `Credit card payment: ${cc.name}`, 'bank');
   cc.balance = Math.max(0, Math.round(cc.balance - payCard));
-  if (cc.balance === 0) adjustCreditScore(S, 8);
+  if (cc.balance === 0) cardPayoffScoreGain(S);
   return { ok: true, msg: full ? `Paid ${cc.name} in full: ${formatMoney(pay, S.country)}, balance now ${formatMoney(0, S.country)}.` : `Paid the minimum on ${cc.name}: ${formatMoney(pay, S.country)} toward it, ${formatMoney(Math.round(convertCurrency(cc.balance, cardCountry, S.country, S.year)), S.country)} still owed.` };
 }
 

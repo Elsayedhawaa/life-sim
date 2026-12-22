@@ -46,10 +46,10 @@ for (const year of [1965, 1980, 1995, 2005, 2015, 2025]) {
     const banks = getBanksFor(country, year);
     /* Best certificate, measured independently by switching to each
        bank and reading the rate the Lock button quotes. */
-    let bestCd = Math.max(econ.bankEffectiveCdRate(S, 1), econ.bankEffectiveCdRate(S, 3));
+    let bestCd = Math.max(...[1, 2, 3, 5, 10].map((term) => econ.bankEffectiveCdRate(S, term))); /* weak9 repin: best scans 10y term */
     for (const b of banks) {
       const T = structuredClone(S); T.money.bankName = b.name; T.money.bankId = b.id;
-      bestCd = Math.max(bestCd, econ.bankEffectiveCdRate(T, 1), econ.bankEffectiveCdRate(T, 3));
+      bestCd = Math.max(bestCd, ...[1, 2, 3, 5, 10].map((term) => econ.bankEffectiveCdRate(T, term)));
     }
     assert.ok(Math.abs(econ.bestBankCdRate(S) - bestCd) < 1e-9,
       `${country} ${year}: bestBankCdRate ${econ.bestBankCdRate(S)} is the switched-to best ${bestCd}`);
@@ -83,10 +83,10 @@ assert.ok(probed >= 18 * 6, `probed ${probed} country-era-bank combinations`);
   assert.equal(biz.annualRate, 0.2866, 'Egypt 2025 business loan 28.66% (table 5% floored over best certificate + 1pp)');
   assert.ok(biz.source.includes("the table's subsidised 5.0% sits below the best certificate rate in the country, so the loan prices over the deposit rate"),
     `business source names the floor: ${biz.source}`);
-  /* A legit personal loan where the floor does not bind is unchanged. */
+  /* Weak9: the 10y certificate term lifts the USA floor, so it now binds. */
   const usa = adult('usa', 2025);
-  assert.equal(econ.personalLoanRate(usa), 0.0847, 'USA 2025 personal loan unchanged at 8.47% (anchor + 5.5pp already over the floor)');
-  assert.equal(career.staffLoanTerms(usa).staffRate, 0.0487, 'USA 2025 staff loan 4.87%, still a real perk under 8.47%');
+  assert.equal(econ.personalLoanRate(usa), 0.0857, 'USA 2025 personal loan 8.57% (best 10y certificate + 1.5pp floor binds)'); /* weak9 repin */
+  assert.equal(career.staffLoanTerms(usa).staffRate, 0.0498, 'USA 2025 staff loan 4.98%, still a real perk under 8.57%'); /* weak9 repin */
 }
 
 /* 3. Quote = charge, played in order: borrow at the lowest-factor

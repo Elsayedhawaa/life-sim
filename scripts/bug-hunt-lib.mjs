@@ -3089,13 +3089,19 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
      it. Named residuals, not band-bent: Brazil/Germany-era cheapest
      price/rent sits under the 2025 line (6.5-7.8, era band floor 5);
      India/Brazil era median degree pay is 1.1-1.6 baskets (era dead
-     line 1.0, not the 2025 1.5); only the UK estate tax is modelled
-     and disclosed as such, so a 20m estate elsewhere pays none
-     (estate-tax-wide measures that absence); Egypt idle ultra wealth
+     line 1.0, not the 2025 1.5); Egypt idle ultra wealth
      grows nominally at the savings rate (idle-wealth-tier judges it
      against that rate, real terms named not judged); a German cafe
      held 3-5 years returns under its capital (cafe-exit-holding
-     dead line is annualised, the figure is in the detail). */
+     dead line is annualised, the figure is in the detail).
+     Weak9-D residuals closed: estate tax is modelled beyond the UK
+     (estateShares owns the schedules; estate-tax-wide/-modelled pin
+     them); Japan property tax is on the assessed-value basis, so its
+     net rent yield clears the near-zero line; era rent rides the
+     modelled rent factor, so era price/rent no longer sits on the
+     floor. The German cafe fixture is a part-time owner paying five
+     full wages: cafe-exit-owner-fulltime measures the same cafe with
+     the owner working it, which survives to a sale. */
   const settleMonths = (S, n) => {
     let net = 0; const y0 = S.year;
     for (let m = 0; m < n; m++) {
@@ -3143,9 +3149,10 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
   /* Rent vs buy by era, at the price actually charged in that era
      (buyProperty era-scales the catalogue price; the 2026 sticker
      against era rent is not a ratio anyone faced). Era floor is 5,
-     not the 2025 line of 8: Brazil's cheapest listing sits at
-     6.5-6.7 in every era and Britain's at 5.1 in 1965, a gross
-     yield over 20% would be the printer. */
+     not the 2025 line of 8. Weak9-D: era rent rides the modelled
+     rent factor (geometric mean of CPI and house prices), so
+     Brazil's cheapest listing and Britain 1965 no longer sit on
+     the floor; a gross yield over 20% would still be the printer. */
   for (const year of [1965, 1980, 1995, 2005]) for (const country of BALANCE_COUNTRIES) {
     probe('rent-vs-buy-era', country, year, () => {
       const S = balanceAdult(country, year);
@@ -3272,12 +3279,42 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
     });
   }
 
-  /* Inheritance-tax drag by estate size (UK, the one modelled tax):
+  /* Weak9-D additive: the German cafe residual diagnosed. The
+     holding fixture launches part-time (owner 18h, revenue x0.6)
+     while paying five full German wages, and the cafe dies inside
+     three years. The same cafe with the owner working it full-time
+     must survive to a sale in Germany, Britain and the USA: the
+     residual is the fixture's hours against German labour cost,
+     named, not a country where a cafe cannot trade. Household net
+     still carries three years of living costs with no salary, so
+     the band is survival + a real sale, not a return line. */
+  for (const country of ['deu', 'gbr', 'usa']) {
+    probe('cafe-exit-owner-fulltime', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const capital = c0 - S.money.cash;
+      biz.setBusinessMode(S, S.career.businesses[0].id, 'full_time');
+      const net = settleMonths(S, 36);
+      const alive = S.career.businesses[0];
+      const c1 = S.money.cash;
+      const rs = alive && !alive.dead ? biz.sellBusiness(S, alive.id) : { ok: false, msg: 'closed inside the holding period' };
+      const proceeds = S.money.cash - c1;
+      const total = (net + proceeds) / capital;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: !!(alive && !alive.dead && rs.ok && proceeds > 0),
+        value: f(total),
+        detail: `cafe capital ${Math.round(capital)}, owner full-time, held 3 settled years: household net ${Math.round(net)} (three years of living costs, no salary, named) + sale ${Math.round(proceeds)}${rs.ok ? '' : ` (no sale: ${rs.msg})`} = ${f(total)}x capital (band: survives to a real sale; the part-time fixture's German death is hours against labour cost, not a dead country)` };
+    });
+  }
+
+  /* Inheritance-tax drag by estate size (UK schedule):
      effective rate must climb with size toward the 40% marginal
      rate and never pass it. Charity comes off first, so a 10%
-     charity will must cut the tax. Elsewhere a 20m estate pays no
-     estate tax — disclosed in the estate card, measured here so
-     the absence is a named residual, not an assumption. */
+     charity will must cut the tax. Other countries' modelled
+     schedules are pinned by estate-tax-wide/-modelled below. */
   for (const [cash, lo, hi] of [[100000, 0, 0], [500000, 0.1, 0.2], [1000000, 0.2, 0.32], [5000000, 0.32, 0.39], [20000000, 0.36, 0.4]]) {
     probe('inheritance-tax-drag', 'gbr', 2025, () => {
       const S = balAdult('gbr', cash);
@@ -3298,13 +3335,34 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       value: giving.tax,
       detail: `UK estate ${giving.gross} with a 10% charity will: charity ${giving.charity}, tax ${giving.tax} against ${plain.tax} with no charity (band: charity is 10% of gross and cuts the tax, charity comes off first)` };
   });
-  for (const country of ['usa', 'egy', 'deu', 'jpn']) {
+  /* Weak9-D: estate tax modelled beyond the UK (estateShares owns
+     the schedules, labelled estimates). A 20m estate: the USA pays
+     40% over its 13.99m exemption, Germany its class-I brackets over
+     400k, Egypt none (no such tax), Japan none at this size (under
+     the 36m yen basic deduction). Distributable + tax reconciles. */
+  for (const [country, lo, hi] of [['usa', 0.08, 0.16], ['egy', 0, 0], ['deu', 0.18, 0.30], ['jpn', 0, 0]]) {
     probe('estate-tax-wide', country, 2025, () => {
       const S = balAdult(country, 20000000);
       const rec = companyEstate.buildPlayerEstateRecord(S);
-      return { pass: rec.tax === 0 && Math.abs(rec.settlement.distributable - rec.gross) <= 2,
-        value: rec.tax,
-        detail: `estate ${rec.gross} in ${country}: estate tax ${rec.tax}, distributable ${rec.settlement.distributable} (band: no tax modelled here at any size — only the UK pays this tax in the game, disclosed on the estate card; named residual)` };
+      const eff = rec.gross > 0 ? rec.tax / rec.gross : 0;
+      const reconciles = Math.abs(rec.settlement.distributable + rec.tax + rec.charity - rec.gross) <= 2;
+      return { pass: reconciles && eff >= lo && eff <= hi,
+        value: Math.round(eff * 1000) / 1000,
+        detail: `estate ${rec.gross} in ${country}: modelled estate tax ${rec.tax} = effective ${Math.round(eff * 1000) / 1000} (band ${lo}-${hi}), distributable ${rec.settlement.distributable}, reconciles: ${reconciles}` };
+    });
+  }
+  /* Weak9-D additive: the rest of the modelled schedules at the same
+     20m size, plus Switzerland modelled as none (cantonal, direct
+     heirs exempt in most cantons). */
+  for (const [country, lo, hi] of [['fra', 0.30, 0.45], ['nld', 0.15, 0.22], ['ita', 0.02, 0.05], ['bra', 0.03, 0.05], ['tur', 0.03, 0.06], ['che', 0, 0]]) {
+    probe('estate-tax-modelled', country, 2025, () => {
+      const S = balAdult(country, 20000000);
+      const rec = companyEstate.buildPlayerEstateRecord(S);
+      const eff = rec.gross > 0 ? rec.tax / rec.gross : 0;
+      const reconciles = Math.abs(rec.settlement.distributable + rec.tax + rec.charity - rec.gross) <= 2;
+      return { pass: reconciles && eff >= lo && eff <= hi,
+        value: Math.round(eff * 1000) / 1000,
+        detail: `estate ${rec.gross} in ${country}: modelled estate tax ${rec.tax} = effective ${Math.round(eff * 1000) / 1000} (band ${lo}-${hi}, schedule labelled an estimate on the estate card), distributable ${rec.settlement.distributable}, reconciles: ${reconciles}` };
     });
   }
 
@@ -3460,6 +3518,372 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
         detail: `most the bank books over 5 years at 1x/2x/4x basket salary: ${m1}/${m2}/${m4} against a flat ceiling of ${ceiling} (band rising, 1x under 60% of ceiling, 4x reaches 80%; small-cash fixture, affordability is the moving tier)` };
     });
   }
+  /* ---- Weak9 slice E expansion: family, business and banking chains
+     the 1145 did not settle. Family: what children, a working spouse,
+     helping parents and divorcing with children actually cost or add
+     over a settled year against clones, and how an estate dilutes
+     from one child to three. Business: the footfall trades in the
+     four balance countries they were not probed in, manager against
+     self-run over three settled years, the pricing/bonus operations
+     settled against doing nothing, and a cafe launched partly on a
+     personal loan against the same cafe launched on cash. Banking:
+     the credit score pricing the loan (the fix in this slice: it
+     gated approval but priced nothing), loan term against total
+     cost, a three-year certificate settled to maturity, a year of
+     missed payments against a year of paid ones, an overdraft year
+     against a zero-cash clone, and the FX round trip.
+     Named residuals, not band-bent: premium pricing trails doing
+     nothing in all eight countries (the +9% takings do not cover
+     what the toggle costs in settlement; business slice owns the
+     operation), a manager-run cafe in Egypt returns well under its
+     capital over three years (manager wage against Egyptian cafe
+     margins), Egypt/India/Brazil certificate curves invert (the
+     three-year rate sits under the one-year rate, named in the
+     detail), and convertCurrency carries no spread, so the FX round
+     trip returns the whole amount (fees live in remittance, not in
+     unit conversion). Bands stated per probe; fixtures named. */
+  const addProbeKid = (S, i, age) => {
+    const id = `weak9_kid_${i}`;
+    S.people[id] = { id, firstName: `Kid${i}`, familyName: 'Probe', fullName: `Kid${i} Probe`,
+      age, alive: true, gender: i % 2 ? 'm' : 'f', role: i % 2 ? 'son' : 'daughter',
+      residenceCountry: S.country, nationality: S.country, citizenships: [S.country],
+      city: S.city, rel: { affection: 80, trust: 80 } };
+    S.relations.childIds = [...(S.relations.childIds || []), id];
+  };
+  const marriedRich = country => marriedIn(country, balBasket(balanceAdult(country, 2025)) * 12 * 60);
+
+  /* Children, settled: the same married household with no child, one
+     child of 3, and three children of 3/8/14, a settled year each.
+     One child must cost a real share of a basket-year (under a fifth
+     is a free child, over nine-tenths a second household), three
+     must cost more than one, and each of the three must cost less
+     than the only child did (shared roof, shared pot). */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('child-cost-settled', country, 2025, () => {
+      const mk = n => { const S = marriedRich(country); [3, 8, 14].slice(0, n).forEach((a, i) => addProbeKid(S, i, a)); return S; };
+      const A = mk(0), B = mk(1), C = mk(3);
+      const basketYr = balBasket(A) * 12;
+      const na = settleMonths(A, 12), nb = settleMonths(B, 12), nc = settleMonths(C, 12);
+      const one = (na - nb) / basketYr, three = (na - nc) / basketYr;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: one >= 0.2 && one <= 0.9 && three > one && three / 3 < one,
+        value: f(one),
+        detail: `married household settled a year: one child of 3 costs ${f(one)} basket-years, three children (3/8/14) cost ${f(three)} (${f(three / 3)} each, band one 0.2-0.9, three over one, each of three under the only child); married 60-basket-year fixture` };
+    });
+    /* A working spouse, settled: spouse pay of two baskets a month
+       against the same spouse earning nothing. The shared pot must
+       gain a real share (over 0.3 basket-years) and never the whole
+       wage (the spouse keeps a share under every household split). */
+    probe('spouse-income-share', country, 2025, () => {
+      const mk = inc => {
+        const S = marriedRich(country);
+        const sp = S.people[S.relations.spouseIds[0]];
+        if (sp?.career) sp.career.monthlyIncomeNative = inc;
+        return S;
+      };
+      const basketMo = balBasket(mk(0));
+      const A = mk(0), B = mk(basketMo * 2);
+      const gain = (settleMonths(B, 12) - settleMonths(A, 12)) / (basketMo * 12);
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: gain >= 0.3 && gain <= 1.6, value: f(gain),
+        detail: `spouse earning two baskets a month adds ${f(gain)} basket-years over a settled year against the same spouse earning nothing (band 0.3-1.6: a real shared-pot share, never the whole two-basket wage); married fixture, household split as the country defaults` };
+    });
+    /* Helping parents, settled: both parents alive with no income
+       against both dead, same 4x-basket salary. Family help must
+       cost a real share of a basket-year and stay under one. */
+    probe('family-help-settled', country, 2025, () => {
+      const mk = alive => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = balBasket(S) * 12 * 20; S.money.savings = 0;
+        hireAtMultiple(S, 4);
+        for (const id of [S.relations.fatherId, S.relations.motherId]) {
+          const p = S.people[id];
+          if (p) { p.alive = alive; if (p.career) p.career.monthlyIncomeNative = 0; }
+        }
+        return S;
+      };
+      const A = mk(false), B = mk(true);
+      const cost = (settleMonths(A, 12) - settleMonths(B, 12)) / (balBasket(A) * 12);
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: cost >= 0.1 && cost <= 1, value: f(cost),
+        detail: `both parents alive with no income cost ${f(cost)} basket-years over a settled year against both dead (band 0.1-1, help is real and bounded); 4x-basket salary fixture` };
+    });
+    /* Divorcing with two children, settled: the divorce year against
+       staying married, scene choice and monthly family tick included
+       (settlement alone never finalises a divorce). The cost may sit
+       under zero where support received and a second household's
+       costs net out, but not under -0.3 basket-years (divorce as a
+       printer) and not over 1.2 (divorce as ruin on this fixture). */
+    probe('divorce-kids-settled', country, 2025, () => {
+      const A = marriedRich(country);
+      addProbeKid(A, 0, 6); addProbeKid(A, 1, 10);
+      const B = clone(A);
+      const plan = fam.initiateDivorce(B);
+      if (B.activeScene) resolveActiveSceneChoice(B, 0);
+      let na = 0, nb = 0;
+      for (let i = 0; i < 12; i++) {
+        A.year = 2026; A.month = i + 1; econ.settleHouseholdMonth(A); fam.tickMarriageAndFamilyMonthly(A);
+        na += A.money.lastMonthSummary?.net || 0;
+        B.year = 2026; B.month = i + 1; econ.settleHouseholdMonth(B); fam.tickMarriageAndFamilyMonthly(B);
+        nb += B.money.lastMonthSummary?.net || 0;
+      }
+      const cost = (na - nb) / (balBasket(A) * 12);
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: plan.ok && !B.relations.spouseIds.length && B.relations.exSpouseIds.length === 1
+          && cost >= -0.3 && cost <= 1.2,
+        value: f(cost),
+        detail: `divorce year with children of 6 and 10 costs ${f(cost)} basket-years against staying married (band -0.3..1.2), spouse -> ex-spouse: ${!B.relations.spouseIds.length && B.relations.exSpouseIds.length === 1}; married fixture, scene choice taken, family tick monthly` };
+    });
+    /* Estate dilution: one child against three, same estate. The
+       spouse's share must not move with the child count, the lines
+       must sum to the distributable estate both times, and each of
+       three children must take no more than the only child took. */
+    probe('estate-dilution', country, 2025, () => {
+      const recFor = n => {
+        const S = marriedRich(country);
+        S.money.cash = balBasket(S) * 12 * 20; S.money.savings = 0;
+        for (let i = 0; i < n; i++) addProbeKid(S, i, 10 + i);
+        return companyEstate.buildPlayerEstateRecord(S);
+      };
+      const one = recFor(1), three = recFor(3);
+      const linesOf = rec => rec.settlement.lines || [];
+      const sumOk = rec => Math.abs(linesOf(rec).reduce((n, l) => n + (l.amount || 0), 0)
+        - rec.settlement.distributable) <= Math.max(4, linesOf(rec).length * 2);
+      const spouseOf = rec => linesOf(rec).find(l => /wife|husband|spouse/i.test(l.relation || ''))?.fraction ?? null;
+      const kidOf = rec => linesOf(rec).filter(l => /son|daughter/i.test(l.relation || ''))
+        .map(l => l.fraction || 0);
+      const k1 = kidOf(one), k3 = kidOf(three);
+      const f = v => v == null ? 'none' : Math.round(v * 1000) / 1000;
+      return { pass: sumOk(one) && sumOk(three) && k1.length === 1 && k3.length === 3
+          && Math.abs((spouseOf(one) ?? -1) - (spouseOf(three) ?? -2)) <= 0.001
+          && k3.every(x => x <= k1[0] + 0.001),
+        value: k3.length ? Math.round(k3[0] * 1000) / 1000 : null,
+        detail: `estate of 20 basket-years: spouse share ${f(spouseOf(one))} with one child and ${f(spouseOf(three))} with three (band unmoved), only child ${k1.map(f).join(',')} against each of three ${k3.map(f).join(',')} (band each no more), lines reconcile both times: ${sumOk(one) && sumOk(three)}` };
+    });
+  }
+
+  /* Footfall trades in the four balance countries the first footfall
+     sweep did not reach (gbr/deu/ind/jpn), same rich owner and the
+     same printer line, with a dead line under it. */
+  for (const trade of ['restaurant', 'bakery', 'salon', 'bookstore']) {
+    for (const country of ['gbr', 'deu', 'ind', 'jpn']) {
+      probe(`footfall-roi-wide-${trade}`, country, 2025, () => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+        const c0 = S.money.cash;
+        const r = biz.createBusiness(S, trade, 'Balance Probe Shop');
+        if (!r.ok) return { pass: true, value: null, detail: `${trade} launch refused for capital on 30 basket-years, charged ${Math.round(c0 - S.money.cash)}: ${r.msg}` };
+        const capital = c0 - S.money.cash;
+        const roi = Math.round(1000 * settleMonths(S, 12) / capital) / 1000;
+        return { pass: roi <= 0.65 && roi >= -2, value: roi,
+          detail: `${trade} capital ${Math.round(capital)}, first-year household ROI ${roi} (band -2..0.65, the footfall printer line with a dead line under it)` };
+      });
+    }
+  }
+  for (const country of BALANCE_COUNTRIES) {
+    /* Manager against self-run, three settled years: paying a
+       manager must trail running it yourself (the wage is real) by
+       no more than two capitals, and the self-run cafe must not
+       print over the holding period. Egypt's manager figure is the
+       named residual in the header. */
+    probe('manager-vs-self-3yr', country, 2025, () => {
+      const mk = mgr => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+        const ev = biz.evaluateBusinessLaunch(S, biz.findVentureRow(S, 'cafe'));
+        const opts = mgr ? { runBy: 'manager', manager: { name: 'Probe Manager', skill: 50, wage: ev.managerWageEstimateLocal, loyalty: 60, policy: 'safe' } } : {};
+        const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe', opts);
+        return { S, r, capital: balBasket(S) * 12 * 30 - S.money.cash };
+      };
+      const A = mk(false), B = mk(true);
+      if (!A.r.ok || !B.r.ok) return { pass: false, value: null, detail: `self launch ${A.r.ok ? 'opened' : A.r.msg}; manager launch ${B.r.ok ? 'opened' : B.r.msg}` };
+      const selfRoi = settleMonths(A.S, 36) / A.capital;
+      const mgrRoi = settleMonths(B.S, 36) / B.capital;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: mgrRoi <= selfRoi + 0.25 && mgrRoi >= selfRoi - 2 && selfRoi <= 2.5,
+        value: f(mgrRoi - selfRoi),
+        detail: `cafe held three settled years: self-run household net ${f(selfRoi)}x capital, manager-run ${f(mgrRoi)}x, manager trails by ${f(selfRoi - mgrRoi)}x capital (band trails by -0.25..2, self-run under 2.5x over three years); manager wage at the launch estimate` };
+    });
+    /* The two run operations, settled against doing nothing for a
+       year. Neither may print (over +0.2x capital in a year from a
+       toggle) nor crater (under -0.2x). Premium pricing trailing in
+       every country is the named residual in the header. */
+    probe('business-ops-settled', country, 2025, () => {
+      const mk = op => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+        const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+        const b = S.career.businesses[0];
+        const or = op && b ? biz.runBusinessOp(S, b.id, op) : null;
+        return { S, r, or, capital: balBasket(S) * 12 * 30 - S.money.cash };
+      };
+      const A = mk(null), B = mk('pricing'), C = mk('bonus');
+      if (!A.r.ok || !B.or?.ok || !C.or?.ok)
+        return { pass: false, value: null, detail: `launch ${A.r.ok ? 'opened' : A.r.msg}; pricing ${B.or?.msg}; bonus ${C.or?.msg}` };
+      const na = settleMonths(A.S, 12);
+      const dPrice = (settleMonths(B.S, 12) - na) / B.capital;
+      const dBonus = (settleMonths(C.S, 12) - na) / C.capital;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: dPrice >= -0.2 && dPrice <= 0.2 && dBonus >= -0.2 && dBonus <= 0.2,
+        value: f(dPrice),
+        detail: `cafe first settled year against doing nothing: premium pricing ${f(dPrice)}x capital, team bonus ${f(dBonus)}x capital (band -0.2..0.2 each: no toggle prints, none craters)` };
+    });
+    /* A cafe launched partly on borrowed money: same start, same
+       cafe, one clone first takes a five-year personal loan at the
+       ceiling (capped at five basket-years). After three settled
+       years the borrowed clone's net-worth gain must trail the cash
+       clone's by the interest, and by no more than four-fifths of
+       the amount borrowed (Egypt's rate is the deep end, named). */
+    probe('leverage-cafe-settled', country, 2025, () => {
+      const mk = borrow => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+        hireAtMultiple(S, 4);
+        let loan = null, amt = 0;
+        if (borrow) {
+          amt = Math.min(econ.personalLoanCeilingLocal(S), balBasket(S) * 12 * 5);
+          loan = econ.takePersonalLoan(S, amt, 5);
+        }
+        const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+        return { S, r, loan, amt };
+      };
+      const A = mk(false), B = mk(true);
+      if (!A.r.ok || !B.r.ok || !B.loan?.ok)
+        return { pass: false, value: null, detail: `cash launch ${A.r.ok ? 'opened' : A.r.msg}; loan ${B.loan?.ok ? 'booked' : B.loan?.msg}; borrowed launch ${B.r.ok ? 'opened' : B.r.msg}` };
+      const nwA0 = computeNetWorthLocal(A.S), nwB0 = computeNetWorthLocal(B.S);
+      settleMonths(A.S, 36); settleMonths(B.S, 36);
+      const diff = ((computeNetWorthLocal(B.S) - nwB0) - (computeNetWorthLocal(A.S) - nwA0)) / B.amt;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: diff <= 0 && diff >= -0.8, value: f(diff),
+        detail: `borrowed ${Math.round(B.amt)} over five years into the same cafe: net-worth gain after 36 settled months trails the cash clone by ${f(-diff)}x the amount borrowed (band 0..0.8, leverage costs its interest and no more); 4x-basket salary fixture` };
+    });
+  }
+
+  for (const country of BALANCE_COUNTRIES) {
+    /* The score prices the loan: 580 pays over the 680 rate, 850
+       pays under it, and the booked monthly payment follows the
+       quote. Before this slice all three paid one rate. */
+    probe('credit-score-pricing', country, 2025, () => {
+      const mk = score => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = balBasket(S) * 2; S.money.savings = 0;
+        S.money.creditScore = score;
+        hireAtMultiple(S, 4);
+        return S;
+      };
+      const r580 = econ.personalLoanRate(mk(580));
+      const r680 = econ.personalLoanRate(mk(680));
+      const r850 = econ.personalLoanRate(mk(850));
+      const amt = balBasket(mk(680)) * 12;
+      const booked = score => {
+        const S = mk(score);
+        const r = econ.takePersonalLoan(S, amt, 3);
+        return r.ok ? S.money.loans[S.money.loans.length - 1].monthlyPayment : null;
+      };
+      const m580 = booked(580), m680 = booked(680);
+      const f = r => `${Math.round(r * 10000) / 100}%`;
+      return { pass: r580 > r680 && r580 - r680 <= 0.025 && r850 <= r680
+          && m580 != null && m680 != null && m580 > m680,
+        value: Math.round((r580 - r680) * 10000) / 10000,
+        detail: `personal loan rate at score 580/680/850: ${f(r580)}/${f(r680)}/${f(r850)} (band 580 pays 0..2.5pp over the 680 rate, 850 pays under it; weak9-c symmetric pricing), booked monthly on a basket-year ${m580} against ${m680} at 680; 4x-basket salary fixture` };
+    });
+    /* Term against total cost: stretching a basket-year loan from
+       one year to ten must cut the monthly payment every step and
+       raise the total repaid every step, inside a sane multiple. */
+    probe('loan-term-cost', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 2; S.money.savings = 0;
+      hireAtMultiple(S, 4);
+      const amt = balBasket(S) * 12;
+      const rows = [1, 3, 5, 10].map(yrs => {
+        const C = clone(S);
+        const r = econ.takePersonalLoan(C, amt, yrs);
+        const l = C.money.loans[C.money.loans.length - 1];
+        return r.ok && l ? { yrs, monthly: l.monthlyPayment, total: l.monthlyPayment * l.remainingMonths / amt } : null;
+      });
+      const ok = rows.every(Boolean)
+        && rows.every((row, i) => i === 0 || (row.monthly < rows[i - 1].monthly && row.total > rows[i - 1].total))
+        && rows[3].total >= 1.3 && rows[3].total <= 3.4;
+      return { pass: ok, value: rows[3] ? Math.round(rows[3].total * 100) / 100 : null,
+        detail: `borrow a basket-year over 1/3/5/10 years: ${rows.map(row => row ? `${row.yrs}y ${row.monthly}/mo total ${Math.round(row.total * 100) / 100}x` : 'refused').join(', ')} (band monthly falls and total rises every step, ten-year total 1.3-3.4x principal); 4x-basket salary fixture` };
+    });
+    /* A three-year certificate settled to maturity: monthly coupons
+       ledger to principal x rate x 3, principal returns, nothing is
+       left held. The three-year rate against the one-year rate is
+       named where the curve inverts. */
+    probe('certificate-term-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const amt = balBasket(S) * 12;
+      S.money.cash = amt * 10; S.money.savings = 0;
+      const r = econ.buyBankCertificate(S, amt, 3);
+      const cert = S.money.certificates[S.money.certificates.length - 1];
+      if (!r.ok || !cert) return { pass: false, value: null, detail: `3yr certificate buy refused: ${r.msg}` };
+      settleMonths(S, 37);
+      const interest = (S.ledger || []).filter(l => /certificate interest/i.test(l.label || ''))
+        .reduce((n, l) => n + l.delta, 0);
+      const principalBack = (S.ledger || []).filter(l => /certificate matured/i.test(l.label || ''))
+        .reduce((n, l) => n + l.delta, 0);
+      const expected = amt * cert.annualRate * 3;
+      const rate1 = econ.bankEffectiveCdRate(balanceAdult(country, 2025), 1);
+      const f = x => `${Math.round(x * 10000) / 100}%`;
+      return { pass: S.money.certificates.length === 0 && Math.abs(principalBack - amt) <= 1
+          && Math.abs(interest - expected) <= Math.max(18, expected * 0.02),
+        value: Math.round(cert.annualRate * 10000) / 10000,
+        detail: `3yr certificate ${Math.round(amt)} at ${f(cert.annualRate)} (1yr rate ${f(rate1)}${cert.annualRate < rate1 ? ', curve inverts here, named' : ''}): interest ledgered ${Math.round(interest)} vs principal x rate x 3 = ${Math.round(expected)}, principal back ${Math.round(principalBack)}, certificates left ${S.money.certificates.length}` };
+    });
+    /* A year of missed payments against a year of paid ones, same
+       loan: the missed clone ends in collections with a higher
+       balance and a score at least 100 under the paid clone's. */
+    probe('missed-payment-settled', country, 2025, () => {
+      const mk = cash => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = balBasket(S) * 2; S.money.savings = 0;
+        hireAtMultiple(S, 4);
+        const r = econ.takePersonalLoan(S, balBasket(S) * 12, 3);
+        S.money.cash = cash;
+        S.career.job = null; S.career.employed = false;
+        return { S, r };
+      };
+      const A = mk(balBasket(balanceAdult(country, 2025)) * 12 * 5);
+      const B = mk(0);
+      if (!A.r.ok || !B.r.ok) return { pass: false, value: null, detail: `loan refused: ${A.r.msg || B.r.msg}` };
+      settleMonths(A.S, 12); settleMonths(B.S, 12);
+      const paid = A.S.money.loans[0], missed = B.S.money.loans[0];
+      return { pass: !!missed?.inCollections && (missed?.missedMonths || 0) >= 6
+          && missed.balance > paid.balance
+          && B.S.money.creditScore <= A.S.money.creditScore - 100,
+        value: B.S.money.creditScore - A.S.money.creditScore,
+        detail: `same basket-year loan, no income after booking: paid clone score ${A.S.money.creditScore} balance ${Math.round(paid.balance)}; missed clone score ${B.S.money.creditScore} balance ${Math.round(missed.balance)}, ${missed.missedMonths} missed months, in collections: ${!!missed.inCollections} (band collections, balance higher, score at least 100 under)` };
+    });
+    /* An overdraft year against a zero-cash clone, neither earning:
+       going six baskets under must not end ahead of starting at
+       zero, and the collections plan must have engaged. */
+    probe('overdraft-settled', country, 2025, () => {
+      const mk = cash => {
+        const S = balanceAdult(country, 2025);
+        S.money.cash = cash; S.money.savings = 0;
+        return S;
+      };
+      const basketMo = balBasket(mk(0));
+      const A = mk(0), B = mk(-basketMo * 6);
+      settleMonths(A, 12); settleMonths(B, 12);
+      const gap = (B.money.cash - A.money.cash) / basketMo;
+      const plan = (B.ledger || []).some(l => /collections repayment plan/i.test(l.label || ''));
+      const f = v => Math.round(v * 100) / 100;
+      return { pass: gap <= -4 && gap >= -12 && plan, value: f(gap),
+        detail: `six baskets overdrawn against a zero-cash clone, neither earning: after 12 settled months the overdrawn clone sits ${f(-gap)} baskets behind (band 4-12, the hole does not fill itself), collections plan ledgered: ${plan}` };
+    });
+  }
+  /* The FX round trip carries no spread in unit conversion: fees
+     live in the remittance channels, named in the header. */
+  for (const dest of ['usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn', 'can']) {
+    probe('fx-roundtrip', dest, 2025, () => {
+      const fwd = convertCurrency(10000, 'egy', dest, 2025);
+      const back = convertCurrency(fwd, dest, 'egy', 2025);
+      return { pass: fwd > 0 && Math.abs(back - 10000) <= 1, value: Math.round(back),
+        detail: `10,000 EGP -> ${Math.round(fwd)} in ${dest} -> ${Math.round(back)} EGP back (band whole amount returns: convertCurrency is unit conversion with no spread, fees live in remittance channels, named residual)` };
+    });
+  }
   return probes;
 }
 export function balanceMarkdown(probes) {
@@ -3611,8 +4035,11 @@ export async function runUiSweepProbes() {
   states.elder85 = base('gbr', 2025, 85, 200000);
   states.elder85.career.retired = true;
   { const S = base('egy', 2025, 40, 1000000);
-    econ.takePersonalLoan(S, 500000, 5); S.money.cash = 10;
+    econ.takePersonalLoan(S, 500000, 5);
+    /* Weak9-C: the card opens while the money is still there — approval
+       reads income/liquid now, so the fixture empties cash after. */
     cls.openCreditCard(S, 'cib_classic'); S.creditCards[0].balance = 90000;
+    S.money.cash = 10;
     states.inDebt = S; }
   { const S = base('egy', 2025, 38, 5e7);
     fam.introducePartnerProspect(S);

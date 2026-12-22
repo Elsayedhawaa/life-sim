@@ -137,7 +137,7 @@ for (const country of ['egy', 'gbr', 'usa', 'deu']) {
   settleHouseholdMonth(S);
   const loan = S.money.loans.find(l => l.id === 'l3');
   assert.equal(loan.inCollections, true);
-  assert.equal(loan.balance, 1010, 'late fee is 10 GBP on the GBP balance');
+  assert.equal(loan.balance, 1007, 'late fee is 7 GBP era floor on the GBP balance'); /* weak9 repin */
   assert.equal(loan.country, 'gbr');
 }
 

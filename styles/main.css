@@ -4256,3 +4256,27 @@ div.bd-alert{cursor:default}
    under it; advancing closes the queued reviews (main.js). */
 .year-review-backdrop { pointer-events: none; background: rgba(20, 20, 19, 0.45); }
 .year-review-backdrop .year-review-card { pointer-events: auto; }
+
+/* Weak9-A: the family tree. One row per generation, oldest at the
+   top; people wrap as plain chips so a big family reads on a phone.
+   The dead are muted and carry their years; you are outlined. */
+.ft-tree { margin-top: 14px; }
+.ft-rows { display: flex; flex-direction: column; }
+.ft-row { padding: 10px 0 2px; border-top: 1px solid var(--line-soft); }
+.ft-row:first-child { border-top: none; padding-top: 4px; }
+.ft-row h4 {
+  margin: 0 0 8px; font-size: 0.78rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted);
+}
+.ft-people {
+  list-style: none; margin: 0 0 8px; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.ft-person {
+  border: 1px solid var(--line-soft); border-radius: 8px;
+  background: var(--bg-subtle); padding: 6px 10px; font-size: 0.9rem;
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.ft-you { border-color: var(--ink-muted); }
+.ft-dead { opacity: 0.72; }
+.ft-note { font-size: 0.82rem; margin: 6px 0 2px; }
