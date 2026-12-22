@@ -136,9 +136,15 @@ export function normalizeLandlordState(S, prop) {
    insurance premium as a share of value by cover level, country
    risk, condition and whether a tenant lives there.
    ------------------------------------------------------------------ */
-export const PROPERTY_TAX_RATE = { /* share of value per year, estimate */
+export const PROPERTY_TAX_RATE = { /* share of value per year, estimate.
+  Weak9-D: Japan was 0.010 of market value, which double-counted the
+  base: the real fixed-asset (1.4%) and city-planning (0.3%) taxes fall
+  on the assessed value, roughly 70% of market for the building with
+  the residential-land reduction on top, an effective ~0.6% of market
+  value for a modest apartment. At 1.0% the tax alone ate 45% of a
+  Tokyo tenant's rent and the net yield sat at 0.002. */
   egy: 0.001, sau: 0, uae: 0, gbr: 0.005, usa: 0.011, deu: 0.0035,
-  can: 0.009, aus: 0.005, nld: 0.0015, fra: 0.006, jpn: 0.010,
+  can: 0.009, aus: 0.005, nld: 0.0015, fra: 0.006, jpn: 0.006,
   ita: 0.004, sgp: 0.003, bra: 0.007, ind: 0.003, che: 0.0015,
   swe: 0.003, tur: 0.002
 };
