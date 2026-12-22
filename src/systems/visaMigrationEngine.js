@@ -3,7 +3,8 @@ import { plateFor } from '../core/carPlate.js';
 import { carValueInPlayerMoney } from './carResale.js';
 import {closePlayerLease} from './playerTenancy.js';
 import {recordJobStart, recordJobEnd, recordRepaidLoan} from './deedRecords.js';
-import {endTenancy, clearLivedInMarks} from './propertyLandlord.js';
+import {closeCollectionsDebt} from './collectionsDebt.js';
+import {endTenancy, clearLivedInMarks, homeSaleQuote, coOwnerSaleSplit, handDepositToNewOwner} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
 import {chargeFamilyEducation} from './educationFunding.js';
@@ -161,6 +162,9 @@ function visaApps(S) {
   return S.legal.pendingVisaApplications;
 }
 export function decisionDateWords(readyMonth) {
+  /* Weak11-C: an old record with no decision date has no date to print;
+     "NaN" is not a date. Callers say the date is not on the record. */
+  if (!Number.isFinite(readyMonth)) return '';
   const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const y = Math.floor((readyMonth - 1) / 12), m = readyMonth - y * 12;
   return `${names[m - 1] || ''} ${y}`;
@@ -181,17 +185,23 @@ export function recordVisaDecision(S, app, outcome, reason = '') {
 export function pendingApplicationsView(S) {
   return visaApps(S).map(a => ({
     kind: a.kind, key: a.key,
-    label: a.label || ({ tourist: 'Tourist visa', skilled: 'Work visa', gulf: 'Gulf work visa', study: 'Study abroad', sponsorship: 'Employer sponsorship', citizenship: 'Citizenship', chancenkarte: 'Germany Chancenkarte', golden: 'Golden / premium residency' }[a.kind] || 'Application'),
+    label: a.label || ({ tourist: 'Tourist visa', skilled: 'Work visa', gulf: 'Gulf work visa', study: 'Study abroad', sponsorship: 'Employer sponsorship', citizenship: 'Citizenship', chancenkarte: 'Germany Chancenkarte', golden: 'Golden / premium residency', family: 'Family / spouse residence' }[a.kind] || 'Application'),
     destCountry: a.destCountry || a.study?.dest || null,
     appliedAt: a.appliedAt, readyMonth: a.readyMonth,
     decisionDate: decisionDateWords(a.readyMonth),
-    monthsLeft: Math.max(0, a.readyMonth - visaMonthIndex(S)),
+    /* Weak11-C: no date on the record reads as null, never NaN months. */
+    monthsLeft: Number.isFinite(a.readyMonth) ? Math.max(0, a.readyMonth - visaMonthIndex(S)) : null,
     weeks: a.weeks || null, interview: !!a.interview,
   }));
 }
 export function visaApplicationBlock(S, key, label) {
   const pending = visaApps(S).find(a => a.key === key);
-  if (pending) return `Your ${label} application is already being processed. A decision is due in ${decisionDateWords(pending.readyMonth)} (about ${Math.max(1, pending.readyMonth - visaMonthIndex(S))} month${pending.readyMonth - visaMonthIndex(S) === 1 ? '' : 's'}).`;
+  if (pending) {
+    const due = decisionDateWords(pending.readyMonth);
+    return due
+      ? `Your ${label} application is already being processed. A decision is due in ${due} (about ${Math.max(1, pending.readyMonth - visaMonthIndex(S))} month${pending.readyMonth - visaMonthIndex(S) === 1 ? '' : 's'}).`
+      : `Your ${label} application is already being processed. No decision date is on the record, so it is decided when time next moves.`;
+  }
   const refusal = S.legal.visaRefusals[key];
   const until = refusal ? refusal.refusedAt + refusal.cooldownMonths : 0;
   if (until > visaMonthIndex(S)) return `You were refused recently. You can apply again in ${until - visaMonthIndex(S)} month${until - visaMonthIndex(S) === 1 ? '' : 's'}.`;
@@ -210,6 +220,10 @@ export function withdrawVisaApplication(S, key) {
   if (idx < 0) return { ok: false, msg: 'That application is no longer waiting, so there is nothing to withdraw.' };
   const [app] = apps.splice(idx, 1);
   const label = app.label || 'visa';
+  /* Weak11-C: a withdrawal is an outcome too. Without this record the
+     application vanished from the decisions list and only the journal
+     knew it had ever been open. */
+  recordVisaDecision(S, app, 'withdrawn', 'you withdrew it before a decision, and the fee was not returned');
   recordJournal(S, `Withdrew the ${label} application before a decision. The fee already paid is not returned.`, 'visa');
   return { ok: true, msg: `Withdrew the ${label} application. The fee already paid is not returned.` };
 }
@@ -1030,7 +1044,13 @@ export function gulfChannelLock(S, destCountry, channelId) {
   const border = borderLock(S);
   if (border) return border;
   const pendingGulf = visaApps(S).find(a => a.kind === 'gulf');
-  if (pendingGulf) return `Your ${getCountry(pendingGulf.destCountry).name} application is already being processed. A decision is due in ${decisionDateWords(pendingGulf.readyMonth)}${pendingGulf.destCountry !== destCountry ? '; wait for it before applying to the other Gulf country' : ''}.`;
+  /* Weak11-C: an old waiting record may name no destination or date;
+     the lock says what is on the record instead of crashing the page. */
+  if (pendingGulf) {
+    const destName = ['sau', 'uae'].includes(pendingGulf.destCountry) ? getCountry(pendingGulf.destCountry).name : null;
+    const due = decisionDateWords(pendingGulf.readyMonth);
+    return `Your ${destName ? `${destName} ` : 'Gulf work visa '}application is already being processed.${due ? ` A decision is due in ${due}` : ' No decision date is on the record, so it is decided when time next moves'}${destName && pendingGulf.destCountry !== destCountry ? '; wait for it before applying to the other Gulf country' : ''}.`;
+  }
   if (S.legal.gulfOffer) return 'You already hold a Gulf contract offer. Accept or refuse it first.';
   const gulfBlock = visaApplicationBlock(S, `gulf_${destCountry}`, getCountry(destCountry).name);
   if (gulfBlock) return gulfBlock;
@@ -1168,6 +1188,17 @@ export function processPendingVisaApplications(S) {
   const due = apps.filter(a => a.readyMonth <= visaMonthIndex(S));
   for (const app of due) {
     S.legal.pendingVisaApplications = S.legal.pendingVisaApplications.filter(a => a !== app);
+    /* Weak11-C: a route that moves the player but names no destination
+       on the record refuses on the record; it must not crash the tick
+       and leave the outcome unknown for ever. */
+    const destNeeded = ['skilled', 'gulf', 'golden', 'study'].includes(app.kind);
+    const dest = app.destCountry || app.study?.dest;
+    if (destNeeded && !COUNTRY_IDS.includes(dest)) {
+      recordVisaDecision(S, app, 'refused', 'no destination country was on the application record');
+      recordJournal(S, `Your ${app.label || 'visa'} application was refused: no destination country was on the application record. Apply again on a current route.`, 'visa');
+      if (app.key) visaCooldown(S, app.key, 1);
+      continue;
+    }
     if (app.kind === 'tourist') {
       const spec = CONSULAR_TOURIST_VISAS.find(v => v.id === app.visaId)
         || (String(app.visaId || '').startsWith('visit_') ? visitVisaSpecFor(String(app.visaId).slice(6), S.year) : null);
@@ -1468,7 +1499,11 @@ export function applyGulfWorkChannel(S, destCountry, channelId) {
      both came back, the second offer overwrote the first on the record,
      and the first contract card's buttons then did nothing at all. */
   const otherGulf = visaApps(S).find(a => a.kind === 'gulf');
-  if (otherGulf) return { ok: false, msg: `Your ${getCountry(otherGulf.destCountry).name} application is already being processed. A decision is due in ${decisionDateWords(otherGulf.readyMonth)}; wait for it before applying to the other Gulf country.` };
+  if (otherGulf) {
+    const destName = ['sau', 'uae'].includes(otherGulf.destCountry) ? getCountry(otherGulf.destCountry).name : null;
+    const due = decisionDateWords(otherGulf.readyMonth);
+    return { ok: false, msg: `Your ${destName ? `${destName} ` : 'Gulf work visa '}application is already being processed.${due ? ` A decision is due in ${due};` : ' No decision date is on the record, so it is decided when time next moves;'} wait for it before applying to the other Gulf country.` };
+  }
   if (S.legal.gulfOffer) return { ok: false, msg: 'You already hold a Gulf contract offer. Accept or refuse it first.' };
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
   const feeLocal = Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year));
@@ -1861,13 +1896,29 @@ export function moveHomePreview(S) {
        value, in the home's own money, with the 2.5% sale fee and
        what is owed taken off the net the card names. */
     houses: (S.housing.properties || []).filter(p => p.country === from).map(p => {
-      const valueNative = Math.round(convertCurrency(propertyValueLocal(S, p), S.country, from, S.year));
-      const installmentNative = Math.round(p.nativeInstallmentRemaining || 0);
-      const feeNative = Math.round(valueNative * 0.025);
+      /* Weak11-D: a move-home sale is a real sale, priced by the one
+         sale quote — condition and sitting-tenant discount in the
+         gross, the modelled 2.5% fee, and the PRINCIPAL still owed
+         (not every future instalment with unearned interest). The
+         net is signed: negative equity is a shortfall the seller
+         still owes, never floored to nothing while the debt
+         vanishes with the deed. A staying tenant's deposit is
+         handed to the new owner, and co-owners take their share;
+         both come off what the player keeps. */
+      const tenantNames = [p, ...(p.units || [])].filter(x => x.landlord?.tenant).map(x => x.landlord.tenant.name);
+      const q = homeSaleQuote(S, p, { withTenant: !!p.landlord?.tenant && !p.units?.length });
+      const toNative = n => Math.round(convertCurrency(n, S.country, from, S.year));
+      const valueNative = toNative(q.grossSale);
+      const feeNative = toNative(q.closingFee);
+      const installmentNative = toNative(q.debtPayoff);
+      const depositNative = toNative([p, ...(p.units || [])].reduce((n, x) => n + (x.landlord?.deposit?.held ? Math.max(0, Number(x.landlord.deposit.amountLocal) || 0) : 0), 0));
+      const netNative = valueNative - feeNative - installmentNative - depositNative;
+      const split = coOwnerSaleSplit(p, netNative);
       return {
-        id: p.id, name: p.name, valueNative, installmentNative, feeNative,
-        netNative: Math.max(0, valueNative - feeNative - installmentNative),
-        rentedOut: !!p.rentedOut, tenant: p.landlord?.tenant?.name || null
+        id: p.id, name: p.name, valueNative, installmentNative, feeNative, feeModelled: true,
+        depositNative, netNative, playerNetNative: split.playerNet,
+        coOwners: split.others, shortfallNative: Math.max(0, -split.playerNet),
+        rentedOut: !!p.rentedOut, tenant: tenantNames[0] || null, tenants: tenantNames
       };
     }),
     loans: (S.money.loans || []).filter(l => !l.carId).map(l => ({
@@ -1920,7 +1971,21 @@ export function buildMoveHomeScene(S) {
   /* Old saves: a preview written before the family talk has no stance
      or friends on it. Read both from the record now, once. */
   for (const sp of preview.spouses || []) if (!sp.stance && S.people[sp.id]) sp.stance = moveHomeSpouseStance(S, S.people[sp.id]);
+  /* Old saves: a preview written before shipped-car duty and
+     registration has no ship total. Re-price those cars from the
+     record now, once, so the card never prints or charges NaN. */
+  if ((preview.cars || []).some(c => !Number.isFinite(c.shipTotal))) {
+    const fresh = moveHomePreview(S);
+    preview.cars = (preview.cars || []).map(c => fresh.cars.find(f => f.id === c.id) || c);
+  }
+  /* Weak11-E: a pending record written before decisions/step were
+     stored threw on decisions.family; it restarts at the preview
+     step with the same defaults a fresh pending record carries. */
+  pending.decisions ??= {};
+  pending.decisions.cars ??= {};
+  pending.decisions.houses ??= {};
   pending.decisions.family ??= {};
+  if (!Number.isInteger(pending.step)) pending.step = 0;
   const steps = moveHomeSteps(preview);
   const step = steps[pending.step];
   if (!step) return null;
@@ -1970,11 +2035,11 @@ export function buildMoveHomeScene(S) {
 
   if (step.kind === 'house') {
     const house = preview.houses.find(h => h.id === step.id);
-    return { ...base, title: `Your home there: ${house.name}`, text: `${house.name} in ${fromName} is worth about ${moneyFrom(house.valueNative)}${house.installmentNative ? ` with ${moneyFrom(house.installmentNative)} of instalments still to pay` : ''}${house.tenant ? ` and is let to ${house.tenant}` : ''}. Letting it keeps rent coming in from abroad. Keeping it empty costs upkeep and earns nothing. Selling it pays off what is left on it first. Family living there pays no rent and keeps the place lived in.`, choices: [
+    return { ...base, title: `Your home there: ${house.name}`, text: `${house.name} in ${fromName} is worth about ${moneyFrom(house.valueNative)}${house.installmentNative ? ` with ${moneyFrom(house.installmentNative)} of instalments still to pay` : ''}${house.tenant ? ` and is let to ${house.tenant}` : ''}. Letting it keeps rent coming in from abroad. Keeping it empty costs upkeep and earns nothing. Selling it pays off the principal still owed first, after the modelled 2.5% sale fee${house.depositNative ? ` and handing ${moneyFrom(house.depositNative)} of tenant deposits to the new owner, with the tenant staying` : ''}${house.shortfallNative ? `. It would leave a shortfall of ${moneyFrom(house.shortfallNative)} still owed by you: the debt does not vanish with the deed` : ''}. Family living there pays no rent and keeps the place lived in.`, choices: [
       { label: 'Keep it and let it out', effect: st => advance(st, d => { d.houses[house.id] = 'let'; }) },
       { label: 'Keep it empty', effect: st => advance(st, d => { d.houses[house.id] = 'empty'; }) },
       { label: 'Leave family living in it', effect: st => advance(st, d => { d.houses[house.id] = 'family'; }) },
-      { label: `Sell it · about ${moneyFrom(house.netNative ?? Math.max(0, house.valueNative - house.installmentNative))} after the sale fee and what is owed`, effect: st => advance(st, d => { d.houses[house.id] = 'sell'; }) }
+      { label: house.shortfallNative ? `Sell it · shortfall of ${moneyFrom(house.shortfallNative)} still owed after the modelled sale fee and principal` : `Sell it · about ${moneyFrom(house.playerNetNative ?? house.netNative ?? Math.max(0, house.valueNative - house.installmentNative))} after the modelled sale fee and principal owed`, effect: st => advance(st, d => { d.houses[house.id] = 'sell'; }) }
     ] };
   }
 
@@ -2068,6 +2133,18 @@ function confirmMoveHome(S) {
   if (!pending) return;
   const preview = pending.preview;
   const d = pending.decisions;
+  /* A car or home gained since the preview was never decided
+     about: re-read the decisions on a fresh preview instead of
+     letting the relocation quietly sell or rent it undecided. */
+  const fresh = moveHomePreview(S);
+  const undecided = fresh.cars.some(c => !preview.cars.some(x => x.id === c.id))
+    || fresh.houses.some(h => !preview.houses.some(x => x.id === h.id));
+  if (undecided) {
+    S.pendingMoveHome = { preview: fresh, step: 0, decisions: { cars: {}, houses: {}, loans: 'keep', job: 'notice', family: {} } };
+    recordJournal(S, 'You gained a car or a home since the move-home card was written, so nothing has moved yet. Read the fresh card and decide about each thing first.', 'visa');
+    queueMoveHomeScene(S);
+    return;
+  }
   S.pendingMoveHome = null;
   const fromName = getCountry(preview.from).name;
   const homeName = getCountry(preview.home).name;
@@ -2092,6 +2169,13 @@ function confirmMoveHome(S) {
       if (carInfo.registrationCost > 0) walletMove(S, -carInfo.registrationCost, `Registration of ${car.name} in ${homeName}`, 'lifestyle');
       car.moveDecision = 'ship';
       car.plate = plateFor(preview.home, car.id);
+      /* The registration paid here is on the car's record, in home
+         money, so the garage never asks for it again this year. */
+      car.registration = car.registration || { totalPaid: 0, renewals: 0 };
+      car.registration.paidYear = S.year;
+      car.registration.country = preview.home;
+      car.registration.totalPaid = Math.round((Number(car.registration.totalPaid) || 0)
+        + convertCurrency(carInfo.registrationCost || 0, preview.from, preview.home, S.year));
       recordJournal(S, `${car.name} was shipped home to ${homeName} for ${formatMoney(carInfo.shipTotal, preview.from)} in all: ${formatMoney(carInfo.shipCost, preview.from)} shipping, ${formatMoney(carInfo.dutyCost, preview.from)} import duty (modelled at ${Math.round(carInfo.dutyPct * 100)}% of its value), and ${formatMoney(carInfo.registrationCost, preview.from)} registration. It is on home plates.`, 'money');
     } else if (choice === 'store') {
       car.moveDecision = 'store';
@@ -2138,11 +2222,25 @@ function confirmMoveHome(S) {
       prop.familyUse = true;
       recordJournal(S, `Family will live in ${prop.name} in ${fromName}. No rent comes in, and the place stays lived in and looked after.`, 'money');
     } else if (choice === 'sell') {
-      const net = houseInfo.netNative ?? Math.max(0, Math.round((prop.nativeValue || 0) - (prop.nativeInstallmentRemaining || 0)));
+      /* The quoted player net lands exactly: gross less modelled
+         fee, principal owed, tenant deposits handed over and
+         co-owners' shares. A negative net is charged, not erased:
+         the shortfall stands in your cash (and the collections
+         path) after the deed is gone. */
+      const net = houseInfo.playerNetNative ?? houseInfo.netNative ?? Math.max(0, Math.round((prop.nativeValue || 0) - (prop.nativeInstallmentRemaining || 0)));
+      let depositHanded = 0;
+      for (const x of [prop, ...(prop.units || [])]) if (x.landlord?.tenant) depositHanded += handDepositToNewOwner(S, x);
       S.housing.properties = S.housing.properties.filter(p => p.id !== prop.id);
       if (S.housing.currentHomeId === prop.id) S.housing.currentHomeId = null;
-      if (net > 0) walletMove(S, net, `Sold ${prop.name} in ${fromName} before moving home`, 'money');
-      recordJournal(S, `Sold ${prop.name} in ${fromName}. After what was left on it, ${formatMoney(net, preview.from)} came to you before the move.`, 'money');
+      /* playerNet already has the deposit taken off; handing it
+         over above paid it out, so add it back here to land the
+         quoted figure once, never twice. */
+      const landed = net + Math.round(convertCurrency(depositHanded, S.country, preview.from, S.year));
+      if (landed !== 0) walletMove(S, landed, `Sold ${prop.name} in ${fromName} before moving home`, 'money');
+      const coNote = (houseInfo.coOwners || []).length ? ` Co-owners took their shares: ${houseInfo.coOwners.map(o => `${o.name} ${formatMoney(o.amount, preview.from)}`).join(', ')}.` : '';
+      recordJournal(S, net >= 0
+        ? `Sold ${prop.name} in ${fromName} for ${formatMoney(houseInfo.valueNative, preview.from)}, less the modelled ${formatMoney(houseInfo.feeNative, preview.from)} sale fee and ${formatMoney(houseInfo.installmentNative, preview.from)} of principal still owed${depositHanded ? `, with ${formatMoney(depositHanded, preview.from)} of tenant deposits handed to the new owner and the tenant staying` : ''}. ${formatMoney(net, preview.from)} came to you before the move.${coNote}`
+        : `Sold ${prop.name} in ${fromName} for ${formatMoney(houseInfo.valueNative, preview.from)}, less the modelled ${formatMoney(houseInfo.feeNative, preview.from)} sale fee and ${formatMoney(houseInfo.installmentNative, preview.from)} of principal still owed. The sale left a shortfall of ${formatMoney(-net, preview.from)} still owed by you; it stands on your record after the move, it was not forgiven.${coNote}`, 'money');
     }
   }
 
@@ -2160,7 +2258,7 @@ function confirmMoveHome(S) {
       const due = Math.max(0, Math.min(Math.round(Number(loan.balance) || 0), info.balance));
       const pay = Math.min(due, Math.max(0, Math.floor(S.money.cash)));
       if (pay > 0) { walletMove(S, -pay, `Paid off ${loan.label} before moving home`, 'debt'); loan.balance -= pay; paidOff += pay; }
-      if (loan.balance <= 0) recordRepaidLoan(S, loan);
+      if (loan.balance <= 0) { if (loan.inCollections) closeCollectionsDebt(S, loan, { journal: false }); else recordRepaidLoan(S, loan); }
     }
     S.money.loans = (S.money.loans || []).filter(l => (Number(l.balance) || 0) > 0);
     const stillOwed = preview.loans.reduce((n, info) => {

@@ -8,6 +8,7 @@ import { plateFor } from '../core/carPlate.js';
 import { creditScore } from './familyName.js';
 import { stampRecordCountry, householdAmount, recordAmount, countryOfRecord } from './recordCountry.js';
 import { recordRepaidLoan } from './deedRecords.js';
+import { OVERDRAFT_PLAN_LABEL, OVERDRAFT_PLAN_PURPOSE, COURT_PLAN_SEVERE_MONTHS, collectionsPlanQuote, consolidateOverdraftCollectionsPlans, closeCollectionsDebt } from './collectionsDebt.js';
 import{reviewPersonalReceivables}from'./personalReceivables.js';
 import { hasFortune, payFamilyAllowanceYear, familyPaysCarUpkeep, familyAllowanceMonthly, allowanceCapMonthly } from './familyFortune.js';
 import {closePlayerLease,playerLeaseRefundPreview,reconcilePlayerLease,recordPlayerRentDue,tickPlayerRentalDamage} from './playerTenancy.js';
@@ -84,6 +85,7 @@ import { worldEventEffects, mortgageRateFor, monthlyMortgagePayment, payMultipli
 import { accruePensionMonth, pensionSlipFor, pensionCitizenFor } from './careerMarket.js';
 import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
 import { moneySinkQuote, applyMoneySinkEffects } from './moneySinks.js';
+import { evictionLawFor } from '../data/propertyLandlordData.js';
 
 const LIFESTYLE_MULTS = {
   frugal: 0.74,
@@ -670,6 +672,14 @@ function recordMoveInPlace(S, name, city, district) {
 }
 
 export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
+  /* The deed core itself enforces the ownership gate, so no route
+     that reaches it can skip age, foreigner law or residence. A
+     family gift is exempt: the family hands over a finished asset
+     and no contract is signed by the player. */
+  if (!opts.gift) {
+    const block = propertyOwnershipBlock(S, spec.country, spec.dev || null);
+    if (block) return { ok: false, msg: block };
+  }
   const downInPlayer = Math.round(spec.downInPlayerLocal || 0);
   if (plan) {
     if (S.year <= S.money.bankruptUntilYear) {
@@ -685,7 +695,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   const closing = opts.gift ? { native: 0, pct: 0 } : closingCostsQuote(S, spec.nativeValue, spec.country);
   const closingInPlayer = Math.round(convertCurrency(closing.native, spec.country, S.country, S.year));
   if (!opts.gift && S.money.cash < downInPlayer + closingInPlayer) {
-    return { ok: false, msg: `Need ${formatMoney(downInPlayer + closingInPlayer, S.country)} in cash: ${formatMoney(downInPlayer, S.country)} ${plan ? 'down payment' : 'price'} plus ${formatMoney(closingInPlayer, S.country)} closing costs (notary, transfer tax and registration).` };
+    return { ok: false, msg: `Need ${formatMoney(downInPlayer + closingInPlayer, S.country)} in cash: ${formatMoney(downInPlayer, S.country)} ${plan ? 'down payment' : 'price'} plus ${formatMoney(closingInPlayer, S.country)} closing costs (notary, transfer tax and registration, modelled).` };
   }
   /* opts.gift: the family hands over a finished asset (the caller journals it and moved the value out of the estate): no player payment. */
   const paid = opts.gift ? { ok: true } : (downInPlayer > 0
@@ -693,7 +703,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     : { ok: true });
   if (!paid.ok) return paid;
   if (closingInPlayer > 0) {
-    const closingPaid = purchase(S, closingInPlayer, `Closing costs on ${spec.name} (notary, transfer tax, registration)`, 'cash', { category: 'housing' });
+    const closingPaid = purchase(S, closingInPlayer, `Closing costs on ${spec.name} (notary, transfer tax, registration, modelled)`, 'cash', { category: 'housing' });
     if (!closingPaid.ok) {
       /* A refused completion leaves no phantom home and no kept money:
          the down payment comes back in full. */
@@ -731,7 +741,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     purchaseYear: opts.gift ? null : S.year, purchaseMonth: opts.gift ? null : S.month, /* stamped once at purchase; revaluation moves valueYear, never this */
     boughtYear: opts.gift ? null : S.year, boughtMonth: opts.gift ? null : S.month,
     nativeMonthlyRent: spec.nativeMonthlyRent || 0,
-    closingCostsNative: closing.native, closingCostsPaidLocal: closingInPlayer,
+    closingCostsNative: closing.native, closingCostsPaidLocal: closingInPlayer, closingCostsModelled: !opts.gift,
     rentedOut: !(opts.moveIn !== false && spec.country === S.country),
     nativeInstallmentRemaining: plan ? plan.nativeRemaining : 0,
     installmentRemaining: plan ? Math.round(convertCurrency(plan.nativeRemaining, spec.country, S.country, S.year)) : 0,
@@ -968,7 +978,7 @@ function payDebtWarningTarget(st,key,which){
  walletMove(st,-household,`Paid ${which==='full'?'in full':'the missed payments'}: ${t.name}`,'debt');
  const rec=t.rec;
  if(t.kind==='loan'){rec.balance=Math.max(0,Math.round(rec.balance-native));rec.missedMonths=0;
-  if(rec.balance<=0){st.money.loans=st.money.loans.filter(l=>l!==rec);recordRepaidLoan(st,rec);adjustCreditScore(st,10);}}
+  if(rec.balance<=0){st.money.loans=st.money.loans.filter(l=>l!==rec);if(rec.inCollections)closeCollectionsDebt(st,rec,{journal:false});else{recordRepaidLoan(st,rec);adjustCreditScore(st,10);}}}
  else if(t.kind==='card'){rec.balance=Math.max(0,Math.round(rec.balance-native));rec.missedMonths=0;
   if(rec.balance<=0)adjustCreditScore(st,8);}
  else if(t.kind==='bnpl'){rec.balanceRemaining=Math.max(0,Math.round(rec.balanceRemaining-native));rec.missedMonths=0;
@@ -1427,7 +1437,12 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         debtMissedWarning(S, `missed_bnpl_${plan.id}`, `Second Missed BNPL Split, ${plan.label}`,
           `You have missed two ${plan.label} splits. One more and the plan is cancelled and the balance sent to collections as a loan.`);
       } else if (plan.missedMonths >= 3) {
-        S.money.loans.push({ id: nextId(S, 'loan'), label: `Cancelled BNPL balance: ${plan.label}`, balance: plan.balanceRemaining, monthlyPayment: Math.max(10, Math.round(plan.balanceRemaining / 12)), annualRate: 0.24, remainingMonths: 12, country: planCountry, missedMonths: 0 });
+        /* Weak11-A: the warning and this journal promise collections, and
+           collections means frozen. The record used to carry 24% interest
+           and no inCollections flag, so the "collections loan" kept
+           growing like a fresh loan. One debt, frozen, paid over 12. */
+        const bnplMonthly = Math.max(1, Math.ceil(plan.balanceRemaining / 12));
+        S.money.loans.push({ id: nextId(S, 'loan'), label: `Cancelled BNPL balance: ${plan.label}`, balance: plan.balanceRemaining, monthlyPayment: bnplMonthly, annualRate: 0, remainingMonths: Math.max(1, Math.ceil(plan.balanceRemaining / bnplMonthly)), country: planCountry, missedMonths: 0, inCollections: true, purpose: 'bnpl_collections' });
         recordJournal(S, `${plan.label} was cancelled after 3 missed splits. The remaining ${formatMoney(plan.balanceRemaining, planCountry)} became a collections loan.`, 'money');
         continue;
       }
@@ -2657,6 +2672,10 @@ function settleHouseholdMonthRows(S) {
      A flat-markup loan (auto loan: balance already includes the 1.24x
      markup) accrues NO further interest; a rate loan accrues monthly. */
   repairExitDebtLabels(S);
+  /* Weak11-A: an old save's duplicate overdraft plans fold into one
+     before any of them bills, so the same debt is never charged or
+     cleared twice in one month. */
+  consolidateOverdraftCollectionsPlans(S);
   const remainingLoans = [];
   for (const loan of S.money.loans) {
     if(loan.deferredEducation&&(S.education.university||(loan.deferredPostgrad&&S.postgrad?.active))){remainingLoans.push(loan);continue;}
@@ -2674,10 +2693,11 @@ function settleHouseholdMonthRows(S) {
         if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(payAmt,loanCountry,p.residenceCountry||S.country,S.year);}
         loan.balance = Math.max(0, Math.round(loan.balance - payAmt));
         loan.missedMonths = 0;
+        /* Frozen balance, so the term left is exactly what the payment
+           still buys. It used to stay at its opening figure for life. */
+        loan.remainingMonths = loan.balance > 0 ? Math.max(1, Math.ceil(loan.balance / Math.max(1, Number(loan.monthlyPayment) || 1))) : 0;
         if (loan.balance <= 0) {
-          recordRepaidLoan(S, loan);
-          recordJournalCapped(S, 'collections_cleared', [`Cleared collections debt in full: ${loan.label}.`], 'money', 3);
-          adjustCreditScore(S, 10);
+          closeCollectionsDebt(S, loan);
           continue;
         }
       } else {
@@ -2698,9 +2718,17 @@ function settleHouseholdMonthRows(S) {
           const garnishAmt = Math.min(loan.balance, recordAmount(S, garnishHousehold, loanCountry));
           netDelta -= garnishHousehold;
           summary.debt += garnishHousehold;
+          /* A garnished payment to a person-creditor reaches that person,
+             exactly as a scheduled payment does; it used to vanish. */
+          if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(garnishAmt,loanCountry,p.residenceCountry||S.country,S.year);}
           loan.balance = Math.max(0, Math.round(loan.balance - garnishAmt));
+          loan.remainingMonths = loan.balance > 0 ? Math.max(1, Math.ceil(loan.balance / Math.max(1, Number(loan.monthlyPayment) || 1))) : 0;
+          if (loan.balance <= 0) {
+            recordJournal(S, `Collectors garnished ${formatMoney(garnishHousehold, S.country)} toward ${loan.label}, leaving a protected floor of ${formatMoney(floor, S.country)}.`, 'money');
+            closeCollectionsDebt(S, loan);
+            continue;
+          }
           recordJournal(S, `Collectors garnished ${formatMoney(garnishHousehold, S.country)} toward ${loan.label}, leaving a protected floor of ${formatMoney(floor, S.country)}. ${formatMoney(loan.balance, loanCountry)} is still owed in collections (${loan.collectionsMonths} month${loan.collectionsMonths === 1 ? '' : 's'} there).`, 'money');
-          if (loan.balance <= 0) { recordRepaidLoan(S, loan); recordJournal(S, `Cleared collections debt in full: ${loan.label}.`, 'money'); adjustCreditScore(S, 10); continue; }
         } else if (loan.collectionsMonths === 12 || loan.collectionsMonths % 12 === 0) {
           adjustCreditScore(S, -15);
           recordJournalCapped(S, 'collections_court_order', [`${loan.label} has been in collections for ${loan.collectionsMonths} months with ${formatMoney(loan.balance, loanCountry)} still owed. A court order now stands against you and your credit score fell again; collectors will garnish any cash above the protected floor of ${formatMoney(floor, S.country)}.`], 'money', 3); /* credit still falls yearly; the journal does not repeat it for decades */
@@ -3065,6 +3093,14 @@ function settleHouseholdMonthRows(S) {
     if(S.housing.mode==='rent'&&!rentMissed)S.money.missedRentMonths=0;
     if (S.housing.mode === 'rent'&&rentMissed) {
       S.money.missedRentMonths += 1;
+      /* Weak11-D: the warning names the court and the months left
+         before the lease is lost, in the country's own eviction
+         law, while there is still time to pay the arrears. */
+      if (S.money.missedRentMonths < 3) {
+        const law = evictionLawFor(S.country);
+        const left = 3 - S.money.missedRentMonths;
+        recordJournalCapped(S, 'evict_warning', [`Rent is ${S.money.missedRentMonths} month${S.money.missedRentMonths === 1 ? '' : 's'} unpaid at ${S.housing.currentHomeName}. ${left} more missed month${left === 1 ? '' : 's'} and your landlord can end the lease through ${law.court}. Paying the arrears stops it.`], 'money', 3);
+      }
       if (S.money.missedRentMonths >= 3) {
         S.money.missedRentMonths = 0;
         const oldHome = S.housing.currentHomeName;
@@ -3072,6 +3108,10 @@ function settleHouseholdMonthRows(S) {
         S.housing.evictionCount = (Number(S.housing.evictionCount) || 0) + 1;
         const again = S.housing.evictionCount > 1;
         S.housing.lastEviction = { year: S.year, month: S.month, from: oldHome, again };
+        /* The lost lease is not still the current home: a stale id
+           made every home reader resolve the evicted flat. */
+        S.housing.currentHomeId = null;
+        S.housing.currentHomeUnitId = null;
         if (S.country === S.homeCountry) {
           S.housing.mode = 'parents';
           S.housing.currentHomeName = 'Family Home (After Forcing out)';
@@ -3103,13 +3143,14 @@ function settleHouseholdMonthRows(S) {
 
     /* Slice C: deep insolvency resolves. Consecutive severe months are
        counted on the money record; the card returns (recurring, so caps
-       cannot silence it), and after 24 months below the line a
+       cannot silence it), and after COURT_PLAN_SEVERE_MONTHS (24, the
+       figure the card promises) below the line a
        court-ordered collections plan bites whether declined or not.
        Secured debts and assets are never erased by any of this. */
     const severeThreshold = -eraLocalCost(cObj.monthlyBasket2026.rentStandard * 4, S.country, S.year);
     if (S.money.cash <= severeThreshold) {
       S.money.insolventMonths = (S.money.insolventMonths || 0) + 1;
-      if (S.money.insolventMonths >= 6) {
+      if (S.money.insolventMonths >= COURT_PLAN_SEVERE_MONTHS) {
         applyCollectionsPlan(S, { courtOrdered: true });
       } else if (S.year > S.money.bankruptUntilYear && (S.cooldowns.formal_bankruptcy_filing||0)<=S.turn) {
         queueScene(S, buildInsolvencyScene(S));
@@ -3745,8 +3786,7 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
      enforces — a 12-year-old could buy, and an Egyptian citizen
      bought a Saudi home the foreigner law reserves. Same gates,
      every route. */
-  if (S.player.age < 18) return { ok: false, msg: 'Property ownership opens at 18. Nothing was bought and nothing was charged.' };
-  const ownBlock = foreignerOwnershipBlock(S, targetCountry, null);
+  const ownBlock = propertyOwnershipBlock(S, targetCountry, null);
   if (ownBlock) return { ok: false, msg: ownBlock };
   const list = getHousingFor(targetCountry, S.year);
   const item = list.find(h => h.id === catalogId);
@@ -3794,9 +3834,15 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
   let planKind;
   let annualRate = null;
   if (item.offPlanAvailable) {
-    nativeRemaining = Math.round((nativePrice - nativeDown) * 1.18);
+    /* Total repayments are the price at the term's modelled mark-up,
+       less the down payment already paid — the compound plans'
+       arithmetic, so both builder routes price credit the same. */
+    const markup = developerPlanMarkup(years);
+    nativeRemaining = Math.max(0, Math.round(nativePrice * markup) - nativeDown);
     nativeMonthlyInst = Math.round(nativeRemaining / months);
-    planKind = `${years}-year developer Aqsat`;
+    planKind = `${years}-year developer Aqsat (modelled mark-up ${Math.round((markup - 1) * 100)}% over the cash price)`;
+  } else if (targetCountry === 'egy' && S.year < 2001) {
+    return { ok: false, msg: 'Egypt has no bank mortgage market before the 2001 mortgage law. Buy with cash or a builder instalment plan. Nothing was bought and nothing was charged.' };
   } else {
     /* Weak10-A: priced for this borrower (mortgageRateFor), and the
        approval below reads the monthly payment at that rate. */
@@ -4374,7 +4420,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
 
 export function buyRuralCabin(S){
   if((S.housing?.properties||[]).some(p=>p.catalogId===RURAL_CABIN.id||p.ruralCabin))return{ok:false,msg:'You already own the Woodland Cabin. It is one listing, not a repeat purchase.'};
-  if(S.player.age<18)return{ok:false,msg:'Property ownership opens at18.'};
+  if(S.player.age<18)return{ok:false,msg:'Property ownership opens at 18. Nothing was bought and nothing was charged.'};
   if(S.country!=='usa')return{ok:false,msg:'The rural cabin listing is available while living in the USA.'};
   const price=eraLocalHouseCost(RURAL_CABIN.price2026,'usa',S.year); // v2.45 house-price factor
   const result=finalizePropertyPurchase(S,{catalogId:RURAL_CABIN.id,name:RURAL_CABIN.name,shape:'cabin',country:'usa',city:'Rural Pennsylvania',tier:'modest',rooms:3,areaM2:109,nativeValue:price,nativeMonthlyRent:0,downInPlayerLocal:price},null,{moveIn:false});
@@ -4409,47 +4455,58 @@ export function applyFamilyRescue(S) {
   return { ok: true, amount: offer.amount };
 }
 export function applyCollectionsPlan(S, { courtOrdered = false } = {}) {
-  if (!S || S.money.cash >= 0) return { ok: false };
+  if (!S || !(S.money.cash < 0)) return { ok: false };
   const amount = -S.money.cash;
   S.money.loans = S.money.loans || [];
-  /* Six-lives: ONE active collections plan. A fresh plan every month the
-     cash went negative stacked ~42 plans, each re-hitting the credit
-     score and each billing its own payment on the same shortfall. New
-     overdraft folds into the standing plan: balance grows by exactly
-     the new amount (never double-counted), the payment is re-spread
-     over at most 60 months, and the -120 record hit lands once, when
-     the plan is first opened. */
-  const standing = S.money.loans.find(l => l.inCollections && l.label === 'Collections repayment plan' && (Number(l.balance) || 0) > 0 && (l.country || S.country) === S.country);
-  let monthlyPayment;
-  if (standing) {
-    standing.balance = Math.round((Number(standing.balance) || 0) + amount);
-    standing.remainingMonths = Math.max(Number(standing.remainingMonths) || 0, Math.min(60, Math.ceil(standing.balance / Math.max(1, Number(standing.monthlyPayment) || 1))));
-    standing.monthlyPayment = Math.max(1, Math.ceil(standing.balance / standing.remainingMonths));
+  /* Weak11-A: ONE plan per real overdraft debt, recognised by purpose
+     (legacy label), in any country's money, duplicates included. The
+     quote the card showed is the quote charged here: same function.
+     A standing plan absorbs the new overdraft — balance grows by
+     exactly the new amount, no second credit hit, journal says it is
+     the same plan. A fresh plan, and its -120 hit, happens only when
+     no plan stands. The topup line is capped at three sayings with
+     rotating wordings (journal census: the same line seven times in
+     one life); the first court-ordered topup keeps its own cap key
+     so voluntary topups can never cap the court line away. */
+  const quote = collectionsPlanQuote(S, amount);
+  if (quote.merged) {
+    const standing = consolidateOverdraftCollectionsPlans(S);
+    standing.balance = quote.balance;
+    standing.monthlyPayment = quote.monthlyPayment;
+    standing.remainingMonths = quote.remainingMonths;
+    const firstCourtOrder = courtOrdered && !standing.courtOrdered;
     standing.courtOrdered = standing.courtOrdered || courtOrdered;
-    monthlyPayment = standing.monthlyPayment;
     walletMove(S, amount, 'Overdraft added to your collections repayment plan', 'bank');
     S.money.insolventMonths = 0;
-    recordJournalCapped(S, 'collections_plan_topup', [`Another ${formatMoney(amount, S.country)} overdraft was added to your standing collections plan, now ${formatMoney(standing.balance, S.country)} owed at ${formatMoney(monthlyPayment, S.country)} a month. It is the same plan, not a new one.`], 'money', 3);
-    return { ok: true, amount, monthlyPayment, merged: true, balance: standing.balance };
+    if (firstCourtOrder) {
+      recordJournalCapped(S, 'overdraft_added_court_plan', [`After two years deep in the red, the court added this overdraft to your standing collections plan: ${formatMoney(amount, S.country)} overdraft was added to your standing collections plan, now ${formatMoney(standing.balance, S.country)} owed at ${formatMoney(quote.monthlyPayment, S.country)} a month. It is the same plan, not a new one, and there is no second credit hit.`], 'money', 3);
+    } else {
+      recordJournalCapped(S, 'overdraft_added_plan', [
+        `Another ${formatMoney(amount, S.country)} overdraft was added to your standing collections plan, now ${formatMoney(standing.balance, S.country)} owed at ${formatMoney(quote.monthlyPayment, S.country)} a month. It is the same plan, not a new one, and there is no second credit hit.`,
+        `${formatMoney(amount, S.country)} more overdraft was added to your standing collections plan. The plan now stands at ${formatMoney(standing.balance, S.country)} owed, paid at ${formatMoney(quote.monthlyPayment, S.country)} a month; still the one plan, with no second credit hit.`,
+        `The bank added to your standing collections plan again: ${formatMoney(amount, S.country)} of overdraft, taking it to ${formatMoney(standing.balance, S.country)} owed at ${formatMoney(quote.monthlyPayment, S.country)} a month. No new plan, and no second credit hit.`,
+      ], 'money', 3);
+    }
+    return { ok: true, amount, monthlyPayment: quote.monthlyPayment, merged: true, balance: standing.balance };
   }
-  monthlyPayment = Math.max(1, Math.ceil(amount / 60));
-  S.money.loans.push({
-    id: nextId(S, 'collections'), label: 'Collections repayment plan',
-    balance: amount, monthlyPayment, annualRate: 0, remainingMonths: 60,
+  const plan = {
+    id: nextId(S, 'collections'), label: OVERDRAFT_PLAN_LABEL, purpose: OVERDRAFT_PLAN_PURPOSE,
+    balance: quote.balance, monthlyPayment: quote.monthlyPayment, annualRate: 0, remainingMonths: quote.remainingMonths,
     country: S.country, missedMonths: 0, inCollections: true, courtOrdered
-  });
+  };
+  S.money.loans.push(plan);
   walletMove(S, amount, 'Overdraft moved to a collections repayment plan', 'bank');
-  adjustCreditScore(S, -120);
+  adjustCreditScore(S, quote.creditHit);
   S.money.insolventMonths = 0;
-  recordJournalCapped(S, 'collections_plan', [`${courtOrdered ? 'After two years deep in the red, the court ordered it: ' : ''}Your ${formatMoney(amount, S.country)} overdraft is now a collections debt, paid at ${formatMoney(monthlyPayment, S.country)} a month from income. Your credit record carries it. Secured loans, cards and installments were not erased; they still have to be paid.`], 'money', 3);
-  return { ok: true, amount, monthlyPayment };
+  recordJournal(S, `${courtOrdered ? 'After two years deep in the red, the court ordered it: ' : ''}Your ${formatMoney(amount, S.country)} overdraft is now a collections debt, paid at ${formatMoney(quote.monthlyPayment, S.country)} a month from income. Your credit record carries it. Secured loans, cards and installments were not erased; they still have to be paid.`, 'money');
+  return { ok: true, amount, monthlyPayment: quote.monthlyPayment, merged: false, balance: plan.balance };
 }
 export function buildInsolvencyScene(S){
  const rescue = familyRescueOffer(S);
  const months = S.money.insolventMonths || 0;
- return{key:`formal_bankruptcy_filing_${S.year}_${S.month}`,baseId:'formal_bankruptcy_filing',recurring:true,category:'money',title:'Deep in debt: choose how it resolves',text:`Cash: ${formatMoney(S.money.cash,S.country)}${months?`, ${months} month${months===1?'':'s'} deep in the red`:''}. Every door leaves secured loans, cards, property installments and assets as they are; none of this erases them. Declining is bounded: after 24 months this deep, a court-ordered collections plan applies anyway.`,choices:[
+ return{key:`formal_bankruptcy_filing_${S.year}_${S.month}`,baseId:'formal_bankruptcy_filing',recurring:true,category:'money',title:'Deep in debt: choose how it resolves',text:`Cash: ${formatMoney(S.money.cash,S.country)}${months?`, ${months} month${months===1?'':'s'} deep in the red`:''}. Every door leaves secured loans, cards, property installments and assets as they are; none of this erases them. Declining is bounded: after ${COURT_PLAN_SEVERE_MONTHS} months this deep, a court-ordered collections plan applies anyway.`,choices:[
   {label:'Debt relief / bankruptcy · seven-year credit block',available:()=>S.money.cash<0&&S.year>S.money.bankruptUntilYear,effect:st=>applyCashShortfallRelief(st)},
-  {label:`Collections plan · ${formatMoney(Math.max(1,Math.ceil(-S.money.cash/60)),S.country)} a month, credit record hit`,available:()=>S.money.cash<0,effect:st=>applyCollectionsPlan(st)},
+  {label:(()=>{const q=collectionsPlanQuote(S,Math.max(0,-S.money.cash));return q.merged?`Add to your collections plan · ${formatMoney(q.monthlyPayment,S.country)} a month on ${formatMoney(q.balance,S.country)} owed, no new credit hit`:`Collections plan · ${formatMoney(q.monthlyPayment,S.country)} a month, credit record hit`;})(),available:()=>S.money.cash<0,effect:st=>applyCollectionsPlan(st)},
   ...(rescue?[{label:`Ask ${rescue.rescuer.firstName} for help · they can cover ${formatMoney(rescue.amount,S.country)} from savings`,available:()=>S.money.cash<0,effect:st=>applyFamilyRescue(st)}]:[]),
   {label:'Not yet: sell assets or earn cash first',effect:st=>{st.cooldowns.formal_bankruptcy_filing=st.turn+6;recordJournalCapped(st,'put_off_debt',['You put off resolving the debt. The overdraft, and the count of months deep in the red, remain.'],'money',3);}}
  ]};
@@ -4504,7 +4561,7 @@ export function autoLoanTerms(S) {
 }
 
 export function foreignerOwnershipBlock(S, country, dev = null) {
-  const citizen = (S.legal.citizenships || []).includes(country);
+  const citizen = (S.legal?.citizenships || []).includes(country);
   if (citizen) return '';
   if (country === 'sau' && S.legal.residency?.kind !== 'golden_visa')
     return 'Saudi homes outside the approved zones are for citizens and Premium Residency holders. Nothing was bought.';
@@ -4523,5 +4580,46 @@ export function closingCostsQuote(S, nativePrice, country) {
   /* Phase A: closing costs (notary, transfer tax, registration) are paid
      by citizens too, and every quote that names a first payment includes
      them, so the button never enables for a player who cannot pay. */
-  return { pct, citizen, native: Math.round(nativePrice * pct) };
+  return { pct, citizen, modelled: true, native: Math.round(nativePrice * pct) };
+}
+
+/* Weak11-B/C: ONE ownership gate for every deed route — catalogue,
+   compound, land plot, developer plot and cabin. Cash does not buy
+   round it: a minor cannot sign, foreigner law applies to cash as
+   much as to a plan, and a deed cannot be registered in the country
+   you live in while your residence there is expired or undocumented
+   (the same status that already blocks a lease and a bank loan).
+   Buying in a country you are a citizen of, from abroad, is not
+   blocked by residence where you currently live. Old saves with no
+   legal record read as no citizenship and no expired status, never
+   a crash. */
+export function propertyOwnershipBlock(S, country, dev = null) {
+  if ((Number(S.player?.age) || 0) < 18) return 'Property ownership opens at 18. Nothing was bought and nothing was charged.';
+  const own = foreignerOwnershipBlock(S, country, dev);
+  if (own) return own;
+  const kind = S.legal?.residency?.kind;
+  if (country === S.country && (kind === 'grace_period' || kind === 'undocumented')
+      && !(S.legal?.citizenships || []).includes(country)) {
+    return 'A deed cannot be registered here while your residence status is expired. Regularise your status first. Nothing was bought and nothing was charged.';
+  }
+  return '';
+}
+
+/* Weak11-B: a builder/developer plan's total mark-up by term, the
+   same curve the compound payment plans disclose (2-3y at par, then
+   rising with the years the builder waits). Modelled, and named as
+   modelled wherever the plan is quoted or signed. The catalogue
+   route used a flat 18% on the balance whatever the term, so a
+   3-year and a 12-year plan cost the same. */
+export function developerPlanMarkup(years) {
+  const curve = [[2, 1], [3, 1], [4, 1.02], [5, 1.05], [6, 1.12], [7, 1.18], [8, 1.28], [9, 1.36], [10, 1.45], [12, 1.6]];
+  const y = Math.max(1, Number(years) || 1);
+  if (y <= 2) return 1;
+  for (let i = 1; i < curve.length; i++) {
+    if (y <= curve[i][0]) {
+      const [x0, m0] = curve[i - 1], [x1, m1] = curve[i];
+      return m0 + (m1 - m0) * (y - x0) / (x1 - x0);
+    }
+  }
+  return Math.min(2.2, 1.6 + (y - 12) * 0.06);
 }
