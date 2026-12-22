@@ -22,7 +22,7 @@ const fam = await import('../src/systems/marriageFamilyEngine.js');
 const health = await import('../src/systems/healthDirectorEngine.js');
 const debt = await import('../src/systems/recordedDebtPayments.js');
 const companyEstate = await import('../src/systems/companyEstate.js');
-const { getHousingFor, getUniversitiesFor } = await import('../src/data/institutions.js');
+const { getHousingFor, getUniversitiesFor, getHospitalsFor } = await import('../src/data/institutions.js');
 const { annualUniversityBudget } = await import('../src/data/universityCosts.js');
 const eduFund = await import('../src/systems/educationFunding.js');
 const bizLoans = await import('../src/systems/businessLoans.js');
@@ -32,9 +32,12 @@ const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote } = await import('../src/data/childSupportTables.js');
 const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
-const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
+const { ALL_VACATIONS, V1_MED_TESTS } = await import('../src/data/megaCareerEduMedical.js');
 const landlord = await import('../src/systems/propertyLandlord.js');
 const moneyTruth = await import('../src/systems/moneyTruth.js');
+const bizDecisions = await import('../src/systems/businessDecisions.js');
+const divorceModel = await import('../src/systems/divorceModel.js');
+const custodyCosts = await import('../src/systems/custodyCosts.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -4671,6 +4674,397 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       return { pass: q.ok && q.eligible && r.ok && charged === q.fee,
         value: q.ok ? q.fee : null,
         detail: `${origin}->${dest} permanent residency: fee quote ${q.ok ? q.fee : q.msg} charged ${charged}, capital ${q.ok ? q.capital : '?'} stays invested and uncharged (band fee quote=charge); papers lodged, decision pending: ${r.msg || ''}` };
+    });
+  }
+  /* ---- Weak12 slice E expansion: business decisions, health and
+     insurance, divorce and custody, and the thin-country
+     catalogue (the ten countries outside the balance eight).
+     112 probes: nine families across the balance eight (72) and
+     four thin-country families across ten (40). Quote=charge
+     where a quote exists, settled clones where a month must
+     pass, repeat and insufficient refusals free. Named
+     residuals, not band-bent: a cafe decision's settled return
+     is not judged here (refresh-menu net over six settled
+     months measured 2.6-6.8x its cost on this tree — slice A's
+     balance question, named in the weak12-e test header); the
+     team bonus's settled saving is judged only as no printer
+     (it measured near zero against its cost); a shared-custody
+     support order at equal incomes quotes zero, so the review
+     probe keeps incomes unequal. */
+  const THIN_COUNTRIES = COUNTRY_IDS.filter(c => !BALANCE_COUNTRIES.includes(c));
+  const decisionCafe = country => {
+    const S = balanceAdult(country, 2025);
+    S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+    const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
+    return { S, r, b: S.career.businesses[0] };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    /* Business decisions: every decision the cafe's Decisions
+       list offers, quote=charge on its own clone; every locked
+       one refused free with its reason. */
+    probe('decision-quote-charge', country, 2025, () => {
+      const { S, r, b } = decisionCafe(country);
+      if (!r.ok || !b) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const list = bizDecisions.decisionsForBusiness(S, b);
+      const rows = [];
+      let allOk = list.filter(d => d.available).length >= 7;
+      for (const d of list) {
+        const C = clone(S);
+        const c0 = C.money.cash;
+        const res = bizDecisions.applyDecision(C, C.career.businesses[0], d.id);
+        const charged = c0 - C.money.cash;
+        const ok = d.available ? (res.ok && charged === d.cost) : (!res.ok && charged === 0);
+        if (!ok) allOk = false;
+        rows.push(`${d.id} ${d.available ? `quote ${d.cost}/charged ${charged}` : `locked, refused free (${d.lockReason})`}`);
+      }
+      return { pass: allOk, value: list.filter(d => d.available).length,
+        detail: `${list.length} cafe decisions: ${rows.join('; ')} (band available quote=charge, locked refused free)` };
+    });
+    /* A running decision cannot be bought again, and a decision
+       priced above the cash in hand is refused free, naming the
+       price. */
+    probe('decision-repeat-insufficient', country, 2025, () => {
+      const { S, r } = decisionCafe(country);
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const d = bizDecisions.decisionsForBusiness(S, S.career.businesses[0])
+        .find(x => x.id === 'food_refresh_menu');
+      const first = bizDecisions.applyDecision(S, S.career.businesses[0], 'food_refresh_menu');
+      const c1 = S.money.cash;
+      const again = bizDecisions.applyDecision(S, S.career.businesses[0], 'food_refresh_menu');
+      const repeatCharged = c1 - S.money.cash;
+      const P = clone(S);
+      P.money.cash = d.cost - 1;
+      /* The clone already ran the decision; clear its running
+         record so the refusal judged is the price, not the lock. */
+      const poor = bizDecisions.decisionsForBusiness(P, P.career.businesses[0])
+        .find(x => x.id === 'food_signature_dish');
+      P.money.cash = poor.cost - 1;
+      const pc = P.money.cash;
+      const poorRes = bizDecisions.applyDecision(P, P.career.businesses[0], 'food_signature_dish');
+      return { pass: first.ok && !again.ok && repeatCharged === 0
+          && !poorRes.ok && pc - P.money.cash === 0,
+        value: d.cost,
+        detail: `refresh menu ${d.cost} applied, repeat refused free (${again.msg}); signature dish at ${poor.cost} with one unit less in cash refused free (${poorRes.msg}) (band both refusals free)` };
+    });
+    /* The run operations: team bonus quote=charge with its
+       cooldown, pricing a free toggle that refuses a same-month
+       repeat and toggles back next month, the removed food R&D
+       refused free naming Decisions; settled, the bonus's
+       three-month saving against doing nothing is no printer. */
+    probe('business-op-quote-settled', country, 2025, () => {
+      const { S, r } = decisionCafe(country);
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const B = clone(S);
+      const info = biz.businessOpInfo(B, B.career.businesses[0], 'bonus');
+      const c0 = B.money.cash;
+      const bonus = biz.runBusinessOp(B, B.career.businesses[0].id, 'bonus');
+      const charged = c0 - B.money.cash;
+      const c1 = B.money.cash;
+      const bonusAgain = biz.runBusinessOp(B, B.career.businesses[0].id, 'bonus');
+      const pricing = biz.runBusinessOp(B, B.career.businesses[0].id, 'pricing');
+      const mode1 = B.career.businesses[0].pricingMode;
+      const pricingAgain = biz.runBusinessOp(B, B.career.businesses[0].id, 'pricing');
+      B.month = 2;
+      const pricingBack = biz.runBusinessOp(B, B.career.businesses[0].id, 'pricing');
+      const mode2 = B.career.businesses[0].pricingMode;
+      const rd = biz.runBusinessOp(B, B.career.businesses[0].id, 'rd');
+      /* Settled saving on its own clones: the pricing toggle above
+         would otherwise ride into the settled months and price
+         the bonus by the positioning change. */
+      const A = clone(S), D = clone(S);
+      biz.runBusinessOp(D, D.career.businesses[0].id, 'bonus');
+      const na = settleMonths(A, 3);
+      const nb = settleMonths(D, 3);
+      const saving = nb - na;
+      return { pass: bonus.ok && charged === info.cost && !bonusAgain.ok
+          && c1 - B.money.cash === 0 && pricing.ok && mode1 === 'premium'
+          && !pricingAgain.ok && pricingBack.ok && mode2 === 'value'
+          && !rd.ok && saving <= info.cost && saving >= -info.cost * 0.5,
+        value: Math.round(saving),
+        detail: `team bonus quote ${info.cost} charged ${charged}, repeat on cooldown refused free; pricing premium then value next month, same-month repeat refused; removed R&D refused (${rd.msg}); settled three months the bonus saved ${Math.round(saving)} against doing nothing (band quote=charge, saving -0.5..1x cost, no printer)` };
+    });
+    /* Health: public and private consultation quote=charge on
+       clones, a second checkup the same month refused free,
+       private never under public, and private cover cutting the
+       private bill to a quarter of the list price. */
+    probe('hospital-visit-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const rows = [];
+      let allOk = true;
+      for (const sector of ['public', 'private']) {
+        const C = clone(S);
+        const q = health.hospitalVisitCost(C, sector);
+        const c0 = C.money.cash;
+        const res = health.visitHospitalCheckup(C, sector);
+        const charged = c0 - C.money.cash;
+        const c1 = C.money.cash;
+        const again = health.visitHospitalCheckup(C, sector);
+        const ok = res.ok && charged === q && !again.ok && c1 - C.money.cash === 0;
+        if (!ok) allOk = false;
+        rows.push(`${sector} quote ${q}/charged ${charged}, repeat refused free`);
+      }
+      const listPrivate = health.hospitalVisitCost(S, 'private');
+      const listPublic = health.hospitalVisitCost(S, 'public');
+      const I = clone(S);
+      cls.toggleInsurancePolicy(I, 'health');
+      const insuredPrivate = health.hospitalVisitCost(I, 'private');
+      return { pass: allOk && listPrivate >= listPublic
+          && insuredPrivate === Math.round(listPrivate * 0.25),
+        value: listPrivate,
+        detail: `${rows.join('; ')}; private list ${listPrivate} against public ${listPublic}, insured private ${insuredPrivate} (band quote=charge both sectors, private at or over public, cover leaves a quarter)` };
+    });
+    /* Health cover settled: a year insured against a year not,
+       same household, the extra cash gone is the quoted premium
+       times twelve (inside a tenth either way — the premium
+       rides inside living costs, named); cancelling is free and
+       the visit quote returns to list. */
+    probe('health-premium-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      const B = clone(A);
+      const prem = cls.insurancePremiumLocal(B, 'health');
+      const on = cls.toggleInsurancePolicy(B, 'health');
+      settleMonths(A, 12); settleMonths(B, 12);
+      const extra = A.money.cash - B.money.cash;
+      const ratio = prem > 0 ? extra / (prem * 12) : 0;
+      const cB = B.money.cash;
+      const off = cls.toggleInsurancePolicy(B, 'health');
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: on.ok && prem > 0 && ratio >= 0.9 && ratio <= 1.05
+          && off.ok && B.money.cash === cB
+          && health.hospitalVisitCost(B, 'private') === health.hospitalVisitCost(A, 'private'),
+        value: f(ratio),
+        detail: `health premium ${prem}/mo: settled year insured cost ${Math.round(extra)} more cash than uninsured = ${f(ratio)}x twelve premiums (band 0.9-1.05, premium inside living costs); cancel free, private visit back to list ${health.hospitalVisitCost(B, 'private')}` };
+    });
+    /* Diagnostics: the median unlocked test, the fee the
+       Medical tab prints (its own formula, read here) is the
+       charge, a repeat while the result is pending or done this
+       month is refused free, and one unit short is refused. */
+    probe('diagnostic-quote-charge', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const items = [...V1_MED_TESTS].filter(i => !health.diagnosticLock(S, i))
+        .sort((a, b) => (a.costEGP || 0) - (b.costEGP || 0));
+      const item = items[Math.floor(items.length / 2)];
+      const fee = health.diagnosticFeeLocal(S, 'test', item);
+      const c0 = S.money.cash;
+      const res = health.runDiagnosticTestOrMed(S, 'test', item.id);
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = health.runDiagnosticTestOrMed(S, 'test', item.id);
+      const P = balanceAdult(country, 2025);
+      P.money.cash = fee - 1; P.money.savings = 0;
+      const poor = health.runDiagnosticTestOrMed(P, 'test', item.id);
+      return { pass: items.length >= 20 && res.ok && charged === fee
+          && !again.ok && c1 - S.money.cash === 0
+          && !poor.ok && P.money.cash === fee - 1,
+        value: fee,
+        detail: `${items.length} tests unlocked; median ${item.label} printed fee ${fee} charged ${charged}, repeat refused free (${again.msg}), one unit short refused free (band quote=charge)` };
+    });
+    /* Divorce order, all three custody shapes on clones of one
+       married household with two children: charged is legal
+       fees plus spouse award to the unit, monthly support is
+       the support table's own quote, nights and food share
+       follow the shape, and settling the same order again
+       charges nothing. */
+    probe('divorce-order-quote', country, 2025, () => {
+      const S = marriedIn(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const basket = balBasket(S);
+      S.money.cash = basket * 100; S.money.savings = 0;
+      S.career.job.monthlyGross = basket * 4; S.career.job.salaryLocal = basket * 4;
+      const spouseId = S.relations.spouseIds[0];
+      S.people[spouseId].career = { ...(S.people[spouseId].career || {}),
+        monthlyIncomeNative: basket * 2, savingsLocal: 0 };
+      addProbeKid(S, 0, 6); addProbeKid(S, 1, 10);
+      const rows = [];
+      let allOk = true;
+      for (const [custody, nights] of [['shared', 7], ['player', 11], ['spouse', 3]]) {
+        const C = clone(S);
+        const couple = (C.marriage.couples || []).find(cp =>
+          (cp.partnerIds || []).includes(spouseId)) || C.marriage.couples?.[0];
+        const c0 = C.money.cash;
+        const order = divorceModel.settleGameDivorce(C, C.people[spouseId], couple, { custody });
+        const charged = c0 - C.money.cash;
+        const q = childSupportQuote({ country, year: 2025, children: 2, custody,
+          payerIncome: order.payer === 'player' ? basket * 4 : basket * 2,
+          recipientIncome: order.payer === 'player' ? basket * 2 : basket * 4 });
+        const food = custodyCosts.childFoodEquivalent(C);
+        const c1 = C.money.cash;
+        const again = divorceModel.settleGameDivorce(C, C.people[spouseId], couple, { custody });
+        const ok = charged === order.legalFees + order.spouseAward
+          && order.monthlySupport === q.monthly
+          && C.people.weak9_kid_0.custody?.playerNightsPer14 === nights
+          && Math.abs(food - 2 * nights / 14) < 1e-9
+          && again.id === order.id && c1 - C.money.cash === 0;
+        if (!ok) allOk = false;
+        rows.push(`${custody}: fees ${order.legalFees} + award ${order.spouseAward} = charged ${charged}, support ${order.monthlySupport}/mo from ${order.payer} (table ${q.monthly}), ${nights} nights, food share ${Math.round(food * 100) / 100}`);
+      }
+      return { pass: allOk, value: rows.length,
+        detail: `${rows.join('; ')}; repeat settle free on the same order (band charged and support quote exact, nights and food by shape); married fixture, player 4 baskets, spouse 2, children 6 and 10` };
+    });
+    /* Support arrears settled month by month: three months
+       with nothing available leave exactly three months owing,
+       the fourth month paid in full clears arrears and that
+       month together, no more. */
+    probe('support-arrears-settled', country, 2025, () => {
+      const S = marriedIn(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const basket = balBasket(S);
+      S.money.cash = basket * 100; S.money.savings = 0;
+      S.career.job.monthlyGross = basket * 4; S.career.job.salaryLocal = basket * 4;
+      const spouseId = S.relations.spouseIds[0];
+      S.people[spouseId].career = { ...(S.people[spouseId].career || {}),
+        monthlyIncomeNative: basket * 2, savingsLocal: 0 };
+      addProbeKid(S, 0, 6); addProbeKid(S, 1, 10);
+      const couple = (S.marriage.couples || []).find(cp =>
+        (cp.partnerIds || []).includes(spouseId)) || S.marriage.couples?.[0];
+      const order = divorceModel.settleGameDivorce(S, S.people[spouseId], couple, { custody: 'shared' });
+      let outgoing = 0;
+      for (let i = 0; i < 3; i++) {
+        S.month = 2 + i;
+        outgoing += divorceModel.settleChildSupportMonth(S, 0).outgoing;
+      }
+      const arrears = order.arrears;
+      S.month = 5;
+      const paid = divorceModel.settleChildSupportMonth(S, 1e12);
+      return { pass: order.payer === 'player' && order.monthlySupport > 0
+          && outgoing === 0 && arrears === order.monthlySupport * 3
+          && paid.outgoing === order.monthlySupport * 4 && order.arrears === 0,
+        value: arrears,
+        detail: `shared custody, player pays ${order.monthlySupport}/mo: three months with nothing available paid ${outgoing}, arrears ${arrears}; fourth month paid in full ${paid.outgoing}, arrears now ${order.arrears} (band arrears exact, catch-up is arrears plus the month, no more)` };
+    });
+    /* Support review: filing leaves the order standing, a
+       second filing is refused, completion next month re-quotes
+       from the table at the new incomes with arrears preserved,
+       and another review inside six months is refused. */
+    probe('support-review-gate', country, 2025, () => {
+      const S = marriedIn(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const basket = balBasket(S);
+      S.money.cash = basket * 100; S.money.savings = 0;
+      S.career.job.monthlyGross = basket * 4; S.career.job.salaryLocal = basket * 4;
+      const spouseId = S.relations.spouseIds[0];
+      S.people[spouseId].career = { ...(S.people[spouseId].career || {}),
+        monthlyIncomeNative: basket, savingsLocal: 0 };
+      addProbeKid(S, 0, 6); addProbeKid(S, 1, 10);
+      const couple = (S.marriage.couples || []).find(cp =>
+        (cp.partnerIds || []).includes(spouseId)) || S.marriage.couples?.[0];
+      const order = divorceModel.settleGameDivorce(S, S.people[spouseId], couple, { custody: 'shared' });
+      order.arrears = order.monthlySupport;
+      const before = order.monthlySupport;
+      S.career.job.monthlyGross = basket * 2; S.career.job.salaryLocal = basket * 2;
+      const filed = divorceModel.requestSupportReview(S, order.id);
+      const standing = order.monthlySupport;
+      const dup = divorceModel.requestSupportReview(S, order.id);
+      S.month = Math.min(12, S.month + 2);
+      divorceModel.completeSupportReviews(S);
+      const q = childSupportQuote({ country, year: 2025, children: 2, custody: 'shared',
+        payerIncome: basket * 2, recipientIncome: basket });
+      const tooSoon = divorceModel.requestSupportReview(S, order.id);
+      return { pass: filed.ok && standing === before && !dup.ok
+          && order.monthlySupport === q.monthly && order.monthlySupport < before
+          && order.arrears === before && !tooSoon.ok,
+        value: order.monthlySupport,
+        detail: `player income halved 4->2 baskets, spouse 1: review filed, order stood at ${standing} while pending, duplicate refused (${dup.msg}); completed at ${order.monthlySupport}/mo, the table quote ${q.monthly}, arrears preserved at ${order.arrears}; another review refused (${tooSoon.msg}) (band pending unchanged, re-quote exact, arrears kept)` };
+    });
+  }
+  for (const country of THIN_COUNTRIES) {
+    /* Thin-country housing: cheapest and median listings,
+       move-in quote=charge, lease rent and deposit as quoted,
+       catalogue at least twenty deep. */
+    probe('thin-housing-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 10);
+      S.money.cash = 1e12; S.money.savings = 0;
+      const units = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026);
+      const rows = [];
+      let allOk = units.length >= 20;
+      for (const u of [units[0], units[Math.floor(units.length / 2)]]) {
+        const C = clone(S);
+        const q = econ.rentalMoveInQuote(C, u);
+        const c0 = C.money.cash;
+        const res = econ.rentHousingUnit(C, u.id);
+        const charged = c0 - C.money.cash;
+        const ok = res.ok && charged === q.dueOnSigning
+          && C.housing.monthlyRent === q.monthlyRent
+          && C.housing.playerLease?.deposit === q.deposit;
+        if (!ok) allOk = false;
+        rows.push(`${u.name} due ${q.dueOnSigning}/charged ${charged} rent ${q.monthlyRent} (${Math.round(100 * q.monthlyRent / balBasket(S)) / 100} baskets) deposit ${q.deposit}`);
+      }
+      return { pass: allOk, value: units.length,
+        detail: `${units.length} listings: ${rows.join('; ')} (band quote=charge, lease exact, catalogue 20+)` };
+    });
+    /* Thin-country shop: the median era-available item of
+       every category, quote=charge each on its own clone. */
+    probe('thin-shop-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = 1e12; S.money.savings = 0;
+      const cats = [...new Set(SHOP_MEGA_CATALOG.map(i => i.category))];
+      const rows = [], missing = [];
+      let allOk = true;
+      for (const cat of cats) {
+        const list = SHOP_MEGA_CATALOG
+          .filter(i => i.category === cat && (i.yearFrom == null || i.yearFrom <= 2025)
+            && (!i.yearTo || i.yearTo >= 2025))
+          .map(i => [cls.shopItemPriceLocal(S, i), i])
+          .filter(([p]) => p > 0).sort((a, b) => a[0] - b[0]);
+        if (!list.length) { missing.push(cat); continue; }
+        const [price, item] = list[Math.floor(list.length / 2)];
+        const C = clone(S);
+        const c0 = C.money.cash;
+        const res = cls.purchaseShopCatalogItem(C, item.id);
+        const charged = c0 - C.money.cash;
+        if (!res.ok || charged !== price) allOk = false;
+        rows.push(`${cat} ${item.name} ${price}/${charged}${res.ok ? '' : ' REFUSED'}`);
+      }
+      return { pass: allOk && rows.length >= 10, value: rows.length,
+        detail: `median item of ${rows.length} shop categories, quote/charged: ${rows.join('; ')}${missing.length ? `; not sold in 2025: ${missing.join(', ')}` : ''} (band quote=charge every category)` };
+    });
+    /* Thin-country car and card: modest car quote=charge with
+       cover in place; the cheapest-requirement card opens on
+       catalogue terms. */
+    probe('thin-car-card-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 6);
+      S.money.cash = 1e12; S.money.savings = 0; S.money.creditScore = 800;
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      econ.setAutoInsuranceTier(S, 'tp');
+      const q = econ.modestCarQuote(S);
+      const c0 = S.money.cash;
+      const car = econ.buyModestCarOutright(S);
+      const carCharged = c0 - S.money.cash;
+      const offers = [...cardsOnOffer(S, V1_CREDIT_CARDS)];
+      const spec = [...offers].sort((a, b) => ((a.reqScore || 580) - (b.reqScore || 580))
+        || ((a.apr || 9) - (b.apr || 9)))[0];
+      const opened = spec ? cls.openCreditCard(S, spec.id) : { ok: false, msg: 'no card on offer' };
+      const cc = S.creditCards[0];
+      return { pass: car.ok && carCharged === q.cashTotal && S.cars.length === 1
+          && S.cars[0].name === q.name && offers.length >= 2 && opened.ok && !!cc
+          && cc.catalogId === spec.id && cc.balance === 0
+          && cc.apr === spec.apr && cc.minPaymentPct === spec.minPaymentPct
+          && cc.limit >= Math.min(spec.minLimit, spec.maxLimit)
+          && cc.limit <= Math.max(spec.minLimit, spec.maxLimit) * 1.05,
+        value: q.cashTotal,
+        detail: `modest car ${q.name} quote ${q.cashTotal} charged ${carCharged}; ${offers.length} cards on offer, ${spec ? spec.name : 'none'} opened limit ${cc?.limit} inside catalogue ${spec?.minLimit}-${spec?.maxLimit}, APR and minimum exact (band quote=charge, card terms exact); licence and third-party cover fixture` };
+    });
+    /* Thin-country catalogue depth: jobs, ventures,
+       universities and hospitals are real lists, and the
+       median job this adult can take pays a sane multiple of
+       the living basket. */
+    probe('thin-catalogue-depth', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const jobs = career.listAvailableJobs(S);
+      const elig = jobs.filter(j => career.jobEligibility(S, j).eligible)
+        .sort((a, b) => a.monthlyGross - b.monthlyGross);
+      const med = elig[Math.floor(elig.length / 2)];
+      const ventures = biz.listAllBusinessVentures(S);
+      const unis = getUniversitiesFor(country, 2025);
+      const hosps = getHospitalsFor(country, 2025, S.city);
+      const ratio = med ? med.monthlyGross / balBasket(S) : 0;
+      const f = v => Math.round(v * 100) / 100;
+      return { pass: jobs.length >= 50 && elig.length >= 9 && ventures.length >= 60
+          && unis.length >= 4 && hosps.length >= 9 && ratio >= 1 && ratio <= 8,
+        value: f(ratio),
+        detail: `${jobs.length} jobs (${elig.length} open to this adult, median ${med ? med.title : 'none'} at ${f(ratio)} baskets), ${ventures.length} ventures, ${unis.length} universities, ${hosps.length} hospitals (band lists 50/9/60/4/9 deep, median wage 1-8 baskets)` };
     });
   }
   return probes;
