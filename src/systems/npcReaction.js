@@ -131,6 +131,10 @@ function pickShape(ctx, salt, shapes) {
     ctx.S.seed, ctx.p.id, ctx.kind, salt, ctx.voice,
     ctx.memory?.id || ctx.memory?.summary || '',
     ctx.amount || '', ctx.topic || '',
+    /* The person-card line is stable within a year, then the same
+       memory is said in the person's other words: one exact quote
+       repeated for a decade read as a recording, not a person. */
+    ctx.kind === 'contextual' ? ctx.S.year : '',
   ].join('|');
   return shapes[hashSeed(key) % shapes.length];
 }

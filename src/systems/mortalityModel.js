@@ -13,7 +13,7 @@
 import { hashSeed, clamp } from '../core/rng.js';
 import { recordJournalCapped, recordJournal, walletMove, wealthClassOf } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { convertCurrency } from '../data/economy.js';
+import { convertCurrency, priceFactor, liraDenominationFactor } from '../data/economy.js';
 import { MEDICAL_CONDITIONS } from '../data/institutions.js';
 import { staffTreatmentEligible } from './careerEducationEngine.js';
 
@@ -367,7 +367,15 @@ export function treatmentCostQuote(S, cond, care) {
      discount at all on the public route. */
   const minor = (S.player?.age ?? 18) < 18;
   const baseUsd = cond.treatmentUsd2026 ?? MEDICAL_CONDITIONS.find(c=>c.id===cond.id)?.treatmentUsd2026 ?? 8500;
-  const toLocal = usd => Math.max(0, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
+  /* Weak12-B: treatmentUsd2026 is a 2026 price. Converting it at the
+     played year's exchange rate alone charged a 1970 American the
+     full 2026 dollar bill and a 1970 Egyptian 3,698 EGP for it. The
+     2026 local figure is unchanged (the modelled anchor); earlier
+     years carry it back on the country's own price index, in the
+     denomination people used then. */
+  const toLocal = usd => Math.max(0, Math.round(
+    convertCurrency(usd, 'usa', S.country, 2026)
+    * priceFactor(S.country, S.year) * liraDenominationFactor(S.country, S.year)));
   const fullBill = toLocal(baseUsd);
   let routeUsd = baseUsd, publicPays = 0;
   if (care === 'public') {
@@ -385,9 +393,13 @@ export function treatmentCostQuote(S, cond, care) {
   else if (S.medical?.healthInsurance) { coverShare = 0.45; coverLabel = 'your health cover'; }
   const routeBill = toLocal(routeUsd);
   const youPay = minor ? 0 : Math.round(routeBill * (1 - coverShare));
-  const coverPays = minor ? routeBill : routeBill - youPay;
-  return { care, fullBill, publicPays, routeBill, coverPays: minor ? 0 : coverPays,
-    coverShare, coverLabel: minor ? 'parents and the public system' : coverLabel, youPay };
+  const coverPays = routeBill - youPay;
+  /* Weak12-B: a minor's quote named parents as the payer but returned
+     coverPays 0 at a 0% share, so the itemised line added up to a
+     bill nobody paid. Parents/public carry the whole route bill. */
+  return { care, fullBill, publicPays, routeBill, coverPays,
+    coverShare: minor ? 1 : coverShare,
+    coverLabel: minor ? 'parents and the public system' : coverLabel, youPay };
 }
 export function treatmentCostLocal(S, cond, care) {
   return treatmentCostQuote(S, cond, care).youPay;

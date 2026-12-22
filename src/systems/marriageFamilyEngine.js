@@ -80,7 +80,7 @@ export function introducePartnerProspect(S, channel = 'social') {
   if (S.player.age < 18) return { ok: false, msg: 'Wait until adulthood (18+) for serious courtship.' };
 
   const prof = marriageProfileForPlayer(S);
-  const alreadyMarriedCount = S.relations.spouseIds.length;
+  const alreadyMarriedCount = (S.relations.spouseIds || []).filter(id => S.people[id]?.alive).length; /* a dead spouse on a legacy list is widowhood, not a marriage */
 
   if (alreadyMarriedCount > 0) {
     const path = additionalSpousePath(S, prof);
@@ -1654,7 +1654,12 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   const targetId = spouseId || S.relations.spouseIds[0];
   const spouse = targetId ? S.people[targetId] : null;
   if (!spouse || !S.relations.spouseIds.includes(targetId)) return { ok: false, msg: 'No active spouse.' };
-  if(options.assetMode==='buyout'&&S.money.cash+S.money.savings<divorceBuyoutRequired(S,targetId))return{ok:false,msg:'Not enough liquid cash for the asset buyout and settlement. Save more or choose sale.'};
+  if (!spouse.alive) return { ok: false, msg: `${spouse.firstName} has died. There is no divorce to file; the marriage ended in widowhood.` };
+  if(options.assetMode==='buyout'){
+    const required=divorceBuyoutRequired(S,targetId,{mode,contested:!!options.contested});
+    const liquid=S.money.cash+S.money.savings+(S.money.certificates||[]).reduce((n,c)=>n+Math.max(0,Number(c.principal)||0),0);
+    if(liquid<required)return{ok:false,msg:`Keeping the home and car through a buyout needs ${formatMoney(required,S.country)} in cash, savings and certificates together, contract settlement and legal fees included. Save more or choose sale.`};
+  }
   if(!options.confirmed){
     const children=divorceChildren(S,targetId);
     const planCouple=getCoupleForSpouse(S,targetId);
@@ -1715,7 +1720,10 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
     // Khula returns only the prompt mahr actually received/paid, and waives
     // the deferred remainder (which is why mahrDeferredPaid stays as-is).
     const returnPrompt = S.player.gender === 'f' ? mahrPromptPaid : 0;
-    if (returnPrompt > 0 && S.money.cash >= returnPrompt) {
+    if (returnPrompt > 0 && S.money.cash + S.money.savings < returnPrompt) {
+      return { ok: false, msg: `Khula returns the prompt mahr of ${formatMoney(returnPrompt, S.country)}; you do not hold that in cash and savings together, so nothing was filed or charged.` };
+    }
+    if (returnPrompt > 0) { pullFromSavings(returnPrompt);
       walletMove(S, -returnPrompt, `Returned prompt Mahr under Khula decree`, 'family');
       if (couple) couple.money.mahrPromptPaid = 0;
     } else if (S.player.gender === 'm' && mahrPromptPaid > 0) {
@@ -1849,6 +1857,7 @@ export function teachChild(S, childId) {
     return { ok: false, msg: `Your own Smarts are ${Math.round(S.player.vitals.smarts || 0)}%, teach needs 50%+. Study or read first, then teach.` };
   }
   if(ch.age>=18)return{ok:false,msg:'For adult children, spend time together or go out together.'};
+  if(ch.residenceCountry!==S.country)return{ok:false,msg:'Teaching at the table requires being in the same country.'};
   const used = childOncePerTurn(S, `child_teach_${ch.id}`, ch);
   if (used) return { ok: false, msg: used };
   noteSocialContact(S,ch);
@@ -1885,6 +1894,7 @@ export function helpChildWithHomework(S, childId) {
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
   if (ch.age < 6) return { ok: false, msg: `${ch.firstName} is not in school yet, homework help starts at 6.` };
   if (ch.age >= 18) return { ok: false, msg: `${ch.firstName} has finished school. No homework left to help with.` };
+  if(ch.residenceCountry!==S.country)return{ok:false,msg:'Homework at the table requires being in the same country.'};
   const used = childOncePerTurn(S, `child_hw_${ch.id}`, ch);
   if (used) return { ok: false, msg: used };
   noteSocialContact(S,ch);
@@ -1902,12 +1912,16 @@ export function restoreDivorceDecision(S,saved){
   return shadow.activeScene?{...saved,...shadow.activeScene}:null;
 }
 
+/* The price on the button and the price charged, from one place. */
+export function childSupportActionCost(S,kind){
+  return kind==='visit'?0:Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult*(kind==='gift'?.25:1),S.country,S.year));
+}
 export function supportChildAfterSeparation(S,childId,kind){
   const ch=S.people[childId];
   if(!ch?.alive||!S.relations.childIds.includes(childId))return{ok:false,msg:'Child not found.'};
   if(!['visit','gift','education'].includes(kind))return{ok:false,msg:'Choose a child-support action.'};
   if(kind==='visit'&&ch.residenceCountry!==S.country)return{ok:false,msg:'Your child lives abroad. Travel and cross-border visitation are not covered here; gifts and education funding are still available.'};
-  const cost=kind==='visit'?0:eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult*(kind==='gift'?.25:1),S.country,S.year);
+  const cost=childSupportActionCost(S,kind);
   if(S.money.cash<cost)return{ok:false,msg:`Need ${formatMoney(cost,S.country)} for ${kind}.`};
   const used=childOncePerTurn(S,`child_support_${childId}_${kind}`,ch);if(used)return{ok:false,msg:used};
   if(cost)walletMove(S,-cost,`${kind==='gift'?'Gift for':'Education savings for'} ${ch.firstName}`,'family');
@@ -1931,7 +1945,7 @@ const ADULT_CHILD_TOPICS = [
 export function buildAdultChildDisagreementScene(S, childId, topicId, at) {
   const ch = S.people?.[childId];
   const topic = ADULT_CHILD_TOPICS.find(t => t.id === topicId);
-  if (!ch || !ch.alive || !topic) return null;
+  if (!ch || !ch.alive || ch.age < 18 || !topic) return null;
   const snap = { adultChildDisagreement: { childId, topicId, at } };
   return { key: `adult_child_${childId}_${at}`, baseId: `adult_child_${childId}`,
     ...snap, category: 'family', speakerId: childId,
@@ -1939,17 +1953,17 @@ export function buildAdultChildDisagreementScene(S, childId, topicId, at) {
     text: topic.text(ch),
     choices: [
       { label: 'Back their choice, even where you disagree',
-        effect: (st) => { const c = st.people[childId]; if (!c) return;
+        effect: (st) => { const c = st.people[childId]; if (!c || !c.alive) return;
           c.rel.affection = clamp(c.rel.affection + 6); c.rel.trust = clamp(c.rel.trust + 6);
           c.rel.resentment = clamp((c.rel.resentment || 0) - 8);
           recordJournal(st, `You backed ${c.firstName}'s choice. It was not yours, and they know it.`, 'family'); } },
       { label: 'Hold your line',
-        effect: (st) => { const c = st.people[childId]; if (!c) return;
+        effect: (st) => { const c = st.people[childId]; if (!c || !c.alive) return;
           c.rel.affection = clamp(c.rel.affection - 6); c.rel.trust = clamp(c.rel.trust - 4);
           c.rel.resentment = clamp((c.rel.resentment || 0) + 10);
           recordJournal(st, `You held your line with ${c.firstName}. The argument ended; the distance did not.`, 'family'); } },
       { label: 'Agree a trial period, then talk again honestly',
-        effect: (st) => { const c = st.people[childId]; if (!c) return;
+        effect: (st) => { const c = st.people[childId]; if (!c || !c.alive) return;
           c.rel.affection = clamp(c.rel.affection + 2); c.rel.trust = clamp(c.rel.trust + 2);
           c.rel.resentment = clamp((c.rel.resentment || 0) - 2);
           recordJournal(st, `You and ${c.firstName} agreed a trial period: their choice gets a fair run, and you talk again honestly after it. Neither of you surrendered; both of you listened.`, 'family'); } }
@@ -1967,7 +1981,10 @@ export function tickAdultChildDisagreement(S) {
     if (!ch?.alive || ch.age < 18 || ch.age > 32) continue;
     const hash = Math.abs(((S.seed || 0) * 31 + id.length * 17 + S.year * 7) | 0);
     if (hash % 4 !== 0) continue;
-    const topic = ADULT_CHILD_TOPICS[hash % ADULT_CHILD_TOPICS.length];
+    /* The topic reads different bits than the gate: hash % 4 is 0
+       exactly when this line runs, so three of the four topics were
+       dead text and every adult child argued about university. */
+    const topic = ADULT_CHILD_TOPICS[Math.floor(hash / 4) % ADULT_CHILD_TOPICS.length];
     const scene = buildAdultChildDisagreementScene(S, id, topic.id, now);
     if (scene && queueScene(S, scene)) { S.adultChildDisagreementAt = now; return; }
   }
