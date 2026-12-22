@@ -105,7 +105,7 @@ import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTen
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal } from './economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
@@ -177,8 +177,6 @@ export function firstHomeGrantNative(S, targetCountry, rawNativePrice) {
 
 export function buyCompoundOrDistrictUnit(S, opts = {}) {
   ensureExtendedState(S);
-  if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ to sign property contracts.' };
-
   const targetCountry = opts.country || S.country;
   const compounds = COMPOUNDS_BY_COUNTRY[targetCountry] || [];
   const districts = NEIGHBORHOODS_BY_COUNTRY[targetCountry] || [];
@@ -199,7 +197,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
   /* Enforce Special National Program Eligibility Rules! */
   const programBlock = compoundProgramBlock(S, dev, targetCountry);
   if (programBlock) return { ok: false, msg: `${programBlock}. Nothing was signed and nothing was charged.` };
-  const ownBlock = foreignerOwnershipBlock(S, targetCountry, dev);
+  const ownBlock = propertyOwnershipBlock(S, targetCountry, dev);
   if (ownBlock) return { ok: false, msg: ownBlock };
 
   /* A missing or stale unit id must never buy a different property. */
@@ -302,7 +300,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     finishing: finish.id,
     nativeValue: marketNative,
     nativeMonthlyRent: 0, /* v646 - set below from effectiveMonthlyRentNative, the one rent owner (it was a typed yield x the finish) */
-    downInPlayerLocal: downInPlayer,
+    downInPlayerLocal: downInPlayer, dev,
     happinessBoost: Math.max(2, finish.hap + 4)
   }, months > 0 ? { months, nativeRemaining: nativeRem, nativeMonthlyInst, planKind: plan.aprModel ? `${plan.label} at ${(mortgageRate * 100).toFixed(1)}%/yr` : plan.label, markupShare: plan.aprModel ? mortgageInterestShare : (nativeRem > 0 ? Math.min(0.9, Math.max(0, (rawNativePrice - marketNative) / nativeRem)) : 0), approval, bankKind: plan.aprModel ? 'mortgage' : 'developer', lender: plan.aprModel ? 'Bank' : 'Developer', annualRate: mortgageRate } : null,
   { moveIn: finish.canLive && opts.moveIn !== false });
@@ -1663,18 +1661,26 @@ export function householdStaffForHome(S,homeId){
 /* Buy Land Plot & Custom-Build Your Own Villa / Apartment Block Month-by-Month! */
 export function purchaseLandPlot(S, landId) {
   ensureExtendedState(S);
-  if(S.player.age<18)return {ok:false,msg:'Land ownership purchases unlock at age18.'};
   const plot = LAND_PLOTS.find(l => l.id === landId);
   if (!plot) return { ok: false, msg: 'Land plot unavailable.' };
+  /* Weak11-B/C: land is a deed like a home — age, foreigner law and
+     residence gate it, and closing costs (modelled) are part of the
+     first payment. This route charged the bare plot price, so a
+     Saudi plot could be bought cash by a foreigner with no fees. */
+  const ownBlock = propertyOwnershipBlock(S, plot.country, null);
+  if (ownBlock) return { ok: false, msg: ownBlock };
   if (plot.launchYear && plot.launchYear > S.year) return { ok: false, msg: `${plot.name} is not on sale until ${plot.launchYear}.` };
   if ((S.housing.lands || []).some(l => l && l.catalogId === plot.id)) return { ok: false, msg: `You already own ${plot.name}.` };
 
   const area = plot.minArea || 400;
   const nativeCost = eraLocalHouseCost(plot.ppm2026 * area, plot.country, S.year); // v2.45: land scales with house prices, not CPI
   const costInPlayer = Math.round(convertCurrency(nativeCost, plot.country, S.country, S.year));
-  if (S.money.cash < costInPlayer) return { ok: false, msg: `Need ${formatMoney(costInPlayer, S.country)} to buy ${plot.name} (${area} m²).` };
+  const closingNative = closingCostsQuote(S, nativeCost, plot.country).native;
+  const closingInPlayer = Math.round(convertCurrency(closingNative, plot.country, S.country, S.year));
+  if (S.money.cash < costInPlayer + closingInPlayer) return { ok: false, msg: `Need ${formatMoney(costInPlayer + closingInPlayer, S.country)} to buy ${plot.name} (${area} m²): ${formatMoney(costInPlayer, S.country)} price plus ${formatMoney(closingInPlayer, S.country)} closing costs (notary, transfer tax and registration, modelled).` };
 
   { const paid = purchase(S, costInPlayer, `Purchased ${area} m² land plot: ${plot.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
+  if (closingInPlayer > 0) { const paid = purchase(S, closingInPlayer, `Closing costs on ${plot.name} (notary, transfer tax, registration, modelled)`, 'cash', { category: 'housing' }); if (!paid.ok) { walletMove(S, costInPlayer, `Plot price refunded: ${plot.name} purchase did not complete`, 'housing'); return paid; } }
   const rec = {
     id: nextId(S, 'lnd'),
     catalogId: plot.id,
@@ -1684,14 +1690,15 @@ export function purchaseLandPlot(S, landId) {
     areaM2: area, zoning: plot.zoning || null,
     nativeValue: nativeCost,
     valueInPlayerMoney: costInPlayer,
+    closingCostsNative: closingNative, closingCostsPaidLocal: closingInPlayer, closingCostsModelled: true,
     buildProject: null
   };
   const history = plotHistoryForPlot(plot, area, S.year);
   if (history) rec.plotHistory = history;
   S.housing.lands.push(rec);
   setLandValueLocal(S, rec); /* v675 - the deed's stored value is the writer's output from the first day */
-  recordJournal(S, `Bought owning the land and building land deed: ${rec.name} for ${formatMoney(costInPlayer, S.country)}.${rec.plotHistory ? ` An old building stands on it${rec.plotHistory.tenant ? ' with an old-law tenant at a frozen rent' : ''}.` : ' Ready to commission construction!'}`, 'milestone');
-  return { ok: true, msg: `Purchased ${rec.name}!` };
+  recordJournal(S, `Bought the land deed: ${rec.name} for ${formatMoney(costInPlayer, S.country)} plus ${formatMoney(closingInPlayer, S.country)} closing costs (modelled).${rec.plotHistory ? ` An old building stands on it${rec.plotHistory.tenant ? ' with an old-law tenant at a frozen rent' : ''}.` : ' Ready to commission construction!'}`, 'milestone');
+  return { ok: true, msg: `Purchased ${rec.name}!`, land: rec, closingCostsLocal: closingInPlayer };
 }
 
 /* v531 — A CUSTOM BUILD STARTS FROM A SPEC THE PLAYER CHOSE. landBuildQuote is the one function the screen, the ledger and

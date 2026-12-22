@@ -19,7 +19,7 @@ function payCost(S,amount,label){
   const pull=Math.min(Math.max(0,amount-S.money.cash),Math.max(0,S.money.savings));
   if(pull){moveBalance(S,'savings',-pull,label,'bank');walletMove(S,pull,label,'bank');}
   const paid=Math.min(Math.max(0,S.money.cash),amount);if(paid)walletMove(S,-paid,label,'family');
-  const debt=amount-paid;if(debt)S.money.loans.push({id:nextId(S,'loan'),label,balance:debt,monthlyPayment:Math.max(1,Math.ceil(debt/24)),annualRate:0,remainingMonths:24,country:S.country,missedMonths:0,inCollections:true});
+  const debt=amount-paid;if(debt)S.money.loans.push({id:nextId(S,'loan'),label,balance:debt,monthlyPayment:Math.max(1,Math.ceil(debt/24)),annualRate:0,remainingMonths:24,country:S.country,missedMonths:0,inCollections:true,purpose:'divorce_cost'});
 }
 export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=false,prenup=false,assetMode='sell'}={}){
   S.marriage.divorceOrders??=[];
