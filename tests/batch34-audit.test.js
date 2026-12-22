@@ -91,9 +91,9 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const html = renderLifestyleTabHtml(S, { lifeSub: 'shop' });
   const vis = strip(visibleHtml(html));
   ok(count(html, /data-shop-item=/g) === 0
-    && vis.includes('Shop 668 items · 2026 Cash 5,000,000 EGP')
+    && vis.includes('Shop 671 items · 2026 Cash 5,000,000 EGP' /* weak12-d/14-b catalogue: 668 -> 671 on sale in 2026 */)
     && vis.includes('Essentials 33 items Fashion 107 items')
-    && vis.includes('Choose a category, or search, to see items. 668 items on sale in 2026.')
+    && vis.includes('Choose a category, or search, to see items. 671 items on sale in 2026.')
     && !vis.includes('Garbage bags roll') && !vis.includes('Ways to pay, compared'),
     `shop category-first, zero item rows initially: ${visibleWords(html)} visible words`);
   const chosen = renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'essentials', shopQuery: '', shopPage: 0 });

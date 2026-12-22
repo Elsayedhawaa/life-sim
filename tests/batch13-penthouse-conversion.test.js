@@ -7,7 +7,7 @@
    refuse in plain words with numbers. Old saves need no new fields. */
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
-import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, stopUnitLease,
+import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, stopUnitLease, tickLandlordMonth,
   moveIntoUnit, listUnitForSale, completeUnitSale, effectiveMonthlyRentLocal,
   penthouseConversionQuote, convertTopFloorToPenthouse,
   tickPenthouseConversions } from '../src/systems/propertyLandlord.js';
@@ -84,7 +84,10 @@ const topFlats = b => {
   ok(/penthouse at .* is finished/.test(S.journal.map(j => j.text).join(' ')),
     'journal says the penthouse is finished, with its figures');
   ok(rentOutUnit(S, pent.id).ok && pent.landlord.tenant, 'rent the converted penthouse');
-  ok(stopUnitLease(S, pent.id).ok && !pent.rentedOut, 'stop the penthouse rent');
+  const stopPent = stopUnitLease(S, pent.id);
+  ok(stopPent.ok && stopPent.notice && pent.rentedOut, 'stop the penthouse rent gives notice first (weak14-c)');
+  S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } tickLandlordMonth(S, pent);
+  ok(!pent.rentedOut && !pent.landlord?.tenant, 'notice runs out: penthouse tenant leaves');
   ok(moveIntoUnit(S, pent.id).ok && S.housing.currentHomeUnitId === pent.id, 'move into the penthouse');
   const down = b.units.find(u => u.kind !== 'shop' && !u.isPenthouse);
   ok(moveIntoUnit(S, down.id).ok, 'move back down to a flat');

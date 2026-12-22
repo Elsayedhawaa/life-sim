@@ -72,7 +72,7 @@ const { familyTreeRows, renderFamilyTreeHtml } = await import('../src/ui/familyT
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1554, `1554 balance probes (1282 base + 144 weak10-e + 128 weak11-e), got ${probes.length}`);
+assert.equal(probes.length, 2010, `2010 balance probes (1282 base + 144 weak10-e + 128 weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e + 120 weak15-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -450,9 +450,9 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
 assert.equal(renders, 2970, `2970 renders swept, got ${renders}`);
-assert.equal(buttons, 131304, `131304 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 133946, `133946 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 2327, `2327 inputs inspected, got ${inputs}`);
-assert.equal(disabledButtons, 30478, `30478 disabled buttons inspected, got ${disabledButtons}`);
+assert.equal(disabledButtons, 32124, `32124 disabled buttons inspected, got ${disabledButtons}`);
 
 /* ---- named regressions ---- */
 /* An era-unsold furnish slot is a plain line, not an empty fold. */

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
-import { ensureBuildingUnits, rentOutUnit, stopUnitLease, moveIntoUnit,
+import { ensureBuildingUnits, rentOutUnit, stopUnitLease, tickLandlordMonth, moveIntoUnit,
   listUnitForSale, completeUnitSale, acceptShopOffer, counterShopOffer,
   declineShopOffer, shopOfferFor, setPropertyInsurance, propertyChargesForMonth,
   penthouseConversionQuote, convertTopFloorToPenthouse, askCoOwners } from '../src/systems/propertyLandlord.js';
@@ -55,7 +55,10 @@ function building(S) {
   ok(!html.includes('(let, no tenant yet)'),
     'building with a rented flat does not say "let, no tenant yet"');
   ok(html.includes('1 rented out'), 'building summary counts the rented flat');
-  ok(stopUnitLease(S, flats[0].id).ok && !flats[0].rentedOut, 'stop that flat rent');
+  const stopFlat = stopUnitLease(S, flats[0].id);
+  ok(stopFlat.ok && stopFlat.notice && flats[0].rentedOut, 'stop that flat rent gives notice first (weak14-c)');
+  S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } tickLandlordMonth(S, flats[0]);
+  ok(!flats[0].rentedOut && !flats[0].landlord?.tenant, 'notice runs out: flat tenant leaves');
   ok(moveIntoUnit(S, flats[1].id).ok && S.housing.currentHomeUnitId === flats[1].id,
     'move into another flat');
   ok(listUnitForSale(S, flats[2].id).ok && completeUnitSale(S, flats[2].id).ok

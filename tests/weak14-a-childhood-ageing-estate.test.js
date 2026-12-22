@@ -197,8 +197,9 @@ const journalCount = s => s.journal.length;
   t.career.employed = true;
   t.career.job = { title: 'Clerk', track: 'entry', employer: 'Test Co', monthlyGross: 5000, performance: 70, monthsInRole: 12, monthsAtFirm: 12, level: 0 };
   assert.equal(retireFromCareer(t).ok, true);
-  assert.match(t.journal[0].text, /^Retired after 1 year of work, with a state pension of /,
-    'one year reads as one year');
+  assert.equal(t.journal[0].text,
+    'Retired after 1 year of work, with a pension of 125 EGP a month before income tax.',
+    'one year reads as one year; weak15-a taxed-pension wording and figure');
 }
 
 /* 7. Ageing cards keep their era and their family. */

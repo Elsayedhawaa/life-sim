@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
 import { ensureBuildingUnits, rentOutUnit, acceptShopOffer, counterShopOffer,
-  declineShopOffer, shopOfferFor, shopMarketRentNative, stopUnitLease } from '../src/systems/propertyLandlord.js';
+  declineShopOffer, shopOfferFor, shopMarketRentNative, stopUnitLease, tickLandlordMonth } from '../src/systems/propertyLandlord.js';
 import { renderRealEstateTabHtml } from '../src/ui/views.js';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -74,7 +74,10 @@ function life({ city = 'Cairo', year = 1996, conditionPct = 96, value = 1200000 
   ok(!acceptShopOffer(S, shop.id).ok, 'a second accept signs nothing twice');
 
   /* stop, then a new negotiation is a new person, not the same draw */
-  ok(stopUnitLease(S, shop.id).ok, 'stop the shop lease');
+  const stopShop = stopUnitLease(S, shop.id);
+  ok(stopShop.ok && stopShop.notice && shop.rentedOut, 'stop the shop lease gives notice first (weak14-c)');
+  S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } tickLandlordMonth(S, shop);
+  ok(!shop.rentedOut && !shop.landlord?.tenant, 'notice runs out: tenant leaves, shell empty');
   const r2 = rentOutUnit(S, shop.id, 'long_term');
   ok(r2.ok && shopOfferFor(S, shop), 'shell can be offered again: ' + r2.msg);
 }

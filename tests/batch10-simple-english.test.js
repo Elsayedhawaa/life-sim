@@ -22,7 +22,7 @@ for (const title of ['Lifts', 'Lift model', 'How many people fit in the lift', '
 /* Whole game: the hard word is gone, the plain words are in its place. */
 const all = ['src/ui/views.js', 'src/ui/businessScreens.js', 'src/ui/propertyDevView.js',
   'src/ui/companyConstructionView.js', 'src/ui/careerMarket.js', 'src/ui/documents.js',
-  'src/systems/completeLifeSystems.js']
+  'src/systems/completeLifeSystems.js', 'src/ui/ledgerHistory.js'] /* weak15-e: Money moves fold lives in the ledger-history leaf */
   .map(read).join('\n');
 for (const [hard, plain] of [
   ['Consular Visa Desk', 'Embassy Visa Desk'],

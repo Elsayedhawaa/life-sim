@@ -78,7 +78,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1554, `1554 balance probes (1426 base + 128 weak11-e), got ${probes.length}`);
+assert.equal(probes.length, 2010, `2010 balance probes (1426 base + 128 weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e + 120 weak15-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -122,7 +122,7 @@ assert.equal(sha(block.join('\n')),
   '661d638f7dbacd04336329592174f72e3a25c5151af27c95f143d6b07686cb94',
   'moved block text is byte-identical to base views.js lines 5277-5345');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8736,
+assert.equal(viewsLines.length, 8527, /* weak12-15 integrated views.js 8,526 lines + trailing newline */
   'views.js is 8735 lines plus the trailing newline (weak11 integration growth, era/ledger block out)'); /* weak11 repin */
 assert.equal(leaf.eraNameForYear(1965), 'The Sixties');
 assert.equal(leaf.eraNameForYear(2026), 'The 2020s');
@@ -338,7 +338,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 6810, `6810 renders swept, got ${renders}`);
-assert.equal(buttons, 223071, `223071 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 228370, `228370 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 4900, `4900 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

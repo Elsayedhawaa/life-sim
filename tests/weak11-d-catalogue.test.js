@@ -36,8 +36,8 @@ for (const [name, year] of Object.entries(ADDED)) {
   assert.equal(employerFoundedYear(name), year, name);
   assert.ok(!EMPLOYER_FOUNDED_UNKNOWN.some(([n]) => n === name), `${name} not unknown`);
 }
-assert.equal(EMPLOYER_FOUNDED.length, 471, 'founding rows after weak11-d');
-assert.equal(EMPLOYER_FOUNDED_UNKNOWN.length, 698, 'named unknowns after weak11-d');
+assert.equal(EMPLOYER_FOUNDED.length, 502, 'founding rows after weak12-d catalogue parity (471 + 31)');
+assert.equal(EMPLOYER_FOUNDED_UNKNOWN.length, 682, 'named unknowns after weak12-d (698 - 16)');
 /* None of them is offered the year before its row, in any country/track
    the probe reached; each is offered from its year somewhere. */
 {

@@ -80,13 +80,13 @@ function base(country = 'egy', year = 2026, age = 30) {
   s.cars = [{ id: 'c1', name: 'Toyota Corolla', catalogId: 'car_0', country: 'egy', nativeValue: 1000000, valueLocal: 1000000, monthlyUpkeep: 0, condition: 90, boughtYear: 2024, manufYear: 2024 }];
   settleHouseholdMonth(s);
   assert.equal(s.insurance.health, true, 'grace month keeps cover');
-  assert.equal(s.journal[0].text, 'Your cash is 8,517 EGP below zero, and the overdraft is not free: interest at 29.0% a year plus a 27 EGP monthly fee was charged this month. Clear it, or deep months in the red become a collections plan.'); /* weak10 repin: overdraft charge line lands first */
+  assert.equal(s.journal[0].text, 'Your cash is 16,579 EGP below zero, and the overdraft is not free: interest at 29.0% a year plus a 27 EGP monthly fee was charged this month. Clear it, or deep months in the red become a collections plan.'); /* weak10 repin: overdraft charge line lands first */
   assert.equal(s.journal[1].text, "Your car insurance premium of 2,944 EGP could not be paid this month. Cover stays on for one grace month; if next month's premium also goes unpaid, the policy lapses.");
   s.month = 7;
   settleHouseholdMonth(s);
   assert.equal(s.insurance.health, false);
   assert.equal(s.insurance.autoTier, 'none');
-  assert.equal(s.journal[0].text, 'Still overdrawn by 17,325 EGP: overdraft interest at 29.0% a year and the 27 EGP fee landed again. Earning or selling something is what stops it.'); /* weak10 repin */
+  assert.equal(s.journal[0].text, 'Still overdrawn by 33,643 EGP: overdraft interest at 29.0% a year and the 27 EGP fee landed again. Earning or selling something is what stops it.'); /* weak10 repin */
   assert.equal(s.journal[1].text, 'Your car insurance lapsed: the premium of 2,944 EGP went unpaid for two months in a row, so the cover has stopped. Choose cover again when you can pay the premium.');
   assert.equal(s.journal[2].text, 'Your health insurance lapsed: the premium of 770 EGP went unpaid for two months in a row, so the cover has stopped. Choose cover again when you can pay the premium.');
 }

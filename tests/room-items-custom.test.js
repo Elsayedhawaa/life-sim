@@ -66,7 +66,7 @@ ok(roomItemRunningLocal(S, 'kitchen', kitchen.dishwasher) > runNew,
 const cashBeforeBill = S.money.cash;
 tickRoomItemsMonthly(S);
 const billed = cashBeforeBill - S.money.cash;
-ok(billed === roomItemsSummary(S, villa).runningLocal && billed > 0, `running bill charged: ${billed}`);
+ok(billed === roomItemsSummary(S, villa).runningLocal + Math.round((villa.furnishingUpkeepPerYear || 0) / 12) && billed > 0, `running bill charged: ${billed} (thing running costs plus a twelfth of the quoted furnishing upkeep, weak13-c)`);
 tickRoomItemsMonthly(S);
 ok(S.money.cash === cashBeforeBill - billed, 'same month not billed twice');
 

@@ -3,7 +3,7 @@
    Skip ahead labels/runs. */
 import assert from 'node:assert/strict';
 import { createNewLifeState, ensureExtendedState, wealthClassOf } from '../src/core/schema.js';
-import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, acceptShopOffer, stopUnitLease,
+import { ensureBuildingUnits, migrateBuildingUnits, rentOutUnit, acceptShopOffer, stopUnitLease, tickLandlordMonth,
   moveIntoUnit, listUnitForSale, acceptSaleOffer } from '../src/systems/propertyLandlord.js';
 import { sellOwnedProperty } from '../src/systems/completeLifeSystems.js';
 import { askParentsHousehold, familyTrustRecord, tickFamilyFortuneMonthly } from '../src/systems/familyFortune.js';
@@ -57,7 +57,10 @@ function cairo(spec) {
   /* move in, others stay let; stop shop lease, re-rent */
   ok(moveIntoUnit(S, flats[2].id).ok && S.housing.currentHomeUnitId === flats[2].id, 'move into one flat');
   ok(b.units.find(x => x.id === flats[0].id).rentedOut, 'other flat stays rented');
-  ok(stopUnitLease(S, shops[0].id).ok, 'stop shop lease');
+  const stopShop = stopUnitLease(S, shops[0].id);
+  ok(stopShop.ok && stopShop.notice && shops[0].rentedOut, 'stop shop lease gives notice first (weak14-c): tenant stays, rent due');
+  S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } tickLandlordMonth(S, shops[0]);
+  ok(!shops[0].rentedOut && !shops[0].landlord?.tenant, 'notice runs out: shop tenant leaves, shell empty');
   ok(rentOutUnit(S, shops[0].id).ok, 're-rent shop shell: a new business offers');
   ok(acceptShopOffer(S, shops[0].id).ok, 'owner accepts, shop re-let to the new business');
 }

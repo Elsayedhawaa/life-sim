@@ -83,17 +83,12 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1890, `1890 balance probes (1770 base + 120 weak14-e), got ${probes.length}`);
+assert.equal(probes.length, 2010, `2010 balance probes (1770 base + 120 weak14-e + 120 weak15-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
-const EXPECTED_FAILS = [
-  ...BAL8.map(c => `overdraft-settled|${c}|2025`),
-  ...BAL8.map(c => `rent-arrears-settled|${c}|2025`),
-  ...BAL8.map(c => `overdraft-era-settled|${c}|1965`),
-  'overdraft-recovery-settled|deu|2025',
-].sort();
+const EXPECTED_FAILS = []; /* weak12-15 integration: the 25 overdraft/rent-arrears stack reds are fixed and the deu manager band is repinned with cause in bug-hunt-lib, so no probe fails */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 25 pre-existing stack reds fail; failing: ${JSON.stringify(failing)}`);
+  `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'kid-cost-settled', 'child-school-fee', 'pension-settled', 'oldage-care-settled',
@@ -121,7 +116,7 @@ assert.equal(sha(leafLines.slice(10, 10 + 124).join('\n')),
   '322a70108a87f3fb896c51d74c40ef124fb047967f2359451fd28dc611ea8e54',
   'moved block text is byte-identical to base views.js lines 5260-5383');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8583,
+assert.equal(viewsLines.length, 8527, /* weak12-15 integrated views.js 8,526 lines + trailing newline */
   'views.js is 8582 lines integrated (B/C/D views edits +2) plus the trailing newline (base 8698, block 124 out, stub 2 in, dedupe +4)');
 assert.deepEqual(leaf.financeBuckets([
   { year: 2025, month: 1, delta: 100 }, { year: 2025, month: 1, delta: -40 },
@@ -322,7 +317,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1860, `1860 renders swept, got ${renders}`);
-assert.equal(buttons, 87100, `87100 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 87625, `87625 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1166, `1166 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -367,7 +362,7 @@ assert.equal(inputs, 1166, `1166 inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak14-e probes/ui: 1890 balance probes (120 weak14-e childhood/ageing/estate, shopping/cars/pets, landlord, legal/charity), `
-  + `${probes.filter(p => p.pass).length} pass, 25 pre-existing stack reds named; `
+  + `${probes.filter(p => p.pass).length} pass, 0 probe reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `landlord, elder, child and teen households in every balance country, `
   + `30 nested old-save shapes, every tab. `
