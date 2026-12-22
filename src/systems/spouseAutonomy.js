@@ -23,10 +23,13 @@ export function tickSpouseUntoldSpending(S){
   const hash=hashSeed(`${S.seed}|${sp.id}|untold|${S.year}`);
   if(hash%3!==0)continue;
   const basket=getCountry(S.country).monthlyBasket2026;
-  const cost=Math.round(eraLocalCost(basket.foodAdult*(1+(hash%3)),S.country,S.year));
+  /* Cost and thing read different bits than the hash%3 gate above:
+     hash%3 is 0 exactly when this runs, so every untold purchase
+     cost one food basket and the dearer two sizes were dead code. */
+  const cost=Math.round(eraLocalCost(basket.foodAdult*(1+(Math.floor(hash/3)%3)),S.country,S.year));
   if(!(S.money.cash>cost*6))continue;
   const things=['a new sofa','a washing machine','a weekend trip deposit','new clothes for the family','a television'];
-  const thing=things[hash%things.length];
+  const thing=things[Math.floor(hash/9)%things.length];
   walletMove(S,-cost,`${sp.firstName} bought ${thing}`, 'family');
   sp.untoldSpendingAt=now;
   sp.untoldSpending=[...(sp.untoldSpending||[]),{year:S.year,month:S.month,thing,costLocal:cost}];
@@ -56,7 +59,7 @@ export function tickSpouseAutonomy(S){
   if(monthsSinceContact(S,sp)>=3)options.push('boundary');
   if(m.ambition>65&&!m.careerActed&&sp.age>=22&&sp.age<63&&sp.residenceCountry&&!(sp.career.monthlyIncomeNative>0))options.push('career');
   const femaleAge=sp.gender==='f'?sp.age:S.player.age;
-  const youngest=Math.min(...(S.relations.childIds||[]).map(id=>S.people[id]?.age??99),99);
+  const youngest=Math.min(...(S.relations.childIds||[]).map(id=>S.people[id]).filter(c=>c?.alive).map(c=>c.age??99),99); /* a dead baby's frozen age must not block children forever */
   /* Wanting children is not wanting them without end: she asks until the
      family size her family-mindedness points to, then stops asking. The
      player can still turn trying on together after that. Modelled. */
