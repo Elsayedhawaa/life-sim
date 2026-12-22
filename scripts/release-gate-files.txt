@@ -423,3 +423,8 @@ weak8-b-cards-text.test.js
 weak8-c-business-start.test.js
 weak8-d-balance-probes.test.js
 weak8-e-ui-sweep.test.js
+weak9-a-family-tree.test.js
+weak9-b-business-operating.test.js
+weak9-c-banking.test.js
+weak9-d-residuals.test.js
+weak9-e-probes-ui.test.js

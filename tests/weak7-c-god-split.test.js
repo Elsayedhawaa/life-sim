@@ -177,7 +177,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 323, '323 src files (weak8 added jobCards leaf)'); /* weak8 repin */
+assert.equal(files.length, 324, '324 src files (weak9 added familyTree leaf)'); /* weak9 repin */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

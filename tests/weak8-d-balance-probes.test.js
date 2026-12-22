@@ -36,7 +36,7 @@ const econ = await import('../src/systems/economyEngine.js');
 const cls = await import('../src/systems/completeLifeSystems.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1145, `1145 balance probes (937 base + 208 weak8-d), got ${probes.length}`);
+assert.equal(probes.length, 1282, `1282 balance probes (937 base + 208 weak8-d + 128 weak9-e + 9 weak9-d), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [],
   `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
@@ -100,4 +100,4 @@ assert.ok(probeOf('rent-vs-buy-era', 'gbr', 1965).value >= 5,
     `a settled month at 65 charges the quoted premium ${Math.round(prem65)}, cash difference against the uninsured clone is ${charged}`);
 }
 
-console.log('weak8-d-balance-probes: all assertions passed (1145/1145 balance, 208 weak8-d probes, health premium age-loaded and settled at the quote)');
+console.log('weak8-d-balance-probes: all assertions passed (1282/1282 balance, 208 weak8-d probes, health premium age-loaded and settled at the quote)');
