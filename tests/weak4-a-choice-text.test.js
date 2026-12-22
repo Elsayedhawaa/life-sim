@@ -101,11 +101,11 @@ function choiceBlocks() {
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
   assert.equal(blocks.length, 767, '767 labelled choice blocks in src');
-  assert.equal(total, 2311, '2,311 labelled choices across those blocks'); /* weak7 repin */
-  assert.equal(atMostTwo.length, 21,
-    `21 blocks at most two choices remain, all confirm/info/legal/medical: ${JSON.stringify(atMostTwo)}`); /* weak7 repin */
-  assert.equal(atMostTwo.filter((b) => b.n === 1).length, 15, '15 one-choice info cards remain'); /* weak7 repin */
-  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 6, '6 two-choice confirm/legal cards remain'); /* weak7 repin */
+  assert.equal(total, 2322, '2,322 labelled choices across those blocks'); /* weak8 repin */
+  assert.equal(atMostTwo.length, 15,
+    `15 blocks at most two choices remain, all confirm/info/legal/medical: ${JSON.stringify(atMostTwo)}`); /* weak8 repin */
+  assert.equal(atMostTwo.filter((b) => b.n === 1).length, 10, '10 one-choice info cards remain'); /* weak8 repin */
+  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 5, '5 two-choice confirm/legal cards remain'); /* weak8 repin */
   console.log(`audit: 767 blocks, 83 -> 40 at most two choices, avg ${(2242 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`);
 }
 

@@ -31,6 +31,7 @@ import { renderSiteTabHtml, crewRosterHtml } from './companyConstructionView.js'
 import { launchSmallBusiness } from '../systems/careerEducationEngine.js';
 import { techAction } from '../systems/techStartup.js';
 import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, SERVICE, TICKET, openingRampShare, OPENING_RAMP } from '../systems/companyDemandChain.js';
+import { FOOTFALL_TRADES } from '../data/ventureCatalog.js';
 import { aboutMoney, getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures, SHOP_STANDING_ORDER_DAYS } from '../systems/businessCatalog.js';
@@ -2416,16 +2417,56 @@ function launchDryRunUncached(S, bp, extra = {}) {
     return o;
   };
   const stepMonth = (st) => { if (st.month === 12) { st.month = 1; st.year = (st.year || 2000) + 1; } else st.month = (st.month || 1) + 1; };
+  /* Weak8-C: the shelf plan the last press actually bought, read off
+     its own return (v857) instead of re-asking for it beside the press. */
+  let boughtPlan = null;
   const press = (copy, stockMonthUnits) => withDerivedPricingState(S, copy, 'drycopy-v1', () => {
     const made = launchSmallBusiness(copy, bp.id, 'Preview', pressOpts(stockMonthUnits)) || createBusiness(copy, bp.id, 'Preview', pressOpts(stockMonthUnits));
     if (!made || made.ok === false) return null;
+    boughtPlan = (made.__stockPlan && made.__stockPlan.ok) ? made.__stockPlan : null;
     return (copy.career.businesses || []).slice(-1)[0] || null;
   });
+  /* Weak8-C: THE PROBE AND THE PLAN PRESS, ONLY WHERE THEY CAN MOVE
+     THE SHELF. This dry run used to press three times before the
+     press itself for every one of the 65 Start rows: a serve probe
+     (a press plus a settled month) to measure monthUnits, then a
+     __dryRun press to turn that into pressPlan, then the press
+     carrying the plan. Two of the three presses cannot change the
+     shelf the final press buys:
+     - a trade with no catalogue items has no stock plan at any
+       unitsPerMonth (openingStockPlan answers not-ok from the
+       catalogue alone), so pressPlan was always null and
+       monthUnits reached only that same not-ok fallback;
+     - a footfall catalogue trade's press measures its own shelf
+       inside createBusiness (needsServeSizedStock: the same
+       __dryRun build, the same runner month, the same chain serve
+       figure, the same openingStockPlan cover) whenever no plan is
+       handed to it - which is also exactly what the real button's
+       press does, since the button carries stockMonthUnits but
+       never a plan. Handing the quote press a plan measured beside
+       it and letting the button's press measure its own were two
+       builds of one shelf that agreed; now the quote press is the
+       button's press, same options, and the plan it reports is
+       the plan that press bought (boughtPlan above).
+     The probe and plan press stay for the catalogue trades that
+     are not footfall trades (gym, software studio), whose press
+     does not measure and whose fallback shelf the measured
+     monthUnits genuinely sizes. What changes, named: monthUnits
+     is 0 (not a serve-probe figure) where the probe no longer
+     runs and the caller named none, so the card button's
+     data-stock-month carries 0 there; the button's press
+     measures or falls back exactly as the quote press did, so
+     quote = charge is unchanged. Measured Egypt 2026 fixture:
+     probe+plan were ~230 ms of the ~0.9 s first Start render. */
+  const planPossible = (() => { try { return !!(openingStockPlan(S, bp.id, { unitsPerMonth: 0 }) || {}).ok; } catch (_) { return true; } })();
+  const pressMeasuresOwnShelf = planPossible && FOOTFALL_TRADES.has(String(bp.id)) && settlesFromCatalog(bp.id)
+    && typeof globalThis.__wlMonthRunner === 'function';
+  const probeSizesShelf = planPossible && !pressMeasuresOwnShelf;
   /* WHAT THE SHOP CAN SERVE, with nothing in the way. The shelf is taken out of the question on a throwaway copy and the month
      is settled, so the figure is the door or the counter, whichever binds. The press sizes its opening shelf from this figure
      and the button carries it, so the stock on the card is the stock the shop opens with. */
   let monthUnits = Number(extra.stockMonthUnits) > 0 ? Math.round(Number(extra.stockMonthUnits)) : 0;
-  if (!(monthUnits > 0)) {
+  if (!(monthUnits > 0) && probeSizesShelf) {
     const probeCopy = freshCopy();
     const pb = press(probeCopy, 0);
     if (pb) {
@@ -2436,7 +2477,7 @@ function launchDryRunUncached(S, bp, extra = {}) {
       const sampleState = JSON.parse(JSON.stringify(probeCopy));
       sampleState.career.businesses = [pb];
       stepMonth(sampleState);
-      const open = computeBusinessMonthFull(sampleState, probe);
+      const open = computeBusinessMonthFull(sampleState, probe, { skipVarianceLines: true });
       monthUnits = (open && Array.isArray(open.items) ? open.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
     }
   }
@@ -2448,7 +2489,7 @@ function launchDryRunUncached(S, bp, extra = {}) {
      the unit, the crew and the trade cost the press builds, on a throwaway copy - and handed to every press in this dry run, so
      the figure the card reports and the shelf the button buys are one object. The steady month keeps its own projection plan and
      is still labelled as a projection. */
-  if (monthUnits > 0) {
+  if (monthUnits > 0 && probeSizesShelf) {
     try {
       const pCopy = freshCopy();
       const dry = withDerivedPricingState(S, pCopy, 'drycopy-v1', () => createBusiness(pCopy, bp.id, '', { ...pressOpts(monthUnits), __dryRun: true }));
@@ -2513,7 +2554,7 @@ function launchDryRunUncached(S, bp, extra = {}) {
   biz.rngLock = 1;
   const pl = computeBusinessMonthFull(copy, biz, { worldRevenueMult: worldEventEffects(copy, copy.country).businessRevenue, varianceOff: true });
   return {
-    pl, steady, monthUnits, biz, stockPlan: pressPlan || openingStockPlan(S, bp.id, { unitsPerMonth: monthUnits }),
+    pl, steady, monthUnits, biz, stockPlan: pressPlan || boughtPlan || openingStockPlan(S, bp.id, { unitsPerMonth: monthUnits }),
     /* cost keeps the meaning the Start row reads: the business's own capital plus the first stock it buys */
     cost: Math.round(Number(biz.capitalInvested) || 0) + stockPart,
     ledgerCost, parts,
@@ -2672,9 +2713,23 @@ function startRowFactsUncached(S, bp, ev, uiState = null) {
   const mgrFirst = (!ev.selfRunFullTimeOk && !ev.selfRunPartTimeOk && !isCompanyVenture(bp))
     ? ((uiState && uiState[`bizLaunchMgr_${bp.id}`]) || launchManagers(S, ev, bp)[0] || null) : null;
   const way = launchWayFor(ev, mgrFirst);
+  /* Weak8-C: THE ROW SETTLES THE STEADY MONTH ONLY WHERE IT PRINTS
+     IT. The list reads steady for one thing - the "loses money as
+     it opens" note - and prints that note only on an unlocked shop
+     row (renderStartScreenStable). A locked row prints its lock
+     reason instead of a month and a company row prints no month
+     at all, yet every row was paying steadyMonthForLaunch (a
+     state clone, a serve-probe month and a forecast month) for a
+     figure thrown away: ~230 ms of the Egypt first render across
+     65 rows, of which the note can appear on ~20. The card still
+     asks for the steady month in full when he opens it, through
+     its own dry run; a locked or company row's facts.steady is
+     null now, which is the only change and nothing printed
+     moves. */
+  const rowPrintsSteady = !isCompanyVenture(bp) && !!ev.ok;
   const proj = openingProjection(S, bp, 0, door.usable
-    ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...way }
-    : { ...way });
+    ? { district: door.district, unitId: door.quote.unitId, unitLabel: door.quote.unit && door.quote.unit.label, unitRent: door.quote.rent, unitCondition: 90, ...way, steady: rowPrintsSteady }
+    : { ...way, steady: rowPrintsSteady });
   const cost = Number(proj && proj.ledgerCost) > 0 ? Math.round(Number(proj.ledgerCost)) : Math.round(Number(proj && proj.cost) || 0);
   return { cost, first: (proj && proj.pl) || null, steady: (proj && proj.steady) || null, way };
 }

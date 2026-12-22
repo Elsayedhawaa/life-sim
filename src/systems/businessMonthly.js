@@ -951,6 +951,13 @@ function priceVarianceLines(S, bizBefore, pl, rngAtEntry, opts) {
    a counter, moved whenever a rule that moves a settled number changes, so a probe can tell "this differs, look at it" from
    "this was settled by different rules". */
 export const RULESET_VERSION = '2026-12-10.1';
+/* Weak8-C: opts.skipVarianceLines is for probe settles that read only
+   the month's units (a serve probe sizing a shelf): priceVarianceLines
+   replays the settled month once per variance cause on sandbox clones
+   purely to annotate out.varianceLines, after the settle, writing
+   nothing back to S or biz - so a probe that discards the annotation
+   can skip the replays and the bizBefore clone they need, and every
+   figure it reads is the same. A month anyone prints never sets it. */
 export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&typeof S.rngState==='number'?S.rngState:null;
   /* v614 - THE COPY THE CAUSES ARE PRICED ON HAS TO BE THE SHOP AS IT STOOD BEFORE THE MONTH RAN. Taken after the settle
      it would be a shop whose shelf the month has already sold, so the replay would be stock-bound and the cause would be
@@ -959,7 +966,7 @@ export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&type
   /* v615 - WHAT GOES WRONG INSIDE THE SHOP, decided once per month from its own hash: a person off sick, a bad batch. Their
      inputs ride into the settle with the month's levers, and their lines are priced the same way the weather's are. */
   try{opts={...opts,mishaps:mishapsFor(S,biz,opts.varianceOff,shelfValueLocal(S,biz),counterRolesFor(biz))};}catch(_e3){opts={...opts,mishaps:{causes:[],staffOut:{},batchPoints:0,mishapError:String((_e3&&_e3.message)||_e3)}};}
-  let bizBefore=null;try{const anyCause=(varianceFor(S,biz,opts.varianceOff).causes||[]).length+((opts.mishaps&&opts.mishaps.causes)||[]).length;if(!opts.varianceOff&&anyCause>0){try{bizBefore=structuredClone(biz);}catch(_e){bizBefore=JSON.parse(JSON.stringify(biz));}}}catch(_e2){bizBefore=null;}const capitalRestated=keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
+  let bizBefore=null;try{const anyCause=(varianceFor(S,biz,opts.varianceOff).causes||[]).length+((opts.mishaps&&opts.mishaps.causes)||[]).length;if(!opts.varianceOff&&!opts.skipVarianceLines&&anyCause>0){try{bizBefore=structuredClone(biz);}catch(_e){bizBefore=JSON.parse(JSON.stringify(biz));}}}catch(_e2){bizBefore=null;}const capitalRestated=keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
   /* v613 - the year's capital restatement rides on the month it happened in, and on no other: the money block prints it,
      the statement does not, because it is not a profit and loss item. */
   if(out&&capitalRestated)out.capitalRestated=capitalRestated;
@@ -968,7 +975,7 @@ export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&type
      those still wrong leaves the shop holding units the month never paid for. */
   if(out&&settlesFromCatalog(biz.typeId)){try{const got=buyShelfFromMonth(S,biz,out.net)||{spent:0,units:0};const cap=Math.min(Math.max(0,Math.round(Number(got.spent)||0)),Math.max(0,Math.round(Number(out.net)||0)));out.shelfPaidFromMonth=cap;out.householdPaid=Math.max(0,Math.round(-((Number(out.net)||0)-cap)));if(got.units>0){out.stockOrder=out.stockOrder?{...out.stockOrder,units:Number(out.stockOrder.units||0)+got.units,cost:Math.round(Number(out.stockOrder.cost)||0)+Math.round(Number(got.spent)||0),paidFromMonth:cap}:{units:got.units,cost:Math.round(Number(got.spent)||0),paidFromMonth:cap,partial:true};}}catch(_){out.shelfPaidFromMonth=0;out.householdPaid=Math.round(Number(out.net)||0);}}
   /* v614 - THE SEASON AND THE WEATHER GET A NUMBER ONLY WHERE ONE CAN BE MEASURED, here, after the month has settled. */
-  if(out&&out.variance&&out.variance.causes&&out.variance.causes.length&&!opts.varianceOff)out.varianceLines=priceVarianceLines(S,bizBefore,out,rngAtEntry,opts);
+  if(out&&out.variance&&out.variance.causes&&out.variance.causes.length&&!opts.varianceOff&&!opts.skipVarianceLines)out.varianceLines=priceVarianceLines(S,bizBefore,out,rngAtEntry,opts);
   /* v784 - the shelf's month as facts (businessEngine shelfMonthFactsV784); read off the settled month, moves no money */
   if(out&&settlesFromCatalog(biz.typeId)){try{out.shelfMonth=shelfMonthFactsV784(S,biz,out);}catch(_e4){out.shelfMonth=null;}}
   if(out)out.rulesetV=RULESET_VERSION;
@@ -1099,7 +1106,7 @@ function launchMonthPreviewUncached(S, bp, opts = {}) {
             const sampleState = JSON.parse(JSON.stringify(probeState));
             sampleState.career.businesses = [pb];
             if (sampleState.month === 12) { sampleState.month = 1; sampleState.year = (sampleState.year || 2000) + 1; } else sampleState.month = (sampleState.month || 1) + 1;
-            const open = computeBusinessMonthFull(sampleState, probe);
+            const open = computeBusinessMonthFull(sampleState, probe, { skipVarianceLines: true });
             stockMonthUnits = (open && Array.isArray(open.items) ? open.items : []).reduce((a, x) => a + (Number(x.units) || 0), 0);
           }
         }

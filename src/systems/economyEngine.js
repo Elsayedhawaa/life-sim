@@ -392,6 +392,19 @@ export function autoInsuranceDriverFactor(S) {
    keeps its value in that country's money, converts once at sale, and bills
    no upkeep, insurance or fuel while it sits there. */
 export function isStoredCar(car) { return car?.moveDecision === 'store'; }
+/* Weak8-D: private health cover was priced flat by age — a 65-year-old
+   paid a 25-year-old's premium while the visit it discounts costs the
+   same, so cover got strictly better value as risk rose. One owner for
+   the figure (quote, settlement and the Finance button all read it):
+   the basket-anchored base to age 40, then +3% a year of age, capped
+   at 2.6x (MODELLED age loading, the shape real health premiums take;
+   the plateau keeps every existing young-adult figure unchanged). */
+export function healthInsurancePremiumLocal(S) {
+  const basket = getCountry(S.country).monthlyBasket2026;
+  const age = Number(S.player?.age) || 35;
+  const ageFactor = Math.min(2.6, 1 + 0.03 * Math.max(0, age - 40));
+  return eraLocalCost(basket.foodAdult * 0.22, S.country, S.year) * ageFactor;
+}
 export function monthlyAutoInsurancePremium(S) {
   const tierId=getAutoInsuranceTier(S);
   const t = CAR_INSURANCE_TIERS[tierId];
@@ -1151,7 +1164,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     return 0;
   };
   if (S.insurance?.health) {
-    const amt = Math.round(eraLocalCost(cBasket.foodAdult * 0.22, S.country, S.year));
+    const amt = Math.round(healthInsurancePremiumLocal(S));
     const paid = premiumStep('health', 'health insurance', amt, () => {
       S.insurance.health = false;
       if (S.medical) S.medical.healthInsurance = !!S.insurance.employerHealth;

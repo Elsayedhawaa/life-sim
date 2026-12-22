@@ -418,3 +418,8 @@ weak7-b-bizstart-perf.test.js
 weak7-c-god-split.test.js
 weak7-d-cards-text.test.js
 weak7-e-probes.test.js
+weak8-a-views-split.test.js
+weak8-b-cards-text.test.js
+weak8-c-business-start.test.js
+weak8-d-balance-probes.test.js
+weak8-e-ui-sweep.test.js

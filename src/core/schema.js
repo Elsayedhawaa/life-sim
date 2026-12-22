@@ -2743,6 +2743,82 @@ export function ensureExtendedState(S, opts) {
 function ensureExtendedStateInner(S, opts) {
   if (!S) return S;
   ensureWealthClass(S); /* old save: six tiers map to four classes, money and support untouched */
+  /* Weak8-E UI sweep: deleting each top-level record in turn showed
+     the shells weak6-E seeded were not the whole set. A save with no
+     money, housing, education, career or legal.military record (or
+     an empty education/medical block, or a player with no vitals)
+     threw in up to twenty-five renders, and ensure itself threw on
+     housing.lands. Seed the empty shapes a new life starts with,
+     only where absent or the wrong type: no balance, job, degree or
+     home is invented beyond the shell, and a normal save, which
+     carries every field below, is untouched. */
+  {
+    const age = Number(S.player?.age) || 0;
+    const shell = (key, defaults) => {
+      if (!S[key] || typeof S[key] !== 'object' || Array.isArray(S[key])) S[key] = {};
+      for (const [k, val] of Object.entries(defaults))
+        if (S[key][k] === undefined) S[key][k] = typeof val === 'function' ? val() : val;
+      return S[key];
+    };
+    const arrays = (obj, keys) => { for (const k of keys) if (!Array.isArray(obj[k])) obj[k] = []; };
+    const finite = (obj, key, fallback) => {
+      if (!Number.isFinite(Number(obj[key])) || obj[key] === null || obj[key] === '') obj[key] = fallback;
+    };
+    const money = shell('money', {
+      cash: 0, savings: 0, bankId: null, bankName: null, goldGrams21k: 0,
+      creditScore: 680, missedRentMonths: 0, bankruptUntilYear: 0,
+      parentalAllowanceActive: age < 18, remittanceMonthlyLocal: 0,
+      lifestyleMode: 'comfortable'
+    });
+    arrays(money, ['certificates', 'loans', 'repaidLoans', 'householdStatements']);
+    for (const k of ['cash', 'savings', 'goldGrams21k', 'missedRentMonths', 'bankruptUntilYear', 'remittanceMonthlyLocal'])
+      finite(money, k, 0);
+    finite(money, 'creditScore', 680);
+    if (!money.lastMonthSummary || typeof money.lastMonthSummary !== 'object')
+      money.lastMonthSummary = { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 };
+    const housing = shell('housing', {
+      mode: age < 18 ? 'parents' : 'rent', currentHomeId: null,
+      currentHomeName: age < 18 ? 'Family Apartment' : 'Home',
+      currentShape: 'apartment', monthlyRent: 0, landlordStrictness: 50
+    });
+    arrays(housing, ['properties', 'lands', 'staff']);
+    finite(housing, 'monthlyRent', 0);
+    const education = shell('education', {
+      stage: age < 6 ? 'infancy' : age < 12 ? 'primary' : age < 15 ? 'middle' : age < 18 ? 'high' : 'completed',
+      schoolId: null, schoolName: null, schoolTier: 'state', studyEffort: 'normal',
+      privateTutoring: false, academicSkill: 55, highSchoolScore: null,
+      teacher: null, university: null
+    });
+    arrays(education, ['teacherHistory', 'schoolReviews', 'degrees', 'degreeRecords', 'languages']);
+    finite(education, 'academicSkill', 55);
+    const career = shell('career', {
+      employed: !!(S.career && typeof S.career === 'object' && S.career.job),
+      job: null, yearsExperience: 0, unemployedMonths: 0,
+      unemployment: null, business: null, retired: false, monthlyPension: 0
+    });
+    arrays(career, ['businesses', 'jobHistory', 'redundancies', 'promotions']);
+    if (!career.trackExperience || typeof career.trackExperience !== 'object' || Array.isArray(career.trackExperience))
+      career.trackExperience = {};
+    for (const k of ['yearsExperience', 'unemployedMonths', 'monthlyPension']) finite(career, k, 0);
+    if (!S.legal || typeof S.legal !== 'object' || Array.isArray(S.legal)) S.legal = {};
+    if (!S.legal.military || typeof S.legal.military !== 'object') {
+      const liable = !!(COUNTRIES[S.country]?.conscription?.enabled && S.player?.gender === 'm');
+      S.legal.military = {
+        applicable: liable,
+        status: liable ? (age < 18 ? 'deferred_minor' : 'liable') : 'not_applicable',
+        monthsRemaining: 0, exemptionReason: null, travelPermitted: true
+      };
+    }
+    const medical = shell('medical', { fertilityScore: 82, healthInsurance: false });
+    arrays(medical, ['conditions', 'prescriptions']);
+    if (S.player && typeof S.player === 'object') {
+      if (!S.player.vitals || typeof S.player.vitals !== 'object') S.player.vitals = {};
+      for (const [k, val] of Object.entries({ health: 80, happiness: 70, stress: 20, smarts: 55, looks: 55 }))
+        finite(S.player.vitals, k, val);
+      if (!S.player.appearance || typeof S.player.appearance !== 'object') S.player.appearance = {};
+      if (!S.player.traits || typeof S.player.traits !== 'object') S.player.traits = {};
+    }
+  }
   /* A JOB'S START IS A FACT ABOUT WHEN IT BEGAN, NEVER ABOUT WHEN THE SAVE WAS OPENED.
      Every path that builds a job stamps startYear and startMonth at creation (see the recordJobStart
      calls in careerEducationEngine and visaMigrationEngine). This function runs on LOAD and must not
@@ -3104,6 +3180,11 @@ function ensureExtendedStateInner(S, opts) {
       p.citizenships = [p.nationality || p.residenceCountry || S.country];
     if (!p.fullName && p.firstName)
       p.fullName = `${p.firstName} ${p.familyName || p.lastName || ''}`.trim();
+    /* Weak8-E: a record with neither name part left an empty heading
+       on the legacy and chapter screens. The family name alone, or a
+       plain placeholder, stands until a real name is recorded. */
+    if (!p.fullName)
+      p.fullName = p.familyName || p.lastName || (p.id === 'player' ? 'You' : 'A person');
   }
   /* A home moved into in a city outranks the seeded village/small-town
      settlement: living in a Dubai flat is not "a village near Dubai",

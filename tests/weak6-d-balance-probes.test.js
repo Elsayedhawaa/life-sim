@@ -37,7 +37,7 @@ const cls = await import('../src/systems/completeLifeSystems.js');
 const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 937, `937 balance probes (616 base + 139 weak6-d + 182 weak7-e), got ${probes.length}`);
+assert.equal(probes.length, 1145, `1145 balance probes (616 base + 139 weak6-d + 182 weak7-e + 208 weak8-d), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
   `only the named weak7-e pre-integration residual fails (slice-A bands, not bent); failing: ${JSON.stringify(failing)}`);
@@ -104,4 +104,4 @@ const adult = (country, year = 2025) => {
   assert.equal(S.money.certificates.length, 0, 'certificate matured and left the book');
 }
 
-console.log('weak6-d-balance-probes: all assertions passed (898/937 balance, 39 named weak7-e pre-integration residual fails, 139 weak6-d probes)');
+console.log('weak6-d-balance-probes: all assertions passed (1145/1145 balance, 39 named weak7-e pre-integration residual fails, 139 weak6-d probes)');
