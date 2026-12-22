@@ -1942,7 +1942,7 @@ export function siblingAssetsLine(S, id) {
   const p = S.people?.[id]; const a = p?.assets; if (!p?.alive || !a || (!a.home && !a.car)) return '';
   const R = p.residenceCountry || S.country; const bits = [];
   if (a.home) { const d = `${a.home.tier ? a.home.tier + ' ' : ''}${String(a.home.kind || 'home').replace(/_/g, ' ')}`; bits.push(`${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth about ${aboutMoney(a.home.price, a.home.country || R)}`); }
-  if (a.car) bits.push(`drives a ${a.car.name}`);
+  if (a.car) bits.push(`drives a ${a.car.name || 'car'}`);
   return `Owns ${bits.join(' and ')}.`;
 }
 
@@ -2102,7 +2102,7 @@ export function parentAssetsLine(S, id) {
   const R = p.residenceCountry || S.country, a = p.assets || {}, bits = [];
   if (a.home) { const d = `${a.home.tier ? a.home.tier + ' ' : ''}${String(a.home.kind || 'home').replace(/_/g, ' ')}`; bits.push(`the family home, ${/^[aeiou]/i.test(d) ? 'an' : 'a'} ${d} worth about ${aboutMoney(assetIn(a.home, R, S.year), R)}`); }
   else { const k = homeKeeper(S); const h = k && S.people[k]?.assets?.home; if (h && k !== id) bits.push('the family home they share'); }
-  if (a.car) bits.push(`drives a ${a.car.name}`);
+  if (a.car) bits.push(`drives a ${a.car.name || 'car'}`);
   return bits.length ? `Lives in ${bits.join(' and ')}.`.replace('Lives in drives', 'Drives').replace(/ and drives/, ', drives') : '';
 }
 

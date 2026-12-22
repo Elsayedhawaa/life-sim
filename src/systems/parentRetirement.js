@@ -70,8 +70,14 @@ export function fundParentRetirement(S, parentId) {
   const q = retirementSupportQuote(S, parentId);
   if (!q.ok) return q;
   const p = S.people[parentId];
-  p.career.retirementSupport = { monthlyNative: q.monthlyNative, country: q.country, sinceYear: S.year, sinceMonth: S.month, missed: 0, active: true, relied: false };
-  rememberDeed(S, p, 'gift', `You promised to fund their retirement: ${formatMoney(q.monthlyNative, q.country)} a month, topping the pension up to the full salary.`, { affection: 12, trust: 10, respect: 8 });
+  /* Weak14-A: promise, cancel, promise again farmed respect (+8 a
+     cycle, measured) because each new promise paid the full deed
+     bonus and each cancel took back less. The bonus is for the first
+     promise to this parent; a re-promise after a cancel is recorded
+     in the journal, and the parent remembers the cancel. */
+  const promisedBefore = !!p.career.retirementSupport?.promisedOnce;
+  p.career.retirementSupport = { monthlyNative: q.monthlyNative, country: q.country, sinceYear: S.year, sinceMonth: S.month, missed: 0, active: true, relied: false, promisedOnce: true };
+  if (!promisedBefore) rememberDeed(S, p, 'gift', `You promised to fund their retirement: ${formatMoney(q.monthlyNative, q.country)} a month, topping the pension up to the full salary.`, { affection: 12, trust: 10, respect: 8 });
   recordJournal(S, `You promised your ${p.role} a funded retirement: ${formatMoney(q.monthlyPlayer, S.country)} a month from your money, topping the pension up to the full salary.${q.retiresNow ? ' They can stop working now.' : ' They keep working until 60 at the earliest.'}`, 'family');
   return { ok: true, msg: `Pledge recorded: ${formatMoney(q.monthlyPlayer, S.country)}/month to your ${p.role}.` };
 }

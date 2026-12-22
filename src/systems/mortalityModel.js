@@ -825,6 +825,14 @@ export function rollMortality(S) {
    50s-60s occasional, 70s-80s frequent; joint pain late 40s-50s first,
    60s-70s daily. Each choice has a REAL effect.
    -------------------------------------------------------------------------- */
+/* Weak14-A: the hearing card named grandchildren whether or not any
+   exist. The record decides: a living grandchild, or a living child
+   of one of the player's children. */
+function hasGrandchildren(S) {
+  const childIds = new Set(S.relations?.childIds || []);
+  return Object.values(S.people || {}).some(p => p && p.alive !== false
+    && (p.role === 'grandchild' || (p.parentIds || []).some(id => childIds.has(id))));
+}
 const AGING_SIGNS = [
   {
     id: 'aging_stairs', title: 'The Stairs Feel Heavy',
@@ -995,7 +1003,8 @@ const AGING_SIGNS = [
     id: 'aging_eyesight', title: 'Your Eyesight Is Fading',
     minAge: 60,
     prob: () => 0.10,
-    text: (S) => `Reading a menu in a dim restaurant has become a performance: arm stretched out, phone torch on, squinting. Small print swims, and driving at night feels less safe than it used to.`,
+    /* Weak14-A: no phone torch before phones had torches. */
+    text: (S) => `Reading a menu in a dim restaurant has become a performance: arm stretched out, ${S.year >= 2010 ? 'phone torch on, ' : ''}squinting. Small print swims, and driving at night feels less safe than it used to.`,
     choices: () => ([
       {
         label: 'Get your eyes tested and buy proper glasses',
@@ -1025,14 +1034,16 @@ const AGING_SIGNS = [
     id: 'aging_hearing', title: 'You Keep Asking People to Repeat Themselves',
     minAge: 70,
     prob: () => 0.10,
-    text: (S) => `In a busy room you catch half of what people say. Your grandchildren mumble, apparently. The television volume creeps up a notch every few months, and your family has started noticing.`,
+    text: (S) => `In a busy room you catch half of what people say. ${hasGrandchildren(S) ? 'Your grandchildren mumble, apparently.' : 'Everyone mumbles, apparently.'} The television volume creeps up a notch every few months, and your family has started noticing.`,
     choices: () => ([
       {
         label: 'Get a hearing test and try a hearing aid',
         effect: (st) => {
           st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
           st.player.vitals.health = clamp(st.player.vitals.health + 1);
-          recordJournal(st, `A hearing test and a small hearing aid. Suddenly the grandchildren do not mumble any more.`, 'health');
+          recordJournal(st, hasGrandchildren(st)
+            ? `A hearing test and a small hearing aid. Suddenly the grandchildren do not mumble any more.`
+            : `A hearing test and a small hearing aid. Suddenly nobody mumbles any more.`, 'health');
         }
       },
       {

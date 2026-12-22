@@ -636,6 +636,9 @@ export function tickHealthAndMortalityYearly(S) {
 }
 
 export function triggerPlayerDeath(S, causeText = 'peacefully of natural causes') {
+  /* Weak14-A: death happens once. A second call overwrote the cause
+     of death, journalled a second death and rebuilt the estate record. */
+  if (S.gameOver || S.player.alive === false) return;
   S.gameOver = true;
   S.activeScene = null;
   S.sceneQueue = [];
@@ -679,6 +682,16 @@ export function legacyDebtPenalty(S) {
      how deep it is against a year's mid salary where that is known. */
   return Math.min(30, 15 + Math.floor(Math.abs(nw) / 250000));
 }
+/* Weak14-A: the two schooling points are for schooling done. A
+   newborn scored them under "some schooling done" before any school.
+   One owner, read by the score and by its reasons. */
+function legacySchoolingPoints(S) {
+  if ((S.education?.degrees || []).length) return 5;
+  const stage = S.education?.stage;
+  const schooled = ['high', 'completed', 'university', 'graduated_high'].includes(stage)
+    || (S.player?.age ?? 0) >= 18;
+  return schooled ? 2 : 0;
+}
 export function legacyScoreFor(S, completedGoals) {
   const closeBonds = closeBondCount(S);
   let nw = 0; try { nw = computeNetWorthLocal(S); } catch (e) { nw = 0; }
@@ -688,7 +701,7 @@ export function legacyScoreFor(S, completedGoals) {
       completedGoals * 12 +
       Math.min(10, closeBonds * 2) +
       Math.min(20, Math.floor(S.player.age / 4)) +
-      (S.education.degrees.length ? 5 : 2) +
+      legacySchoolingPoints(S) +
       (((S.willPlan?.charityPct || 0) >= 10 && nw > 0) ? 5 : 0)
     ) - legacyDebtPenalty(S)
   ));
@@ -702,7 +715,7 @@ export function legacyScoreReasons(S) {
   const completedGoals = completedGoalCount(S);
   const closeBonds = closeBondCount(S);
   const agePts = Math.min(20, Math.floor((S.player?.age || 0) / 4));
-  const degreePts = (S.education?.degrees || []).length ? 5 : 2;
+  const degreePts = legacySchoolingPoints(S);
   let nw = 0; try { nw = computeNetWorthLocal(S); } catch (e) { nw = 0; }
   const charityPts = ((S.willPlan?.charityPct || 0) >= 10 && nw > 0) ? 5 : 0;
   const debtPenalty = legacyDebtPenalty(S);
@@ -710,7 +723,7 @@ export function legacyScoreReasons(S) {
     { text: `${completedGoals} of ${(S.goals || []).length} life goals finished`, points: completedGoals * 12, open: completedGoals < (S.goals || []).length },
     { text: `${closeBonds} close ${closeBonds === 1 ? 'bond' : 'bonds'} (people who trust you deeply)`, points: Math.min(10, closeBonds * 2), open: closeBonds < 5 },
     { text: `${S.player?.age || 0} years lived`, points: agePts, open: agePts < 20 },
-    { text: (S.education?.degrees || []).length ? 'A degree earned' : 'No degree yet, some schooling done', points: degreePts, open: !(S.education?.degrees || []).length },
+    { text: (S.education?.degrees || []).length ? 'A degree earned' : degreePts > 0 ? 'No degree yet, some schooling done' : 'No schooling done yet', points: degreePts, open: !(S.education?.degrees || []).length },
     { text: charityPts ? 'Giving 10% or more to charity in your will' : (S.willPlan?.charityPct || 0) >= 10 ? 'Charity in the will pays nothing while the estate is in debt' : 'No charitable gift in your will yet', points: charityPts, open: !charityPts }
   ];
   if (debtPenalty > 0) reasons.push({ text: `Debts left behind: net worth ${formatMoney(Math.round(nw), S.country)}`, points: -debtPenalty, open: true });
