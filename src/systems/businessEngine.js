@@ -45,6 +45,7 @@ export { businessValuation } from '../data/businessValuation.js';
 import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
 import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
+import { closeCollectionsDebt } from './collectionsDebt.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice, REFERENCE_YEAR } from '../data/economy.js';
 import { BUSINESS_TYPES } from '../data/institutions.js';
@@ -2916,7 +2917,7 @@ export function closedBusinessPayChoices(S, name, year, month) {
         walletMove(st, -amt, `Collections payment, ${name} (closed)`, 'business');
         now.balance = Math.max(0, Math.round(now.balance) - amt);
         now.missedMonths = 0;
-        if (now.balance <= 0) st.money.loans = st.money.loans.filter(l => l !== now);
+        if (now.balance <= 0) { st.money.loans = st.money.loans.filter(l => l !== now); closeCollectionsDebt(st, now, { journal: false }); }
         recordJournal(st, now.balance > 0
           ? `You paid ${formatMoney(amt, st.country)} toward the collections debt from ${name}. ${formatMoney(now.balance, st.country)} is still owed.`
           : `You paid the collections debt from ${name} in full: ${formatMoney(amt, st.country)}. Nothing from that closure is owed now.`, 'money');
