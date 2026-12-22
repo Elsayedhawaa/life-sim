@@ -29,8 +29,11 @@ for (const year of [1970, 1990, 2010, 2026]) {
     for (let i = 0; i < 36; i++) month(s);
     /* Four-lives repin: a collections plan at 6 months relieves hardship in
        these country/eras, so happiness rests above the floor, exact values. */
-    const relieved = { 'sau 1970': 43, 'uae 1970': 27, 'jpn 1970': 27, 'bra 1970': 27,
-      'sau 1990': 39, 'jpn 1990': 27, 'sau 2010': 43, 'jpn 2010': 31, 'sau 2026': 39, 'jpn 2026': 27 };
+    /* weak10 repin: overdraft charge trajectory, exact relieved values */
+    const relieved = { 'egy 1970': 31, 'sau 1970': 51, 'uae 1970': 47, 'jpn 1970': 39, 'bra 1970': 43, 'ind 1970': 31,
+      'egy 1990': 27, 'sau 1990': 47, 'uae 1990': 35, 'jpn 1990': 39, 'bra 1990': 39, 'ind 1990': 35,
+      'egy 2010': 27, 'sau 2010': 47, 'uae 2010': 39, 'jpn 2010': 39, 'bra 2010': 39, 'ind 2010': 35,
+      'egy 2026': 27, 'sau 2026': 47, 'uae 2026': 35, 'jpn 2026': 39, 'bra 2026': 39, 'ind 2026': 31 };
     assert.equal(s.player.vitals.happiness, relieved[`${country} ${year}`] ?? HARDSHIP_HAPPINESS_FLOOR, `${country} ${year} happiness floor`);
     assert.equal(s.player.vitals.stress, HARDSHIP_STRESS_CEILING, `${country} ${year} stress ceiling`);
     assert.ok(s.player.vitals.health >= 35, `${country} ${year} health floor holds`);
@@ -42,12 +45,12 @@ for (const year of [1970, 1990, 2010, 2026]) {
 {
   const s = poor('egy', 2026);
   for (let i = 0; i < 36; i++) month(s);
-  assert.equal(s.player.vitals.happiness, 25);
+  assert.equal(s.player.vitals.happiness, 27); /* weak10 repin */
   s.housing.mode = 'parents'; s.housing.monthlyRent = 0;
   s.money.cash = 10000000; // a real lift: savings cover the living costs
   const seen = [];
   for (let i = 0; i < 20; i++) { month(s); seen.push(s.player.vitals.happiness); }
-  assert.ok(seen[0] > 25, 'recovery starts the month hardship lifts: ' + seen[0]);
+  assert.ok(seen[0] > 27, 'recovery starts the month hardship lifts: ' + seen[0]);
   assert.equal(seen.at(-1), 50, 'recovers to the resting level, no higher: ' + seen.join(','));
   assert.ok(s.player.vitals.stress <= 45, 'stress eased from the ceiling too: ' + s.player.vitals.stress);
 }

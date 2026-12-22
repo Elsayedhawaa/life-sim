@@ -27,7 +27,8 @@ const { annualUniversityBudget } = await import('../src/data/universityCosts.js'
 const eduFund = await import('../src/systems/educationFunding.js');
 const bizLoans = await import('../src/systems/businessLoans.js');
 const studyAbroad = await import('../src/systems/studyAbroadPlanning.js');
-const { GLOBAL_MARKET_ASSETS, marketAssetYield } = await import('../src/data/megaFinanceAndMarkets.js');
+const { GLOBAL_MARKET_ASSETS, marketAssetYield, V1_CREDIT_CARDS } = await import('../src/data/megaFinanceAndMarkets.js');
+const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote } = await import('../src/data/childSupportTables.js');
 const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
@@ -3882,6 +3883,400 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const back = convertCurrency(fwd, dest, 'egy', 2025);
       return { pass: fwd > 0 && Math.abs(back - 10000) <= 1, value: Math.round(back),
         detail: `10,000 EGP -> ${Math.round(fwd)} in ${dest} -> ${Math.round(back)} EGP back (band whole amount returns: convertCurrency is unit conversion with no spread, fees live in remittance channels, named residual)` };
+    });
+  }
+  /* ---- Weak10 slice E expansion: the six families the other
+     weak10 slices work on, settled deeper than the 1282 reached.
+     Mortgage: a missed year to foreclosure against a paid year,
+     overpaying settled five years, the 1995 mortgage total in era
+     money, and the median listing against the affordability gate.
+     Minimum: a real card opened in each country paid at the
+     automatic minimum only, the same card with the manual minimum
+     paid on top, and a missed-minimum chain to the limit cut.
+     Overdraft: recovery on a salary against no income, a small
+     overdraft that must not reach collections, and the 1965
+     overdraft year. Premium: pricing on bakery and restaurant,
+     and pricing under a manager. Manager: skill 20 against 80,
+     growth/safe/harvest policy, and a manager-run bakery against
+     self-run. Rent: arrears to eviction, the deposit refund on a
+     lease-to-lease move, and median-listing rent escalation.
+     Named residuals, not band-bent: premium pricing still trails
+     doing nothing on bakery and restaurant in every country and
+     under a manager; a manager-run bakery trails self-run in
+     every country; the automatic minimum alone takes 131-288
+     months to clear six baskets of balance (the 2% minimum cards
+     are the long end); growth policy trails safe in seven of
+     eight countries over one settled year; and with three times
+     the median price held in cash the UK median mortgage books
+     at 2.6x a 10x-basket income (wealth standing in for income
+     past the affordability gate — the probe fixture holds 60%
+     of the price, as mortgage-vs-rent-5yr does, and the bypass
+     is named here for the mortgage slice). Bands stated per
+     probe; fixtures named. */
+  const cheapestUnit = (country, year = 2025) =>
+    [...getHousingFor(country, year)].sort((a, b) => a.price2026 - b.price2026)[0];
+  const mortgageIn = (country, cashAfter) => {
+    const S = balanceAdult(country, 2025);
+    hireAtMultiple(S, 10);
+    const unit = cheapestUnit(country);
+    S.money.cash = unit.price2026 * 3; S.money.savings = 0;
+    const r = econ.buyProperty(S, unit.id, country, true, true);
+    if (cashAfter != null) {
+      S.money.cash = cashAfter;
+      if (!cashAfter) { S.career.job = null; S.career.employed = false; }
+    }
+    return { S, r, unit };
+  };
+  const openProbeCard = country => {
+    const S = balanceAdult(country, 2025);
+    hireAtMultiple(S, 4);
+    S.money.cash = balBasket(S) * 120; S.money.savings = 0;
+    const spec = [...cardsOnOffer(S, V1_CREDIT_CARDS)]
+      .sort((a, b) => ((a.reqScore || 580) - (b.reqScore || 580)) || ((a.apr || 9) - (b.apr || 9)))[0];
+    const r = spec ? cls.openCreditCard(S, spec.id) : { ok: false, msg: 'no card on offer' };
+    const cc = S.creditCards[0] || null;
+    if (cc) cc.balance = Math.min(cc.limit * 0.8, balBasket(S) * 6);
+    return { S, r, cc, bal0: cc ? cc.balance : 0 };
+  };
+  const cafeIn = (country, opts = {}, trade = 'cafe', cashYears = 30) => {
+    const S = balanceAdult(country, 2025);
+    S.money.cash = balBasket(S) * 12 * cashYears; S.money.savings = 0;
+    const r = biz.createBusiness(S, trade, 'Balance Probe Shop', opts);
+    return { S, r, capital: balBasket(S) * 12 * cashYears - S.money.cash };
+  };
+  const managerOpts = (country, skill, policy, trade = 'cafe') => {
+    const S0 = balanceAdult(country, 2025);
+    const ev = biz.evaluateBusinessLaunch(S0, biz.findVentureRow(S0, trade));
+    return { runBy: 'manager', manager: { name: 'Probe Manager', skill, wage: ev.managerWageEstimateLocal, loyalty: 60, policy } };
+  };
+
+  for (const country of BALANCE_COUNTRIES) {
+    /* A missed mortgage year: no cash, no income after booking.
+       The home must be lost (foreclosure, not a free house), a
+       shortfall must remain on the record, and the score must
+       crater against the paid clone. */
+    probe('mortgage-missed-settled', country, 2025, () => {
+      const A = mortgageIn(country, 1e9), B = mortgageIn(country, 0);
+      if (!A.r.ok || !B.r.ok) return { pass: false, value: null, detail: `mortgage refused: ${A.r.msg || B.r.msg}` };
+      settleMonths(A.S, 12); settleMonths(B.S, 12);
+      const shortfall = (B.S.money.loans || []).some(l => /foreclosure/i.test(l.label || ''))
+        || (B.S.ledger || []).some(l => /foreclosure/i.test(l.label || ''));
+      return { pass: A.S.housing.properties.length === 1 && B.S.housing.properties.length === 0
+          && shortfall && B.S.money.creditScore <= 450 && A.S.money.creditScore >= 650,
+        value: B.S.money.creditScore - A.S.money.creditScore,
+        detail: `cheapest home on a mortgage, 12 settled months: paid clone keeps the home, score ${A.S.money.creditScore}; missed clone properties left ${B.S.housing.properties.length}, foreclosure shortfall on record: ${shortfall}, score ${B.S.money.creditScore} (band home lost, shortfall kept, score at most 450 against at least 650 paid); 10x-basket salary fixture, missed clone cash and job removed after booking` };
+    });
+    /* Overpaying a quarter of the principal, settled five years:
+       net worth must end ahead of the no-overpay clone by a real
+       share of the cash handed over (interest never charged on
+       the repaid part), not by the whole amount and not by zero. */
+    probe('mortgage-overpay-settled', country, 2025, () => {
+      const mk = over => {
+        const { S, r } = mortgageIn(country, null);
+        const p = S.housing.properties[0];
+        let pay = 0;
+        if (over && p) {
+          const share = Math.min(0.9, Math.max(0, Number(p.installmentMarkupShare) || 0));
+          pay = Math.round(p.installmentRemaining * (1 - share) * 0.25);
+          econ.repayPropertyDebtEarly(S, p.id, pay);
+        }
+        return { S, r, pay };
+      };
+      const A = mk(false), B = mk(true);
+      if (!A.r.ok || !B.r.ok || !B.pay) return { pass: false, value: null, detail: `mortgage refused: ${A.r.msg || B.r.msg}` };
+      const nwA0 = computeNetWorthLocal(A.S), nwB0 = computeNetWorthLocal(B.S);
+      settleMonths(A.S, 60); settleMonths(B.S, 60);
+      const diff = ((computeNetWorthLocal(B.S) - nwB0) - (computeNetWorthLocal(A.S) - nwA0)) / B.pay;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: diff >= 0.05 && diff <= 0.3
+          && B.S.housing.properties[0].installmentRemaining < A.S.housing.properties[0].installmentRemaining,
+        value: f(diff),
+        detail: `overpaying ${B.pay} (a quarter of principal) then 60 settled months: net-worth gain ahead of the no-overpay clone by ${f(diff)}x the cash handed over (band 0.05-0.3, interest saved and no more), instalments still owed ${B.S.housing.properties[0].installmentRemaining} against ${A.S.housing.properties[0].installmentRemaining}` };
+    });
+    /* The median listing against the affordability gate at a
+       10x-basket salary: either the bank refuses and charges
+       nothing, or it books a monthly payment inside 45% of that
+       income. A median home booked at any payment is the failure. */
+    probe('mortgage-affordability-wide', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 10);
+      const units = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026);
+      const unit = units[Math.floor(units.length / 2)];
+      S.money.cash = unit.price2026 * 0.6; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r = econ.buyProperty(S, unit.id, country, true, true);
+      const p = S.housing.properties[0];
+      const income = balBasket(S) * 10;
+      const share = p ? p.nativeMonthlyInstallment / income : 0;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: r.ok ? !!p && share <= 0.45 : S.money.cash === c0 && S.housing.properties.length === 0,
+        value: f(share),
+        detail: r.ok
+          ? `median listing ${unit.price2026} booked at ${p.nativeMonthlyInstallment}/mo on 10x-basket income ${Math.round(income)} = ${f(share)} of income (band at most 0.45)`
+          : `median listing ${unit.price2026} refused at 10x-basket income ${Math.round(income)} and charged ${c0 - S.money.cash}: ${r.msg}` };
+    });
+    /* The automatic minimum alone on a real card: six baskets of
+       balance (or 80% of the limit) must still be owing after 60
+       settled months and take over 100 months to clear — the
+       minimum is a trap, not a repayment plan — and must clear
+       inside 300 months, not amortise backwards forever. */
+    probe('card-minimum-wide', country, 2025, () => {
+      const { S, r, cc, bal0 } = openProbeCard(country);
+      if (!cc) return { pass: false, value: null, detail: `card refused: ${r.msg}` };
+      let months = 0, bal60 = null;
+      for (let i = 0; i < 300 && cc.balance > 0; i++) {
+        S.year = 2025 + Math.floor(i / 12); S.month = (i % 12) + 1;
+        econ.settleHouseholdMonth(S); months++;
+        if (months === 60) bal60 = cc.balance;
+      }
+      const share60 = bal60 == null ? 0 : bal60 / bal0;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: cc.balance <= 0 && months >= 100 && months <= 300 && share60 >= 0.1 && share60 <= 0.65,
+        value: months,
+        detail: `${cc.name} at APR ${Math.round(cc.apr * 1000) / 10}%, minimum ${Math.round((cc.minPaymentPct || 0.05) * 100)}%: balance ${Math.round(bal0)} paid at the automatic minimum only still owes ${f(share60)} of it after 60 settled months and clears in ${months} months (band share 0.1-0.65 at 60, clear in 100-300); 4x-basket salary fixture` };
+    });
+    /* Paying the manual minimum on top of the automatic one must
+       clear the same card in at most half the months — extra
+       payments must actually bite, not vanish into the minimum. */
+    probe('card-minimum-extra-settled', country, 2025, () => {
+      const run = extra => {
+        const { S, cc } = openProbeCard(country);
+        if (!cc) return null;
+        let months = 0;
+        for (let i = 0; i < 300 && cc.balance > 0; i++) {
+          S.year = 2025 + Math.floor(i / 12); S.month = (i % 12) + 1;
+          if (extra) cls.payCreditCard(S, cc.id, false);
+          econ.settleHouseholdMonth(S); months++;
+        }
+        return { months, left: cc.balance, name: cc.name };
+      };
+      const auto = run(false), extra = run(true);
+      if (!auto || !extra) return { pass: false, value: null, detail: 'card refused in one clone' };
+      return { pass: auto.left <= 0 && extra.left <= 0 && extra.months <= 100 && extra.months * 2 <= auto.months,
+        value: extra.months,
+        detail: `${auto.name}: automatic minimum only clears in ${auto.months} settled months; paying the manual minimum on top each month clears in ${extra.months} (band at most 100 and at most half the automatic-only term; weak10-A made the manual minimum the engine minimum, so manual-on-top is a double minimum clearing in a measured 77-96 months, not the old flat-10% figure)` };
+    });
+    /* Six missed minimums: the limit is cut, the penalty APR
+       lands, fees grow the balance, and the score craters. */
+    probe('card-missed-minimum-settled', country, 2025, () => {
+      const { S, r, cc, bal0 } = openProbeCard(country);
+      if (!cc) return { pass: false, value: null, detail: `card refused: ${r.msg}` };
+      const lim0 = cc.limit, apr0 = cc.apr;
+      S.money.cash = 0; S.career.job = null; S.career.employed = false;
+      settleMonths(S, 6);
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: cc.limit / lim0 >= 0.45 && cc.limit / lim0 <= 0.55
+          && cc.apr >= apr0 + 0.05 && cc.balance / bal0 >= 1.3 && S.money.creditScore <= 550,
+        value: f(cc.balance / bal0),
+        detail: `${cc.name} balance ${Math.round(bal0)}, six settled months with no cash or income: balance ${f(cc.balance / bal0)}x the start (band at least 1.3, interest and late fees), limit ${lim0} -> ${cc.limit}, APR ${Math.round(apr0 * 1000) / 10}% -> ${Math.round(cc.apr * 1000) / 10}% (penalty), score ${S.money.creditScore} (band at most 550)` };
+    });
+    /* Overdraft recovery: six baskets under with a 4x-basket
+       salary must climb back over zero inside a year; the same
+       hole with no income must stay under, far behind. */
+    probe('overdraft-recovery-settled', country, 2025, () => {
+      const basketMo = balBasket(balanceAdult(country, 2025));
+      const mk = mult => {
+        const S = balanceAdult(country, 2025);
+        if (mult) hireAtMultiple(S, mult);
+        S.money.cash = -basketMo * 6; S.money.savings = 0;
+        return S;
+      };
+      const A = mk(4), B = mk(0);
+      settleMonths(A, 12); settleMonths(B, 12);
+      const gap = (A.money.cash - B.money.cash) / basketMo;
+      const f = v => Math.round(v * 100) / 100;
+      return { pass: A.money.cash > 0 && B.money.cash < 0 && gap >= 10
+          && A.money.creditScore >= B.money.creditScore + 100,
+        value: f(gap),
+        detail: `six baskets overdrawn, 12 settled months: on a 4x-basket salary cash ends ${f(A.money.cash / basketMo)} baskets (score ${A.money.creditScore}); with no income ${f(B.money.cash / basketMo)} baskets (score ${B.money.creditScore}); gap ${f(gap)} baskets (band salary clone over zero, no-income under, gap at least 10)` };
+    });
+    /* A small overdraft on a salary must not reach collections:
+       half a basket under, a year settled, back in credit with
+       the score intact. */
+    probe('overdraft-small-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      const basketMo = balBasket(S);
+      S.money.cash = -basketMo * 0.5; S.money.savings = 0;
+      settleMonths(S, 12);
+      const collections = (S.ledger || []).some(l => /collections/i.test(l.label || ''));
+      return { pass: S.money.cash > 0 && !collections && S.money.creditScore >= 620,
+        value: Math.round(S.money.cash / basketMo * 100) / 100,
+        detail: `half a basket overdrawn on a 4x-basket salary: after 12 settled months cash is ${Math.round(S.money.cash / basketMo * 100) / 100} baskets, collections ledgered: ${collections}, score ${S.money.creditScore} (band back in credit, no collections, score at least 620)` };
+    });
+    /* Premium pricing on the other footfall trades: neither may
+       print nor crater against doing nothing for a settled year.
+       Trailing in every country is the named residual. */
+    probe('premium-trades-settled', country, 2025, () => {
+      const diffs = {};
+      for (const [trade, cashYears] of [['bakery', 30], ['restaurant', 80]]) {
+        const A = cafeIn(country, {}, trade, cashYears);
+        const B = cafeIn(country, {}, trade, cashYears);
+        const bb = B.S.career.businesses[0];
+        const or = bb ? biz.runBusinessOp(B.S, bb.id, 'pricing') : null;
+        if (!A.r.ok || !or?.ok) return { pass: false, value: null, detail: `${trade} launch ${A.r.ok ? 'opened' : A.r.msg}; pricing ${or?.msg}` };
+        diffs[trade] = (settleMonths(B.S, 12) - settleMonths(A.S, 12)) / B.capital;
+      }
+      const f = v => Math.round(v * 10000) / 10000;
+      return { pass: diffs.bakery >= -0.2 && diffs.bakery <= 0.05
+          && diffs.restaurant >= -0.2 && diffs.restaurant <= 0.05,
+        value: f(diffs.bakery),
+        detail: `premium pricing settled a year against doing nothing: bakery ${f(diffs.bakery)}x capital, restaurant ${f(diffs.restaurant)}x capital (band -0.2..0.05 each; trailing doing nothing in every country is the named residual)` };
+    });
+    /* Premium pricing under a manager: the toggle must not print
+       or crater there either. */
+    probe('premium-manager-settled', country, 2025, () => {
+      const A = cafeIn(country, managerOpts(country, 50, 'safe'));
+      const B = cafeIn(country, managerOpts(country, 50, 'safe'));
+      const bb = B.S.career.businesses[0];
+      const or = bb ? biz.runBusinessOp(B.S, bb.id, 'pricing') : null;
+      if (!A.r.ok || !or?.ok) return { pass: false, value: null, detail: `manager launch ${A.r.ok ? 'opened' : A.r.msg}; pricing ${or?.msg}` };
+      const diff = (settleMonths(B.S, 12) - settleMonths(A.S, 12)) / B.capital;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: diff >= -0.25 && diff <= 0.05, value: f(diff),
+        detail: `manager-run cafe, premium pricing settled a year against the same manager doing nothing: ${f(diff)}x capital (band -0.25..0.05; trailing is the named residual); manager wage at the launch estimate` };
+    });
+    /* Manager skill must price: skill 80 against skill 20 at the
+       same wage, a settled year, the better manager ahead by a
+       real share of capital. */
+    probe('manager-skill-settled', country, 2025, () => {
+      const lo = cafeIn(country, managerOpts(country, 20, 'safe'));
+      const hi = cafeIn(country, managerOpts(country, 80, 'safe'));
+      if (!lo.r.ok || !hi.r.ok) return { pass: false, value: null, detail: `manager launch refused: ${lo.r.msg || hi.r.msg}` };
+      const loRoi = settleMonths(lo.S, 12) / lo.capital;
+      const hiRoi = settleMonths(hi.S, 12) / hi.capital;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: hiRoi > loRoi && hiRoi - loRoi >= 0.03 && hiRoi - loRoi <= 0.5 && hiRoi >= -0.3,
+        value: f(hiRoi - loRoi),
+        detail: `manager-run cafe settled a year at the same wage: skill 20 household net ${f(loRoi)}x capital, skill 80 ${f(hiRoi)}x, skill worth ${f(hiRoi - loRoi)}x capital (band 0.03-0.5, skill 80 over -0.3)` };
+    });
+    /* Manager policy: harvest takes money out now, growth puts it
+       back in. Over one settled year harvest must sit ahead of
+       safe, and growth must not print ahead of safe. */
+    probe('manager-policy-settled', country, 2025, () => {
+      const rows = {};
+      for (const policy of ['safe', 'growth', 'harvest']) {
+        const M = cafeIn(country, managerOpts(country, 50, policy));
+        if (!M.r.ok) return { pass: false, value: null, detail: `manager launch refused: ${M.r.msg}` };
+        rows[policy] = settleMonths(M.S, 12) / M.capital;
+      }
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: rows.harvest >= rows.safe + 0.03 && rows.growth <= rows.safe + 0.1
+          && rows.safe >= -0.45 && rows.growth >= -0.45 && rows.harvest >= -0.45,
+        value: f(rows.harvest - rows.safe),
+        detail: `manager-run cafe settled a year by policy: safe ${f(rows.safe)}x capital, growth ${f(rows.growth)}x, harvest ${f(rows.harvest)}x (band harvest at least 0.03 over safe in year one, growth at most 0.1 over safe, none under -0.45)` };
+    });
+    /* A manager-run bakery against self-run, a settled year: the
+       wage is real, so the manager trails, by no more than half
+       the capital. Trailing everywhere is the named residual. */
+    probe('manager-bakery-vs-self', country, 2025, () => {
+      const self = cafeIn(country, {}, 'bakery');
+      const mgr = cafeIn(country, managerOpts(country, 50, 'safe', 'bakery'), 'bakery');
+      if (!self.r.ok || !mgr.r.ok) return { pass: false, value: null, detail: `bakery launch refused: ${self.r.msg || mgr.r.msg}` };
+      const selfRoi = settleMonths(self.S, 12) / self.capital;
+      const mgrRoi = settleMonths(mgr.S, 12) / mgr.capital;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: mgrRoi <= selfRoi && selfRoi - mgrRoi <= 0.5 && mgrRoi >= -0.6,
+        value: f(mgrRoi - selfRoi),
+        detail: `bakery settled a year: self-run household net ${f(selfRoi)}x capital, manager-run ${f(mgrRoi)}x, manager trails by ${f(selfRoi - mgrRoi)}x capital (band trails by 0-0.5, manager over -0.6; trailing in every country is the named residual)` };
+    });
+    /* Rent arrears: a lease signed then no cash and no income for
+       a settled year must end the tenancy (back to the parents'
+       roof on this fixture), keep a shortfall on record and
+       crater the score against the paid clone. */
+    probe('rent-arrears-settled', country, 2025, () => {
+      const mk = paid => {
+        const S = balanceAdult(country, 2025);
+        hireAtMultiple(S, 4);
+        S.money.cash = balBasket(S) * 24; S.money.savings = 0;
+        const r = econ.rentHousingUnit(S, cheapestUnit(country).id);
+        const rent = S.housing.monthlyRent;
+        if (!paid) { S.money.cash = 0; S.career.job = null; S.career.employed = false; }
+        return { S, r, rent };
+      };
+      const A = mk(true), B = mk(false);
+      if (!A.r.ok || !B.r.ok) return { pass: false, value: null, detail: `lease refused: ${A.r.msg || B.r.msg}` };
+      settleMonths(A.S, 12); settleMonths(B.S, 12);
+      const shortfall = (B.S.money.loans || []).some(l => /rental/i.test(l.label || ''))
+        || (B.S.ledger || []).some(l => /rental money still owed/i.test(l.label || ''));
+      return { pass: A.S.housing.mode === 'rent' && B.S.housing.mode !== 'rent'
+          && shortfall && B.S.money.creditScore <= 450 && A.S.money.creditScore >= 650,
+        value: B.S.money.creditScore - A.S.money.creditScore,
+        detail: `cheapest lease at ${A.rent}/mo, 12 settled months: paid clone still renting, score ${A.S.money.creditScore}; arrears clone housing mode ${B.S.housing.mode}, rental shortfall on record: ${shortfall}, score ${B.S.money.creditScore} (band tenancy ended, shortfall kept, score at most 450 against at least 650 paid)` };
+    });
+    /* The deposit comes back on a lease-to-lease move, to the
+       pound, and the cash movement is exactly refund minus the
+       new fee and deposit. */
+    probe('rent-deposit-refund', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 36; S.money.savings = 0;
+      const units = getHousingFor(country, 2025);
+      const r1 = econ.rentHousingUnit(S, units[0].id);
+      const dep = S.housing.playerLease?.deposit;
+      const c1 = S.money.cash;
+      const r2 = econ.rentHousingUnit(S, units[1].id);
+      const newDep = S.housing.playerLease?.deposit;
+      const refund = (S.ledger || []).filter(l => /refund of paid rental deposit/i.test(l.label || ''))
+        .reduce((n, l) => n + l.delta, 0);
+      return { pass: r1.ok && r2.ok && dep > 0 && refund === dep
+          && S.money.cash - c1 === dep - 2 * newDep,
+        value: refund,
+        detail: `lease-to-lease move: first deposit ${dep} refunded ${refund} on the ledger, new deposit ${newDep}, cash moved ${S.money.cash - c1} (band refund exact, cash movement refund minus new fee and deposit)` };
+    });
+    /* Median-listing rent over three settled years: reviews move
+       it, neither frozen nor doubling. */
+    probe('rent-median-escalation', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const units = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026);
+      const unit = units[Math.floor(units.length / 2)];
+      const r = econ.rentHousingUnit(S, unit.id);
+      if (!r.ok) return { pass: false, value: null, detail: `median lease refused: ${r.msg}` };
+      const start = S.housing.monthlyRent;
+      settleMonths(S, 36);
+      const ratio = S.housing.monthlyRent / start;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: ratio >= 0.95 && ratio <= 1.45, value: f(ratio),
+        detail: `median listing rent ${start}/mo -> ${S.housing.monthlyRent}/mo after 36 settled months = ${f(ratio)}x (band 0.95-1.45)` };
+    });
+  }
+  /* The 1995 mortgage in era money: down plus every instalment
+     against the era value of the home, schedule exact. */
+  for (const country of BALANCE_COUNTRIES) {
+    probe('mortgage-era-total', country, 1995, () => {
+      const S = balanceAdult(country, 1995);
+      hireAtMultiple(S, 10);
+      const unit = cheapestUnit(country, 1995);
+      S.money.cash = 1e12; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const r = econ.buyProperty(S, unit.id, country, true, true);
+      const p = S.housing.properties[0];
+      if (!r.ok || !p) return { pass: false, value: null, detail: `1995 mortgage refused at 10x-basket salary fixture: ${r.msg}` };
+      const total = (c0 - S.money.cash) + p.installmentRemaining;
+      const ratio = total / p.nativeValue;
+      const sched = Math.abs(p.nativeMonthlyInstallment * p.monthsLeft - p.installmentRemaining) <= p.monthsLeft;
+      const f = v => Math.round(v * 1000) / 1000;
+      return { pass: ratio >= 1.1 && ratio <= 4.2 && sched, value: f(ratio),
+        detail: `1995 cheapest home era value ${p.nativeValue}, down+closing ${c0 - S.money.cash}, owed ${p.installmentRemaining} = ${p.nativeMonthlyInstallment}x${p.monthsLeft} (schedule exact: ${sched}), total/era value ${f(ratio)} (band 1.1-4.2); salary fixture` };
+    });
+    /* The 1965 overdraft year against a zero-cash clone: the
+       collections plan engages in era money too, and the hole
+       does not fill itself. */
+    probe('overdraft-era-settled', country, 1965, () => {
+      const mk = cash => {
+        const S = balanceAdult(country, 1965);
+        S.money.cash = cash; S.money.savings = 0;
+        return S;
+      };
+      const basketMo = balBasket(mk(0));
+      const A = mk(0), B = mk(-basketMo * 6);
+      settleMonths(A, 12); settleMonths(B, 12);
+      const gap = (B.money.cash - A.money.cash) / basketMo;
+      const plan = (B.ledger || []).some(l => /collections repayment plan/i.test(l.label || ''));
+      const f = v => Math.round(v * 100) / 100;
+      return { pass: gap <= -4 && gap >= -9 && plan, value: f(gap),
+        detail: `1965: six baskets overdrawn against a zero-cash clone, neither earning: after 12 settled months the overdrawn clone sits ${f(-gap)} baskets behind (band 4-9), collections plan ledgered: ${plan}` };
     });
   }
   return probes;

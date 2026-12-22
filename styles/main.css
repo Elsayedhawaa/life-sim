@@ -4261,21 +4261,34 @@ div.bd-alert{cursor:default}
    top; people wrap as plain chips so a big family reads on a phone.
    The dead are muted and carry their years; you are outlined. */
 .ft-tree { margin-top: 14px; }
-.ft-rows { display: flex; flex-direction: column; }
-.ft-row { padding: 10px 0 2px; border-top: 1px solid var(--line-soft); }
+/* Weak10-E phone widths (320/360/390, headless CSS audit): the folded
+   head's pill is inline-flex with no wrap of its own, so "23 people ·
+   tap to open" could push past a 320px card instead of wrapping
+   under "Family tree"; a chip is a flex item, so without min-width:0
+   a long unbroken name relies on overflow-wrap:anywhere alone to
+   shrink it. Both now wrap inside the card. */
+.ft-tree > summary { cursor: pointer; overflow-wrap: anywhere; }
+.ft-tree .hud-pill {
+  max-width: 100%; margin-left: 8px; white-space: normal;
+  overflow-wrap: anywhere; text-align: center;
+}
+.ft-rows { display: flex; flex-direction: column; min-width: 0; }
+.ft-row { padding: 10px 0 2px; border-top: 1px solid var(--line-soft); min-width: 0; }
 .ft-row:first-child { border-top: none; padding-top: 4px; }
 .ft-row h4 {
   margin: 0 0 8px; font-size: 0.78rem; font-weight: 700;
   letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 .ft-people {
   list-style: none; margin: 0 0 8px; padding: 0;
-  display: flex; flex-wrap: wrap; gap: 8px;
+  display: flex; flex-wrap: wrap; gap: 8px; min-width: 0;
 }
 .ft-person {
   border: 1px solid var(--line-soft); border-radius: 8px;
   background: var(--bg-subtle); padding: 6px 10px; font-size: 0.9rem;
-  max-width: 100%; overflow-wrap: anywhere;
+  flex: 0 1 auto; min-width: 0; max-width: 100%;
+  overflow-wrap: anywhere; word-break: break-word;
 }
 .ft-you { border-color: var(--ink-muted); }
 .ft-dead { opacity: 0.72; }
