@@ -38,12 +38,11 @@ import { randInt, clamp, hashSeed } from '../core/rng.js';
 import { isSkipAhead } from '../core/skipAhead.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, ensureExtendedState, createPerson } from '../core/schema.js';
 import { getCountry, formatMoney, unknownCountryStrict, warnUnknownCountryOnce } from '../data/countries.js';
-import { computeMonthlyNetPay, pensionShareFor, employerPensionPctFor, isPensionCitizen } from '../data/economy.js';
+import { computeMonthlyNetPay, pensionShareFor, employerPensionPctFor, isPensionCitizen, eraDepositRates, eraUsdCost } from '../data/economy.js';
 import { getEmployersFor } from '../data/institutions.js';
 import {
   PENSION_SCHEMES,
   PENSION_PAYOUT_MONTHS,
-  PENSION_GROWTH_ANNUAL,
   HEADHUNTER_MONTHLY_CHANCE,
   HEADHUNTER_MENTORED_MULT,
   HEADHUNTER_OFFER_MONTHS,
@@ -195,7 +194,18 @@ function trimPensionHistory(pen) {
 export function topUpPrivatePension(S,amount){
  const amt=Number(amount);if(!Number.isSafeInteger(amt)||amt<=0||S.money.savings<amt)return{ok:false,msg:'Not enough savings for this one-off pension top-up.'};
  if(S.career.retired)return{ok:false,msg:'Already drawing retirement funds.'};
- const pen=ensurePension(S);moveBalance(S,'savings',-amt,'One-off private pension top-up','money');pen.pot+=amt;pen.employeeTotal+=amt;pen.voluntaryTopUps=(pen.voluntaryTopUps||0)+amt;pen.history.push({year:S.year,month:S.month,employee:amt,employer:0,growth:0,pot:pen.pot,kind:'one-off top-up'});trimPensionHistory(pen);recordJournal(S,'One-off savings transfer to private pension. No monthly contribution rate changed and no employer match.','money');return{ok:true,msg:'Private pension top-up added.'};
+ if((S.player?.age??0)<18)return{ok:false,msg:'A pension top-up is an adult account. Nothing was moved.'};
+ /* Weak15-A: the top-up was unlimited, so the modelled US 401(k)
+    limit in pensionSlipFor (and every real annual allowance) could
+    be walked around by moving a fortune from savings into the pot
+    the month before retiring, where it then drew the pot's
+    guaranteed growth. One modelled annual allowance, era-priced:
+    about USD 60,000 a year in local money. */
+ const pen=ensurePension(S);
+ const allowance=Math.max(1,Math.round(eraUsdCost(60000,S.country,S.year)));
+ const usedThisYear=pen.topUpYear===S.year?Math.max(0,Number(pen.topUpYearTotal)||0):0;
+ if(usedThisYear+amt>allowance)return{ok:false,msg:`That is over this year's pension top-up allowance of about ${formatMoney(allowance,S.country)} (${formatMoney(usedThisYear,S.country)} already paid in). Nothing was moved.`};
+ moveBalance(S,'savings',-amt,'One-off private pension top-up','money');pen.pot+=amt;pen.employeeTotal+=amt;pen.voluntaryTopUps=(pen.voluntaryTopUps||0)+amt;pen.topUpYear=S.year;pen.topUpYearTotal=usedThisYear+amt;pen.history.push({year:S.year,month:S.month,employee:amt,employer:0,growth:0,pot:pen.pot,kind:'one-off top-up'});trimPensionHistory(pen);recordJournal(S,'One-off savings transfer to private pension. No monthly contribution rate changed and no employer match.','money');return{ok:true,msg:'Private pension top-up added.'};
 }
 
 export function pensionSlipFor(gross, countryId, year, isCit, household = null) {
@@ -204,15 +214,19 @@ export function pensionSlipFor(gross, countryId, year, isCit, household = null) 
   const net = Math.round(pay.net);
   const incomeTax = Math.round(pay.incomeTax);
   const socialSecurity = Math.max(0, g - incomeTax - net);
-  const share = pensionShareFor(countryId, isCit);
+  const share = pensionShareFor(countryId, isCit, year);
   const pensionContribution = Math.round(socialSecurity * share.share);
-  const employerPension = Math.round(g * employerPensionPctFor(countryId, isCit));
+  const employerPension = Math.round(g * employerPensionPctFor(countryId, isCit, year));
   let employee = pensionContribution;
   let employer = employerPension;
   let cashOut = 0;
   let voluntaryEmployee = 0;
   let voluntaryEmployer = 0;
-  if (countryId === 'usa') {
+  if (countryId === 'usa' && year >= 1981) {
+    /* Weak15-A: the 401(k) dates from the 1978 Act and the 1981
+       regulations; it was deducted, with an employer match, from a
+       1960 wage. Before 1981 there is no voluntary part to opt out
+       of and Social Security stands alone, as the scheme note says. */
     const limitFactor=eraLocalCost(10000,'usa',year)/10000;
     const k401 = Math.round(Math.min(g * 0.06,24500*limitFactor/12));
     const match = Math.round(Math.min(g * 0.03,360000*limitFactor*.03/12));
@@ -246,8 +260,26 @@ export function pensionSlipFor(gross, countryId, year, isCit, household = null) 
    One helper decides citizen-or-not for pension, and the scheme text and
    the amounts both read it. */
 export function pensionCitizenFor(S) { return isPensionCitizen(S); }
-export function pensionSchemeFor(countryId, isCitizen = true) {
+export function pensionSchemeFor(countryId, isCitizen = true, year = 2026) {
   const scheme = PENSION_SCHEMES[countryId];
+  /* Weak15-A: the card quoted the modern scheme in every year —
+     12% Australian super in 1970 (the guarantee began in 1992 at
+     3%), UK auto-enrolment in 1960 (began 2012), a 401(k) before
+     1981. The note and the opt-out follow the era the amounts do. */
+  if (scheme && countryId === 'aus' && year < 2025) {
+    const pct = employerPensionPctFor('aus', isCitizen, year) * 100;
+    return { ...scheme, note: pct > 0
+      ? `You pay nothing. Your employer pays ${Number(pct.toFixed(2))}% of your pay on top of your gross, straight into your super. You cannot opt out.`
+      : 'There is no employer superannuation guarantee yet in this year; it begins in 1992. Nothing is paid into a pot for you.' };
+  }
+  if (scheme && countryId === 'gbr' && year < 2019) {
+    return year < 2012
+      ? { ...scheme, scheme: 'UK pension', canOptOut: false, note: 'Workplace pension auto-enrolment has not begun yet in this year; it starts in 2012. Your National Insurance builds your state pension instead.' }
+      : { ...scheme, note: `Auto-enrolment is still staging in: this year you pay ${year < 2018 ? 1 : 3}% of your pay and your employer pays ${year < 2018 ? 1 : 2}%. You can opt out, but the employer part stops too.` };
+  }
+  if (scheme && countryId === 'usa' && year < 1981) {
+    return { ...scheme, scheme: 'US Social Security', canOptOut: false, note: 'There is no 401(k) yet in this year; it arrives in 1981. Social Security is deducted from your pay and builds your state benefit record.' };
+  }
   if (scheme && countryId === 'uae') {
     return isCitizen
       ? { ...scheme, scheme: 'UAE pension (GPSSA)', note: 'You are an Emirati citizen, so you pay 5% of your pay into GPSSA and your employer pays 12.5% on top of your gross. The end-of-service money is the expat payout, not yours.' }
@@ -272,7 +304,7 @@ export function pensionMonthPreview(S) {
   const job = S?.career?.job;
   const pen = ensurePension(S);
   const isCit = pensionCitizenFor(S);
-  const scheme = pensionSchemeFor(S.country, isCit);
+  const scheme = pensionSchemeFor(S.country, isCit, S.year);
   if (!job) return { scheme, pen, employee: 0, employer: 0, cashOut: 0, monthlyTopUp: Math.round(pen.pot / PENSION_PAYOUT_MONTHS) };
   const amounts = pensionSlipFor(job.monthlyGross, S.country, S.year, isCit, egyptHouseholdFor(S));
   return {
@@ -309,6 +341,16 @@ export function accruePensionMonth(S, amounts) {
   pen.employeeTotal += employee;
   pen.employerTotal += employer;
   if (employee > 0 || employer > 0) pen.monthsContributed += 1;
+  /* Weak15-A: the contribution record the state pension reads.
+     Months worked and the last gross, per country, written only in
+     a month pay actually landed — so a pension is built from work
+     in the country paying it, not from yearsExperience gathered
+     anywhere and an entry salary invented on arrival. */
+  if (amounts.gross > 0) {
+    const rec = (S.career.pensionRecord ??= {});
+    const row = (rec[S.country] ??= { months: 0, lastGross: 0, lastYear: S.year });
+    row.months += 1; row.lastGross = Math.round(amounts.gross); row.lastYear = S.year;
+  }
   /* A month with nothing in (opted out, or an expat with no pension
      here) leaves no history line — the pot's growth is recorded by the
      monthly tick instead. */
@@ -330,7 +372,16 @@ export function accruePensionMonth(S, amounts) {
 export function applyPensionGrowth(S) {
   const pen = ensurePension(S);
   if ((pen.pot || 0) <= 0) return 0;
-  const growth = Math.round(pen.pot * (PENSION_GROWTH_ANNUAL / 12));
+  /* Weak15-A: the pot grew a guaranteed 4% nominal in every country
+     and era — a real loss of a fifth a year in 2024 Egypt and a
+     risk-free fortune in deflationary Japan, where the bank paid
+     near nothing, so the pot was the best savings account in the
+     country. Growth now follows the country's own era deposit
+     rate (three quarters of the 1-year certificate rate, modelled,
+     capped), so it is never a free spread over the bank and never
+     blind to the inflation regime it sits in. */
+  const annual = Math.max(0.002, Math.min(0.14, eraDepositRates(S.country, S.year).cd1Yr * 0.75));
+  const growth = Math.round(pen.pot * (annual / 12));
   if (growth <= 0) return 0;
   pen.pot += growth;
   pen.growthTotal += growth;
@@ -342,7 +393,7 @@ export function applyPensionGrowth(S) {
 export function optOutPension(S) {
   const job = S?.career?.job;
   if (!job) return { ok: false, msg: 'You are not employed. There is no pension to opt out of.' };
-  const scheme = pensionSchemeFor(S.country, pensionCitizenFor(S));
+  const scheme = pensionSchemeFor(S.country, pensionCitizenFor(S), S.year);
   if (!scheme.canOptOut) {
     return { ok: false, msg: `${scheme.scheme} is part of your social insurance. The law does not let you opt out.` };
   }

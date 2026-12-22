@@ -64,7 +64,7 @@ export function buildBreakdownScene(S, carId) {
    of that month (reviewer follow-up): the commute prompt must not offer it.
    A proper repair or a cheap patch makes it usable again at once. */
 export function carUsable(S, car) {
-  return !(car.brokenUntil && (S.year * 12 + S.month) < car.brokenUntil);
+  return !!car && !(car.brokenUntil && (S.year * 12 + S.month) < car.brokenUntil);
 }
 export function tickCarBreakdowns(S) {
   for (const car of S.cars || []) {

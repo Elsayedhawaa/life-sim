@@ -330,11 +330,23 @@ export function makeRedundant(S, opts = {}) {
      >=12 months in the role (see UNEMPLOYMENT_BENEFIT in data/economy.js).
      Resignation and dismissal-for-cause never create this record. */
   const ubRule = unemploymentBenefitFor(S.country);
-  if (ubRule && firmTenureMonths(job) >= 12) {
+  /* Weak15-A: the scheme must exist in this year and cover this
+     worker — ILOE paid in 1970, SANED paid an expat it never
+     covered, and India's low-wage scheme paid a wage over its
+     insurance ceiling. The share is taken on the base the scheme's
+     own note names (gross wage in most of the table, net where the
+     note says net), not on net everywhere. */
+  const ubCovered = ubRule
+    && !(ubRule.fromYear && S.year < ubRule.fromYear)
+    && !(ubRule.citizenOnly && !S.legal.citizenships.includes(S.country))
+    && !(ubRule.wageCeiling2026 && gross > eraLocalCost(ubRule.wageCeiling2026, S.country, S.year));
+  if (ubCovered && firmTenureMonths(job) >= 12) {
     const isCit = S.legal.citizenships.includes(S.country) || S.legal.residency?.kind === 'permanent_resident';
     const base = ubRule.flat2026
       ? eraLocalCost(ubRule.flat2026, S.country, S.year)
-      : Math.round(computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S)).net * ubRule.shareOfNet);
+      : Math.round((ubRule.base === 'net'
+        ? computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S)).net
+        : gross) * ubRule.share);
     const cap = ubRule.cap2026 ? eraLocalCost(ubRule.cap2026, S.country, S.year) : Infinity;
     const monthlyBenefit = Math.max(0, Math.min(base, cap));
     if (monthlyBenefit > 0) {

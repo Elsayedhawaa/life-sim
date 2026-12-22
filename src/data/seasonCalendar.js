@@ -151,8 +151,24 @@ export function householdSeason(S, parts) {
   const empty = { flat: Math.round(flat), month: Math.round(flat), delta: 0, lines: [], factors: new Array(12).fill(1), basis: HOUSEHOLD_SEASON.basis };
   if (!y || flat <= 0) return empty;
 
-  const faith = String(S?.player?.religion || '').toLowerCase();
-  const muslim = faith === 'muslim' || faith === 'islam';
+  /* Weak15-D: the household's faith, not only the player's — a Muslim
+     spouse's Ramadan table is this household's table too. And the
+     year's shape is the country's own: southern-hemisphere summer is
+     December-February, cold-country utilities peak in winter, and
+     school starts in the month that country starts school (modelled
+     table, disclosed; Egypt keeps September and summer cooling). */
+  const faiths = [S?.player?.religion,
+    ...((S?.relations?.spouseIds || []).map(id => S?.people?.[id])
+      .filter(sp => sp && sp.alive && sp.residenceCountry === S?.country)
+      .map(sp => sp.religion))].map(f => String(f || '').toLowerCase());
+  const muslim = faiths.some(f => f === 'muslim' || f === 'islam');
+  const country = String(S?.country || '');
+  const utilityMonths = { aus: [12, 1, 2], bra: [12, 1, 2],
+    gbr: [12, 1, 2], deu: [12, 1, 2], can: [12, 1, 2], nld: [12, 1, 2],
+    fra: [12, 1, 2], ita: [12, 1, 2], che: [12, 1, 2], swe: [12, 1, 2],
+    tur: [12, 1, 2], jpn: [1, 2, 8] }[country] || [7, 8];
+  const schoolMonth = { aus: 1, bra: 2, jpn: 4, ind: 4, usa: 8,
+    can: 9, sau: 8, uae: 8, sgp: 1 }[country] || 9;
   const ramadan = ramadanDaysByMonth(y);
   const eid = eidDate(y);
 
@@ -165,8 +181,8 @@ export function householdSeason(S, parts) {
     const c = {
       ramadan: food * HOUSEHOLD_SEASON.ramadanFoodLift * fastingShare,
       eid: food * HOUSEHOLD_SEASON.eidFoodLift * festive,
-      utilities: (mm === 7 || mm === 8) ? utilities * HOUSEHOLD_SEASON.summerUtilityLift : 0,
-      school: (mm === 9 && kids > 0) ? food * HOUSEHOLD_SEASON.schoolStartFoodShare * kids : 0
+      utilities: utilityMonths.includes(mm) ? utilities * HOUSEHOLD_SEASON.summerUtilityLift : 0,
+      school: (mm === schoolMonth && kids > 0) ? food * HOUSEHOLD_SEASON.schoolStartFoodShare * kids : 0
     };
     cause.push(c);
     raw.push(flat + c.ramadan + c.eid + c.utilities + c.school);
@@ -206,7 +222,7 @@ export function householdSeason(S, parts) {
      way: these lines explain the living figure, they are not it. */
   add('ramadan', 'Ramadan table', c.ramadan * k);
   add('eid', 'Eid', c.eid * k);
-  add('utilities', 'Summer utilities', c.utilities * k);
+  add('utilities', utilityMonths.includes(7) ? 'Summer utilities' : 'Seasonal utilities', c.utilities * k);
   add('school', 'School start', c.school * k);
   const noiseFloor = Math.max(1, Math.round(flatMonth * 0.01));
   const kept = lines.filter(l => Math.abs(l.amount) >= noiseFloor);

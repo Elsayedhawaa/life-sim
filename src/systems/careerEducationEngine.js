@@ -29,7 +29,7 @@ import { stageSchoolFits, schoolGenderFits, normalizeLanguages } from '../core/s
 import { familyCoversUniversity,chargeFamilyEducation,recordEducationFeeCharge } from './educationFunding.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
-import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed, privateHealthCoverActive } from '../core/schema.js';
 import { isInJail } from './jail.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords } from '../data/countries.js';
 import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, eraUsdCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
@@ -2507,7 +2507,9 @@ export function staffTreatmentEligible(S) {
 export function syncHealthCover(S) {
   if (!S.medical) S.medical = { conditions: [], fertilityScore: 82, healthInsurance: false };
   if (!S.insurance) S.insurance = { health: false, auto: false, home: false, employerHealth: false };
-  S.medical.healthInsurance = !!(S.insurance.health || S.insurance.employerHealth);
+  /* Weak15-B: a policy in its waiting month is not cover yet, so the
+     derived flag must not grant the employer-plan share either. */
+  S.medical.healthInsurance = !!(privateHealthCoverActive(S) || S.insurance.employerHealth);
 }
 
 export function syncEmployerBenefits(S) {
@@ -2714,19 +2716,45 @@ export function getLadderForJob(S) {
 }
 
 /* Projected monthly pension if you retired today — the SAME formula
-   retireFromCareer pays (last gross × 0.22 + 1.5% per year of experience,
-   capped at 68%, citizens / permanent residents only). */
+   retireFromCareer pays. Weak15-A rebuilt its basis, which was
+   naive in three ways at once: (1) with no job it invented an entry
+   salary in the country you stood in, so 30 years worked in Egypt
+   and a move to Britain at 66 paid a British pension of 67% of a
+   British entry wage never earned there (measured: 1,561/mo);
+   (2) one year of work already paid 23.5% of salary for life;
+   (3) a single month at a huge salary before retiring set the
+   pension, uncapped. Now: years and last gross come from the
+   contribution record accruePensionMonth writes for THIS country
+   (an older save with no record falls back to yearsExperience and
+   a current job's gross, and invents no salary where there is no
+   job and this is not the home country), accrual is 1.5% a year
+   plus a small base that itself accrues over the first decade,
+   capped at 68%, and pensionable pay is capped at three times the
+   entry wage — an insurable-wage ceiling, modelled. Citizens /
+   permanent residents only, as before. */
 export function projectedPension(S) {
-  const lastGross = S.career.job?.monthlyGross || eraSalary(getCountry(S.country).annualSalaryTiers2026.entry / 12, S.country, S.year);
-  const expFactor = Math.min(0.68, 0.22 + (S.career.yearsExperience || 0) * 0.015);
+  const entryMonthly = eraSalary(getCountry(S.country).annualSalaryTiers2026.entry / 12, S.country, S.year);
+  const rec = S.career.pensionRecord?.[S.country];
+  const yearsHere = rec ? rec.months / 12 : null;
+  const years = yearsHere ?? (S.career.yearsExperience || 0);
+  const expFactor = Math.min(0.68, years * 0.015 + Math.min(10, years) * 0.01);
   const citizen = S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident';
-  let statePension=S.country==='usa'?usStatePension(S).monthly:citizen&&(S.career.yearsExperience||0)>0?Math.round(lastGross*expFactor):0;
+  /* A recorded last gross is money of its year; index it to today
+     the way the pension itself is indexed after retirement. */
+  const recGross = rec?.lastGross > 0
+    ? rec.lastGross * eraLocalCost(10000, S.country, S.year) / eraLocalCost(10000, S.country, rec.lastYear || S.year)
+    : 0;
+  const grossBasis = S.career.job?.monthlyGross
+    || recGross
+    || (!rec && S.homeCountry === S.country && years > 0 ? entryMonthly : 0);
+  const pensionableGross = Math.min(grossBasis, entryMonthly * 3);
+  let statePension=S.country==='usa'?usStatePension(S).monthly:citizen&&years>0&&pensionableGross>0?Math.round(pensionableGross*expFactor):0;
   /* v670 - the state's own pension floor, from the pension table and never from the wage ladder (see PENSION_MINIMUM_ROWS).
      Where the year has no sourced floor, the computed figure stands alone and the gap is returned so a screen can say so. */
   const pensionFloor = statutoryMinPensionMonthly(S.country, S.year);
   if (statePension > 0 && pensionFloor.monthly != null) statePension = Math.max(statePension, pensionFloor.monthly);
   const potTopUp=S.career.market?.pension?.paidOut?.monthlyTopUp||0;
-  return { monthly: statePension+potTopUp, citizen, expFactor, pensionFloor };
+  return { monthly: statePension+potTopUp, citizen, expFactor, pensionFloor, yearsHere, pensionableGross };
 }
 
 /* Simplified shared game accrual, not a country-specific legal entitlement. */
@@ -3967,7 +3995,7 @@ export function retireFromCareer(S) {
   recordJournal(
     S,
     S.career.monthlyPension > 0
-      ? `Retired after ${yearsWords} of work, with a state pension of ${formatMoney(S.career.monthlyPension, S.country)} a month.`
+      ? `Retired after ${yearsWords} of work, with a pension of ${formatMoney(S.career.monthlyPension, S.country)} a month before income tax.`
       : workedYears > 0
         ? `Stepped back into retirement after ${yearsWords} of work. No state pension is recorded for you.`
         : 'You reached pension age with no recorded work, so no state pension is recorded for you.',
