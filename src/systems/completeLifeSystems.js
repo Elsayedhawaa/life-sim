@@ -43,7 +43,7 @@ import { NAME_POOLS } from '../data/names.js';
 import { ONLINE_BIKE } from '../data/supermarketOnline.js';
 import { findVentureRow, ventureRepriced } from './businessEngine.js';
 import { usedListings } from './usedCars.js';
-import { eraLoanRates, monthlyMortgagePayment } from './worldEvents.js';
+import { mortgageRateFor, monthlyMortgagePayment } from './worldEvents.js';
 import {
   PROPERTY_UNITS,
   FINISHING_TIERS,
@@ -105,7 +105,7 @@ import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTen
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal } from './economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
@@ -239,9 +239,12 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
      plans keep their flat disclosed markup (Aqsat style). */
   let nativeRem = months > 0 ? (rawNativePrice - nativeDown) : 0;
   let nativeMonthlyInst = months > 0 ? Math.round(nativeRem / months) : 0;
-  if (months > 0 && plan.aprModel) {
-    const rate = eraLoanRates(targetCountry, S.year).mortgageRate + ((Number(plan.aprAdd) || 0) / 100);
-    nativeMonthlyInst = Math.round(monthlyMortgagePayment(rawNativePrice - nativeDown, plan.years, rate));
+  /* Weak10-A: one priced rate (mortgageRateFor — era, country, plan
+     add-on, this borrower's score) feeds the monthly payment, the approval, the plan words and the bank record; the
+     listing quoted the same function, so quote and charge agree. */
+  const mortgageRate = months > 0 && plan.aprModel ? mortgageRateFor(S, targetCountry, plan) : null;
+  if (mortgageRate != null) {
+    nativeMonthlyInst = Math.round(monthlyMortgagePayment(rawNativePrice - nativeDown, plan.years, mortgageRate));
     nativeRem = Math.round(nativeMonthlyInst * months);
   }
   /* GAME DESIGN: an instalment plan's mark-up is the cost of credit, not a bigger house. The home is worth its cash price (the plan's mark-up removed); only the debt carries the mark-up. Cash discounts are unchanged. buyProperty already works this way. */
@@ -301,7 +304,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     nativeMonthlyRent: 0, /* v646 - set below from effectiveMonthlyRentNative, the one rent owner (it was a typed yield x the finish) */
     downInPlayerLocal: downInPlayer,
     happinessBoost: Math.max(2, finish.hap + 4)
-  }, months > 0 ? { months, nativeRemaining: nativeRem, nativeMonthlyInst, planKind: plan.aprModel ? `${plan.label} at ${((eraLoanRates(targetCountry, S.year).mortgageRate + ((Number(plan.aprAdd) || 0) / 100)) * 100).toFixed(1)}%/yr` : plan.label, markupShare: plan.aprModel ? mortgageInterestShare : (nativeRem > 0 ? Math.min(0.9, Math.max(0, (rawNativePrice - marketNative) / nativeRem)) : 0), approval, bankKind: plan.aprModel ? 'mortgage' : 'developer', lender: plan.aprModel ? 'Bank' : 'Developer', annualRate: plan.aprModel ? eraLoanRates(targetCountry, S.year).mortgageRate + ((Number(plan.aprAdd) || 0) / 100) : null } : null,
+  }, months > 0 ? { months, nativeRemaining: nativeRem, nativeMonthlyInst, planKind: plan.aprModel ? `${plan.label} at ${(mortgageRate * 100).toFixed(1)}%/yr` : plan.label, markupShare: plan.aprModel ? mortgageInterestShare : (nativeRem > 0 ? Math.min(0.9, Math.max(0, (rawNativePrice - marketNative) / nativeRem)) : 0), approval, bankKind: plan.aprModel ? 'mortgage' : 'developer', lender: plan.aprModel ? 'Bank' : 'Developer', annualRate: mortgageRate } : null,
   { moveIn: finish.canLive && opts.moveIn !== false });
   if (!res.ok) return res;
   const prop = res.prop;
@@ -2027,7 +2030,7 @@ export function startCustomConstructionOnLand(S, ownedLandId, spec = null, opts 
   if (opts.loanYears) {
     const years = Math.min(30, Math.max(1, Math.round(Number(opts.loanYears) || 15)));
     const amountLocal = Math.max(0, q.total - q.upfront);
-    const rate = eraLoanRates(land.country, S.year).mortgageRate;
+    const rate = mortgageRateFor(S, land.country); /* Weak10-A: priced for this borrower, approval reads its monthly */
     const monthlyLocal = loanMonthlyPayment(amountLocal, rate, years);
     const approval = bankLoanApproval(S, { monthlyLocal, amountLocal });
     if (!approval.ok) return { ok: false, msg: approval.msg, approval };
@@ -2596,7 +2599,9 @@ export function payCreditCard(S, ccId, full = true) {
   /* Full review A: cash in the player's money pays a balance in the
      card's money, converted once each way. */
   const cardCountry = countryOfRecord(S, cc);
-  const targetCard = full ? cc.balance : Math.min(cc.balance, Math.max(10, Math.round(cc.balance * 0.10)));
+  /* Weak10-A: the manual minimum is the engine minimum
+     (cardMinimumDue), the figure the button quoted. */
+  const targetCard = full ? cc.balance : cardMinimumDue(S, cc, { country: cardCountry });
   const targetPlayer = Math.round(convertCurrency(targetCard, cardCountry, S.country, S.year));
   if (full && S.money.cash < targetPlayer) return { ok: false, msg: `Paying ${cc.name} in full needs ${formatMoney(targetPlayer, S.country)} and you hold ${formatMoney(Math.max(0, Math.round(S.money.cash)), S.country)} in cash, so nothing was paid. Pay the minimum, or move money from savings first.` };
   const pay = Math.min(S.money.cash, targetPlayer);
@@ -2605,7 +2610,9 @@ export function payCreditCard(S, ccId, full = true) {
   walletMove(S, -pay, `Credit card payment: ${cc.name}`, 'bank');
   cc.balance = Math.max(0, Math.round(cc.balance - payCard));
   if (cc.balance === 0) cardPayoffScoreGain(S);
-  return { ok: true, msg: full ? `Paid ${cc.name} in full: ${formatMoney(pay, S.country)}, balance now ${formatMoney(0, S.country)}.` : `Paid the minimum on ${cc.name}: ${formatMoney(pay, S.country)} toward it, ${formatMoney(Math.round(convertCurrency(cc.balance, cardCountry, S.country, S.year)), S.country)} still owed.` };
+  /* Weak10-A: cash short of the minimum is a part payment, and the
+     message says so instead of calling it the minimum. */
+  return { ok: true, msg: full ? `Paid ${cc.name} in full: ${formatMoney(pay, S.country)}, balance now ${formatMoney(0, S.country)}.` : pay < targetPlayer ? `Paid ${formatMoney(pay, S.country)} toward ${cc.name}, under the ${formatMoney(targetPlayer, S.country)} minimum: ${formatMoney(Math.round(convertCurrency(cc.balance, cardCountry, S.country, S.year)), S.country)} still owed.` : `Paid the minimum on ${cc.name}: ${formatMoney(pay, S.country)} toward it, ${formatMoney(Math.round(convertCurrency(cc.balance, cardCountry, S.country, S.year)), S.country)} still owed.` };
 }
 
 /* Closing a card needs a zero balance; the record goes, the score takes

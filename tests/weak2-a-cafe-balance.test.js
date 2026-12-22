@@ -136,7 +136,7 @@ for (const [country, year] of [['sau', 1965], ['sau', 2025], ['bra', 2025], ['us
    poor-owner, second-shop and other-footfall probes. */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 1282, `1282 balance probes (179 + 152 weak3-e + 193 weak4-e + 92 weak5-e + 139 weak6-d + 182 weak7-e + 208 weak8-d + 128 weak9-e + 9 weak9-d, count repinned by that slice), got ${probes.length}`);
+  assert.equal(probes.length, 1426, `1426 balance probes (179 + 152 weak3-e + 193 weak4-e + 92 weak5-e + 139 weak6-d + 182 weak7-e + 208 weak8-d + 128 weak9-e + 9 weak9-d + 144 weak10-e, count repinned by that slice), got ${probes.length}`);
   const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
   assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
     `only the named weak7-e pre-integration residual fails (slice-A bands, not bent); failing: ${JSON.stringify(failing)}`);

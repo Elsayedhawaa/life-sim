@@ -295,7 +295,7 @@ function fullCast(s) {
     text: 'Your mother calls you on a quiet evening and asks about Sunday.',
     choices: [{ label: 'Go' }, { label: 'Stay' }],
   };
-  assert.equal(FRAME_KIND_COUNT, 16); /* weak8 repin: residency-record + debt-record frames */
+  assert.equal(FRAME_KIND_COUNT, 18); /* weak10 repin: jobless-record + credit-record frames */
 
   /* Abroad closes the scene and names the recorded home country. */
   const abroad = setup('sau');

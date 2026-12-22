@@ -65,7 +65,7 @@ import { launchLicenceQuote } from './professionalLicences.js';
    businessCapacity.js never imports this file. */
 import { alignBusinessBooksToCountry } from './businessLegacy.js';
 import { contestedShareFor } from './rivalShare.js';
-import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, SHOP_COVER_TARGET_DAYS, SHOP_STANDING_ORDER_DAYS, settlesFromCatalog, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
+import { counterRolesFor, catalogMonth, migrateLegacyPrices , seedShelfIfNeeded, catalogItemIds, openingStockPlan, SHOP_COVER_TARGET_DAYS, SHOP_STANDING_ORDER_DAYS, settlesFromCatalog, pricingPositioningFor, shopRestockQuote, shopOwnMoney, shopShelfCoverDays, shelfValueLocal, shelfAddStock, shelfSetUnits, migrateShelfCosts, shelfSpoilageRate, SHOP_COVER_WARN_DAYS, courierFeeFor, catalogVentureId, hasFrontage } from './businessCatalog.js';
 import { ownerHoursForBusiness } from './businessCapacity.js';
 import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBusinessCapacityMonth, OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS, OWNER_STRETCHED_HOURS } from './businessCapacity.js';
 /* v2.20 I4 — the level cap is one function of the premises
@@ -185,7 +185,7 @@ export function businessOpCost(S, biz, opId) {
 export function businessOpEffectText(opId) {
   if (opId === 'rd') return '+14% money taken in for 12 months';
   if (opId === 'bonus') return '−5% other costs for 3 months';
-  return 'Toggle between premium (+9% money taken in, +3% costs) and value (−7% money taken in, −3% costs) positioning';
+  return 'Toggle between premium and value positioning (modelled): premium takes up to +9% money in where the counter and shelf can serve it, at +3% costs, and repeat customers drift away; value takes −7% money in at −3% costs and brings repeat customers back';
 }
 
 export function businessOpInfo(S, biz, opIdRaw) {
@@ -3260,9 +3260,13 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     revMult *= teamMoraleFactor(biz);
   }
   if (now <= (biz.buffs?.rdUntil || 0)) revMult *= 1.14;
-  const pricingDir = Number(biz.buffs?.pricingDir || 0);
-  if (pricingDir === 1) revMult *= 1.09;
-  else if (pricingDir === -1) revMult *= 0.93;
+  /* Weak10-B: positioning is read from its one owner. A catalogue shop
+     takes the revenue side as wanted units in catalogMonth, so it is
+     kept out of revMult here — feeding both would count the 9% twice
+     through the demand index. A non-catalogue month has no door chain,
+     so the multiplier lands on its takings directly, as before. */
+  const positioning = pricingPositioningFor(biz);
+  if (positioning && !settlesFromCatalog(biz.typeId)) revMult *= positioning.revMult;
   /* v2.14 §1 — unmanaged: nobody runs it, so revenue slides with each
      unmanaged month (businessCapacity.js owns the counter; this read is
      read-only — the monthly tick advances it). Managed again and the
@@ -3274,8 +3278,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   let costMult = 1;
   if (partTimeOwnerRun) costMult *= BUSINESS_PART_TIME_COST_MULT;
   if (now <= (biz.buffs?.bonusUntil || 0)) costMult *= 0.95;
-  if (pricingDir === 1) costMult *= 1.03;
-  else if (pricingDir === -1) costMult *= 0.97;
+  if (positioning) costMult *= positioning.costMult;
 
   /* Remote management (W4): a kept-after-relocation business pays a
      local manager's wage. W4 records biz.remoteManagerWageLocal; until
@@ -3853,7 +3856,7 @@ export function runBusinessOp(S, bizRef, opIdRaw) {
   biz.buffs.pricingDir = nextDir;
   biz.buffs.pricingUntil = now + 1;
   biz.pricingMode = nextDir === 1 ? 'premium' : 'value';
-  recordJournal(S, `${biz.name} repositioned to ${nextDir === 1 ? 'premium pricing (+9% money taken in, +3% costs)' : 'value pricing (−7% money taken in, −3% costs)'}: ${info.effect}.`, 'work');
+  recordJournal(S, `${biz.name} repositioned to ${nextDir === 1 ? 'premium pricing' : 'value pricing'}: ${info.effect}.`, 'work');
   return { ok: true, msg: `${biz.name}: now ${nextDir === 1 ? 'premium' : 'value'} positioning. Can change again next month.` };
 }
 

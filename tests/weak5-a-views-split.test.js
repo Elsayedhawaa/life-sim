@@ -38,10 +38,10 @@ const PUBLIC = ['esc', 'countWord', 'dedupeBy', 'cataloguePage',
 for (const name of PUBLIC) {
   assert.equal(views[name], leaf[name], `${name} re-export is identical`);
 }
-assert.equal(Object.keys(views).length, 94,
-  'views.js still exports its 94 base names, no more, no fewer');
+assert.equal(Object.keys(views).length, 93,
+  'views.js exports 93 names after weak10 deleted eraMortgageApr, one mortgage-rate owner'); /* weak10 repin */
 assert.equal(sha(Object.keys(views).sort().join(',')),
-  'c09da2bfd9f6918708b7d45b3b53fa46d578a055c53a7bf64a7ed32319f3de0a',
+  '4e8a34a5f7603033029b32610a7b9c5de62e5bf158d90cf033fce4b255c36154',
   'views.js export surface is exactly the base surface');
 ok(true, 'all twelve names re-exported by identity; export surface unchanged');
 

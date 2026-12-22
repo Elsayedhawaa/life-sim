@@ -542,6 +542,22 @@ function frameCandidates(S, ev, scene, participants) {
       });
     }
   }
+  /* Weak10-D: a career card could frame for the recorded job, but
+     never for having none. The recorded months without work are
+     the context every career card is read against while they last. */
+  if (category === 'career' && age >= 18 && !S.career?.employed
+    && Number(S.career?.unemployedMonths) >= 3
+    && !/\b(unemployed|jobless|without work|no job)\b/i.test(text)) {
+    const months = Number(S.career.unemployedMonths);
+    out.push({
+      kind: 'jobless-record', position: 'closing',
+      lines: [
+        `You have been without work for ${months} months now; that is the ground this decision stands on.`,
+        `${months} months without a job changes what a risk is worth. You feel that in every choice like this.`,
+        `The record says ${months} months unemployed. Nothing here is decided as if that were not true.`,
+      ],
+    });
+  }
   if (category === 'business') {
     const list = Array.isArray(S.career?.businesses) && S.career.businesses.length
       ? S.career.businesses : (S.career?.business ? [S.career.business] : []);
@@ -599,6 +615,28 @@ function frameCandidates(S, ev, scene, participants) {
       });
     }
   }
+  /* Weak10-D: a money card could frame for cash and for loan debt,
+     but never for the credit record the bank actually judges. Only
+     an extreme recorded score frames: the middle of the scale is
+     not a fact worth saying, and no score is invented where none
+     is recorded. */
+  if (category === 'money' && !/\b(credit score|credit record|credit rating)\b/i.test(text)) {
+    const score = Number(S.money?.creditScore);
+    if (Number.isFinite(score) && score > 0 && (score <= 560 || score >= 740)) {
+      out.push({
+        kind: 'credit-record', position: 'closing',
+        lines: score <= 560 ? [
+          `Your credit score stands at ${score}; borrowing your way out of this is not really on the table.`,
+          `With a credit score of ${score} on record, every amount here has to come from money you actually hold.`,
+          `The bank's record of you says ${score}. That closes doors this decision has to work around.`,
+        ] : [
+          `Your credit score stands at ${score}; the bank trusts you, and that trust is worth not spending carelessly.`,
+          `A credit score of ${score} is years of paying on time. Decisions like this are where it is kept or spent.`,
+          `With ${score} on your credit record, borrowing is open to you. Whether it should be used is the real question.`,
+        ],
+      });
+    }
+  }
   for (const { person } of participants || []) {
     if (!person?.alive || !person.firstName || (person.age ?? 0) < 18) continue;
     const rel = person.rel || {};
@@ -630,8 +668,8 @@ function frameCandidates(S, ev, scene, participants) {
      Weak7-D: on a career or business card the recorded workplace
      comes first, then the money. */
   if (['money', 'career', 'business'].includes(category)) {
-    const rank = (k) => (k === 'career-job' || k === 'business-record') ? 2
-      : (k.startsWith('money-') || k === 'debt-record') ? 1 : 0;
+    const rank = (k) => (k === 'career-job' || k === 'jobless-record' || k === 'business-record') ? 2
+      : (k.startsWith('money-') || k === 'debt-record' || k === 'credit-record') ? 1 : 0;
     out.sort((a, b) => rank(b.kind) - rank(a.kind));
   }
   /* Weak6-B: on a school or health card the recorded enrolment or
@@ -648,7 +686,7 @@ function frameCandidates(S, ev, scene, participants) {
   return out;
 }
 
-export const FRAME_KIND_COUNT = 16; /* weak6-B: + school-stage, health-record, health-uninsured; weak7-D: + career-job, business-record; weak8-B: + residency-record, debt-record */
+export const FRAME_KIND_COUNT = 18; /* weak6-B: + school-stage, health-record, health-uninsured; weak7-D: + career-job, business-record; weak8-B: + residency-record, debt-record; weak10-D: + jobless-record, credit-record */
 
 /* The frame line for this scene, or null. participants:
    [{ role, person }] actually named in the built words. */

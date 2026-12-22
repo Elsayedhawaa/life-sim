@@ -428,3 +428,8 @@ weak9-b-business-operating.test.js
 weak9-c-banking.test.js
 weak9-d-residuals.test.js
 weak9-e-probes-ui.test.js
+weak10-a-mortgage-minimum.test.js
+weak10-b-overdraft-premium.test.js
+weak10-c-manager-rent.test.js
+weak10-d-cards-text.test.js
+weak10-e-probes-ui.test.js

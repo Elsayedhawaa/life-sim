@@ -44,10 +44,10 @@ const PUBLIC = ['renderPayslipHtml', 'renderRetirementCardHtml'];
 for (const name of PUBLIC) {
   assert.equal(views[name], leaf[name], `${name} re-export is identical`);
 }
-assert.equal(Object.keys(views).length, 94,
-  'views.js still exports its 94 base names, no more, no fewer');
+assert.equal(Object.keys(views).length, 93,
+  'views.js exports 93 names after weak10 deleted eraMortgageApr, one mortgage-rate owner'); /* weak10 repin */
 assert.equal(sha(Object.keys(views).sort().join(',')),
-  'c09da2bfd9f6918708b7d45b3b53fa46d578a055c53a7bf64a7ed32319f3de0a',
+  '4e8a34a5f7603033029b32610a7b9c5de62e5bf158d90cf033fce4b255c36154',
   'views.js export surface is exactly the base surface');
 ok(true, 'both public names re-exported by identity; export surface unchanged');
 
@@ -81,9 +81,9 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8729,
-  'views.js is 8,728 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5)'); /* weak9 repin */
-ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,728 lines integrated');
+assert.equal(viewsLines.length, 8732,
+  'views.js is 8,731 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5, weak10 adds 3)'); /* weak10 repin */
+ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,731 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
 assert.equal(leaf.canApplyNote(20, { university: 'x', stage: 'completed' }),

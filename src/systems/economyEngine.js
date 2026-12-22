@@ -79,7 +79,7 @@ import { tickBusinessPremisesMonth, applyPremisesYearlyDecay } from './businessP
 import { tickLandlordMonth, landlordRentForMonth, rentNetOfManagement, findTenant, endTenancy, effectiveMonthlyRentNative, computeMarketState, rentLineCurrencyNote, migrateBuildingUnits, syncBuildingTotals, allLettableHomes, propertyChargesForMonth, normalizePropertyInsurance, HOME_COVER } from './propertyLandlord.js';
 /* v2.15 W4 — era world events: house prices, salary, business revenue and
    the rate shift on savings, loans and mortgages. */
-import { worldEventEffects, eraLoanRates, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
+import { worldEventEffects, mortgageRateFor, monthlyMortgagePayment, payMultiplierFor, payPercentFor, crisisExposureNote } from './worldEvents.js';
 /* v2.15 W2 — career market: the pension pot accrues in the settlement. */
 import { accruePensionMonth, pensionSlipFor, pensionCitizenFor } from './careerMarket.js';
 import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
@@ -875,6 +875,58 @@ export function feeFloorLocal(S, countryId, usd) {
   return Math.max(1, Math.round(eraUsdCost(usd, countryId || S.country, S.year)));
 }
 
+/* Weak10-A: one owner for a card's minimum payment — the settlement,
+   the Pay-minimum button, the manual payment and the missed-payment
+   warning all read this, never a second flat formula (the button and
+   the manual charge were a flat 10% / 10 units in every currency and
+   era, two to three times the minimum the engine then charged again;
+   the warning read a flat 5%). The minimum is the card's own
+   minPaymentPct (stored at opening; 5% for a save from before), never
+   under this month's interest plus 1% of the balance — a 2% minimum
+   on a 30% APR card otherwise amortises backwards forever — with the
+   floor priced in the card's money and era. Quoted before settlement
+   it prices the interest the settlement is about to add, so the
+   figure equals the minimum a settled clone of this month charges;
+   the settlement passes its post-interest balance and the interest
+   it actually added. A manual payment caps at what is owed today. */
+export function cardMinimumDue(S, cc, opts = {}) {
+  const country = opts.country || cc?.country || S.country;
+  const balance = Math.max(0, Number(cc?.balance) || 0);
+  const interest = opts.interest != null
+    ? Math.max(0, Math.round(Number(opts.interest) || 0))
+    : Math.round(balance * ((cc?.apr || 0.24) / 12));
+  const settled = opts.settledBalance != null
+    ? Math.max(0, Number(opts.settledBalance) || 0)
+    : balance + interest;
+  const minPct = Number(cc?.minPaymentPct) > 0 ? Number(cc.minPaymentPct) : 0.05;
+  const due = Math.max(feeFloorLocal(S, country, 10), Math.round(settled * minPct), interest + Math.round(settled * 0.01));
+  return Math.min(opts.settledBalance != null ? settled : balance, due);
+}
+
+/* Weak10-B: ONE OWNER for the overdraft price. Negative cash used to
+   sit interest- and fee-free until it was deep enough, for long
+   enough, to become a collections plan — an interest-free loan with
+   no application, cheaper than every priced product in the bank.
+   The modelled price: the personal-loan rate for this borrower,
+   country and era (personalLoanRate, itself floored over the best
+   certificate) plus a modelled 8-point spread, and a modelled
+   monthly fee of five US dollars at the country's own cost level
+   (feeFloorLocal), waived inside a modelled fifty-dollar buffer so
+   a few pounds below zero is not a fee event. Because the rate sits
+   over both the loan rate and every certificate, spending into the
+   overdraft to lend the money back to the bank loses by
+   construction. Quote and charge both read this function. */
+export function overdraftQuote(S) {
+  return {
+    modelled: true,
+    annualRate: Math.round((personalLoanRate(S) + 0.08) * 10000) / 10000,
+    monthlyFeeLocal: feeFloorLocal(S, S.country, 5),
+    /* the floor inside feeFloorLocal can collapse both figures to 1
+       in a cheap era; the buffer stays a multiple of the fee */
+    bufferLocal: Math.max(feeFloorLocal(S, S.country, 50), feeFloorLocal(S, S.country, 5) * 5),
+  };
+}
+
 function debtMissedWarning(S,key,title,text){queueScene(S,buildDebtWarningScene(S,{key:key+'_'+S.year+'_'+S.month,title,text}));}
 /* Weak9-D: the warning was a one-choice acknowledgement while the
    third miss (repossession, foreclosure, collections, closure) was
@@ -892,7 +944,7 @@ function debtWarningTarget(S,key){
   return{kind,rec,country,name:rec.label,arrears:Math.min(rec.balance,2*(Number(rec.monthlyPayment)||0)),full:Math.max(0,Number(rec.balance)||0)};}
  if(kind==='card'){const rec=(S.creditCards||[]).find(c=>c.id===id);if(!rec)return null;
   const country=stampRecordCountry(S,rec);
-  const minDue=Math.min(rec.balance,Math.max(10,Math.round(rec.balance*0.05)));
+  const minDue=cardMinimumDue(S,rec,{country});
   return{kind,rec,country,name:rec.name,arrears:Math.min(rec.balance,2*minDue),full:Math.max(0,Number(rec.balance)||0)};}
  if(kind==='bnpl'){const rec=(S.bnplPlans||[]).find(p=>p.id===id);if(!rec)return null;
   const country=stampRecordCountry(S,rec);
@@ -1412,13 +1464,10 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         cc.balance += interest;
         recordLedgerEntry(S, householdAmount(S, interest, cardCountry), `Card interest (${cc.name})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
       }
-      /* Weak9-C: the minimum is the card's own minPaymentPct (stored
-         at opening from the catalogue; 5% for a save from before),
-         never under this month's interest plus 1% of the balance —
-         a 2% minimum on a 30% APR card otherwise amortises backwards
-         forever. The floor is priced in the card's money and era. */
-      const minPct = Number(cc.minPaymentPct) > 0 ? Number(cc.minPaymentPct) : 0.05;
-      const minDue = Math.min(cc.balance, Math.max(feeFloorLocal(S, cardCountry, 10), Math.round(cc.balance * minPct), interest + Math.round(cc.balance * 0.01)));
+      /* Weak10-A: cardMinimumDue owns the formula; the settlement
+         passes the post-interest balance and the interest it added,
+         so a minimum quoted before the month settles is this figure. */
+      const minDue = cardMinimumDue(S, cc, { country: cardCountry, settledBalance: cc.balance, interest });
       const minHousehold = householdAmount(S, minDue, cardCountry);
       if (cc.missedMonths == null) cc.missedMonths = 0;
       if (avail() >= minHousehold) {
@@ -2898,8 +2947,14 @@ function settleHouseholdMonthRows(S) {
     /* GAME DESIGN: inside the block the penalty still waits for one month of living, housing and debt payments of overdraft, so a few pounds below zero is not treated as going without food. */
     const cap = creditBlocked ? Math.ceil(monthlyLiving + Math.max(0, Number(summary.housing) || 0) + Math.max(0, Number(summary.debt) || 0)) : Math.round(monthlyLiving * 12);
     if (monthlyLiving > 0) S.money.creditCap = cap; /* read by the option builder to lock luxuries at the limit */
-    if ((cap > 0 || creditBlocked) && monthlyLiving > 0 && S.money.cash < -cap) {
-      const unpaid = Math.round((-cap - S.money.cash) * 100) / 100;
+    /* Weak10-B: the went-without forgiveness covers living costs past
+       the limit, never the overdraft charges themselves. Charges
+       already billed ride on top of the cap (overdraftChargesOwed),
+       so sitting at the limit still costs interest every month
+       instead of the charge being forgiven with the groceries. */
+    const capWithCharges = cap + Math.max(0, Number(S.money.overdraftChargesOwed) || 0);
+    if ((cap > 0 || creditBlocked) && monthlyLiving > 0 && S.money.cash < -capWithCharges) {
+      const unpaid = Math.round((-capWithCharges - S.money.cash) * 100) / 100;
       walletMove(S, unpaid, 'Credit limit reached: costs you went without are not added to the debt', 'credit_limit');
       /* GAME DESIGN: the health hit stops at a floor of 35. Below that, the people around you cover the basics so the slide ends, and happiness and stress stop at the standing-hardship floor/ceiling below, for the same reason. */
       const CREDIT_HEALTH_FLOOR = 35;
@@ -2922,6 +2977,40 @@ function settleHouseholdMonthRows(S) {
           ? [`Debt relief is still in force until ${S.money.bankruptUntilYear + 1}, so nobody will lend to you. What you cannot pay, you do without.`, `No credit is open to you until ${S.money.bankruptUntilYear + 1} because of your debt relief. Bills go unpaid and meals are skipped until you earn or sell something.`]
           : [`You are ${formatMoney(cap, S.country)} in debt, which is as far as lenders will go. Anything beyond that you do without.`, `Lenders have stopped at ${formatMoney(cap, S.country)} of debt. Meals, bills and repairs wait until you bring in money.`];
         recordJournalCapped(S, creditBlocked ? 'credit_limit_relief' : 'credit_limit_debt', [_t, ..._alt], 'money', 3); }
+      }
+    }
+  }
+
+  /* Weak10-B: THE OVERDRAFT IS PRICED, EVERY MONTH IT STANDS. Charged
+     after the settlement rows and the credit-limit cap, before the
+     insolvency block below, so the severe-month count and any
+     collections plan conversion read a balance that already carries
+     its interest and fee — the plan then freezes a true figure, it
+     does not forgive the months before it. Interest and fee are
+     separate ledger lines and sum exactly to the cash movement.
+     Inside debt relief the charges freeze with everything else: no
+     new credit runs there, and the relief block's one-month
+     tolerance is not a priced facility. The savings buffer above
+     already pulled savings before cash went negative, so a charge
+     here means savings could not cover the month. */
+  {
+    const owedBefore = Math.max(0, Number(S.money.overdraftChargesOwed) || 0);
+    if (S.money.cash >= 0) S.money.overdraftChargesOwed = 0;
+    else if (owedBefore > -S.money.cash) S.money.overdraftChargesOwed = Math.round(-S.money.cash);
+    if (S.money.cash < 0 && S.year > (S.money.bankruptUntilYear ?? -1)) {
+      const q = overdraftQuote(S);
+      const overdrawn = -S.money.cash;
+      const interest = Math.round(overdrawn * q.annualRate / 12);
+      const fee = overdrawn > q.bufferLocal ? q.monthlyFeeLocal : 0;
+      if (interest > 0) walletMove(S, -interest, `Overdraft interest (modelled ${(q.annualRate * 100).toFixed(1)}% a year) (${S.month}/${S.year})`, 'bank');
+      if (fee > 0) walletMove(S, -fee, `Overdraft fee (modelled) (${S.month}/${S.year})`, 'bank');
+      if (interest + fee > 0) {
+        S.money.overdraftChargesOwed = Math.max(0, Number(S.money.overdraftChargesOwed) || 0) + interest + fee;
+        summary.overdraftCharge = { interest, fee, annualRate: q.annualRate, modelled: true };
+        recordJournalCapped(S, 'overdraft_charge', [
+          `Your cash is ${formatMoney(-S.money.cash, S.country)} below zero, and the overdraft is not free: interest at ${(q.annualRate * 100).toFixed(1)}% a year${fee > 0 ? ` plus a ${formatMoney(fee, S.country)} monthly fee` : ''} was charged this month. Clear it, or deep months in the red become a collections plan.`,
+          `Still overdrawn by ${formatMoney(-S.money.cash, S.country)}: overdraft interest at ${(q.annualRate * 100).toFixed(1)}% a year${fee > 0 ? ` and the ${formatMoney(fee, S.country)} fee` : ''} landed again. Earning or selling something is what stops it.`,
+        ], 'money', 3);
       }
     }
   }
@@ -3709,11 +3798,12 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     nativeMonthlyInst = Math.round(nativeRemaining / months);
     planKind = `${years}-year developer Aqsat`;
   } else {
-    const loanRates = eraLoanRates(targetCountry, S.year);
-    annualRate = loanRates.mortgageRate;
-    nativeMonthlyInst = monthlyMortgagePayment(nativePrice - nativeDown, years, loanRates.mortgageRate);
+    /* Weak10-A: priced for this borrower (mortgageRateFor), and the
+       approval below reads the monthly payment at that rate. */
+    annualRate = mortgageRateFor(S, targetCountry);
+    nativeMonthlyInst = monthlyMortgagePayment(nativePrice - nativeDown, years, annualRate);
     nativeRemaining = Math.round(nativeMonthlyInst * months);
-    planKind = `${years}-year mortgage at ${(loanRates.mortgageRate * 100).toFixed(1)}%/yr`;
+    planKind = `${years}-year mortgage at ${(annualRate * 100).toFixed(1)}%/yr`;
   }
   /* No cash-only wall and no free credit either: the bank checks income
      and credit before a mortgage is signed. */
