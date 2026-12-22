@@ -81,8 +81,10 @@ export function scalePropertyValue(S, prop, mult) {
    reader are still here. */
 export function addPropertyGrowthNative(S, prop, deltaNative) {
   const d = Math.round(Number(deltaNative) || 0);
-  if (!prop || d <= 0) return setPropertyValueLocal(S, prop);
-  prop.nativeValue = Math.round((Number(prop.nativeValue) || 0) + d);
+  if (!prop || d === 0) return setPropertyValueLocal(S, prop);
+  /* Weak13-C: a negative delta takes back a recorded improvement
+     (furnished things sold), never below a worthless home. */
+  prop.nativeValue = Math.max(0, Math.round((Number(prop.nativeValue) || 0) + d));
   return setPropertyValueLocal(S, prop);
 }
 

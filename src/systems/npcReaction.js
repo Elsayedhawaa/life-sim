@@ -47,7 +47,7 @@ function voiceOf(p, mind) {
 const VOICE_CLAUSES = {
   warm: [
     'I am not saying it to make you feel bad.',
-    'We are family before we are anything else.',
+    'We go back too far for me to dress it up.',
     'Just be honest with me, that is enough.',
   ],
   proud: [
@@ -285,6 +285,18 @@ export const REACTION_PATTERN_COUNT =
   Object.values(CORES).reduce((n, arr) => n + arr.length, 0) +
   Object.values(VOICE_CLAUSES).reduce((n, arr) => n + arr.length, 0) +
   Object.keys(MEMORY_PHRASES).length * 3;
+
+/* The person's own finishing clause, for ask cards written elsewhere
+   (people/spouse autonomy): same voice table, same trait rule, picked by
+   a caller salt so one ask reads the same on every render and the next
+   ask is said in their other words. Adults only, like the lines above. */
+export function npcVoiceClause(S, person, salt = '') {
+  if (!S || !person?.alive || person.age < 18) return '';
+  const mind = personMind(S, person);
+  const voice = voiceOf(person, mind);
+  const clauses = VOICE_CLAUSES[voice];
+  return clauses[hashSeed(`${S.seed}|${person.id}|voice|${salt}`) % clauses.length];
+}
 
 /* Does a money ask make sense for this person and this player? A wealthy
    brother does not beg, and nobody sensible asks a broke player for money

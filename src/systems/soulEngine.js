@@ -2939,7 +2939,7 @@ export function buildBereavementScene(S, notice) {
     const job = st.career?.job;
     if (!st.career?.employed || !job) return { kind: 'none', paidDays: 0, unpaidDays: 0, lostPay: 0 };
     const annual = job.leave?.year === st.year ? (job.leave.annualDays || 0)
-      : vacationEntitlementDays(st.country, Math.floor((job.monthsInRole || 0) / 12));
+      : vacationEntitlementDays(st.country, Math.floor((job.monthsInRole || 0) / 12)) + (job.leave?.extraDays || 0); /* Weak13-A: negotiated extra days carry into the new year */
     const used = job.leave?.year === st.year ? (job.leave.usedDays || 0) : 0;
     const left = Math.max(0, annual - used);
     const refused = (job.performance ?? 70) < 45;
@@ -2954,7 +2954,8 @@ export function buildBereavementScene(S, notice) {
     const quote = leaveQuote(st);
     if (quote.kind === 'none') return quote;
     if (!job.leave || job.leave.year !== st.year) {
-      job.leave = { annualDays: vacationEntitlementDays(st.country, Math.floor((job.monthsInRole || 0) / 12)), usedDays: 0, year: st.year, extraDays: 0 };
+      const extraDays = job.leave?.extraDays || 0;
+      job.leave = { annualDays: vacationEntitlementDays(st.country, Math.floor((job.monthsInRole || 0) / 12)) + extraDays, usedDays: 0, year: st.year, extraDays };
     }
     const boss = job.bossId ? st.people[job.bossId] : null;
     const bossName = boss ? boss.firstName : 'Your manager';
