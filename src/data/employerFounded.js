@@ -481,6 +481,18 @@ export const EMPLOYER_FOUNDED = [
   ['NIT Trichy', 1964], // real: founded in 1964 as the Regional Engineering College, Tiruchirappalli
   ['Metro', 1998], // safe later year (modelled): the Egyptian Metro supermarket chain is a late-1990s chain; no 1960 board may print it
   ['Spinneys Egypt', 1924], // real: Spinneys' own integrated report dates Spinneys to 1924 in Alexandria (era-c1 retail test), before the game's first year
+  // weak11-d: present-day names that leaked onto 1990 boards (rename/merger years, real)
+  ['ConocoPhillips', 2002], // real: Conoco and Phillips Petroleum merged in 2002
+  ['AtkinsRéalis', 2023], // real: SNC-Lavalin took the AtkinsRéalis name in 2023
+  ['Leonardo', 2017], // real: Finmeccanica took the Leonardo name in 2017
+  ['Garanti BBVA', 2019], // real: Garanti took the Garanti BBVA name in 2019
+  ['WSP Global', 2014], // safe later year: Genivar took the WSP name in 2014
+  ['Vale', 2007], // real: Companhia Vale do Rio Doce took the Vale name in 2007
+  ['ST Engineering', 2018], // real: Singapore Technologies Engineering took the ST Engineering name in 2018
+  ['Hilton Worldwide', 2009], // real: Hilton Hotels Corporation took the Hilton Worldwide name in 2009
+  ['Apache Egypt', 1996], // safe later year: Apache entered Egypt with the Qarun acquisition in 1996
+  ['Saudi Aramco', 1988], // real: Aramco took the Saudi Aramco name in 1988
+  ['SNC-Lavalin', 1991], // real: SNC and Lavalin merged as SNC-Lavalin in 1991
 ];
 /* country-gaps-d: every employer name in the pools (EMPLOYERS in institutions.js, V1_COMPANIES_BY_COUNTRY
    and EXTRA_REAL_COMPANIES in megaCareerEduMedical.js - the sources employerCandidates and employerSeedMap
@@ -526,7 +538,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Animal Hospital Egypt", 'unverified'],
   ["ANU", 'unverified'],
   ["AP-HP", 'unverified'],
-  ["Apache Egypt", 'unverified'],
   ["Apotex", 'unverified'],
   ["Arab Contractors", 'unverified'],
   ["Arabtec Construction", 'gated-in-pool'],
@@ -539,7 +550,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["ASML Veldhoven", 'gated-in-pool'],
   ["Aspen Pharmacare Australia", 'unverified'],
   ["AT&T", 'unverified'],
-  ["AtkinsRéalis", 'unverified'],
   ["Atlas Copco", 'gated-in-pool'],
   ["Atos", 'gated-in-pool'],
   ["AUC (American University in Cairo)", 'unverified'],
@@ -653,7 +663,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Commerzbank", 'unverified'],
   ["Commonwealth Bank", 'unverified'],
   ["Computacenter", 'gated-in-pool'],
-  ["ConocoPhillips", 'unverified'],
   ["Continental School Jeddah", 'unverified'],
   ["Coop Italia", 'unverified'],
   ["Coop Switzerland", 'unverified'],
@@ -757,7 +766,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Frontier AI Lab SF", 'gated-in-pool'],
   ["Fujitsu", 'gated-in-pool'],
   ["G42 Group", 'gated-in-pool'],
-  ["Garanti BBVA", 'unverified'],
   ["GB Auto (Ghabbour)", 'gated-in-pool'],
   ["Geneva University Hospitals", 'unverified'],
   ["German Civil Service", 'unverified'],
@@ -782,7 +790,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Hewlett-Packard", 'gated-in-pool'],
   ["High Street Photo Lab", 'unverified'],
   ["High Street Video Rental", 'unverified'],
-  ["Hilton Worldwide", 'unverified'],
   ["Hitachi", 'unverified'],
   ["Homburger", 'unverified'],
   ["Hôpital Necker", 'unverified'],
@@ -862,7 +869,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Lehnert & Landrock", 'gated-in-pool'],
   ["Leiden University", 'unverified'],
   ["Lenz & Staehelin", 'unverified'],
-  ["Leonardo", 'unverified'],
   ["Lidl", 'gated-in-pool'],
   ["Linklaters", 'unverified'],
   ["Lloyds Bank", 'unverified'],
@@ -1032,7 +1038,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Sanwa Bank", 'gated-in-pool'],
   ["Sapienza University", 'unverified'],
   ["Saudi Arabian Monetary Authority", 'unverified'],
-  ["Saudi Aramco", 'unverified'],
   ["Saudi Binladin / Nesma", 'unverified'],
   ["Saudi Binladin Group", 'unverified'],
   ["Saudi Business Machines", 'gated-in-pool'],
@@ -1071,7 +1076,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["SKF", 'unverified'],
   ["Slaughter and May", 'unverified'],
   ["Smile Care Clinics", 'unverified'],
-  ["SNC-Lavalin", 'unverified'],
   ["Société Générale", 'unverified'],
   ["Software Platform Operations Team", 'unverified'],
   ["Software Product Company", 'unverified'],
@@ -1084,7 +1088,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Sparkasse", 'unverified'],
   ["Spencers", 'gated-in-pool'],
   ["Spinneys", 'unverified'],
-  ["ST Engineering", 'unverified'],
   ["St Vincent's Hospital Melbourne", 'unverified'],
   ["St. Luke's International Hospital", 'unverified'],
   ["Stadler Rail", 'unverified'],
@@ -1163,7 +1166,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Uppsala University Hospital", 'unverified'],
   ["US Bank", 'unverified'],
   ["USP", 'unverified'],
-  ["Vale", 'unverified'],
   ["Vancouver General", 'unverified'],
   ["Vancouver General Hospital", 'unverified'],
   ["Vezeeta HealthTech", 'gated-in-pool'],
@@ -1188,7 +1190,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Westpac", 'unverified'],
   ["Wipro", 'unverified'],
   ["Woolworths", 'unverified'],
-  ["WSP Global", 'unverified'],
   ["Würth Group", 'gated-in-pool'],
   ["Yorkshire Post", 'gated-in-pool'],
   ["Zaki Hashem & Partners", 'unverified'],
