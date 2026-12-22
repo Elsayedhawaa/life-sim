@@ -1,0 +1,65 @@
+/* Weak4 slice E: balance probes beyond the weak3 matrix.
+   331 probes at base 3e52fa14; this slice adds 193 (524 total):
+   child household cost, child school/course fees, personal and
+   business loan total cost, borrow-to-print arbitrage in all 18
+   countries, home/auto insurance settled, business ROI by country,
+   property appreciation settled five years, skilled/study/golden
+   visa money, wedding venue tiers, car running cost, pension
+   variants, effective tax, market-asset yields, unemployment and
+   child-support tables, rent escalation, gam'iya cycle, old-age
+   care, pets, postgraduate fees. Bands and fixtures are stated in
+   scripts/bug-hunt-lib.mjs.
+   Before the fixes eleven probes failed on genuine economics:
+   child-school-fees egy/ind/bra (standard 1.91/1.05x basket-year,
+   international 7.16/3.93/2.19x — flat USD at market FX for a local
+   service), child-course-fee egy/ind/bra (4.77/2.62/1.46x), and
+   loan-rate-arbitrage egy/ita/che/swe/tur (cheapest loan below the
+   player's own certificate rate; Egypt SME 5% and staff 14%
+   against a 24.8% certificate). Fixes: school/course priced off
+   the country's own basket (USA figures unchanged), business and
+   staff loan rates floored over the certificate rate.
+   Run directly: node tests/weak4-e-balance-probes.test.js */
+import assert from 'node:assert/strict';
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {}, removeItem() {} };
+const hunt = await import('../scripts/bug-hunt-lib.mjs');
+
+const probes = hunt.runBalanceProbes();
+assert.equal(probes.length, 937, `937 balance probes (331 base + 193 weak4-e + 92 weak5-e + 139 weak6-d + 182 weak7-e), got ${probes.length}`);
+const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
+assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
+  `only the named weak7-e pre-integration residual fails (slice-A bands, not bent); failing: ${JSON.stringify(failing)}`);
+
+/* Coverage: every domain the slice was ordered to probe is present
+   by name with its count, so a probe cannot silently drop out. */
+const count = name => probes.filter(p => p.name === name).length;
+for (const [name, n] of [
+  ['child-household-cost-2', 4], ['child-household-cost-8', 4],
+  ['child-school-fees', 8], ['child-course-fee', 8],
+  ['personal-loan-total', 8], ['business-loan-total', 8],
+  ['loan-rate-arbitrage', 18],
+  ['insurance-home-settled', 4], ['insurance-auto-premium', 4],
+  ['property-appreciation', 8],
+  ['visa-skilled-fee', 6], ['study-abroad-cost', 6], ['golden-residency-cost', 2],
+  ['wedding-venue-tiers', 6], ['car-running-cost', 6],
+  ['pension-variants', 4], ['tax-effective', 5],
+  ['unemployment-benefit', 18], ['child-support-share', 6],
+  ['rent-escalation', 4], ['gamiya-cycle', 2],
+  ['old-age-care-cost', 3], ['pet-cost', 3], ['postgrad-fee', 4],
+]) assert.equal(count(name), n, `${name} probed ${n}x, got ${count(name)}`);
+assert.equal(probes.filter(p => p.name.startsWith('trade-roi-country-')).length, 24, 'business ROI by country: 6 trades x 4 countries');
+assert.equal(probes.filter(p => p.name.startsWith('market-yield-')).length, 20, 'market yield probed for all 20 assets');
+
+/* The before-fix failures, pinned by name so the fixes bite. */
+for (const [name, country] of [
+  ['child-school-fees', 'egy'], ['child-school-fees', 'ind'], ['child-school-fees', 'bra'],
+  ['child-course-fee', 'egy'], ['child-course-fee', 'ind'], ['child-course-fee', 'bra'],
+  ['loan-rate-arbitrage', 'egy'], ['loan-rate-arbitrage', 'ita'], ['loan-rate-arbitrage', 'che'],
+  ['loan-rate-arbitrage', 'swe'], ['loan-rate-arbitrage', 'tur'],
+]) {
+  const p = probes.find(x => x.name === name && x.country === country);
+  assert.ok(p && p.pass, `${name} ${country} passes after the fix: ${p?.detail}`);
+}
+const egyArb = probes.find(p => p.name === 'loan-rate-arbitrage' && p.country === 'egy');
+assert.ok(egyArb.value > 0, `Egypt cheapest loan now prices over the certificate rate: ${egyArb.detail}`);
+
+console.log('weak4-e-balance-probes: all assertions passed (898/937 balance, 39 named weak7-e pre-integration residual fails)');

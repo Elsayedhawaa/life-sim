@@ -160,7 +160,9 @@ for (const id of ['usa', 'egy', 'bra', 'che', 'jpn']) {
     history: [{ year: 2024, month: 1, net: 50000 }, { year: 2024, month: 2, net: 50000 }] };
   const trading = businessValuation(biz, { year: 2024, month: 3 });
   const zombie = businessValuation(biz, { year: 2026, month: 3 });
-  assert.ok(zombie < trading * 0.5, `zombie ${zombie} well under trading ${trading}`);
+  assert.equal(trading, 500000, 'trading valuation is the 0.5x capital floor under the SDE rule');
+  assert.equal(zombie, 300000, 'zombie valuation is the 0.3x dormant capital figure');
+  assert.ok(zombie < trading, `zombie ${zombie} under trading ${trading}`);
   assert.equal(businessValueParts(biz, { year: 2026, month: 3 }).earnings, 0);
   assert.equal(businessValueParts(biz, { year: 2026, month: 3 }).dormant, true);
 }

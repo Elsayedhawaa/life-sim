@@ -84,7 +84,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             st.skills.creativity = clamp(st.skills.creativity + 7);
             recordJournal(st, `You took a quiet front-row seat and quickly became the sharpest observer in your class.`, 'career');
           }
-        }
+        },
+        { label: 'Find one child who looks as nervous as you (+Charisma)', effect: (st) => { st.skills.charisma = clamp(st.skills.charisma + 5); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); st.player.vitals.stress = clamp(st.player.vitals.stress - 2); recordJournal(st, `On your first morning at school you found one child who looked as nervous as you, and neither of you faced the courtyard alone.`, 'life'); } },
       ]
     }));
 
@@ -147,7 +148,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
               recordJournal(st, `You pocketed ${formatMoney(cashFound, st.country)} from the lost wallet and told nobody, though guilt pricked whenever you passed that bakery.`, 'money');
             }
-          }
+          },
+        { label: 'Hand it to the baker and ask him to pass it on (+Integrity)', effect: (st) => { st.values.integrity = clamp(st.values.integrity + 9); st.reputation = clamp(st.reputation + 3); st.player.vitals.stress = clamp(st.player.vitals.stress + 2); recordJournal(st, `You handed the lost wallet to the baker and asked him to pass it to the neighbour. You never learned whether every note arrived.`, 'life'); } },
         ]
       };
     });
@@ -176,7 +178,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               sib.rel.resentment = clamp(sib.rel.resentment + 6);
               recordJournal(st, `You said what happened to the centrepiece. ${sib.firstName} was angry with you for days.`, 'family');
             }
-          }
+          },
+        { label: `Say nothing and help ${sib.firstName} clear the shards first`, effect: (st) => { st.values.familyDevotion = clamp(st.values.familyDevotion + 5); st.values.integrity = clamp(st.values.integrity - 4); rememberDeed(st, sib, 'supported_crisis', 'Helped clear the shards and said nothing.', { affection: 9, trust: 10 }); recordJournal(st, `You helped ${sib.firstName} clear the porcelain shards and said nothing. The missing centrepiece was noticed later.`, 'family'); } },
         ]
       }));
     }
@@ -209,7 +212,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             st.education.academicSkill = clamp(st.education.academicSkill - 2);
             recordJournal(st, `You ditched sixth period with the older crowd, coughing through smoke and narrowly dodging the vice-principal.`, 'life');
           }
-        }
+        },
+        { label: 'Stay and talk, but do not smoke', effect: (st) => { st.skills.charisma = clamp(st.skills.charisma + 3); st.player.vitals.health = clamp(st.player.vitals.health + 1); st.player.vitals.stress = clamp(st.player.vitals.stress + 3); st.values.integrity = clamp(st.values.integrity + 2); recordJournal(st, `Behind the sports club wall you stayed and talked, but did not smoke. It cost more nerve than leaving.`, 'health'); } },
       ]
     }));
 
@@ -237,7 +241,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               st.player.vitals.stress = clamp(st.player.vitals.stress - 10);
               recordJournal(st, `You turned the summer work down and had the break to yourself.`, 'life');
             }
-          }
+          },
+        { label: `Work three weeks and keep half the summer (${formatMoney(Math.round(summerPay / 2), S.country)})`, effect: (st) => { walletMove(st, Math.round(summerPay / 2), 'Three weeks of summer work', 'money'); st.skills.financialIq = clamp(st.skills.financialIq + 4); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4); st.player.vitals.stress = clamp(st.player.vitals.stress - 3); recordJournal(st, `You worked three weeks of the summer and kept the other half for yourself.`, 'career'); } },
         ]
       };
     });
@@ -264,7 +269,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             st.education.academicSkill = clamp(st.education.academicSkill + 2);
             recordJournal(st, `When the lights went out, you slept deeply and walked into the exam hall calm and rested.`, 'health');
           }
-        }
+        },
+        { label: 'Revise for one hour by candlelight, then sleep', effect: (st) => { st.education.academicSkill = clamp(st.education.academicSkill + 3); st.player.vitals.smarts = clamp(st.player.vitals.smarts + 1); st.player.vitals.stress = clamp(st.player.vitals.stress - 4); recordJournal(st, `When the power went out before finals, you revised for one hour by candlelight and then slept.`, 'career'); } },
       ]
     }));
   }
@@ -295,7 +301,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             st.player.vitals.stress = clamp(st.player.vitals.stress - 4);
             recordJournal(st, `You thanked the professor warmly while keeping your schedule manageable.`, 'career');
           }
-        }
+        },
+        { label: 'Ask for a smaller task after your exams', effect: (st) => { st.player.vitals.smarts = clamp(st.player.vitals.smarts + 2); st.skills.wasta = clamp(st.skills.wasta + 1); st.reputation = clamp(st.reputation + 3); st.player.vitals.stress = clamp(st.player.vitals.stress + 2); recordJournal(st, `You asked the lecturer for a smaller research task after your exams, and kept the door open without overloading the term.`, 'career'); } },
       ]
     }));
   }
@@ -322,7 +329,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             st.player.vitals.stress = clamp(st.player.vitals.stress - 5);
             recordJournal(st, `You served your conscription watch quietly, counting down the weeks to civilian life.`, 'life');
           }
-        }
+        },
+        { label: 'Listen, and remember who you would call first', effect: (st) => { st.skills.wasta = clamp(st.skills.wasta + 2); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); st.player.vitals.stress = clamp(st.player.vitals.stress - 2); recordJournal(st, `On night watch you listened more than you promised, and remembered who you would call first after service.`, 'life'); } },
       ]
     }));
   }
@@ -362,7 +370,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               st.skills.financialIq = clamp(st.skills.financialIq + 9);
               recordJournal(st, `From your very first salary, you paid yourself first and started an emergency reserve.`, 'money');
             }
-          }
+          },
+        { label: 'Treat your parents modestly and save the rest', available: () => S.money.cash >= Math.round(treatCost / 2), effect: (st) => { walletMove(st, -Math.round(treatCost / 2), 'A modest first-paycheck treat for your parents', 'family'); const sv = Math.floor(st.money.cash * 0.2); if (sv > 0) moveBalance(st, 'savings', sv, 'First-paycheck savings', 'bank'); st.values.familyDevotion = clamp(st.values.familyDevotion + 5); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5); for (const p of [dad, mom].filter(x => x && x.alive)) rememberDeed(st, p, 'gift', 'Treated parents modestly from the first paycheck and saved the rest.', { affection: 8, respect: 7 }); recordJournal(st, `From your first salary you treated your parents modestly and saved the rest.`, 'milestone'); } },
         ]
       };
     });
@@ -394,7 +403,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             if (st.career.job) st.career.job.performance = clamp(st.career.job.performance + 9);
             recordJournal(st, `You refused to babysit the nepotism hire, letting your documented output speak for itself.`, 'career');
           }
-        }
+        },
+        { label: 'Train him on the basics and put the rest in writing', effect: (st) => { st.skills.charisma = clamp(st.skills.charisma + 3); st.values.integrity = clamp(st.values.integrity + 4); st.player.vitals.stress = clamp(st.player.vitals.stress + 3); if (st.career.job) st.career.job.performance = clamp(st.career.job.performance + 3); recordJournal(st, `You trained the connected hire on the basics and put the rest in writing, so the record showed what he had been taught.`, 'career'); } },
       ]
     }));
 
@@ -426,7 +436,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
             recordJournal(st, `You argued for a junior colleague on the cut list. The decision was not yours to make.`, 'relationship');
           }
-        }
+        },
+        { label: 'Quietly update your CV and look outside while doing your job well', effect: (st) => { st.player.vitals.stress = clamp(st.player.vitals.stress + 5); st.skills.financialIq = clamp(st.skills.financialIq + 3); if (st.career.job) st.career.job.performance = clamp(st.career.job.performance + 3); recordJournal(st, `While restructuring rumours circled at work, you quietly updated your CV and looked outside, and kept doing your job well.`, 'career'); } },
       ]
     }));
 
@@ -452,7 +463,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7);
               recordJournal(st, `Represented ${st.career.job?.employer || 'your firm'} smoothly and recharged during the trip.`, 'life');
             }
-          }
+          },
+          { label: 'Send a junior colleague in your place and mentor them through it', effect: (st) => { st.reputation = clamp(st.reputation + 5); st.player.vitals.stress = clamp(st.player.vitals.stress - 6); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); recordJournal(st, `You sent a junior colleague to the summit in your place and mentored them through it; the room remembered who had trusted them.`, 'career'); } },
         ]
       }));
     }
@@ -494,7 +506,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
                 car.valueLocal = Math.round(car.valueLocal * 0.94); if (car.nativeValue != null) car.nativeValue = Math.round(car.nativeValue * 0.94);
                 recordJournal(st, `Settled the traffic scrape on the spot for ${formatMoney(cashSettle, st.country)} rather than spending hours at the station.`, 'life');
               }
-            }
+            },
+            { label: `Repair it at a small local workshop (${formatMoney(Math.round(fixCost / 2), S.country)})`, available: () => S.money.cash >= Math.round(fixCost / 2), effect: (st) => { walletMove(st, -Math.round(fixCost / 2), `Local workshop repair on ${car.name}`, 'lifestyle'); car.condition = clamp((car.condition || 85) + 4, 20, 100); st.player.vitals.stress = clamp(st.player.vitals.stress + 2); recordJournal(st, `You repaired the dent on your ${car.name} at a small local workshop for half the agency price; good enough, and honest about it.`, 'money'); } },
           ]
         };
       });
@@ -524,7 +537,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               st.skills.financialIq = clamp(st.skills.financialIq + 8);
               recordJournal(st, `Tightening Gulf quotas reminded you never to treat employer-sponsored residency as permanent. You boosted your savings discipline.`, 'visa');
             }
-          }
+          },
+          { label: 'Ask HR plainly where your role stands, in writing', effect: (st) => { st.player.vitals.stress = clamp(st.player.vitals.stress + 4); st.skills.wasta = clamp(st.skills.wasta + 2); if (st.career.job) st.career.job.performance = clamp(st.career.job.performance + 4); recordJournal(st, `As localization quotas tightened, you asked HR plainly where your role stood and got the answer in writing.`, 'visa'); } },
         ]
       }));
     }
@@ -553,7 +567,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
                 walletMove(st, small, 'Standard tax adjustment refund', 'money');
                 recordJournal(st, `Filed your standard annual tax declaration and collected a ${formatMoney(small, st.country)} adjustment.`, 'money');
               }
-            }
+            },
+            { label: `Pay an accountant to file it (${formatMoney(Math.round(rebate * 0.15), S.country)})`, available: () => S.money.cash >= Math.round(rebate * 0.15), effect: (st) => { walletMove(st, -Math.round(rebate * 0.15), 'Accountant for the annual tax return', 'money'); walletMove(st, rebate, 'Annual income tax refund', 'money'); st.player.vitals.stress = clamp(st.player.vitals.stress - 4); recordJournal(st, `You paid an accountant to file the return properly; the ${formatMoney(rebate, st.country)} refund came back without your weekend going with it.`, 'money'); } },
           ]
         };
       });
@@ -589,7 +604,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             }
             recordJournal(st, `${spouse.firstName} turned the role down after you asked. That decision is on the record between you.`, 'relationship');
           }
-        }
+        },
+        { label: `Back ${spouse.firstName} for a six-month trial, then review home life together`, effect: (st) => { const base = eraSalary(cObj.annualSalaryTiers2026.entry / 12, st.country, st.year); spouse.career.monthlyIncomeNative = Math.max(Math.round(base * 1.15), Math.round((spouse.career.monthlyIncomeNative || base) * 1.35)); rememberDeed(st, spouse, 'supported_crisis', 'Backed the bigger role for a six-month trial, with a review at home.', { affection: 9, trust: 10, respect: 8 }); st.player.vitals.stress = clamp(st.player.vitals.stress + 3); recordJournal(st, `${spouse.firstName} took the bigger role for a six-month trial, and you agreed to review what it cost at home.`, 'relationship'); } },
       ]
     }));
 
@@ -621,7 +637,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
                 st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6);
                 recordJournal(st, `You and ${spouse.firstName} walked and talked without phones. It helped; it did not fix everything.`, 'relationship');
               }
-            }
+            },
+            { label: `Cook the meal from your early years together (${formatMoney(Math.round(dinnerCost / 3), S.country)})`, available: () => S.money.cash >= Math.round(dinnerCost / 3), effect: (st) => { walletMove(st, -Math.round(dinnerCost / 3), `Anniversary meal at home with ${spouse.firstName}`, 'family'); rememberDeed(st, spouse, 'gift', 'Cooked the meal from your early years together.', { affection: 12, trust: 8, resentment: -8 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 7); st.player.vitals.stress = clamp(st.player.vitals.stress - 5); recordJournal(st, `For your anniversary you cooked the meal from your early years together, at home, and it tasted like the beginning.`, 'relationship'); } },
           ]
         };
       });
@@ -655,7 +672,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               youngChild.vitals.health = clamp(youngChild.vitals.health + 5);
               recordJournal(st, `Stayed up all night beside ${youngChild.firstName}’s bed until the fever eased at dawn.`, 'family');
             }
-          }
+          },
+          { label: 'Call the night nurse line and follow their checks until morning', effect: (st) => { st.player.vitals.stress = clamp(st.player.vitals.stress + 5); youngChild.vitals.health = clamp(youngChild.vitals.health + 7); youngChild.rel.affection = clamp(youngChild.rel.affection + 6); recordJournal(st, `You called the night nurse line for ${youngChild.firstName} and followed their checks until morning; by sunrise the fever had eased.`, 'family'); } },
         ]
       };
     });
@@ -685,7 +703,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             teenChild.rel.resentment = clamp(teenChild.rel.resentment + 12);
             recordJournal(st, `You held a firm traditional line on ${teenChild.firstName}’s studies; grades stayed high, though dinner conversations grew guarded.`, 'family');
           }
-        }
+        },
+        { label: 'Agree a trial term: their choice, grades reviewed together', effect: (st) => { teenChild.vitals.smarts = clamp(teenChild.vitals.smarts + 5); teenChild.vitals.happiness = clamp(teenChild.vitals.happiness + 6); rememberDeed(st, teenChild, 'supported_crisis', 'Agreed a trial term on their chosen path, reviewed together.', { affection: 10, trust: 14, respect: 10 }); st.player.vitals.stress = clamp(st.player.vitals.stress + 2); recordJournal(st, `You agreed a trial term on ${teenChild.firstName}’s own choice of path, with the grades reviewed together at the end of it.`, 'family'); } },
       ]
     }));
   }
@@ -718,7 +737,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               rememberDeed(st, agingParent, 'visited', 'Showed up faithfully every week in their later years.', { affection: 14, trust: 12 });
               recordJournal(st, `You made weekly visits to ${agingParent.firstName} non-negotiable, carrying the heavy lifting yourself.`, 'family');
             }
-          }
+          },
+          { label: `Ask what help they would accept, arrange only that (${formatMoney(Math.round(careSetup / 3), S.country)})`, available: () => S.money.cash >= Math.round(careSetup / 3), effect: (st) => { walletMove(st, -Math.round(careSetup / 3), `Help ${agingParent.fullName} actually asked for`, 'family'); agingParent.vitals.health = clamp(agingParent.vitals.health + 2); rememberDeed(st, agingParent, 'helped_money', 'Asked what help they would accept and arranged only that.', { affection: 14, respect: 16, trust: 12 }); recordJournal(st, `You asked ${agingParent.firstName} what help they would actually accept, and arranged only that; their pride stayed intact.`, 'family'); } },
         ]
       };
     });
@@ -774,7 +794,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
               rememberDeed(st, adultChild, 'proud_moment', `Welcomed ${partner.firstName} and blessed their relationship.`, { affection: 15, respect: 12 });
               recordJournal(st, `You welcomed ${partner.fullName} into the family and gave ${adultChild.firstName} your blessing.`, 'milestone');
             }
-          }
+          },
+          { label: `Bless them, with a smaller gift now and more when they set a date (${formatMoney(Math.round(homeGift / 3), S.country)})`, available: () => S.money.cash >= Math.round(homeGift / 3), effect: (st) => { const gift = Math.round(homeGift / 3); walletMove(st, -gift, `First home gift for ${adultChild.fullName} and ${partner.firstName}`, 'family'); adultChild.career.savingsLocal = (Number(adultChild.career.savingsLocal) || 0) + convertCurrency(gift, st.country, adultChild.residenceCountry || st.country, st.year); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 5); rememberDeed(st, adultChild, 'helped_money', `Blessed their relationship with ${partner.firstName} and gave a first gift toward their home.`, { affection: 16, respect: 14, trust: 15 }); recordJournal(st, `You blessed ${adultChild.firstName} and ${partner.firstName} and gave a first gift toward their future home, with more promised when they set a date.`, 'milestone'); } },
         ]
       };
     });
@@ -837,7 +858,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             effect: (st) => { rememberDeed(st, partneredChild, 'visited', 'Came to help with the newborn.', { affection: 8, trust: 6 });
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 20);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 15);
-              recordJournal(st, `Welcomed your first grandchild, ${baby.firstName}, into the world. Seeing the ${st.player.familyName} line carry forward filled you with deep peace.`, 'milestone'); } }
+              recordJournal(st, `Welcomed your first grandchild, ${baby.firstName}, into the world. Seeing the ${st.player.familyName} line carry forward filled you with deep peace.`, 'milestone'); } },
+          { label: 'Take one night shift a week so the parents can sleep', effect: (st) => { rememberDeed(st, partneredChild, 'supported_crisis', 'Took a weekly night shift with the newborn.', { affection: 12, trust: 10 }); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 10); st.player.vitals.stress = clamp(st.player.vitals.stress + 4); st.player.vitals.health = clamp(st.player.vitals.health - 2); recordJournal(st, `You took one night shift a week with your grandchild ${baby.firstName}, so the new parents could sleep.`, 'milestone'); } },
         ]
       };
     });
@@ -865,7 +887,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             rememberDeed(st, friend, 'refused_help', 'Turned down coffee while in town.', { affection: -4, resentment: 4 });
             recordJournal(st, `You told ${friend.firstName} you were too busy. The chance passed.`, 'relationship');
           }
-        }
+        },
+        { label: 'Meet for half an hour and be honest about your time', effect: (st) => { st.player.vitals.happiness = clamp(st.player.vitals.happiness + 6); st.player.vitals.stress = clamp(st.player.vitals.stress - 5); rememberDeed(st, friend, 'visited', 'Made half an hour and was honest about the time.', { affection: 8, trust: 7 }); recordJournal(st, `You met ${friend.firstName} for half an hour and were honest about your time. It was short, and it was real.`, 'relationship'); } },
       ]
     }));
   }
@@ -896,7 +919,8 @@ export function collectExtendedLifeScenes(S, addOnce) {
             st.player.vitals.stress = clamp(st.player.vitals.stress - 10);
             recordJournal(st, `You organised the deeds and accounts so your heirs are not left guessing.`, 'milestone');
           }
-        }
+        },
+        { label: 'Draft the will with a lawyer and name an executor the family trusts', effect: (st) => { const fee = eraLocalCost(cObj.monthlyBasket2026.rentModest * 0.5, st.country, st.year); if (st.money.cash >= fee) walletMove(st, -fee, 'Lawyer to draft the will', 'money'); st.willPlan.draftedYear = st.year; st.reputation = clamp(st.reputation + 2); st.player.vitals.stress = clamp(st.player.vitals.stress - 12); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); recordJournal(st, `You drafted the will with a lawyer and named an executor the family trusts, so nobody has to guess later.`, 'milestone'); } },
       ]
     }));
   }

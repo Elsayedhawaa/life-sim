@@ -105,11 +105,18 @@ import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTen
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier } from './economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
 import { adjustCreditScore } from './creditScoreScale.js';
+/* weak3 slice D: the furnishing styles catalogue is a pure leaf module
+   (imports nothing, outside the systems import cycle). The public names
+   are re-exported so every existing import from here is unchanged; the
+   three formerly-private tables are imported for local use only and are
+   deliberately not re-exported. */
+import { FURNISHING_REFERENCE_M2, FURNISH_ROOM_M2_BY_SHAPE, FURNISHING_STYLE_KEYS, FURNISHING_LUX_DRAWING_STYLES, FURNISHING_STYLES, FURNISHING_QUALITY_ALIASES, FURNISHING_STYLE_FROM, furnishingStyleKey } from './furnishingStyles.js';
+export { FURNISHING_REFERENCE_M2, FURNISHING_STYLE_KEYS, FURNISHING_STYLES, FURNISHING_STYLE_FROM, furnishingStyleKey };
 
 /* ============================================================================
    1. DEEP REAL ESTATE: COMPOUNDS, UNIT SHAPES, FINISHING, ROOMS, STAFF & LAND
@@ -184,6 +191,10 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     : (compounds[0] || districts[0] || null);
   if (!dev) return { ok: false, msg: 'That place is not on the market any more. Nothing was bought and nothing was charged.' };
   if (compounds.includes(dev) && !compoundOnMarket(dev, targetCountry, S.year)) return { ok: false, msg: 'That place is not on the market yet. Nothing was signed and nothing was charged.' };
+  /* Weak3 slice B: a district is era-gated in the charge the same way the
+     list filters it; a stale district id from before its launch year
+     refuses instead of buying a quarter that does not exist yet. */
+  if (!compounds.includes(dev) && dev.launchYear && dev.launchYear > S.year) return { ok: false, msg: 'That place is not on the market yet. Nothing was signed and nothing was charged.' };
 
   /* Enforce Special National Program Eligibility Rules! */
   const programBlock = compoundProgramBlock(S, dev, targetCountry);
@@ -828,220 +839,9 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
    system was invented here.
    ========================================================================== */
 
-/* Reference room size (m²) per kind — median across all A101 plans. */
-export const FURNISHING_REFERENCE_M2 = { living: 57, kitchen: 25, bedroom: 40, bathroom: 18, kids: 32, office: 28 };
-
-/* Room m² by home shape — first room of each kind on that shape's plan,
-   read from A101_SCHEMATICS. Shapes with no room of a kind fall back to
-   the reference median above (scale 1). */
-const FURNISH_ROOM_M2_BY_SHAPE = {
-  studio:     { living: 24, kitchen: 9,  bedroom: 16,  bathroom: 9 },
-  apartment:  { living: 46, kitchen: 20, bedroom: 28,  bathroom: 10, kids: 18, office: 19 },
-  duplex:     { living: 62, kitchen: 30, bedroom: 42,  bathroom: 10, kids: 32, office: 28 },
-  penthouse:  { living: 68, kitchen: 32, bedroom: 44,  bathroom: 18, kids: 24 },
-  townhouse:  { living: 44, kitchen: 24, bedroom: 36,  bathroom: 6,  kids: 38, office: 18 },
-  twin_house: { living: 52, kitchen: 26, bedroom: 40,  bathroom: 10, kids: 48, office: 22 },
-  villa:      { living: 74, kitchen: 36, bedroom: 64,  bathroom: 24, kids: 46, office: 38 },
-  chalet:     { living: 42, kitchen: 18, bedroom: 22,  bathroom: 10, kids: 24 },
-  mansion:    { living: 96, kitchen: 58, bedroom: 110, bathroom: 38, kids: 120, office: 78 },
-  commercial: { living: 88, kitchen: 20, bathroom: 18, kids: 32, office: 34 }
-};
-
-export const FURNISHING_STYLE_KEYS = ['budget', 'modern', 'luxury', 'vintage', 'antique', 'ultra', 'minimalism', 'classic', 'scandinavian', 'industrial', 'bohemian'];
-
-/* Styles the furniture drawings are made for per room: the living room has
-   all 11; every other room has a standard drawing and a luxury drawing. */
-const FURNISHING_LUX_DRAWING_STYLES = new Set(['luxury', 'antique', 'ultra']);
-
-export const FURNISHING_STYLES = {
-  budget: {
-    name: 'Budget', anchorTier: 0, mult: 1.0, moodDelta: 0,
-    description: 'Clean, simple furniture that does the job. Everything you need, nothing extra.',
-    materials: ['Laminate and MDF', 'Polyester fabric', 'Powder-coated steel'],
-    colours: ['White', 'Light grey', 'Beige'],
-    brands: ['IKEA', 'Home Centre', 'Al Araby'],
-    eraNote: 'Fits any era, the sensible choice in every decade.',
-    pieces: {
-      living: ['Three-seat fabric sofa + two armchairs', 'Flat-pack TV stand with 55-inch TV', 'Coffee table, rug and floor lamp'],
-      kitchen: ['Ready-made wall and base cabinets', 'Four-burner cooker, fridge and sink', 'Laminate worktop and basic tiling'],
-      bedroom: ['Double bed frame with mattress', 'Two-door wardrobe and bedside tables', 'Bedding set and blackout curtains'],
-      bathroom: ['Pedestal basin and WC', 'Shower over the bath, mirror cabinet', 'Towel rail, bath mat and fittings'],
-      kids: ['Single bed with storage drawers', 'Small desk, chair and bookshelf', 'Toy chest and colourful rug'],
-      office: ['Simple desk and office chair', 'Bookshelf and filing cabinet', 'Desk lamp and pinboard']
-    }
-  },
-  modern: {
-    name: 'Modern', anchorTier: 1, mult: 1.0, moodDelta: 0,
-    description: 'Smooth lines, smart appliances and calm neutral colours: handleless cabinets, a big screen, and furniture that looks new for years.',
-    materials: ['Quartz and stone', 'Solid wood', 'Brushed metal and glass'],
-    colours: ['Warm white', 'Charcoal', 'Natural oak'],
-    brands: ['Ethan Allen', 'Pottery Barn', 'Crate & Barrel'],
-    eraNote: 'Suits homes from the 1980s onward; looks out of place before then.',
-    pieces: {
-      living: ['Low-profile sectional sofa in neutral fabric', 'Wall-mounted 75-inch OLED TV on a media console', 'Marble-top coffee table, wool rug, floor lamp'],
-      kitchen: ['Handleless cabinets with quartz worktops', 'Smart fridge, induction hob and built-in oven', 'Island breakfast bar with two stools'],
-      bedroom: ['Upholstered king bed with storage base', 'Walk-in wardrobe rails and chest of drawers', 'Linen bedding, reading lights, blackout blinds'],
-      bathroom: ['Wall-hung vanity with stone top', 'Walk-in rain shower with glass screen', 'Heated towel rail, large mirror, LED lights'],
-      kids: ['Bunk or single bed with desk underneath', 'Study desk, ergonomic chair, shelving', 'Soft rug, toy storage and reading nook'],
-      office: ['Electric sit-stand desk', 'Ergonomic chair and monitor arm', 'Storage credenza and acoustic panels']
-    }
-  },
-  luxury: {
-    name: 'Luxury', anchorTier: 2, mult: 1.0, moodDelta: 0,
-    description: 'Italian designer pieces, rare stone and the best fabrics: a large, well-finished home.',
-    materials: ['Italian leather and bouclé', 'Marble and rare stone', 'Silk and Egyptian cotton'],
-    colours: ['Ivory', 'Champagne gold', 'Deep emerald'],
-    brands: ['Minotti', 'B&B Italia', 'Poltrona Frau'],
-    eraNote: 'Suits grand homes in any recent era; rare before the 1970s.',
-    pieces: {
-      living: ['Italian designer sofa set in leather and bouclé', '85-inch 8K TV with soundbar and media wall', 'Custom marble coffee table, silk rug, designer lamps'],
-      kitchen: ['Custom lacquered cabinets with marble island', 'Professional range, wine fridge and coffee station', 'Stone worktops, brass fittings, pendant lights'],
-      bedroom: ['Handcrafted king bed with Egyptian cotton bedding', 'Dressing room with mirrored wardrobes', 'Velvet armchair, silk curtains, art above the bed'],
-      bathroom: ['Freestanding stone bath and double vanity', 'Rain shower with body jets and steam', 'Heated floors, backlit mirror, scented towels'],
-      kids: ['Designer themed bedroom set with study area', 'Custom wardrobe and reading corner', 'Quality rug, blackout curtains, wall art'],
-      office: ['Solid walnut executive desk', 'Leather executive chair and bookcase wall', 'Designer lamp, art, and brass accessories']
-    }
-  },
-  vintage: {
-    name: 'Vintage', anchorTier: 1, mult: 1.15, moodDelta: 1,
-    description: 'Old pieces from the 1960s to 1980s, fixed up: warm wood, brass and patterned rugs.',
-    materials: ['Restored teak and oak', 'Brass and enamel', 'Wool and patterned cotton'],
-    colours: ['Mustard', 'Avocado green', 'Warm walnut'],
-    brands: ['Vintage markets', 'Restoration workshops', 'Etsy'],
-    eraNote: 'Suits older homes best, 1960s to 1980s pieces in a home of that time.',
-    pieces: {
-      living: ['Restored 1960s–70s sofa and armchairs', 'Wooden sideboard, record player and vinyl shelf', 'Patterned rug, brass lamp, framed prints'],
-      kitchen: ['Retro-style fridge and enamel cooker', 'Wooden cabinets with brass handles', 'Checkered tiles, open shelves, hanging pans'],
-      bedroom: ['Carved wooden bed with vintage headboard', 'Antique dressing table and mirror', 'Quilted bedspread, lace curtains, brass lamp'],
-      bathroom: ['Claw-foot style bath and pedestal basin', 'Brass taps and vintage mirror', 'Patterned floor tiles and linen towels'],
-      kids: ['Wooden single bed with vintage bedding', 'Small writing desk and globe', 'Storybook shelf and rag rug'],
-      office: ['Oak writing desk with leather top', 'Leather chair and brass banker’s lamp', 'Wooden filing cabinet and framed maps']
-    }
-  },
-  antique: {
-    name: 'Antique', anchorTier: 2, mult: 1.35, moodDelta: 2,
-    description: 'Old, real pieces: carved wood, gold frames, Persian carpets. Dear, and it holds its worth.',
-    materials: ['Hand-carved mahogany and walnut', 'Gilt and ormolu', 'Persian wool and silk'],
-    colours: ['Burgundy', 'Antique gold', 'Dark walnut'],
-    brands: ['Christie’s', 'Sotheby’s', 'Heritage auction houses'],
-    eraNote: 'Suits period and heritage homes; antiques in a brand-new flat are a deliberate, expensive choice.',
-    pieces: {
-      living: ['Hand-carved period sofa and gilded armchairs', 'Marble-top console, crystal chandelier', 'Persian carpet, oil paintings, ormolu clock'],
-      kitchen: ['Hand-built hardwood cabinets with marble tops', 'Classic range cooker and copper pots', 'Stone sink, brass taps, larder cupboard'],
-      bedroom: ['Four-poster bed with carved headboard', 'Antique armoire and dressing table', 'Silk bedding, heavy drapes, gilt mirror'],
-      bathroom: ['Marble bath with brass and porcelain fittings', 'Carved vanity with marble top', 'Gilt mirror, crystal sconces, linen towels'],
-      kids: ['Carved wooden bed with small roof over the door', 'Antique desk and globe', 'Hand-knotted rug and storybook shelf'],
-      office: ['Mahogany partners desk with leather inlay', 'Leather club chair and library ladder', 'Brass lamps, globe, and framed engravings']
-    }
-  },
-  ultra: {
-    name: 'Ultra', anchorTier: 3, mult: 1.0, moodDelta: 0,
-    description: 'Pieces made only for this home, by famous designers. The dearest way to furnish.',
-    materials: ['Commissioned rare woods and stone', 'Bronze and hand-blown glass', 'Hand-knotted silk'],
-    colours: ['Black and gold', 'Ivory', 'Midnight blue'],
-    brands: ['Made to order', 'Fendi Casa', 'Versace Home'],
-    eraNote: 'Suits any era if the money is there. Commissioned pieces are timeless by design.',
-    pieces: {
-      living: ['Commissioned designer sofa set, one of a kind', 'Museum-grade media wall with 85-inch 8K display', 'Made-to-order marble and bronze tables, hand-knotted silk rug'],
-      kitchen: ['Made-to-order kitchen', 'Professional chef suite with teppanyaki and wine wall', 'Rare stone worktops, custom brass, smart everything'],
-      bedroom: ['Made-to-order bed with Savoir mattress and Frette linen', 'Dressing suite with safe and jewellery drawers', 'Silk drapes, commissioned art, private balcony seating'],
-      bathroom: ['Marble spa suite with hammam shower', 'Double vanity in rare stone with Dornbracht fittings', 'Heated floors, chromotherapy lighting, fresh flowers'],
-      kids: ['Children\'s suite with study and play zones', 'Custom wardrobes and reading loft', 'Hand-knotted rug, blackout drapes, art wall'],
-      office: ['Commissioned desk in rare wood and stone', 'Designer chair and full library wall', 'Art collection, bar cabinet, acoustic treatment']
-    }
-  },
-  minimalism: {
-    name: 'Minimalism', anchorTier: 1, mult: 1.3, moodDelta: 0,
-    description: 'Few pieces, each one good: white walls, empty space, calm and bright. It costs more than it looks.',
-    materials: ['Designer moulded plywood and leather', 'Brushed steel and glass', 'White bouclé and linen'],
-    colours: ['White', 'Off-white', 'Pale grey'],
-    brands: ['Vitra', 'Cassina', 'B&B Italia', 'Arper', 'HAY'],
-    eraNote: 'Designer minimalism from the 1990s onward; almost unknown before then, and the designer pieces are what make it dear.',
-    pieces: {
-      living: ['Designer sofa with a Vitra Eames lounge chair', 'Single floating shelf with a 65-inch TV on a bare wall', 'One Cassina coffee table, one rug, one designer floor lamp. Nothing else'],
-      kitchen: ['Flat-front designer cabinets in matte white', 'Integrated fridge, induction hob, hidden storage', 'Stone worktop, no handles, no clutter'],
-      bedroom: ['Low designer platform bed with white linen', 'Single wardrobe wall and one bedside table', 'Blackout blinds, no ornaments, calm light'],
-      bathroom: ['Floating designer vanity and wall-hung WC', 'Frameless glass shower, one mirror', 'White tiles, one plant, folded towels'],
-      kids: ['Low designer bed with white bedding and one shelf', 'Small desk and Arper chair, toy box with lid', 'Plain rug, one poster, tidy storage'],
-      office: ['Designer desk and Vitra chair', 'One shelf and a laptop stand', 'Desk lamp and a single plant']
-    }
-  },
-  classic: {
-    name: 'Classic', anchorTier: 1, mult: 1.1, moodDelta: 1,
-    description: 'Traditional pieces that never go out of fashion: Chesterfield sofas, shaker cabinets, brass lamps and wool rugs, warm and proper.',
-    materials: ['Solid oak and mahogany', 'Brass and leather', 'Wool and cotton'],
-    colours: ['Cream', 'Sage green', 'Navy'],
-    brands: ['Ethan Allen', 'Restoration Hardware', 'Laura Ashley'],
-    eraNote: 'Fits any era, traditional pieces never really go out of fashion.',
-    pieces: {
-      living: ['Chesterfield-style sofa and wingback chairs', 'Wooden coffee table and bookcase wall', 'Wool rug, table lamps, framed landscapes'],
-      kitchen: ['Shaker-style cabinets in cream or sage', 'Range cooker, Belfast sink, wooden worktops', 'Glass-front dresser and pendant lights'],
-      bedroom: ['Traditional wooden bed with padded headboard', 'Chest of drawers and dressing table', 'Cotton bedding, lined curtains, bedside lamps'],
-      bathroom: ['Traditional vanity with marble top', 'Roll-top style bath or large shower', 'Brass fittings, framed mirror, fluffy towels'],
-      kids: ['Wooden bed with classic bedding', 'Desk, bookshelf and toy chest', 'Striped rug and framed prints'],
-      office: ['Wooden desk with drawers and leather chair', 'Bookcase and filing cabinet', 'Brass lamp and framed certificates']
-    }
-  },
-  scandinavian: {
-    name: 'Scandinavian', anchorTier: 0, mult: 1.1, moodDelta: 1,
-    description: 'Light wood, white walls and soft textiles from the Nordic countries: bright, cosy and practical, with a plant in every corner.',
-    materials: ['Light oak and birch', 'Linen and wool', 'Ceramic and glass'],
-    colours: ['White', 'Pale wood', 'Soft grey-blue'],
-    brands: ['IKEA', 'HAY', 'Ferm Living'],
-    eraNote: 'Suits homes from the 1970s onward; the light-wood look spread worldwide after 2000.',
-    pieces: {
-      living: ['Light oak sofa with linen covers', 'White media bench with a 65-inch TV', 'Sheepskin throws, pale rug, paper lanterns'],
-      kitchen: ['Pale wood cabinets with white worktops', 'Compact induction hob, fridge and dishwasher', 'Open birch shelves and ceramic jars'],
-      bedroom: ['Light wood bed with white and grey linen', 'Simple wardrobe and bedside tables', 'Wool throw, linen curtains, soft light'],
-      bathroom: ['Light wood vanity and white tiles', 'Walk-in shower with pale stone', 'Woven baskets, green plant, cotton towels'],
-      kids: ['Pine bed with white bedding', 'Small desk, chair and open toy shelves', 'Sheepskin rug and paper star lamp'],
-      office: ['Birch desk and moulded chair', 'Wall shelves and a laptop riser', 'Desk plant and daylight lamp']
-    }
-  },
-  industrial: {
-    name: 'Industrial', anchorTier: 1, mult: 1.05, moodDelta: 0,
-    description: 'Steel, reclaimed wood and exposed bulbs: the converted-loft look, tough materials, dark colours and furniture built to last.',
-    materials: ['Black steel and iron', 'Reclaimed wood', 'Concrete and leather'],
-    colours: ['Charcoal', 'Rust', 'Raw steel'],
-    brands: ['Old factory pieces', 'CB2', 'West Elm'],
-    eraNote: 'Suits converted lofts and modern homes from the 1990s onward.',
-    pieces: {
-      living: ['Leather and steel sofa with metal frames', 'Reclaimed wood media unit with a 75-inch TV', 'Exposed bulb lighting, metal shelves, dark rug'],
-      kitchen: ['Steel and dark wood cabinets', 'Professional-style gas hob and large fridge', 'Concrete worktops, open steel shelving'],
-      bedroom: ['Iron-frame bed with dark wood headboard', 'Metal lockers as wardrobe and bedside tables', 'Dark linen, Edison bulbs, brick or concrete wall'],
-      bathroom: ['Concrete vanity with black steel fittings', 'Walk-in shower with black framed glass', 'Exposed pipes, dark tiles, metal mirror'],
-      kids: ['Metal-frame bed with storage boxes', 'Steel desk and chair, open shelving', 'Dark rug and vintage-style posters'],
-      office: ['Steel and reclaimed wood desk', 'Leather and metal chair, metal shelving', 'Edison desk lamp and wall clock']
-    }
-  },
-  bohemian: {
-    name: 'Bohemian', anchorTier: 0, mult: 1.1, moodDelta: 1,
-    description: 'Layered rugs, rattan, plants and colour everywhere: a relaxed, travelled home, with soft furnishings throughout.',
-    materials: ['Rattan and wicker', 'Kilim wool and cotton', 'Macramé and ceramic'],
-    colours: ['Terracotta', 'Turquoise', 'Mustard'],
-    brands: ['Anthropologie', 'World Market', 'Local artisans'],
-    eraNote: 'Fits any era, layered textiles and plants suit a 1970s home as well as a new one.',
-    pieces: {
-      living: ['Low rattan sofas with layered cushions', 'Patterned kilim rugs and macramé wall hangings', 'Plants, floor cushions, lanterns and books'],
-      kitchen: ['Open wooden shelves with jars and ceramics', 'Colourful tiles and a freestanding dresser', 'Hanging herbs, woven baskets, patterned textiles'],
-      bedroom: ['Rattan bed frame with layered throws', 'Macramé hanging and fairy lights', 'Patterned bedding, plants, woven rug'],
-      bathroom: ['Wooden vanity with vessel basin', 'Patterned tiles and woven baskets', 'Plants, candles, colourful towels'],
-      kids: ['Floor mattress or low bed with bright bedding', 'Reading tent and floor cushions', 'Toy baskets, wall hangings, fairy lights'],
-      office: ['Rattan desk and woven chair', 'Open shelves with plants and books', 'Macramé, lanterns and a patterned rug']
-    }
-  }
-};
-
-/* Old quality words still map to a style, so old saves and old buttons
-   keep working: standard → budget, mid/premium → modern, luxury → luxury,
-   ultra → ultra. */
-const FURNISHING_QUALITY_ALIASES = { standard: 'budget', mid: 'modern', premium: 'modern', luxury: 'luxury', ultra: 'ultra' };
-
-export function furnishingStyleKey(quality) {
-  const q = String(quality || '').toLowerCase();
-  if (FURNISHING_STYLES[q]) return q;
-  return FURNISHING_QUALITY_ALIASES[q] || 'budget';
-}
+/* The furnishing styles catalogue (reference room sizes, the 11 styles,
+   old-quality aliases, era gates) lives in ./furnishingStyles.js — a pure
+   leaf module — and is re-exported above; pricing stays here. */
 
 /* One shared helper for the six property actions (v2.4 item C): when the
    named home is not found, refuse and name it — never silently act on the
@@ -1141,10 +941,6 @@ function furnishingStylePrice(S, prop, roomKey, styleKey) {
 
 /* The 11 furnishing choices for one room of one home — the UI renders
    these and charges exactly the price shown here. */
-/* Batch31 playtest: the era note said a style suited the 1990s on,
-   yet it was offered in 1975 with a 75-inch OLED. A style is only
-   offered from the years its own note names. */
-export const FURNISHING_STYLE_FROM = { modern: 1980, minimalism: 1990, industrial: 1990, scandinavian: 1970 };
 export function furnishingOptions(S, prop, roomKey) {
   if (!ROOM_FURNITURE_CATALOG[roomKey]) return [];
   return FURNISHING_STYLE_KEYS
@@ -2974,12 +2770,18 @@ export function computeZakatDueLocal(S) {
     + Math.max(0, Number(S.housing?.rentArrears) || 0));
   const zakatable = Math.max(0, basis.cash + basis.savings + basis.certificates + basis.gold + basis.investments - debts);
   const paidThisYear = S.credentials?.zakatLastYearPaid === S.year;
-  return { eligible: zakatable >= nisabLocal, nisabLocal, due: zakatable >= nisabLocal ? Math.round(zakatable * 0.025) : 0,
+  /* Weak5-B: part of this year's estimate may already be paid. The
+     remainder is what is still due; the part paid is never charged
+     twice, and paying part does not mark the year fulfilled. */
+  const partialPaid = S.credentials?.zakatPartial?.year === S.year ? Math.max(0, Math.round(Number(S.credentials.zakatPartial.amount) || 0)) : 0;
+  const fullDue = zakatable >= nisabLocal ? Math.round(zakatable * 0.025) : 0;
+  return { eligible: zakatable >= nisabLocal, nisabLocal, due: Math.max(0, fullDue - partialPaid), fullDue, partialPaid,
     basis, debts, zakatable, paidThisYear, nextDueYear: paidThisYear ? S.year + 1 : S.year };
 }
 export function zakatBasisLine(S, z = computeZakatDueLocal(S)) {
   const m = n => formatMoney(n, S.country);
-  return `Basis: cash ${m(z.basis.cash)}, savings ${m(z.basis.savings)}, certificates ${m(z.basis.certificates)}, gold ${m(z.basis.gold)}, investments ${m(z.basis.investments)}, less debts owed ${m(z.debts)} = ${m(z.zakatable)} zakatable; nisab ${m(z.nisabLocal)} (85g of 24K gold); 2.5% is ${m(z.due)}. Paid once a calendar year, in any month you choose${z.paidThisYear ? `; paid for ${S.year}, next due in ${z.nextDueYear}` : ''}. The game does not track how long each amount has been held, so this is an estimate, not a personal ruling.`;
+  const partialLine = z.partialPaid > 0 ? ` ${m(z.partialPaid)} was already paid toward this year, so ${m(z.due)} remains due.` : '';
+  return `Basis: cash ${m(z.basis.cash)}, savings ${m(z.basis.savings)}, certificates ${m(z.basis.certificates)}, gold ${m(z.basis.gold)}, investments ${m(z.basis.investments)}, less debts owed ${m(z.debts)} = ${m(z.zakatable)} zakatable; nisab ${m(z.nisabLocal)} (85g of 24K gold); 2.5% is ${m(z.fullDue ?? z.due)}. Paid once a calendar year, in any month you choose${z.paidThisYear ? `; paid for ${S.year}, next due in ${z.nextDueYear}` : ''}. The game does not track how long each amount has been held, so this is an estimate, not a personal ruling.${partialLine}`;
 }
 
 export function payAnnualZakat(S) {
@@ -2990,6 +2792,7 @@ export function payAnnualZakat(S) {
   if (S.money.cash < z.due) return { ok: false, msg: `Need ${formatMoney(z.due, S.country)} liquid cash (withdraw savings if needed).` };
 
   walletMove(S, -z.due, `Paid 2.5% Annual Zakat Al-Mal (${S.year})`, 'family');
+  delete S.credentials.zakatPartial;
   S.credentials.zakatLastYearPaid = S.year;
   S.credentials.zakatLastPaidAt = { year: S.year, month: S.month };
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
@@ -2997,9 +2800,28 @@ export function payAnnualZakat(S) {
   /* one clause, and only when an inheritance landed this year: the base is the
      wealth held now, which includes it, and saying so is what makes the figure read right. */
   const inheritedThisYear = (S.money.parentEstateReceipts || []).some(r => r && r.year === S.year && Number(r.amount) > 0);
-  recordJournal(S, `Calculated and distributed ${formatMoney(z.due, S.country)} in 2.5% Zakat Al-Mal to families in need. ${zakatBasisLine(S, z)}`
+  recordJournal(S, `Calculated and distributed ${formatMoney(z.due + (z.partialPaid || 0), S.country)} in 2.5% Zakat Al-Mal to families in need. ${zakatBasisLine(S, z)}`
     + (inheritedThisYear ? ' It was charged on the wealth you hold now, including what you inherited this year.' : ''), 'milestone');
   return { ok: true, msg: `Fulfilled Zakat (${formatMoney(z.due, S.country)})!` };
+}
+
+/* Weak5-B: pay half the estimate now and leave the rest due this
+   year. The year is not marked fulfilled until the remainder is
+   paid through payAnnualZakat, which charges only what remains. */
+export function payPartialZakat(S) {
+  ensureExtendedState(S);
+  if (S.credentials.zakatLastYearPaid === S.year) return { ok: false, msg: `Already fulfilled annual Zakat for ${S.year}.` };
+  const z = computeZakatDueLocal(S);
+  if (!z.eligible || z.due <= 1) return { ok: false, msg: `Zakatable liquid wealth is below the 85g Gold Nisab (${formatMoney(z.nisabLocal, S.country)}).` };
+  const amount = Math.round(z.due / 2);
+  if (S.money.cash < amount) return { ok: false, msg: `Need ${formatMoney(amount, S.country)} liquid cash to pay half (withdraw savings if needed).` };
+  walletMove(S, -amount, `Paid part of 2.5% Annual Zakat Al-Mal (${S.year})`, 'family');
+  S.credentials.zakatPartial = { year: S.year, amount: (z.partialPaid || 0) + amount };
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
+  S.player.vitals.stress = clamp(S.player.vitals.stress - 5);
+  const rest = computeZakatDueLocal(S).due;
+  recordJournal(S, `Paid ${formatMoney(amount, S.country)} toward this year's Zakat Al-Mal. The year is not fulfilled yet: ${formatMoney(rest, S.country)} remains due in Finance.`, 'milestone');
+  return { ok: true, msg: `Paid ${formatMoney(amount, S.country)} toward Zakat; ${formatMoney(rest, S.country)} remains due.`, amount, rest };
 }
 
 /* ============================================================================
@@ -3303,7 +3125,17 @@ export function tripCostLocal(S, dest) {
   }
   const isStaffTravel = S.career?.employed && S.career?.job && hasStaffTravel(S.career.job);
   const flightUsd = isStaffTravel ? Math.round((dest.baseFlightUSD || 350) * 0.1) : (dest.baseFlightUSD || 350);
-  const usdTrip = flightUsd + (dest.days_typical || 5) * (dest.tier === 'luxury' || dest.tier === 'ultra' ? 320 : 140);
+  /* Weak6-D: the daily rate reads the tier. Budget, mid and premium
+     all charged 140/day, so a backpacker week in Dahab cost the same
+     per day as the North Coast, and ten days staying with family
+     (the 'home' trip, home cooking, no hotel) cost exactly a Dubai
+     luxury break. Family stay pays food and gifts, not a room. */
+  const dailyUsd = dest.id === 'home' ? 25
+    : dest.tier === 'budget' ? 70
+    : dest.tier === 'premium' ? 200
+    : dest.tier === 'luxury' || dest.tier === 'ultra' ? 320
+    : 140;
+  const usdTrip = flightUsd + (dest.days_typical || 5) * dailyUsd;
   return Math.round(convertCurrency(usdTrip, 'usa', S.country, S.year));
 }
 
@@ -3360,6 +3192,9 @@ export function planTrip(S, destId) {
   ensureExtendedState(S);
   const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
+  /* Weak5-E: planning enforced nothing the offer list hid — AlUla
+     could be planned in 1965. The plan gate is the offer gate. */
+  if (!tripOnOffer(S, dest)) return { ok: false, msg: 'That trip is not on offer to you.' };
   if (dest.pilgrimage === 'hajj' && S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj. There is nothing left to plan.' };
   if ((S.tripPlans || []).some(p => p.destId === destId && p.status === 'planned')) return { ok: false, msg: `You already have a plan for ${eraTripName(dest.name, S.year)}. Take that trip instead of planning it twice.` };
   if (S.player.age < 18) return { ok: false, msg: 'Trips are planned from age 18. Minors travel with family.' };
@@ -3479,31 +3314,17 @@ export function takeVacationOrPilgrimage(S, destId) {
     }
   }
 
-  let totalCostLocal = 0;
-  let staffTravelApplied = false;
   if (dest.pilgrimage === 'hajj') {
     if (S.credentials.hajjCompleted) return { ok: false, msg: 'You have already fulfilled your obligatory Hajj!' };
     if (!hajjInSeasonNow(S)) return { ok: false, msg: `Hajj is not this month. ${hajjSeasonLine(S)} Plan it and travel in its season.` };
-    if (S.country === 'sau') {
-      totalCostLocal = eraLocalCost(dest.domesticSar || 9500, 'sau', S.year);
-    } else {
-      totalCostLocal = Math.round(convertCurrency(dest.packageUsd || 8900, 'usa', S.country, S.year));
-    }
-  } else if (dest.pilgrimage === 'umrah') {
-    totalCostLocal = S.country === 'sau'
-      ? eraLocalCost(1400, 'sau', S.year)
-      : Math.round(convertCurrency(dest.packageUsd || 1250, 'usa', S.country, S.year));
-  } else {
-    /* v2.8 — staff travel (W1 §2e): an employed pilot / aviation worker
-       flies standby at 10% of the fare — the flight part of the trip only,
-       never the hotel. Pilgrimage packages are not airline tickets, so
-       Hajj/Umrah never get the discount. */
-    const isStaffTravel = S.career?.employed && S.career?.job && hasStaffTravel(S.career.job);
-    const flightUsd = isStaffTravel ? Math.round((dest.baseFlightUSD || 350) * 0.1) : (dest.baseFlightUSD || 350);
-    const usdTrip = flightUsd + (dest.days_typical || 5) * (dest.tier === 'luxury' || dest.tier === 'ultra' ? 320 : 140);
-    totalCostLocal = Math.round(convertCurrency(usdTrip, 'usa', S.country, S.year));
-    staffTravelApplied = isStaffTravel;
   }
+  /* Weak6-D: one price owner. This branch re-derived the trip cost
+     with its own copy of the formula, so when the quote learned
+     tier daily rates the charge kept the old flat rate and
+     quote != charge. tripCostLocal already carries the pilgrimage
+     packages and the staff-travel flight discount. */
+  const totalCostLocal = tripCostLocal(S, dest);
+  const staffTravelApplied = !dest.pilgrimage && !!(S.career?.employed && S.career?.job && hasStaffTravel(S.career.job));
 
   if (S.money.cash < totalCostLocal) return { ok: false, msg: `Need ${formatMoney(totalCostLocal, S.country)} for ${eraTripName(dest.name, S.year)}.` };
   const execution=tripExecutionQuote(S,dest);if(!execution.ok)return{ok:false,msg:execution.reason};
@@ -3962,10 +3783,30 @@ export function eraTripName(name, year) {
     .replace('Nusuk Hajj', 'Hajj')
     .replace(/\bNusuk\b\s*/g, '');
 }
-/* c35: places that were not holidays yet. AlUla opened to tourists in 2019; Ras El Hekma in 1997 was a remote Matrouh beach, not a resort (era agent). The hide date for Ras El Hekma is a conservative gate, not a sourced opening year. */
+/* c35: places that were not holidays yet. AlUla opened to tourists in 2019; Ras El Hekma in 1997 was a remote Matrouh beach, not a resort (era agent). The hide date for Ras El Hekma is a conservative gate, not a sourced opening year.
+   Weak5-E: the same leak at catalogue scale — Dubai, Maldives
+   overwater villas, El Gouna, Sharm, Marsa Alam and the Red Sea
+   overwater resorts were all on offer in 1965. Gates below are
+   conservative resort-era starts (named, not sourced opening days):
+   El Gouna founded 1989, Marsa Alam's airport 2001, Sharm/Hurghada/
+   Dahab Red Sea tourism after Sinai's 1982 return, Dubai as a
+   holiday city from the mid-1980s, the UAE/Qatar states themselves
+   from 1971, Maldives overwater villas from 1990, Bali tourism from
+   1970, Vietnam tourism from 1990, Seoul as a holiday city from the
+   1988 Olympics, Sentosa from 1972, the Saudi Red Sea overwater
+   resorts from 2023. */
+const TRIP_ERA_FROM = {
+  gouna: 1989, el_gouna_kitesurf: 1989, marsa_alam: 2001, vac_exp_2: 2001,
+  sharm: 1982, dahab: 1985, hurghada: 1984, dubai: 1985, abudhabi: 1971,
+  hatta_mountains: 1971, vac_exp_5: 1971, vac_exp_6: 1971, doha: 1971,
+  maldives: 1990, maldives_honeymoon: 1990, bali: 1970, vietnam: 1990,
+  korea: 1988, vac_dom_sgp_sentosa: 1972, red_sea_ummahat: 2023,
+  siwa_oasis: 2000, antalya: 1985
+};
 export function tripOnOffer(S, v) {
   if (/^alula/.test(v.id) && S.year < 2019) return false;
   if (v.id === 'ras_el_hekma_summer' && S.year < 2000) return false;
+  if (TRIP_ERA_FROM[v.id] && S.year < TRIP_ERA_FROM[v.id]) return false;
   /* Visiting family is a trip for someone who lives away from them. */
   if (v.id === 'home' && S.country === S.homeCountry) return false;
   return true;
@@ -4797,6 +4638,16 @@ export function toggleInsurancePolicy(S, policyKey) {
   if (policyKey === 'home' && (S.housing.properties || []).length) {
     return { ok: false, msg: 'Home cover is chosen for each home you own, on the Real Estate tab under Tax and insurance on homes you own.' };
   }
+  /* Weak6-D: car cover is the tier, not this boolean. Toggling the
+     flag alone said "Car cover: on" while the tier stayed 'none'
+     and the premium stayed 0 (and toggling off left a comprehensive
+     tier billing). Route through the tier setter, which mirrors
+     the boolean and refuses cancelling compulsory cover. */
+  if (policyKey === 'auto') {
+    const on = getAutoInsuranceTier(S) !== 'none';
+    const r = setAutoInsuranceTier(S, on ? 'none' : 'compreh');
+    return r.ok ? { ok: true, msg: `Car cover: ${on ? 'off' : 'on'}` } : r;
+  }
   if (!S.insurance[policyKey]) {
     const premium = insurancePremiumLocal(S, policyKey);
     if (premium > 0 && S.money.cash < premium) {
@@ -5431,13 +5282,18 @@ export function getHaircut(S, styleId) {
   ensureExtendedState(S);
   const style = HAIRCUT_STYLES.find(s => s.id === styleId);
   if (!style) return { ok: false, msg: 'Haircut not offered.' };
+  /* Weak5-E: a second cut in the same month charged again and farmed
+     looks/charisma/affection. One cut a month; the repeat is free. */
+  const lastCut = S.player.appearance?.haircut;
+  if (lastCut && lastCut.year === S.year && lastCut.month === S.month)
+    return { ok: false, msg: 'You already had a haircut this month. It still looks fresh.' };
   const fee = Math.round(eraUsdCost(style.priceUsd, S.country, S.year));
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for a ${style.label}.` };
   walletMove(S, -fee, `Haircut: ${style.label}`, 'lifestyle');
   S.player.vitals.looks = clamp((S.player.vitals.looks || 65) + style.looks);
   if (style.charisma) S.skills.charisma = clamp((S.skills.charisma || 45) + style.charisma);
   if (!S.player.appearance) S.player.appearance = { seed: S.seed || 17 };
-  S.player.appearance.haircut = { styleId: style.id, label: style.label, year: S.year };
+  S.player.appearance.haircut = { styleId: style.id, label: style.label, year: S.year, month: S.month };
   /* A real person reacts: spouse first, then a parent, then anyone close
      who is alive. Their affection moves on their own record. */
   const candidates = [
@@ -5465,13 +5321,17 @@ export function buyOutfit(S, styleId) {
   if (!style) return { ok: false, msg: 'Outfit not offered.' };
   if (style.minAge && S.player.age < style.minAge)
     return { ok: false, msg: `The ${style.label} is adult clothing. It opens at ${style.minAge}; you are ${S.player.age}.` };
+  /* Weak5-E: same-month outfit repeats farmed looks/charisma. */
+  const lastOutfit = S.player.appearance?.outfit;
+  if (lastOutfit && lastOutfit.year === S.year && lastOutfit.month === S.month)
+    return { ok: false, msg: 'You already bought a new outfit this month. Wear it first.' };
   const fee = Math.round(eraUsdCost(style.priceUsd, S.country, S.year));
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for the ${style.label}.` };
   walletMove(S, -fee, `Outfit: ${style.label}`, 'lifestyle');
   S.player.vitals.looks = clamp((S.player.vitals.looks || 65) + style.looks);
   S.skills.charisma = clamp((S.skills.charisma || 45) + style.charisma);
   if (!S.player.appearance) S.player.appearance = { seed: S.seed || 17 };
-  S.player.appearance.outfit = { styleId: style.id, label: style.label, year: S.year };
+  S.player.appearance.outfit = { styleId: style.id, label: style.label, year: S.year, month: S.month };
   recordJournal(S, `Bought the ${style.label} (${formatMoney(fee, S.country)}), looks ${Math.round(S.player.vitals.looks)}%, charisma ${Math.round(S.skills.charisma)}.`, 'lifestyle');
   return { ok: true, msg: `New look: ${style.label}! Looks +${style.looks}, Charisma +${style.charisma}.` };
 }

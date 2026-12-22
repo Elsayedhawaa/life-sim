@@ -690,6 +690,57 @@ export function applyUnpaidWagesMorale(biz) {
   return biz.staff.length;
 }
 
+/* Weak5-B staff-quit card. v795: a quit notice is counted per
+   business, not once per life (baseId per business, maxPerLife 16),
+   so a shop losing its whole roster is never silenced by a shared cap. */
+export function buildStaffQuitScene(S, q) {
+  if (!q?.bizId || !q?.empName) return null;
+  const findBiz = (st) => (st.career?.businesses || []).find(b => b && b.id === q.bizId)
+    || (st.career?.business?.id === q.bizId ? st.career.business : null);
+  const charge = (st, amount) => Math.round(convertCurrency(amount, q.book, st.country, st.year));
+  return {
+    key: `biz_quit_${q.empId}_${q.year}_${q.month}`,
+    baseId: `business_quit_notice_${q.bizId}`,
+    maxPerLife: 16,
+    staffQuitSnapshot: q,
+    category: 'career',
+    title: `${q.empName} quit`,
+    text: `${q.empName}, your ${q.role} at ${q.bizName}, has handed in their notice. Three months of unresolved low morale. Hire a replacement, cover the extra work with a team bonus, or leave the post empty for now.`,
+    choices: [
+      { label: 'Acknowledge', dismiss: true },
+      { label: `Hire a replacement ${q.role} · starting cost ${formatMoney(q.wage, q.book)}`,
+        available: (st) => st.money.cash >= charge(st, q.wage),
+        lockReason: 'Not enough cash for the starting cost',
+        effect: (st) => {
+          const biz = findBiz(st);
+          const key = `biz_quit_${q.empId}_${q.year}_${q.month}`;
+          if (biz?.staffQuitHireKey === key) return;
+          const r = biz ? hireBusinessEmployee(st, biz, q.role)
+            : { ok: false, msg: `${q.bizName} is no longer on your books, so nobody was hired.` };
+          if (r.ok && biz) biz.staffQuitHireKey = key;
+          if (!r.ok) recordJournal(st, r.msg, 'career');
+        } },
+      { label: `Pay the team a bonus to cover the work · ${formatMoney(q.bonus, q.book)}`,
+        available: (st) => st.money.cash >= charge(st, q.bonus),
+        lockReason: 'Not enough cash for the team bonus',
+        effect: (st) => {
+          const biz = findBiz(st);
+          if (!biz) { recordJournal(st, `${q.bizName} is no longer on your books, so no bonus was paid.`, 'career'); return; }
+          const key = `biz_quit_${q.empId}_${q.year}_${q.month}`;
+          if (biz.staffQuitBonusKey === key) return;
+          if (st.money.cash < charge(st, q.bonus)) { recordJournal(st, `The team bonus at ${q.bizName} was not paid: the cash was not there.`, 'career'); return; }
+          biz.staffQuitBonusKey = key;
+          walletMove(st, -charge(st, q.bonus), `Team bonus covering the ${q.role} vacancy, ${q.bizName}`, 'business');
+          applyStaffBonus(biz);
+          recordJournal(st, `You paid the team at ${q.bizName} a bonus to cover the ${q.role} work ${q.empName} left behind. The post stays empty, and morale steadied.`, 'career');
+        } },
+    ]
+  };
+}
+export function restoreStaffQuitScene(S, saved) {
+  return saved?.staffQuitSnapshot ? buildStaffQuitScene(S, saved.staffQuitSnapshot) : null;
+}
+
 /* Monthly tick (called by W1's settlement hook): a low-morale employee
    (morale < 25) may quit on their own — 25% chance per month. The player
    is told with a scene and a journal line. Returns the quitters. */
@@ -710,19 +761,18 @@ export function monthlyStaffTick(S, biz) {
       quitters.push(emp);
       recordJournal(S, `${emp.name} (${emp.role}) quit ${biz.name}, morale had sunk to ${Math.round(emp.morale)} and they walked out.${askOpen ? ` The ${askOpen} they asked for was never answered.` : ''}`, 'career');
       emp.request = null;
-      queueScene(S, {
-        key: `biz_quit_${emp.id}_${S.year}_${S.month}`,
-        /* v795 - A QUIT NOTICE IS COUNTED PER BUSINESS, NOT ONCE PER LIFE. The shared cosmetic cap refused the third quit
-           notice a player ever saw, so the fourth person to walk out of his shops walked out in silence: the journal line is
-           where he looks afterwards, and the notice is how he finds out while he can still act. Sixteen covers a shop losing
-           its whole roster, and the count is per business so one busy shop cannot spend another's. */
-        baseId: `business_quit_notice_${biz.id}`,
-        maxPerLife: 16,
-        category: 'career',
-        title: `${emp.name} quit`,
-        text: `${emp.name}, your ${emp.role} at ${biz.name}, has handed in their notice. Three months of unresolved low morale. Hire a replacement or reduce work.`,
-        choices: [{ label: 'Acknowledge', dismiss: true }]
-      });
+      /* Weak5-B: the card said hire a replacement or reduce work and
+         offered neither. Hiring is the existing roster route at its
+         real starting cost; covering the gap with a team bonus is
+         the reduce-work trade (one-off cost, vacancy stays). The
+         snapshot rebuilds both after a reload. */
+      const book = biz.figuresCurrency || biz.country || S.country;
+      const wage = hireWageFor(S, biz, emp.role, 1);
+      const bonus = Math.max(1, Math.round(totalStaffWages(biz) * 0.1));
+      queueScene(S, buildStaffQuitScene(S, {
+        bizId: biz.id, bizName: biz.name, empId: emp.id, empName: emp.name, role: emp.role,
+        book, wage, bonus, year: S.year, month: S.month,
+      }));
     }
   }
   biz.employees = staff.length;

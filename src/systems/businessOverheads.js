@@ -45,7 +45,13 @@ export const OVERHEAD = {
      added to it: stock lands once as goods sold or once as spoilage, and the cash that bought it left when it was ordered. */
   spoilageWriteOff: { label: 'Food gone bad, lost', basis: 'Stock that expired before it sold, at what it cost the shop.' },
   insuranceBase: { egp2026: 2200, label: 'Insurance and accounting', basis: 'Bookkeeping 1,200-2,500 EGP a month for a Cairo small business (Nyrow, 2026), plus a policy at a few days of profit a year (Elfolos, 23 November 2026): about 2,200 EGP a month for a small shop in 2026 money.', url: 'https://nyrow.com/plans.html' },
-  insuranceByBand: [0.55, 0.8, 1, 1.9]
+  insuranceByBand: [0.55, 0.8, 1, 1.9],
+  /* Weak-area slice A (cafe balance): THE FIT-OUT WEARS OUT. Repairs above keep the premises standing
+     (a tenth of the rent), but the owner's own equipment and fit-out - the capital the launch charged -
+     was never replaced out of any month, so a shop could trade for a decade on its opening machines
+     for free. The reserve is the capital invested spread over a modelled eight-year life for fit-out
+     and equipment, charged monthly so the replacement is paid for by the trade that wore it out. */
+  equipmentReserve: { lifeMonths: 96, label: 'Equipment replacement reserve', basis: 'Modelled: the capital put into fit-out and equipment spread over an eight-year life, set aside monthly for replacement.' }
 };
 
 /* Premises as a size and a condition. A venture carries the label of its premises and the rent it pays; the size
@@ -92,6 +98,39 @@ const ENERGY_RATES = {
 /* Which countries are running on a placeholder rather than their own sourced rate. Named, so a screen or a report can
    say it and a future pass knows what to source. */
 export function energyRateSourced(country) { return ['egy', 'gbr', 'usa'].includes(String(country || '')); }
+
+/* Weak-area slice A (cafe balance): A PLACEHOLDER IS NOT A PRICE. The rows above that carry another
+   country's industrial cents as if they were local money priced a Saudi cafe's power at 0.04 SAR a kWh
+   and a Brazilian one's at 0.03 BRL, and the insurance base converted a Cairo bookkeeping bill at the
+   exchange rate, so a Riyadh shop paid 148 a month for bookkeeping and insurance and a Sao Paulo shop
+   199. Bookkeeping is local labour and power is a local tariff; neither converts at FX. For a business
+   launched with overheadsLocalV1 the bill is priced where the shop is:
+     power - a MODELLED small-commercial rate in local money, 2026, lifted to the year by the country's
+       own price index (eraFactor). Modelled, not sourced: the shape is the well-known one (Gulf power
+       subsidised, German and Brazilian commercial power dear, Japan and India priced in their own
+       units), rounded, and named modelled here so no screen can call it a published tariff. Egypt
+       keeps its sourced commercial bracket.
+     insurance and accounting - the sourced Cairo bill (2,200 EGP) is 11 in every 100 of Egypt's mid
+       monthly salary in the game's own salary table, so the line is that share of the shop country's
+       own mid monthly salary that year, stepped by premises band as before. */
+export const ENERGY_RATE_LOCAL_2026 = {
+  gbr: 0.25, usa: 0.14, deu: 0.32, fra: 0.25, esp: 0.25, ita: 0.30, nld: 0.30, swe: 0.20,
+  nor: 1.50, dnk: 2.20, fin: 0.18, pol: 1.00, che: 0.30, tur: 6.00, sau: 0.24, are: 0.38,
+  uae: 0.38, qat: 0.15, kwt: 0.02, omn: 0.06, bhr: 0.03, can: 0.16, aus: 0.30, nzl: 0.30,
+  jpn: 28, sgp: 0.30, bra: 0.85, ind: 8.50, chn: 0.85, kor: 160, rus: 6.00, zaf: 2.50,
+  nga: 200, ken: 25, pak: 60, bgd: 12, idn: 1700, mys: 0.50, tha: 4.50, vnm: 2000,
+  phl: 11, mex: 3.00
+};
+export function energyRateLocalModelled(country, year) {
+  const id = String(country || '');
+  if (id === 'egy') return energyRateLocal(id, year);
+  const base = ENERGY_RATE_LOCAL_2026[id];
+  if (!(base > 0)) return energyRateLocal(country, year);
+  let f = 1;
+  try { const v = Number(eraFactor(id, year)); if (v > 0) f = Math.max(0.01, Math.min(6, v)); } catch (e) { f = 1; }
+  return { perKwh: base * f, basis: 'Modelled small-commercial electricity rate in local money, 2026, lifted to the year by the country price index; not a published tariff.', commercial: true, sourced: false, modelled: true };
+}
+export const INSURANCE_SHARE_OF_MID_SALARY = 0.11;
 
 /* The country's own rate a kWh, in its own money, in the game's year. No cross-country conversion. */
 export function energyRateLocal(country, year) {
@@ -219,12 +258,17 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
      three times what a UK kilowatt hour cost. The tariff is Egyptian, so it is lifted to the year in Egypt and only then
      turned into the shop's money. */
   /* v562 - the shop's own country's rate, in its own money, lifted to this year by its own price index. */
-  const energy = energyRateLocal(country, S.year);
+  const localBill = biz?.overheadsLocalV1 === true;
+  const energy = localBill ? energyRateLocalModelled(country, S.year) : energyRateLocal(country, S.year);
   const tariffLocal = energy.perKwh;
   const utilities = inBook(size.area * size.hours * (size.kwh ?? OVERHEAD.utilitiesPerSqmHour.rate) * tariffLocal);
   const repairs = repairsUpkeepLocal(S, biz);
-  /* the insurance base is 2026 EGP a month: to the year in Egypt, then into this country's money */
-  const insurance = inBook(convertCurrency(OVERHEAD.insuranceBase.egp2026 * yearIndex, 'egy', country, S.year) * (OVERHEAD.insuranceByBand[size.band] ?? 1));
+  /* the insurance base is 2026 EGP a month: to the year in Egypt, then into this country's money.
+     A shop launched with overheadsLocalV1 pays the same bill priced as local labour instead: the
+     sourced Cairo figure's share of Egypt's mid salary, taken on this country's own mid salary. */
+  const insurance = localBill
+    ? inBook(eraSalary(getCountry(country).annualSalaryTiers2026.mid / 12, country, S.year) * INSURANCE_SHARE_OF_MID_SALARY * (OVERHEAD.insuranceByBand[size.band] ?? 1))
+    : inBook(convertCurrency(OVERHEAD.insuranceBase.egp2026 * yearIndex, 'egy', country, S.year) * (OVERHEAD.insuranceByBand[size.band] ?? 1));
   const rows = [
     ['cardFees', Math.round(rev * OVERHEAD.cardFees.rate)],
     ['utilities', utilities],
@@ -240,6 +284,9 @@ export function businessOverheads(S, biz, { takings = 0, goods = 0, marketing = 
   /* v876 - THE TRADE COST IS PRICED HERE, OFF THE TAKINGS THE MONTH IS SETTLING ON, and only where the trade resells a shelf
      (stockShareFor above 0). One writer, one row, one name. */
   if (stockShareFor(biz?.typeId) > 0) rows.push(['tradeCost', Math.max(0, Math.round(TRADE_COST_SHARE_OF_TAKINGS * rev))]);
+  if (biz?.equipmentReserveV1 === true && Number(biz?.capitalInvested) > 0) {
+    rows.push(['equipmentReserve', Math.max(0, Math.round(Number(biz.capitalInvested) / OVERHEAD.equipmentReserve.lifeMonths))]);
+  }
   const lines = rows.map(([id, amount]) => ({ id, label: OVERHEAD[id].label, amount, basis: OVERHEAD[id].basis })).filter(l => (l.id !== 'marketing' || l.amount > 0) && !(l.id === 'waste' && l.amount === 0));
   const total = lines.reduce((a, l) => a + l.amount, 0);
   return { lines, total, size };

@@ -765,6 +765,40 @@ export function sueManager(S, biz) {
 /* ------------------------------------------------------------------ *
    Quit / fire
    ------------------------------------------------------------------ */
+export function buildManagerQuitScene(S, q) {
+  if (!q?.bizId || !q?.mgrName) return null;
+  const findBiz = (st) => (st.career?.businesses || []).find(b => b && b.id === q.bizId)
+    || (st.career?.business?.id === q.bizId ? st.career.business : null);
+  return {
+    key: `biz_mgr_quit_${q.bizId}_${q.year}_${q.month}`,
+    baseId: 'business_quit_notice',
+    managerQuitSnapshot: q,
+    category: 'career',
+    title: `${q.mgrName} quit`,
+    text: `${q.mgrName} has left ${q.bizName} (${q.reason}). The business is unmanaged until you hire a new manager or take it over yourself. Taking it over costs your own hours each week. Promoting from within costs no hiring fee, but the new manager starts less skilled than they were on the tools.`,
+    choices: [
+      { label: 'Understood: I need a new manager', dismiss: true },
+      { label: `Take over running ${q.bizName} yourself`, effect: (st) => {
+          const biz = findBiz(st);
+          const r = biz ? takeOverBusiness(st, biz) : { ok: false, msg: `${q.bizName} is no longer on your books, so there is nothing to take over.` };
+          if (!r.ok) recordJournal(st, r.msg, 'career');
+        } },
+      { label: q.candidateName ? `Promote ${q.candidateName} to manager, no hiring fee` : 'Promote from within · nobody qualifies yet',
+        available: () => !!q.candidateId,
+        lockReason: `Nobody on the team has skill ${PROMOTE_MIN_SKILL}+ and morale ${PROMOTE_MIN_MORALE}+ right now`,
+        effect: (st) => {
+          const biz = findBiz(st);
+          const r = biz && q.candidateId ? promoteStaffToManager(st, biz, q.candidateId)
+            : { ok: false, msg: `Nobody at ${q.bizName} could be promoted, so it stays unmanaged until you hire a manager or run it yourself.` };
+          if (!r.ok) recordJournal(st, r.msg, 'career');
+        } },
+    ]
+  };
+}
+export function restoreManagerQuitScene(S, saved) {
+  return saved?.managerQuitSnapshot ? buildManagerQuitScene(S, saved.managerQuitSnapshot) : null;
+}
+
 export function managerQuits(S, biz, reason = 'low loyalty') {
   ensureExtendedState(S);
   normalizeManagerState(S, biz);
@@ -774,14 +808,20 @@ export function managerQuits(S, biz, reason = 'low loyalty') {
   for (const e of staff) e.morale = clamp((Number(e.morale) || 0) - 5, 5, 100);
   biz.lastManagerQuit = { name: mgr.name, reason, year: S.year, month: S.month };
   recordJournal(S, `${mgr.name} quit as manager of ${biz.name} (${reason}; loyalty had fallen to ${mgr.loyalty}). ${biz.name} is unmanaged now, hire a new manager or run it yourself, or money taken in and morale will slide.`, 'career');
-  queueScene(S, {
-    key: `biz_mgr_quit_${biz.id}_${S.year}_${S.month}`,
-        baseId:'business_quit_notice',
-    category: 'career',
-    title: `${mgr.name} quit`,
-    text: `${mgr.name} has left ${biz.name} (${reason}). The business is unmanaged until you hire a new manager or take it over yourself.`,
-    choices: [{ label: 'Understood: I need a new manager', dismiss: true }]
-  });
+  /* Weak5-B: the card named the two ways out of unmanaged and offered
+     neither. Take-over and promote-from-within are the existing
+     routes (takeOverBusiness / promoteStaffToManager), offered here
+     with their real gates; the snapshot rebuilds them after a reload
+     instead of collapsing to a bare acknowledgement. */
+  const candidate = staff
+    .filter(e => e && e.name !== mgr.name && (!mgr.personId || e.personId !== mgr.personId)
+      && (Number(e.skill) || 0) >= PROMOTE_MIN_SKILL && (Number(e.morale) || 0) >= PROMOTE_MIN_MORALE)
+    .sort((a, b) => (Number(b.skill) || 0) - (Number(a.skill) || 0) || (Number(b.morale) || 0) - (Number(a.morale) || 0))[0] || null;
+  queueScene(S, buildManagerQuitScene(S, {
+    bizId: biz.id, bizName: biz.name, mgrName: mgr.name, reason,
+    candidateId: candidate?.id || null, candidateName: candidate?.name || null,
+    year: S.year, month: S.month,
+  }));
   if(biz.manager?.personId&&S.people[biz.manager.personId]){S.people[biz.manager.personId].career.employed=false;S.people[biz.manager.personId].career.employer=null;S.people[biz.manager.personId].career.monthlyIncomeNative=0;S.people[biz.manager.personId].career.businessEmployeeId=null;}
   biz.manager = null;
   biz.ownerManaged = false;

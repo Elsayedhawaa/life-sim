@@ -129,6 +129,10 @@ export function chainPopulation(S, b) {
    the player reads it, and the settle and the card both read this one function. */
 export const OPENING_RAMP = { firstShare: 0.5, monthsToFull: 12, basis: 'A shop with no habit takes about half of what it settles at in its first month and finds its regulars over about a year.' };
 export function openingRampShare(S, biz) {
+  /* Weak-area slice A: the ramp is set at launch (openingRampV1). A shop already on the books when the
+     ramp first reached the settle keeps the full door it has been booking; only a shop launched now
+     builds its custom over its first year, which is what the card has always told the player. */
+  if (biz && biz.openingRampV1 !== true) return 1;
   const p = biz?.premises || {};
   const y = Number(p.rentedYear ?? biz?.foundedYear ?? S?.year);
   const m = Number(p.rentedMonth ?? biz?.foundedMonth ?? S?.month);

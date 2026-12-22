@@ -107,7 +107,8 @@ export function buildSpouseConversation(S,id,at){
  const timeLines=[`${p.firstName}: "We keep putting off time together. Can we keep an evening free this month?"`,`${p.firstName}: "When did we last do anything that was just us? This month, please."`,`${p.firstName} put a date on the calendar and circled it. "That evening is ours. No phones."`];
  return{key:`spouse_talk_${id}_${at}`,baseId:`spouse_talk_${id}_${at}`,spouseConversation:{id,at},category:'relationship',title:`${p.firstName} Wants to Talk · ${MONTH_NAMES[at%12===0?11:at%12-1].slice(0,3)} ${Math.floor((at-1)/12)}`,text:trust?trustLines[variant]:timeLines[variant],choices:[
  {label:'Make time to talk',available:()=>checkSocialEnergy(S,3).ok,effect:st=>{if(spouseConversationCurrent(st,snapshot))answerSpouseDecision(st,id,true);}},
- {label:'Not this month',effect:st=>{if(spouseConversationCurrent(st,snapshot))answerSpouseDecision(st,id,false);}}
+ {label:'Not this month',effect:st=>{if(spouseConversationCurrent(st,snapshot))answerSpouseDecision(st,id,false);}},
+ {label:'Talk tonight, briefly, and set a longer time',available:()=>checkSocialEnergy(S,1).ok,effect:st=>{if(!spouseConversationCurrent(st,snapshot))return;const sp=st.people[id];spendSocialEnergy(st,1);noteSocialContact(st,sp);sp.rel.affection=clamp(sp.rel.affection+2);sp.rel.trust=clamp(sp.rel.trust+1);rememberChoice(st,sp,'boundary','talked briefly');personMind(st,sp).pending=null;recordJournal(st,`You talked with ${sp.firstName} tonight, briefly and honestly, and set a longer time to finish the conversation. It was not the whole talk; it was a start.`,'family');}}
  ]};
 }
 export function restoreSpouseConversation(S,saved){const d=saved?.spouseConversation;return d?buildSpouseConversation(S,d.id,d.at):null;}

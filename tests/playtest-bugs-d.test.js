@@ -87,8 +87,8 @@ assert.equal(hospitalNameWithPlace(jeddahHospitals.find(h => h.sector === 'priva
   'Saudi German Hospital',
   'A Jeddah life is offered the Jeddah private hospital first, with no referral label.');
 assert.equal(hospitalNameWithPlace(jeddahHospitals.find(h => h.sector === 'public'), 'Jeddah'),
-  'King Khalid University Hospital, Riyadh (referral from Jeddah)',
-  'A Jeddah life sees the Riyadh public hospital labelled as a referral.');
+  'King Fahd Hospital',
+  'A Jeddah life sees the Jeddah public hospital first, with no referral label (weak2 parity).');
 const abuDhabiHospitals = getHospitalsFor('uae', 2026, 'Abu Dhabi');
 assert.equal(abuDhabiHospitals.find(h => h.sector === 'public').city, 'Abu Dhabi',
   'An Abu Dhabi life is offered an Abu Dhabi public hospital before any Dubai one.');

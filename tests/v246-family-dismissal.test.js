@@ -83,8 +83,8 @@ function putAtFamilyPost(S, year = 1995, month = 3) {
   const owner = (dad?.alive && dad) || (mom?.alive && mom);
   assert.ok(scene.text.includes(owner.firstName), 'a parent delivers the news');
   assert.ok(!/Simulation:|No automatic extra damages/.test(scene.text), 'no system voice in the family scene');
-  assert.ok(/service shares/.test(scene.text) && /one more chance/.test(scene.text), 'consequences of each option are stated');
-  assert.equal(scene.choices.length, 2);
+  assert.ok(/service shares/.test(scene.text) && /one more chance/.test(scene.text) && /smaller role/.test(scene.text), 'consequences of each option are stated');
+  assert.equal(scene.choices.length, 3); /* weak6 repin: smaller-role third choice */
 
   // Accept: the post ends, share vesting stays with checkWorkQuit.
   scene.choices[0].effect(S);
@@ -110,7 +110,7 @@ function putAtFamilyPost(S, year = 1995, month = 3) {
   const S2 = life('very_wealthy', 'egy', 1971, 33);
   putAtFamilyPost(S2, 1996, 1);
   const rebuilt = F.restoreKeysScene(S2, { key: 'family_dismissal' });
-  assert.ok(rebuilt && rebuilt.key === 'family_dismissal' && rebuilt.choices.length === 2, 'saved family dismissal scene restores after reload');
+  assert.ok(rebuilt && rebuilt.key === 'family_dismissal' && rebuilt.choices.length === 3, 'saved family dismissal scene restores after reload'); /* weak6 repin */
 }
 
 // 5. Migration: an existing save's family post boss is repointed to a parent.

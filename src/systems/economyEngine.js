@@ -1364,6 +1364,29 @@ export function bankEffectiveCdRate(S, termYears = 1) {
   const base = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
   return Math.max(0.001, base * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
 }
+/* Weak5-D: the best certificate rate ANY bank in the country pays this
+   year, either term. Switching banks is free and instant, so this — not
+   the borrower's current bank — is the deposit rate a cash loan must
+   price over, or borrow-at-a-low-bank / switch / lock-a-certificate
+   prints the spread (Egypt 2025: personal 27.5% against a 27.7%
+   certificate; staff and business loans far cheaper still, because
+   their weak4 floors read only the borrower's own bank). Every cash
+   loan rate floors over this figure plus its own margin: staff +0.5pp,
+   business +1pp, personal +1.5pp, so the ordering staff < business <
+   personal survives where the floor binds. */
+export function bestBankCdRate(S) {
+  const rates = eraDepositRates(S.country, S.year);
+  const shift = worldEventEffects(S, S.country).rateShift || 0;
+  const banks = getBanksFor(S.country, S.year);
+  const factors = banks.length ? banks.map(b => bankRateFactorFor(S, b)) : [1];
+  let best = 0.001;
+  for (const factor of factors) {
+    for (const base of [rates.cd1Yr, rates.cd3Yr]) {
+      best = Math.max(best, base * factor + shift);
+    }
+  }
+  return best;
+}
 /* THE RATE THIS PLAYER'S SAVINGS EARN, the one the monthly settlement pays: the era's deposit rate, the player's own bank's factor and
    the world shift. The Finance panel prints this; it used to print the policy rate x 0.6, which no settlement ever paid. */
 export function playerSavingsRate(S) {
@@ -2059,8 +2082,14 @@ function settleHouseholdMonthRows(S) {
   }
   const activeCerts = [];
   for (const cd of S.money.certificates) {
-    const monthlyCoupon = Math.round(cd.principal * (cd.annualRate / 12));
-    netDelta += addIncome(monthlyCoupon, `Bank certificate interest, ${cd.bankName}`);
+    /* Weak6-D: a 1-year certificate paid 13 monthly coupons — the
+       opening month settled a full coupon on money locked that same
+       month, on top of the 12 months to maturity. The first coupon
+       lands the month after opening; certificates from older saves
+       carry no opening date and keep paying as before. */
+    const openingMonth = cd.openedYear === S.year && cd.openedMonth === S.month;
+    const monthlyCoupon = openingMonth ? 0 : Math.round(cd.principal * (cd.annualRate / 12));
+    if (monthlyCoupon > 0) netDelta += addIncome(monthlyCoupon, `Bank certificate interest, ${cd.bankName}`);
     if (S.year > cd.maturityYear || (S.year === cd.maturityYear && S.month >= cd.maturityMonth)) {
       netDelta += addIncome(cd.principal, `Bank certificate matured, ${cd.bankName} (principal back)`);
       recordJournal(S, `Your ${cd.bankName} certificate matured, returning ${formatMoney(cd.principal, S.country)} principal to your account.`, 'money');
@@ -3169,20 +3198,20 @@ export function buyBankCertificate(S, amount, termYears = 1) {
   if(!Number.isInteger(termYears)||termYears<1||termYears>10)return{ok:false,msg:'Certificate term must be1to10whole years.'};
   if (!hasValidResidenceForBanking(S)) return { ok: false, msg: 'Opening a new bank product requires a valid residence status. Regularise your visa first.' };
   if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Insufficient cash for certificate.' };
-  const rates = eraDepositRates(S.country, S.year);
   /* v2.15 W4 — a certificate opened while a world event is moving rates
      pays that moved rate for its whole term (the rate is locked at
-     opening, like a real certificate). */
-  const baseCdRate = termYears >= 3 ? rates.cd3Yr : rates.cd1Yr;
-  /* v2.48 — the certificate is opened at YOUR bank, so its generosity
-     factor prices the certificate too (same factor as savings). */
-  const annualRate = Math.max(0.001, Number((baseCdRate * bankRateFactor(S) + worldEventEffects(S, S.country).rateShift).toFixed(4)));
+     opening, like a real certificate). v2.48 — opened at YOUR bank, so
+     its generosity factor prices it. Weak5-D: booked at exactly
+     bankEffectiveCdRate, the figure the Lock button quotes. */
+  const annualRate = Math.max(0.001, Number(bankEffectiveCdRate(S, termYears).toFixed(4)));
   { const paid = purchase(S, amt, `Opened ${termYears}-Year Bank Certificate (${(annualRate * 100).toFixed(1)}% APY)`, 'cash', { category: 'bank' }); if (!paid.ok) return paid; }
   S.money.certificates.push({
     id: nextId(S, 'cd'),
     bankName: S.money.bankName || 'National Bank',
     principal: amt,
     annualRate,
+    openedYear: S.year,
+    openedMonth: S.month,
     maturityYear: S.year + termYears,
     maturityMonth: S.month,
     country: S.country
@@ -3191,13 +3220,23 @@ export function buyBankCertificate(S, amount, termYears = 1) {
   return { ok: true, msg: `Certificate opened at ${(annualRate * 100).toFixed(1)}%/yr.` };
 }
 
+/* Weak7-A: gold is priced to the piastre/cent, not rounded to whole
+   pounds. In 1965 Egypt 10g cost 4 EGP rounded and sold back for 4 —
+   the dealer's 1.5% spread rounded away to nothing. Buy and sell
+   quotes below are fractional (two decimals), the button prints the
+   quote, and the charge/payout is the quote exactly. */
+const round2 = n => Math.round(n * 100) / 100;
+export function goldBuyQuote(S, grams) {
+  const g = Number(grams) || 0;
+  const pricePerG = goldPricePerGram(S.country, S.year, 21);
+  return { grams: g, pricePerG, total: round2(g * pricePerG) };
+}
 export function buyGold21k(S, grams) {
   const g=Number(grams);
   if(!Number.isSafeInteger(g)||g<=0)return{ok:false,msg:'Enter a positive whole number of grams.'};
-  const pricePerG = goldPricePerGram(S.country, S.year, 21);
-  const totalCost = Math.round(g * pricePerG);
-  const paid = purchase(S, totalCost, `Purchased ${g}g of 21K gold (${formatMoney(pricePerG, S.country)}/g)`, 'cash', { category: 'investment' });
-  if (!paid.ok) return { ok: false, msg: `Need ${formatMoney(totalCost, S.country)} for ${g}g of 21K gold.` };
+  const { pricePerG, total: totalCost } = goldBuyQuote(S, g);
+  if (!(totalCost > 0) || S.money.cash < totalCost) return { ok: false, msg: `Need ${formatMoney(totalCost, S.country)} for ${g}g of 21K gold.` };
+  walletMove(S, -totalCost, `Purchased ${g}g of 21K gold (${formatMoney(pricePerG, S.country)}/g)`, 'investment');
   S.money.goldGrams21k = Math.round((goldGramsHeld(S) + g) * 10) / 10;
   recordJournal(S, `Bought ${g}g of 21K gold for ${formatMoney(totalCost, S.country)} as an inflation & currency hedge.`, 'money');
   return { ok: true, msg: `Bought ${g}g 21K gold.` };
@@ -3210,9 +3249,12 @@ export function goldGramsHeld(S) { return Math.round((Number(S.money.goldGrams21
 export function goldSaleQuote(S, grams) {
   const g = Math.round((Number(grams) || 0) * 10) / 10;
   const pricePerG = goldPricePerGram(S.country, S.year, 21);
-  const gross = Math.round(g * pricePerG);
-  const proceeds = Math.round(g * pricePerG * 0.985);
-  return { grams: g, pricePerG, gross, spread: gross - proceeds, proceeds };
+  const gross = round2(g * pricePerG);
+  /* The spread survives rounding and a sale can never print: proceeds
+     sit at least one piastre/cent under the gross whenever the gross
+     can carry it. */
+  const proceeds = gross > 0.01 ? Math.min(round2(gross * 0.985), round2(gross - 0.01)) : 0;
+  return { grams: g, pricePerG, gross, spread: round2(gross - proceeds), proceeds };
 }
 export function sellGold21k(S, grams) {
   const asked = Math.round((Number(grams) || 0) * 10) / 10;
@@ -3263,10 +3305,15 @@ export function loanMonthlyPayment(amt, annualRate, years) {
   return Math.max(1, Math.ceil(r === 0 ? amt / months : (amt * r) / (1 - Math.pow(1 + r, -months))));
 }
 /* v381 - the personal-loan rate for this year, moved by any world event active
-   now. takePersonalLoan prices at exactly this rate. */
+   now. takePersonalLoan prices at exactly this rate. Weak5-D: floored
+   1.5pp over the best certificate rate in the country (bestBankCdRate),
+   so borrowing then switching banks to lock a certificate can never
+   pocket a spread; where the old anchor + 5.5pp already prices over
+   that floor, the rate is unchanged. */
 export function personalLoanRate(S) {
   const rates = eraDepositRates(S.country, S.year);
-  return Number((rates.cd1Yr + 0.055 + worldEventEffects(S, S.country).rateShift).toFixed(4));
+  const anchored = rates.cd1Yr + 0.055 + worldEventEffects(S, S.country).rateShift;
+  return Number(Math.max(anchored, bestBankCdRate(S) + 0.015).toFixed(4));
 }
 /* THE CEILING IS THE BANK'S, AND IT LIVES WHERE THE LOAN IS BOOKED. The Borrow card
    has quoted 18x the monthly rent basket (Express 3x, Standard 8x, Executive 18x)
@@ -3343,8 +3390,11 @@ export function takeStaffLoan(S, amount, years = 3, staffRate) {
      other track carries a finance / banking industry. */
   const FINANCE_TRACKS = new Set(['finance', 'business', 'investment']);
   if (!S.career?.employed || !S.career?.job || !FINANCE_TRACKS.has(S.career.job.track)) return { ok: false, msg: 'Staff loans are only for bank staff.' };
-  const rates = eraDepositRates(S.country, S.year);
-  const standardRate = Number((rates.cd1Yr + 0.055).toFixed(4));
+  /* The standard rate is personalLoanRate itself (deposit anchor +
+     margin + world-event shift): without the shift an Egyptian
+     staff rate floored over the certificate rate read as above
+     standard and the perk refused itself. */
+  const standardRate = personalLoanRate(S);
   const rate = Number(staffRate);
   if (!(rate > 0) || rate >= standardRate) return { ok: false, msg: 'That is not a staff rate. Staff borrow below the standard rate.' };
   return bookLoanAtRate(S, amount, years, rate, `${S.money.bankName || 'Bank'} Staff Loan`);
@@ -3535,7 +3585,13 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     nativeMonthlyRent: nativeRentYield,
     downInPlayerLocal,
     happinessBoost: item.happinessBoost + 4
-  }, { months, nativeRemaining, nativeMonthlyInst, planKind, annualRate, approval, bankKind: item.offPlanAvailable ? 'developer' : 'mortgage', lender: item.offPlanAvailable ? 'Developer' : 'Bank' }, { moveIn });
+  }, { months, nativeRemaining, nativeMonthlyInst, planKind, annualRate, approval, bankKind: item.offPlanAvailable ? 'developer' : 'mortgage', lender: item.offPlanAvailable ? 'Developer' : 'Bank',
+    /* Weak7-E: this route never passed markupShare, so the deed read
+       the whole instalment total (future interest included) as
+       principal: net-worth equity understated and early repayment
+       saved no interest. Same share the compound route discloses:
+       (total repayments - principal borrowed) / total repayments. */
+    markupShare: nativeRemaining > 0 ? Math.min(0.9, Math.max(0, (nativeRemaining - (nativePrice - nativeDown)) / nativeRemaining)) : 0 }, { moveIn });
 }
 
 export function moveIntoOwnedProperty(S, propId) {

@@ -3,6 +3,9 @@ import {LOCAL_PROPERTY_STYLES} from './localPropertyStyles.js';
 import { eraLocalHouseCost, convertCurrency } from './economy.js';
 import { landFor } from './propertyMarket.js';
 import { EXTRA_DEVELOPERS_E } from './countryDepth.js';
+import { EXTRA_COMPOUNDS_W3, EXTRA_DISTRICTS_W3, EXTRA_DEVELOPERS_W3, DISTRICT_REPRICE_W3, districtRentPpm } from './realEstateParity.js';
+import { EXTRA_LAND_PLOTS_W4, LAND_EXP_REWRITE_W4, LAND_REPRICE_W4, landRangeW4 } from './landParity.js';
+import { EXTRA_LAND_PLOTS_W5 } from './landEraW5.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
    Includes 230+ Compounds, 40 Unit Types, 133 Land Plots, 38 Payment Plans,
@@ -6172,10 +6175,10 @@ export const LAND_PLOTS = [
     "zoning": "residential",
     "launchYear": 1994
   },
-  { "id": "land_egy_com_cairo", "name": "Cairo Commercial Strip Plot", "country": "egy", "city": "Cairo", "ppm2026": 12627, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
-  { "id": "land_egy_com_newcairo", "name": "New Cairo Commercial Strip Plot", "country": "egy", "city": "New Cairo", "ppm2026": 59176, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
-  { "id": "land_egy_com_alex", "name": "Alexandria Commercial Strip Plot", "country": "egy", "city": "Alexandria", "ppm2026": 12424, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
-  { "id": "land_egy_com_oct", "name": "6th of October Commercial Strip Plot", "country": "egy", "city": "6th of October", "ppm2026": 26482, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
+  { "id": "land_egy_com_cairo", "name": "Cairo Commercial Strip Plot", "country": "egy", "city": "Cairo", "ppm2026": 10763, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
+  { "id": "land_egy_com_newcairo", "name": "New Cairo Commercial Strip Plot", "country": "egy", "city": "New Cairo", "ppm2026": 35907, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1994 },
+  { "id": "land_egy_com_alex", "name": "Alexandria Commercial Strip Plot", "country": "egy", "city": "Alexandria", "ppm2026": 10591, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
+  { "id": "land_egy_com_oct", "name": "6th of October Commercial Strip Plot", "country": "egy", "city": "6th of October", "ppm2026": 12270, "minArea": 500, "maxArea": 1000, "zoning": "commercial", "launchYear": 1975 },
   {
     "id": "land_brooklyn_williamsburg",
     "name": "Williamsburg Development Lot",
@@ -10984,4 +10987,81 @@ export const DEVELOPERS = {
 for (const d of EXTRA_DEVELOPERS_E) {
   const rows = (DEVELOPERS[d.country] ||= []);
   if (!rows.some(x => x.name === d.name)) rows.push(d);
+}
+
+/* Weak3 slice B: parity compounds, districts and developers join the same
+   catalogues every reader already uses (Where-to-live list, compare table,
+   buyCompoundOrDistrictUnit). A row whose id or name+city already stands
+   is not pushed again. The flat-25000 district rows are repriced to a
+   modelled local range in place, keeping id, name and city. */
+for (const c of EXTRA_COMPOUNDS_W3) {
+  const rows = (COMPOUNDS_BY_COUNTRY[c.country] ||= []);
+  if (!rows.some(x => x.id === c.id || (x.name === c.name && x.city === c.city))) rows.push(c);
+}
+for (const d of EXTRA_DISTRICTS_W3) {
+  const rows = (NEIGHBORHOODS_BY_COUNTRY[d.country] ||= []);
+  if (!rows.some(x => x.id === d.id || (x.name === d.name && x.city === d.city))) rows.push(d);
+}
+for (const d of EXTRA_DEVELOPERS_W3) {
+  const rows = (DEVELOPERS[d.country] ||= []);
+  if (!rows.some(x => x.name === d.name)) rows.push(d);
+}
+for (const [country, rows] of Object.entries(NEIGHBORHOODS_BY_COUNTRY)) {
+  for (const row of rows) {
+    const ppm = DISTRICT_REPRICE_W3[row.id];
+    if (ppm) {
+      row.ppm2026 = ppm;
+      row.ppmRange2026 = [Math.round(ppm * 0.85), Math.round(ppm * 1.15)];
+      row.rentPpm2026 = districtRentPpm(country, ppm);
+      row.modelled = true;
+      row.priceBasis = 'modelled';
+    }
+  }
+}
+
+/* Weak4 slice B: land-plot parity joins the same LAND_PLOTS catalogue
+   every reader already uses (landPlotsOnMarket, purchaseLandPlot, the
+   Land & Build screen). The templated exp rows are rewritten in place
+   to real districts, flat-copy and anachronism rows are repriced or
+   era-gated in place, and the new district plots are appended. Ids
+   never change, so a deed in an old save still resolves. */
+for (const row of LAND_PLOTS) {
+  const exp = LAND_EXP_REWRITE_W4[row.id];
+  if (exp) {
+    const [district, city, launchYear, ppm] = exp;
+    row.name = `${district} Plot`;
+    row.city = city;
+    row.launchYear = launchYear;
+    row.ppm2026 = ppm;
+    row.ppmRange2026 = landRangeW4(ppm);
+    row.modelled = true;
+    row.priceBasis = 'modelled';
+  }
+  const fix = LAND_REPRICE_W4[row.id];
+  if (fix) {
+    /* Only a repriced row gains the modelled label; an era-gate-only
+       fix keeps its existing price and its existing basis. */
+    if (fix.ppm2026) {
+      row.ppm2026 = fix.ppm2026;
+      row.ppmRange2026 = landRangeW4(fix.ppm2026);
+      row.modelled = true;
+      row.priceBasis = 'modelled';
+    }
+    if (fix.city) row.city = fix.city;
+    if (fix.launchYear) row.launchYear = fix.launchYear;
+  }
+}
+for (const plot of EXTRA_LAND_PLOTS_W4) {
+  if (!LAND_PLOTS.some(x => x.id === plot.id || (x.country === plot.country && x.name === plot.name && x.city === plot.city))) {
+    LAND_PLOTS.push(plot);
+  }
+}
+
+/* Weak5 slice C: pre-1975 Egypt/USA district plots join the same
+   catalogue, so landPlotsOnMarket (the list) and purchaseLandPlot
+   (the charge) read the same launchYear era gate. */
+for (const plot of EXTRA_LAND_PLOTS_W5) {
+  if (!LAND_PLOTS.some(x => x.id === plot.id || (x.country === plot.country && x.name === plot.name && x.city === plot.city))) {
+    LAND_PLOTS.push(plot);
+  }
 }

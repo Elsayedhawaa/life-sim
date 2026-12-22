@@ -78,7 +78,11 @@ import {
 import { EVENTS_MAJOR_FOLLOWUPS } from '../data/eventsMajorFollowups.js';
 import { EVENTS_CONSEQUENCES, illRelative, illMonths } from '../data/eventsConsequences.js';
 import { EVENTS_CONSEQUENCE_CHAINS } from '../data/eventsConsequenceChains.js';
-import { repetitionBlock, memoryCallbackFor, REPEATABLE_MAX_PER_LIFE } from './choiceDepth.js';
+import {
+  repetitionBlock, memoryCallbackFor, REPEATABLE_MAX_PER_LIFE,
+  npcVoiceForScene, textOpeningBlock, sceneTextSignature, fallbackJournalLine,
+  contextualFrameForScene,
+} from './choiceDepth.js';
 import { loanOutstanding } from '../systems/familyLoans.js';
 import { universityCity } from '../data/institutions.js';
 import { findPeopleWithMemory, recordMemory, getMemories } from '../systems/npcMemory.js';
@@ -684,6 +688,10 @@ export function pickRandomLifeEvent(S) {
       }
       if (!scene || !scene.title || !Array.isArray(scene.choices) || !scene.choices.length) continue;
       if (sceneContradictions(S, scene, ev).length) continue;
+      /* Weak2-B text cap: a card opening with the same words as a
+         recent resolved scene reads as the same card again, whatever
+         its event id. Recorded consequences are exempt. */
+      if (textOpeningBlock(S, ev, scene)) continue;
       return prepareRandomLifeScene(S, ev, scene, resolveEventCtx(S,ev), buildRngState);
     }
   }
@@ -820,6 +828,10 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
       scene.eventBuildRngState = buildRngState;
       scene.eventRelevance=eventRelevance(S,ev);
       scene.eventParticipantIds = namedParticipants(S, ev, scene, ctx);
+      /* Weak2-B: the opening signature of the scene as authored,
+         before any appended line, recorded on resolution so the
+         picker can hold a card that opens the same way again. */
+      scene.textSig = sceneTextSignature(scene);
       /* Weak-A NPC memory callback: a named person carrying a defining,
          favour or betrayal memory says so in the scene text, once, in
          their own recorded words — unless the scene already quotes it
@@ -834,6 +846,48 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
              life (a role named in the summary who has since died). */
           if (sceneContradictions(S, withCallback, ev).length <= before) {
             scene.text = withCallback.text; scene.memoryCallbackId = cb.memoryId;
+          }
+        }
+      }
+      /* Weak2-B NPC voice: when no memory callback was appended and
+         the named person is the one speaking in a decision scene,
+         they add one line in the voice their traits and the state
+         of the relationship give them. At most one appended line
+         per scene, and the caps in choiceDepth.js keep the voice
+         from becoming the repeated template. */
+      if (!scene.memoryCallbackId) {
+        const cast = Object.entries(scene.eventParticipantIds)
+          .map(([role, id]) => ({ role, person: S.people?.[id] })).filter(x => x.person);
+        const voice = npcVoiceForScene(S, ev, scene, cast);
+        if (voice) {
+          const before = sceneContradictions(S, scene, ev).length;
+          const withVoice = { ...scene, text: `${scene.text} ${voice.line}` };
+          if (sceneContradictions(S, withVoice, ev).length <= before) {
+            scene.text = withVoice.text;
+            scene.voiceKey = voice.voiceKey;
+            scene.voicePersonId = voice.personId;
+          }
+        }
+      }
+      /* Weak3-A contextual frame: when neither a memory callback nor
+         a voice line was appended, one opening or closing line read
+         from recorded state (abroad, era, season, age, money against
+         the rent, a named person's stance) may frame the scene.
+         At most one appended line per scene still holds, and the
+         caps in choiceDepth.js keep the frame from becoming the
+         template. Recorded consequences are never framed. */
+      if (!scene.memoryCallbackId && !scene.voiceKey) {
+        const cast = Object.entries(scene.eventParticipantIds)
+          .map(([role, id]) => ({ role, person: S.people?.[id] })).filter(x => x.person);
+        const frame = contextualFrameForScene(S, ev, scene, cast);
+        if (frame) {
+          const before = sceneContradictions(S, scene, ev).length;
+          const framedText = frame.position === 'opening'
+            ? `${frame.line} ${scene.text}` : `${scene.text} ${frame.line}`;
+          const withFrame = { ...scene, text: framedText };
+          if (sceneContradictions(S, withFrame, ev).length <= before) {
+            scene.text = framedText;
+            scene.frameKey = frame.frameKey;
           }
         }
       }
@@ -908,12 +962,17 @@ function prepareRandomLifeScene(S, ev, scene, ctx, buildRngState, savedResolutio
             }
           }
           /* A choice with no journal line has no visible consequence. Name
-             the actor and the act; the cash figure is in the ledger. */
+             the actor and the act; the cash figure is in the ledger.
+             Weak2-B: the fallback rotates through four shapes instead
+             of stamping one sentence on every such decision. */
+          let journalShape=null;
           if(st.journal?.[0]?.id===journalBefore&&!st.__quietChoice){
             const who=participants[0]?.firstName;
-            recordJournal(st,who?`${who} asked, and you decided: ${label}.`:`${scene.title}: ${label}.`,ev.category==='money'?'money':'life');
+            const fb=fallbackJournalLine(st,scene,label,who);
+            journalShape=fb.shape;
+            recordJournal(st,fb.line,ev.category==='money'?'money':'life');
           }
-          const record={eventId:ev.id,category:ev.category||scene.category||null,memoryCallbackId:scene.memoryCallbackId||null,resolutionKey,year:st.year,month:st.month,turn:st.turn,choiceIndex,choiceLabel:label,participants:{...scene.eventParticipantIds},cashDelta:(Number(st.money?.cash)||0)-before};
+          const record={eventId:ev.id,category:ev.category||scene.category||null,memoryCallbackId:scene.memoryCallbackId||null,textSig:scene.textSig||null,voiceKey:scene.voiceKey||null,voicePersonId:scene.voicePersonId||null,frameKey:scene.frameKey||null,journalShape,resolutionKey,year:st.year,month:st.month,turn:st.turn,choiceIndex,choiceLabel:label,participants:{...scene.eventParticipantIds},cashDelta:(Number(st.money?.cash)||0)-before};
           st.eventOutcomes??={};st.eventOutcomes[ev.id]=record;
           st.eventHistory??=[];st.eventHistory.push(record);if(st.eventHistory.length>240)st.eventHistory.splice(0,st.eventHistory.length-240);
           if(st.eventPending)delete st.eventPending[ev.id];

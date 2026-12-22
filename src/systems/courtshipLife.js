@@ -24,9 +24,34 @@ function endCourtship(S,p,reason){
   recordMemory(S,p,'courtship_ended',reason==='stopped_waiting'?'Ended courtship after months apart.':'You ended the courtship.',{weight:3});
   recordJournal(S,reason==='stopped_waiting'?`${p.firstName} ended the relationship. You had not made time for each other in ${courtshipMonthsApart(S,p)} months.`:`You told ${p.firstName} you did not want to continue seeing each other.`,'relationship');
 }
+/* Weak7-D: how an ending is answered is a decision the other person
+   remembers. Reading only, a kind closing message and an angry one
+   leave different trust, resentment and memory on the record. None of
+   them reopens what the other person ended. Shared by the courtship
+   ending and the called-off wedding. */
+export function answerEndingMessage(S,p,at,kind,context){
+ const c=p?.courtship;if(!p||!c||c.endedAt!==at||c.endingRead)return false;
+ c.endingRead=true;c.endingReply={kind,year:S.year,month:S.month};note(S,p,`ending_reply_${kind}`);
+ if(kind==='read')return true;
+ noteSocialContact(S,p);
+ if(kind==='kind'){
+  recordMemory(S,p,'closing_message',`You sent a kind closing message after ${context}.`,{weight:2,affection:2,trust:4,resentment:-6});
+  S.player.vitals.stress=clamp(S.player.vitals.stress-2);
+  recordJournal(S,`You sent ${p.firstName} a kind closing message. It did not reopen anything, and ${p.firstName} will remember that you ended it with respect.`,'relationship');
+ }else{
+  recordMemory(S,p,'angry_message',`You sent an angry message after ${context}.`,{weight:2,affection:-4,trust:-6,resentment:10});
+  S.player.vitals.stress=clamp(S.player.vitals.stress-3);
+  S.player.vitals.happiness=clamp(S.player.vitals.happiness-2);
+  recordJournal(S,`You sent ${p.firstName} an angry message. It let some pressure out, and ${p.firstName} will remember the words.`,'relationship');
+ }
+ return true;
+}
 export function buildCourtshipEnding(S,id,at){
  const p=S.people[id],r=p?.courtship;if(!p||r?.endedAt!==at||r.endedReason!=='stopped_waiting'||r.endingRead)return null;
- return{key:`courtship_end_${id}_${at}`,courtshipEnding:{id,at},category:'relationship',title:`${p.firstName} Has Moved On`,text:`${p.firstName}: "I do not want to keep waiting for plans that never happen. We should stop seeing each other."`,choices:[{label:'Read the message',effect:st=>{const c=st.people[id]?.courtship;if(c?.endedAt===at)c.endingRead=true;}}]};
+ return{key:`courtship_end_${id}_${at}`,courtshipEnding:{id,at},category:'relationship',title:`${p.firstName} Has Moved On`,text:`${p.firstName}: "I do not want to keep waiting for plans that never happen. We should stop seeing each other." How you answer is yours to choose, and ${p.firstName} will remember it.`,choices:[
+  {label:'Read the message and say nothing',effect:st=>answerEndingMessage(st,st.people[id],at,'read','the courtship ended')},
+  {label:'Send a kind closing message',effect:st=>answerEndingMessage(st,st.people[id],at,'kind','the courtship ended')},
+  {label:'Send an angry message',effect:st=>answerEndingMessage(st,st.people[id],at,'angry','the courtship ended')}]};
 }
 export function courtshipAction(S,id,kind,serial=null){
   const p=S.people[id];if(!active(S,p))return{ok:false,msg:'This courtship is no longer active.'};

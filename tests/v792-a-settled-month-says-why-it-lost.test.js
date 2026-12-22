@@ -20,6 +20,11 @@ function shop({ rent = 40000, staff = 8, wage = 1500, country = 'egy' } = {}) {
   biz.premises = { kind: 'rented', unitId: 'comm_shop', label: 'Small shop', monthlyRentLocal: rent, conditionPct: 90, leaseMonthsLeft: 12, district: 'Maadi' };
   biz.staff = [];
   for (let i = 0; i < staff; i++) biz.staff.push({ id: 's' + i, name: 'P' + i, role: 'chef', skill: 50, morale: 70, wageLocal: wage, monthlyHours: 160 });
+  /* Weak2 repin: settled-month fixture; age past the opening ramp, so the door is the settled door.
+     The shelf is NOT doubled (ruling 2026-12-21): the opening shelf already serves the settled month's
+     takings (114,990 either way at 20,000 rent), and doubling it only doubles the spoilage write-off
+     (9,633 to 19,159) - an overstocked month, not a settled one. */
+  biz.foundedYear -= 2; biz.premises.rentedYear = S.year - 2;
   biz.lastPL = computeBusinessMonthFull(S, biz);
   biz.lastPL.year = 2026; biz.lastPL.month = 6;
   return { S, biz, country };
@@ -62,7 +67,10 @@ test('a month that made money says nothing about why it lost', () => {
      shop now costs 127,041 and loses 12,051 - so the fixture stopped being a month that earned, which is the only thing this
      test is about. The rent comes down to 20,000 EGP, which is a Maadi shop of this size at the Cairo median of 592 EGP a
      square metre a month (123 advertised positions read 2026-12-07), and the month earns 9,147. Nothing in the model is
-     changed to make this true, and the assertions and the story's wording are untouched. */
+     changed to make this true, and the assertions and the story's wording are untouched.
+     Weak2 then lowered the rent again to 10,000 when employer on-costs and the equipment reserve landed; the ruling
+     of 2026-12-21 puts it back to 20,000. At 20,000 with the settled shelf (see shop()) the month takes 114,990,
+     costs 110,371 - including 2,280 of employer on-costs and 6,428 of equipment reserve - and earns 3,959. */
   const { S, biz } = shop({ rent: 20000, staff: 8 });
   assert.ok(biz.lastPL.net > 0, 'the fixture earns: ' + biz.lastPL.net);
   assert.deepEqual(story(renderBusinessWorkspace(S, biz, 'overview')), []);

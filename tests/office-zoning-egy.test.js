@@ -1,27 +1,26 @@
 import assert from 'node:assert/strict';
-import { LAND_PLOTS, landPlotsOnMarket, landNativeValueNow } from '../src/data/megaRealEstate.js';
+import { LAND_PLOTS, landPlotsOnMarket } from '../src/data/megaRealEstate.js';
 import { typesForZoning, zoningRefusal } from '../src/systems/landSpec.js';
 import { migrateEgyptBaseCorrection, migrateEgyptMarketSeries } from '../src/core/gameLoop.js';
 
+/* Elsayed ruled 2026-12-20: commercial plots repriced to the era-c1
+   ceiling (floor of 0.2575x the city's built rate), replacing the
+   former 2.933x-neighbour premium pin. */
 const four = [
-  ['land_egy_com_cairo', 'Cairo', 'land_zamalek'],
-  ['land_egy_com_newcairo', 'New Cairo', 'land_nc_5th'],
-  ['land_egy_com_alex', 'Alexandria', 'land_corniche_stanley'],
-  ['land_egy_com_oct', '6th of October', 'land_oct'],
+  ['land_egy_com_cairo', 'Cairo', 10763],
+  ['land_egy_com_newcairo', 'New Cairo', 35907],
+  ['land_egy_com_alex', 'Alexandria', 10591],
+  ['land_egy_com_oct', '6th of October', 12270],
 ];
-const S = { country: 'egy', year: 2026 };
-for (const [id, city, neighbourId] of four) {
+for (const [id, city, ceilingPpm] of four) {
   const plot = LAND_PLOTS.find(l => l.id === id);
   assert.ok(plot, id + ' exists');
   assert.equal(plot.country, 'egy'); assert.equal(plot.city, city);
   assert.equal(plot.zoning, 'commercial');
   assert.equal(plot.minArea, 500); assert.equal(plot.maxArea, 1000);
   assert.ok(!('district' in plot), id + ' has no district key');
-  const neighbour = LAND_PLOTS.find(l => l.id === neighbourId);
-  assert.ok(neighbour, neighbourId + ' exists');
-  const chargedPerM2 = landNativeValueNow(S, { catalogId: neighbourId, areaM2: 500, country: 'egy' }) / 500;
-  assert.ok(Math.abs(plot.ppm2026 - 2.933 * chargedPerM2) <= 1,
-    id + ' price ' + plot.ppm2026 + ' is 2.933 x neighbour charged ' + chargedPerM2);
+  assert.equal(plot.ppm2026, ceilingPpm,
+    id + ' price ' + plot.ppm2026 + ' is at the ceiling ' + ceilingPpm);
 }
 assert.deepEqual(typesForZoning('commercial').map(t => t.id), ['office_building', 'mixed_use_building']);
 assert.match(zoningRefusal('detached_villa', 'commercial'), /shops and offices/);

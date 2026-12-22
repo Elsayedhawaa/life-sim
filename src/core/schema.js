@@ -15,7 +15,7 @@ import { hashSeed, rand, randInt, pick, clamp, nextId } from './rng.js';
 export { nextId };
 import { getCountry, formatMoney, COUNTRIES, missingCountry, citiesInYear, cityExistsInYear, homePlaceForRegion } from '../data/countries.js';
 import { pickFirstName, pickFamilyName, NAME_POOLS } from '../data/names.js';
-import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry } from '../data/economy.js';
+import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry, monthlyBasketWithRentLocal } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
 import { shapeForKind } from '../data/propertyShape.js';
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
@@ -643,7 +643,18 @@ export function createNewLifeState(opts = {}) {
   const minMomAge = Math.max(24, 22 + maxOlderSibAge);
   const momAge = randInt(S, minMomAge, minMomAge + 9);
   const dadAge = momAge + randInt(S, 1, 6);
-  const baseMidSalary = eraSalary(cObj.annualSalaryTiers2026.mid / 12, countryId, birthYear);
+  /* Weak7-A + Elsayed ruling 2026-12-21: parents' income is scaled
+     by the LOCAL RENT-INCLUDED basket (food, utilities, transport,
+     phone and standard rent — parents pay rent out of this income),
+     not by each country's salary tier read against a PPP basket.
+     The basket multiple is Egypt's own that year — Egypt's levels
+     are unchanged to the pound — and every other country carries
+     the same multiple of its own rent-included basket, so
+     poor/middle/rich/ultra mean the same thing against local
+     living costs in all 18 countries. MODELLED. */
+  const egyMidMonthly = eraSalary(getCountry('egy').annualSalaryTiers2026.mid / 12, 'egy', birthYear);
+  const basketMultiple = egyMidMonthly / (monthlyBasketWithRentLocal('egy', birthYear) || 1);
+  const baseMidSalary = Math.round(monthlyBasketWithRentLocal(countryId, birthYear) * basketMultiple);
   /* Parents are people, not one fixed pair: job and pay vary by seed
      (hash draws, so the life's random stream does not shift). */
   const dadJobs = (familyTierId === 'wealthy' || familyTierId === 'very_wealthy')
@@ -2785,6 +2796,57 @@ function ensureExtendedStateInner(S, opts) {
      tourist-visa init below then throws before the first paint. Seed an empty shell so migration
      can proceed; fields beyond the travel arrays stay absent and readers keep their own guards. */
   if (!S.legal || typeof S.legal !== 'object') S.legal = { passports: [], citizenships: [], touristVisas: [] };
+  /* Weak6-E: the same partial save can carry a legal block with no
+     residency or passports inside it; seven renders then threw on
+     residency.kind. Seed the citizen shell a new life starts with. */
+  if (!Array.isArray(S.legal.passports)) S.legal.passports = [];
+  if (!Array.isArray(S.legal.citizenships) || !S.legal.citizenships.length)
+    S.legal.citizenships = S.country ? [S.country] : [];
+  if (!Array.isArray(S.legal.touristVisas)) S.legal.touristVisas = [];
+  if (!S.legal.residency || typeof S.legal.residency !== 'object') {
+    S.legal.residency = {
+      kind: 'citizen', country: S.country,
+      permitName: COUNTRIES[S.country] ? `${COUNTRIES[S.country].adjective} Citizenship` : 'Citizenship',
+      sponsorName: null, sponsorArchetype: null, expiresYear: null, expiresMonth: null,
+      graceMonthsLeft: 0, yearsInCountryLegally: 0, legalMonths: 0, studentMonths: 0, familySponsored: false
+    };
+  }
+  /* Weak6-E UI sweep: a save from before a whole system existed carries
+     none of its top-level record, and fourteen renders threw on the
+     missing shells (marriage.contracts, cooldowns, journal, ledger,
+     city/homeCountry among them). Seed the empty shapes a new life
+     starts with, only where absent: no fact is invented beyond what
+     the surviving record already says (a spouse list still reads
+     married, an ex-spouse list divorced), and every later migration
+     below then runs on the same shape it runs on for a current save. */
+  if (!S.relations || typeof S.relations !== 'object') S.relations = {};
+  for (const k of ['siblingIds', 'spouseIds', 'exSpouseIds', 'widowedSpouseIds', 'childIds', 'friendIds', 'colleagueIds', 'inLawIds', 'extendedKinIds'])
+    if (!Array.isArray(S.relations[k])) S.relations[k] = [];
+  if (!S.marriage || typeof S.marriage !== 'object') {
+    S.marriage = {
+      status: S.relations.spouseIds.length ? 'married'
+        : S.relations.widowedSpouseIds.length ? 'widowed'
+        : S.relations.exSpouseIds.length ? 'divorced' : 'single',
+      stageDetail: null, engagement: null, couples: [], contracts: [], divorceOrders: [],
+      householdSplit: 'traditional_provider', tryingForBaby: false, tryingBySpouse: {},
+      pregnancy: null, lastBirthByMother: {}
+    };
+  }
+  if (!Array.isArray(S.marriage.divorceOrders)) S.marriage.divorceOrders = [];
+  if (!S.homeCountry) S.homeCountry = S.country;
+  if (!S.city) S.city = S.player?.city || (S.country && COUNTRIES[S.country] ? citiesInYear(S.country, S.year)[0] : null) || S.homeCity || null;
+  if (!S.homeCity) S.homeCity = S.city;
+  if (!S.cooldowns || typeof S.cooldowns !== 'object') S.cooldowns = {};
+  if (!S.sceneCounts || typeof S.sceneCounts !== 'object') S.sceneCounts = {};
+  if (!Array.isArray(S.sceneQueue)) S.sceneQueue = [];
+  if (S.activeScene === undefined) S.activeScene = null;
+  for (const k of ['cars', 'journal', 'goals', 'ledger', 'facts', 'dynastyHistory'])
+    if (!Array.isArray(S[k])) S[k] = [];
+  if (typeof S.gameOver !== 'boolean') S.gameOver = !!(S.player && S.player.alive === false);
+  if (typeof S.turn !== 'number') S.turn = 0;
+  if (typeof S.seq !== 'number') S.seq = 0;
+  if (typeof S.generation !== 'number') S.generation = 1;
+  if (!S.pacing) S.pacing = (S.player?.age ?? 0) >= 18 ? 'monthly' : 'yearly';
   /* GAME DESIGN (old-save migration): saves made before owner hours were tracked get six months in which no business slides for lack of hours, so loading never punishes a life that was fine when it was saved. Saves with no business are simply marked. New lives carry the flag from birth. */
   if (!S.rules || typeof S.rules !== 'object') S.rules = {};
   if (S.rules.capacity !== true) {
@@ -2920,6 +2982,13 @@ function ensureExtendedStateInner(S, opts) {
   if (S.shopLastCompare === undefined) S.shopLastCompare = null; // v2.12 W6: last shop comparison { a, b, cheaperId, year }
   if (S.tripLastCompare === undefined) S.tripLastCompare = null; // v2.12 W6: last destination comparison { a, b, cheaperId, year }
   if (!S.creditCards) S.creditCards = [];
+  /* Weak5-E: a save missing the money arrays crashed netWorthLines
+     (S.money.loans.reduce unguarded). Restore them here, the one
+     migration point, like every other array above. */
+  if (S.money && typeof S.money === 'object') {
+    if (!Array.isArray(S.money.loans)) S.money.loans = [];
+    if (!Array.isArray(S.money.certificates)) S.money.certificates = [];
+  }
   if (!S.investments) S.investments = [];
   if (!S.credentials) S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
   /* IELTS/language certs dedupe (old saves could hold the same exam twice):
@@ -3028,6 +3097,13 @@ function ensureExtendedStateInner(S, opts) {
       const recordName = `${p.firstName} ${p.familyName}`.trim();
       if (p.fullName !== recordName) p.fullName = recordName;
     }
+    /* Weak5-E: the children card maps ch.citizenships and crashed on
+       a child record without it (old save / adopted shape). Backfill
+       the home citizenship and a full name from the parts present. */
+    if (!Array.isArray(p.citizenships) || !p.citizenships.length)
+      p.citizenships = [p.nationality || p.residenceCountry || S.country];
+    if (!p.fullName && p.firstName)
+      p.fullName = `${p.firstName} ${p.familyName || p.lastName || ''}`.trim();
   }
   /* A home moved into in a city outranks the seeded village/small-town
      settlement: living in a Dubai flat is not "a village near Dubai",
@@ -3101,11 +3177,80 @@ export function clearScenesByKey(S, match) {
   return cleared;
 }
 
+/* PACING SCENE BUDGET (weak2 slice C). Measured on seeded lives at base
+   2aec6839 (presses + scene answers, offer declines counted as answers):
+   egy middle seed12345 d.83 316+113=429, usa middle seed12345 d.69
+   279+150=429, sau poor seed12345 d.71 307+205=512. The answer load is
+   mostly low-stakes flavour: of 205 Saudi answers, 101 were ev_* random
+   cards, 18 annual reviews, 9 introductions, 6 drift notices, 7 aging
+   signs; only 14 were urgent. A card is LOW-STAKES here only when it is
+   an adult, non-urgent, non-navigation random/system card (it carries an
+   eventId, or is one of the named repeatable system cards) whose
+   category and identity name nothing that changes the life's course.
+   Everything else — urgent, milestone/visa/inheritance/marriage/
+   children/business/housing/bank/investment, callbacks and story cards
+   (cb_/st_/ad_/ev_chain_/ev_back_/ev_memory_), courtship the player
+   opted into, the yearly review, and anything naming death, estate,
+   divorce, bankruptcy, warnings, job loss, court, visa, hospital,
+   diagnosis, eviction, collections, a loan ask or a promotion — is
+   EXEMPT and always presented. Player-initiated tab cards carry no
+   eventId and are not in the system list, so a button the player just
+   pressed can never be budgeted away.
+   Low-stakes cards draw from a token bucket: one token per
+   SCENE_BUDGET_MONTHS_PER_TOKEN months, at most SCENE_BUDGET_BURST
+   banked. A refused card simply does not come up that month — the
+   situation never arose, so no decision is dropped and nothing is
+   journalled as missed. */
+export const SCENE_BUDGET_MONTHS_PER_TOKEN = 14;
+export const SCENE_BUDGET_BURST = 2;
+const MAJOR_SCENE_CATEGORIES = new Set(['milestone', 'visa', 'inheritance', 'marriage', 'children', 'business', 'housing', 'bank', 'investment']);
+const EXEMPT_SCENE_PREFIX = /^(cb_|st_|ad_|ev_chain_|ev_back_|ev_memory_|courtship_|annual_review$|life_review$|life_reflection)/;
+const MAJOR_SCENE_WORDS = /death|died|estate|bereav|grief|divorce|bankrupt|warning|redundan|layoff|fired|dismiss|evict|foreclos|collection|deep in debt|overdue|\bcourt\b|lawsuit|legal|visa|deport|pregnan|baby_naming|childbirth|hospital|critical|diagnos|^Medical|surgery|major_relative|accident|crash|arrest|police|jail|prison|conscription|lease_renew|promotion|job_loss|burnout|crisis_|ev_hard_|credit_theft|_loan|backing|asks for/i;
+const LOW_SYSTEM_SCENE = /^(drift_notice_|npc_introduction$|aging_|job_offers_|commute_choice$|household_boss$)/;
+export function sceneIsLowStakes(S, scene, urgent = false) {
+  if (!S || !scene || urgent || scene.urgent || scene.navigation === true) return false;
+  if ((S.player?.age || 0) < 18) return false;
+  if (!scene.eventId && !LOW_SYSTEM_SCENE.test(String(scene.baseId || scene.key || ''))) return false;
+  if (MAJOR_SCENE_CATEGORIES.has(scene.category)) return false;
+  const base = String(scene.baseId || scene.key || '');
+  if (EXEMPT_SCENE_PREFIX.test(base)) return false;
+  if (MAJOR_SCENE_WORDS.test(base + ' ' + String(scene.title || ''))) return false;
+  return true;
+}
+/* A card that must stop a quiet-month bundle the month it lands: it has a
+   deadline, a body, a court, a creditor or a job on the line. Everything
+   else may wait until the bundle ends (at most QUIET_MONTHS_CAP months,
+   the same wait a queued card already had). */
+const TIME_CRITICAL_WORDS = /lease_renew|warning|bankrupt|visa|deport|\bcourt\b|lawsuit|evict|foreclos|collection|critical|diagnos|^Medical|hospital|estate|death|died|bereav|divorce|promotion|job_loss|redundan|layoff|fired|dismiss|arrest|jail|prison|conscription|pregnan|baby_naming|overdue|deep in debt/i;
+export function sceneIsTimeCritical(scene) {
+  if (!scene) return false;
+  if (scene.urgent || scene.navigation === true) return true;
+  return TIME_CRITICAL_WORDS.test(String(scene.baseId || scene.key || '') + ' ' + String(scene.title || ''));
+}
+function sceneBudgetTokens(S) {
+  const now = (S.year || 0) * 12 + (S.month || 0);
+  if (!S.sceneBudget || typeof S.sceneBudget !== 'object') S.sceneBudget = { tokens: SCENE_BUDGET_BURST, lastAbsMonth: now };
+  const b = S.sceneBudget;
+  if (typeof b.tokens !== 'number' || !isFinite(b.tokens)) b.tokens = SCENE_BUDGET_BURST;
+  if (typeof b.lastAbsMonth !== 'number' || !isFinite(b.lastAbsMonth)) b.lastAbsMonth = now;
+  if (now > b.lastAbsMonth) {
+    b.tokens = Math.min(SCENE_BUDGET_BURST, b.tokens + (now - b.lastAbsMonth) / SCENE_BUDGET_MONTHS_PER_TOKEN);
+    b.lastAbsMonth = now;
+  }
+  return b;
+}
+
 export function queueScene(S, scene, urgent = false) {
   if (!S || !scene || !scene.title || !Array.isArray(scene.choices) || !scene.choices.length) return false;
   const key = scene.key || scene.id || scene.title;
   const baseSig = scene.baseId || scene.title;
   const maxPerLife = scene.maxPerLife ?? (urgent ? 3 : 2);
+  /* Scene budget: a low-stakes card with no token does not come up. The
+     check runs before every cap below so a refused card consumes no
+     per-life, per-title or presentation count; the token is spent only
+     when the card is actually queued (see prepared below). */
+  const lowStakes = sceneIsLowStakes(S, scene, urgent);
+  if (lowStakes && sceneBudgetTokens(S).tokens < 1) return false;
 
   if (!S.sceneCounts) S.sceneCounts = {};
   if (!S.titleCounts) S.titleCounts = {}; // v2.6: title -> times queued (D3 anti-spam)
@@ -3179,6 +3324,7 @@ export function queueScene(S, scene, urgent = false) {
     S.scenePresentations[pendingSig] = (S.scenePresentations[pendingSig] || 0) + 1;
   }
   delete S.__pendingSceneSig; /* clear any stale signature an old save carries */
+  if (lowStakes) sceneBudgetTokens(S).tokens -= 1;
   const prepared = {
     ...scene,
     text: sceneText,

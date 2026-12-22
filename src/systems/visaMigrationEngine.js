@@ -2,7 +2,7 @@ import { MODELLED_MARK } from '../data/provenance.js';
 import { plateFor } from '../core/carPlate.js';
 import { carValueInPlayerMoney } from './carResale.js';
 import {closePlayerLease} from './playerTenancy.js';
-import {recordJobStart, recordJobEnd} from './deedRecords.js';
+import {recordJobStart, recordJobEnd, recordRepaidLoan} from './deedRecords.js';
 import {endTenancy, clearLivedInMarks} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
@@ -19,7 +19,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { buildSettleScene } from './commute.js';
 import { recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, createPerson, getCoupleForSpouse, ensureExtendedState } from '../core/schema.js';
 import { getCountry, COUNTRY_IDS, countryNameInSentence, formatMoney, unknownCountryStrict, warnUnknownCountryOnce, aboutMoney } from '../data/countries.js';
-import { convertCurrency, eraSalary, eraLocalCost } from '../data/economy.js';
+import { convertCurrency, eraSalary, eraLocalCost, passportFeeLocal } from '../data/economy.js';
 import { licenceById, licenceLabel, licenceLock, uaeTier1Exempt } from './professionalLicences.js';
 import { getUniversitiesFor, CAREER_TRACKS } from '../data/institutions.js';
 import {
@@ -73,14 +73,20 @@ export function ensurePassportBeforeVisas(S) {
 }
 
 /* One quote for button and charge. Playtest: the button said parents
-   handle it, showed no price, and silently charged the 12-year-old. */
+   handle it, showed no price, and silently charged the 12-year-old.
+   Weak7-A: the fee is the ISSUING country's own counter fee, scaled
+   to its local basket (passportFeeLocal, modelled; Egypt anchored to
+   936 EGP in 2012), converted into the money the player holds when
+   renewing through a consulate abroad — not $145 at market FX in
+   every country. Quote and charge read this one figure. */
 export function passportRenewalQuote(S, countryId = null) {
   const target = countryId || S.legal.passports[0]?.country || S.homeCountry;
   const minor = (S.player?.age ?? 99) < 18;
   const existing = (S.legal.passports || []).find(p => p.country === target);
   const validYrs = getCountry(target).passportValidityYears || 10;
   const newExpiry = Math.max(S.year, Number(existing?.expiresYear) || 0) + validYrs;
-  return { target, feeLocal: Math.round(convertCurrency(145, 'usa', S.country, S.year)), minor, payer: minor ? 'parents' : 'you', newExpiry, currentExpiry: existing?.expiresYear || null, alreadyRenewedThisYear: existing?.renewedYear === S.year };
+  const feeLocal = Math.round(convertCurrency(passportFeeLocal(target, S.year), target, S.country, S.year));
+  return { target, feeLocal, minor, payer: minor ? 'parents' : 'you', newExpiry, currentExpiry: existing?.expiresYear || null, alreadyRenewedThisYear: existing?.renewedYear === S.year };
 }
 
 export function renewPassport(S, countryId = null) {
@@ -1974,16 +1980,22 @@ export function buildMoveHomeScene(S) {
 
   if (step.kind === 'loans') {
     const total = preview.loans.reduce((n, l) => n + l.balance, 0);
-    return { ...base, title: 'Your loans', text: `You owe ${preview.loans.map(l => `${moneyFrom(l.balance)} on ${l.label}`).join(', ')}. Kept as they are, the loans stay in ${getCountry(preview.from).currency} and each payment converts at that month's rate. Converted at confirmation, ${moneyFrom(total)} becomes about ${aboutMoney(Math.round(total * preview.fxRate), preview.home)} owed in ${getCountry(preview.home).currency}, once, at the rate shown.`, choices: [
+    return { ...base, title: 'Your loans', text: `You owe ${preview.loans.map(l => `${moneyFrom(l.balance)} on ${l.label}`).join(', ')}. Kept as they are, the loans stay in ${getCountry(preview.from).currency} and each payment converts at that month's rate. Converted at confirmation, ${moneyFrom(total)} becomes about ${aboutMoney(Math.round(total * preview.fxRate), preview.home)} owed in ${getCountry(preview.home).currency}, once, at the rate shown. Paid off before the move, the whole ${moneyFrom(total)} leaves your cash at confirmation and nothing is owed on the other side.`, choices: [
       { label: `Keep the loans in ${getCountry(preview.from).currency}`, effect: st => advance(st, d => { d.loans = 'keep'; }) },
-      { label: `Convert the loans to ${getCountry(preview.home).currency} at ${preview.fxRate.toFixed(4)}`, effect: st => advance(st, d => { d.loans = 'convert'; }) }
+      { label: `Convert the loans to ${getCountry(preview.home).currency} at ${preview.fxRate.toFixed(4)}`, effect: st => advance(st, d => { d.loans = 'convert'; }) },
+      /* Weak6-B: the third real route is owing nothing on the flight:
+         pay every listed loan off in full before the move, at the
+         balances this card names. Locked while cash cannot cover it,
+         so the promise is never made with money that is not there. */
+      { label: `Pay all the loans off before moving · ${moneyFrom(total)}`, available: () => S.money.cash >= total, lockReason: () => `Paying the loans off is ${moneyFrom(total)} and you hold ${moneyFrom(S.money.cash)} in cash.`, effect: st => advance(st, d => { d.loans = 'payoff'; }) }
     ] };
   }
 
   if (step.kind === 'job') {
-    return { ...base, title: `Your job at ${preview.job.employer}`, text: `You work as ${preview.job.title} at ${preview.job.employer} for ${moneyFrom(preview.job.monthlyGross)}/mo. Moving home ends the job either way. End-of-service money due is ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none recorded'}${preview.arrears ? ` and ${moneyFrom(preview.arrears)} of wages are owed to you` : ''}; both are paid in the final settlement. Serving notice leaves a good reference. Walking out leaves a poor one.`, choices: [
+    return { ...base, title: `Your job at ${preview.job.employer}`, text: `You work as ${preview.job.title} at ${preview.job.employer} for ${moneyFrom(preview.job.monthlyGross)}/mo. Moving home ends the job either way. End-of-service money due is ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none recorded'}${preview.arrears ? ` and ${moneyFrom(preview.arrears)} of wages are owed to you` : ''}; both are paid in the final settlement. Serving notice leaves a good reference. A shorter notice with a written handover leaves a neutral one. Walking out leaves a poor one.`, choices: [
       { label: 'Serve notice, collect what is owed, leave well', effect: st => advance(st, d => { d.job = 'notice'; }) },
-      { label: 'Leave now without notice', effect: st => advance(st, d => { d.job = 'walkout'; }) }
+      { label: 'Leave now without notice', effect: st => advance(st, d => { d.job = 'walkout'; }) },
+      { label: 'Negotiate a shorter notice and hand over in writing', effect: st => advance(st, d => { d.job = 'short-notice'; }) }
     ] };
   }
 
@@ -2029,8 +2041,8 @@ export function buildMoveHomeScene(S) {
   const summary = [
     preview.cars.map(c => `${c.name}: ${{ ship: 'shipped home', store: `stored in ${fromName}`, sell: 'sold, loan settled' }[d.cars[c.id]] || 'no decision'}`).join('; '),
     preview.houses.map(h => `${h.name}: ${{ let: 'kept and let', empty: 'kept empty', family: 'family living there', sell: 'sold' }[d.houses[h.id]] || 'no decision'}`).join('; '),
-    preview.loans.length ? `Loans: ${d.loans === 'convert' ? 'converted once at ' + preview.fxRate.toFixed(4) : 'kept in ' + getCountry(preview.from).currency}` : '',
-    preview.job ? `Job at ${preview.job.employer}: ${d.job === 'walkout' ? 'left without notice' : 'notice served'}, end-of-service ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none'} paid` : '',
+    preview.loans.length ? `Loans: ${d.loans === 'convert' ? 'converted once at ' + preview.fxRate.toFixed(4) : d.loans === 'payoff' ? 'paid off in full before the move, ' + moneyFrom(preview.loans.reduce((n, l) => n + l.balance, 0)) + ' from your cash' : 'kept in ' + getCountry(preview.from).currency}.` : '',
+    preview.job ? `Job at ${preview.job.employer}: ${d.job === 'walkout' ? 'left without notice' : d.job === 'short-notice' ? 'shorter notice agreed, written handover' : 'notice served'}, end-of-service ${preview.gratuity ? moneyFrom(preview.gratuity) : 'none'} paid.` : '',
     `Permit given up: ${preview.permit.permitName}, record kept.`,
     preview.spouses.length ? preview.spouses.map(sp => d.family?.[sp.id] === 'stay' ? `${sp.name} stays in ${fromName}` : `${sp.name} moves with you`).join('; ') + (preview.kids.length ? `. ${preview.kids.map(p => p.name).join(' and ')} ${preview.spouses.some(sp => d.family?.[sp.id] === 'stay') ? `stay in ${fromName} with family` : 'move with you'}` : '') + '.' : preview.kids.length ? `${preview.kids.map(p => p.name).join(' and ')} move with you.` : '',
     preview.adultKids.length ? `${preview.adultKids.map(p => p.name).join(' and ')} stay${preview.adultKids.length === 1 ? 's' : ''} in ${fromName}.` : '',
@@ -2038,7 +2050,12 @@ export function buildMoveHomeScene(S) {
   ].filter(Boolean).join(' ');
   return { ...base, title: `Confirm: move back to ${homeName} for good`, text: summary + ' This is the point where things actually happen. Until now, nothing has changed.', choices: [
     { label: `Yes. Move back to ${homeName}`, effect: st => confirmMoveHome(st) },
-    { label: 'No. Stay where I am', effect: cancel }
+    { label: 'No. Stay where I am', effect: cancel },
+    /* Weak6-B: a wizard confirm with no way back traps a mis-tap in
+       an all-or-nothing choice. Going back re-reads the preview and
+       every decision after it; nothing has happened yet, and the
+       decisions already made are kept until they are changed. */
+    { label: 'Go back and read the decisions again', effect: st => { if (!st.pendingMoveHome) return; st.pendingMoveHome.step = 0; queueMoveHomeScene(st); } }
   ] };
 }
 export function restoreMoveHomeScene(S, saved) {
@@ -2129,11 +2146,37 @@ function confirmMoveHome(S) {
     }
   }
 
-  /* Loans keep their original currency unless converting was chosen. */
-  for (const loan of S.money.loans || []) {
-    if (loan.carId) continue;
-    if (d.loans === 'convert') delete loan.keepOriginalCurrency;
-    else loan.keepOriginalCurrency = true;
+  /* Loans keep their original currency unless converting was chosen.
+     Weak6-B payoff: the listed loans are settled in full from cash
+     before the country changes, at the balances the card named; a
+     loan already gone or already smaller is never charged twice,
+     and any balance the cash cannot reach stays on the record and
+     is said out loud rather than quietly forgiven. */
+  if (d.loans === 'payoff') {
+    let paidOff = 0;
+    for (const info of preview.loans) {
+      const loan = (S.money.loans || []).find(l => l.id === info.id && !l.carId);
+      if (!loan) continue;
+      const due = Math.max(0, Math.min(Math.round(Number(loan.balance) || 0), info.balance));
+      const pay = Math.min(due, Math.max(0, Math.floor(S.money.cash)));
+      if (pay > 0) { walletMove(S, -pay, `Paid off ${loan.label} before moving home`, 'debt'); loan.balance -= pay; paidOff += pay; }
+      if (loan.balance <= 0) recordRepaidLoan(S, loan);
+    }
+    S.money.loans = (S.money.loans || []).filter(l => (Number(l.balance) || 0) > 0);
+    const stillOwed = preview.loans.reduce((n, info) => {
+      const loan = (S.money.loans || []).find(l => l.id === info.id);
+      return n + (loan ? Math.max(0, Math.round(Number(loan.balance) || 0)) : 0);
+    }, 0);
+    recordJournal(S, stillOwed > 0
+      ? `You paid ${formatMoney(paidOff, preview.from)} off your loans before moving home. ${formatMoney(stillOwed, preview.from)} is still owed and stays on your record.`
+      : `You paid your loans off in full, ${formatMoney(paidOff, preview.from)}, before moving home. Nothing is owed on the other side.`, 'money');
+    for (const loan of S.money.loans || []) if (!loan.carId) loan.keepOriginalCurrency = true;
+  } else {
+    for (const loan of S.money.loans || []) {
+      if (loan.carId) continue;
+      if (d.loans === 'convert') delete loan.keepOriginalCurrency;
+      else loan.keepOriginalCurrency = true;
+    }
   }
 
   /* Job: notice or walk out, end-of-service and owed wages paid either way. */
@@ -2147,11 +2190,15 @@ function confirmMoveHome(S) {
     const boss = S.career.job.bossId ? S.people[S.career.job.bossId] : null;
     S.career.lastReference = d.job === 'walkout'
       ? { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Left without serving notice to move home.' }
-      : { kind: 'good', from: boss ? boss.fullName : 'Management', note: 'Served notice and left in good standing to move home.' };
-    recordJobEnd(S, d.job === 'walkout' ? 'walked_out_move_home' : 'notice_served_move_home');
+      : d.job === 'short-notice'
+        ? { kind: 'neutral', from: boss ? boss.fullName : 'Management', note: 'Agreed a shorter notice and handed over in writing to move home.' }
+        : { kind: 'good', from: boss ? boss.fullName : 'Management', note: 'Served notice and left in good standing to move home.' };
+    recordJobEnd(S, d.job === 'walkout' ? 'walked_out_move_home' : d.job === 'short-notice' ? 'short_notice_move_home' : 'notice_served_move_home');
     recordJournal(S, d.job === 'walkout'
       ? `You left ${employer} without notice to move home. End-of-service money of ${formatMoney(preview.gratuity, preview.from)} was still paid. Your reference will say you walked out.`
-      : `You served notice at ${employer} and collected ${formatMoney(preview.gratuity, preview.from)} of end-of-service money before moving home.`, 'career');
+      : d.job === 'short-notice'
+        ? `You agreed a shorter notice at ${employer}, handed over in writing, and collected ${formatMoney(preview.gratuity, preview.from)} of end-of-service money before moving home. Your reference is neutral.`
+        : `You served notice at ${employer} and collected ${formatMoney(preview.gratuity, preview.from)} of end-of-service money before moving home.`, 'career');
     S.career.employed = false;
     S.career.job = null;
   }
@@ -2302,19 +2349,64 @@ export function buildSponsorExitScene(S, exitCase) {
     recurring: true,
     sponsorExitSnapshot: exitCase,
     title: 'Your sponsor will not renew you',
-    text: `${exitCase.sponsorName} refused to renew your Iqama in ${getCountry(exitCase.country).name}. You have 60 days of grace. What is owed to you: ${owedLine}. Claim it and take the final-exit papers, or stay in the grace window and look for a new sponsor while the job record stays open.`,
+    text: `${exitCase.sponsorName} refused to renew your Iqama in ${getCountry(exitCase.country).name}. You have 60 days of grace. What is owed to you: ${owedLine}. Claim it and take the final-exit papers, stay in the grace window and look for a new sponsor while the job record stays open, or claim what is owed and use the grace window to look.`,
     choices: [
       { label: 'Claim what is owed and take final-exit papers', effect: settleExit },
       { label: 'Stay in the grace window and look for a new sponsor', effect: st => {
         if (!st.legal.sponsorExitCase) return;
         st.legal.sponsorExitCase = null;
         recordJournal(st, `You stayed in the 60-day grace window after ${exitCase.sponsorName} refused renewal, to look for a new sponsor.`, 'visa');
+      } },
+      { label: 'Claim what is owed, then look for a new sponsor in the grace window', effect: st => {
+        if (!st.legal.sponsorExitCase) return;
+        st.legal.sponsorExitCase = null;
+        const due = computeEndOfService(st);
+        if (due.eligible && due.amount > 0) walletMove(st, due.amount, `End-of-service money from ${exitCase.sponsorName}`, 'money');
+        if ((st.career.wageArrears?.amount || 0) > 0) {
+          walletMove(st, st.career.wageArrears.amount, `Owed wages paid by ${exitCase.sponsorName}`, 'money');
+          st.career.wageArrears = { amount: 0, months: 0, employer: exitCase.sponsorName, country: st.country };
+        }
+        if (st.career.job) recordJobEnd(st, 'sponsor_refused_renewal');
+        st.career.employed = false;
+        st.career.job = null;
+        recordJournal(st, `You claimed what ${exitCase.sponsorName} owed you and stayed in the 60-day grace window to look for a new sponsor. The job is ended and the money is in your account; the permit itself is not renewed.`, 'visa');
       } }
     ]
   };
 }
 export function restoreSponsorExitScene(S, saved) {
   return saved?.sponsorExitSnapshot ? buildSponsorExitScene(S, saved.sponsorExitSnapshot) : null;
+}
+
+/* Weak7-D: asking the sponsor early is a real route, not a copy of the
+   record. A written yes is kept for this sponsor and this expiry, and
+   renewal reads it instead of rolling the sponsor again. A no is also
+   kept, so the player learns it while there is still time to plan; it
+   does not end the permit by itself. Asking costs stress either way. */
+export function askSponsorRenewalConfirmation(S) {
+  const r = S?.legal?.residency;
+  if (!r || r.kind !== 'gulf_iqama' || !r.sponsorName) {
+    return { ok: false, msg: 'No Gulf sponsor is on your record to ask.' };
+  }
+  const arch = GULF_SPONSOR_ARCHETYPES[r.sponsorArchetype];
+  const confirmed = chance(S, arch ? arch.renewsPermitChance : 0.9);
+  S.player.vitals.stress = clamp(S.player.vitals.stress + 3);
+  S.legal.sponsorReview = {
+    name: r.sponsorName, permit: r.permitName,
+    expiresYear: r.expiresYear, expiresMonth: r.expiresMonth,
+    year: S.year, month: S.month, askedConfirmation: true, confirmed,
+  };
+  if (confirmed) {
+    S.legal.sponsorRenewalConfirmed = {
+      sponsorName: r.sponsorName, expiresYear: r.expiresYear,
+      expiresMonth: r.expiresMonth, year: S.year, month: S.month,
+    };
+    recordJournal(S, `You asked ${r.sponsorName} to confirm your permit renewal in writing, and they said yes. The yes is on your record for this permit.`, 'visa');
+  } else {
+    S.legal.sponsorRenewalConfirmed = null;
+    recordJournal(S, `You asked ${r.sponsorName} to confirm your permit renewal in writing, and they would not promise it. Your permit still runs to its expiry date, and you now know to plan.`, 'visa');
+  }
+  return { ok: true, confirmed };
 }
 
 export function renewCurrentPermit(st){
@@ -2338,7 +2430,11 @@ export function renewCurrentPermit(st){
  walletMove(st, -q.fee, `Renewed ${q.permitName}`, 'visa');
  if (q.kind === 'gulf_iqama' && r2.sponsorArchetype) {
    const arch = GULF_SPONSOR_ARCHETYPES[r2.sponsorArchetype];
-   if (arch && !chance(st, arch.renewsPermitChance)) {
+   const writtenYes = st.legal.sponsorRenewalConfirmed;
+   const confirmed = writtenYes && writtenYes.sponsorName === r2.sponsorName
+     && writtenYes.expiresYear === r2.expiresYear
+     && writtenYes.expiresMonth === r2.expiresMonth;
+   if (arch && !confirmed && !chance(st, arch.renewsPermitChance)) {
      recordJournal(st, `Your sponsor ${r2.sponsorName || ''} refused to renew your Iqama. You fall into the 60-day grace period.`, 'visa');
      transitionResidency(st, 'grace_period', { permitName: `${q.permitName}: Sponsor Refused Renewal (60-Day Grace)`, sponsorName: r2.sponsorName, sponsorArchetype: r2.sponsorArchetype, graceMonthsLeft: 2, force: true });
      /* The refusal is not one card home: the player chooses between
@@ -2880,7 +2976,7 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
           // real event, and each one is a distinct dated event — the
           // per-title repeat cap must not swallow the 4th renewal of a life.
           title: `${permitNow} Renewal (${q.year})`,
-          text: `Your ${permitNow} in ${countryNameInSentence(S.country)} has reached its expiry date. Renew it now for ${formatMoney(renewFee, S.country)} ${MODELLED_MARK}, or let it lapse into the two-month grace period.${kindNow === 'gulf_iqama' ? ' Renewal depends on your sponsor agreeing to renew the Iqama.' : ''}`,
+          text: `Your ${permitNow} in ${countryNameInSentence(S.country)} has reached its expiry date. Renew it now for ${formatMoney(renewFee, S.country)} ${MODELLED_MARK}, let it lapse into the two-month grace period, or return to ${countryNameInSentence(S.homeCountry)} instead.${kindNow === 'gulf_iqama' ? ' Renewal depends on your sponsor agreeing to renew the Iqama.' : ''}`,
           choices: [
             {
               label: `Renew for ${formatMoney(renewFee, S.country)} ${MODELLED_MARK}`,
@@ -2894,6 +2990,16 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
               effect: (st) => {
                 transitionResidency(st, 'grace_period', { permitName: `${permitNow} Expired (60-Day Grace)`, graceMonthsLeft: 2 });
               }
+            },
+            /* Weak6-B: renew or lapse was never the whole truth at an
+               expiry. Going home instead is the third real route, and
+               it runs the same move-home wizard as the Passport tab,
+               with its own preview and confirm before anything ends. */
+            {
+              label: `Return to ${countryNameInSentence(S.homeCountry)} instead of renewing`,
+              available: st => st.country !== st.homeCountry && st.legal.travelBanInCountry !== st.country,
+              lockReason: () => S.legal.travelBanInCountry === S.country ? 'A debt travel ban prevents departure until debts are settled.' : 'You are already in your home country.',
+              effect: (st) => { returnToHomeCountry(st); }
             }
           ]
         };}
@@ -2926,7 +3032,13 @@ function grantCitizenship(S, country) {
 function decideCitizenshipApplication(S, app) {
   const cObj = getCountry(app.destCountry);
   const smarts = S.player.smarts ?? 50;
-  const passProb = Math.min(0.92, 0.45 + smarts / 200);
+  /* Weak7-D: a preparation course paid for before applying counts at
+     this test, once, if it was for this country within two years. */
+  const prep = S.legal.citizenshipTestPrep;
+  const prepared = prep && prep.country === app.destCountry
+    && visaMonthIndex(S) - (prep.year * 12 + prep.month) <= 24;
+  if (prep && prep.country === app.destCountry) delete S.legal.citizenshipTestPrep;
+  const passProb = Math.min(0.92, 0.45 + smarts / 200 + (prepared ? 0.15 : 0));
   if (!chance(S, passProb)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
     recordJournal(S, `Your ${cObj.adjective} citizenship application was refused: you did not pass the test. You can apply again in 6 months.`, 'visa');
@@ -2943,22 +3055,31 @@ function buildCitizenshipCeremony(S, q) {
     key: `citizenship_ceremony_${q.country}`,
     category: 'visa',
     title: `${cObj.adjective} Citizenship Ceremony`,
-    text: `Your ceremony is today. You take the oath in front of the other new citizens, and your ${cObj.adjective} passport is issued.`,
+    text: `Your ceremony is today. You take the oath in front of the other new citizens, and your ${cObj.adjective} passport is issued. You may also ask for a later date, or decline the citizenship and withdraw the application; declining issues no passport and leaves your residence status unchanged.`,
     choices: [
       { label: 'Attend the ceremony and take the oath', effect: (st) => grantCitizenship(st, q.country) },
       { label: 'Ask for a later date', effect: (st) => {
           if (st.legal.citizenshipCeremony) st.legal.citizenshipCeremony.at = visaMonthIndex(st) + 2;
           recordJournal(st, 'You asked for a later citizenship ceremony date.', 'visa');
+        } },
+      /* Weak6-B: attend or postpone assumed the answer was yes.
+         Declining is a real legal act with a real cost: the passed
+         application is withdrawn, no passport is issued, and the
+         offer only returns through a fresh application. */
+      { label: `Decline ${cObj.adjective} citizenship and withdraw`, effect: (st) => {
+          delete st.legal.citizenshipCeremony;
+          st.legal.citizenshipDeclined = { country: q.country, year: st.year, month: st.month };
+          recordJournal(st, `You declined ${cObj.adjective} citizenship at the ceremony and withdrew the application. No passport was issued, and your residence status is unchanged.`, 'visa');
         } }
     ]
   };
 }
 
-function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountry(q.country),citFee=q.fee;return {
+function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountry(q.country),citFee=q.fee,prepFee=Math.round(citFee/2),prep=S.legal.citizenshipTestPrep,prepared=prep&&prep.country===q.country&&visaMonthIndex(S)-(prep.year*12+prep.month)<=24;return {
         key: `citizenship_offer_${q.year}`,
         category: 'visa',
         title: `Apply for ${cObj.adjective} Citizenship? (${q.year})`,
-        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, so you can apply. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused.${S.country === 'deu' ? (S.year > 2024 || (S.year === 2024 && S.month >= 7) ? ' Since July 2024 you can keep your other citizenships.' : ' Before July 2024 you must give up your other citizenships, with some legal exceptions.') : ''} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
+        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, so you can apply. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused. A preparation course first costs ${formatMoney(prepFee, S.country)} ${MODELLED_MARK}, puts the application off to next year, and makes passing more likely if you apply within two years.${S.country === 'deu' ? (S.year > 2024 || (S.year === 2024 && S.month >= 7) ? ' Since July 2024 you can keep your other citizenships.' : ' Before July 2024 you must give up your other citizenships, with some legal exceptions.') : ''} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
         choices: [
           {
             label: `Apply now (${formatMoney(citFee, S.country)} ${MODELLED_MARK})`,
@@ -2975,6 +3096,21 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
             label: 'Defer, stay a permanent resident for now',
             effect: (st) => {
               recordJournal(st, 'Deferred the citizenship application. It will be offered again next year.', 'visa');
+            }
+          },
+          /* Weak7-D: apply now or wait was not the whole choice. Paying
+             to prepare trades money and a year for a better test. */
+          {
+            label: `Take a preparation course first · ${formatMoney(prepFee, S.country)}`,
+            available: st => st.money.cash >= prepFee && !prepared,
+            lockReason: () => prepared
+              ? 'You already took a preparation course for this test within the last two years.'
+              : `The preparation course is ${formatMoney(prepFee, S.country)} and you hold ${formatMoney(S.money.cash, S.country)} in cash.`,
+            effect: (st) => {
+              walletMove(st, -prepFee, `${cObj.adjective} citizenship test preparation course`, 'visa');
+              st.legal.citizenshipTestPrep = { country: q.country, year: st.year, month: st.month, fee: prepFee };
+              st.player.vitals.stress = clamp(st.player.vitals.stress + 2);
+              recordJournal(st, `You paid ${formatMoney(prepFee, st.country)} for a ${cObj.adjective} citizenship test preparation course and put the application off to next year. The preparation counts if you apply within two years.`, 'visa');
             }
           }
         ]

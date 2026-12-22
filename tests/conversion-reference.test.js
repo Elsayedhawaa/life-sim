@@ -18,6 +18,9 @@ const build = (typeId) => {
   S.year = 1998; S.month = 8; S.player.age = 30; S.money.cash = 1e9; S.city = 'Cairo'; S.country = 'egy';
   B.createBusiness(S, typeId, 'T', { mode: 'full_time' });
   const biz = S.career.businesses.at(-1);
+  /* Weak2 repin: this fixture reads a settled month, so age it past the opening ramp and restock to the settled door. */
+  biz.foundedYear -= 2; if (biz.premises) biz.premises.rentedYear = (biz.premises.rentedYear ?? S.year) - 2;
+  if (biz.shelf) for (const k of Object.keys(biz.shelf)) biz.shelf[k] *= 2;
   const pl = computeBusinessMonthFull(S, biz);
   return { S, biz, pl };
 };

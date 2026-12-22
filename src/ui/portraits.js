@@ -355,6 +355,7 @@ export function resolveInkPortraitFile(person, opts = {}) {
 
 const PAPER_WASH_TINTS = ['#FAF6EE', '#F6F8F3', '#FBF4E7', '#F9F3EE', '#F3F6F9', '#F8F5EC'];
 
+let portraitSeq = 0;
 export function renderPortraitSvg(person, size = 64, opts = {}) {
   if (!person) return '';
   const app = person.appearance || {};
@@ -362,7 +363,7 @@ export function renderPortraitSvg(person, size = 64, opts = {}) {
   const gender = person.gender || 'm';
   const seed = Number(app.seed || 17);
   const h = hashPersonIdentity(person);
-  const uid = `${String(person.id || 'p').replace(/[^a-zA-Z0-9_-]/g, '')}_${size}_${h % 9973}`;
+  const uid = `${String(person.id || 'p').replace(/[^a-zA-Z0-9_-]/g, '')}_${size}_${h % 9973}_${++portraitSeq}`; /* Weak4-D: same person drawn twice on one screen (cast strip + card, banner + passport) printed duplicate SVG ids; a per-render sequence keeps each def its own */
 
   /* DEFAULT: Hand-Drawn Fine-Line Fountain-Pen Ink & Watercolor Wash Portrait! */
   if (app.portraitMode !== 'vector' && resolveInkPortraitFile(person, opts)) {

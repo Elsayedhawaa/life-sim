@@ -5,6 +5,7 @@ import{employerFoundedYear,employerDisplayName,employerEraFrom,isPlaceholderEmpl
 import { EXTRA_COMPANIES_E } from '../data/countryDepth.js';
 import { islamicBankingEntry } from '../data/islamicBankingBasis.js';
 import { worldEventEffects } from './worldEvents.js';
+import { bestBankCdRate, personalLoanRate } from './economyEngine.js';
 import { jobReach } from './commute.js';
 import { isSeriousCondition } from './mortalityModel.js';
 import { payShape, payRatio } from './payShape.js';
@@ -31,7 +32,7 @@ import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed } from '../core/schema.js';
 import { isInJail } from './jail.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords } from '../data/countries.js';
-import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
+import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, eraUsdCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
 import {
   MAJORS,
   CAREER_TRACKS,
@@ -2422,9 +2423,9 @@ export function employerHealthCover(S) {
    tab can never disagree about them. Industry comes from the same merged
    tracks the job card reads, so the perk line and the eligibility check
    are the same condition.
-   Staff loan (finance / banking jobs): bank staff borrow at the bank's
-   own 1-year deposit rate — no markup — while anyone else pays that rate
-   + 5.5 points (the same formula takePersonalLoan charges). The rate is
+   Staff loan (finance / banking jobs): bank staff borrow at about the
+   bank's own 1-year certificate rate (floored just over it, weak4),
+   while anyone else pays the deposit anchor + 5.5 points + shift. The rate is
    derived from the country's own deposit rates for this era, never typed
    in. takeStaffLoan in economyEngine.js books the loan at this rate.
    Staff treatment (medicine / nursing jobs): hospital staff get private
@@ -2436,11 +2437,21 @@ export function staffLoanTerms(S) {
   const industry = job ? (getMergedCareerTracks(S.year)[job.track] || {}).industry || 'general' : 'general';
   const eligible = !!(S.career?.employed && job && (industry === 'finance' || industry === 'banking' || job.track === 'finance'));
   const rates = eraDepositRates(S.country, S.year);
-  const staffRate = Number(rates.cd1Yr.toFixed(4));
-  /* v404 review fix: the "usual personal rate" shown next to the staff rate is personalLoanRate's
-     formula (cd1Yr + margin + world-event shift), so the staff card and the personal loan cards
-     name the same number. Before this, the shift was missing here and the two disagreed. */
-  const standardRate = Number((rates.cd1Yr + 0.055 + (worldEventEffects(S, S.country).rateShift || 0)).toFixed(4));
+  /* Weak4 balance probes: the raw cd1Yr anchor ignored the bank's
+     own rate factor and the world-event shift the certificate
+     actually pays, so in Egypt staff borrowed at 14% against a
+     24.8% certificate (borrow-to-print). Weak5-D: the floor reads
+     the BEST certificate rate in the country, not the borrower's
+     current bank — switching banks after borrowing is free, so a
+     floor on the low bank still printed (Egypt 2025 staff 16.9%
+     against a 27.7% certificate one switch away). Staff floors at
+     best + 0.5pp, still under the standard personal rate, which
+     floors at best + 1.5pp. */
+  const staffRate = Number(Math.max(rates.cd1Yr, bestBankCdRate(S) + 0.005).toFixed(4));
+  /* The "usual personal rate" is personalLoanRate itself, so the staff
+     card and the personal loan cards name the same number the booking
+     charges (v404; the formula copy here is gone, weak5-D). */
+  const standardRate = personalLoanRate(S);
   return { eligible, staffRate, standardRate };
 }
 
@@ -2482,7 +2493,75 @@ export function syncEmployerBenefits(S) {
    monthly tick and by the Career tab render — both read the same object. */
 var _promotionEligibility; // var: set during a circular module load, before this line runs
 export function registerPromotionEligibility(fn) { _promotionEligibility = fn; }
+var _seniorRungActions;
+export function registerSeniorRungActions(actions) { _seniorRungActions = actions; }
 export const SENIOR_RUNG_LEVEL = 3; // design: rungs at or above this level need an application
+
+/* Weak7-D: eligibility for a senior rung is a decision, not a notice.
+   Apply now and face the interview, pay for a short course first and
+   apply stronger later, or stay in this rung for now. The course and
+   the application are the Career tab's own actions, registered by
+   careerActions because that module imports this one. */
+export function buildSeniorRungScene(S, snapshot = null) {
+  const job = S?.career?.job;
+  if (!job || !S.career.employed) return null;
+  const track = getMergedCareerTracks(S.year)[job.track];
+  const nextRung = track?.rungs?.[job.level + 1];
+  if (!nextRung || nextRung.level < SENIOR_RUNG_LEVEL) return null;
+  const snap = snapshot || { track: job.track, level: nextRung.level, employer: job.employer, year: S.year };
+  if (snap.track !== job.track || snap.level !== nextRung.level || snap.employer !== job.employer) return null;
+  const courseFee = Math.round(eraUsdCost(400, S.country, S.year));
+  const courseDone = (job.actionState?.training || [])
+    .some((t) => t.kind === 'course' && t.year === S.year && t.month === S.month);
+  const elig = _promotionEligibility ? _promotionEligibility(S) : null;
+  return {
+    key: `senior_rung_ready_${job.track}_${nextRung.level}_${snap.year}`,
+    baseId: 'senior_rung_ready', category: 'career', urgent: true,
+    maxPerLife: 99, recurring: true, seniorRungSnapshot: snap,
+    title: `You Are Eligible for ${nextRung.title}`,
+    text: `You meet the requirements for ${nextRung.title} at ${job.employer}. This step is not automatic. Applying now opens an interview with your manager. A short course first costs ${formatMoney(courseFee, S.country)} and a month of evenings, and counts toward the rung. Staying in your current rung leaves the step for a later review, and you can also apply later under Career.`,
+    choices: [
+      {
+        label: `Apply for ${nextRung.title} now`,
+        available: () => !!(_seniorRungActions?.apply && elig?.eligible),
+        lockReason: () => elig && !elig.eligible
+          ? `You cannot apply yet: ${elig.missing.join('; ')}.`
+          : 'The promotion application is not open right now.',
+        effect: (st) => {
+          const r = _seniorRungActions?.apply(st);
+          if (r?.ok && st.career.job) {
+            st.career.job.seniorDecision = { level: nextRung.level, year: st.year, month: st.month, choice: 'applied' };
+          } else if (r?.msg) recordJournal(st, r.msg, 'career');
+        },
+      },
+      {
+        label: `Take a short course first · ${formatMoney(courseFee, S.country)}`,
+        available: (st) => !!_seniorRungActions?.train && st.money.cash >= courseFee && !courseDone,
+        lockReason: () => courseDone
+          ? 'You already took a short course this month.'
+          : `The course is ${formatMoney(courseFee, S.country)} and you hold ${formatMoney(S.money.cash, S.country)} in cash.`,
+        effect: (st) => {
+          const r = _seniorRungActions?.train(st, 'course');
+          if (r?.ok && st.career.job) {
+            st.career.job.seniorDecision = { level: nextRung.level, year: st.year, month: st.month, choice: 'course_first' };
+          } else if (r?.msg) recordJournal(st, r.msg, 'career');
+        },
+      },
+      {
+        label: 'Stay in my current rung for now',
+        effect: (st) => {
+          if (!st.career.job) return;
+          st.career.job.seniorDecision = { level: nextRung.level, year: st.year, month: st.month, choice: 'stayed' };
+          st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
+          recordJournal(st, `You met the bar for ${nextRung.title} at ${job.employer} and chose to stay in your current rung for now. The step stays open at a later review.`, 'career');
+        },
+      },
+    ],
+  };
+}
+export function restoreSeniorRungScene(S, saved) {
+  return saved?.seniorRungSnapshot ? buildSeniorRungScene(S, saved.seniorRungSnapshot) : null;
+}
 
 export function jobEmploymentFraction(job) {
   return job?.employmentFraction === 0.45 || /^part-time/i.test(job?.title || '') ? 0.45 : 1;
@@ -3628,12 +3707,8 @@ export function tickCareerMonthly(S) {
         if (job.seniorPromptLevel !== nextRung.level || (job.seniorPromptYear || 0) < S.year) {
           job.seniorPromptLevel = nextRung.level;
           job.seniorPromptYear = S.year;
-          queueScene(S, {
-            key: `senior_rung_ready_${job.track}_${nextRung.level}_${S.year}`, baseId: 'senior_rung_ready', category: 'career', urgent: true, maxPerLife: 99, recurring: true,
-            title: `You Are Eligible for ${nextRung.title}`,
-            text: `You meet the requirements for ${nextRung.title} at ${job.employer}. This step is not automatic: open the Career tab and choose Apply, which opens an interview with your manager. You can also look for the title at another employer.`,
-            choices: [{ label: 'Understood', dismiss: true }],
-          }, true);
+          const seniorScene = buildSeniorRungScene(S);
+          if (seniorScene) queueScene(S, seniorScene, true);
         }
       }
     }
@@ -3900,17 +3975,9 @@ export function buildHealthcareGraduateScene(S,q){
      recordLicenceEarned(st,lic);
    }
  };
- const scene={
-          key: `egy_takleef_${q.year}`,
-          category: 'career',
-          title: syndicate?`${syndicate.name} and ${assignment}`:assignment,
-          text: `You finished your degree at ${q.uniName}. The Ministry of Health offers you a first job at ${formatMoney(takleefPay, 'egy')} a month.${syndicate?` You can also register with the ${syndicate.name}.`:''}`,
-          choices: [
-            {
-              label: syndicate?`Register with the ${syndicate.name} and accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`:`Accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`,
-              effect: (st) => {
+ const acceptJob=(st,doRegister)=>{
                 ensureExtendedState(st);
-                register(st);
+                if(doRegister)register(st);
                 st.career.employed = true;
                 st.career.job = {
                   employer: 'Ministry of Health / Kasr Al-Ainy',
@@ -3927,8 +3994,17 @@ export function buildHealthcareGraduateScene(S,q){
                 recordJobStart(st, st.career.job);
                 getJobContract(st);
                 syncEmployerBenefits(st);
-                recordJournal(st, `${syndicate?`Registered with the ${syndicate.name} and reported`:'Reported'} for the ${assignment}.`, 'career');
-              }
+                recordJournal(st, doRegister&&syndicate?`Registered with the ${syndicate.name} and reported for the ${assignment}.`:`Reported for the ${assignment}${syndicate?` without registering with the ${syndicate.name} yet`:''}.`, 'career');
+              };
+ const scene={
+          key: `egy_takleef_${q.year}`,
+          category: 'career',
+          title: syndicate?`${syndicate.name} and ${assignment}`:assignment,
+          text: `You finished your degree at ${q.uniName}. The Ministry of Health offers you a first job at ${formatMoney(takleefPay, 'egy')} a month.${syndicate?` You can also register with the ${syndicate.name}.`:''}`,
+          choices: [
+            {
+              label: syndicate?`Register with the ${syndicate.name} and accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`:`Accept the ${assignment} (${formatMoney(takleefPay, 'egy')}/mo)`,
+              effect: (st) => acceptJob(st,true)
             },
             {
               label: syndicate?`Register with the ${syndicate.name} only, and turn down the Ministry job`:'Turn down the Ministry job',
@@ -3938,7 +4014,11 @@ export function buildHealthcareGraduateScene(S,q){
                 st.player.vitals.smarts = clamp(st.player.vitals.smarts + 3);
                 recordJournal(st, `${syndicate?`Registered with the ${syndicate.name} and turned`:'Turned'} down the Ministry job.`, 'career');
               }
-            }
+            },
+            ...(syndicate?[{
+              label: `Accept the ${assignment} now, register with the ${syndicate.name} later`,
+              effect: (st) => acceptJob(st,false)
+            }]:[])
           ]
         };
  scene.healthcareGraduateSnapshot=q;

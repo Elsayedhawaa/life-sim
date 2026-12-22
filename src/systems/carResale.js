@@ -71,7 +71,15 @@ function applyResaleCaps(S, car, value) {
   const heldYears = boughtYear > 0 && Number(S?.year) > 0 ? Number(S.year) - boughtYear : 0;
   const modelYear = carModelYear(car);
   const carAge = modelYear && Number(S?.year) > 0 ? Number(S.year) - modelYear : heldYears;
-  if (paid > 0 && boughtYear > 0 && Number(S?.year) > 0 && boughtYear >= Number(S.year) && v > paid) {
+  /* Weak3-E: the cap is a rolling year, not a calendar year. Bought
+     in December and sold in January, the old calendar cap had already
+     expired and the Egyptian curve paid 750,000 for a Sunny bought
+     all-in for 709,897 a month earlier — a repeatable flip. Held
+     twelve months or less, resale cannot pass the price paid. */
+  const heldMonths = boughtYear > 0 && Number(S?.year) > 0
+    ? (Number(S.year) - boughtYear) * 12 + (Number(S?.month) || 1) - (Number(car?.boughtMonth) || 1)
+    : null;
+  if (paid > 0 && heldMonths != null && heldMonths <= 12 && v > paid) {
     v = paid; capped = 'bought-this-year';
   } else if (paid > 0 && (heldYears >= 15 || carAge >= 20) && v > paid) {
     /* A car held for decades, or decades old, does not sell above what
@@ -106,7 +114,16 @@ export function carResaleLocal(S, car) {
   const modelYear = carModelYear(car);
   const curve = modelYear ? usedResaleFor(carModelName(car), modelYear) : { ok: false, reason: 'no_year' };
   if (curve.ok) {
-    const { value, capped } = applyResaleCaps(S, car, curve.value);
+    /* Weak3-E: the curve is a Dec-2026 read of asking prices by model
+       year. Read frozen in a later year it priced a five-year-old car
+       at its one-year-old median forever (a 2025 Sunny at 750,000 in
+       2030, above its 2025 purchase price). Past the read year the
+       median ages at the same 12%/yr the book-value cap steps down
+       outside Egypt; before it, the sourced figure stands as read. */
+    const agedValue = Number(S?.year) > 2026
+      ? Math.round(curve.value * Math.pow(0.88, Number(S.year) - 2026))
+      : curve.value;
+    const { value, capped } = applyResaleCaps(S, car, agedValue);
     if (!capped) return { ...curve, value };
     return { ...curve, value, capped,
       label: capped === 'new-list'

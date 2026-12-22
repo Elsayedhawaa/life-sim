@@ -31,6 +31,7 @@ import {
 import {
   getMergedCareerTracks,
   registerPromotionEligibility,
+  registerSeniorRungActions,
   getRequiredForeignBoardForJob,
   getJobContract,
   jobEmploymentFraction,
@@ -945,6 +946,8 @@ export function applyPromotion(S) {
     : `Promotion interview scheduled with ${bossName}. It waits behind the card on screen; answer that first, then the interview.` };
 }
 
+registerSeniorRungActions({ apply: applyPromotion, train: trainQualify });
+
 function decidePromotion(S, approach) {
   const job = S.career.job;
   if (!job) return;
@@ -1448,6 +1451,18 @@ export function buildCareerWarningScene(S,snapshot){
             rememberDeed(stt, b, 'warning_appeal_failed', 'You appealed a warning and it was refused.', { respect: -3, resentment: 4 });
             recordJournalCapped(stt, 'warning_appeal_lost', [`You appealed the warning and ${boss.firstName} refused. The warning stands.`, `${boss.firstName} refused the appeal. The warning stands.`, `Your appeal was turned down and the warning stayed on file.`], 'career', 3);
           }
+        }
+      },
+      {
+        label: 'Accept it, and ask for written targets and support',
+        effect: (stt) => {
+          if(!stt.career.job||stt.career.job.employer!==employer||(jobId&&stt.career.job.id!==jobId)||!stt.people[bossId]?.alive)return;
+          stt.career.reviewReplies??={};const replyKey=(snapshot.warnings!==undefined?'warning_'+warnings+(snapshot.seq?'#'+snapshot.seq:''):'review')+'_'+employer+'_'+year;if(stt.career.reviewReplies[replyKey]){recordJournal(stt,`You had already answered this at ${employer} in ${year}. Nothing changed.`,'career');return;}stt.career.reviewReplies[replyKey]=true;
+          const b = stt.people[bossId];
+          if (b) rememberDeed(stt, b, 'warning_targets', 'You accepted a formal warning and asked for written targets and support.', { respect: 3 });
+          stt.career.job.performance = clamp(stt.career.job.performance + 1, 0, 95);
+          stt.player.vitals.stress = clamp(stt.player.vitals.stress + 2);
+          recordJournal(stt, `You accepted the formal warning from ${boss.firstName} and asked for the targets in writing, with the support to meet them. The warning stands; so does the plan.`, 'career');
         }
       }
     ]

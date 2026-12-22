@@ -88,9 +88,17 @@ export const CITY_BANNER = {
 export function cityBannerFor(city) {
   return CITY_BANNER[String(city || '').trim().toLowerCase()] || null;
 }
+/* A placeholder is not a city: "Unspecified district" is the unknown-city
+   record, and an unknown city refuses nothing (see BANNER_CITIES above).
+   Treating the placeholder as a real place refused the country's own
+   scene and dropped a Paris or Stockholm life to the neutral modern-city
+   picture, while a named other city (Lyon, Abu Dhabi) is still refused. */
+export function isUnknownCity(city) {
+  return !String(city || '').trim() || /^(unspecified|unknown)\b/i.test(String(city).trim());
+}
 export function bannerFitsCity(file, city) {
   const cities = BANNER_CITIES[file];
-  if (!cities || !String(city || '').trim()) return true;
+  if (!cities || isUnknownCity(city)) return true;
   return cities.some(c => c.toLowerCase() === String(city).trim().toLowerCase());
 }
 /* Every picture in these pools carries no tag: it is an interior, an object or a generic scene, so it fits any country.

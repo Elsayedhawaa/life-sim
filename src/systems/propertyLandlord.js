@@ -1537,6 +1537,7 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       text: `${t.name} (${t.jobTitle} at ${t.employer}) lost their job and cannot pay the ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} monthly rent in full. They owe nothing yet, but next month's rent will fall short. Giving them time costs you the shortfall each month; forcing out costs ${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country).costRentMonths), S.country)} in court costs and takes ${evictionLawFor(prop.country || S.country).noticeMonths + evictionLawFor(prop.country || S.country).courtMonths} months, during which they pay nothing.`,
       choices: [
         { label: 'Give them 3 months to find work (they pay what they can; you cover the shortfall)', effect: () => giveTenantTime(S, prop.id) },
+        { label: 'Give them 1 month to find work, then decide again', effect: () => giveTenantTime(S, prop.id, 1) },
         { label: `Start forcing out (${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country).costRentMonths), S.country)}, ${evictionLawFor(prop.country || S.country).noticeMonths + evictionLawFor(prop.country || S.country).courtMonths} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) }
       ]
     },{kind:'job',propId:prop.id,tenantId:t.personId}));
@@ -2398,7 +2399,7 @@ function offerArrearsDecision(S, prop, t, rentOwed, force = false) {
 /* ------------------------------------------------------------------ *
    The tenant lost their job — the player's decision.
    ------------------------------------------------------------------ */
-export function giveTenantTime(S, propId) {
+export function giveTenantTime(S, propId, months = 3) {
   ensureExtendedState(S);
   const prop = findPropertyOrUnit(S, propId);
   if (!prop) return { ok: false, msg: 'Property not found.' };
@@ -2409,16 +2410,16 @@ export function giveTenantTime(S, propId) {
   if (soldRefusal) return soldRefusal;
   /* v676cn - THE GRANT IS STORED ONCE AND NEVER DECREMENTED. The card printed graceMonthsLeft as if it were what the player gave,
      so a grace two months in read "You gave them 1 month". The count that runs down and the count that was granted are two facts. */
-  L.tenant.graceMonthsLeft = 3;
-  L.tenant.graceMonthsGiven = 3;
+  L.tenant.graceMonthsLeft = months;
+  L.tenant.graceMonthsGiven = months;
   /* a fresh grant clears the record of an earlier one ending early, so the card never mixes two grants */
   L.tenant.graceEndedEarly = null;
   /* v676ck - THE LEASE REMEMBERS THAT IT WAS ANSWERED. Without it the lease end cannot tell a player who never answered from one
      who gave three months and got none, and it wrote the wrong reason for the second. */
   if (L.lease) L.lease.timeGiven = true;
   L.tenant.relationship = clamp(L.tenant.relationship + 10);
-  recordJournal(S, `You gave ${L.tenant.name} 3 months to find new work at ${prop.name}. They will pay what they can meanwhile, and the shortfall comes out of your pocket.`, 'money');
-  return { ok: true, msg: `${L.tenant.name} has 3 months to find work. They pay what they can; you cover the rest.` };
+  recordJournal(S, `You gave ${L.tenant.name} ${months} month${months === 1 ? '' : 's'} to find new work at ${prop.name}. They will pay what they can meanwhile, and the shortfall comes out of your pocket.`, 'money');
+  return { ok: true, msg: `${L.tenant.name} has ${months} month${months === 1 ? '' : 's'} to find work. They pay what they can; you cover the rest.` };
 }
 
 export function startEviction(S, propId) {
@@ -2698,7 +2699,7 @@ export function endTenancy(S, prop, reason = 'left') {
   queueScene(S, decorateLandlordScene(S, {
     key:`deposit_${prop.id}_${S.year}_${S.month}`,category:'money',title:`Deposit · ${prop.name}`,
     text:`Damage ${formatMoney(total,S.country)} · Deposit ${formatMoney(depositLocal,S.country)} · Uncovered ${formatMoney(Math.max(0,total-deductible),S.country)}.`,
-    choices:[{label:`Deduct ${formatMoney(deductible,S.country)} · Return ${formatMoney(remainder,S.country)}`,effect:()=>settleDeposit(S,prop.id,'keep')},{label:`Return full ${formatMoney(depositLocal,S.country)}`,effect:()=>settleDeposit(S,prop.id,'return')}]
+    choices:[{label:`Deduct ${formatMoney(deductible,S.country)} · Return ${formatMoney(remainder,S.country)}`,effect:()=>settleDeposit(S,prop.id,'keep')},{label:`Return full ${formatMoney(depositLocal,S.country)}`,effect:()=>settleDeposit(S,prop.id,'return')},{label:`Deduct half the damage, ${formatMoney(Math.round(deductible/2),S.country)} · Return ${formatMoney(depositLocal-Math.round(deductible/2),S.country)}`,effect:()=>settleDeposit(S,prop.id,'half')}]
   },{kind:'deposit',propId:prop.id,settlement:L.depositSettlement}));
   return { ok: true, msg: `${name} left. Damage of ${formatMoney(total, S.country)}, decide what happens to the deposit.`, deductions, totalLocal: total, remainderLocal: remainder };
 }
@@ -2757,6 +2758,17 @@ export function settleDeposit(S, propId, choice) {
     st.status = 'returned';
     recordJournal(S, `You returned ${st.tenantName}'s full ${formatMoney(st.depositLocal, S.country)} deposit for ${prop.name}, damage and all.`, 'money');
     return { ok: true, msg: `Returned the full ${formatMoney(st.depositLocal, S.country)} deposit.` };
+  }
+  if (choice === 'half') {
+    const kept = Math.round(Math.min(Math.max(0,st.totalLocal||0),Math.max(0,st.depositLocal||0)) / 2);
+    const returned = Math.max(0, st.depositLocal - kept);
+    if (returned > 0) payDepositOut(S, returned, `Deposit returned to ${st.tenantName} after half the damage was deducted. ${prop.name}`);
+    L.deposit.held = false;
+    L.deposit.keptLocal = kept;
+    L.deposit.returnedLocal = returned;
+    st.status = 'half';
+    recordJournal(S, `You deducted half the damage from ${st.tenantName}'s deposit at ${prop.name}, ${formatMoney(kept, S.country)}, and returned ${formatMoney(returned, S.country)}. The rest of the damage is your cost.`, 'money');
+    return { ok: true, msg: `Kept ${formatMoney(kept, S.country)} for half the damage, returned ${formatMoney(returned, S.country)}.` };
   }
   if(choice==='court')return{ok:false,msg:'Court review unavailable: this case has no evidence or collection process. No fee charged.'};
   return { ok: false, msg: 'Choose what to do with the deposit: keep it, return it, or go to court.' };

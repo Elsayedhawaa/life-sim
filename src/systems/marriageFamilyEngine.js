@@ -1,5 +1,5 @@
 import {noteSocialContact} from './socialEnergy.js';
-import {courtshipState,tickCourtship} from './courtshipLife.js';
+import {courtshipState,tickCourtship,answerEndingMessage} from './courtshipLife.js';
 import{tickSpouseAutonomy,spouseMind}from './spouseAutonomy.js';
 import{ensureTryingBySpouse,tryingWithSpouse,setTryingWithSpouse,clearAllTrying}from './personMind.js';
 import{fileFamilyCase,tickRelationshipProgression}from './relationshipProgression.js';
@@ -770,16 +770,17 @@ export function buildEngagementCancellationScene(S, partnerId, at) {
   const partner = S.people[partnerId];
   const couple = (S.marriage.couples || []).find(c => c.partners?.includes(partnerId)
     && c.stage === 'ended' && c.consentCollapse && c.consentCollapse.at === at);
-  if (!partner || !couple) return null;
+  if (!partner || !couple || partner.courtship?.endingRead) return null;
   return {
     key: `engagement_cancelled_${partnerId}_${at}`, recurring: true,
     engagementCancellation: { partnerId, at },
     category: 'relationship', title: `${partner.firstName} Called Off the Wedding`,
-    text: couple.consentCollapse.line,
-    choices: [{ label: 'Read it', effect: (st) => {
-      const c = st.people[partnerId]?.courtship;
-      if (c && c.endedAt === at) c.endingRead = true;
-    } }]
+    text: `${couple.consentCollapse.line} How you answer is yours to choose, and ${partner.firstName} will remember it.`,
+    choices: [
+      { label: 'Read it and say nothing', effect: (st) => answerEndingMessage(st, st.people[partnerId], at, 'read', 'the wedding was called off') },
+      { label: 'Send a kind closing message', effect: (st) => answerEndingMessage(st, st.people[partnerId], at, 'kind', 'the wedding was called off') },
+      { label: 'Send an angry message', effect: (st) => answerEndingMessage(st, st.people[partnerId], at, 'angry', 'the wedding was called off') },
+    ]
   };
 }
 export function restoreEngagementCancellationScene(S, saved) {
@@ -1494,6 +1495,19 @@ export function tickMarriageAndFamilyMonthly(S) {
               effect: (st) => {
                 initiateDivorce(st, sp.id, 'mutual_breakdown');
               }
+            },
+            {
+              label: 'Live apart for a while and decide with clear heads',
+              effect: (st) => {
+                sp.relationshipProgress = sp.relationshipProgress || { stage: 'together' };
+                sp.relationshipProgress.stage = 'separated';
+                sp.relationshipProgress.separatedBy = 'mutual';
+                sp.relationshipProgress.separatedAt = st.year * 12 + (st.month || 1);
+                sp.householdWith = sp.id;
+                sp.rel.resentment = clamp(sp.rel.resentment - 10);
+                st.player.vitals.stress = clamp(st.player.vitals.stress + 4);
+                recordJournal(st, `You and ${sp.firstName} agreed to live apart for a while instead of ending the marriage that night. No divorce was filed; the distance is the decision for now.`, 'relationship');
+              }
             }
           ]
         });
@@ -1920,7 +1934,12 @@ export function buildAdultChildDisagreementScene(S, childId, topicId, at) {
         effect: (st) => { const c = st.people[childId]; if (!c) return;
           c.rel.affection = clamp(c.rel.affection - 6); c.rel.trust = clamp(c.rel.trust - 4);
           c.rel.resentment = clamp((c.rel.resentment || 0) + 10);
-          recordJournal(st, `You held your line with ${c.firstName}. The argument ended; the distance did not.`, 'family'); } }
+          recordJournal(st, `You held your line with ${c.firstName}. The argument ended; the distance did not.`, 'family'); } },
+      { label: 'Agree a trial period, then talk again honestly',
+        effect: (st) => { const c = st.people[childId]; if (!c) return;
+          c.rel.affection = clamp(c.rel.affection + 2); c.rel.trust = clamp(c.rel.trust + 2);
+          c.rel.resentment = clamp((c.rel.resentment || 0) - 2);
+          recordJournal(st, `You and ${c.firstName} agreed a trial period: their choice gets a fair run, and you talk again honestly after it. Neither of you surrendered; both of you listened.`, 'family'); } }
     ] };
 }
 export function restoreAdultChildDisagreementScene(S, saved) {

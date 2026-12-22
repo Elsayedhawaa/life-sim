@@ -18,7 +18,7 @@ function assertLedgerMonth(S, biz, pl) {
   assert.equal(pl.pricedBy, 'ledger', biz.typeId + ' settles from its catalogue');
   assert.ok(pl.goods !== null && pl.goods >= 0, biz.typeId + ' charges the goods it sold');
   assert.ok(Array.isArray(pl.overheads) && pl.overheads.length > 0, biz.typeId + ' names its overheads');
-  assert.equal(pl.costs, pl.rent + pl.wages + pl.other + pl.remote + pl.manager + pl.courier, biz.typeId + ' costs are the named lines and nothing else');
+  assert.equal(pl.costs, pl.rent + pl.wages + pl.other + pl.remote + pl.manager + (pl.employerCosts || 0) + pl.courier, biz.typeId + ' costs are the named lines and nothing else');
   assert.equal(pl.profit, pl.revenue - pl.costs, biz.typeId + ' profit is revenue less cost');
   const oh = businessOverheads(S, biz, { takings: pl.revenue, goods: pl.goods, spoilage: pl.spoilage });
   assert.equal(pl.other, Math.max(0, Math.round(pl.goods + oh.total)), biz.typeId + ' other is the goods it sold plus its named overheads');

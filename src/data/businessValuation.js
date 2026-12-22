@@ -37,9 +37,17 @@ export function keepCapitalCurrent(S, biz) {
    month (33.6 x the profit), and two loss-makers with the same set-up shared a value exactly because a loss read as zero.
    Now the term is the average of the newest 12 settled months (biz.history stores up to 24), divided by the months that
    settled: a month that never happened is not a month that earned nothing, and only a month that settled at zero counts
-   as a zero. The multiple ramps in linearly with the evidence behind it, 33.6 x min(1, settledMonths / 12), so a young
-   business is not priced on one month as if it were a year. A losing average still adds nothing: the asset floor holds,
-   because salvage prices the downside at 0.5 x capital and a value under liquidation would contradict the exit. */
+   as a zero. The multiple ramps in linearly with the evidence behind it, so a young business is not priced on one month
+   as if it were a year. A losing average still adds nothing: the asset floor holds, because salvage prices the downside
+   at 0.5 x capital and a value under liquidation would contradict the exit.
+   Weak7-A: the sale value is an SDE multiple, not capital PLUS a multiple. 0.7 x capital + 2.8 years of profit
+   double-counted the same money (a Saudi cafe returned 1.92x its launch capital on sale after one year, 2.19x with
+   the year's net). A buyer pays for earnings OR for the assets, whichever is worth more: value is the greater of
+   the 0.5 x capital asset floor (the salvage line) and 2.4 x annualised average net (MODELLED SDE multiple, in the
+   real 2-3x range for a small cafe/shop; the game's net is after staff wages, so no owner-salary addback is
+   modelled), plus retained cash and assets, which are real separate pools. An immediate sale therefore returns
+   the floor, never a flip profit. capitalLine stays the 0.7 x capital BOOK carrying line for net worth (v767);
+   it is no longer added into the sale price. */
 function settledRows(rows, cap) {
   const out = [];
   for (const row of (Array.isArray(rows) ? rows : [])) {
@@ -60,12 +68,13 @@ function settledRows(rows, cap) {
    took 30,000,000 off his net worth. The parts are computed here once, and the card, the sale and net worth all read them:
    - a construction company: gear at its condition + brand + 24 x ramp x the average kept of its settled months + the money
      in its account, named as its own line, because a buyer gets that money too;
-   - every other business: 0.7 x capital + 33.6 x ramp x the average of its settled months + retained cash + assets. */
+   - every other business: the greater of the 0.5 x capital asset floor and 2.4 x annualised average net (ramped
+     by settled months), + retained cash + assets (weak7-A SDE valuation; see above). */
 function isSiteCompany(biz) {
   return !!biz && (biz.enterprise?.sector === 'construction' || biz.customProfile?.sector === 'construction');
 }
 export function businessValueParts(biz, S) {
-  const empty = { value: 0, settledMonths: 0, multiple: 0, gear: 0, brand: 0, goodwill: 0, account: 0, capitalLine: 0, earnings: 0, cash: 0, assets: 0 };
+  const empty = { value: 0, settledMonths: 0, multiple: 0, gear: 0, brand: 0, goodwill: 0, account: 0, capitalLine: 0, earnings: 0, cash: 0, assets: 0, floor: 0, sdeValue: 0 };
   if (!biz || biz.dead) return empty;
   if (isSiteCompany(biz)) {
     const t = biz.construction?.treasury || {};
@@ -75,12 +84,10 @@ export function businessValueParts(biz, S) {
     const ramp = Math.min(1, settled / 12);
     const gear = (biz.equipment?.lots || []).reduce((n, l) => n + (l.leased ? 0 : Math.round(gearBookNow(l, S) * (Number(l.condition) || 0) / 100)), 0);
     const brand = Math.round(Number(biz.brandValue) || 0);
-    /* TWO MULTIPLES, ONE BAND. A shop's earnings term is 2.8 x 12 = 33.6 months of its average net; a construction company's
-       is 24 months of its average kept (net + contract instalments - materials, the cash the month leaves behind). Kept and
-       net are the same kind of figure, so on one base these are 24 and 33.6 months of profit, a ratio of 1.4. The shop also adds
-       0.7 x its capital as its own line; the company adds its gear and brand instead. Neither constant has a recorded source
-       (both date from before v624, which only added the trailing average and the ramp), so they are a game-balance choice, not
-       a measurement, and are left as they stand. */
+    /* TWO MULTIPLES, ONE BAND. A shop's earnings value is 2.4 x annualised average net (28.8 months, weak7-A); a
+       construction company's goodwill is 24 months of its average kept (net + contract instalments - materials, the
+       cash the month leaves behind), on top of gear and brand, which are its asset floor. Kept and net are the same
+       kind of figure, so these sit in one band. Both constants are modelled game balance, not measurements. */
     const multiple = keptAvg > 0 ? 24 : 0;
     const goodwill = keptAvg > 0 ? Math.round(keptAvg * 24 * ramp) : 0;
     const account = Math.round(Number(t.balance) || 0);
@@ -103,11 +110,15 @@ export function businessValueParts(biz, S) {
   const foundedIdx = (Number(biz.foundedYear) || 0) * 12 + (Number(biz.foundedMonth) || 1);
   const dormant = nowIdx != null && ((newest && nowIdx - (newest.year * 12 + newest.month) > 6)
     || (!settled && foundedIdx > 0 && nowIdx - foundedIdx > 12));
-  const capitalLine = Math.round(Math.max(0, Number(biz.capitalInvested) || 0) * (dormant ? .3 : .7));
-  const earnings = dormant ? 0 : Math.round(Math.max(0, avgNet) * 12 * 2.8 * ramp);
+  const capital = Math.max(0, Number(biz.capitalInvested) || 0);
+  const capitalLine = Math.round(capital * (dormant ? .3 : .7));
+  /* Weak7-A SDE valuation: earnings value OR asset floor, not both. */
+  const floor = Math.round(capital * (dormant ? .3 : .5));
+  const sdeValue = dormant ? 0 : Math.round(Math.max(0, avgNet) * 12 * 2.4 * ramp);
+  const earnings = Math.max(0, sdeValue - floor);
   const cash = Math.max(0, Number(biz.retainedCash) || 0);
   const assets = serverAssetValue(biz) + equipmentAssetValue(biz) + receivableValue(biz);
-  return { ...empty, capitalLine, earnings, cash, assets, settledMonths: settled, dormant: !!dormant, value: capitalLine + earnings + cash + assets };
+  return { ...empty, capitalLine, earnings, cash, assets, floor, sdeValue, settledMonths: settled, dormant: !!dormant, value: Math.max(floor, sdeValue) + cash + assets };
 }
 export function businessValuation(biz, S) {
   const equity = Math.max(0, Math.min(1, (biz?.equityOwned ?? 100) / 100));

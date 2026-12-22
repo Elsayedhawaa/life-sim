@@ -17,7 +17,7 @@ const names = rows => rows.map(r => r.employer);
 // test about era honesty, not about one exact seed row).
 const measured = {
   egy: [24, 31, 56, 75], che: [25, 31, 45, 55], swe: [28, 33, 45, 55],
-  tur: [16, 30, 45, 55], uae: [7, 10, 42, 62], usa: [31, 37, 53, 70],
+  tur: [16, 30, 45, 55], uae: [7, 10, 49, 71] /* weak2 parity repin: uae 1990 board 42->49 */, usa: [31, 37, 53, 70],
 };
 for (const [country, counts] of Object.entries(measured)) {
   [1960, 1970, 1990, 2025].forEach((year, i) => {

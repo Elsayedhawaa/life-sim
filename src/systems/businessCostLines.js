@@ -1,4 +1,4 @@
-import{benefitsCost}from './businessBenefits.js';
+import{benefitsCost,employerOnCost}from './businessBenefits.js';
 import{partTimeWageFactor}from './businessEngine.js';
 import{BUSINESS_PART_TIME_HOURS,BUSINESS_FULL_TIME_HOURS,BUSINESS_PART_TIME_REV_MULT}from './businessEngine.js';
 import{counterRolesFor}from './businessCatalog.js';
@@ -18,9 +18,10 @@ export function payrollBases(S, biz) {
   const rosterWages = staff.reduce((n, st) => n + (mgrRow && st === mgrRow ? 0 : (Number(st.wageLocal) || 0)), 0);
   const rosterBenefits = benefitsCost(b);
   const rosterManager = mgrRow ? Math.max(0, Math.round(Number(mgrRow.wageLocal) || 0)) : Math.max(0, Math.round(Number(b.manager && b.manager.wage) || 0));
+  const rosterEmployer = b.employerCostsV1 === true ? employerOnCost(b.country || (S && S.country), S && S.year, rosterWages + rosterManager) : 0;
   const roster = {
     basis: 'roster', label: 'A month at the roster you have today', headcount: staff.length,
-    wages: rosterWages, benefits: rosterBenefits, manager: rosterManager, total: rosterWages + rosterBenefits + rosterManager
+    wages: rosterWages, benefits: rosterBenefits, manager: rosterManager, employerCosts: rosterEmployer, total: rosterWages + rosterBenefits + rosterManager + rosterEmployer
   };
   const pl = b.lastPL || null;
   if (!pl) return { settled: null, roster };
@@ -30,7 +31,8 @@ export function payrollBases(S, biz) {
   const mi = Number(pl.month);
   const yi = Number(pl.year) || Number(S && S.year) || 0;
   const when = mi >= 1 && mi <= 12 && yi ? `${PAYROLL_MONTHS[mi - 1]} ${yi}` : 'the month it last settled';
-  const settled = { basis: 'settled', label: `Charged in ${when}`, year: yi, month: mi, wages: sWages, benefits: sBenefits, manager: sManager, total: sWages + sBenefits + sManager };
+  const sEmployer = Math.round(Number(pl.employerCosts) || 0);
+  const settled = { basis: 'settled', label: `Charged in ${when}`, year: yi, month: mi, wages: sWages, benefits: sBenefits, manager: sManager, employerCosts: sEmployer, total: sWages + sBenefits + sManager + sEmployer };
   return { settled, roster };
 }
 /* v674 - WHY THE CHARGE IS NOT THE ROSTER BILL, IN ONE PLACE. A part-time shop opens 18 of the 40 hours a week, and a shop
@@ -101,6 +103,7 @@ export function businessCostLines(pl) {
   push('wages', 'Wages charged last month', (Number(pl?.staffWages != null ? pl.staffWages : (Number(pl?.wages) || 0) - (Number(pl?.benefits) || 0))) || 0, 'what the month charged the roster');
   push('benefits', 'Benefits on the wages', pl?.benefits || 0);
   push('manager', 'Manager', pl?.manager || 0);
+  push('employerCosts', 'Employer payroll costs', pl?.employerCosts || 0, 'social insurance and payroll charges on the wages');
   push('goods', 'Goods', pl?.goods || 0, 'what the items sold cost');
   /* v559 - A SOFTWARE COMPANY'S BILLS HAVE NAMES TOO. Hosting and the platform fee sat inside one lump called other costs,
      so a studio with a 3,015 cloud bill read as 3,158 of nothing in particular. */

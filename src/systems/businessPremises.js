@@ -38,7 +38,7 @@ import { DISTRICT_CENSUS } from '../data/supermarketDemand.js';
 import { cityForDistrict, commercialFor, eraFactor, shopRentFor } from '../data/propertyMarket.js';
 import { RETAIL_RENT_ROWS } from '../data/egyptDevelopmentCosts.js';
 import { shopDemand, sameDistrictShops } from './shopDemand.js';
-import { BUSINESS_HOME_REV_MULT, createBusiness, evaluateBusinessLaunch, findVentureRow, launchCrewState, memoisedPricing } from './businessEngine.js';
+import { BUSINESS_HOME_REV_MULT, createBusiness, evaluateBusinessLaunchLight, findVentureRow, isStablePricingState, launchCrewState, memoisedPricing } from './businessEngine.js';
 import { anchoredDoor, doorTakingsFor, districtDoorTable, demandChain, DISTRICTS_NOT_ON_CARD, OPENING_RAMP, SERVICE, DAYS_PER_MONTH, itemsPerPerson } from './companyDemandChain.js';
 import { unitHeldBy, unitDistrict, unitRentNow, unitSaleNow } from './propertyDev.js';
 import { OWNER_FULL_TIME_HOURS, OWNER_PART_TIME_HOURS } from './businessCapacity.js';
@@ -2043,7 +2043,11 @@ function launchOpeningRosterBody(S, typeId, { areaM2 = null, country = null, mod
     const load = vc.items.reduce((a, i2) => a + Math.max(0.01, Number(i2.baselineUnitsPerMonth) || 1) * Math.max(0.01, itemLoadMinutes(i2)), 0) / wsum;
     return load > 0 ? load : null;
   })();
-  const perHeadUnits = mixLoadForCrew ? itemsPerPerson(mixLoadForCrew, trade) : itemsPerPerson();
+  /* Weak-area slice A: the crew is sized at the same throughput the month caps at - an item costs at
+     least SERVICE.minutesPerPoint of staff time all-in, so a light prep mix does not let two heads
+     serve an eight-head door (businessCatalog capLoad). Sizing the roster on the prep load alone
+     hired the smaller crew and then the month's cap turned the door away. */
+  const perHeadUnits = mixLoadForCrew ? itemsPerPerson(Math.max(mixLoadForCrew, SERVICE.minutesPerPoint), trade) : itemsPerPerson();
   /* THE DOOR'S HEADS ON THE TRADE'S OWN FIGURE, AND ON THE OLD COUNTER FIGURE BESIDE IT. The old arithmetic (3,460 units a
      head) is kept because it is what decided whether the team or the door was the limit, and a shop the team limits must hire
      exactly what it hired before this change. */
@@ -2181,7 +2185,7 @@ export function defaultLaunchStreet(S, typeId, cityOverride = null) {
 }
 const _launchUnitCache = new Map();
 export function launchUnitFor(S, typeId, district = null, cityOverride = null, niche = undefined) {
-  ensureExtendedState(S);
+  if (!isStablePricingState(S)) ensureExtendedState(S);
   return memoisedPricing(_launchUnitCache, [S, typeId, district, cityOverride, niche === undefined ? null : niche],
     () => launchUnitForUncached(S, typeId, district, cityOverride, niche));
 }
@@ -2238,7 +2242,7 @@ function launchUnitForUncached(S, typeId, district = null, cityOverride = null, 
     launchCrewState.busy = true;
     try {
       /* the crew is the one the card quotes: the launch's own priced figures, no floor named so nothing is trimmed */
-      try { const row = findVentureRow(S, id); if (row) pricedV880 = evaluateBusinessLaunch(S, row, 'full_time'); } catch (_e) { pricedV880 = null; }
+      try { const row = findVentureRow(S, id); if (row) pricedV880 = evaluateBusinessLaunchLight(S, row, 'full_time'); } catch (_e) { pricedV880 = null; }
       const r = launchOpeningRosterAskedV880(S, id, { country, mode: 'full_time',
         monthlyRev: pricedV880 ? pricedV880.revLocal : null, capitalInvested: pricedV880 ? pricedV880.capitalLocal : null });
       crewV880 = ownerRunsIt ? 0 : smallRetailCrew ? 3 : (Array.isArray(r && r.roles) ? r.roles.length : 0);
@@ -2269,7 +2273,7 @@ function launchUnitForUncached(S, typeId, district = null, cityOverride = null, 
 }
 const _launchDistrictQuoteCache = new Map();
 export function launchDistrictQuote(S, typeId, district = null, cityOverride = null, mode = null, unitId = null) {
-  ensureExtendedState(S);
+  if (!isStablePricingState(S)) ensureExtendedState(S);
   return memoisedPricing(_launchDistrictQuoteCache, [S, typeId, district, cityOverride, mode, unitId],
     () => launchDistrictQuoteUncached(S, typeId, district, cityOverride, mode, unitId));
 }
@@ -2341,7 +2345,7 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
   const roles = [...new Set(staffRolesForType(typeId) || [])].filter(r => r && r !== 'manager');
   /* the card sizes the crew with the launch's own priced figures, so its "to open" bill is the press's own bill */
   let cardPriced = null;
-  try { const row = findVentureRow(S, typeId); if (row) cardPriced = evaluateBusinessLaunch(S, row, mode || 'full_time'); } catch (e) { cardPriced = null; }
+  try { const row = findVentureRow(S, typeId); if (row) cardPriced = evaluateBusinessLaunchLight(S, row, mode || 'full_time'); } catch (e) { cardPriced = null; }
   /* v9xx - THE DISTRICT ROWS HIRE THE SAME CREW THE PRESS HIRES. This call passed no runBy and neither of the two rota flags, so it
      priced the owner-run coverage roster (four heads at 45 m2) in all three ways, while the press hires the trade's reference rota
      less the head the owner or the manager fills. Measured on this build, Cairo bookshop 2025: the district row quoted a payroll of
@@ -2410,7 +2414,7 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
       ? { kind: 'rented', label: rowUnit.label, areaM2: rowUnit.areaM2, monthlyRentLocal: rowRent, conditionPct: 90 }
       : { ...unitLike, monthlyRentLocal: rowRent };
     let run = 0;
-    try { run = businessOverheads(S, { premises: rowUnitLike, typeId }, { takings: first, goods }).total; } catch (e) { run = 0; }
+    try { run = businessOverheads(S, { premises: rowUnitLike, typeId, overheadsLocalV1: true }, { takings: first, goods }).total; } catch (e) { run = 0; }
     return { district: r.district, takings: door, visits: Math.round(Number(r.visitsDay) || 0), rent: rowRent, payroll,
       after: door - rowRent - payroll, firstMonth: first, firstGoods: goods, running: run, net: first - goods - payroll - rowRent - run };
   });
@@ -2425,7 +2429,7 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
   let running = null;
   if (picked) {
     try {
-      const oh = businessOverheads(S, { premises: { kind: 'rented', label: unit ? unit.label : '', areaM2: unit ? unit.areaM2 : undefined, monthlyRentLocal: rent, conditionPct: 90 }, typeId }, { takings: firstMonth, goods: firstGoods });
+      const oh = businessOverheads(S, { premises: { kind: 'rented', label: unit ? unit.label : '', areaM2: unit ? unit.areaM2 : undefined, monthlyRentLocal: rent, conditionPct: 90 }, typeId, overheadsLocalV1: true }, { takings: firstMonth, goods: firstGoods });
       running = { total: oh.total, lines: oh.lines };
     } catch (e) { running = null; }
   }
@@ -2438,6 +2442,53 @@ function launchDistrictQuoteUncached(S, typeId, district = null, cityOverride = 
     district: picked ? picked.district : null, door: picked ? picked.takings : 0, visits: picked ? picked.visits : 0,
     after: picked ? picked.after : null, rota, firstMonth, firstGoods, firstShare, running, monthsToFull: OPENING_RAMP.monthsToFull
   };
+}
+
+/* Weak7-B: THE DOOR WITHOUT THE STREET LIST. launchDistrictQuote
+   prices every street's first month with a press build per street,
+   because the launch card prints that list. The Start row prints none
+   of it: it needs the one door the card would open - the street, the
+   unit on it, its rent - and whether that door is usable at all. This
+   resolves exactly the unit launchDistrictQuote resolves (the picked
+   unit, else launchUnitFor on the street, else the street's first
+   rented unit; null where no rung holds the crew, as the quote's
+   v882 guard answers null) and reports usable the way the row read
+   it off the quote (quote.ok || quote.usable: a street list exists,
+   or a unit does). The street list's existence is only asked when
+   there is no unit, the one case where it decides usable. Nothing
+   here prices a month, so the row's door is the card's door at the
+   cost of resolving it, and the card still asks the full quote. */
+const _launchDoorUnitCache = new Map();
+export function launchDoorUnitFor(S, typeId, district = null, cityOverride = null, unitId = null) {
+  if (!isStablePricingState(S)) ensureExtendedState(S);
+  return memoisedPricing(_launchDoorUnitCache, [S, typeId, district, cityOverride, unitId],
+    () => launchDoorUnitUncached(S, typeId, district, cityOverride, unitId));
+}
+function launchDoorUnitUncached(S, typeId, district = null, cityOverride = null, unitId = null) {
+  const city = cityOverride || S.city;
+  const country = S.country;
+  const street = district || defaultLaunchStreet(S, typeId, city);
+  /* the quote's v882 guard, asked on the street it resolves to:
+     launchUnitFor with no street resolves that same default street
+     inside, so this is the same unit the guard checks, and when no
+     street was picked it is also the unit on the street below. */
+  let holdsUnit = null, holdsThrew = false;
+  try { holdsUnit = launchUnitFor(S, typeId, district ? null : street, city); } catch (_e) { holdsThrew = true; }
+  if (!holdsUnit && !holdsThrew) return null;
+  const bizLike = { typeId: stockCatalogIdFor(typeId) || catalogVentureId(typeId), city, country, figuresCurrency: country };
+  const units = listCommercialPremises(S, city, country, country, bizLike, street || null).filter(u => u.kind === 'rented');
+  const unitOnStreet = (name) => {
+    const u = (!district && !holdsThrew && String(name || '') === String(street || '')) ? holdsUnit : launchUnitFor(S, typeId, name || null, city);
+    if (u) return u;
+    const list = listCommercialPremises(S, city, country, country, bizLike, name || null).filter(x => x.kind === 'rented');
+    return list[0] || null;
+  };
+  let chosenUnit = unitId ? (units.find(u => String(u.unitId) === String(unitId)) || null) : null;
+  if (unitId && !chosenUnit) { try { chosenUnit = listCommercialPremises(S, city, country, country, { city, country, figuresCurrency: country }, street || null).find(u => String(u.unitId) === String(unitId)) || null; } catch (_e) { chosenUnit = null; } }
+  const unit = chosenUnit || unitOnStreet(street) || units[0] || null;
+  const rent = Math.round(Number(unit && unit.monthlyRentLocal) || 0);
+  const usable = !!unit || !!defaultLaunchStreet(S, typeId, city);
+  return { usable, unit, unitId: unit ? unit.unitId : null, rent, district: street || null };
 }
 
 export function setBusinessDistrict(S, biz, district, opts = {}) {

@@ -76,8 +76,8 @@ function uniquePanels(h, label) {
     `finance opens short: banks ${visibleWords(banks)}, cashflow ${visibleWords(cashflow)}, cards ${visibleWords(cards)}`);
   const bvis = strip(visibleHtml(banks)), btxt = strip(banks);
   /* Four-lives repin: seeded parents/trust sizes moved; head states both. */
-  ok(bvis.includes("Parents' money Rich · parents hold about 953,000 EGP · trust fund 57,552 EGP set aside")
-    && bvis.includes('Personal loans (3 sizes) 17.2% a year · paid back over 36 months'),
+  ok(bvis.includes("Parents' money Rich · both parents deceased · estate settled · trust fund paid out in full")
+    && bvis.includes('Personal loans (3 sizes) 21.0% a year · paid back over 36 months'), /* weak4 seeded-trajectory repin */
     'fold heads carry the fact: parents, trust state, loan sizes');
   ok(btxt.includes('Recent gifts and help') && /Large .*personal loan/.test(btxt),
     'gift history and loan cards still inside the folds');

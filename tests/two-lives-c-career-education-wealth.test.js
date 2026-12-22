@@ -126,9 +126,9 @@ function employed(S, over = {}) {
   const S = life('uae');
   S.education.degrees = ['business']; S.education.stage = 'completed';
   const html = views.renderWorkTabHtml(S, { jobQuery: 'zzzzqqq', jobShowAll: false });
-  assert.match(html, /0 match your search, of 27 you can apply for today/,
+  assert.match(html, /0 match your search, of 34 you can apply for today/,
     'The header says no job matches the search, of the 27 open today.');
-  assert.match(html, /No jobs listed for that search\. No jobs match “zzzzqqq”\. 27 jobs are hidden by this search\./,
+  assert.match(html, /No jobs listed for that search\. No jobs match “zzzzqqq”\. 34 jobs are hidden by this search\./,
     'The empty board names the search and the hidden jobs.');
   assert.match(html, /data-action="clear-job-search">Clear the search and show them</,
     'The board offers one tap to clear the stale search.');

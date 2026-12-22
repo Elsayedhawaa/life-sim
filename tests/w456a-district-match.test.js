@@ -39,7 +39,11 @@ assert.equal(districtPpmFor('egy', { name: '', areaM2: 100, price2026: 100 }), 0
 assert.equal(districtPpmFor('zzz', { name: 'Maadi', areaM2: 100, price2026: 100 }), 0, 'a country with no district table must not match');
 
 /* A listing whose district figure is refused keeps its own catalog price per m2, to the pound. */
-for (const [cc, id] of [['uae', 'comp_uae_palm_jumeirah_villas'], ['sau', 'std_sau_0'], ['usa', 'lm_seattle_capitol_hill'], ['usa', 'std_usa_0']]) {
+/* Weak3 slice B: lm_seattle_capitol_hill left this list the way Ain Shams
+   did at v461. Its district row was the flat 25000 placeholder, refused
+   against a 9500 catalog; repriced to a modelled 7000 it agrees within
+   2x, so the flat takes its district price below. */
+for (const [cc, id] of [['uae', 'comp_uae_palm_jumeirah_villas'], ['sau', 'std_sau_0'], ['usa', 'std_usa_0']]) {
   const h = (HOUSING_CATALOG[cc] || []).find(x => x.id === id);
   assert.ok(h, `${cc} ${id} missing from the catalog`);
   const area = Math.max(30, Number(h.areaM2) || 100);
@@ -59,6 +63,11 @@ assert.ok(ainShams, 'egy lm_ain_shams missing from the catalog');
 const ainShamsRow = (NEIGHBORHOODS_BY_COUNTRY.egy || []).find(r => r.name === 'Ain Shams');
 assert.ok(ainShamsRow, 'the Egypt table has no Ain Shams district row');
 assert.equal(districtPpmFor('egy', ainShams), ainShamsRow.ppm2026, 'the Ain Shams flat must take the Ain Shams district row');
+const capitolHill = (HOUSING_CATALOG.usa || []).find(x => x.id === 'lm_seattle_capitol_hill');
+assert.ok(capitolHill, 'usa lm_seattle_capitol_hill missing from the catalog');
+const capitolHillRow = (NEIGHBORHOODS_BY_COUNTRY.usa || []).find(r => r.name === 'Capitol Hill' && r.city === 'Seattle');
+assert.ok(capitolHillRow, 'the USA table has no Seattle Capitol Hill district row');
+assert.equal(districtPpmFor('usa', capitolHill), capitolHillRow.ppm2026, 'the Capitol Hill flat must take its repriced district row');
 
 /* The guard, in every country: whatever per-m2 a listing is valued at must stay within 2x of its
    own catalog price-per-m2. This is the rule the UAE city rename broke, checked across the whole

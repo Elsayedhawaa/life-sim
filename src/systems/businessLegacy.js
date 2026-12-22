@@ -43,7 +43,7 @@ import { buildPlayerEstateRecord } from './companyEstate.js';
    sellSmallBusiness(S, bizId) (careerEducationEngine.js -> businessEngine
    sellBusiness) — this file never re-implements the valuation formula
    for payment. computeBusinessValuation() below is W1's businessValuation
-   itself (0.7 x capital + 2.8 x annual NET profit — revenue minus other
+   itself (the greater of 0.5 x capital or 2.4 x annual NET profit — revenue minus other
    costs, wages and rent), used ONLY to show the player an estimate in
    the decision text; the amount actually paid is whatever
    sellSmallBusiness credits, read off the cash balance before/after.
@@ -108,7 +108,7 @@ export function removeBusinessFromList(S, biz) {
 }
 
 /* Estimate ONLY, for display in decision text. This IS W1's
-   businessValuation (0.7 x capital + 2.8 x annual NET profit), not a
+   businessValuation (the greater of 0.5 x capital or 2.4 x annual NET profit), not a
    second formula — the payment itself always comes from
    sellSmallBusiness. */
 export function computeBusinessValuation(biz) {

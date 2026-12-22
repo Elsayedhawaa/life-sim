@@ -27,7 +27,7 @@ for (let i = 0; i < 400 && !S.gameOver && S.year < 2026; i++) {
 }
 S.activeScene = null; S.sceneQueue = [];
 const many = strip(renderPeopleTabHtml(S, { peopleSub: 'circle' }));
-ok(/\d+ people · tap to open/.test(many) && !many.includes('1 people'),
+ok(/\d+ people · tap to open/.test(many) && !/\b1 people\b/.test(many) /* weak2: 11 people is not 1 people */,
   'many in the circle still reads people');
 
 const mother = S.people[S.relations.motherId];

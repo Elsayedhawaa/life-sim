@@ -78,7 +78,7 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const S = life('egy', 2026, 40, 5000000);
   const html = renderWorldTabHtml(S, {});
   const vis = strip(visibleHtml(html));
-  ok(vis.includes('Living in Egypt You are a citizen of Egypt. Moving does not give you a new citizenship or passport. Your passport booklet Expired · renew below · tap to open Renew Egyptian new passport · 8,095 EGP · valid to 2033 Embassy Visa Desk: tourist and business visas They check your bank money, your job and home here, and a clean record Your passport is expired. Renew it in Passports & Legal Status above. Visas and travel wait until then. See the 12 visas Passport expired')
+  ok(vis.includes('Living in Egypt You are a citizen of Egypt. Moving does not give you a new citizenship or passport. Your passport booklet Expired · renew below · tap to open Renew Egyptian new passport · 1,632 EGP · valid to 2033 Embassy Visa Desk: tourist and business visas They check your bank money, your job and home here, and a clean record Your passport is expired. Renew it in Passports & Legal Status above. Visas and travel wait until then. See the 12 visas Passport expired')
     && !vis.includes('Status: citizen')
     && !vis.includes('fingerprints and checks'),
     `citizen at home said once: ${visibleWords(html)} visible words (was 112, four-lives own-country/Schengen dedupe: 12 visas)`);

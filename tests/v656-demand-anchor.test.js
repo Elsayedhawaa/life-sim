@@ -68,6 +68,8 @@ function shop(country, area, kind = 'rented') {
   if (biz.staff.length > wantHeads) biz.staff = biz.staff.slice(0, wantHeads);
   while (biz.staff.length < wantHeads) biz.staff.push({ ...biz.staff[0], id: biz.staff[0].id + '-' + biz.staff.length });
   for (const k of Object.keys(biz.shelf || {})) biz.shelf[k] = 5e9;
+  /* Weak2 repin: anchor is a settled month; age fixture past opening ramp. */
+  biz.foundedYear -= 2; biz.premises.rentedYear = (biz.premises.rentedYear ?? S.year) - 2;
   return { S, biz };
 }
 assert.equal(shop('gbr', 45).biz.demandAnchorV656, true, 'a shop launched now carries the flag');

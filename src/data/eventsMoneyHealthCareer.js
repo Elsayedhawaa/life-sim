@@ -3,7 +3,7 @@ import { holdsDegree } from '../systems/qualifications.js';
 import { schoolPlaceOpensNow } from '../systems/schoolCalendar.js';
 import{ALL_VACATIONS}from'./megaCareerEduMedical.js';
 import{childSchoolQuote,enrollChildSchoolYear,startMusicLessons}from'../systems/educationFunding.js';
-import{permitRenewalQuote,renewCurrentPermit,returnToHomeCountry,premiumResidencyQuote,applyPremiumOrGoldenResidency}from'../systems/visaMigrationEngine.js';
+import{permitRenewalQuote,renewCurrentPermit,returnToHomeCountry,premiumResidencyQuote,applyPremiumOrGoldenResidency,askSponsorRenewalConfirmation}from'../systems/visaMigrationEngine.js';
 import{CARS_MEGA_CATALOG,carSoldInCountry,carOnShowroomFloor}from'./megaCarsAndShop.js';
 import{setStudyEffort,computeEndOfService,resignCurrentJob,usdMonthlyPayToLocal,internMonthlyPayToLocal}from'../systems/careerEducationEngine.js';
 import{payRecordedDebt}from'../systems/recordedDebtPayments.js';
@@ -13,7 +13,7 @@ import{worldEventEffects}from'../systems/worldEvents.js';
 import{bookNarrativeLoan,narrativeLoanQuote,payNarrativeLoan}from'../systems/narrativeLoans.js';
 import{recordRepaidLoan}from'../systems/deedRecords.js';
 import {topUpPrivatePension} from '../systems/careerMarket.js';
-import {computeZakatDueLocal,payAnnualZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
+import {computeZakatDueLocal,payAnnualZakat,payPartialZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
 import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
 import {recordCivilLoss} from '../systems/civilClaims.js';
@@ -494,7 +494,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(!(S.money.cash<0))return null;
       const deficit=Math.ceil(-S.money.cash),transfer=Math.min(deficit,Math.max(0,Math.floor(S.money.savings||0)));
-      return{key:'ev_money_overdraft_fee',category:'money',title:'Your Cash Balance Is Below Zero',text:`Actual cash shortfall: ${formatMoney(deficit,S.country)}. Available savings: ${formatMoney(S.money.savings||0,S.country)}. No historical bank fee or refund is invented. Transferring savings moves your own money; it does not create income.`,choices:[{label:`Transfer ${formatMoney(transfer,S.country)} from savings`,available:st=>transfer>0&&st.money.savings>=transfer,effect:st=>withdrawFromSavings(st,Math.min(transfer,Math.max(0,Math.ceil(-st.money.cash))))},{label:'Review expenses without moving money',effect:st=>{}}]};
+      return{key:'ev_money_overdraft_fee',category:'money',title:'Your Cash Balance Is Below Zero',text:`Actual cash shortfall: ${formatMoney(deficit,S.country)}. Available savings: ${formatMoney(S.money.savings||0,S.country)}. No historical bank fee or refund is invented. Transferring savings moves your own money; it does not create income.`,choices:[{label:`Transfer ${formatMoney(transfer,S.country)} from savings`,available:st=>transfer>0&&st.money.savings>=transfer,effect:st=>withdrawFromSavings(st,Math.min(transfer,Math.max(0,Math.ceil(-st.money.cash))))},{label:'Review expenses without moving money',effect:st=>{}},{label:`Transfer half, ${formatMoney(Math.ceil(transfer/2),S.country)}, and leave the rest in savings`,available:st=>transfer>1&&st.money.savings>=Math.ceil(transfer/2),effect:st=>{const amt=Math.min(Math.ceil(transfer/2),Math.max(0,Math.ceil(-st.money.cash)));const r=withdrawFromSavings(st,amt);if(r.ok)recordJournal(st,`Moved ${formatMoney(amt,st.country)} from savings toward the shortfall and left the rest where it was. Cash is still below zero; the savings are not empty.`,'money');}}]};
     },
   },
   {
@@ -631,7 +631,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const paid=S.money.lastGamiyaPayout;
       if(!paid||paid.narrated||paid.country!==S.country)return null;
       const A=Math.min(paid.amount,Math.max(0,Math.floor(S.money.cash)));
-      return {key:'ev_money_gamiya_payout',category:'money',title:'Your Circle Payout Arrived',text:`Your recorded ${formatMoney(paid.amount,S.country)} savings-circle pot is already in cash. Remaining monthly shares are still due. No second payout.`,choices:[{label:'Keep the cash for upcoming bills',effect:st=>{st.money.lastGamiyaPayout.narrated=true;}},{label:`Move ${formatMoney(A,S.country)} of current cash to savings`,effect:st=>{const rec=st.money.lastGamiyaPayout;if(rec?.narrated)return;rec.narrated=true;const amt=Math.min(A,Math.max(0,Math.floor(st.money.cash)));if(amt>0){walletMove(st,-amt,'Saved already-paid circle pot','bank');moveBalance(st,'savings',amt,'Saved already-paid circle pot','bank');}}}]};
+      return {key:'ev_money_gamiya_payout',category:'money',title:'Your Circle Payout Arrived',text:`Your recorded ${formatMoney(paid.amount,S.country)} savings-circle pot is already in cash. Remaining monthly shares are still due. No second payout.`,choices:[{label:'Keep the cash for upcoming bills',effect:st=>{st.money.lastGamiyaPayout.narrated=true;}},{label:`Move ${formatMoney(A,S.country)} of current cash to savings`,effect:st=>{const rec=st.money.lastGamiyaPayout;if(rec?.narrated)return;rec.narrated=true;const amt=Math.min(A,Math.max(0,Math.floor(st.money.cash)));if(amt>0){walletMove(st,-amt,'Saved already-paid circle pot','bank');moveBalance(st,'savings',amt,'Saved already-paid circle pot','bank');}}},{label:`Move half, ${formatMoney(Math.floor(A/2),S.country)}, to savings and keep the rest for bills`,effect:st=>{const rec=st.money.lastGamiyaPayout;if(rec?.narrated)return;rec.narrated=true;const amt=Math.min(Math.floor(A/2),Math.max(0,Math.floor(st.money.cash)));if(amt>0){walletMove(st,-amt,'Saved half the already-paid circle pot','bank');moveBalance(st,'savings',amt,'Saved half the already-paid circle pot','bank');recordJournal(st,`Moved half the circle pot, ${formatMoney(amt,st.country)}, into savings and kept the rest in cash for bills. The remaining monthly shares are still due.`,'money');}}}]};
     },
   },
   {
@@ -1112,7 +1112,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 25},
     build: (S, ctx) => {
       if(String(S.player?.religion||'').toLowerCase()!=='muslim')return null;const q=computeZakatDueLocal(S);if(!q.eligible||q.due<=0||S.credentials.zakatLastYearPaid===S.year)return null;
-      return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`Your Finance estimate is about ${aboutMoney(q.due, S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice.`,choices:[{label:`Pay the estimated ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}}]};
+      return{key:'ev_money_zakat_due',category:'money',title:'Review Your Annual Giving',text:`Your Finance estimate is about ${aboutMoney(q.due, S.country)}, using the same 85g-gold threshold and 2.5% calculation. This is not a personal religious ruling or a verified holding-period calculation. Payment records this year's fulfillment in Finance, so it cannot be charged twice. Paying half now leaves the rest due in Finance; the year is not fulfilled until the remainder is paid.`,choices:[{label:`Pay the estimated ${formatMoney(q.due,S.country)}`,effect:st=>payAnnualZakat(st)},{label:'Review later in Finance',effect:st=>{}},{label:`Pay half now, ${formatMoney(Math.round(q.due/2),S.country)}, and leave the rest due in Finance`,available:st=>st.money.cash>=Math.round(q.due/2),lockReason:'Not enough cash to pay half',effect:st=>payPartialZakat(st)}]};
     },
   },
   {
@@ -2083,6 +2083,11 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         { label: 'Stay where you are for now', effect: st => {
           st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
           recordJournal(st, 'You put the move on hold. Your home and rent stayed unchanged.', 'housing');
+        } },
+        { label: 'Book a viewing, but ask for every up-front cost in writing first', effect: st => {
+          st.player.vitals.stress = clamp(st.player.vitals.stress + 1);
+          st.skills.financialIq = clamp(st.skills.financialIq + 1);
+          recordJournal(st, 'You booked a viewing and asked for the deposit, fees and first month in writing before going. No lease was signed and no money left your account.', 'housing');
         } },
       ],
     }),
@@ -10799,7 +10804,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 22, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const q=permitRenewalQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_iqama_renewal',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and signing up checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
+      return{key:'ev_gulf_iqama_renewal',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and signing up checks still apply; a refusal can start grace. Returning home instead of renewing is also open, through the move-home decisions.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}},{label:`Return to ${countryNameInSentence(S.homeCountry)} instead of renewing`,available:st=>st.country!==st.homeCountry&&st.legal.travelBanInCountry!==st.country,lockReason:()=>S.legal.travelBanInCountry===S.country?'A debt travel ban prevents departure until debts are settled.':'You are already in your home country.',effect:st=>returnToHomeCountry(st)}]};
     },
   },
   {
@@ -10809,7 +10814,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 22, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const r=S.legal.residency;if(r.kind!=='gulf_iqama'||!r.sponsorName)return null;
-      return{key:'ev_gulf_sponsor_trouble',category:'life',title:'Review Your Sponsor Record',text:`Recorded sponsor: ${r.sponsorName}. Permit: ${r.permitName}. Expiry: ${r.expiresMonth||12}/${r.expiresYear||'not recorded'}. This review does not invent a missing signature, permit transfer or approved complaint. Renewal uses the actual permit deadline and sponsor checks.`,choices:[{label:'Save a copy of the current sponsor record',effect:st=>{const r2=st.legal.residency;st.legal.sponsorReview={name:r2.sponsorName,permit:r2.permitName,expiresYear:r2.expiresYear,expiresMonth:r2.expiresMonth,year:st.year,month:st.month};recordJournal(st,'Reviewed current sponsor and permit record. No legal status changed.','visa');}},{label:'Leave the record unchanged',effect:st=>{}}]};
+      return{key:'ev_gulf_sponsor_trouble',category:'life',title:'Review Your Sponsor Record',text:`Recorded sponsor: ${r.sponsorName}. Permit: ${r.permitName}. Expiry: ${r.expiresMonth||12}/${r.expiresYear||'not recorded'}. This review does not invent a missing signature, permit transfer or approved complaint. You can also ask ${r.sponsorName} now to confirm renewal in writing: a yes is kept for renewal, a no gives you time to plan, and asking is stressful.`,choices:[{label:'Save a copy of the current sponsor record',effect:st=>{const r2=st.legal.residency;st.legal.sponsorReview={name:r2.sponsorName,permit:r2.permitName,expiresYear:r2.expiresYear,expiresMonth:r2.expiresMonth,year:st.year,month:st.month};recordJournal(st,'Reviewed current sponsor and permit record. No legal status changed.','visa');}},{label:'Leave the record unchanged',effect:st=>{}},{label:`Ask ${r.sponsorName} to confirm renewal in writing`,effect:st=>askSponsorRenewalConfirmation(st)}]};
     },
   },
   {
@@ -10920,8 +10925,10 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { requiredPeople: ['mom', 'dad'],"minAge": 22, "abroad": true, "wealth": ["poor", "middle"]},
     build: (S, ctx) => {
       const q=remittanceQuote(S,'swift_wire',eraUsdCost(1000, S.country, S.year));if(!q.ok)return null;
+      const halfQ=remittanceQuote(S,'swift_wire',Math.round(q.amount/2));
       const send=st=>{const r=sendInternationalRemittance(st,'swift_wire',q.amount);if(r.ok)recordJournal(st,'Made a one-time family transfer. No recurring payment was started.','family');};
-      return{key:'ev_gulf_remittance_pressure',category:'money',title:'A Family Transfer',text:`Send ${formatMoney(q.amount,S.country)} once to ${q.recipientName}. Bank fee: ${formatMoney(q.fee,S.country)}. They receive ${formatMoney(q.received,q.recipientCountry)}. No monthly transfer is assumed.`,choices:[{label:`Send ${formatMoney(q.amount,S.country)} once`,effect:send},{label:'Keep the money for now',effect:st=>{}}]};
+      const sendHalf=st=>{const r=sendInternationalRemittance(st,'swift_wire',Math.round(q.amount/2));if(r.ok)recordJournal(st,'Made a one-time family transfer of half the amount. No recurring payment was started, and the rest stayed in your account.','family');};
+      return{key:'ev_gulf_remittance_pressure',category:'money',title:'A Family Transfer',text:`Send ${formatMoney(q.amount,S.country)} once to ${q.recipientName}. Bank fee: ${formatMoney(q.fee,S.country)}. They receive ${formatMoney(q.received,q.recipientCountry)}.${halfQ.ok?` Half is ${formatMoney(halfQ.amount,S.country)}, fee ${formatMoney(halfQ.fee,S.country)}, and they receive ${formatMoney(halfQ.received,halfQ.recipientCountry)}.`:' '} No monthly transfer is assumed.`,choices:[{label:`Send ${formatMoney(q.amount,S.country)} once`,effect:send},{label:'Keep the money for now',effect:st=>{}},{label:`Send half, ${formatMoney(Math.round(q.amount/2),S.country)}, once`,available:()=>halfQ.ok,effect:sendHalf}]};
     },
   },
   {
@@ -10932,7 +10939,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       const job=S.career.job,eos=computeEndOfService(S);if(!S.career.employed||!job||!eos.eligible)return null;
       const id=job.id;
-      return{key:'ev_gulf_end_service',category:'life',title:'Leave This Job?',text:`${job.employer}: ${eos.yrsServed} completed years. Modeled end-of-service estimate: about ${aboutMoney(eos.amount, S.country)}. Leaving uses the Career resignation route, ends salary and can start visa grace. A strict sponsor may withhold the payment. This estimate is simplified, not a country-specific legal entitlement.`,choices:[{label:'Resign using Career terms',effect:st=>{if(st.career.employed&&st.career.job?.id===id)resignCurrentJob(st);}},{label:'Keep this job',effect:st=>{}}]};
+      return{key:'ev_gulf_end_service',category:'life',title:'Leave This Job?',text:`${job.employer}: ${eos.yrsServed} completed years. Modeled end-of-service estimate: about ${aboutMoney(eos.amount, S.country)}. Leaving uses the Career resignation route, ends salary and can start visa grace. A strict sponsor may withhold the payment. This estimate is simplified, not a country-specific legal entitlement. Asking for a raise to stay is judged on your recorded performance.`,choices:[{label:'Resign using Career terms',effect:st=>{if(st.career.employed&&st.career.job?.id===id)resignCurrentJob(st);}},{label:'Keep this job',effect:st=>{}},{label:'Ask for a raise to stay instead',effect:st=>{const j=st.career.job;if(!st.career.employed||j?.id!==id||j.lastRaiseNegotiation?.year===st.year)return;const perf=Number(j.performance??50);if(perf>=65){const before=j.monthlyGross;j.monthlyGross=Math.round(before*1.06);j.lastRaiseNegotiation={year:st.year,month:st.month,outcome:'granted',from:before,to:j.monthlyGross,performance:perf};recordJournal(st,`You asked ${j.employer} for a raise to stay, on a recorded performance of ${perf}. They agreed: pay rises from ${formatMoney(before,st.country)} to ${formatMoney(j.monthlyGross,st.country)} a month, and the end-of-service estimate stays unclaimed.`,'career');}else{j.lastRaiseNegotiation={year:st.year,month:st.month,outcome:'refused',performance:perf};st.player.vitals.stress=clamp(st.player.vitals.stress+3);recordJournal(st,`You asked ${j.employer} for a raise to stay, on a recorded performance of ${perf}. They refused, and the end-of-service estimate stays unclaimed.`,'career');}}}]};
     },
   },
   {
@@ -11099,7 +11106,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 24, "abroad": true},
     build:(S,ctx)=>{
       const q=permitRenewalQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_visa_renewal_abroad',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and signing up checks still apply; a refusal can start grace.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}}]};
+      return{key:'ev_gulf_visa_renewal_abroad',category:'life',title:'Permit Renewal Due',text:`${q.permitName}: recorded expiry reached. Renewal fee ${formatMoney(q.fee,S.country)} for two more years. Sponsor, employment and signing up checks still apply; a refusal can start grace. Returning home instead of renewing is also open, through the move-home decisions.`,choices:[{label:`Renew for ${formatMoney(q.fee,S.country)}`,effect:st=>renewCurrentPermit(st)},{label:'Leave renewal pending',effect:st=>{}},{label:`Return to ${countryNameInSentence(S.homeCountry)} instead of renewing`,available:st=>st.country!==st.homeCountry&&st.legal.travelBanInCountry!==st.country,lockReason:()=>S.legal.travelBanInCountry===S.country?'A debt travel ban prevents departure until debts are settled.':'You are already in your home country.',effect:st=>returnToHomeCountry(st)}]};
     },
   },
   {
@@ -11120,7 +11127,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 30, "hasJob": true, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
       const q=premiumResidencyQuote(S);if(!q.ok)return null;
-      return{key:'ev_gulf_golden_visa',category:'life',title:'Residence you pay for yourself',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.`,choices:[{label:'Apply for this residence',available:()=>q.eligible,lockReason:'Your money does not reach the amount this residence needs yet',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}}]};
+      const annual=S.country==='sau'?premiumResidencyQuote(S,'sau','annual'):null;
+      return{key:'ev_gulf_golden_visa',category:'life',title:'Residence you pay for yourself',text:`Route: ${S.country==='sau'?'permanent premium residency':'10-year investor residency'}. Fee ${formatMoney(q.fee,S.country)}.${q.capital?` Required liquid capital after fee: ${formatMoney(q.capital,S.country)}.`:''} ${q.eligible?'Current balances qualify.':'Current balances do not qualify.'} No salary-based entitlement or employer funding is assumed.${annual?.ok?` The 1-year premium residency costs ${formatMoney(annual.fee,S.country)} and then runs out, so it is cheaper now and shorter.`:''}${S.country==='uae'?` Returning to ${countryNameInSentence(S.homeCountry)} instead is also open, through the move-home decisions.`:''}`,choices:[{label:'Apply for this residence',available:()=>q.eligible,lockReason:'Your money does not reach the amount this residence needs yet',effect:st=>applyPremiumOrGoldenResidency(st,st.country)},{label:'Keep current residency',effect:st=>{}},{label:annual?.ok?`Apply for 1-year premium residency instead · ${formatMoney(annual.fee,S.country)}`:`Return to ${countryNameInSentence(S.homeCountry)} instead`,available:st=>annual?.ok?annual.eligible:st.country!==st.homeCountry&&st.legal.travelBanInCountry!==st.country,lockReason:()=>annual?.ok?'Your money does not reach the amount this residence needs yet':S.legal.travelBanInCountry===S.country?'A debt travel ban prevents departure until debts are settled.':'You are already in your home country.',effect:st=>annual?.ok?applyPremiumOrGoldenResidency(st,'sau','annual'):returnToHomeCountry(st)}]};
     },
   },
   {
@@ -11151,7 +11159,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: { requiredPeople: ['friend'],"minAge": 26, "abroad": true, "countries": ["sau", "uae"], people: { friend: { minAge: 18, maxAge: 65, sameCountry: true } } },
     build:(S,ctx)=>{
       const friend=ctx.friend;if(!friend?.alive)return null;const amount=eraUsdCost(2000, S.country, S.year);
-      return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${countryNameInSentence(friend.residenceCountry||S.country)}. No being sent out of the country or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}}]};
+      return{key:'ev_gulf_friend_deported',category:'life',title:'Support a Friend Abroad',text:`${friend.firstName} could use ${formatMoney(amount,S.country)}. Giving transfers your cash to their recorded savings in ${countryNameInSentence(friend.residenceCountry||S.country)}. No being sent out of the country or relocation is claimed without a legal record.`,choices:[{label:`Give ${formatMoney(amount,S.country)}`,effect:st=>givePersonalMoney(st,friend.id,amount)},{label:'Keep your cash',effect:st=>{}},{label:`Give half, ${formatMoney(Math.round(amount/2),S.country)}`,effect:st=>{const r=givePersonalMoney(st,friend.id,Math.round(amount/2));if(r.ok)recordJournal(st,`Gave ${friend.firstName} half what they could use, ${formatMoney(Math.round(amount/2),st.country)}, into their recorded savings. It helps; it does not cover everything.`,'family');}}]};
     },
   },
   {
@@ -11172,7 +11180,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build:(S,ctx)=>{
       const dest=ALL_VACATIONS.find(v=>v.pilgrimage==='umrah');if(!dest)return null;
       const quote=tripExecutionQuote(S,dest),cost=tripCostLocal(S,dest);
-      return{key:'ev_gulf_umrah_trip',category:'life',title:'Plan Your Umrah Trip',text:`${dest.name}: ${dest.days_typical||5} calendar days. Package ${formatMoney(cost,S.country)}; total including estimated unpaid leave about ${aboutMoney(quote.total, S.country)}. ${quote.ok?'Calendar and cash available.':quote.reason} Passport, travel-ban and other trip checks still apply. This quote covers the player only, not unrecorded family tickets.`,choices:[{label:`Take the trip · ${formatMoney(quote.total,S.country)}`,effect:st=>takeVacationOrPilgrimage(st,dest.id)},{label:'Keep the trip for later',effect:st=>{}}]};
+      const saveAmt=Math.max(0,Math.min(Math.floor(S.money.cash||0),Math.round(cost/4)));
+      return{key:'ev_gulf_umrah_trip',category:'life',title:'Plan Your Umrah Trip',text:`${dest.name}: ${dest.days_typical||5} calendar days. Package ${formatMoney(cost,S.country)}; total including estimated unpaid leave about ${aboutMoney(quote.total, S.country)}. ${quote.ok?'Calendar and cash available.':quote.reason} Passport, travel-ban and other trip checks still apply. This quote covers the player only, not unrecorded family tickets.`,choices:[{label:`Take the trip · ${formatMoney(quote.total,S.country)}`,effect:st=>takeVacationOrPilgrimage(st,dest.id)},{label:'Keep the trip for later',effect:st=>{}},{label:`Put ${formatMoney(saveAmt,S.country)} into savings toward the trip`,available:st=>saveAmt>0&&st.money.cash>=saveAmt,lockReason:'No spare cash to set aside for the trip right now.',effect:st=>{const r=depositToSavings(st,saveAmt);if(r.ok)recordJournal(st,`Set aside ${formatMoney(saveAmt,st.country)} in savings toward the Umrah trip instead of booking it now. The trip is not booked; the money is spoken for.`,'life');}}]};
     },
   },
   {

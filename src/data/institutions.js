@@ -4,6 +4,7 @@
    ========================================================================== */
 
 import { EXTRA_HOSPITALS_E, EXTRA_SCHOOLS_E, EXTRA_HOUSING_E } from './countryDepth.js';
+import { EXTRA_HOUSING_W3 } from './realEstateParity.js';
 
 export const MAJORS = [
   { id: "medicine", label: "Medicine & Surgery (MBBS)", years: 6, minExam: 91, rigor: 9, tracks: ["medicine"] },
@@ -1233,13 +1234,18 @@ export const BUSINESS_TYPES = [
     /* THE BOTTOM RUNG. Every other entry needs capital a salaried player cannot reach:
        12,000 USD for the software studio is 669,960 EGP in Egypt, against 198,000 of
        bank credit, so there was nothing on the shelf at a price a salary opens.
-       One person's counter costs 1,000 USD 2026 and clears about a minimum wage at the
-       cheapest rent. ownerOperated is a property of the ROW: the bottom rung of any
+       One person's counter clears about a minimum wage at the cheapest rent.
+       Weak7 integration: capital 1,500 -> 4,000 USD 2026 (fitout, bench, parts stock
+       and deposit for a mall counter). At 1,500 the counter returned 5.76x its launch
+       cash inside a year (household net 0.49x + SDE sale 5.27x, Egypt 2025 probe
+       trade-exit-yr1-repair_counter) — a repeatable launch-and-sell printer, not a
+       bottom rung. At 4,000 it returns 2.37x and is still the cheapest row by far.
+       ownerOperated is a property of the ROW: the bottom rung of any
        trade is you, and hiring is the first thing profit buys. The other rows keep
        their three staff. */
     "id": "repair_counter",
     "label": "Phone Repair & Accessories Counter",
-    "capitalUsd2026": 1500,
+    "capitalUsd2026": 4000,
     "monthlyRevUsd2026": 1500,
     "monthlyCostUsd2026": 950,
     "volatility": 0.3,
@@ -1315,6 +1321,44 @@ export const BUSINESS_TYPES = [
 ];
 
 export const CARS_CATALOG = [
+  /* Weak5-E: the 1960s catalogue held one car (a Porsche 911 from
+     1965) and none at all before it, so the cheapest car of 1965 was
+     an executive sports car at hundreds of basket-years. The era's
+     real economy cars: Beetle and Morris Minor from 1960, Cortina
+     from 1962, priced on the same scale as the Fiat 128 row. */
+  {
+    "id": "vw_beetle",
+    "name": "Volkswagen Beetle",
+    "tier": "economy",
+    "priceUsd2026": 5500,
+    "monthlyUpkeepUsd2026": 65,
+    "yearFrom": 1960,
+    "yearTo": 1998,
+    "prestige": 2,
+    "reliability": 78
+  },
+  {
+    "id": "morris_minor",
+    "name": "Morris Minor",
+    "tier": "economy",
+    "priceUsd2026": 5000,
+    "monthlyUpkeepUsd2026": 60,
+    "yearFrom": 1960,
+    "yearTo": 1971,
+    "prestige": 2,
+    "reliability": 66
+  },
+  {
+    "id": "ford_cortina",
+    "name": "Ford Cortina",
+    "tier": "standard",
+    "priceUsd2026": 7500,
+    "monthlyUpkeepUsd2026": 80,
+    "yearFrom": 1962,
+    "yearTo": 1982,
+    "prestige": 3,
+    "reliability": 70
+  },
   {
     "id": "fiat_128",
     "name": "Fiat 128",
@@ -11565,3 +11609,9 @@ for (const s of EXTRA_SCHOOLS_E) {
   if (!list.some(x => x.name === s.name && (x.city || '') === (s.city || ''))) list.push(s);
 }
 for (const h of EXTRA_HOUSING_E) (HOUSING_CATALOG[h.country] ||= []).push(h);
+/* Weak3 slice B: parity housing rows, priced from their district row so a
+   listing and its area never disagree; name+city duplicates are skipped. */
+for (const h of EXTRA_HOUSING_W3) {
+  const list = (HOUSING_CATALOG[h.country] ||= []);
+  if (!list.some(x => x.id === h.id || (x.name === h.name && (x.city || '') === (h.city || '')))) list.push(h);
+}

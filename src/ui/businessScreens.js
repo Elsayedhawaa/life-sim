@@ -23,7 +23,7 @@ import { districtMonthQuote } from '../systems/districtQuote.js';
 import { businessIsManaged, managementCapacityInfo, unmanagedCardLine } from '../systems/businessCapacity.js';
 import { staffRolesForType, roleWageLocal } from '../systems/businessStaff.js';
 import { managerShortlist } from '../systems/businessManager.js';
-import { expandBlocker, evaluateBusinessLaunch, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, shopCeilingForAreaV783, memoisedPricing } from '../systems/businessEngine.js';
+import { expandBlocker, evaluateBusinessLaunch, evaluateBusinessLaunchLight, createBusiness, findVentureRow, ventureViabilityWarningHtml, BUSINESS_FULL_TIME_HOURS, BUSINESS_PART_TIME_HOURS, shopCeilingForAreaV783, memoisedPricing, withStablePricingState, withDerivedPricingState, isStablePricingState } from '../systems/businessEngine.js';
 import { computeBusinessMonthFull, cloneForPreview, launchRowWords, forecastSteadyMonth } from '../systems/businessMonthly.js';
 import { hashSeed } from '../core/rng.js';
 import { worldEventEffects } from '../systems/worldEvents.js';
@@ -34,7 +34,7 @@ import { demandChain, districtDoorTable, doorTakingsFor, DISTRICTS_NOT_ON_CARD, 
 import { aboutMoney, getCountry, countryNameInSentence } from '../data/countries.js';
 import { canLegallyEarnSalary } from '../systems/economyEngine.js';
 import { itemPriceMult, settlesFromCatalog, displayCatalogFor, catalogCardHtml, currentChainFor, shopTicketLocal, openingStockPlan, emptyShelfMonth, hireFigures, SHOP_STANDING_ORDER_DAYS } from '../systems/businessCatalog.js';
-import { launchDistrictQuote, launchRotaCapacity, launchUnitFor, unitStreet, defaultLaunchStreet, steadyMonthForLaunch } from '../systems/businessPremises.js';
+import { launchDistrictQuote, launchDoorUnitFor, launchRotaCapacity, launchUnitFor, unitStreet, defaultLaunchStreet, steadyMonthForLaunch } from '../systems/businessPremises.js';
 import { hireBusinessEmployee } from '../systems/businessStaff.js';
 import { staffingRequirement } from '../systems/businessSafety.js';
 import { businessSector } from './businessVisuals.js';
@@ -2373,7 +2373,7 @@ function launchDryRun(S, bp, extra = {}) {
      already picked, waysFor and the way row - up to five identical presses for one shop on one screen.
      Keyed on the whole state plus every option the press reads (see memoisedPricing), so a changed
      month, district, unit, mode, manager or seed is a different question and prices again. */
-  ensureExtendedState(S);
+  if (!isStablePricingState(S)) ensureExtendedState(S);
   const asked = {
     mode: extra.mode || null, runBy: extra.runBy || null, district: extra.district || null,
     unitId: extra.unitId || null, unitLabel: extra.unitLabel || null,
@@ -2385,6 +2385,7 @@ function launchDryRun(S, bp, extra = {}) {
 }
 function launchDryRunUncached(S, bp, extra = {}) {
   /* a quote is a price, not a wallet test: whether he can pay it is the launch lock, printed beside the figure */
+  /* the transform the 'drycopy-v1' pricing label names: change one, change the other */
   const freshCopy = () => {
     const c = cloneForPreview(S) || JSON.parse(JSON.stringify(S));
     c.career = c.career || {};
@@ -2415,11 +2416,11 @@ function launchDryRunUncached(S, bp, extra = {}) {
     return o;
   };
   const stepMonth = (st) => { if (st.month === 12) { st.month = 1; st.year = (st.year || 2000) + 1; } else st.month = (st.month || 1) + 1; };
-  const press = (copy, stockMonthUnits) => {
+  const press = (copy, stockMonthUnits) => withDerivedPricingState(S, copy, 'drycopy-v1', () => {
     const made = launchSmallBusiness(copy, bp.id, 'Preview', pressOpts(stockMonthUnits)) || createBusiness(copy, bp.id, 'Preview', pressOpts(stockMonthUnits));
     if (!made || made.ok === false) return null;
     return (copy.career.businesses || []).slice(-1)[0] || null;
-  };
+  });
   /* WHAT THE SHOP CAN SERVE, with nothing in the way. The shelf is taken out of the question on a throwaway copy and the month
      is settled, so the figure is the door or the counter, whichever binds. The press sizes its opening shelf from this figure
      and the button carries it, so the stock on the card is the stock the shop opens with. */
@@ -2450,7 +2451,7 @@ function launchDryRunUncached(S, bp, extra = {}) {
   if (monthUnits > 0) {
     try {
       const pCopy = freshCopy();
-      const dry = createBusiness(pCopy, bp.id, '', { ...pressOpts(monthUnits), __dryRun: true });
+      const dry = withDerivedPricingState(S, pCopy, 'drycopy-v1', () => createBusiness(pCopy, bp.id, '', { ...pressOpts(monthUnits), __dryRun: true }));
       pressPlan = (dry && dry.__stockPlan && dry.__stockPlan.ok) ? dry.__stockPlan : null;
     } catch (_) {
       /* v879 - A FAILED STOCK PLAN REFUSES THE QUOTE. This left pressPlan null and let the press size its own shelf, so the card
@@ -2485,10 +2486,19 @@ function launchDryRunUncached(S, bp, extra = {}) {
        The recipe is steadyMonthForLaunch now, and both readers call it, so there is nothing left to disagree. */
     /* Two builds by ruling, written here so it is not rediscovered as a fault: the first month above is
        measured with the real shelf, this steady month leaves the shelf out and is built on a press copy
-       with no measured shelf, so it stays the forecast v668 pins. */
-    const pressCopy = freshCopy();
-    const pressBiz = press(pressCopy, 0);
-    steady = pressBiz ? steadyMonthForLaunch(pressCopy, pressBiz) : steadyMonthForLaunch(copy, biz);
+       with no measured shelf, so it stays the forecast v668 pins.
+       Weak7-B: the second press was the same press. It ran on a fresh
+       copy with pressOpts(0) - which by then carries the same
+       __stockPlan the press above carried, the plan being set before
+       either - so the only difference in its options was the missing
+       stockMonthUnits, and that figure reaches only the stock plan
+       choice the carried plan already overrides. The shop it built,
+       its shelf, its crew and the copy's dice were the press's own,
+       rebuilt to be read by steadyMonthForLaunch, which clones the
+       state before it touches anything. The steady month is read off
+       the press itself now - the fallback this line always had - and
+       the forecast is the same figure. */
+    steady = steadyMonthForLaunch(copy, biz);
   }
   /* THE FIRST MONTH, settled the way the game settles it: the next month, on the shop the press just built, with the world's
      own revenue multiplier. This is the figure the card prints as the first month and the figure the press charges for. */
@@ -2528,7 +2538,7 @@ function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
     if (a.runBy === 'manager' && !ex.manager) {
       /* The shortlist is drawn off a copy: managerShortlist takes rng draws from the state it is handed, and drawing them
          from his own save made every screen render move the game's own dice. */
-      const ev = evaluateBusinessLaunch(S, bp);
+      const ev = evaluateBusinessLaunchLight(S, bp);
       const clone = cloneForPreview(S);
       if (!clone) continue;
       const list = managerShortlist(clone, { country: S.country, monthlyRev: ev.revLocal, capitalInvested: ev.capitalLocal, staff: [], mode: 'full_time', manager: null, typeId: bp.id });
@@ -2542,7 +2552,7 @@ function openingProjection(S, bp, unitsPerMonth = 0, extra = {}) {
     if (!first) first = d;
   }
   if (first) return { ...first, byWay };
-  return { cost: Math.round(Number(evaluateBusinessLaunch(S, bp).capitalLocal) || 0), ledgerCost: 0, parts: [], byWay, rent: 0, unitLabel: '', staff: 0, wages: 0, pl: null, steady: null, monthUnits: 0, biz: null };
+  return { cost: Math.round(Number(evaluateBusinessLaunchLight(S, bp).capitalLocal) || 0), ledgerCost: 0, parts: [], byWay, rent: 0, unitLabel: '', staff: 0, wages: 0, pl: null, steady: null, monthUnits: 0, biz: null };
 }
 function openingCost(S, bp, unitsPerMonth = 0) { return openingProjection(S, bp, unitsPerMonth).cost; }
 
@@ -2620,9 +2630,43 @@ function launchDoorFor(S, bp, pickedDistrict, pickedUnitId = null) {
   const usable = !company && (quote.ok || quote.usable);
   return { district, quote, usable };
 }
+/* Weak7-B: THE ROW'S DOOR IS THE CARD'S DOOR, WITHOUT THE STREET
+   LIST. The row prices its dry run on the door the card opens, but it
+   prints no street list, so it resolves that door through
+   launchDoorUnitFor - the same street, unit and rent the full quote
+   resolves - instead of pricing every street's first month to throw
+   the list away. The card keeps launchDoorFor and the full quote. */
+function launchDoorForRow(S, bp, pickedDistrict, pickedUnitId = null) {
+  const company = isCompanyVenture(bp);
+  const defaultDistrict = (!pickedDistrict && !company) ? defaultLaunchDistrict(S, bp.id) : null;
+  const district = pickedDistrict || defaultDistrict;
+  const quote = company ? { usable: false } : (launchDoorUnitFor(S, bp.id, district, S.city, pickedUnitId) || { usable: false });
+  const usable = !company && !!quote.usable;
+  return { district, quote, usable };
+}
 
+/* Weak6-E UI sweep, measured on an employed married owner in Egypt
+   2025: the Start list's first render took ~52 s pricing all 65 rows,
+   and the second still took ~11 s, because the launch caches under
+   each row are bounded and evict one another across 65 ventures, so
+   every re-render (a search keystroke, a sector chip) re-priced most
+   rows. The row's own answer is small and a pure function of the
+   state, the venture, the launch evaluation and the three picks the
+   row reads, so it is memoised whole, keyed the same way every other
+   pricing question here is (see memoisedPricing): a changed month,
+   district, unit or manager is a different key and prices again, and
+   the figures returned are the dry run's own, cloned in and out. */
+const _startRowFactsCache = new Map();
 export function startRowFacts(S, bp, ev, uiState = null) {
-  const door = launchDoorFor(S, bp, uiState && uiState[`bizLaunchDistrict_${bp.id}`], uiState && uiState[`bizLaunchUnit_${bp.id}`]);
+  const picks = {
+    district: (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null,
+    unit: (uiState && uiState[`bizLaunchUnit_${bp.id}`]) || null,
+    mgr: (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null
+  };
+  return memoisedPricing(_startRowFactsCache, [S, bp, ev, picks], () => startRowFactsUncached(S, bp, ev, uiState));
+}
+function startRowFactsUncached(S, bp, ev, uiState = null) {
+  const door = launchDoorForRow(S, bp, uiState && uiState[`bizLaunchDistrict_${bp.id}`], uiState && uiState[`bizLaunchUnit_${bp.id}`]);
   /* Integration playtest: when his week has room for neither self-run way, the card opens manager-run
      with the first manager it would pick. The row must price that same way, not fall back to part-time. */
   const mgrFirst = (!ev.selfRunFullTimeOk && !ev.selfRunPartTimeOk && !isCompanyVenture(bp))
@@ -2635,16 +2679,44 @@ export function startRowFacts(S, bp, ev, uiState = null) {
   return { cost, first: (proj && proj.pl) || null, steady: (proj && proj.steady) || null, way };
 }
 
+/* The row's whole answer, evaluation and facts together, memoised as
+   one question: caching the facts alone still left the second render
+   at ~9 s, because evaluateBusinessLaunch's own bounded cache had
+   evicted most ventures by the time the list was drawn again. */
+const _startRowAnswerCache = new Map();
+function startRowAnswer(S, bp, uiState) {
+  const picks = {
+    district: (uiState && uiState[`bizLaunchDistrict_${bp.id}`]) || null,
+    unit: (uiState && uiState[`bizLaunchUnit_${bp.id}`]) || null,
+    mgr: (uiState && uiState[`bizLaunchMgr_${bp.id}`]) || null
+  };
+  return memoisedPricing(_startRowAnswerCache, [S, bp, picks], () => {
+    /* Weak7-B: the row reads the locks, the hours verdict and
+       rev/capital off the evaluation - none of which the card's month
+       quotes move - so the list asks the light evaluation and leaves
+       the two press-built months to the card he opens. */
+    const ev = evaluateBusinessLaunchLight(S, bp);
+    return { ev, facts: startRowFacts(S, bp, ev, uiState) };
+  });
+}
+
 export function renderStartScreen(S, ventures, uiState) {
+  /* Weak7-B: the list prices 65 rows against one save it does not
+     write to; declare it stable so the pricing memo fingerprints it
+     once for the render instead of once per question. */
+  return withStablePricingState(S, () => renderStartScreenStable(S, ventures, uiState));
+}
+function renderStartScreenStable(S, ventures, uiState) {
   const country = S.country;
-  const factsOf = new Map();
-  const evOf = new Map();
+  const answerOf = new Map();
+  const answer = (bp) => {
+    if (!answerOf.has(bp.id)) answerOf.set(bp.id, startRowAnswer(S, bp, uiState));
+    return answerOf.get(bp.id);
+  };
   const row = (bp) => {
-    if (!evOf.has(bp.id)) evOf.set(bp.id, evaluateBusinessLaunch(S, bp));
-    const ev = evOf.get(bp.id);
+    const { ev, facts } = answer(bp);
     const company = isCompanyVenture(bp);
-    if (!factsOf.has(bp.id)) factsOf.set(bp.id, startRowFacts(S, bp, ev, uiState));
-    const { cost, first, steady, way } = factsOf.get(bp.id);
+    const { cost, first, steady, way } = facts;
     /* v841 - THE ROW SAYS WHEN IT IS NOT PRICED THE WAY HE WOULD ASSUME. A shop he runs himself full time is the ordinary case
        and needs no word. When his own week has no room for it the same shop is priced part-time or under a manager, which is a
        different bill and a different crew, so the row says which in one word rather than letting two saves disagree in silence. */
@@ -2680,11 +2752,7 @@ export function renderStartScreen(S, ventures, uiState) {
      the same way its row prices it, instead of Tap to open. */
   const fold = (panel, title, rows) => {
     if (!rows.length) return '';
-    const costs = rows.map(bp => {
-      if (!evOf.has(bp.id)) evOf.set(bp.id, evaluateBusinessLaunch(S, bp));
-      if (!factsOf.has(bp.id)) factsOf.set(bp.id, startRowFacts(S, bp, evOf.get(bp.id), uiState));
-      return factsOf.get(bp.id).cost;
-    });
+    const costs = rows.map(bp => answer(bp).facts.cost);
     const priced = costs.filter(c => c > 0);
     const from = priced.length ? `from ${money(S, Math.min(...priced), country)}` : 'tap to open';
     /* Batch49 audit: a sector pick or a search opened the section and
@@ -2759,6 +2827,12 @@ function launchManagers(S, ev, bp) {
 }
 
 export function renderLaunchScreen(S, bp, uiState) {
+  /* Weak7-B: the card prices one launch against the same unchanging
+     save - evaluation, street list, dry runs - so it declares the
+     save stable for the render, as the Start list does. */
+  return withStablePricingState(S, () => renderLaunchScreenStable(S, bp, uiState));
+}
+function renderLaunchScreenStable(S, bp, uiState) {
   const country = S.country;
   const ev = evaluateBusinessLaunch(S, bp);
   const company = isCompanyVenture(bp);

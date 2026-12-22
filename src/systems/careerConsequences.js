@@ -468,6 +468,15 @@ function buildSpouseScene(S, lossKey, spouse, lastJob) {
           shiftVitals(st, { stress: 3 });
           recordJournal(st, `Told ${first} you would find work fast and carry on as normal after losing your job. They are not convinced, and the bills are still coming.`, 'relationship');
         }
+      },
+      {
+        label: 'Write a plan together, with a date to review it',
+        effect: (st) => {
+          shiftAffection(spouse, 3);
+          shiftVitals(st, { stress: -1 });
+          st.career.jobLossPlanReviewAbs = st.year * 12 + (st.month || 1) + 3;
+          recordJournal(st, `You and ${first} wrote down a plan for the job loss: what gets cut, what you apply for, and a date three months from now to review it honestly. Spending did not change tonight; the plan did.`, 'relationship');
+        }
       }
     ]
   };
@@ -501,6 +510,14 @@ function buildChildrenScene(S, lossKey, children, lastJob) {
           shiftVitals(st, { stress: 2 });
           recordJournal(st, `Kept the job loss from the children. They are too young to worry, you told yourself. They noticed anyway.`, 'family');
         }
+      },
+      {
+        label: 'Tell them the simple version, without the money details',
+        effect: (st) => {
+          for (const c of alive) { shiftAffection(c, 1); shiftTrust(c, 2); }
+          shiftVitals(st, { stress: 1 });
+          recordJournal(st, `Told the children the simple version: work ended, you are looking for more, and home stays home. The money details stayed with the adults.`, 'family');
+        }
       }
     ]
   };
@@ -531,6 +548,14 @@ function buildVisaScene(S, lossKey) {
         label: 'Record a sponsor follow-up',
         effect: (st) => {
           recordJournal(st, `You marked a sponsor follow-up to do${st.legal?.residency?.sponsorName ? ` (${st.legal.residency.sponsorName})` : ''}. No message was sent and no permit extension was granted.`, 'visa');
+        }
+      },
+      {
+        label: 'Plan for going home if no sponsor comes',
+        effect: (st) => {
+          st.career.jobLoss.visaReturnPlan = true;
+          shiftVitals(st, { stress: 2 });
+          recordJournal(st, `You started planning for going home if no new sponsor comes: what is owed, what you own here, and what leaving would cost. Nothing is booked and no status changed.`, 'visa');
         }
       }
     ]
@@ -697,6 +722,14 @@ export function buildCrisisWarningScene(S,{names,untilYear,employer,payPct,key})
           ensureCareerConsequenceState(st).jobLoss.lookingEarly = true;
           recordJournal(st, `With ${names} in the news, you started looking for work before the cuts came${untilYear ? `, with no raises at ${job.employer} through ${untilYear}` : ''}.`, 'career');
         }
+      },
+      {
+        label: 'Cut spending now and build a cushion',
+        effect: (st) => {
+          st.money.lifestyleMode = 'frugal';
+          shiftVitals(st, { stress: 2 });
+          recordJournal(st, `With ${names} in the news, you cut household spending to frugal while the job at ${job.employer} still pays, so a cut would land on a cushion instead of bare ground.`, 'career');
+        }
       }
     ]
   };
@@ -728,6 +761,15 @@ export function buildRedundancyScene(S,q){
           if(st.career.job)return;st.career.redundancyReplies??={};const key=employer+'_'+year+'_'+month;if(st.career.redundancyReplies[key])return;st.career.redundancyReplies[key]=true;
           st.career.lastReference = { kind: 'good', from: 'Management', note: 'Made redundant in the crisis, not dismissed for cause.' };
           recordJournal(st, `Made redundant, you left with a good reference: cut in the crisis, not dismissed for cause.`, 'career');
+        }
+      },
+      {
+        label: 'Check what leaving pay and benefits you are owed first',
+        effect: (st) => {
+          if(st.career.job)return;st.career.redundancyReplies??={};const key=employer+'_'+year+'_'+month;if(st.career.redundancyReplies[key])return;st.career.redundancyReplies[key]=true;
+          st.career.redundancyBenefitsChecked = { employer, year, month };
+          shiftVitals(st, { stress: -2 });
+          recordJournal(st, `Made redundant at ${employer}, you checked the leaving pay and benefits owed to you before anything else. Knowing the exact figure steadied the next decision.`, 'career');
         }
       }
     ]
