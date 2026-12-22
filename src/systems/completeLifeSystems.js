@@ -31,7 +31,7 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene , propertyDebtPrincipalLocal } from '../core/schema.js';
-import { sendToPrison } from './jail.js';
+import { sendToPrison, isInJail } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, registerCertificate, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
 import { getCountry, countryNameInSentence, formatMoney, cashHoldWords, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
@@ -86,6 +86,7 @@ import {
   V1_ACTIVITIES,
   CIVIL_LAWSUITS,
   V1_CRIMES,
+  V1_CRIME_LAW,
   V1_PARTTIME_JOBS,
   V1_CASH_JOBS
 } from '../data/megaCareerEduMedical.js';
@@ -104,7 +105,8 @@ import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTen
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal } from './economyEngine.js';
+export { petUpkeepLocal };
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
 import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
@@ -2328,6 +2330,22 @@ export function buyShowroomCar(S,carId,trimId='base',colorIdx=0,useAutoLoan=fals
   return { ok: true, msg: `Bought ${res.car.colorName} ${res.car.name}!`, car: res.car };
 }
 
+/* One shelf rule for every shop verb: buy, save, compare and ask all
+   refuse the same rows. A retailer's rows are only on the shelf where
+   and when that retailer traded (IKEA opened in Egypt in 2013, so a
+   1997 Cairo shop cannot sell a MALM bed), and a row that does not
+   exist yet is not sold, saved or compared. A discontinued row
+   (yearTo past) stays buyable as old stock, as before. */
+export function shopShelfRefusal(S, item) {
+  if (!item) return 'Item not found.';
+  if (!brandStockedIn(item.brand, S.country, S.year))
+    return 'No shop here stocks ' + item.brand + ' in ' + S.year + '.';
+  if (!item.timeless && (item.noDate === true || typeof item.yearFrom !== 'number' || item.yearFrom > S.year
+      || (item.monthFrom && S.year === item.yearFrom && (S.month || 1) < item.monthFrom)))
+    return item.brand + ' ' + item.name + ' is not sold yet in ' + S.year + '.';
+  return null;
+}
+
 /* Buy from 1,293-Item Shopping Catalog via Cash, Credit Card, or Regional BNPL (ValU / Tabby / Tamara)! */
 export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}) {
   ensureExtendedState(S);
@@ -2336,12 +2354,8 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   /* v674g - THE SHOP STOCKS WHAT THE COUNTRY HAS. A retailer's rows are only on the shelf where and when that retailer traded:
      IKEA opened in Egypt in 2013, so a 1997 Cairo shop cannot sell a MALM bed. The guard is here as well as in the list, so a
      stale button or a direct call cannot buy what the shop does not stock. */
-  if (!brandStockedIn(item.brand, S.country, S.year)) return { ok: false, msg: 'No shop here stocks ' + item.brand + ' in ' + S.year + '.' };
-  /* Phase 6: year guard at the till, not only the shelf. Blocks pre-existence and noDate rows;
-     a discontinued row (yearTo past) stays buyable as old stock, as before. */
-  if (!item.timeless && (item.noDate === true || typeof item.yearFrom !== 'number' || item.yearFrom > S.year
-      || (item.monthFrom && S.year === item.yearFrom && (S.month || 1) < item.monthFrom)))
-    return { ok: false, msg: item.brand + ' ' + item.name + ' is not sold yet in ' + S.year + '.' };
+  const shelf = shopShelfRefusal(S, item);
+  if (shelf) return { ok: false, msg: shelf };
   if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
   /* A durable already in the inventory is owned, not buyable again off
      the same row. Consumables are used up and may be restocked. */
@@ -2412,6 +2426,15 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
     const last = S._consumableBought[item.id];
     skipVitalsBump = last != null && monthKey - last < consumableWindow;
     S._consumableBought[item.id] = monthKey;
+  } else {
+    /* Weak14-B: the same durable bought again inside a year is the same
+       purchase, not a new lift. Buy, sell, buy again used to farm the
+       happiness and looks bump at no net cost on a collectible. */
+    S._durableBought = S._durableBought || {};
+    const monthKey = S.year * 12 + S.month;
+    const last = S._durableBought[item.id];
+    skipVitalsBump = last != null && monthKey - last < 12;
+    S._durableBought[item.id] = monthKey;
   }
   if (!skipVitalsBump) {
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + Math.min(8, item.hap));
@@ -2458,10 +2481,24 @@ export function shopItemPriceLocal(S, item) {
   return eraPriceLocal(S, item); /* v413: era-aware single price (launch premium / final-year clearance) */
 }
 
+/* The wishlist price is today's shelf price, read at display time: the
+   stored figure is the price when it was saved, and quoting it years
+   later (or in another country's money) promised a charge the till
+   would not take. One owner: the wishlist row, the card target and
+   the save message all read this. */
+export function wishlistPriceLocal(S, wish) {
+  const item = SHOP_MEGA_CATALOG.find(i => i.id === wish?.catalogId);
+  return item ? shopItemPriceLocal(S, item) : Math.max(0, Math.round(Number(wish?.priceLocal) || 0));
+}
+
 export function saveShopItemForLater(S, itemId) {
   ensureExtendedState(S);
   const item = SHOP_MEGA_CATALOG.find(i => i.id === itemId);
   if (!item) return { ok: false, msg: 'Item not found.' };
+  const shelf = shopShelfRefusal(S, item);
+  if (shelf) return { ok: false, msg: shelf };
+  if (!isConsumableItem(item) && (S.inventory || []).some(inv => inv.catalogId === item.id))
+    return { ok: false, msg: `You already own the ${item.brand} ${item.name}. It is in your possessions, so there is nothing to save for.` };
   if ((S.shopWishlist || []).some(w => w.catalogId === item.id)) {
     return { ok: false, msg: `${item.brand} ${item.name} is already on your wishlist.` };
   }
@@ -2551,13 +2588,17 @@ export function compareShopItems(S, itemId, otherRef) {
   ensureExtendedState(S);
   const item = SHOP_MEGA_CATALOG.find(i => i.id === itemId);
   if (!item) return { ok: false, msg: 'Item not found.' };
+  const shelf = shopShelfRefusal(S, item);
+  if (shelf) return { ok: false, msg: shelf };
   let other = null;
   if (otherRef && String(otherRef).startsWith('inv:')) {
     const inv = (S.inventory || []).find(x => x.id === String(otherRef).slice(4));
-    if (inv) other = { kind: 'owned', name: inv.name, priceLocal: inv.valueLocal, quality: 0, durabilityMonths: 0, appreciates: !!inv.appreciates };
-  } else if (otherRef) {
+    /* The owned side is priced at what a resell actually pays today
+       (condition and dealer spread in), not the stored book figure. */
+    if (inv) other = { kind: 'owned', name: inv.name, priceLocal: effectiveResaleLocal(S, inv), quality: 0, durabilityMonths: 0, appreciates: !!inv.appreciates };
+  } else if (otherRef && otherRef !== item.id) {
     const o = SHOP_MEGA_CATALOG.find(i => i.id === otherRef);
-    if (o) other = { kind: 'shop', name: `${o.brand} ${o.name}`, priceLocal: shopItemPriceLocal(S, o), quality: (o.hap || 0) + (o.looks || 0), durabilityMonths: o.durabilityMonths || 0 };
+    if (o && !shopShelfRefusal(S, o)) other = { kind: 'shop', name: `${o.brand} ${o.name}`, priceLocal: shopItemPriceLocal(S, o), quality: (o.hap || 0) + (o.looks || 0), durabilityMonths: o.durabilityMonths || 0 };
   }
   if (!other) {
     /* No explicit other: the next item in the same category, else the
@@ -2594,6 +2635,8 @@ export function askShopkeeperAboutItem(S, itemId) {
   ensureExtendedState(S);
   const item = SHOP_MEGA_CATALOG.find(i => i.id === itemId);
   if (!item) return { ok: false, msg: 'Item not found.' };
+  const shelf = shopShelfRefusal(S, item);
+  if (shelf) return { ok: false, msg: shelf };
   const priceLocal = shopItemPriceLocal(S, item);
   const sameCat = SHOP_MEGA_CATALOG
     .filter(i => i.category === item.category && shopAvailableIn(i, S.year) && brandStockedIn(i.brand, S.country, S.year))
@@ -3006,8 +3049,26 @@ export function zakatBasisLine(S, z = computeZakatDueLocal(S)) {
   return `Basis: cash ${m(z.basis.cash)}, savings ${m(z.basis.savings)}, certificates ${m(z.basis.certificates)}, gold ${m(z.basis.gold)}, investments ${m(z.basis.investments)}, less debts owed ${m(z.debts)} = ${m(z.zakatable)} zakatable; nisab ${m(z.nisabLocal)} (85g of 24K gold); 2.5% is ${m(z.fullDue ?? z.due)}. Paid once a calendar year, in any month you choose${z.paidThisYear ? `; paid for ${S.year}, next due in ${z.nextDueYear}` : ''}. The game does not track how long each amount has been held, so this is an estimate, not a personal ruling.${partialLine}`;
 }
 
+/* Weak14-D: the card and the event already show zakat only to an adult
+   Muslim; the charge itself now says the same, so a stale button or an
+   old scene cannot take it from anyone else. */
+export function zakatPayBlock(S) {
+  if (!['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase()))
+    return 'Zakat is shown only where it is your own obligation. Nothing was charged.';
+  if ((S.player?.age ?? 0) < 18) return 'Zakat is paid from your own wealth as an adult. Nothing was charged.';
+  return '';
+}
+/* Mood follows the share of the year's estimate actually paid, so
+   splitting one payment into many small ones cannot farm it: the
+   parts together give about the same +8 / -10 as paying in full. */
+function zakatMood(S, amount, fullDue) {
+  const share = fullDue > 0 ? Math.min(1, Math.max(0, amount / fullDue)) : 0;
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness + Math.round(8 * share));
+  S.player.vitals.stress = clamp(S.player.vitals.stress - Math.round(10 * share));
+}
 export function payAnnualZakat(S) {
   ensureExtendedState(S);
+  const block = zakatPayBlock(S); if (block) return { ok: false, msg: block };
   if (S.credentials.zakatLastYearPaid === S.year) return { ok: false, msg: `Already fulfilled annual Zakat for ${S.year}.` };
   const z = computeZakatDueLocal(S);
   if (!z.eligible || z.due <= 0) return { ok: false, msg: `Zakatable liquid wealth is below the 85g Gold Nisab (${formatMoney(z.nisabLocal, S.country)}).` };
@@ -3017,8 +3078,7 @@ export function payAnnualZakat(S) {
   delete S.credentials.zakatPartial;
   S.credentials.zakatLastYearPaid = S.year;
   S.credentials.zakatLastPaidAt = { year: S.year, month: S.month };
-  S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
-  S.player.vitals.stress = clamp(S.player.vitals.stress - 10);
+  zakatMood(S, z.due, z.fullDue);
   /* one clause, and only when an inheritance landed this year: the base is the
      wealth held now, which includes it, and saying so is what makes the figure read right. */
   const inheritedThisYear = (S.money.parentEstateReceipts || []).some(r => r && r.year === S.year && Number(r.amount) > 0);
@@ -3032,6 +3092,7 @@ export function payAnnualZakat(S) {
    paid through payAnnualZakat, which charges only what remains. */
 export function payPartialZakat(S) {
   ensureExtendedState(S);
+  const block = zakatPayBlock(S); if (block) return { ok: false, msg: block };
   if (S.credentials.zakatLastYearPaid === S.year) return { ok: false, msg: `Already fulfilled annual Zakat for ${S.year}.` };
   const z = computeZakatDueLocal(S);
   if (!z.eligible || z.due <= 1) return { ok: false, msg: `Zakatable liquid wealth is below the 85g Gold Nisab (${formatMoney(z.nisabLocal, S.country)}).` };
@@ -3039,8 +3100,7 @@ export function payPartialZakat(S) {
   if (S.money.cash < amount) return { ok: false, msg: `Need ${formatMoney(amount, S.country)} liquid cash to pay half (withdraw savings if needed).` };
   walletMove(S, -amount, `Paid part of 2.5% Annual Zakat Al-Mal (${S.year})`, 'family');
   S.credentials.zakatPartial = { year: S.year, amount: (z.partialPaid || 0) + amount };
-  S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
-  S.player.vitals.stress = clamp(S.player.vitals.stress - 5);
+  zakatMood(S, amount, z.fullDue);
   const rest = computeZakatDueLocal(S).due;
   recordJournal(S, `Paid ${formatMoney(amount, S.country)} toward this year's Zakat Al-Mal. The year is not fulfilled yet: ${formatMoney(rest, S.country)} remains due in Finance.`, 'milestone');
   return { ok: true, msg: `Paid ${formatMoney(amount, S.country)} toward Zakat; ${formatMoney(rest, S.country)} remains due.`, amount, rest };
@@ -3597,6 +3657,7 @@ export function takeVacationOrPilgrimage(S, destId) {
   ensureExtendedState(S);
   const dest = vacationFor(S, ALL_VACATIONS.find(v => v.id === destId));
   if (!dest) return { ok: false, msg: 'Destination not found.' };
+  if (!tripOnOffer(S, dest)) return { ok: false, msg: 'That trip is not on offer to you. Nothing was charged.' };
   if(S.player.age<18)return {ok:false,msg:'Independent trips start at age 18. Minors travel with family.'};
   if (dest.pilgrimage === 'hajj' && !S.credentials.hajjCompleted && !hajjInSeasonNow(S)) return { ok: false, msg: `Hajj is not this month. ${hajjSeasonLine(S)} Plan it and travel in its season.` };
 
@@ -3856,7 +3917,53 @@ export function crimeSentenceFor(S, crimeId) {
   const t = CRIME_SENTENCE[crimeId];
   if (!t) return null;
   const unit = crimeFineUnitLocal(S);
-  return { fine: Math.round(unit * t.fineU), months: t.months, unit };
+  /* Weak14-D: V1_CRIME_LAW sat unused, so every country fined alike
+     apart from its price level. Its severity now scales the fine
+     (modelled, not a statute table); months stay on the ladder, so
+     the sentence lengths the card prints do not drift. Countries
+     the table does not name (che, swe, tur) use 1. */
+  const severity = Number(V1_CRIME_LAW[S.country]?.severity) || 1;
+  return { fine: Math.round(unit * t.fineU * severity), months: t.months, unit, severity };
+}
+
+/* Weak14-D: one owner for whether a crime can be tried now, read by
+   the card and the charge alike. Before this the button ignored the
+   data's own gates, prison, a pending charge and any cadence, so a
+   player could shoplift fifty times in one month, hack a bank in
+   1965 with smarts 10, and steal from inside a cell. */
+export function crimeBlock(S, cr) {
+  if (!cr) return 'Unknown action. Nothing happened.';
+  if (S.player.age < (cr.minAge || 16)) return `This opens at ${cr.minAge || 16}. You are ${S.player.age}.`;
+  if (isInJail(S)) return 'You are inside. Nothing on this card is available until you are out.';
+  if ((S.legal?.cases || []).some(c => c.status === 'charged'))
+    return 'You are already charged. Decide how to face that case first.';
+  /* Modelled era floor: draining a bank account by computer needs
+     bank computers and networks, not a 1965 branch ledger. */
+  if (cr.id === 'hack' && S.year < 1990) return 'Banks do not run on computers you can reach yet. This opens in 1990 (modelled).';
+  if (cr.gate) {
+    const have = cr.gate.key === 'smarts' ? (Number(S.player.vitals?.smarts) || 0)
+      : cr.gate.key === 'health' ? (Number(S.player.vitals?.health) || 0)
+      : cr.gate.key === 'social' ? (Number(S.skills?.charisma) || 0)
+      : cr.gate.key === 'passports' ? (hasValidPassport(S) ? 1 : 0) : 0;
+    if (have < cr.gate.min) return `Not open to you: ${cr.gate.why}.`;
+  }
+  const now = S.year * 12 + S.month;
+  const attempts = S.legal?.crimeAttempts || [];
+  const thisPeriod = attempts.some(a => S.pacing === 'yearly' ? a.year === S.year : a.at === now);
+  if (thisPeriod) return S.pacing === 'yearly'
+    ? 'You already took that risk this year. Lying low is part of it.'
+    : 'You already took that risk this month. Lying low is part of it.';
+  return '';
+}
+/* Catch chance now: the crime's own risk, the country's police
+   weight from V1_CRIME_LAW (modelled), and police attention after
+   recent attempts — each attempt in the last year adds 5 points,
+   capped, so a monthly crime spree gets harder, not routine. */
+export function crimeRiskFor(S, cr) {
+  const police = Number(V1_CRIME_LAW[S.country]?.police) || 1;
+  const now = S.year * 12 + S.month;
+  const recent = (S.legal?.crimeAttempts || []).filter(a => now - a.at < 12 && now - a.at >= 0).length;
+  return Math.min(0.92, (cr.risk || 0.35) * police + recent * 0.05);
 }
 
 export const CRIME_NOUN = { shoplift: 'shoplifting', pickpocket: 'pickpocketing', bike: 'bike theft', burgle: 'burglary', car: 'car theft', deal: 'dealing', fraud: 'fraud', hack: 'hacking', assault: 'assault', smuggle: 'smuggling', robbery: 'armed robbery' };
@@ -3925,9 +4032,13 @@ export function crimeHaulLocal(S, crimeId) {
 export function commitRiskyCrime(S, crimeId) {
   const cr = V1_CRIMES.find(c => c.id === crimeId);
   if(!cr)return {ok:false,msg:'Unknown action. Nothing happened.'};
-  if (S.player.age < (cr.minAge || 16)) return { ok: false, msg: 'Unavailable.' };
+  const block = crimeBlock(S, cr);
+  if (block) return { ok: false, msg: block };
+  const risk = crimeRiskFor(S, cr);
+  S.legal.crimeAttempts ??= [];
+  S.legal.crimeAttempts.push({ id: cr.id, at: S.year * 12 + S.month, year: S.year, month: S.month, country: S.country });
 
-  if (chance(S, cr.risk || 0.35)) {
+  if (chance(S, risk)) {
     /* v390: an arrest opens a CASE instead of one flat record. The player chooses how to face it in the next
        scene. DESIGN CALLS (mine, none sourced as law): the lawyer fee is 1.5 months of standard rent; with a
        lawyer there is a 35% chance the charge is dropped, otherwise the fine is halved; pleading guilty at once
@@ -4108,6 +4219,10 @@ const TRIP_ERA_FROM = {
   siwa_oasis: 2000, antalya: 1985
 };
 export function tripOnOffer(S, v) {
+  /* Weak14-D: Hajj and Umrah are Muslim pilgrimages. The card hid them
+     from other players, but planning and the Gulf scene did not, so a
+     Christian expat could plan Umrah. The offer gate is the one owner. */
+  if (v.pilgrimage && !['muslim', 'islam'].includes(String(S.player?.religion || '').toLowerCase())) return false;
   if (/^alula/.test(v.id) && S.year < 2019) return false;
   if (v.id === 'ras_el_hekma_summer' && S.year < 2000) return false;
   if (TRIP_ERA_FROM[v.id] && S.year < TRIP_ERA_FROM[v.id]) return false;
@@ -4694,6 +4809,9 @@ export function adoptCompanionPet(S, petId, customName = '') {
   ensureExtendedState(S);
   const spec = petCatalogFor(S).find(p => p.id === petId);
   if (!spec) return { ok: false, msg: 'Pet species unavailable.' };
+  /* The button has always locked under 18 (the family decides about a
+     pet in their home); the engine now refuses the same way. */
+  if (S.player.age < 18) return { ok: false, msg: 'Adopt your own pet from 18. Until then the family decides about a pet in their home.' };
   if (S.pets.length >= 4) return { ok: false, msg: 'Your household already cares for 4 animals.' };
 
   const cost = Math.round(convertCurrency(spec.usd, 'usa', S.country, S.year));
@@ -4709,7 +4827,7 @@ export function adoptCompanionPet(S, petId, customName = '') {
     name: petName.charAt(0).toUpperCase() + petName.slice(1),
     species: spec.label,
     upkeepUsd: spec.upkeepUsd,
-    adoptedYear: S.year, adoptedAgeYears: 1,
+    adoptedYear: S.year, adoptedMonth: S.month || 1, adoptedAgeYears: 1,
     /* v2.12 W5 — pets now carry their own condition (older saves lack it;
        petStats() fills the defaults). */
     health: 80, happiness: 75, obedience: 45
@@ -4765,7 +4883,9 @@ export function oldAgeCareQuote(S) {
   const family = [...(S.relations.spouseIds || []), ...(S.relations.childIds || []), ...(S.relations.siblingIds || [])]
     .map(id => S.people?.[id]).find(x => x?.alive && x.age >= 18 && (x.residenceCountry || S.country) === S.country);
   return {
-    eligible: S.player.age >= 65 || (S.player.vitals?.health ?? 100) < 40,
+    /* Weak14-A: the poor-health route is for an adult. A child with
+       health under 40 was offered a care home and a home carer. */
+    eligible: S.player.age >= 65 || (S.player.age >= 18 && (S.player.vitals?.health ?? 100) < 40),
     family: family ? { personId: family.id, name: family.firstName, monthly: 0 } : null,
     homeCarer: { monthly: Math.round(rent * 0.8) },
     careHome: { monthly: Math.round(rent * 1.6) }
@@ -4773,8 +4893,11 @@ export function oldAgeCareQuote(S) {
 }
 export function chooseOldAgeCare(S, kind) {
   const q = oldAgeCareQuote(S);
-  if (!q.eligible) return { ok: false, msg: 'Care plans open at 65, or sooner if your health falls below 40%.' };
+  if (!q.eligible) return { ok: false, msg: 'Care plans open at 65, or sooner for an adult whose health falls below 40%.' };
   if (kind === 'none') {
+    /* Weak14-A: ending care that does not exist journalled a change
+       that never happened, as often as it was pressed. */
+    if (!S.oldAgeCare) return { ok: false, msg: 'No care arrangement to end.' };
     S.oldAgeCare = null;
     recordJournal(S, 'You ended your care arrangement and manage on your own again.', 'health');
     return { ok: true, msg: 'Care arrangement ended.' };
@@ -4782,8 +4905,13 @@ export function chooseOldAgeCare(S, kind) {
   if (kind === 'family' && !q.family) return { ok: false, msg: 'No adult spouse, child or sibling lives in this country to care for you.' };
   const monthly = kind === 'family' ? 0 : kind === 'home_carer' ? q.homeCarer.monthly : kind === 'care_home' ? q.careHome.monthly : null;
   if (monthly == null) return { ok: false, msg: 'Choose family care, a home carer, or a care home.' };
+  /* Choosing the arrangement already running is not a new arrangement:
+     no fresh journal line and the start date stands. */
+  if (S.oldAgeCare?.kind === kind && (kind !== 'family' || S.oldAgeCare.carerId === q.family.personId)) {
+    return { ok: true, msg: 'That care is already arranged.' };
+  }
   if (monthly > 0 && S.money.cash < monthly) return { ok: false, msg: `That care costs ${formatMoney(monthly, S.country)} a month. ${cashHoldWords(S.money.cash, S.country, true)}.` };
-  S.oldAgeCare = { kind, monthly, sinceYear: S.year, sinceMonth: S.month, carerId: kind === 'family' ? q.family.personId : null };
+  S.oldAgeCare = { kind, monthly, sinceYear: S.year, sinceMonth: S.month, priceYear: S.year, carerId: kind === 'family' ? q.family.personId : null };
   recordJournal(S, kind === 'family'
     ? `${q.family.name} now looks in on you every day and helps with meals, medicine and appointments.`
     : kind === 'home_carer'
@@ -4801,8 +4929,32 @@ export function tickOldAgeCareMonthly(S) {
       recordJournal(S, 'Your family carer is gone, so the daily care has ended. Choose a new arrangement on the Medical tab.', 'health');
       return;
     }
+    /* Weak14-A: daily family care needs the carer in this country,
+       the same rule the quote used to offer it. A carer who moved
+       abroad kept caring daily, free, for ever. */
+    if ((carer.residenceCountry || S.country) !== S.country) {
+      S.oldAgeCare = null;
+      recordJournal(S, `${carer.firstName || 'Your family carer'} no longer lives in this country, so the daily family care has ended. Choose a new arrangement on the Medical tab.`, 'health');
+      return;
+    }
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 1);
     return;
+  }
+  /* Weak14-A: the price follows the quote. It was frozen at the year
+     care was chosen, so a home carer quoted at 1,288 a month in 2036
+     still charged the 2026 price of 1,056. Each January the bill is
+     repriced from the same quote the card prints, and the change is
+     journalled. An old save with no price year takes this year as
+     its baseline, like the pension, and reprices next January. */
+  if (care.priceYear == null) care.priceYear = S.year;
+  else if (S.month === 1 && care.priceYear < S.year) {
+    const q = oldAgeCareQuote(S);
+    const fresh = care.kind === 'care_home' ? q.careHome.monthly : q.homeCarer.monthly;
+    care.priceYear = S.year;
+    if (fresh > 0 && fresh !== care.monthly) {
+      care.monthly = fresh;
+      recordJournal(S, `The ${care.kind === 'care_home' ? 'care home' : 'home carer'} now costs ${formatMoney(fresh, S.country)} a month.`, 'health');
+    }
   }
   const monthly = Math.max(0, Number(care.monthly) || 0);
   if (monthly > 0 && S.money.cash < monthly) {
@@ -4831,8 +4983,9 @@ export function tickPetsYearly(S) {
       else if (age >= span / 2) pt.health = clamp(pt.health - 4);
     }
     if (age >= span || pt.health <= 0) {
-      S.petMemorials = [...(S.petMemorials || []), { name: pt.name, species: pt.species, adoptedYear: pt.adoptedYear, diedYear: S.year, diedMonth: S.month || null, ageYears: age, cause: pt.health <= 0 && age < span ? 'ill health' : 'old age' }];
-      recordJournal(S, `${pt.name} died this year, aged about ${age}. ${pt.name} had been with you since ${pt.adoptedYear}.`, 'family');
+      const ageWhole = Math.floor(age);
+      S.petMemorials = [...(S.petMemorials || []), { name: pt.name, species: pt.species, adoptedYear: pt.adoptedYear, diedYear: S.year, diedMonth: S.month || null, ageYears: ageWhole, cause: pt.health <= 0 && age < span ? 'ill health' : 'old age' }];
+      recordJournal(S, `${pt.name} died this year, aged about ${ageWhole}. ${pt.name} had been with you since ${pt.adoptedYear}.`, 'family');
       S.player.vitals.happiness = clamp(S.player.vitals.happiness - 6);
       continue;
     }
@@ -4987,7 +5140,17 @@ export function toggleInsurancePolicy(S, policyKey) {
 
 export function setEstateWillPlan(S, charityPct = 0) {
   ensureExtendedState(S);
+  /* Weak14-A: a child cannot notarize a will. At 10 this paid the
+     reputation award and the legacy charity points for a bequest no
+     child can make. */
+  if ((S.player?.age ?? 0) < 18) return { ok: false, msg: 'A will is for an adult. Your parents hold what is yours until you are 18.' };
   const pct = clamp(Number(charityPct) || 0, 0, 33); // Sharia Wasiyyah cap 1/3 (33%)!
+  /* Pressing the share already in the will changes nothing, so it
+     writes no new journal line. The answer still says the share. */
+  if (S.willPlan.draftedYear && S.willPlan.charityPct === pct) {
+    const sharia = ['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim';
+    return { ok: true, msg: sharia ? `Will / Wasiyyah updated (${pct}% charitable bequest)!` : `Will updated (${pct}% charitable bequest)!` };
+  }
   /* GAME DESIGN (mine, unsourced) v2.27: Wasiyyah/Sadaqah wording only for Muslim
      players in countries whose estate explainer uses Sharia Al-Fara'id. */
   const shariaEstate = ['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim'; /* Turkey divides by civil law */
@@ -5394,7 +5557,7 @@ export function togglePropertyTenantMode(S, propId) {
   writeStoredRent(S, prop); /* v676aw - one writer for the stored rent (the short-let premium is inside it) */
   return {
     ok: true,
-    msg: `${prop.name}: ${prop.tenantMode === 'short_term' ? 'Rent to holiday guests. Short stays, like Airbnb: empty nights, cleaning, fees and wear come out of the rent, so the net can be less than a long rent.' : 'Long-term rent (less wear)'}`
+    msg: `${prop.name}: ${prop.tenantMode === 'short_term' ? `Rent to holiday guests. Short stays${S.year >= 2008 ? ', like Airbnb' : ' through a local agency'}: empty nights, cleaning, fees and wear come out of the rent, so the net can be less than a long rent.` : 'Long-term rent (less wear)'}`
   };
 }
 
@@ -5899,7 +6062,13 @@ export function tickMegaSystemsMonthly(S) {
 
     const localInf = Math.max(0, inflationRate(S.country, S.year) / 100);
     for (const inv of S.inventory) {
-      if (inv.appreciates) {
+      /* Weak14-B: a collectible bought this December has not held a
+         year of value growth. Appreciation is for items owned through
+         the year, once a year; buying in December and selling in
+         January used to collect a full year of it in a month. */
+      if (inv.appreciates && Number(inv.boughtYear) < S.year
+          && inv.lastAppreciatedYear !== S.year) {
+        inv.lastAppreciatedYear = S.year;
         inv.valueLocal = Math.round(inv.valueLocal * (1 + localInf + 0.03));
       }
     }
