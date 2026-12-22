@@ -21,6 +21,27 @@ function payCost(S,amount,label){
   const paid=Math.min(Math.max(0,S.money.cash),amount);if(paid)walletMove(S,-paid,label,'family');
   const debt=amount-paid;if(debt)S.money.loans.push({id:nextId(S,'loan'),label,balance:debt,monthlyPayment:Math.max(1,Math.ceil(debt/24)),annualRate:0,remainingMonths:24,country:S.country,missedMonths:0,inCollections:true,purpose:'divorce_cost'});
 }
+
+/* One legal fee, read by the settlement that charges it and by the
+   buyout quote that gates it, so quote and charge cannot drift. */
+export function divorceLegalFee(S,couple,contested=false){
+  const lawCountry=couple?.country||S.country;
+  const estimate=getMarriageProfile(lawCountry,S.year).divorce?.costEstimate2026;
+  return estimate!=null
+    ?Math.round(convertCurrency(eraLocalCost(estimate*(contested?1:0.4),lawCountry,S.year),lawCountry,S.country,S.year))
+    :eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest*(contested?3:1),S.country,S.year);
+}
+function assetValuePlayer(S,a){return Math.max(0,Number(a.valueInPlayerMoney)||convertCurrency(a.nativeValue||0,a.country||S.country,S.country,S.year));}
+function propertyDebt(p){return propertyDebtPrincipalLocal(p)+(p.units||[]).reduce((n,u)=>n+propertyDebtPrincipalLocal(u),0);}
+/* Equity the buyout keeps: marital homes, land and cars after their
+   debts, premarital titles excluded. The settlement's kept list and
+   the buyout quote both read this shape. */
+function buyoutEquityOf(S,baseline){
+  const homes=(S.housing.properties||[]).filter(p=>!baseline?.propertyIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,assetValuePlayer(S,p)-propertyDebt(p)),0);
+  const lands=(S.housing.lands||[]).filter(p=>!baseline?.landIds?.includes(p.id)).reduce((n,p)=>n+assetValuePlayer(S,p),0);
+  const cars=(S.cars||[]).filter(p=>!baseline?.carIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,carValueInPlayerMoney(S,p)-(S.money.loans||[]).filter(l=>l.carId===p.id).reduce((a,l)=>a+(l.balance||0),0)),0);
+  return homes+lands+cars;
+}
 export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=false,prenup=false,assetMode='sell'}={}){
   S.marriage.divorceOrders??=[];
   if(couple?.divorceSettledAt)return S.marriage.divorceOrders.find(o=>o.id===couple.divorceSettledAt.orderId)||{alreadySettled:true,spouseAward:0,soldAssets:[],keptAssets:[]};
@@ -33,11 +54,14 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
      modelled 100,000, 85,000 JPY in Japan against 500,000. Countries whose
      profile carries no numeric estimate (Egypt, UK court-fee-only) keep
      the rent-based fee exactly. */
-  const lawCountry=couple?.country||S.country;
-  const estimate=getMarriageProfile(lawCountry,S.year).divorce?.costEstimate2026;
-  const fee=estimate!=null
-    ?Math.round(convertCurrency(eraLocalCost(estimate*(contested?1:0.4),lawCountry,S.year),lawCountry,S.country,S.year))
-    :eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest*(contested?3:1),S.country,S.year);
+  const fee=divorceLegalFee(S,couple,contested);
+  /* Certificates liquidate before the fee is paid, so money the
+     settlement itself frees can pay the settlement's own first bill
+     instead of a collections loan being raised beside it. */
+  if(!prenup){
+    for(const cd of S.money.certificates||[])walletMove(S,Math.max(0,Number(cd.principal)||0),'Certificate liquidated for divorce','family');
+    S.money.certificates=[];
+  }
   payCost(S,fee,'Divorce legal fees');
   const sold=[];const kept=[];let assetProceeds=0;let buyoutEquity=0;const financialTransfers=[];
   if(!prenup){
@@ -72,10 +96,6 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
     });
     if(assetProceeds>=0)walletMove(S,assetProceeds,'Marital assets sold, debts cleared (settlement)','family');else payCost(S,-assetProceeds,'Marital asset sale debt shortfall');
   }
-  if(!prenup){
-    for(const cd of S.money.certificates||[])walletMove(S,Math.max(0,Number(cd.principal)||0),'Certificate liquidated for divorce','family');
-    S.money.certificates=[];
-  }
   const protectedLiquid=baseline?convertCurrency((baseline.liquid||0)+(baseline.certificates||0),baseline.country,S.country,S.year):0;
   const divisible=prenup?0:Math.max(0,S.money.cash+S.money.savings-protectedLiquid);
   const spouseAward=Math.round((divisible+buyoutEquity)*.5);payCost(S,spouseAward,`Divorce share paid to ${spouse.firstName}`);
@@ -109,6 +129,17 @@ export function settleChildSupportMonth(S,available){
   completeSupportReviews(S);
   let outgoing=0,incoming=0;
   for(const order of S.marriage.divorceOrders||[]){
+    /* A dead former spouse neither receives support into a dead
+       savings record nor pays it from beyond the grave, and arrears
+       stop growing: what was already owed stays on the record as a
+       claim, the monthly order itself ends. Named once. */
+    const ex=S.people[order.spouseId];
+    if(ex&&!ex.alive){
+      order.active=false;
+      if(!order.supportEndedAt){order.supportEndedAt={year:S.year,month:S.month,reason:'other_parent_died'};order.reviewPending=null;
+        recordJournal(S,`Child support with ${ex.firstName} ended when ${ex.gender==='f'?'she':'he'} died. No further monthly support is paid either way${order.arrears>0?`; ${formatMoney(Math.round(convertCurrency(order.arrears,order.country,S.country,S.year)),S.country)} already owed stays on the record`:''}.`,'family');}
+      continue;
+    }
     const alive=order.childIds.filter(id=>{try{return supportEligible(order.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive&&S.people[id].age<(order.supportAgeLimit??18);}});
     order.active=alive.length>0;
     if(!alive.length&&!(order.arrears>0))continue;
@@ -141,6 +172,7 @@ export function settleChildSupportMonth(S,available){
    The new amount is re-quoted from the order country's support table. */
 export function requestSupportReview(S,orderId){
  const o=(S.marriage.divorceOrders||[]).find(x=>x.id===orderId);
+ if(o&&S.people[o.spouseId]&&!S.people[o.spouseId].alive)return{ok:false,msg:'The other parent has died, so the support order has ended and cannot be reviewed.'};
  if(!o||!o.childIds.some(id=>{try{return supportEligible(o.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive&&S.people[id].age<(o.supportAgeLimit??18);}}))return{ok:false,msg:'No active minor-child support order.'};
  if(o.reviewPending)return{ok:false,msg:'A support review is already pending.'};
  const now=S.year*12+S.month;if(o.lastReviewAt!=null&&now-o.lastReviewAt<6)return{ok:false,msg:'Another review is allowed after six months.'};
@@ -149,6 +181,7 @@ export function requestSupportReview(S,orderId){
 export function completeSupportReviews(S){
  const now=S.year*12+S.month;
  for(const o of S.marriage.divorceOrders||[]){if(!o.reviewPending||now<o.reviewPending.dueAt)continue;
+  if(S.people[o.spouseId]&&!S.people[o.spouseId].alive){o.reviewPending=null;o.active=false;continue;}
   const count=o.childIds.filter(id=>{try{return supportEligible(o.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive&&S.people[id].age<(o.supportAgeLimit??18);}}).length;
   const player=Math.max(0,S.career.retired?S.career.monthlyPension||0:S.career.job?.monthlyGross||0);
   const ex=S.people[o.spouseId];const exIncome=Math.max(0,convertCurrency(Number(ex?.career?.monthlyIncomeNative)||0,ex?.residenceCountry||S.country,S.country,S.year));
@@ -162,11 +195,45 @@ export function completeSupportReviews(S){
  }
 }
 
-export function divorceBuyoutRequired(S,spouseId){
+export function divorceBuyoutRequired(S,spouseId,opts={}){
+ /* The exact cash the buyout path will take, in the order it takes
+    it: the contract settlement first (deferred mahr remainder,
+    qa'ima half and iddah for a husband; the same money received by
+    a wife; khula returns the prompt mahr instead), then the legal
+    fee, then half the divisible liquid and kept equity. Land, a
+    home priced only in its own currency, certificates and a signed
+    prenup all count the way the settlement counts them — before
+    this the quote ignored land entirely and charged half the home
+    even under a prenup, so the gate both passed players into a
+    collections loan and refused players who could pay. */
+ const contested=opts===true||!!opts.contested;
+ const mode=opts.mode||'standard';
  const couple=getCoupleForSpouse(S,spouseId);
  const base=couple?.assetBaseline;
- const homes=(S.housing.properties||[]).filter(p=>!base?.propertyIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,(p.valueInPlayerMoney||0)-propertyDebtPrincipalLocal(p)-(p.units||[]).reduce((m,u)=>m+propertyDebtPrincipalLocal(u),0)),0);
- const cars=(S.cars||[]).filter(p=>!base?.carIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,carValueInPlayerMoney(S,p)-(S.money.loans||[]).filter(l=>l.carId===p.id).reduce((a,l)=>a+(l.balance||0),0)),0);
- const liquid=Math.max(0,S.money.cash+S.money.savings-(base?convertCurrency(base.liquid,base.country,S.country,S.year):0));
- return Math.ceil((homes+cars+liquid)*.5)+eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest,S.country,S.year);
+ const spouse=S.people[spouseId];
+ const contract=(S.marriage.contracts||[]).find(c=>c.spouseId===spouseId&&c.active)||{};
+ const money=couple?couple.money:contract;
+ const prenup=!!money.prenupSigned;
+ const mahrDeferredOwed=Math.max(0,(money.mahrDeferred||0)-(money.mahrDeferredPaid||0));
+ const mahrPromptPaid=money.mahrPromptPaid||0;
+ const qaimaVal=money.qaimaSigned?(money.qaimaValueLocal||0):0;
+ const lawCountry=couple?.country||S.country;
+ const muslim=['muslim','islam'].includes(String(S.player?.religion||'').toLowerCase())
+   ||['muslim','islam'].includes(String(spouse?.religion||spouse?.faith||'').toLowerCase());
+ const hasMahr=!!(getMarriageProfile(lawCountry,S.year).hasMahr||muslim||mahrDeferredOwed>0||qaimaVal>0);
+ let preSettlement=0;
+ if(mode==='khula'&&hasMahr)preSettlement=S.player.gender==='f'?mahrPromptPaid:-mahrPromptPaid;
+ else if(hasMahr){
+   const iddah=eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest*3,S.country,S.year);
+   preSettlement=S.player.gender==='m'
+     ?mahrDeferredOwed+Math.round(qaimaVal*0.5)+iddah
+     :-(mahrDeferredOwed+iddah);
+ }
+ const fee=divorceLegalFee(S,couple,contested);
+ const certificates=prenup?0:(S.money.certificates||[]).reduce((n,c)=>n+Math.max(0,Number(c.principal)||0),0);
+ const protectedLiquid=base?convertCurrency((base.liquid||0)+(base.certificates||0),base.country,S.country,S.year):0;
+ const liquidAfter=(S.money.cash||0)+(S.money.savings||0)-preSettlement-fee+certificates;
+ const divisible=prenup?0:Math.max(0,liquidAfter-protectedLiquid);
+ const award=prenup?0:Math.round((divisible+buyoutEquityOf(S,base))*.5);
+ return Math.ceil(preSettlement+fee+award);
 }
