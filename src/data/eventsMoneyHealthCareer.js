@@ -15,7 +15,7 @@ import{recordRepaidLoan}from'../systems/deedRecords.js';
 import {topUpPrivatePension} from '../systems/careerMarket.js';
 import {computeZakatDueLocal,payAnnualZakat,payPartialZakat,investInMarketAsset,sendInternationalRemittance,remittanceQuote,householdStaffQuote,hireHouseholdStaff,showroomCarQuote,buyShowroomCar,tripCostLocal,tripExecutionQuote,takeVacationOrPilgrimage} from '../systems/completeLifeSystems.js';
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
-import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,personalLoanRate,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
+import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,personalLoanRate,overdraftQuote,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
 import {recordCivilLoss} from '../systems/civilClaims.js';
 /* ============================================================================
    World Life 2.5 — Money / Health / Career / School / University / Gulf events
@@ -494,7 +494,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(!(S.money.cash<0))return null;
       const deficit=Math.ceil(-S.money.cash),transfer=Math.min(deficit,Math.max(0,Math.floor(S.money.savings||0)));
-      return{key:'ev_money_overdraft_fee',category:'money',title:'Your Cash Balance Is Below Zero',text:`Actual cash shortfall: ${formatMoney(deficit,S.country)}. Available savings: ${formatMoney(S.money.savings||0,S.country)}. No historical bank fee or refund is invented. Transferring savings moves your own money; it does not create income.`,choices:[{label:`Transfer ${formatMoney(transfer,S.country)} from savings`,available:st=>transfer>0&&st.money.savings>=transfer,effect:st=>withdrawFromSavings(st,Math.min(transfer,Math.max(0,Math.ceil(-st.money.cash))))},{label:'Review expenses without moving money',effect:st=>{}},{label:`Transfer half, ${formatMoney(Math.ceil(transfer/2),S.country)}, and leave the rest in savings`,available:st=>transfer>1&&st.money.savings>=Math.ceil(transfer/2),effect:st=>{const amt=Math.min(Math.ceil(transfer/2),Math.max(0,Math.ceil(-st.money.cash)));const r=withdrawFromSavings(st,amt);if(r.ok)recordJournal(st,`Moved ${formatMoney(amt,st.country)} from savings toward the shortfall and left the rest where it was. Cash is still below zero; the savings are not empty.`,'money');}}]};
+      const oq=overdraftQuote(S);
+      return{key:'ev_money_overdraft_fee',category:'money',title:'Your Cash Balance Is Below Zero',text:`Actual cash shortfall: ${formatMoney(deficit,S.country)}. Available savings: ${formatMoney(S.money.savings||0,S.country)}. While cash stays below zero the bank charges overdraft interest at ${(oq.annualRate*100).toFixed(1)}% a year${deficit>oq.bufferLocal?` plus a ${formatMoney(oq.monthlyFeeLocal,S.country)} monthly fee`:''}. Transferring savings moves your own money; it does not create income.`,choices:[{label:`Transfer ${formatMoney(transfer,S.country)} from savings`,available:st=>transfer>0&&st.money.savings>=transfer,effect:st=>withdrawFromSavings(st,Math.min(transfer,Math.max(0,Math.ceil(-st.money.cash))))},{label:'Review expenses without moving money',effect:st=>{}},{label:`Transfer half, ${formatMoney(Math.ceil(transfer/2),S.country)}, and leave the rest in savings`,available:st=>transfer>1&&st.money.savings>=Math.ceil(transfer/2),effect:st=>{const amt=Math.min(Math.ceil(transfer/2),Math.max(0,Math.ceil(-st.money.cash)));const r=withdrawFromSavings(st,amt);if(r.ok)recordJournal(st,`Moved ${formatMoney(amt,st.country)} from savings toward the shortfall and left the rest where it was. Cash is still below zero; the savings are not empty.`,'money');}}]};
     },
   },
   {
@@ -611,7 +612,14 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     gates: {"minAge": 22, "hasJob": true},
     build: (S, ctx) => {
       const tax=S.money.lastMonthSummary?.tax;if(!(tax>0))return null;
-      return{key:'ev_money_tax_refund',category:'money',title:'Your wage tax statement',text:`Your last settled month's tax on wages was ${formatMoney(tax,S.country)}. Your record shows no overpayment or yearly adjustment, so this is a statement, not a refund. Nothing will be paid to you.`,choices:[{label:'Keep the statement for your records',effect:st=>{st.money.taxStatementReviewed={year:st.year,month:st.month,tax};}},{label:'Review later in Finance',effect:st=>{}}]};
+      /* Weak10-D: keep it or review it later were both passive. The
+         real third is paying an accountant to check the statement
+         against the record: the fee is gone either way, the check
+         confirms what the record already says, and no refund is
+         invented where the record shows no overpayment. */
+      const checkFee=Math.max(1,Math.round(tax*0.15));
+      const alreadyChecked=st=>st.money.taxStatementChecked?.year===st.year&&st.money.taxStatementChecked?.month===st.month&&st.money.taxStatementChecked?.tax===tax;
+      return{key:'ev_money_tax_refund',category:'money',title:'Your wage tax statement',text:`Your last settled month's tax on wages was ${formatMoney(tax,S.country)}. Your record shows no overpayment or yearly adjustment, so this is a statement, not a refund. Nothing will be paid to you. An accountant can check the statement against the record for ${formatMoney(checkFee,S.country)}; certainty is what that buys, not a refund the record does not show.`,choices:[{label:'Keep the statement for your records',effect:st=>{st.money.taxStatementReviewed={year:st.year,month:st.month,tax};}},{label:'Review later in Finance',effect:st=>{}},{label:`Pay an accountant to check it · ${formatMoney(checkFee,S.country)}`,available:st=>!alreadyChecked(st)&&st.money.cash>=checkFee,lockReason:st=>alreadyChecked(st)?'An accountant has already checked this statement against the record. Checking it again would buy the same answer.':`The check is ${formatMoney(checkFee,S.country)} and you hold ${formatMoney(st.money.cash,S.country)} in cash.`,effect:st=>{if(alreadyChecked(st)||st.money.cash<checkFee)return;walletMove(st,-checkFee,'Accountant check of wage tax statement','money');st.money.taxStatementChecked={year:st.year,month:st.month,tax,fee:checkFee,outcome:'no_overpayment'};st.player.vitals.stress=clamp(st.player.vitals.stress-3);recordJournal(st,`An accountant checked your wage tax statement for ${formatMoney(checkFee,S.country)} and found what the record already said: ${formatMoney(tax,S.country)} of tax, no overpayment, and no refund due.`,'money');}}]};
     },
   },
   {
