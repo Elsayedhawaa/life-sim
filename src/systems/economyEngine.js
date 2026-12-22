@@ -86,6 +86,9 @@ import { accruePensionMonth, pensionSlipFor, pensionCitizenFor } from './careerM
 import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
 import { moneySinkQuote, applyMoneySinkEffects } from './moneySinks.js';
 import { evictionLawFor } from '../data/propertyLandlordData.js';
+import { taxiMonthly } from './commute.js';
+import { carUsable } from './carBreakdowns.js';
+import { isInJail } from './jail.js';
 
 const LIFESTYLE_MULTS = {
   frugal: 0.74,
@@ -108,10 +111,54 @@ export function livingBasketParts(S, mode) {
     .filter(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && sp.residenceCountry === S.country); /* mirrors the settlement's coResidentSpouses exactly */
   const parentsFree = ['parents', 'guardian'].includes(S.housing?.mode) && (S.player?.age ?? 0) < 24 && coResidentSpouses.length === 0;
   const adults = 1 + coResidentSpouses.length + residentAdultChildren(S).length;
-  const food2026 = parentsFree ? 0 : cObj.monthlyBasket2026.foodAdult * adults + cObj.monthlyBasket2026.foodChild * childFoodEquivalent(S);
-  const util2026 = parentsFree ? 0 : (S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5 : cObj.monthlyBasket2026.utilities);
-  const trans2026 = (S.cars || []).some(car => car.moveDecision !== 'store') ? 0 : cObj.monthlyBasket2026.transport; /* a stored car abroad is not transport here */
-  const phone2026 = cObj.monthlyBasket2026.phoneInternet;
+  const childEq = childFoodEquivalent(S);
+  /* Weak15-D daily needs, modelled shares disclosed:
+     - In prison the state feeds and houses you: your own food,
+       utilities and transport leave the basket (a spouse and children
+       at home still eat, so their shares stay).
+     - No home, no utility bill; food and getting around still cost.
+     - Utilities, phone and transport grow with the household, less
+       than food does: one adult is the basket as printed, each extra
+       adult adds a share, children a smaller one.
+     - Phone/internet is era-shaped: a 1960 household paid for a
+       landline if it had one, not broadband and mobiles. The share
+       ramps to the full 2026 basket by 2010.
+     - Transport follows the recorded way to work: a taxi fare
+       REPLACES the usual transport spend (it used to be charged on
+       top of it, so the quoted fare was never the whole charge);
+       walking keeps only other trips; a usable car here replaces
+       the basket with fuel and upkeep, but a broken or stored car
+       does not — that month you are back on buses. */
+  const jailed = isInJail(S);
+  const homeless = ['homeless', 'street', 'none'].includes(String(S.housing?.mode || ''));
+  const ownFood = jailed ? 0 : 1;
+  const food2026 = parentsFree ? 0
+    : cObj.monthlyBasket2026.foodAdult * (adults - 1 + ownFood)
+      + cObj.monthlyBasket2026.foodChild * childEq;
+  const utilScale = 1 + 0.25 * (adults - 1) + 0.1 * childEq;
+  const util2026 = (parentsFree || homeless || (jailed && adults === 1 && childEq === 0)) ? 0
+    : (S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5
+      : cObj.monthlyBasket2026.utilities * utilScale);
+  const commuteMode = S.career?.employed ? S.career?.job?.commute?.mode : null;
+  const usableCarHere = (S.cars || []).some(car => car.moveDecision !== 'store'
+    && (!car.country || car.country === S.country) && carUsable(S, car));
+  const transScale = 0.7 + 0.3 * adults;
+  const trans2026 = jailed && adults === 1 ? 0
+    : commuteMode === 'taxi'
+      /* The fare is quoted whole and does not scale with lifestyle;
+         dividing by mult here keeps the flat basket carrying exactly
+         taxiMonthly, and the settlement marks it charged so the
+         commute tick does not take it a second time. */
+      ? (cObj.monthlyBasket2026.transport * 2.5
+          * (S.career?.job?.employmentFraction === 0.45 ? 0.45 : 1)) / mult
+    : usableCarHere ? 0
+    : cObj.monthlyBasket2026.transport * transScale * (commuteMode === 'walk' ? 0.4 : 1);
+  const phoneEraShare = S.year < 1970 ? 0.25 : S.year < 1980 ? 0.35
+    : S.year < 1990 ? 0.45 : S.year < 1995 ? 0.55 : S.year < 2000 ? 0.7
+    : S.year < 2005 ? 0.85 : S.year < 2010 ? 0.95 : 1;
+  const phone2026 = (jailed && adults === 1) ? 0
+    : cObj.monthlyBasket2026.phoneInternet * phoneEraShare
+      * Math.min(2, 1 + 0.3 * (adults - 1));
   /* v670 - THE FLAT BASKET IS STILL THE ONE THE SCREEN ALREADY PRINTS. The four parts are
      split out of that same figure and scaled back onto it, so adding them up returns the
      number this household pays today, to the pound. Splitting the basket must not change
@@ -139,6 +186,22 @@ export function livingBasketBreakdown(S, mode) {
    breakdown the statement uses, so the row and the statement cannot disagree. */
 export function livingBasketPreview(S, mode) {
   return livingBasketBreakdown(S, mode).total;
+}
+
+/* Weak15-D: recurring leisure memberships are records, not one-off
+   card charges. The gym and streaming cards quote a monthly price;
+   joining pays the first month and stamps paidThrough, and the
+   settlement charges each later month at the same era-priced figure
+   until the record is cancelled. One owner for the figure: the card,
+   the settlement and the activity gate all read it. */
+export function leisureMembershipMonthlyLocal(S, kind) {
+  const rec = S.leisureMemberships?.[kind];
+  if (!rec || !(Number(rec.monthlyUsd) > 0)) return 0;
+  return Math.round(eraUsdCost(Number(rec.monthlyUsd), S.country, S.year));
+}
+export function leisureMonthlyLocal(S) {
+  return leisureMembershipMonthlyLocal(S, 'gym')
+    + leisureMembershipMonthlyLocal(S, 'streaming');
 }
 
 
@@ -274,7 +337,10 @@ export function scaleStoredTurkishLira(S, f) {
     if (cc.limitFloor != null) cc.limitFloor = r(cc.limitFloor);
     if (cc.limitCap != null) cc.limitCap = r(cc.limitCap);
   }
-  if (inTur) for (const inv of S.investments || []) { inv.valueLocal = r(inv.valueLocal); if (inv.costBasisLocal != null) inv.costBasisLocal = r(inv.costBasisLocal); }
+  if (inTur) for (const inv of S.investments || []) { inv.valueLocal = r(inv.valueLocal); if (inv.costBasisLocal != null) inv.costBasisLocal = r(inv.costBasisLocal);
+    /* Weak15-A: lots redenominate with the position, or a bond lot
+       keeps old-lira figures and matures a million times too large. */
+    for (const lot of (inv.lots || [])) { if (lot.principal != null) lot.principal = r(lot.principal); if (lot.valueLocal != null) lot.valueLocal = r(lot.valueLocal); } }
   for (const biz of S.career?.businesses || []) if ((biz.figuresCurrency || biz.country || S.country) === 'tur') {
     for (const key of ['capitalInvested', 'totalCapitalIn', 'monthlyRev', 'monthlyCost', 'retainedCash', 'debtLocal']) if (Number.isFinite(biz[key])) biz[key] = r(biz[key]);
   }
@@ -366,14 +432,37 @@ export function setAutoInsuranceTier(S, tier) {
   if (tier === 'none' && lawNow.mandatory && (S.cars || []).some(c => c.moveDecision !== 'store' && (c.country || S.country) === S.country)) {
     return { ok: false, msg: `${carInsuranceLawSentence(S.country)} Cover cannot be cancelled while you keep a car here. Sell the car first, or keep at least third-party cover.` };
   }
+  /* Weak15-B: car cover was the one policy with no held-month charge.
+     Health and home cover charge the month held when cancelled inside
+     it (weak12-B); car cover could be raised to comprehensive, claim
+     the crash at a 15% share, and be dropped back before the
+     settlement ever billed the comprehensive premium — the month's
+     cover was free. Lowering cover in the month it was raised now
+     charges the difference between the premium for the cover held
+     and the premium for the cover kept, so the settlement (which
+     bills the kept tier) plus this charge equals the held tier's
+     month, never twice and never nothing. */
+  const period = S.year * 12 + S.month;
+  const heldTier = getAutoInsuranceTier(S);
+  let heldNote = '';
+  if (CAR_INSURANCE_TIERS[tier].mult < CAR_INSURANCE_TIERS[heldTier].mult
+      && Number(S.insurance.autoSinceIdx) === period
+      && Number(S.insurance.autoPaidThroughIdx || 0) < period) {
+    const due = Math.max(0, monthlyAutoInsurancePremium(S, heldTier) - monthlyAutoInsurancePremium(S, tier));
+    if (due > 0) {
+      walletMove(S, -due, `Car insurance premium for the month ${CAR_INSURANCE_TIERS[heldTier].label.toLowerCase()} cover was held`, 'money');
+      heldNote = ` The premium for the month ${CAR_INSURANCE_TIERS[heldTier].label.toLowerCase()} cover was held, ${formatMoney(due, S.country)} more than the cover kept, is charged now.`;
+    }
+  }
+  if (CAR_INSURANCE_TIERS[tier].mult > CAR_INSURANCE_TIERS[heldTier].mult) S.insurance.autoSinceIdx = period;
   S.insurance.autoTier = tier;
   S.insurance.auto = tier !== 'none'; /* legacy mirror, see getAutoInsuranceTier */
   const t = CAR_INSURANCE_TIERS[tier];
   const law = carInsuranceLaw(S.country, S.year);
   const warn = tier === 'none' && law.mandatory && (S.cars || []).length > 0
     ? ` Warning: driving uninsured is illegal in ${countryNameInSentence(S.country)} since ${law.from}, checkpoints can fine you.` : '';
-  recordJournal(S, `Car insurance set to: ${t.label}.${warn}`, 'money');
-  return { ok: true, msg: `Car insurance: ${t.label}.${warn}` };
+  recordJournal(S, `Car insurance set to: ${t.label}.${heldNote}${warn}`, 'money');
+  return { ok: true, msg: `Car insurance: ${t.label}.${heldNote}${warn}` };
 }
 
 /* v325 — monthly premium across the household's cars: annual premium is the
@@ -422,8 +511,21 @@ export function autoInsuranceFloorLocal(S, tierId) {
   const floorUsd={tp:45,tp_fire:55,compreh:90,compreh_pl:105}[tierId]||45;
   return Math.max(1,Math.round(eraUsdCost(floorUsd,S.country,S.year)));
 }
-export function monthlyAutoInsurancePremium(S) {
-  const tierId=getAutoInsuranceTier(S);
+/* Weak15-B: Egypt's yearly comprehensive bill (payCarInsurance, the
+   sourced 2.5%-of-value sheet) was a second comprehensive policy
+   beside this monthly tier premium, and no claim ever read it: a
+   player paid both and the yearly one bought nothing. One cover
+   now: a car whose yearly comprehensive premium is paid for this
+   year is comprehensively covered for its own damage (claims read
+   carOwnDamageInsured), and the monthly comprehensive premium does
+   not bill that car again. Third-party tiers still bill monthly —
+   the yearly bill is own-damage cover, compulsory third-party sits
+   in the registration renewal and the tier. */
+export function carOwnDamageInsured(S, car) {
+  if (['compreh', 'compreh_pl'].includes(getAutoInsuranceTier(S))) return true;
+  return Number(car?.insurance?.paidYear) === Number(S.year) && !!car?.insurance?.comprehensive;
+}
+export function monthlyAutoInsurancePremium(S, tierId = getAutoInsuranceTier(S)) {
   const t = CAR_INSURANCE_TIERS[tierId];
   if (!t || !t.mult) return 0;
   const driver = autoInsuranceDriverFactor(S);
@@ -431,6 +533,7 @@ export function monthlyAutoInsurancePremium(S) {
   let total = 0;
   for (const car of S.cars || []) {
     if (car.moveDecision === 'store') continue;
+    if (tierId === 'compreh' && Number(car.insurance?.paidYear) === Number(S.year) && car.insurance?.comprehensive) continue; /* prepaid yearly, see above */
     const classAdj = (CAR_CLASSES[car.class]?.insurance || 0.035) / 0.035;
     total += Math.max(floor,Math.round(carValueInPlayerMoney(S, car) * t.mult * classAdj * driver / 12));
   }
@@ -464,9 +567,24 @@ export function carDepreciationPct(car) {
    this path gives ~1.6 EGP/L, the basket path ~0.27). Disclosed
    simplification: no oil-price shocks, pump price tracks US CPI. */
 export function monthlyCarFuelCost(S, car) {
-  if (isStoredCar(car)) return 0;
+  car = car || (S.cars || [])[0]; /* quote door: the household's first car */
+  if (!car || isStoredCar(car)) return 0;
+  /* Weak15-D: a car left broken in the drive, or sitting while its
+     owner is inside, burns no fuel that month. Mileage follows the
+     recorded commute when the car is the way to work (21 working
+     days, about 30 km/h door to door, plus 300 km of other trips,
+     modelled), and a household's second car is driven about half as
+     much as its first instead of each car doing a full 12,000 km. */
+  if (!carUsable(S, car) || isInJail(S)) return 0;
   const row = carCatalogRow(car);
-  const kmPerMonth = 12000 / 12;
+  const driven = (S.cars || []).filter(c => !isStoredCar(c));
+  const isSecond = driven.indexOf(car) > 0;
+  const cm = S.career?.employed ? S.career?.job?.commute : null;
+  let kmPerMonth = 12000 / 12;
+  if (cm?.mode === 'car' && Number(cm.minutesEach) > 0)
+    kmPerMonth = Math.min(2200, Math.max(350, Number(cm.minutesEach) * 21 + 300));
+  else if (cm && cm.mode !== 'car') kmPerMonth = 450;
+  if (isSecond) kmPerMonth *= 0.5;
   const priceL = fuelPriceUsd2026PerLitre(S.country) * priceFactor('usa', S.year) * usdRate(S.country, S.year);
   if (row?.ev) return Math.max(1, Math.round(kmPerMonth / (30 * 1.609344 / 3.785411784) * priceL * 0.35));
   const mpg = Number(row?.mpg) > 0 ? Number(row.mpg) : 28;
@@ -646,6 +764,40 @@ export function finalizeCarPurchase(S, car, opts = {}) {
    way, then finish here — down payment / cash, record, move-in, journal.
    `spec` carries the already-priced fields; `plan` is null (cash) or
    { months, nativeRemaining, nativeMonthlyInst, planKind }. */
+/* Weak15-C: CREATOR INCOME IS PRICED WHERE THE AUDIENCE LIVES.
+   Was: $18 per 1,000 followers converted at market FX, so a Cairo
+   channel with 246,000 followers was paid 217,990 EGP a month (about
+   twenty entry wages) while the same audience in the USA paid $4,428.
+   Sponsors buy a local audience at local rates, so the target is a
+   modelled share of the local entry wage: 0.45% of one entry monthly
+   wage per 1,000 followers, capped at six entry wages (a very large
+   channel is a business, not an unbounded multiple of a salary), and
+   scaled down in the years before sponsorship money was real
+   (modelled era ramp, not a market claim). One owner: posting, the
+   monthly settlement decay and the bank all read this target. */
+export function creatorIncomeTargetLocal(S, followers = S?.creatorChannel?.followers) {
+  const f = Math.max(0, Number(followers) || 0);
+  if (f < 1000 || !S || S.year < 2006) return 0;
+  const entryMonthly = eraSalary(getCountry(S.country).annualSalaryTiers2026.entry, S.country, S.year) / 12;
+  const eraRamp = S.year < 2010 ? 0.25 : S.year < 2014 ? 0.5 : S.year < 2018 ? 0.75 : 1;
+  return Math.round(Math.min(entryMonthly * 6, entryMonthly * (Math.floor(f / 1000) * 0.0045)) * eraRamp);
+}
+/* Months since the last post, or null when the record does not say
+   (a save from before the field existed is not proof of silence). */
+export function creatorSilentMonths(S) {
+  const last = Number(S?.creatorChannel?.lastPostMonthIndex) || null;
+  if (last == null) return null;
+  return Math.max(0, (S.year * 12 + S.month) - last);
+}
+/* What a bank may count: a living channel's income. A channel silent
+   for more than three months is not income a loan can rest on, even
+   before the settlement decay has finished stepping it down. */
+export function creatorIncomeCountedLocal(S) {
+  const income = Math.max(0, Number(S?.creatorChannel?.monthlyIncomeLocal) || 0);
+  const silent = creatorSilentMonths(S);
+  return silent != null && silent > 3 ? 0 : income;
+}
+
 /* Bank approval for a mortgage or construction loan, in plain numbers.
    Income is pay, spouse pay, creator income and rent coming in, in the
    player's money. The bank lends only if the new payment plus payments
@@ -659,7 +811,7 @@ export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) 
        money (monthlyIncomeNative); the bank reads it converted into the
        player's money, never relabelled. 10,000 AED is not 10,000 EGP. */
     + (S.relations?.spouseIds || []).reduce((n, id) => { const sp = S.people?.[id]; return n + convertCurrency(Number(sp?.career?.monthlyIncomeNative) || 0, sp?.residenceCountry || S.country, S.country, S.year); }, 0)
-    + (Number(S.creatorChannel?.monthlyIncomeLocal) || 0)
+    + creatorIncomeCountedLocal(S)
     + (S.housing?.properties || []).reduce((n, pr) => n + (pr.rentedOut
       ? Math.round(convertCurrency(Number(pr.nativeMonthlyRent) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
   const alreadyLocal = Math.round(
@@ -1325,7 +1477,31 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     S.money._childcareSettle = null;
   }
 
-  /* Creator channel income, home-clinic fees, syndicate pension */
+  /* Creator channel income, home-clinic fees, syndicate pension.
+     Weak15-C: sponsorship is not a pension. Was: monthlyIncomeLocal
+     paid forever after the last post, so building an audience once
+     farmed passive income for life and a bank counted it. Now a
+     channel silent for more than two months loses followers and its
+     income steps down toward the living-audience target each month
+     (once per month index, so a repeated settlement cannot decay it
+     twice), with the reason journalled. Posting again stops the decay;
+     the post itself applies the catch-up churn for the quiet stretch. */
+  if (S.creatorChannel && (S.creatorChannel.monthlyIncomeLocal > 0 || S.creatorChannel.followers > 0)) {
+    const silent = creatorSilentMonths(S);
+    const nowIdx = S.year * 12 + S.month;
+    if (silent != null && silent > 2 && S.creatorChannel.lastDecayMonthIndex !== nowIdx) {
+      S.creatorChannel.lastDecayMonthIndex = nowIdx;
+      const lost = Math.min(S.creatorChannel.followers || 0, Math.round((S.creatorChannel.followers || 0) * 0.05));
+      if (lost > 0) S.creatorChannel.followers -= lost;
+      const target = creatorIncomeTargetLocal(S);
+      const before = Math.max(0, Number(S.creatorChannel.monthlyIncomeLocal) || 0);
+      S.creatorChannel.monthlyIncomeLocal = before > target
+        ? Math.max(target, Math.round(before * 0.8)) : before;
+      if (lost > 0 || S.creatorChannel.monthlyIncomeLocal < before) {
+        recordJournal(S, `Your ${S.creatorChannel.niche || 'creator channel'} has had no post for ${silent} months: ${lost.toLocaleString()} followers drifted away and sponsorship eased to ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month. Sponsors pay for a living audience, not a silent one.`, 'career');
+      }
+    }
+  }
   if (S.creatorChannel && S.creatorChannel.monthlyIncomeLocal > 0) {
     summary.income += S.creatorChannel.monthlyIncomeLocal;
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Creator channel income', amount: S.creatorChannel.monthlyIncomeLocal });
@@ -1401,7 +1577,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
          compulsory-cover rules then read the true state: no cover. */
       S.insurance.autoTier = 'none';
       S.insurance.auto = false;
-    });
+    }, () => { S.insurance.autoPaidThroughIdx = S.year * 12 + S.month; });
     summary.autoIns += paid; d -= paid;
   }
   /* v325 — driving uninsured where third-party cover is compulsory carries
@@ -2282,7 +2458,21 @@ function settleHouseholdMonthRows(S) {
   /* 4. RETIREMENT PENSION */
   settleUSRetirement(S);
   if (S.career.retired && S.career.monthlyPension > 0) {
-    netDelta += addIncome(S.career.monthlyPension, 'Retirement pension');
+    /* Weak15-A: pension income was the other untaxed income — a wage
+       was taxed through the bands and the same money as a pension
+       landed whole. It now goes through the same income-tax bands
+       (no social insurance: that is charged on wages), stacked on
+       any wage gross this month so the bands and exemption are not
+       restarted. The recorded monthlyPension stays the gross figure
+       the card prints; the tax is its own named deduction. */
+    const pensionGross = Math.round(S.career.monthlyPension);
+    const wageGross = (legallyEmployed && S.career.employed && S.career.job) ? Math.round(Number(S.career.job.monthlyGross) || 0) : 0;
+    const taxOn = (amt) => amt > 0
+      ? computeMonthlyNetPay(amt, S.country, S.year, isPensionCitizen(S), egyptHouseholdFor(S), { profitTax: true }).incomeTax : 0;
+    const pensionTax = Math.max(0, Math.round(taxOn(wageGross + pensionGross) - taxOn(wageGross)));
+    netDelta += addIncome(pensionGross - pensionTax,
+      pensionTax > 0 ? `Retirement pension, after ${formatMoney(pensionTax, S.country)} income tax` : 'Retirement pension');
+    if (pensionTax > 0) summary.tax += pensionTax;
   }
 
   /* 4b. UNEMPLOYMENT BENEFIT (v2.38) — per-country insurance created by an
@@ -2293,7 +2483,22 @@ function settleHouseholdMonthRows(S) {
     if (S.career.retired) {
       S.career.unemployment = null;
     } else if (!S.career.employed) {
-      netDelta += addIncome(ub.monthlyBenefit, `Pay while you have no job (${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left)`);
+      /* Weak15-A: the benefit paid in full beside a profitable
+         business, gig and creator income — only a wage stopped it.
+         Other earnings this month reduce it above a small disregard
+         (a tenth of the benefit, modelled), the way earnings rules
+         work in the schemes this models; the claim months still run
+         whether or not anything was payable. */
+      const otherEarnings = Math.max(0, Math.round(
+        (S.career.businesses || []).filter(b => b && !b.dead && b.lastPL && b.lastPL.year === S.year && b.lastPL.month === S.month && b.lastPL.profit > 0)
+          .reduce((n, b) => n + convertCurrency(b.lastPL.profit, b.figuresCurrency || b.country || S.country, S.country, S.year), 0)
+        + (Number(S.creatorChannel?.monthlyIncomeLocal) || 0)));
+      const disregard = Math.round(ub.monthlyBenefit * 0.10);
+      const payable = Math.max(0, ub.monthlyBenefit - Math.max(0, otherEarnings - disregard));
+      if (payable > 0) netDelta += addIncome(payable,
+        payable < ub.monthlyBenefit
+          ? `Pay while you have no job, reduced by your other earnings this month (${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left)`
+          : `Pay while you have no job (${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left)`);
       ub.monthsLeft -= 1;
       if (ub.monthsLeft <= 0) {
         recordJournalCapped(S, 'benefit_ended', [`Your pay while you have no job has ended. There are no further monthly payments.`, `The benefit payments stopped. This time with no job is no longer covered.`, `Your last benefit payment came in. After this, nothing.`], 'money', 3);
@@ -2635,6 +2840,45 @@ function settleHouseholdMonthRows(S) {
   summary.seasonLines = basket.lines;
   summary.basketFlat = basket.flat;
   summary.basketMonthDelta = basket.delta;
+  /* Weak15-D: the taxi fare rides inside the basket's transport part
+     now; mark the month so the commute tick (which runs after the
+     settlement) does not charge it again. A tick with no settlement
+     before it still charges, as it always did. */
+  if (S.career?.employed && S.career?.job?.commute?.mode === 'taxi')
+    S.money._taxiCommuteChargedAt = S.year * 12 + S.month;
+  /* Recurring leisure memberships (gym, streaming): charged monthly
+     after the joining month the card already paid for. A gym month
+     also keeps a little fitness, with diminishing room at the top. */
+  {
+    const monthIndex = S.year * 12 + S.month;
+    let leisure = 0;
+    for (const kind of ['gym', 'streaming']) {
+      const rec = S.leisureMemberships?.[kind];
+      if (!rec || !(Number(rec.monthlyUsd) > 0)) continue;
+      if ((Number(rec.paidThrough) || 0) >= monthIndex) continue;
+      leisure += leisureMembershipMonthlyLocal(S, kind);
+      rec.paidThrough = monthIndex;
+      if (kind === 'gym' && !isInJail(S) && S.player.age < 70
+          && (S.player.vitals.health ?? 70) >= 25 && (S.skills?.fitness ?? 50) < 90)
+        S.skills.fitness = clamp((S.skills.fitness || 50) + 1);
+    }
+    if (leisure > 0) { monthlyLiving += leisure; summary.leisure = leisure; }
+  }
+  /* Weak15-D: the lifestyle standard is a trade, not a free saving.
+     Frugal while the money could plainly carry more wears a little;
+     generous and lavish while the cash is actually there lift a
+     little. Comfortable is neutral, and neither direction farms past
+     its band. Modelled tuning, one point a month at most. */
+  {
+    const mode = S.money.lifestyleMode || 'comfortable';
+    const v = S.player.vitals;
+    if (mode === 'frugal' && S.money.cash > basket.total * 3 && v.happiness > 40)
+      v.happiness = clamp(v.happiness - 1);
+    else if ((mode === 'generous' || mode === 'lavish') && S.money.cash > 0) {
+      if (v.happiness < 75) v.happiness = clamp(v.happiness + 1);
+      if (v.stress > 35) v.stress = clamp(v.stress - 1);
+    }
+  }
 
   for (const car of S.cars) {
     if (car.moveDecision === 'store') continue; /* stored abroad: no upkeep and no fuel while it sits there */
@@ -3385,7 +3629,19 @@ export function childcareMonthlyCost(S) {
   });
   if (!kids.length) return { total: 0, kids: 0 };
   const per = childcareAnchorLocal(S.country, S.year);
-  return { total: Math.round(per * kids.length), kids: kids.length, per,
+  /* Weak15-D: nursery follows the nights the child is actually here
+     and the days the player actually works — a child here three
+     nights in fourteen, or a part-time contract, was billed a full
+     month of full-time care. */
+  const frac = S.career.job.employmentFraction === 0.45 ? 0.45 : 1;
+  const equivalents = kids.reduce((n, id) => {
+    const c = S.people[id];
+    if (!c.custody) return n + 1;
+    const other = c.custody.otherParentId ? S.people[c.custody.otherParentId] : null;
+    if (other && !other.alive) return n + 1;
+    return n + Math.max(0, Math.min(14, c.custody.playerNightsPer14 || 0)) / 14;
+  }, 0);
+  return { total: Math.round(per * equivalents * frac), kids: kids.length, per,
     sourceNote: CHILDCARE_SOURCE_NOTE[S.country] || 'a typical cost, no country source read' };
 }
 
@@ -3633,7 +3889,7 @@ export function personalLoanGates(S) {
 }
 export function personalLoanAffordability(S,monthlyPayment){
  const gross=Math.max(0,Number(S.career?.job?.monthlyGross ?? S.career?.job?.salaryLocal)||0);
- const net=Math.round(computeMonthlyNetPay(gross,S.country,S.year,true).net+(Number(S.creatorChannel?.monthlyIncomeLocal)||0));
+ const net=Math.round(computeMonthlyNetPay(gross,S.country,S.year,true).net+creatorIncomeCountedLocal(S));
  const essentials=Math.round(livingBasketBreakdown(S,'modest').total);
  const rent=S.housing?.mode==='rent'?Math.round(Number(S.housing.monthlyRent)||0):0;
  const already=(S.money.loans||[]).reduce((n,l)=>n+Math.round(convertCurrency(Number(l.monthlyPayment)||0,l.country||S.country,S.country,S.year)),0); /* Weak9-C: converted, not relabelled */
@@ -4133,16 +4389,21 @@ export function payCarInsurance(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
   if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Comprehensive cover here is priced for Egypt only.' };
-  const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
-  if (!value) return { ok: false, msg: `No price recorded for the ${car.name}, so its premium cannot be worked out.` };
+  /* Weak15-B: the premium is 2.5% of the car's value, and the value
+     is what the car is worth now — it was priced off the purchase
+     price forever, so a ten-year-old car paid a new car's premium
+     (and in an old era, a price from a different money). The card
+     quotes this same figure. */
+  const value = Math.max(0, Math.round(carValueInPlayerMoney(S, car) || Number(car.ledger && car.ledger.price) || 0));
+  if (!value) return { ok: false, msg: `No value recorded for the ${car.name}, so its premium cannot be worked out.` };
   if (Number(car.insurance && car.insurance.paidYear) === Number(S.year)) return { ok: false, msg: `Cover for the ${car.name} is already paid for ${S.year}.` };
   const prem = comprehensivePremiumFor(value);
   const cash = Number(S.money?.cash) || 0;
   if (cash < prem.premium) return { ok: false, msg: `Comprehensive cover on the ${car.name} costs ${formatMoney(prem.premium, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
   walletMove(S, -prem.premium, `Comprehensive cover, ${car.name}`, 'lifestyle');
   car.insurance = { comprehensive: true, paidYear: S.year, premium: prem.premium };
-  recordJournal(S, `Paid ${formatMoney(prem.premium, S.country)} for comprehensive cover on your ${car.name} for ${S.year}.`, 'money');
-  return { ok: true, msg: `Comprehensive cover paid on the ${car.name}: ${formatMoney(prem.premium, S.country)}.` };
+  recordJournal(S, `Paid ${formatMoney(prem.premium, S.country)} for comprehensive cover on your ${car.name} for ${S.year}. Damage to the car itself is covered this year, and the monthly comprehensive premium does not bill this car again.`, 'money');
+  return { ok: true, msg: `Comprehensive cover paid on the ${car.name}: ${formatMoney(prem.premium, S.country)} for ${S.year}. Damage to the car itself is covered, and the monthly comprehensive premium does not bill this car again this year.` };
 }
 
 export function payCarService(S, carId) {
@@ -4422,6 +4683,13 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   for (const pos of (S.investments || [])) {
     pos.valueLocal = Math.max(1, Math.round(convertCurrency(pos.valueLocal, fromCountry, toCountry, S.year)));
     pos.costBasisLocal = Math.max(1, Math.round(convertCurrency(pos.costBasisLocal || pos.valueLocal, fromCountry, toCountry, S.year)));
+    /* Weak15-A: the lots convert with the position. They did not, so
+       a bond bought for 1,000,000 EGP paid its maturity lot of
+       1,000,000 in whatever currency the player had moved to. */
+    for (const lot of (pos.lots || [])) {
+      if (Number.isFinite(lot.principal)) lot.principal = Math.max(0, Math.round(convertCurrency(lot.principal, fromCountry, toCountry, S.year)));
+      if (Number.isFinite(lot.valueLocal)) lot.valueLocal = Math.max(0, Math.round(convertCurrency(lot.valueLocal, fromCountry, toCountry, S.year)));
+    }
   }
   for (const inv of (S.inventory || [])) {
     inv.valueLocal = Math.max(1, Math.round(convertCurrency(inv.valueLocal, fromCountry, toCountry, S.year)));
@@ -4486,6 +4754,13 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   }
   if (S.creatorChannel && S.creatorChannel.monthlyIncomeLocal > 0) {
     S.creatorChannel.monthlyIncomeLocal = Math.max(5, Math.round(convertCurrency(S.creatorChannel.monthlyIncomeLocal, fromCountry, toCountry, S.year)));
+  }
+  /* Weak15-C: gig pay booked before the move is money of the country
+     it was earned in. Was: the bare amount travelled, so 8,663 EGP of
+     Cairo gig pay landed as 8,663 USD after a move. Converted here,
+     beside every other stored amount; the record shape is unchanged. */
+  if (S.money?.pendingGigPay && Number(S.money.pendingGigPay.amount) > 0) {
+    S.money.pendingGigPay.amount = Math.max(1, Math.round(convertCurrency(S.money.pendingGigPay.amount, fromCountry, toCountry, S.year)));
   }
   S.housing.staff = [];
 }
@@ -4591,9 +4866,12 @@ export function carInsuranceQuoteMonthly(S, priceLocal, carClass, tierKey) {
   if (!t || !t.mult) return 0;
   const classAdj = (CAR_CLASSES[carClass]?.insurance || 0.035) / 0.035;
   /* The quote carries the same modelled minimum the settlement
-     charges; a cheap car's quote used to sit far under its premium. */
+     charges; a cheap car's quote used to sit far under its premium.
+     Weak15-B: it also carried a silent 0.88 factor, so every quote
+     above the floor sat 12% under the premium the settlement then
+     charged on the same value. Quote and charge are one formula. */
   return Math.max(autoInsuranceFloorLocal(S, tierKey),
-    Math.round((Number(priceLocal) || 0) * 0.88 * t.mult * classAdj * autoInsuranceDriverFactor(S) / 12));
+    Math.round((Number(priceLocal) || 0) * t.mult * classAdj * autoInsuranceDriverFactor(S) / 12));
 }
 
 export function licenceCountryOf(S) {

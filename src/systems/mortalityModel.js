@@ -11,7 +11,7 @@
    ========================================================================== */
 
 import { hashSeed, clamp } from '../core/rng.js';
-import { recordJournalCapped, recordJournal, walletMove, wealthClassOf } from '../core/schema.js';
+import { recordJournalCapped, recordJournal, walletMove, wealthClassOf, privateHealthCoverActive } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, priceFactor, liraDenominationFactor } from '../data/economy.js';
 import { MEDICAL_CONDITIONS } from '../data/institutions.js';
@@ -388,9 +388,9 @@ export function treatmentCostQuote(S, cond, care) {
     }
   }
   let coverShare = 0, coverLabel = 'no health cover';
-  if (S.insurance?.health) { coverShare = 0.75; coverLabel = 'your private health policy'; }
+  if (privateHealthCoverActive(S)) { coverShare = 0.75; coverLabel = 'your private health policy'; } /* weak15-B: waiting month pays nothing */
   else if (staffTreatmentEligible(S)) { coverShare = 0.75; coverLabel = 'staff treatment at your own hospital'; }
-  else if (S.medical?.healthInsurance) { coverShare = 0.45; coverLabel = 'your health cover'; }
+  else if (S.insurance?.employerHealth || (S.medical?.healthInsurance && !S.insurance?.health)) { coverShare = 0.45; coverLabel = 'your health cover'; }
   const routeBill = toLocal(routeUsd);
   const youPay = minor ? 0 : Math.round(routeBill * (1 - coverShare));
   const coverPays = routeBill - youPay;

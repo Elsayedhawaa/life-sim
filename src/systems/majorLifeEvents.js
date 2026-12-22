@@ -5,7 +5,7 @@
    S.majorEvents so later events can be gated on it. Nothing here invents a
    change: if the state did not change, nothing is announced. */
 import { chance, randInt } from '../core/rng.js';
-import { getAutoInsuranceTier, carCatalogRow } from './economyEngine.js';
+import { getAutoInsuranceTier, carCatalogRow, carOwnDamageInsured } from './economyEngine.js';
 import { carValueInPlayerMoney } from './carResale.js';
 import { clamp } from '../core/rng.js';
 import { queueScene, recordJournal, walletMove } from '../core/schema.js';
@@ -209,7 +209,7 @@ export function tickCarCrashes(S) {
      deductible, unchanged from the old binary model); third-party tiers
      pay the OTHER party, so your own repair is full price; no policy =
      full price. */
-  const insured = ['compreh', 'compreh_pl'].includes(getAutoInsuranceTier(S));
+  const insured = carOwnDamageInsured(S, car); /* weak15-B: Egypt's prepaid yearly comprehensive pays here too */
   const due = insured ? Math.round(repair * 0.15) : repair;
   const cash = Math.max(0, Number(S.money?.cash) || 0);
   const paid = Math.min(due, cash);
