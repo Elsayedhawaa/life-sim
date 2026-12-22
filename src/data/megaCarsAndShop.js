@@ -1907,3 +1907,20 @@ for (const i of SHOP_MEGA_CATALOG) {
   if (i.brand && String(i.name || '').toLowerCase().startsWith(String(i.brand).toLowerCase() + ' '))
     i.name = String(i.name).slice(String(i.brand).length + 1);
 }
+
+/* weak11-d: the catalogue's ev flag marked hybrids and petrol cars as
+   electric (a Toyota Sequoia and Tundra, a Prius), so they paid the EV
+   fuel rule and skipped Egypt's new-import duty. Every real battery car
+   in the catalogue carries an mpge figure of 70 or more; the ev rows
+   under 65 mpg are hybrids or petrol. They keep their mpg and become
+   hybrid rows, not electric ones. The two hydrogen cars (Mirai, Nexo)
+   are exempt by name: they are not petrol, and their figures are
+   hydrogen mpge. Modelled rule, stated here; no row is deleted. */
+export const CAR_EV_CORRECTED = [];
+for (const c of CARS_MEGA_CATALOG) {
+  if (c.ev && Number(c.mpg) < 65 && !/^(Mirai|Nexo)$/.test(String(c.model || ''))) {
+    c.ev = false;
+    c.hybrid = true;
+    CAR_EV_CORRECTED.push(c.id);
+  }
+}
