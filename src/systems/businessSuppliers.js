@@ -136,7 +136,16 @@ export function supplierQuality(biz, itemId) {
 /* The quality of everything the business buys, as one multiplier on demand: 50 (the standard house) is 1.00, and each
    ten points of quality is one per cent more people through the door. One figure, read by the month. */
 export function businessQualityMult(biz) {
-  const ids = Object.keys(INPUT_SUPPLIERS);
+  /* Weak9-B: only the inputs this business actually buys. Beans quality
+     moved demand for a bakery that sells no coffee, because every
+     input in the book was averaged for every shop. */
+  const itemIds = [...new Set([
+    ...(Array.isArray(biz?.catalog?.items) ? biz.catalog.items.map(it => it && it.id) : []),
+    ...(Array.isArray(biz?.lastPL?.items) ? biz.lastPL.items.map(it => it && it.id) : []),
+    ...Object.keys(biz?.shelf || {})
+  ])];
+  const ids = [...new Set(itemIds.map(id => inputForItem(id)).filter(Boolean))]
+    .filter(id => Array.isArray(INPUT_SUPPLIERS[id]) && INPUT_SUPPLIERS[id].length > 0);
   let sum = 0, n = 0;
   for (const inputId of ids) {
     const sup = chosenSupplier(biz, inputId);
