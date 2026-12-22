@@ -158,7 +158,8 @@ import {
   marketAssetName,
   marketAssetsFor,
   marketAssetYield,
-  marketPositionName
+  marketPositionName,
+  investmentTaxRateFor
 } from '../data/megaFinanceAndMarkets.js';
 import {
   PROFESSIONAL_LICENSES,
@@ -191,7 +192,7 @@ import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, no
 import { goalProgressDetail, goalStageProgress, goalIsComplete, completedGoalCount } from '../systems/goalFacts.js';
 /* Re-exported so a view keeps its own import surface; the one implementation is goalFacts.js. */
 export { goalProgressDetail, goalStageProgress };
-import { goldSaleQuote, goldBuyQuote, goldGramsHeld, halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, livingBasketBreakdown, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows, healthInsurancePremiumLocal } from '../systems/economyEngine.js';
+import { goldSaleQuote, goldBuyQuote, goldGramsHeld, halfDepositAmount, rentalMoveInQuote, childPocketMoneyMonthly, childcareMonthlyCost, resolveCurrentHome, livingBasketPreview, livingBasketBreakdown, livingBasketParts, leisureMembershipMonthlyLocal, canLegallyEarnSalary, bankRateFactor, bankEffectiveSavingsRate, bankEffectiveCdRate, savingsRateCauseRows, healthInsurancePremiumLocal } from '../systems/economyEngine.js';
 import { vitalCauseRows, rentCauseRows, relationshipCauseRows } from '../systems/causeChains.js';
 import { storyLines } from '../systems/lifeStory.js';
 import { castMembers } from '../systems/worldRoster.js';
@@ -248,7 +249,7 @@ import {
   petUpkeepLocal,
   wishlistPriceLocal,
   petAdoptionBoost,
-  WEEKLY_FOCUS_MODES,
+  WEEKLY_FOCUS_MODES, weeklyFocusLabel,
   CONSULAR_TOURIST_VISAS,
   FACADE_PALETTE_OPTIONS,
   ROOM_SPECIALTY_REMODELS,
@@ -767,7 +768,19 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
   /* Quick Daily Routine strip. Zakat has one owner on this tab: the dashboard decision item. */
   const zakat = S.player.age >= 18 && ['muslim', 'islam'].includes(String(S.player.religion || '').toLowerCase()) ? computeZakatDueLocal(S) : { eligible: false, due: 0 };
   /* Habits the character is too young for are not listed at all (no "Needs age N" chips). Underlying data is untouched; they appear when the age is reached. */
-  const quickActs = (V1_ACTIVITIES || []).slice(0, 5).filter(a => activityAvailability(S, a).locked !== 'age');
+  /* Weak15-D: every habit the life can actually do is reachable —
+     the strip used to stop at the first five catalogue rows, so
+     meditate, club, volunteer and the rest were dead content. The
+     first five stay on the strip; the rest sit in a fold. Age,
+     country and era locks are not listed at all. */
+  const allActs = (V1_ACTIVITIES || []).filter(a => !['age', 'country', 'era'].includes(activityAvailability(S, a).locked));
+  const quickActs = allActs.slice(0, 5);
+  const moreActs = allActs.slice(5);
+  const actBtn = a => `
+          <button type="button" class="btn btn-sm habit-btn" data-action="do-activity" data-id="${esc(a.id)}" ${activityAvailability(S, a).ok ? '' : 'disabled'}>
+            ${esc(a.id === 'jog' && S.player.age < 10 ? 'Play outside' : (a.label || a.name))}${activityAvailability(S, a).ok ? '' : lockReason(activityAvailability(S, a).reason, '')}
+            <span class="muted"> · ${activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>
+          </button>`;
   const routineHtml = (!S.gameOver && (quickActs.length > 0 || S.player.age >= 12 || zakat.eligible)) ? `
     <div class="card">
       <div class="section-head">
@@ -775,14 +788,9 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
         ${S.player.age >= 13 ? `<span class="muted">Looks: <strong class="figs">${Math.round(S.player.vitals.looks || 65)}%</strong> · Reputation: <strong class="figs">${Math.round(S.reputation || 50)}/100</strong></span>` : ''}
       </div>
       ${S.pacing === 'yearly' ? '<p class="habit-pacing-hint">Childhood moves a year at a time. Each habit counts once for the year, as a summary of the year, not one single session.</p>' : ''}
-      <div class="ui-cluster">
-        ${quickActs.map(a => `
-          <button type="button" class="btn btn-sm habit-btn" data-action="do-activity" data-id="${esc(a.id)}" ${activityAvailability(S, a).ok ? '' : 'disabled'}>
-            ${esc(a.id === 'jog' && S.player.age < 10 ? 'Play outside' : (a.label || a.name))}${activityAvailability(S, a).ok ? '' : lockReason(activityAvailability(S, a).reason, '')}
-            <span class="muted"> · ${activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>
-          </button>
-        `).join('')}
-      </div>
+      <div class="ui-cluster">${quickActs.map(actBtn).join('')}</div>
+      ${moreActs.length ? `<details class="tap-section" data-panel="more-habits"><summary><span>More habits</span><span class="hud-pill">${moreActs.length} more</span></summary><div class="ui-cluster">${moreActs.map(actBtn).join('')}</div></details>` : ''}
+      <p class="muted" style="font-size:0.76rem;margin:6px 0 0">Four habits fill a ${S.pacing === 'yearly' ? 'childhood year' : 'month'}; gains slow as a bar fills.</p>
       <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-soft);display:flex;flex-wrap:wrap;gap:6px;align-items:center">
         <span class="hud-pill">People skills <strong>${Math.round(S.skills?.charisma || 30)}</strong></span>
         ${S.player.age >= 12 ? `<span class="hud-pill">Money skills <strong>${Math.round(S.skills?.financialIq || 25)}</strong></span>`: ''}
@@ -798,7 +806,7 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
           <div class="ui-cluster ui-cluster-tight">
             ${WEEKLY_FOCUS_MODES.map(fm => `
               <button type="button" class="btn btn-sm ${(S.timeBudget?.focus || 'balanced') === fm.id ? 'btn-navy' : ''}" data-action="set-time-focus" data-id="${fm.id}" title="${esc(fm.desc)}">
-                ${esc(fm.label.split('(')[0].trim())}
+                ${esc(weeklyFocusLabel(S, fm).split('(')[0].trim())}
               </button>
             `).join('')}
           </div>
@@ -3787,6 +3795,7 @@ function renderSideGigsSubtabHtml(S, uiState = {}) {
           </div>
           ${!ev.available && ev.lockReason ? `<div style="${ink};font-size:0.8rem;font-weight:700;padding-top:8px">${esc(ev.lockReason)}</div>` : ''}
           ${kind === 'cash' ? `<div style="${sub};font-size:0.78rem;padding-top:6px">8 days at about ${esc(aboutMoney(Math.round(ev.pay / 8), S.country))} a day, cash in hand.</div>` : ''}
+          ${ev.expenses > 0 ? `<div style="${sub};font-size:0.78rem;padding-top:6px">Gross ${esc(formatMoney(ev.grossPay, S.country))} less ${esc(formatMoney(ev.expenses, S.country))} fuel and wear on your own ${ev.gig.requiresCar ? 'car' : 'bicycle or scooter'}: the pay above is what lands.</div>` : ''}
           <details class="ui-mt-2"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Requirements</summary>${reqs}</details>
           ${ownRisks.length ? `<div class="gig-own-risk" style="margin-top:8px;display:flex;gap:9px;align-items:flex-start">${jobReqIcon('missing')}<div style="${sub}">${ownRisks.map(r => `<div>${esc(r)}</div>`).join('')}</div></div>` : ''}
           ${ev.monthsWorked > 0 ? `<div style="${sub};font-size:0.78rem;padding-top:8px">Worked ${ev.monthsWorked} month${ev.monthsWorked > 1 ? 's' : ''} · reputation ${ev.reputation}/100${ev.complaints ? ` · ${ev.complaints} complaint${ev.complaints > 1 ? 's' : ''}` : ''}</div>` : ''}
@@ -3816,7 +3825,7 @@ function renderSideGigsSubtabHtml(S, uiState = {}) {
           <h3>Creator channel</h3>
           <span class="hud-pill mono">${(S.creatorChannel?.followers || 0).toLocaleString()} Followers${S.creatorChannel?.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country, true)}/mo` : ''}</span>
         </div>
-        <p class="muted ui-mb-2">Publish monthly educational or lifestyle posts, and sponsorship money comes in as the audience grows.</p>
+        <p class="muted ui-mb-2">Publish a post each month and sponsorship money comes in as the audience grows, priced where your audience lives. A silent channel loses followers and sponsors, changing subject loses most of the audience, and health videos need a health degree.</p>
         <div class="ui-cluster">
           <button class="btn btn-sm btn-primary" data-action="grow-creator" data-niche="tech_finance">Tech and money videos</button>
           <button class="btn btn-sm" data-action="grow-creator" data-niche="medical_edu">Health videos</button>
@@ -3834,7 +3843,7 @@ function renderSideGigsSubtabHtml(S, uiState = {}) {
     <details class="card tap-section" data-panel="gigs-parttime"${gigQ ? ' open' : ''}>
       <summary><span>Part-time work (${ptCount} in ${S.year})</span><span class="hud-pill">${ptEvs.filter(ev => ev.available).length} open to you</span></summary>
       <p class="muted">One gig at a time, for the month · ${workedThisMonth ? 'You already worked a gig this month' : 'No gig worked yet this month'}</p>
-      ${onStudentVisa ? `<p class="muted">Student work limit: 20 h/week · Cash gigs unavailable</p>` : ''}
+      ${onStudentVisa ? `<p class="muted">Student work limit: 20 h/week · Cash gigs are not covered by your visa; being caught can cost you the visa</p>` : ''}
       ${groupedRisksHtml(ptEvs)}
       ${ageNote(ptEvs)}
       ${ptEvs.length ? ptEvs.map((ev) => gigRow(ev, 'parttime', ptShared)).join('') : '<p class="muted">Nothing matches. Clear the search to see every gig.</p>'}
@@ -5398,7 +5407,7 @@ function renderFinanceChartsHtml(S) {
       <div data-chart="business-income" data-total-revenue="${Math.round(totalBiz)}">
         ${financeGroupedBarSvg(S, bizBuckets, { ariaLabel: 'Business money taken in over time' })}
         <div class="muted ui-note-sm ui-mt-2">
-          Business money taken in, ${mode === 'month' ? 'by month' : 'by year'}${truncated ? ' (last 24 years shown)' : ''}, from ${bizEntries.length} recorded business-money taken in lines${bizArchivedMonths ? ` and ${bizArchivedMonths} earlier month${bizArchivedMonths === 1 ? '' : 's'} from ${bizArchivedMonths === 1 ? 'its' : 'their'} stored total${bizArchivedMonths === 1 ? '' : 's'}` : ''} (${esc(bizNames.join(', ') || 'your businesses')}). Total money taken in in the chart: <strong class="figs">${esc(formatMoney(totalBiz, S.country))}</strong>. Costs and tax are already in the money-in / money-out chart above, not here.
+          Business money taken in, ${mode === 'month' ? 'by month' : 'by year'}${truncated ? ' (last 24 years shown)' : ''}, from ${countWord(bizEntries.length, 'recorded business-money line')}${bizArchivedMonths ? ` and ${bizArchivedMonths} earlier month${bizArchivedMonths === 1 ? '' : 's'} from ${bizArchivedMonths === 1 ? 'its' : 'their'} stored total${bizArchivedMonths === 1 ? '' : 's'}` : ''} (${esc(bizNames.join(', ') || 'your businesses')}). Total taken in on the chart: <strong class="figs">${esc(formatMoney(totalBiz, S.country))}</strong>. Costs and tax are already in the money-in / money-out chart above, not here.
         </div>
       </div>`;
   }
@@ -5457,77 +5466,8 @@ function renderFinanceChartsHtml(S) {
   `;
 }
 
-function renderLedgerHistoryHtml(S, uiState = {}) {
-  const filter = uiState.ledgerFilter || 'all';
-  const entries = Array.isArray(S.ledger) ? S.ledger : [];
-  const shown = entries.filter(e => {
-    if (filter === 'all') return true;
-    if (filter === 'in') return e.category !== 'fx' && (Number(e.delta) || 0) > 0;
-    if (filter === 'out') return e.category !== 'fx' && (Number(e.delta) || 0) < 0;
-    return ledgerGroupOf(e) === filter;
-  }).slice(0, 40);
-  /* Batch25: money moves fold; a picked filter opens them, and with no
-     moves yet the fourteen filter chips are not the page. */
-  return `
-    <details class="card tap-section" data-panel="fin-moves"${filter !== 'all' ? ' open' : ''}>
-      <summary><span>Money moves</span><span class="hud-pill mono">Cash: ${esc(formatMoney(S.money.cash, S.country))} · Savings: ${esc(formatMoney(S.money.savings, S.country))}</span></summary>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
-        ${LEDGER_FILTERS.map(f => `
-          <button class="btn btn-sm ${filter === f.id ? 'btn-navy' : ''}" data-action="set-ledger-filter" data-filter="${f.id}">${f.label}</button>
-        `).join('')}
-      </div>
-      ${shown.length === 0 ? `
-        <p class="muted">No transactions ${filter === 'all' ? 'yet' : 'in this filter'}, every ${currencyUnitWord(S.country)} you earn or spend will appear here, with the balance it left behind.</p>
-      ` : `
-        <div class="muted">${shown.length} / ${countWord(entries.length, 'transaction')}</div>
-        ${shown.map(e => {
-          const d = Number(e.delta) || 0;
-          const when = `${MONTH_NAMES[((e.month || 1) - 1) % 12].slice(0, 3)} ${e.year} · Age ${e.age}`;
-          return `
-            <div class="item-row">
-              <div class="item-row-main">
-                <strong>${esc(e.label)}</strong>
-                <span>${esc(when)} · ${esc(String(e.category || 'general').replace(/_/g, ' '))}${e.account && e.account !== 'cash' ? ` · ${esc(e.account)} account` : ''}</span>
-              </div>
-              <div style="text-align:right">
-                ${e.category === 'fx' ? `<div class="muted" style="font-weight:600">Currency conversion</div>` : `<div class="figs ${d >= 0 ? 'tx-in' : 'tx-out'}" style="font-weight:600">${d >= 0 ? '+' : '−'}${esc(formatMoney(Math.abs(d), e.currency || S.country))}</div>`}
-                <div class="muted mono" style="font-size:0.75rem">Balance: ${esc(formatMoney(e.balanceAfter, e.currency || S.country))}</div>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      `}
-    </details>
-  `;
-}
-
-/* v2.9 (M3) — the Sperrkonto/GIC blocked account was written (study-abroad
-   pipeline, Chancenkarte) and read by settlement/net worth, but had no
-   screen. Shape from the two write sites: { kind, country, balanceLocal,
-   balanceInPlayerLocal, monthlyReleaseLocal }. */
-function renderBlockedAccountHtml(S) {
-  const ba = S.legal?.blockedAccount;
-  if (!ba || !(Number(ba.balanceLocal) > 0)) return '';
-  const baCountry = getCountry(ba.country || S.country);
-  return `
-    <div class="card">
-      <div class="section-head">
-        <h3>Blocked Account, ${esc(ba.kind || 'Blocked account')}</h3>
-        <span class="hud-pill">${esc(baCountry.name)}</span>
-      </div>
-      <div class="muted ui-mb-2">
-        Money held in a blocked account abroad as proof you can support yourself while you study or look for work.
-        The bank releases it to you in monthly instalments. It is yours, just not all at once.
-      </div>
-      <div class="item-row">
-        <div class="item-row-main">
-          <strong>Balance held: ${esc(formatMoney(ba.balanceLocal, ba.country || S.country))}</strong>
-          <span>Monthly release: <strong>${esc(formatMoney(ba.monthlyReleaseLocal, ba.country || S.country))}</strong>, about a year of living money, paid out month by month.</span>
-        </div>
-      </div>
-    </div>
-  `;
-}
+/* Ledger-history and blocked-account helpers live in ledgerHistory.js; imported back by identity. */
+import { renderLedgerHistoryHtml, renderBlockedAccountHtml } from './ledgerHistory.js';
 
 /* v676p - THE MONTH SELECTOR. The slip prints the month that last closed. Closed months are kept by v676o from the push forward,
    so this lets him read one back: the figures are the ones printed then, nothing is rebuilt and nothing is invented for a month
@@ -5637,7 +5577,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
             <button class="btn btn-sm ${S.money.lifestyleMode === m ? 'btn-navy' : ''}" data-action="set-lifestyle" data-mode="${m}">${m.charAt(0).toUpperCase() + m.slice(1)}</button>
           `).join('')}
         </div>
-        <div class="muted" style="font-size:0.8rem;margin-top:2px">At ${esc(S.money.lifestyleMode || 'comfortable')}, the living basket runs about <strong>${esc(aboutMoney(livingBasketPreview(S, S.money.lifestyleMode), S.country))}/mo</strong> for this household now (frugal ${esc(formatMoney(livingBasketPreview(S, 'frugal'), S.country))} · lavish ${esc(formatMoney(livingBasketPreview(S, 'lavish'), S.country))}).${(() => { /* v670 - the row and the statement read one breakdown, so they cannot disagree about the basket or about why this month is not the flat month. */ const bd = livingBasketBreakdown(S, S.money.lifestyleMode); if (!bd.delta) return ''; const why = (bd.lines || []).filter(l => l.amount !== 0).map(l => `${l.label} ${l.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(l.amount), S.country)}`).join(', '); return ` This month's shape takes it ${bd.delta > 0 ? 'up' : 'down'} ${esc(formatMoney(Math.abs(bd.delta), S.country))}${why ? ` (${esc(why)})` : ''}.`; })()} The statement above shows last month's settled numbers; the new standard moves them from next month.</div>
+        <div class="muted" style="font-size:0.8rem;margin-top:2px">At ${esc(S.money.lifestyleMode || 'comfortable')}, the living basket runs about <strong>${esc(aboutMoney(livingBasketPreview(S, S.money.lifestyleMode), S.country))}/mo</strong> for this household now (frugal ${esc(formatMoney(livingBasketPreview(S, 'frugal'), S.country))} · lavish ${esc(formatMoney(livingBasketPreview(S, 'lavish'), S.country))}).${(() => { /* v670 - the row and the statement read one breakdown, so they cannot disagree about the basket or about why this month is not the flat month. */ const bd = livingBasketBreakdown(S, S.money.lifestyleMode); if (!bd.delta) return ''; const why = (bd.lines || []).filter(l => l.amount !== 0).map(l => `${l.label} ${l.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(l.amount), S.country)}`).join(', '); return ` This month's shape takes it ${bd.delta > 0 ? 'up' : 'down'} ${esc(formatMoney(Math.abs(bd.delta), S.country))}${why ? ` (${esc(why)})` : ''}.`; })()} Frugal saves money and wears a little when you could plainly afford more; generous and lavish lift a little while the cash is there. The statement above shows last month's settled numbers; the new standard moves them from next month.</div>
+        ${['gym', 'streaming'].filter(k => S.leisureMemberships?.[k]).map(k => `<div class="muted" style="font-size:0.8rem;margin-top:4px">${k === 'gym' ? 'Gym membership' : 'Streaming subscription'}: <strong>${esc(formatMoney(leisureMembershipMonthlyLocal(S, k), S.country))}/mo</strong>, charged monthly. <button class="btn btn-sm" data-action="cancel-leisure" data-kind="${k}">Cancel</button></div>`).join('')}
         ${(() => { const cc = childcareMonthlyCost(S); if (!(cc.total > 0)) return ''; return `<div class="muted" style="font-size:0.8rem;margin-top:2px">Nursery / childcare: <strong>${esc(formatMoney(cc.total, S.country))}/mo</strong> for ${cc.kids} child${cc.kids > 1 ? 'ren' : ''} under 6 (${esc(formatMoney(cc.per, S.country))} each, ${esc(cc.sourceNote)}). Charged because you work and there is no stay-at-home parent at home.</div>`; })()}
         ${/* Support for parents needs a living parent to send it to. It stays visible while a remittance is actually running so it can always be cancelled. */ ((['wealthy', 'very_wealthy'].includes(S.familyTier) || ![S.relations.fatherId, S.relations.motherId].some(id => id && S.people[id]?.alive)) && !(S.money.remittanceMonthlyLocal > 0)) ? '' : `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
@@ -5787,7 +5728,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         <summary><span>Insurance Policies &amp; Estate Will${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? ' / Wasiyyah' : ''}</span>
           <span class="hud-pill">${S.willPlan?.draftedYear ? `Will Notarized (${S.willPlan.charityPct}% ${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? 'Sadaqah' : 'Charity'})` : 'Set by law Default'}</span>
         </summary>
-        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, specialist treatment or an operation for a recorded condition (cosmetic work excluded). The premium rises with age after 40, modelled. Home cover pays its share of a proper repair when something breaks.</div>
+        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, specialist treatment or an operation for a recorded condition (cosmetic work excluded), from the month after it starts: the first month is a waiting month, so cover bought after a diagnosis does not pay for that bill. The premium rises with age after 40, modelled. Home cover pays its share of a proper repair when something breaks.</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
           <button class="btn btn-sm ${S.insurance?.health ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
             ${S.insurance?.health ? '✓ Private Health Insurance' : '+ Private Health Insurance'} (${esc(formatMoney(healthInsurancePremiumLocal(S), S.country))}/mo)
@@ -6189,7 +6130,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
             <div class="item-row">
               <div class="item-row-main">
                 <strong>${esc(marketPositionName(S, pos))} ${pos.shariaCompliant ? '· ✓ Sharia' : ''}</strong>
-                <span>Market Value: <strong class="figs">${esc(formatMoney(pos.valueLocal, S.country))}</strong> (Cost Basis: ${esc(formatMoney(pos.costBasisLocal, S.country))})${pos.lots?.length?` · Matures ${pos.lots.map(l=>`${((l.maturityAbs-1)%12)+1}/${Math.floor((l.maturityAbs-1)/12)}`).join(', ')}; principal returned then`:''}</span>
+                <span>Market Value: <strong class="figs">${esc(formatMoney(pos.valueLocal, S.country))}</strong> (Cost Basis: ${esc(formatMoney(pos.costBasisLocal, S.country))})${pos.lots?.some(l=>l.maturityAbs)?` · Matures ${pos.lots.filter(l=>l.maturityAbs).map(l=>`${((l.maturityAbs-1)%12)+1}/${Math.floor((l.maturityAbs-1)/12)}`).join(', ')}; principal returned then`:''}</span>
               </div>
               <button class="btn btn-sm" data-action="sell-asset" data-id="${pos.assetId}">Sell this investment</button>
             </div>
@@ -6200,7 +6141,7 @@ function renderMarketsAndGoldSubtabHtml(S, cObj) {
         <div class="item-row">
           <div class="item-row-main">
             <strong>${esc(marketAssetName(a, S.year))} ${a.shariaCompliant ? '· ✓ Sharia' : ''}</strong>
-            <span>Usual gain: about ${(marketAssetYield(a, S.year) * 100).toFixed(1)}% a year${a.id === 'tbill_egy' || ((a.dividendPct || 0) * 100).toFixed(1) === (marketAssetYield(a, S.year) * 100).toFixed(1) ? '' : ` · Pays out ${((a.dividendPct || 0) * 100).toFixed(1)}% a year`} · Risk: ${a.volatility > 0.25 ? 'High' : a.volatility > 0.12 ? 'Medium' : 'Low'}</span>
+            <span>Usual gain: about ${(marketAssetYield(a, S.year) * 100).toFixed(1)}% a year${a.id === 'tbill_egy' || ((a.dividendPct || 0) * 100).toFixed(1) === (marketAssetYield(a, S.year) * 100).toFixed(1) ? '' : ` · Pays out ${((a.dividendPct || 0) * 100).toFixed(1)}% a year`} · Risk: ${a.volatility > 0.25 ? 'High' : a.volatility > 0.12 ? 'Medium' : 'Low'}${investmentTaxRateFor(S.country, S.year, a.id) > 0 ? ` · Payouts and gains taxed at about ${Number((investmentTaxRateFor(S.country, S.year, a.id) * 100).toFixed(1))}% here` : ' · No tax on payouts or gains here'} · A December payout covers the months you held it</span>
           </div>
           <button class="btn btn-sm btn-primary" data-action="buy-asset" data-id="${a.id}" data-amt="${investTicket}" ${(S.player.age >= 18 && S.money.cash >= investTicket) ? '' : 'disabled'}>
             Invest ${esc(formatMoney(investTicket, S.country, true))}
@@ -6414,18 +6355,21 @@ export function renderGettingAroundHtml(S) {
      number alone; the figures are the same ones, only the suffix moved. */
   const num = n => esc(Math.round(n).toLocaleString('en-US'));
   const unit = esc(String(getCountry(S.country).currency));
-  const basket = Number(getCountry(S.country)?.monthlyBasket2026?.transport) || 0;
-  const noCar = Math.round(eraLocalCost(basket, S.country, S.year));
+  /* Weak15-D: the without-a-car figure is the basket's own transport
+     part at the chosen lifestyle standard and the recorded way to
+     work — a taxi fare, a walker's other trips, or buses — not the
+     raw country basket the bill never charges as printed. */
+  const noCar = Math.round(livingBasketParts({ ...S, cars: [] }, S.money?.lifestyleMode || 'comfortable').transport);
   const cars = (S.cars || []).filter(c => c.moveDecision !== 'store'); /* a stored car abroad is not driven here and costs no upkeep */
   const ink = 'color:#141413', sub = 'color:#524C43';
   const row = (l, v, nowrap = true) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><span style="${sub}">${l}</span><strong class="figs" style="${ink};${nowrap ? 'white-space:nowrap' : 'white-space:normal;text-align:right'}">${v}</strong></div>`;
-  let left = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">WITHOUT A CAR · ${unit}</div><div style="padding:4px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="${sub}">Buses, trains, taxis</div><strong class="figs" style="${ink};font-size:0.82rem">${num(noCar)} a month</strong></div><div style="font-size:0.78rem;${sub};margin-top:6px">The country's usual monthly transport spend, adjusted to ${S.year}.</div></div>`;
+  let left = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">WITHOUT A CAR · ${unit}</div><div style="padding:4px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="${sub}">Buses, trains, taxis</div><strong class="figs" style="${ink};font-size:0.82rem">${num(noCar)} a month</strong></div><div style="font-size:0.78rem;${sub};margin-top:6px">What your living basket charges for getting around at your standard, adjusted to ${S.year}.</div></div>`;
   let right;
   if (cars.length) {
     const fuel = cars.reduce((t, c) => t + monthlyCarFuelCost(S, c), 0);
     const upkeep = cars.reduce((t, c) => t + carMonthlyUpkeepLocal(S, c), 0);
     const ins = monthlyAutoInsurancePremium(S);
-    const dep = (S.cars || []).reduce((t, c) => t + carValueInPlayerMoney(S, c) * carDepreciationPct(c) / 100, 0); /* stored cars count too, converted at read */
+    const dep = cars.reduce((t, c) => t + carValueInPlayerMoney(S, c) * carDepreciationPct(c) / 100, 0); /* Weak15-D: a stored car abroad is not this column's car */
     const total = fuel + upkeep + ins;
     right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Running costs', num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${num(dep)} in value a year, not counted above.</div></div>`;
   } else {
