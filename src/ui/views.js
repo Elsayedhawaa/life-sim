@@ -220,6 +220,8 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
 import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, holidayGuestsQuote, flatPhrase, shopOfferFor, propertyChargesForMonth, allLettableHomes, insuranceClaimFor, normalizePropertyInsurance, penthouseConversionQuote, coOwnerBlocker, coOwnerConsentQuote } from '../systems/propertyLandlord.js';/* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
+/* Weak9-A: the family tree by generation, recorded state only. */
+import { renderFamilyTreeHtml } from './familyTree.js';
 import { driftGapMonths, quietSpan } from '../systems/socialEnergy.js';
 import { licenceValidIn, licenceCountryOf, happinessRestingFor, happinessFloorFor } from '../systems/economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney } from '../systems/recordCountry.js';
@@ -2004,6 +2006,9 @@ function renderPeopleTabInnerHtml(S, uiState = {}) {
       ${/* Weak4-D: no pendingAskHtml here. On Circle each pending person already stands as an open person card below with the same request and buttons (pending people are appended to orderedIds), so the strip printed every ask twice. Marriage/Children keep the strip: their screens have no person cards. */''}
       ${renderTenantsCardHtml(S)}
       ${renderFormerTenantsHtml(S)}
+      ${/* Weak9-A: generations first, then closeness, then the cards
+           with the actions. Folded like the two below it, so the page
+           still opens short and each name is read once on opening. */ renderFamilyTreeHtml(S)}
       ${constellationHtml}
       <div class="npc-grid">
         ${personCards.join('')}
@@ -5481,7 +5486,7 @@ function renderFinanceChartsHtml(S) {
   /* (a) Income vs expenses — from the real cash ledger lines. */
   let incomeHtml = '';
   if (ledgerCount < 2) {
-    incomeHtml = `<p class="muted">${ledgerCount} transactions · More history needed</p>`;
+    incomeHtml = `<p class="muted">${countWord(ledgerCount, 'transaction')} · More history needed</p>`;
   } else {
     const { mode, buckets, truncated } = financeBuckets(chartEntries);
     const totalIn = buckets.reduce((s, b) => s + b.income, 0);
@@ -5500,7 +5505,7 @@ function renderFinanceChartsHtml(S) {
      cash-account lines are plotted). Labelled cash, never net worth. */
   let cashHtml = '';
   if (ledgerCount < 2 || cashEntries.length < 2) {
-    cashHtml = `<p class="muted">${cashEntries.length} of ${ledgerCount} transactions are in the cash account · More history needed</p>`;
+    cashHtml = `<p class="muted">${cashEntries.length} of ${countWord(ledgerCount, 'transaction')} ${ledgerCount === 1 ? 'is' : 'are'} in the cash account · More history needed</p>`;
   } else {
     const chrono = [...cashEntries].reverse();
     const pts = chrono.map(e => ({
@@ -5688,7 +5693,7 @@ function renderLedgerHistoryHtml(S, uiState = {}) {
       ${shown.length === 0 ? `
         <p class="muted">No transactions ${filter === 'all' ? 'yet' : 'in this filter'}, every ${currencyUnitWord(S.country)} you earn or spend will appear here, with the balance it left behind.</p>
       ` : `
-        <div class="muted">${shown.length} / ${entries.length} transactions</div>
+        <div class="muted">${shown.length} / ${countWord(entries.length, 'transaction')}</div>
         ${shown.map(e => {
           const d = Number(e.delta) || 0;
           const when = `${MONTH_NAMES[((e.month || 1) - 1) % 12].slice(0, 3)} ${e.year} · Age ${e.age}`;
