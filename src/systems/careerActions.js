@@ -26,7 +26,9 @@ import {
   overtimeRuleFor,
   vacationEntitlementDays,
   vacationRuleFor,
-  noticeAndSeveranceFor
+  noticeAndSeveranceFor,
+  contractRuleFor,
+  statutoryWeekFor
 } from '../data/economy.js';
 import {
   getMergedCareerTracks,
@@ -37,7 +39,9 @@ import {
   jobEmploymentFraction,
   requestRaiseOrPromotion,
   resignCurrentJob,
-  settleWageArrears
+  settleWageArrears,
+  shiftFor,
+  weeklyHoursForTrack
 } from './careerEducationEngine.js';
 import { applyDirectSkilledVisa, sponsoredJobEndedGrace } from './visaMigrationEngine.js';
 import { rememberDeed, spawnManager } from './soulEngine.js';
@@ -505,18 +509,64 @@ export function trainQualify(S, kind, licId = null) {
 /*    always names the reason.                                         */
 /* ------------------------------------------------------------------ */
 
+/* Weak13-A helpers: the ask previews and the charges read these, so a
+   quote can never promise what the job record does not hold.
+   - A better shift only exists on a roster with nights, evenings or
+     weekends; an office-hours job has nothing to improve, and a
+     granted daytime roster is stored on the job (getJobContract
+     prints it) instead of evaporating after the journal line.
+   - Negotiated extra vacation days carry into later years (the
+     contract rollover keeps them) and stop at five extra days in
+     total (modelled), so asking every year cannot stack a month off.
+   - A bonus is pay, so tax and deductions come out of it through the
+     same net-pay maths as overtime; the quote names gross and net. */
+export const EXTRA_VACATION_CAP = 5;
+function baseShiftWords(S) {
+  const job = S.career.job;
+  const industry = getMergedCareerTracks(S.year)[job.track]?.industry || 'general';
+  return shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, statutoryWeekFor(S.country)));
+}
+export function shiftAskLock(S) {
+  const job = S?.career?.job;
+  if (!job) return 'You are not currently employed.';
+  if (job.daytimeShift) return 'You already have mostly daytime shifts, agreed with your manager. There is no better shift to ask for.';
+  const base = baseShiftWords(S);
+  if (!/night|evening|weekend|rotating|rostered|shift work/i.test(base)) {
+    return `Your shift is already daytime (${base.charAt(0).toLowerCase() + base.slice(1)}). There are no nights to ask away.`;
+  }
+  return null;
+}
+export function bonusQuote(S) {
+  const job = S.career.job;
+  const gross = Math.round(job.monthlyGross * 0.5);
+  const net = Math.round(
+    computeMonthlyNetPay(job.monthlyGross + gross, S.country, S.year, true, egyptHouseholdFor(S)).net
+    - computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true, egyptHouseholdFor(S)).net);
+  return { gross, net };
+}
+export function sickLeaveQuote(S) {
+  const job = S.career.job;
+  const st = ensureJobActionState(S);
+  const allowance = contractRuleFor(S.country).sickDaysPaid || 0;
+  const used = st && st.sickPaidYear === S.year ? (st.sickPaidDaysUsed || 0) : 0;
+  const paidDays = Math.min(3, Math.max(0, allowance - used));
+  const unpaidDays = 3 - paidDays;
+  const net = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true, egyptHouseholdFor(S)).net;
+  return { allowance, used, left: Math.max(0, allowance - used), paidDays, unpaidDays, deduction: Math.round((net / 30) * unpaidDays) };
+}
+
 export const ASK_KINDS = {
   shift: {
     label: 'Ask for a better shift',
-    preview: 'A daytime shift instead of nights: −3 stress, +3 happiness if they agree. Needs your manager to rate you (performance + respect).'
+    preview: 'Mostly daytime shifts instead of nights and weekends: −3 stress, +3 happiness if they agree, and the new roster stays on your contract. Needs your manager to rate you (performance + respect).'
   },
   vacation: {
-    label: 'Ask for 3 extra vacation days',
-    preview: 'Three more paid days off a year, added to your real balance. Needs a good year behind you. Your manager can say no.'
+    label: 'Ask for extra vacation days',
+    preview: 'Up to 3 more paid days off a year, added to your real balance every year, five extra days at most (modelled). Needs a good year behind you. Your manager can say no.'
   },
   bonus: {
     label: 'Ask for a bonus',
-    preview: 'A one-off payment of half a month’s pay if they agree. Needs strong performance and a manager who rates you. And the company has to be able to afford it.'
+    preview: 'A one-off bonus of half a month’s gross pay if they agree, taxed like pay. Needs strong performance and a manager who rates you. And the company has to be able to afford it.'
   }
 };
 
@@ -527,6 +577,11 @@ export function askForMore(S, kind) {
   if (!def) return { ok: false, msg: 'Unknown request.' };
   const job = S.career.job;
   const st = ensureJobActionState(S);
+  /* A locked ask is not an ask: it does not spend this year's chance. */
+  if (kind === 'shift') { const lock = shiftAskLock(S); if (lock) return { ok: false, msg: lock }; }
+  if (kind === 'vacation' && (getJobContract(S)?.leave?.extraDays || 0) >= EXTRA_VACATION_CAP) {
+    return { ok: false, msg: `You already have ${EXTRA_VACATION_CAP} extra vacation days a year, the most this contract carries (modelled).` };
+  }
   if (st.lastAskYear[kind] === S.year) {
     return { ok: false, msg: 'You already asked about that this year. Asking again now would only annoy your manager.' };
   }
@@ -542,11 +597,12 @@ export function askForMore(S, kind) {
 
   if (kind === 'shift') {
     if (score >= 60 && chance(S, 0.45 + score / 200)) {
+      job.daytimeShift = true;
       S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + 3);
       if (boss) rememberDeed(S, boss, 'ask_granted', 'You asked for a better shift and they arranged it.', { affection: 3 });
-      recordJournal(S, `${bossName} moved you onto a better shift at ${job.employer}. No more nights for now.`, 'career');
-      return { ok: true, msg: 'Better shift agreed, stress −3, happiness +3.' };
+      recordJournal(S, `${bossName} moved you onto mostly daytime shifts at ${job.employer}. The new roster is on your contract.`, 'career');
+      return { ok: true, msg: 'Mostly daytime shifts agreed and put on your contract, stress −3, happiness +3.' };
     }
     recordJournal(S, `Asked ${bossName} for a better shift, refused, because ${refuseReason()}.`, 'career');
     return { ok: false, msg: `Shift request refused, ${refuseReason()}.` };
@@ -557,24 +613,25 @@ export function askForMore(S, kind) {
          annualDays is raised with them (getJobContract preserves them). */
       const contract = getJobContract(S);
       const leave = (contract && contract.leave) || job.leave;
-      if (leave) {
-        leave.extraDays = (leave.extraDays || 0) + 3;
-        leave.annualDays += 3;
+      const granted = leave ? Math.min(3, EXTRA_VACATION_CAP - (leave.extraDays || 0)) : 0;
+      if (leave && granted > 0) {
+        leave.extraDays = (leave.extraDays || 0) + granted;
+        leave.annualDays += granted;
       }
       if (boss) rememberDeed(S, boss, 'ask_granted', 'You asked for extra vacation days and they agreed.', { affection: 3 });
-      recordJournal(S, `${bossName} added 3 extra vacation days to your yearly balance at ${job.employer}.`, 'career');
-      return { ok: true, msg: '3 extra vacation days added to your yearly balance.' };
+      recordJournal(S, `${bossName} added ${granted} extra vacation day${granted === 1 ? '' : 's'} to your yearly balance at ${job.employer}. You now have ${leave.extraDays} extra day${leave.extraDays === 1 ? '' : 's'} a year, and they stay in later years.`, 'career');
+      return { ok: true, msg: `${granted} extra vacation day${granted === 1 ? '' : 's'} added. You now have ${leave.extraDays} extra day${leave.extraDays === 1 ? '' : 's'} a year, every year.` };
     }
     recordJournal(S, `Asked ${bossName} for extra vacation days, refused, because ${refuseReason()}.`, 'career');
     return { ok: false, msg: `Extra vacation days refused, ${refuseReason()}.` };
   }
   /* bonus */
   if (score >= 75 && chance(S, 0.35 + score / 220)) {
-    const bonus = Math.round(job.monthlyGross * 0.5);
-    walletMove(S, bonus, `Performance bonus, ${job.employer}`, 'career');
+    const { gross, net } = bonusQuote(S);
+    walletMove(S, net, `Performance bonus, ${job.employer}`, 'career');
     if (boss) rememberDeed(S, boss, 'ask_granted', 'You asked for a bonus and they paid one.', { affection: 4, respect: 2 });
-    recordJournal(S, `${bossName} approved a ${formatMoney(bonus, S.country)} bonus at ${job.employer}.`, 'career');
-    return { ok: true, msg: `Bonus approved, ${formatMoney(bonus, S.country)} paid into your account.` };
+    recordJournal(S, `${bossName} approved a ${formatMoney(gross, S.country)} gross bonus at ${job.employer}. After tax and deductions, ${formatMoney(net, S.country)} reached your account.`, 'career');
+    return { ok: true, msg: `Bonus approved: ${formatMoney(gross, S.country)} gross, ${formatMoney(net, S.country)} after tax and deductions, paid into your account.` };
   }
   recordJournal(S, `Asked ${bossName} for a bonus, refused, because ${refuseReason()}.`, 'career');
   return { ok: false, msg: `Bonus refused, ${refuseReason()}.` };
@@ -657,7 +714,11 @@ export function leavePreview(S) {
     balance: bal,
     vacation5: `Needs your manager’s approval. Approved: ${bal.left} → ${Math.max(0, bal.left - 5)} days left, stress −5, happiness +5. Refused: nothing spent, but your manager remembers you asked.`,
     vacation10: `Needs your manager’s approval and ${bal.left >= 10 ? 'you have the days' : 'you do NOT have 10 days left. It will be refused'}. Approved: stress −10, happiness +10.`,
-    sick: `Paid, 3 days, once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`,
+    sick: (() => { const q = sickLeaveQuote(S); return q.allowance <= 0
+      ? `No paid sick days by law here, so 3 days are unpaid: ${formatMoney(q.deduction, S.country)} less pay. Once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`
+      : q.unpaidDays > 0
+        ? `${q.paidDays} paid sick day${q.paidDays === 1 ? '' : 's'} left of ${q.allowance} a year, so ${q.unpaidDays} of these 3 days ${q.unpaidDays === 1 ? 'is' : 'are'} unpaid: ${formatMoney(q.deduction, S.country)} less pay. Once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`
+        : `Paid from your sick days: ${q.left} of ${q.allowance} paid sick days left this year, and this uses 3. Once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`; })(),
     parental: `30 days at half pay, about ${aboutMoney(Math.round(net * 0.5), S.country)} less in your pocket. Once per 12 months, only during pregnancy or with a baby under one. Performance −2, happiness +4.`,
     unpaid: `One 5-day block per month with no pay, about ${aboutMoney(dailyNet * 5, S.country)} less. Performance −2, stress −3. Your manager can say no.`
   };
@@ -707,13 +768,26 @@ export function requestLeave(S, kindKey) {
   }
 
   if (def.kind === 'sick') {
-    st.sickLeavePeriod=period;
+    /* Weak13-A: sick pay follows the country's own contract rule, the
+       same figure the contract card prints. Where no paid sick days
+       exist by law (USA, Japan) the days are unpaid, and where the
+       year's paid days run out the rest is unpaid, at the quoted
+       deduction. */
+    const q = sickLeaveQuote(S);
+    st.sickLeavePeriod = period;
+    st.sickPaidYear = S.year;
+    st.sickPaidDaysUsed = q.used + q.paidDays;
+    if (q.deduction > 0) walletMove(S, -q.deduction, `Unpaid sick leave, ${q.unpaidDays} day${q.unpaidDays === 1 ? '' : 's'} without pay`, 'career');
     job.performance = clamp(job.performance - 1, 0, 100);
     S.player.vitals.stress = clamp(S.player.vitals.stress - 4);
     S.player.vitals.health = clamp(S.player.vitals.health + 2);
-    log(true, 'Paid sick leave.');
-    recordJournal(S, `Took 3 days’ paid sick leave to recover.`, 'career');
-    return { ok: true, msg: 'Sick leave approved (paid), stress −4, health +2, performance −1.' };
+    log(true, q.unpaidDays > 0 ? `${q.paidDays} paid, ${q.unpaidDays} unpaid sick days.` : 'Paid sick leave.');
+    recordJournal(S, q.unpaidDays > 0
+      ? `Took 3 days’ sick leave to recover: ${q.paidDays} paid, ${q.unpaidDays} unpaid (${formatMoney(q.deduction, S.country)} less pay).`
+      : `Took 3 days’ paid sick leave to recover. ${q.left - q.paidDays} paid sick days are left this year.`, 'career');
+    return { ok: true, msg: q.unpaidDays > 0
+      ? `Sick leave taken: ${q.paidDays} paid, ${q.unpaidDays} unpaid (${formatMoney(q.deduction, S.country)} less pay), stress −4, health +2, performance −1.`
+      : `Sick leave approved (paid), stress −4, health +2, performance −1. ${q.left - q.paidDays} paid sick days left this year.` };
   }
 
   if (def.kind === 'parental') {
@@ -1336,7 +1410,18 @@ export function actionPreviews(S) {
     workModes: workModePreview(S),
     takeOn: Object.entries(TAKE_ON_WORK).map(([kind, d]) => ({ kind, label: d.label, preview: d.preview })),
     train: trainOptions(S),
-    ask: Object.entries(ASK_KINDS).map(([kind, d]) => ({ kind, label: d.label, preview: d.preview })),
+    ask: Object.entries(ASK_KINDS).map(([kind, d]) => {
+      let preview = d.preview;
+      if (kind === 'shift') { const lock = shiftAskLock(S); if (lock) preview = lock; }
+      if (kind === 'vacation') {
+        const extra = getJobContract(S)?.leave?.extraDays || 0;
+        preview = extra >= EXTRA_VACATION_CAP
+          ? `You already have ${EXTRA_VACATION_CAP} extra vacation days a year, the most this contract carries (modelled).`
+          : `Up to ${Math.min(3, EXTRA_VACATION_CAP - extra)} more paid days off a year (you have ${extra} extra now, five at most, modelled), added to your real balance every year. Needs a good year behind you. Your manager can say no.`;
+      }
+      if (kind === 'bonus') { const q = bonusQuote(S); preview = `A one-off bonus of ${formatMoney(q.gross, S.country)} gross if they agree, ${formatMoney(q.net, S.country)} after tax and deductions. Needs strong performance and a manager who rates you. And the company has to be able to afford it.`; }
+      return { kind, label: d.label, preview };
+    }),
     leave: leavePreview(S),
     promotion: promo,
     people: peopleOptions(S),

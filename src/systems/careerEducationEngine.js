@@ -1216,14 +1216,13 @@ export function setStudyEffort(S, effort) {
   }
   if (edu.studyEffort === effort) return { ok: false, msg: 'You are already studying that way.' };
   edu.studyEffort = effort;
-  if (effort === 'hard') {
-    S.player.vitals.stress = clamp(S.player.vitals.stress + 4);
-    S.player.vitals.smarts = clamp(S.player.vitals.smarts + 1);
-  } else if (effort === 'coasting') {
-    S.player.vitals.happiness = clamp(S.player.vitals.happiness + 2);
-  }
+  /* Weak13-A: switching the routine paid out instantly (+1 smarts and
+     +4 stress for hard, +2 happiness for coasting), so toggling the
+     buttons farmed vitals in one sitting. The routine's effects are
+     the yearly tick's: marks, smarts and stress move over the school
+     year, not on the click. */
   recordJournal(S, effort === 'hard' ? 'You committed to studying hard every evening.' : effort === 'normal' ? 'You settled into a steady, balanced study routine.' : 'You decided to coast through classes and enjoy life instead.', 'career');
-  return { ok: true, msg: effort === 'hard' ? 'Studying hard now, expect higher scores and more stress.' : effort === 'normal' ? 'Steady, balanced study routine.' : 'Coasting, happier, but scores will slip.' };
+  return { ok: true, msg: effort === 'hard' ? 'Studying hard now. Marks and stress move over the school year, not today.' : effort === 'normal' ? 'Steady, balanced study routine. Marks move over the school year.' : 'Coasting now. Marks will slip over the school year, not today.' };
 }
 
 export function hireTutor(S) {
@@ -1252,6 +1251,13 @@ export function joinClub(S, clubId) {
   const club = clubInYear(CLUBS.find(c => c.id === clubId), S.year, S.month);
   if (!club) return { ok: false, msg: 'That club does not exist.' };
   if (edu.clubs.includes(clubId)) return { ok: false, msg: `You are already in ${club.label}.` };
+  /* Weak13-A: every club paid its full effect on joining and there was
+     no limit, so one sitting joined all eight school clubs for +13
+     smarts and +21 happiness. Two clubs at a time at each level
+     (modelled): each one takes real evenings. Old saves keep the
+     clubs they already hold; only new joins are capped. */
+  const sameLevel = edu.clubs.filter(id => CLUBS.find(c => c.id === id)?.level === club.level).length;
+  if (sameLevel >= 2) return { ok: false, msg: `You are already in two ${club.level} clubs. Two at a time is the limit (modelled): each club takes real evenings.` };
   if (club.level === 'school') {
     if (S.player.age < 6 || S.player.age > 17 || !['primary', 'middle', 'high'].includes(edu.stage)) {
       return { ok: false, msg: `${club.label} is a school club. Join between ages 6 and 17.` };
@@ -2602,7 +2608,11 @@ export function getJobContract(S) {
   const rules = contractRuleFor(S.country);
   const annualDays = vacationEntitlementDays(S.country, yearsService);
   if (!job.leave || job.leave.year !== S.year) {
-    job.leave = { annualDays, usedDays: 0, year: S.year, extraDays: 0 };
+    /* Weak13-A: negotiated extra days are part of the yearly contract,
+       so they carry into the new year; only the used days reset. The
+       old reset silently took back what "ask for more" had granted. */
+    const extraDays = job.leave?.extraDays || 0;
+    job.leave = { annualDays: annualDays + extraDays, usedDays: 0, year: S.year, extraDays };
   } else if (job.leave.annualDays !== annualDays + (job.leave.extraDays || 0)) {
     /* v2.8 §3 (W2): extra days granted by a successful "ask for more"
        live in job.leave.extraDays so they survive this recompute. */
@@ -2619,7 +2629,11 @@ export function getJobContract(S) {
   const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on trial period at work' : 'Permanent contract';
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
-  const shift = isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, statutoryWeekFor(S.country)));
+  /* Weak13-A: a granted better shift lives on the job record, so the
+     contract card and the ask can never disagree about the roster. */
+  const shift = job.daytimeShift
+    ? (isPartTime ? 'Part-time, mostly daytime shifts, agreed with your manager' : 'Mostly daytime shifts, agreed with your manager')
+    : isPartTime ? 'Part-time roster, about 20 hours a week' : shiftFor(job.track, industry, Number(job.weeklyHours) || weeklyHoursForTrack(job.track, statutoryWeekFor(S.country)));
   /* v395: the team line shows ONLY people on file. The old team size was a hash of employer and title and the direct-report count was a
      guess from the job level; neither is data, so both are gone. */
   const colleagues = (S.relations?.colleagueIds || []).filter(id => S.people?.[id]?.alive && S.people[id].role === 'colleague').length;

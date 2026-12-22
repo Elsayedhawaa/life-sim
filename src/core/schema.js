@@ -3152,7 +3152,12 @@ function ensureExtendedStateInner(S, opts) {
     if (!Array.isArray(S.money.certificates)) S.money.certificates = [];
   }
   if (!S.investments) S.investments = [];
-  if (!S.credentials) S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
+  if (!S.credentials || typeof S.credentials !== 'object') S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
+  /* Weak13-E: a bare credentials record ({}) kept its shape and
+     the Education tab threw on licenses.includes. Restore the
+     arrays here, the one migration point. */
+  if (!Array.isArray(S.credentials.licenses)) S.credentials.licenses = [];
+  if (!Array.isArray(S.credentials.languageCerts)) S.credentials.languageCerts = [];
   /* IELTS/language certs dedupe (old saves could hold the same exam twice):
      one record per exam id, the latest expiry wins. Languages dedupe too. */
   if (Array.isArray(S.credentials.languageCerts)) {

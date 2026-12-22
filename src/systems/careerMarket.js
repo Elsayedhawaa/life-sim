@@ -847,20 +847,26 @@ export function ensureSeniorColleague(S) {
   if (existing.length) return existing[0];
   const job = S?.career?.job;
   if (!job) return null;
+  /* Weak13-E: a bare old-save job record (no title, employer or
+     pay on it) threw here on job.title.replace and took the whole
+     Work tab down. The senior is still a person; the missing
+     words read as not recorded, never invented. */
+  const jobTitle = String(job.title || '').trim();
   const senior = cmCreatePerson(S, {
     age: Math.min(64, S.player.age + cmRandInt(S, 8, 15)),
     role: 'colleague',
-    relationLabel: `Senior colleague at ${job.employer}`,
+    relationLabel: job.employer ? `Senior colleague at ${job.employer}` : 'Senior colleague',
     residenceCountry: S.country,
     city: S.city,
     /* A senior colleague sits one rank above you, never "Senior Senior":
        your own rank word is stepped up or kept, not prefixed again. */
-    jobTitle: /^Senior /.test(job.title) ? `Lead ${job.title.slice(7)}`
-      : /^(Lead|Principal|Director|Manager|Chief|Head) /.test(job.title) ? job.title
-      : `Senior ${job.title.replace(/^(Apprentice \/|Apprentice|Junior|Trainee|Assistant|Graduate) /, '')}`,
-    employer: job.employer,
-    track: job.track,
-    monthlyIncomeNative: Math.round(job.monthlyGross * 1.6),
+    jobTitle: !jobTitle ? 'Senior colleague'
+      : /^Senior /.test(jobTitle) ? `Lead ${jobTitle.slice(7)}`
+      : /^(Lead|Principal|Director|Manager|Chief|Head) /.test(jobTitle) ? jobTitle
+      : `Senior ${jobTitle.replace(/^(Apprentice \/|Apprentice|Junior|Trainee|Assistant|Graduate) /, '')}`,
+    employer: job.employer || null,
+    track: job.track || null,
+    monthlyIncomeNative: Math.round((Number(job.monthlyGross) || 0) * 1.6),
     affection: 58,
     respect: 60,
     trust: 58

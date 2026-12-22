@@ -141,7 +141,11 @@ export function salaryCauseRows(S) {
   if (!S.career?.employed || !job) return rows;
   /* the payslip's own gross (overtime, the crisis multiplier, the legal-floor repair), never the stored contract figure */
   const slip = salaryNetFor(S); slip.contractGross = Math.round(Number(job.monthlyGross) || 0);
-  rows.push({ label: 'The job', detail: `${job.title} at ${job.employer}, since ${job.startYear}. ${slip.withheld ? `Your contract pays ${formatMoney(slip.contractGross, S.country)} a month, none of it paid while you have no permission to work.` : `Your gross pay is ${formatMoney(slip.gross, S.country)} a month.`}` });
+  /* Weak13-E: a bare old-save job read "undefined at undefined,
+     since undefined". Only recorded words print. */
+  const jobWords = [job.title, job.employer ? `at ${job.employer}` : '', job.startYear ? `since ${job.startYear}` : '']
+    .filter(Boolean).join(', ').replace(', at ', ' at ');
+  rows.push({ label: 'The job', detail: `${jobWords ? jobWords + '. ' : ''}${slip.withheld ? `Your contract pays ${formatMoney(slip.contractGross, S.country)} a month, none of it paid while you have no permission to work.` : `Your gross pay is ${formatMoney(slip.gross, S.country)} a month.`}` });
   if (job.weeklyHours) {
     const stdWeek = Number(job.standardWeek) || Number(contractRuleFor(S.country).weeklyHours) || 40;
     const d = Number(job.weeklyHours) - stdWeek;
