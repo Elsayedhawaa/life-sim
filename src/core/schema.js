@@ -2550,6 +2550,31 @@ export function repairPersonRecord(S, p) {
   let n = 0;
   n += renamePersonIncomeField(p);
   n += foldLegacyJobWage(p);
+  /* Weak9-E UI sweep: a person record with no age on it (an old save, a
+     hand-built spouse or child) printed "Age undefined" on People and
+     read as an infant everywhere age gates a screen. The age is derived
+     from the birth year where the record carries one; where it carries
+     neither, the relation the record stands in is the only fact left,
+     so a spouse reads the player's age, a child a child's age under
+     the player, a parent a generation over, anyone else a plain adult.
+     Only an absent or non-finite age is filled; a recorded age (even a
+     surprising one) never moves. A nameless record likewise gains the
+     plain words its screens need instead of an empty heading. */
+  if (!Number.isFinite(Number(p.age)) || p.age === null || p.age === '') {
+    const rel = S.relations || {};
+    const playerAge = Number.isFinite(Number(S.player?.age)) ? Number(S.player.age) : 30;
+    p.age = Number.isFinite(Number(p.birthYear)) && p.birthYear !== null
+      ? Math.max(0, (Number(S.year) || 0) - Number(p.birthYear))
+      : (rel.childIds || []).includes(p.id) ? Math.max(0, Math.min(17, playerAge - 28))
+      : (rel.fatherId === p.id || rel.motherId === p.id) ? playerAge + 28
+      : ((rel.spouseIds || []).includes(p.id) || (rel.exSpouseIds || []).includes(p.id)
+        || rel.partnerId === p.id || (rel.siblingIds || []).includes(p.id)) ? playerAge
+      : 30;
+    n += 1;
+  }
+  if (!p.firstName && !p.fullName) { p.firstName = 'Family member'; n += 1; }
+  if (!p.fullName) p.fullName = [p.firstName, p.familyName || p.lastName].filter(Boolean).join(' ');
+  if (!p.firstName) p.firstName = String(p.fullName).split(' ')[0];
   if (!p.career || typeof p.career !== 'object') {
     p.career = { title: defaultCareerTitleForAge(p.age), employer: null, track: null, monthlyIncomeNative: 0, savingsLocal: 0 };
     n += 1;
@@ -2595,8 +2620,16 @@ export function repairPersonRecord(S, p) {
 export function repairPersonRecords(S) {
   if (!S || !S.people) return 0;
   let n = 0;
-  for (const p of Object.values(S.people)) {
-    if (!p || typeof p !== 'object' || p === S.player || p.id === 'player') continue;
+  for (const [key, p] of Object.entries(S.people)) {
+    /* Weak9-E UI sweep: a null entry in the directory threw in Finance
+       (companyNpcControls reads .alive off every person) and an entry
+       with no id matched the memorial garden's undefined shop-uncle id
+       and threw there. A non-record is dropped; a record with no id
+       takes the key it is filed under, which is the id every relation
+       list already points at. */
+    if (!p || typeof p !== 'object' || Array.isArray(p)) { delete S.people[key]; n += 1; continue; }
+    if (p === S.player || p.id === 'player' || key === 'player') continue;
+    if (!p.id) { p.id = key; n += 1; }
     n += repairPersonRecord(S, p);
   }
   return n;
@@ -2898,6 +2931,59 @@ function ensureExtendedStateInner(S, opts) {
   if (!S.relations || typeof S.relations !== 'object') S.relations = {};
   for (const k of ['siblingIds', 'spouseIds', 'exSpouseIds', 'widowedSpouseIds', 'childIds', 'friendIds', 'colleagueIds', 'inLawIds', 'extendedKinIds'])
     if (!Array.isArray(S.relations[k])) S.relations[k] = [];
+  /* Weak9-E UI sweep: the same id twice in a relation list drew the
+     same child or spouse twice on People, every button duplicated.
+     One person, one entry: duplicates drop, order and every distinct
+     id stay. The player is not their own child or spouse either. */
+  for (const k of ['siblingIds', 'spouseIds', 'exSpouseIds', 'widowedSpouseIds', 'childIds', 'friendIds', 'colleagueIds', 'inLawIds', 'extendedKinIds'])
+    S.relations[k] = [...new Set(S.relations[k].filter(id => id && id !== 'player'))];
+  /* Weak9-E UI sweep: malformed finance records printed their missing
+     fields ("undefined months left", a nameless card, a ledger row
+     dated "Jan undefined"). Shell each record's read fields only
+     where absent or non-finite, coercing numeric strings the way the
+     money shell above does; recorded figures never move, and a
+     non-record entry drops rather than rendering as a debt. */
+  {
+    const num = (obj, key, fallback) => {
+      const val = Number(obj[key]);
+      obj[key] = Number.isFinite(val) && obj[key] !== null && obj[key] !== '' ? val : fallback;
+    };
+    const records = list => (Array.isArray(list) ? list.filter(r => r && typeof r === 'object' && !Array.isArray(r)) : []);
+    S.money.loans = records(S.money.loans);
+    S.money.loans.forEach((loan, i) => {
+      if (!loan.id) loan.id = `loan_repair_${i}`;
+      if (!loan.label) loan.label = 'Loan';
+      num(loan, 'balance', 0); num(loan, 'monthlyPayment', 0); num(loan, 'remainingMonths', 0);
+    });
+    S.money.certificates = records(S.money.certificates);
+    S.money.certificates.forEach((cert, i) => {
+      if (!cert.id) cert.id = `cd_repair_${i}`;
+      if (!cert.bankName) cert.bankName = S.money.bankName || 'Bank';
+      if (!cert.country) cert.country = S.country;
+      num(cert, 'principal', 0); num(cert, 'annualRate', 0);
+      if (!Number.isFinite(Number(cert.maturityYear)) || cert.maturityYear === null) cert.maturityYear = (Number(S.year) || 2025) + 1;
+      if (!(Number(cert.maturityMonth) >= 1 && Number(cert.maturityMonth) <= 12)) cert.maturityMonth = Number(S.month) || 1;
+    });
+    S.creditCards = records(S.creditCards);
+    S.creditCards.forEach((card, i) => {
+      if (!card.id) card.id = `card_repair_${i}`;
+      if (!card.name) card.name = 'Card';
+      if (!card.country) card.country = S.country;
+      num(card, 'balance', 0); num(card, 'limit', 0); num(card, 'apr', 0);
+    });
+    if (Array.isArray(S.ledger)) {
+      S.ledger = records(S.ledger);
+      for (const row of S.ledger) {
+        if (!Number.isFinite(Number(row.year)) || row.year === null) row.year = Number(S.year) || 2025;
+        if (!(Number(row.month) >= 1 && Number(row.month) <= 12)) row.month = Number(S.month) || 1;
+        if (!Number.isFinite(Number(row.age)) || row.age === null) row.age = Number(S.player?.age) || 0;
+        if (!row.label) row.label = 'Entry';
+        if (!row.category) row.category = 'general';
+        if (!row.account) row.account = 'cash';
+        num(row, 'delta', 0);
+      }
+    }
+  }
   if (!S.marriage || typeof S.marriage !== 'object') {
     S.marriage = {
       status: S.relations.spouseIds.length ? 'married'
