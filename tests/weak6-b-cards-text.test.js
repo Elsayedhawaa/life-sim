@@ -121,8 +121,8 @@ const REMAINING = [
   const blocks = choiceBlocks();
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
-  assert.equal(blocks.length, 767, '767 labelled choice blocks in src');
-  assert.equal(total, 2331, '2,331 labelled choices across those blocks, two more than the weak9 audit'); /* weak10 repin */
+  assert.equal(blocks.length, 768, '768 labelled choice blocks in src'); /* stop-freeze: +1 recruiter_offer Timeline card, a new player decision, not content moved */
+  assert.equal(total, 2334, '2,334 labelled choices across those blocks, three more than the weak10 audit'); /* stop-freeze: +3 accept/match/refuse on recruiter_offer card */
   assert.equal(atMostTwo.length, 9, '9 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
   assert.equal(atMostTwo.filter((b) => b.n === 1).length, 7, '7 one-choice blocks remain'); /* weak9 repin */
   assert.equal(atMostTwo.filter((b) => b.n === 2).length, 2, '2 two-choice blocks remain'); /* weak10 repin */

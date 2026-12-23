@@ -438,3 +438,4 @@ weak11-b-money-truth.test.js
 weak11-c-visas.test.js
 weak11-d-catalogue.test.js
 weak11-e-probes-ui.test.js
+audit-stop-advance-fault.test.js
