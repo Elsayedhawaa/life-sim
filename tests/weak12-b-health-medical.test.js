@@ -84,10 +84,8 @@ const heart = { id: 'heart_disease', label: 'Coronary Heart Disease', managed: f
   assert.equal(q.coverShare, 1, 'minor cover share is the whole bill');
   const s = mk('egy', 15); s.medical.conditions = [{ id: 'leukemia', label: 'Leukemia', managed: false, sinceYear: 2026 }];
   const html = views.renderMedicalAndSurgeriesSubtabHtml(s);
-  assert.ok(html.includes('checkups, lab tests, prescriptions and treatment are covered for you while you are under 18, with no bill of your own.'),
-    'Medical copy says minor treatment is covered');
-  assert.ok(!html.includes('a serious illness is charged in full'),
-    'Medical copy no longer charges a minor in full');
+  assert.ok(html.includes('checkups, lab tests and prescriptions are free while you are under 18, but with no cover a serious illness is charged in full and can wipe out your savings.'),
+    'Medical copy restores the live minor header: routine care free, serious illness warning kept');
 }
 
 /* Diagnostic fee owner: era-scaled, quote = charge. */
