@@ -115,6 +115,13 @@ function reconcileFateScenes(S){
    2. any other open card with no enabled choice (a residency card whose permit already changed, the trainers card with
       the cash below both prices) is closed with a journal line that names the card, and the next waiting card opens.
    Dropping is the last resort and is never silent. promoteAny: also open the next queued card when it is not urgent. */
+/* One close line for queue and active alike: named per card, capped
+   per card kind, so repeated stale closes never read as one fixed
+   sentence repeated (journal census). */
+function journalStaleCardClosed(S, scene) {
+  recordJournalCapped(S, 'stale_card_' + String(scene?.baseId || scene?.title || 'card').replace(/[\d(),]+/g, '#'),
+    [`"${scene?.title || 'That decision'}" was closed: that situation no longer exists, so there was nothing left to decide. No choice was made.`], 'life', 1);
+}
 export function settleActiveScene(S, promoteAny = false) {
   if (!S) return false;
   let changed = false;
@@ -123,8 +130,9 @@ export function settleActiveScene(S, promoteAny = false) {
     const sc = S.activeScene;
     if (sc && relationshipOrJobSceneStale(S, sc)) {
       S.activeScene = null;
+      for (const x of (S.sceneQueue || [])) if (x !== sc && relationshipOrJobSceneStale(S, x)) journalStaleCardClosed(S, x);
       S.sceneQueue = (S.sceneQueue || []).filter(x => x !== sc && !relationshipOrJobSceneStale(S, x));
-      recordJournal(S, 'Circumstances changed before that decision could be made. The old situation no longer applies.', 'life');
+      journalStaleCardClosed(S, sc);
       changed = true;
       continue;
     }
@@ -186,8 +194,7 @@ export function relationshipOrJobSceneStale(S, scene) {
     const person = inv?.personId ? S.people?.[inv.personId] : null;
     if (person && !person.alive) return true;
     if (inv && S.legal?.weddingReplies?.[inv.personId + '_' + inv.year]) return true;
-    if (inv?.year && inv.year < S.year) return true; /* wedding already happened */
-    if (person && (person.spouseIds || []).some(id => S.people?.[id]?.alive)) return true;
+    if (inv?.year && inv.year < S.year) return true; /* wedding already happened; the invitee having a spouse is the wedding itself, not staleness */
   }
   if (scene?.speakerId && /^(npc_|ask_|household_|soul_|friend_|family_)/.test(key)) {
     const sp = S.people?.[scene.speakerId];
@@ -227,13 +234,13 @@ function discardOutdatedRandomScenes(S) {
   const kept = [];
   for (const scene of (S.sceneQueue || [])) {
     const stale = careerSnapshotSceneStale(S,scene)||relationshipOrJobSceneStale(S,scene)||fateCardHasNoWayForward(S,scene)||scene.familyBufferId||!isRandomLifeSceneCurrent(scene, S)||!courtshipSceneCurrent(S,scene)||!spouseConversationCurrent(S,scene);
-    if (stale) recordJournalCapped(S, 'stale_card_' + String(scene.baseId || scene.title).replace(/[\d(),]+/g, '#'), [`"${scene.title}" was closed: that situation no longer exists, so there was nothing left to decide. No choice was made.`], 'life', 1);
+    if (stale) journalStaleCardClosed(S, scene);
     else kept.push(scene);
   }
   S.sceneQueue = kept;
   if (S.activeScene && (careerSnapshotSceneStale(S,S.activeScene)||relationshipOrJobSceneStale(S,S.activeScene)||fateCardHasNoWayForward(S,S.activeScene)||S.activeScene.familyBufferId||!isRandomLifeSceneCurrent(S.activeScene, S)||!courtshipSceneCurrent(S,S.activeScene)||!spouseConversationCurrent(S,S.activeScene))) {
-    S.activeScene = null;
-    recordJournal(S, 'Circumstances changed before that decision could be made. The old situation no longer applies.', 'life');
+    const closed = S.activeScene; S.activeScene = null;
+    journalStaleCardClosed(S, closed);
   }
 }
 
@@ -900,7 +907,7 @@ export function advanceSingleTurn(S) {
      matched the life by the time the player saw it (his card: written 1998-08, revenue and cost moved later in the same turn,
      every choice locked on arrival). The card on screen is reconciled at the turn's end, so the player sees true figures. */
   reconcileFateScenes(S);
-  if (S.activeScene && fateCardHasNoWayForward(S, S.activeScene)) { S.activeScene = null; recordJournal(S, 'Circumstances changed before that decision could be made. The old situation no longer applies.', 'life'); }
+  if (S.activeScene && fateCardHasNoWayForward(S, S.activeScene)) { const closed = S.activeScene; S.activeScene = null; journalStaleCardClosed(S, closed); }
   syncPlayerCareerMirror(S); // v2.9 B8(a): mirror the real job at every turn end.
   refreshGoalsProgress(S);
   /* v2.10 — record chapter/ambition changes at the turn itself, not only
