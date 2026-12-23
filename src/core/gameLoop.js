@@ -77,7 +77,7 @@ import { tickJail } from '../systems/jail.js';
 /* v2.15 W2 — career market monthly tick (headhunters, rivals, pension
    growth, teamwork drift). Runs on its own seeded stream, never the
    game's main stream. */
-import { tickCareerMarketMonth } from '../systems/careerMarket.js';
+import { tickCareerMarketMonth, openRecruiterOffer, presentRecruiterOffer, restoreRecruiterOfferScene } from '../systems/careerMarket.js';
 import { buildCommuteScene, buildSettleScene } from '../systems/commute.js';
 import { buildBreakdownScene } from '../systems/carBreakdowns.js';
 import { snapshotMajor, announceMajorChanges, tickCarCrashes, restoreMajorScene } from '../systems/majorLifeEvents.js';
@@ -130,7 +130,12 @@ export function settleActiveScene(S, promoteAny = false) {
     }
     if (!sc) {
       const next = (S.sceneQueue || [])[0];
-      if (changed && next && (promoteAny || next.urgent)) { S.activeScene = S.sceneQueue.shift(); continue; }
+      /* STOP-CLASS self-heal: a queue waiting behind an empty active
+         slot is shown, not buried. A head card from an earlier turn
+         (or urgent) opens at load, render and advance; a card queued
+         this same turn still waits for the month to deal it. */
+      const waiting = next && (next.urgent || (Number.isFinite(next.createdTurn) && next.createdTurn < S.turn) || !Number.isFinite(next.createdTurn));
+      if (next && ((changed && promoteAny) || waiting)) { S.activeScene = S.sceneQueue.shift(); changed = true; continue; }
       break;
     }
     if (!Array.isArray(sc.choices) || !sc.choices.length || sceneHasAnswerableChoice(S, sc)) break;
@@ -160,13 +165,72 @@ export function relationshipOrJobSceneStale(S, scene) {
     const id = scene.divorcePlan?.spouseId;
     return !!id && !(S.relations?.spouseIds || []).includes(id);
   }
-  if (/^(promotion_|household_boss|review_|warning_)/.test(key)) return !S.career?.employed || !S.career?.job;
+  if (/^(household_boss|warning_)/.test(key)) return !S.career?.employed || !S.career?.job;
   if (/^jobloss_/.test(key)) return !!S.career?.employed;
+  /* STOP-CLASS stale queue: a card whose situation no longer exists is
+     closed when it comes up, never held behind another blocker. */
+  const ageTurns = Number.isFinite(scene?.createdTurn) ? S.turn - scene.createdTurn : 0;
+  if (scene?.baseId === 'promotion_interview' || /^promotion_/.test(key)) {
+    if (!S.career?.employed || !S.career?.job) return true;
+    const want = String(scene.title || '').replace(/^Promotion interview,\s*/, '');
+    if (want && S.career.job.title === want) return true; /* already holds the role */
+    if (ageTurns > 12) return true; /* a year-old interview seat is gone */
+  }
+  if (scene?.baseId === 'annual_review' || /^review_/.test(key)) {
+    const y = Number(scene.careerReviewSnapshot?.year) || Number((key.match(/_(\d{4})$/) || [])[1]);
+    if (!S.career?.employed || !S.career?.job) return true;
+    if (y && y < S.year - 1) return true; /* boss/year moved on */
+  }
+  if (/^npc_wedding_/.test(key)) {
+    const inv = scene.weddingInvite;
+    const person = inv?.personId ? S.people?.[inv.personId] : null;
+    if (person && !person.alive) return true;
+    if (inv && S.legal?.weddingReplies?.[inv.personId + '_' + inv.year]) return true;
+    if (inv?.year && inv.year < S.year) return true; /* wedding already happened */
+    if (person && (person.spouseIds || []).some(id => S.people?.[id]?.alive)) return true;
+  }
+  if (scene?.speakerId && /^(npc_|ask_|household_|soul_|friend_|family_)/.test(key)) {
+    const sp = S.people?.[scene.speakerId];
+    if (sp && !sp.alive) return true;
+  }
+  /* STOP fixture 2 (life 8, 2039): a 2026 commute card and a 2031
+     new-baby card sat in the queue for years behind a blocked clock.
+     A commute question dies with the job or once a commute is settled,
+     and a year-old one is asked fresh by tickCommute if still needed;
+     a baby-gift card dies once the baby is no longer a baby. Closed
+     at heal, journalled, never held. */
+  if (key === 'commute_choice' || scene?.baseId === 'commute_choice') {
+    if (!S.career?.employed || !S.career?.job) return true;
+    if (S.career.job.commute) return true; /* already settled */
+    if (ageTurns > 12) return true;
+    if (Number.isFinite(scene?.createdYear) && scene.createdYear < S.year - 1) return true;
+  }
+  if (/^npc_birth_/.test(key) || scene?.birthSnapshot) {
+    const y = Number(scene.birthSnapshot?.year) || Number((key.match(/_(\d{4})$/) || [])[1]);
+    if (y && y < S.year - 1) return true; /* the baby is walking by now */
+    if (ageTurns > 24) return true;
+  }
+  if (scene?.key === 'recruiter_offer') return !openRecruiterOffer(S);
   return false;
+}
+/* Drop stale queued/active cards with an honest line each, then open
+   the waiting head. One owner for load, render (via settle) and advance. */
+export function healWaitingScenes(S, promoteHead = true) {
+  if (!S || S.gameOver) return false;
+  openRecruiterOffer(S); /* calendar-expired/stale offer clears, never blocks */
+  discardOutdatedRandomScenes(S);
+  if (!promoteHead && !S.activeScene) return false;
+  return settleActiveScene(S, true);
 }
 function discardOutdatedRandomScenes(S) {
   reconcileFateScenes(S);
-  S.sceneQueue = (S.sceneQueue || []).filter(scene => !careerSnapshotSceneStale(S,scene)&&!relationshipOrJobSceneStale(S,scene)&&!fateCardHasNoWayForward(S,scene)&&!scene.familyBufferId&&isRandomLifeSceneCurrent(scene, S)&&courtshipSceneCurrent(S,scene)&&spouseConversationCurrent(S,scene));
+  const kept = [];
+  for (const scene of (S.sceneQueue || [])) {
+    const stale = careerSnapshotSceneStale(S,scene)||relationshipOrJobSceneStale(S,scene)||fateCardHasNoWayForward(S,scene)||scene.familyBufferId||!isRandomLifeSceneCurrent(scene, S)||!courtshipSceneCurrent(S,scene)||!spouseConversationCurrent(S,scene);
+    if (stale) recordJournalCapped(S, 'stale_card_' + String(scene.baseId || scene.title).replace(/[\d(),]+/g, '#'), [`"${scene.title}" was closed: that situation no longer exists, so there was nothing left to decide. No choice was made.`], 'life', 1);
+    else kept.push(scene);
+  }
+  S.sceneQueue = kept;
   if (S.activeScene && (careerSnapshotSceneStale(S,S.activeScene)||relationshipOrJobSceneStale(S,S.activeScene)||fateCardHasNoWayForward(S,S.activeScene)||S.activeScene.familyBufferId||!isRandomLifeSceneCurrent(S.activeScene, S)||!courtshipSceneCurrent(S,S.activeScene)||!spouseConversationCurrent(S,S.activeScene))) {
     S.activeScene = null;
     recordJournal(S, 'Circumstances changed before that decision could be made. The old situation no longer applies.', 'life');
@@ -533,7 +597,7 @@ export function loadGameFromStorage() {
         if (!scene.eventId && scene.key === 'settle_choice') return buildSettleScene(parsed);
         if (!scene.eventId && scene.key === 'commute_choice') return parsed.career?.job && !parsed.career.job.commute ? buildCommuteScene(parsed) : null; /* v393: a saved commute question is rebuilt from the life, like the other keyed scenes */
         if (!scene.eventId&&scene.key==='st_upstairs_pipe_leak')return buildWaterDamageScene(parsed);
-        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreSeniorRungScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreEngagementCancellationScene(parsed,scene) || restoreAdultChildDisagreementScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreManagerQuitScene(parsed,scene) || restoreStaffQuitScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreMilitaryBoardScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreBabyNamingScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreMoveHomeScene(parsed,scene) || restoreGulfOfferScene(parsed,scene) || restoreSponsorExitScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
+        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreSeniorRungScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreEngagementCancellationScene(parsed,scene) || restoreAdultChildDisagreementScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreManagerQuitScene(parsed,scene) || restoreStaffQuitScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreMilitaryBoardScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreBabyNamingScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreMoveHomeScene(parsed,scene) || restoreGulfOfferScene(parsed,scene) || restoreSponsorExitScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruiterOfferScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
         return restoreRandomLifeScene(parsed, scene);
       };
       migrateV245HouseRebase(parsed);
@@ -560,6 +624,9 @@ export function loadGameFromStorage() {
          used to leave renewalOffered true with no card anywhere: his save carried two of those for months. The card is rebuilt
          from the life here, so the month cannot be advanced past a renewal the player has not answered. */
       try { reconcileLeaseRenewalScenes(parsed); } catch (e) { console.warn('[world-life] lease renewal restore failed', e); }
+      /* STOP-CLASS: a loaded save never sits with cards queued behind
+         an empty slot, and stale cards close on load. */
+      try { healWaitingScenes(parsed); } catch (e) { console.warn('[world-life] waiting-scene heal failed', e); }
       return parsed;
     }
   });
@@ -870,6 +937,25 @@ function sceneIsSkippableDuringFastForward(scene) {
   return /carry on|understood|^ok$|^okay$|^right$|continue|got it|acknowledge|keep going|read the news|close|done|thanks|thank you/i.test(String(c.label || ''));
 }
 
+
+/* STOP-CLASS invariant: an advance that moves no time must show the
+   player what stopped it, on the Timeline, with the action that
+   clears it. stepsRun 0 with no scene and no game over is a fault:
+   recover by presenting the blocker (offer first, then the waiting
+   queue head), log it, journal it capped, and say so in the result.
+   Never silent, never a dead save. */
+export function guardAdvanceResult(S, res) {
+  if (!S || !res || S.gameOver || res.stepsRun > 0 || S.activeScene) return res;
+  let recovery = null;
+  if (presentRecruiterOffer(S)) recovery = 'offer';
+  else if (healWaitingScenes(S) && S.activeScene) recovery = 'queue';
+  console.error('[world-life] advance moved no time with nothing on screen', { stopReason: res.stopReason, stopTitle: res.stopTitle, recovery, turn: S.turn, year: S.year, month: S.month, queued: (S.sceneQueue || []).length });
+  recordJournalCapped(S, 'advance_noop_fault', ['Time did not move when you pressed advance, and nothing was on screen to answer. That was a fault in the game, not a choice you missed. The waiting decision has been put in front of you now; answer it and time will move.'], 'life', 3);
+  return { ...res, fault: true, recovery, pausedForScene: !!S.activeScene,
+    stopReason: recovery === 'offer' ? 'offer' : S.activeScene ? 'scene' : 'fault',
+    stopTitle: S.activeScene?.title || res.stopTitle || 'time did not move' };
+}
+
 export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
   if (!S || S.gameOver) return { stepsRun: 0, pausedForScene: false, stopReason: 'gameover', stopTitle: null };
   /* Weak2 slice C: a quiet-month bundle (deferNonCritical) does not stop
@@ -878,6 +964,7 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
      (sceneIsTimeCritical), a recruiter offer and the end of the life
      still stop the bundle the month they land. Skip ahead does not defer:
      its button promises to stop at the first card that needs a choice. */
+  healWaitingScenes(S, false); /* stale cards close; the offer check below presents ahead of the queue */
   const deferNonCritical = opts.deferNonCritical === true && S.player.age >= 18;
   const parked = [];
   const parkActive = () => { parked.push(S.activeScene); S.activeScene = null; };
@@ -893,7 +980,7 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
   };
   if (S.activeScene && !sceneIsSkippableDuringFastForward(S.activeScene)
       && !(deferNonCritical && !sceneIsTimeCritical(S.activeScene))) {
-    return { stepsRun: 0, pausedForScene: true, stopReason: 'scene', stopTitle: S.activeScene.title || 'a decision' };
+    return guardAdvanceResult(S, { stepsRun: 0, pausedForScene: true, stopReason: 'scene', stopTitle: S.activeScene.title || 'a decision' });
   }
   if (S.player.age < 18) {
     /* A plain notice is answered first, like the adult run: otherwise the
@@ -903,10 +990,10 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
       const r = resolveActiveSceneChoice(S, 0);
       if (!r.ok) break;
     }
-    if (S.activeScene) return { stepsRun: 0, pausedForScene: true, stopReason: 'scene', stopTitle: S.activeScene.title || 'a decision' };
+    if (S.activeScene) return guardAdvanceResult(S, { stepsRun: 0, pausedForScene: true, stopReason: 'scene', stopTitle: S.activeScene.title || 'a decision' });
     const yearBefore = S.year;
     advanceSingleTurn(S);
-    return { stepsRun: Math.max(0, S.year - yearBefore), pausedForScene: !!S.activeScene, stopReason: S.activeScene ? 'scene' : 'child', stopTitle: S.activeScene?.title || null };
+    return guardAdvanceResult(S, { stepsRun: Math.max(0, S.year - yearBefore), pausedForScene: !!S.activeScene, stopReason: S.activeScene ? 'scene' : 'child', stopTitle: S.activeScene?.title || null });
   }
   /* Slice C: a recruiter offer is a decision with a deadline. An offer
      already open stops the skip before time moves; an offer that arrives
@@ -917,19 +1004,13 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
   /* Six-lives D: only an offer the card can actually answer stops the
      skip. A legacy/stale offer record with no open status used to stop
      every skip forever while rendering no card to answer. */
-  const openOffer = () => {
-    const o = S.career?.market?.offer || null;
-    if (!o) return null;
-    if (o.status !== 'open' || (Number.isFinite(o.expiresTurn) && S.turn >= o.expiresTurn)) {
-      S.career.market.offer = null;
-      return null;
-    }
-    return o;
-  };
+  const openOffer = () => openRecruiterOffer(S);
   if (openOffer()) {
-    const o = openOffer();
-    return { stepsRun: 0, pausedForScene: false, stopReason: 'offer',
-      stopTitle: `Recruiter offer from ${o.employer}` };
+    /* The offer stops the clock only by standing on the Timeline
+       with accept / negotiate / refuse on it. */
+    const scene = presentRecruiterOffer(S);
+    return guardAdvanceResult(S, { stepsRun: 0, pausedForScene: !!scene, stopReason: 'offer',
+      stopTitle: scene ? scene.title : 'Recruiter offer' });
   }
   let stepsRun = 0;
   let stoppedForOffer = null;
@@ -963,9 +1044,10 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
       S.activeScene = S.sceneQueue.shift(); settleActiveScene(S, true);
     }
   }
-  return { stepsRun, pausedForScene: !!S.activeScene,
+  if (stoppedForOffer && !S.gameOver) presentRecruiterOffer(S);
+  return guardAdvanceResult(S, { stepsRun, pausedForScene: !!S.activeScene,
     stopReason: S.gameOver ? 'gameover' : stoppedForOffer ? 'offer' : S.activeScene ? 'scene' : 'cap',
-    stopTitle: stoppedForOffer ? `Recruiter offer from ${stoppedForOffer.employer}` : S.activeScene?.title || null };
+    stopTitle: stoppedForOffer ? `Recruiter offer from ${stoppedForOffer.employer}` : S.activeScene?.title || null });
 }
 
 /* QUIET-MONTH AGGREGATION (weak-area slice C, then weak2 slice C). The
