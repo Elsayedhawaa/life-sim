@@ -1080,6 +1080,7 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
       }
       return sc;
     };
+    build.baseId=baseId;
     if(restoreBaseId)restoreBuilder=build;else candidates.push(build);
   }
 
@@ -1725,6 +1726,16 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
      the roll already happened, this only chooses which pool it comes
      from. As the once-per-life curated scenes exhaust, random events
      naturally take over and a life keeps getting scenes past 40. */
+  /* Audit E refinement: the will card is a delivery guarantee, not a
+     lottery ticket. It sat in this uniform candidate pool behind a
+     24%-a-month roll and a random-events pool, so one life got it at 64
+     and another never saw it in fifteen years past 60 — and the estate
+     then had no plan to read. Eligible (60+, no will drafted, not yet
+     presented) means it is the next curated scene, full stop. */
+  if (age >= 60 && !S.willPlan?.draftedYear) {
+    const willBuilder = candidates.find(b => b.baseId === 'st_sixty_estate_reflection');
+    if (willBuilder) return willBuilder();
+  }
   const randomPool = collectRandomLifeEvents(S);
   const totalPool = candidates.length + randomPool.length;
   if (!totalPool) return null;

@@ -85,7 +85,7 @@ const clampPct = (v) => Math.max(0, Math.min(33, Number(v) || 0));
 export function heirsOf(S, deceasedId) {
   const d = S.people?.[deceasedId] || (deceasedId === 'player' ? S.player : null);
   if (!d) return null;
-  const out = { spouse: null, spouses: [], children: [], parents: [], siblings: [] };
+  const out = { spouse: null, spouses: [], children: [], parents: [], siblings: [], extended: [] };
   if (deceasedId === 'player') {
     const spouseIdSet = new Set(S.relations?.spouseIds || []);
     for (const c of S.marriage?.couples || []) {
@@ -136,6 +136,48 @@ export function heirsOf(S, deceasedId) {
     for (const id of S.relations?.siblingIds || []) {
       const sb = S.people?.[id];
       if (sb && sb.alive) out.siblings.push(sb);
+    }
+    /* Audit E: the next ring the save already holds — grandchildren and
+       siblings' children. A man who died in 2061 leaving 153M was told
+       nobody was recorded while three nephews stood in the closing lines:
+       his sisters were dead, so the sibling list was empty, and nobody
+       collected their sons. Each extended heir carries the link it came
+       through (throughId/throughGender/throughAlive) because the law
+       treats a brother's son (residuary) differently from a sister's
+       child (dhawi al-arham), and a son's child differently from a
+       daughter's. Linkage is read from parentIds and the recorded role;
+       nothing is guessed for a person the save does not connect. */
+    const siblingAll = new Map();
+    for (const id of S.relations?.siblingIds || []) {
+      const sb = S.people?.[id];
+      if (sb) siblingAll.set(id, sb);
+    }
+    for (const person of Object.values(S.people || {})) {
+      if (person && person.role === 'sibling') siblingAll.set(person.id, person);
+    }
+    const childAll = new Map(out.children.map(c => [c.id, c]));
+    for (const id of S.relations?.childIds || []) {
+      const c = S.people?.[id];
+      if (c) childAll.set(id, c);
+    }
+    for (const person of Object.values(S.people || {})) {
+      if (!person || person.alive === false || person.absent || person.id === 'player') continue;
+      if (out.children.some(c => c.id === person.id) || out.siblings.some(c => c.id === person.id)
+        || out.spouses.some(c => c.id === person.id) || out.parents.some(c => c.id === person.id)) continue;
+      const parents = person.parentIds || [];
+      const viaSibling = parents.map(id => siblingAll.get(id)).find(Boolean) || null;
+      const viaChild = parents.map(id => childAll.get(id)).find(Boolean) || null;
+      if (viaSibling || person.role === 'nephew' || person.role === 'niece') {
+        out.extended.push({ ...person, kin: 'siblingChild',
+          throughId: viaSibling?.id || null,
+          throughGender: viaSibling ? (viaSibling.gender || 'm') : null,
+          throughAlive: viaSibling ? !!viaSibling.alive : null });
+      } else if (viaChild || person.role === 'grandchild') {
+        out.extended.push({ ...person, kin: 'grandchild',
+          throughId: viaChild?.id || null,
+          throughGender: viaChild ? (viaChild.gender || 'm') : null,
+          throughAlive: viaChild ? !!viaChild.alive : null });
+      }
     }
     return out;
   }
@@ -403,6 +445,17 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     });
   };
   const lines = [];
+  const extendedRelation = (p) => p.kin === 'grandchild'
+    ? ((p.gender || 'm') === 'f' ? 'granddaughter' : 'grandson')
+    : ((p.gender || 'm') === 'f' ? 'niece' : 'nephew');
+  const pushEqual = (people, relationOf, extra = {}) => {
+    const each = people.length ? Math.floor(distributable / people.length) : 0;
+    for (const person of people) {
+      lines.push({ id: person.id, name: person.fullName || person.firstName,
+        relation: relationOf(person),
+        fraction: distributable ? each / distributable : 0, amount: each, ...extra });
+    }
+  };
   let fixed = 0;
   const push = (person, relation, frac) => {
     fixed += frac;
@@ -486,18 +539,15 @@ export function estateSettlement(S, deceasedId, opts = {}) {
         lifeInterest: held ? { ownerId: h.spouse.id, amount: spouseHalf, forIds: kids.map(k => k.id), sinceYear: S.year } : null
       }, distributable - (held ? spouseHalf : 0));
     }
-    const heirs = kids.length ? kids : h.parents.length ? h.parents : (h.siblings || []);
+    const heirs = kids.length ? kids : h.parents.length ? h.parents
+      : (h.siblings || []).length ? h.siblings : (h.extended || []);
     if (!heirs.length) {
-      return { ok: false, reason: 'No spouse, no child and no living parent are recorded in this save, so the estate cannot be divided here.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0 };
+      return { ok: false, reason: 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
     }
-    const each = Math.floor(distributable / heirs.length);
-    for (const person of heirs) {
-      lines.push({
-        id: person.id, name: person.fullName || person.firstName,
-        relation: kids.length ? ((person.gender || 'm') === 'f' ? 'daughter' : 'son') : person.role === 'sibling' ? ((person.gender || 'm') === 'f' ? 'sister' : 'brother') : (person.role === 'mother' ? 'mother' : 'father'),
-        fraction: distributable ? each / distributable : 0, amount: each
-      });
-    }
+    pushEqual(heirs, (person) => kids.length ? ((person.gender || 'm') === 'f' ? 'daughter' : 'son')
+      : person.kin ? extendedRelation(person)
+      : person.role === 'sibling' ? ((person.gender || 'm') === 'f' ? 'sister' : 'brother')
+      : (person.role === 'mother' ? 'mother' : 'father'));
     return finish();
   }
 
@@ -509,14 +559,18 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     const spouseFrac = !h.spouse ? 0 : kids.length ? 0.25 : h.parents.length ? 0.5 : 1;
     if (h.spouse) pushSpouseShare(Math.round(distributable * spouseFrac));
     const rest = distributable - lines.reduce((n, l) => n + l.amount, 0);
-    const takers = kids.length ? kids : h.parents.length ? h.parents : (h.siblings || []);
+    const takers = kids.length ? kids : h.parents.length ? h.parents
+      : (h.siblings || []).length ? h.siblings : (h.extended || []);
     if (!takers.length && !h.spouse) {
-      return { ok: false, reason: 'No spouse, child or living parent is recorded in this save, so the estate cannot be divided here.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0 };
+      return { ok: false, reason: 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
     }
     const each = takers.length ? Math.floor(rest / takers.length) : 0;
     for (const person of takers) {
       lines.push({ id: person.id, name: person.fullName || person.firstName,
-        relation: kids.length ? ((person.gender || 'm') === 'f' ? 'daughter' : 'son') : (person.role === 'mother' ? 'mother' : 'father'),
+        relation: kids.length ? ((person.gender || 'm') === 'f' ? 'daughter' : 'son')
+          : person.kin ? extendedRelation(person)
+          : person.role === 'sibling' ? ((person.gender || 'm') === 'f' ? 'sister' : 'brother')
+          : (person.role === 'mother' ? 'mother' : 'father'),
         fraction: distributable ? each / distributable : 0, amount: each });
     }
     return finish();
@@ -579,7 +633,11 @@ export function estateSettlement(S, deceasedId, opts = {}) {
       }
       return finish();
     }
-    return { ok: false, reason: 'No heir is recorded in this save: no will, no spouse, no child and no living parent, so the estate has nobody to divide it among.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0 };
+    if ((h.extended || []).length) {
+      pushEqual(h.extended, extendedRelation, { byWill: true });
+      return finish();
+    }
+    return { ok: false, reason: 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
   }
 
   /* v653, v654 - THE FIXED SHARES, THE RESIDUARY AND THE RETURN, READ FROM LAW 77 OF 1943.
@@ -605,16 +663,18 @@ export function estateSettlement(S, deceasedId, opts = {}) {
        fixed-share heirs other than the spouses in proportion to their shares; and the rest of the estate returns to one of
        the spouses if there is no residuary heir by blood, no fixed-share heir by blood and no dhawi al-arham."
        The first clause bars a spouse from the return only while other fixed-share heirs exist. So a spouse who is the only
-       heir takes the whole by the return. MODELLING CHOICE: the save holds no dhawi al-arham (distant relatives), so "no
-       dhawi al-arham" is taken as true when no brother, sister, parent or child is recorded. Check that reading against the
-       clause above.
+       heir takes the whole by the return. Audit E: the save DOES hold dhawi al-arham — a sister's children and a
+       daughter's children are recorded people — so they are collected (heirsOf extended) and take under arts. 31-38
+       when no fixed-share heir by blood and no residuary heir stands; a brother's son is himself residuary (art. 17,
+       fourth line) and a son's children stand in the children's place. The spouse-return clause now fires only when
+       truly nobody else is recorded.
      - MODELLING CHOICE, art. 14 and blocked siblings: the mother drops to 1/6 when two or more brothers and sisters exist,
        whether or not they inherit. The condition in the article is that they exist, not that they take a share, and a father
        who shuts a sibling out of the estate does not un-exist the sibling. This is not a bug.
      - A wife alone with no brother or sister is the case that reaches the last clause; once siblings inherit as residuary
        heirs she is alone only when there are none, so the clause applies less often.
-     Not modelled, and the card says so rather than guess: half-siblings, grandparents of the deceased, children of a child or
-     of a brother, uncles. The save does not hold them as heirs of the player. */
+     Not modelled, and the card says so rather than guess: half-siblings, grandparents of the deceased, uncles.
+     Children of a child or of a sibling are modelled since Audit E. */
   const fixedLines = [];
   const fixedPush = (person, relation, frac, label) => {
     const line = { id: person.id, name: person.fullName || person.firstName, relation, fraction: frac, amount: 0, share: label, basis: 'fixed' };
@@ -627,14 +687,33 @@ export function estateSettlement(S, deceasedId, opts = {}) {
   const sibs = h.siblings || [];
   const brothers = sibs.filter(c => (c.gender || 'm') !== 'f');
   const sisters = sibs.filter(c => (c.gender || 'm') === 'f');
+  /* Audit E extended ring, split by the link the law reads: a brother's
+     son is residuary, a son's children stand with the children, and a
+     sister's or daughter's children are dhawi al-arham. Where the link
+     gender is unrecorded (role-only nephew), the person is treated as
+     dhawi al-arham rather than promoted to residuary on a guess. */
+  const extended = h.extended || [];
+  const brothersSons = extended.filter(p => p.kin === 'siblingChild' && p.throughGender === 'm' && (p.gender || 'm') !== 'f');
+  const sonsChildren = extended.filter(p => p.kin === 'grandchild' && p.throughGender === 'm');
+  const dhawuAll = extended.filter(p => !brothersSons.includes(p) && !sonsChildren.includes(p));
+  /* Dhawi al-arham classes (arts. 31-38): a daughter's children (class 1)
+     come before a sister's children and a brother's daughters (class 3),
+     and within class 3 a brother's daughter, child of a residuary heir,
+     is preferred to a sister's son (art. 34). */
+  const daughtersChildren = dhawuAll.filter(p => p.kin === 'grandchild');
+  const brothersDaughters = dhawuAll.filter(p => p.kin === 'siblingChild' && p.throughGender === 'm');
+  const dhawu = daughtersChildren.length ? daughtersChildren
+    : brothersDaughters.length ? brothersDaughters : dhawuAll;
+  const grandsons = sonsChildren.filter(p => (p.gender || 'm') !== 'f');
+  const hasDescendant = hasChildren || sonsChildren.length > 0;
   /* Art. 17 puts sons first and the father second; brothers and sisters are third, so a son or the father shuts them out
      (arts 17, 28, 29). */
-  const sibsBlockedBy = sons.length ? 'son' : (father ? 'father' : null);
+  const sibsBlockedBy = sons.length ? 'son' : grandsons.length ? 'grandson' : (father ? 'father' : null);
   let spouseLine = null, fatherLine = null, motherLine = null;
   const spouseLines = [];
   if (h.spouse) {
     const female = h.spouse.gender === 'f';
-    const den = female ? (hasChildren ? 8 : 4) : (hasChildren ? 4 : 2);
+    const den = female ? (hasDescendant ? 8 : 4) : (hasDescendant ? 4 : 2);
     /* Phase A: two wives share the wives' fixed share equally between
        them; the second wife is not invisible to the estate. */
     const spouses = h.spouses?.length ? h.spouses : [h.spouse];
@@ -644,10 +723,10 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     }
     spouseLine = spouseLines[0];
   }
-  if (father && hasChildren) fatherLine = fixedPush(father, 'father', 1 / 6, '1/6');
+  if (father && hasDescendant) fatherLine = fixedPush(father, 'father', 1 / 6, '1/6');
   if (mother) {
     /* Art. 14: 1/6 with a child, and also with two or more brothers and sisters, whether or not they inherit. */
-    if (hasChildren) motherLine = fixedPush(mother, 'mother', 1 / 6, '1/6');
+    if (hasDescendant) motherLine = fixedPush(mother, 'mother', 1 / 6, '1/6');
     else if (sibs.length >= 2) { motherLine = fixedPush(mother, 'mother', 1 / 6, '1/6'); motherLine.becauseSiblings = true; }
     else if (spouseLine && father) {
       /* A third of what is left after the spouse share as a whole: with
@@ -687,6 +766,11 @@ export function estateSettlement(S, deceasedId, opts = {}) {
       const units = sons.length * 2 + daughters.length;
       for (const c of sons) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: 'son', fraction: rest * 2 / units, amount: 0, basis: 'residue' });
       for (const c of daughters) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: 'daughter', fraction: rest / units, amount: 0, basis: 'residue' });
+    } else if (grandsons.length) {
+      /* A son's son is residuary in the first line, before the father
+         (who keeps his fixed 1/6) and before the brothers. */
+      const units = sonsChildren.reduce((n, c) => n + ((c.gender || 'm') === 'f' ? 1 : 2), 0);
+      for (const c of sonsChildren) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: extendedRelation(c), fraction: rest * ((c.gender || 'm') === 'f' ? 1 : 2) / units, amount: 0, basis: 'residue' });
     } else if (father) {
       if (fatherLine) { fatherLine.fraction += rest; fatherLine.residue = rest; }
       else { lines.push({ id: father.id, name: father.fullName || father.firstName, relation: 'father', fraction: rest, amount: 0, basis: 'residue', residue: rest }); fatherLine = lines[lines.length - 1]; }
@@ -694,6 +778,24 @@ export function estateSettlement(S, deceasedId, opts = {}) {
       const units = brothers.length * 2 + sisters.length;
       for (const c of brothers) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: 'brother', fraction: rest * 2 / units, amount: 0, basis: 'residue' });
       for (const c of sisters) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: 'sister', fraction: rest / units, amount: 0, basis: 'residue' });
+    } else if (sonsChildren.length && !hasChildren) {
+      /* A son's children stand in the children's place when no child of
+         the deceased survives: grandsons and granddaughters 2:1. */
+      const units = sonsChildren.reduce((n, c) => n + ((c.gender || 'm') === 'f' ? 1 : 2), 0);
+      for (const c of sonsChildren) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: extendedRelation(c), fraction: rest * ((c.gender || 'm') === 'f' ? 1 : 2) / units, amount: 0, basis: 'residue' });
+    } else if (brothersSons.length) {
+      /* Art. 17, fourth line: a brother's son is residuary after the
+         brothers themselves. */
+      for (const c of brothersSons) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: 'nephew', fraction: rest / brothersSons.length, amount: 0, basis: 'residue' });
+    } else if (dhawu.length && !fixedLines.some(l => !spouseLines.includes(l))) {
+      /* Arts. 31-38: dhawi al-arham — a sister's children, a daughter's
+         children — take what is left when no fixed-share heir by blood
+         and no residuary heir stands. A spouse keeps the fixed share
+         first. Nephews and nieces share 2:1, as the residue does. This
+         is the 2061 case: two dead sisters, three living nephews, and
+         the whole estate went to nobody. */
+      const units = dhawu.reduce((n, c) => n + ((c.gender || 'm') === 'f' ? 1 : 2), 0);
+      for (const c of dhawu) lines.push({ id: c.id, name: c.fullName || c.firstName, relation: extendedRelation(c), fraction: rest * ((c.gender || 'm') === 'f' ? 1 : 2) / units, amount: 0, basis: 'dhawi_al_arham', share: 'dhawi al-arham' });
     } else {
       const takers = fixedLines.filter(l => !spouseLines.includes(l));
       const base = takers.reduce((n, l) => n + l.fraction, 0);
@@ -704,9 +806,8 @@ export function estateSettlement(S, deceasedId, opts = {}) {
         for (const l of spouseLines) { l.returned = rest / spouseLines.length; l.fraction += rest / spouseLines.length; }
         returned = true; spouseReturned = true;
       } else {
-        const reason = hasChildren ? 'The save records no living children to take the residue.'
-          : 'No spouse, child, parent, brother or sister is recorded in this save, so the estate cannot be divided here by the law.';
-        return { ok: false, reason, estate, pool, charityPct, charity, distributable, lines: [], primaryHeirName: null };
+        const reason = 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.';
+        return { ok: false, reason, estate, pool, charityPct, charity, distributable, lines: [], primaryHeirName: null, escheat: true };
       }
     }
   }
@@ -771,7 +872,18 @@ export function faraidSentence(st) {
   if (st.returned && !st.spouseReturned && !kids && brothers.length + sisters.length > 0 && sisters.some(l => l.basis === 'fixed')) {
     parts.push(`what is left returns to ${mothers.length ? 'the mother and ' : ''}the ${sisters.length === 1 ? 'sister' : 'sisters'} in proportion to their shares, never to the ${spouse ? spouse.relation : 'spouse'}`);
   }
-  if (st.sibsBlockedBy) parts.push(`the brothers and sisters take nothing while ${st.sibsBlockedBy === 'son' ? 'a son' : 'the father'} is alive`);
+  const nephews = by('nephew'), nieces = by('niece');
+  const grandkids = [...by('grandson'), ...by('granddaughter')];
+  if (lines.some(l => l.basis === 'dhawi_al_arham')) {
+    const who = [...nephews, ...nieces, ...grandkids].map(l => l.relation);
+    const named = [...new Set(who)].join(' and ');
+    parts.push(`${spouse ? 'the rest' : 'all'} to the ${named}${who.length > 1 ? 's' : ''} as dhawi al-arham, the nearest blood left, because no fixed-share or residuary heir survives`);
+  } else if (nephews.length && nephews.every(l => l.basis === 'residue')) {
+    parts.push(`the rest to the ${nephews.length === 1 ? 'nephew' : 'nephews equally'}, a brother's son standing as residuary heir after the brothers`);
+  } else if (grandkids.length && grandkids.every(l => l.basis === 'residue')) {
+    parts.push('the rest to the grandchildren at 2:1, standing in their father\'s place');
+  }
+  if (st.sibsBlockedBy) parts.push(`the brothers and sisters take nothing while ${st.sibsBlockedBy === 'son' ? 'a son' : st.sibsBlockedBy === 'grandson' ? 'a grandson' : 'the father'} is alive`);
   if (st.spouseReturned && spouse) parts.push(`and the rest comes back to ${spouse.relation === 'wife' ? 'her' : 'him'} because there is no other heir`);
   if (st.awl) parts.push('the fixed shares add to more than the whole, so each is cut in proportion');
   let text = `The shares are Sharia Al-Fara'id: ${parts.join(', ').replace(', and the rest comes back', ', and the rest comes back')}`;
