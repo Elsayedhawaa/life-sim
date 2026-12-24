@@ -424,7 +424,7 @@ for (const country of COUNTRY_IDS)
 
 assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${problems.slice(0, 20).join('\n')}`);
 assert.equal(renders, 3067, `3067 renders swept, got ${renders}`);
-assert.equal(buttons, 93164, `93164 buttons inspected, got ${buttons}`); /* weak14 declaration: weak12-14 UI slices added rendered buttons */
+assert.equal(buttons, 93164, `93164 buttons inspected, got ${buttons}`); /* weak14 declaration: weak13/14 UI slices on main added rendered buttons */
 
 /* ---- named regressions ---- */
 /* The minimal old save: shells seeded, marriage read from the spouse

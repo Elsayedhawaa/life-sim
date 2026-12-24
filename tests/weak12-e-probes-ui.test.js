@@ -77,7 +77,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1890, `1890 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
+assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* The 25 overdraft/rent-arrears stack reds are cured: explicit-zero car upkeep is a recorded zero again (weak14 landability), so no probe is expected to fail. */
 const EXPECTED_FAILS = [];

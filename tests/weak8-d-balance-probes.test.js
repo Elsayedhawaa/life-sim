@@ -36,7 +36,7 @@ const econ = await import('../src/systems/economyEngine.js');
 const cls = await import('../src/systems/completeLifeSystems.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1890, `1890 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
+assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [],
   `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);

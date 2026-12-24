@@ -44,7 +44,7 @@ const cls = await import('../src/systems/completeLifeSystems.js');
 const v = await import('../src/ui/views.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1890, `1890 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
+assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
   `only the named weak7-e pre-integration residual fails (slice-A bands, not bent); failing: ${JSON.stringify(failing)}`);
@@ -132,7 +132,7 @@ for (const [country, year] of [['usa', 1965], ['egy', 1965], ['deu', 1962]]) {
 const ui = await hunt.runUiSweepProbes();
 assert.equal(ui.states.length, 10, `10 sweep states, got ${ui.states.join(',')}`);
 assert.equal(ui.renders, 300, `300 renders (10 states x 25 tab/subtabs + 5 chrome), got ${ui.renders}`);
-assert.equal(ui.buttons, 11411, `11411 buttons inspected, got ${ui.buttons}`); // integrated: weak5-B/D added rendered choices/buttons (+108 vs slice-E alone) /* weak12-14: new rendered controls (health, home, landlord, shop panels) */
+assert.equal(ui.buttons, 11411, `11411 buttons inspected, got ${ui.buttons}`); // integrated: weak5-B/D added rendered choices/buttons (+108 vs slice-E alone) /* weak13/14 on main: new rendered controls (health, home, landlord, shop panels) */
 assert.deepEqual(ui.problems, [], `UI sweep problems: ${ui.problems.slice(0, 10).join(' | ')}`);
 
 console.log(`weak5-e-probes: all assertions passed (1554/1554 balance, 39 named weak7-e pre-integration residual fails, UI sweep ${ui.renders} renders / ${ui.buttons} buttons / ${ui.states.length} states, 0 problems)`);

@@ -76,8 +76,8 @@ ok(true, 'company catalogue: 18 countries, 503 pools, 1,168 companies, JSON as d
 const parts = Object.keys(mega).sort()
   .map(k => k + '=' + JSON.stringify(mega[k]));
 assert.equal(sha(parts.join('\n')),
-  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak14 declaration: weak12-14 catalogue/content slices, 33 names unchanged */,
-  'all 33 exports together hash as declared after weak12-14 content slices');
+  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak14 declaration: weak12-14 catalogue/content slices, 34 names as on main */,
+  'all 34 exports together hash as declared (main weak12 hash, relativeTreatmentBillLocal the 34th; weak13/14 move no export data)');
 ok(true, 'whole-module data hashes as declared; export names unchanged');
 
 /* Whole renders through views.js hash as on base (seeded lives; the Work
@@ -165,7 +165,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 329, '329 src files (weak11 326 + weak12-e journalFilters, weak13-e portraitWall, weak14-e financeCharts)'); /* weak14 declaration */
+assert.equal(files.length, 329, '329 src files (327 on main after weak12 journalFilters + weak13-e portraitWall + weak14-e financeCharts)'); /* weak14 declaration */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

@@ -78,7 +78,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1890, `1890 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
+assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -338,7 +338,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 6810, `6810 renders swept, got ${renders}`);
-assert.equal(buttons, 226978, `226978 buttons inspected, got ${buttons}`); /* weak12-14: new rendered controls (health, home, landlord, shop panels) */
+assert.equal(buttons, 226978, `226978 buttons inspected, got ${buttons}`); /* weak13/14 on main: new rendered controls (health, home, landlord, shop panels) */
 assert.equal(inputs, 4900, `4900 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

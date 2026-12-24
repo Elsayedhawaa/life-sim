@@ -135,7 +135,7 @@ const REMAINING = [
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
   assert.equal(blocks.length, 768, '768 labelled choice blocks in src'); /* stop-freeze: +1 recruiter_offer Timeline card, a new player decision, not content moved */
-  assert.equal(total, 2334, '2,334 labelled choices across those blocks, three more than the weak10 audit'); /* stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
+  assert.equal(total, 2334, '2,334 labelled choices across those blocks, five more than the weak10 audit (main 2,332 after weak12 + 2 weak14 helper call sites)'); /* stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
   assert.equal(atMostTwo.length, 9, '9 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
   assert.equal(atMostTwo.filter((b) => b.n === 1).length, 7, '7 one-choice blocks remain');
   assert.equal(atMostTwo.filter((b) => b.n === 2).length, 2, '2 two-choice blocks remain'); /* weak10 repin */
@@ -326,7 +326,7 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
 /* ---- balance probes: counts and the residual figures ---- */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 1890, `1890 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
+  assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
   const failing = probes.filter((p) => !p.pass).map((p) => `${p.name}|${p.country}|${p.year}`).sort();
   assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
   const count = (name) => probes.filter((p) => p.name === name).length;
