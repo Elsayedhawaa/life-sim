@@ -82,8 +82,8 @@ ok(true, 'career catalogue: 61 tracks, 301 levels, JSON identical');
 const parts = Object.keys(mega).sort()
   .map(k => k + '=' + JSON.stringify(mega[k]));
 assert.equal(sha(parts.join('\n')),
-  'a32249d58b3d0a5d2a4ddf80207a72a0fa06a7f896bb1878f5e4758860d22a44' /* weak7 repin: venture setup-capital raises */,
-  'all 33 exports together hash as on base');
+  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak12 repin: relativeTreatmentBillLocal is the 34th export */,
+  'all 34 exports together hash as on base');
 ok(true, 'whole-module data identical to base');
 
 /* Whole renders through views.js hash as on base (seeded lives; the Work
@@ -177,7 +177,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 326, '326 src files (weak11 added collectionsDebt and eraAndLedger)'); /* weak11 repin */
+assert.equal(files.length, 327, '327 src files (weak11 added collectionsDebt and eraAndLedger, weak12 moved journalFilters out of views.js)'); /* weak11 repin */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
