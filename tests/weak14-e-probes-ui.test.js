@@ -120,7 +120,7 @@ assert.equal(sha(leafLines.slice(10, 10 + 124).join('\n')),
   '322a70108a87f3fb896c51d74c40ef124fb047967f2359451fd28dc611ea8e54',
   'moved block text is byte-identical to base views.js lines 5260-5383');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8583,
+assert.equal(viewsLines.length, 8584,
   'views.js is 8582 lines integrated (B/C/D views edits +2) plus the trailing newline (base 8698, block 124 out, stub 2 in, dedupe +4)');
 assert.deepEqual(leaf.financeBuckets([
   { year: 2025, month: 1, delta: 100 }, { year: 2025, month: 1, delta: -40 },

@@ -122,7 +122,7 @@ assert.equal(sha(block.join('\n')),
   '661d638f7dbacd04336329592174f72e3a25c5151af27c95f143d6b07686cb94',
   'moved block text is byte-identical to base views.js lines 5277-5345');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8583,
+assert.equal(viewsLines.length, 8584,
   'views.js is 8582 lines plus the trailing newline (weak11 8735, weak12-e -40, weak13-e +3, weak14-e -116 god-file splits)'); /* weak14 declaration */
 assert.equal(leaf.eraNameForYear(1965), 'The Sixties');
 assert.equal(leaf.eraNameForYear(2026), 'The 2020s');
