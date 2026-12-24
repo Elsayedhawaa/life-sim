@@ -826,7 +826,11 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
      renders the full chosen list, unfolded. */
   const JOURNAL_RENDER_CAP = 60;
   const journalShowAll = journalFiltered || uiState.journalShowAll === true;
-  const renderedJournal = journalShowAll ? filteredJournal : filteredJournal.slice(-JOURNAL_RENDER_CAP);
+  /* S.journal is newest-first (recordJournal unshifts), so the cap must take
+     the FRONT of the list. slice(-CAP) kept the oldest sixty and hid every
+     recent entry: a long life opened its Life tab on its earliest months and
+     read as a journal that had gone quiet. */
+  const renderedJournal = journalShowAll ? filteredJournal : filteredJournal.slice(0, JOURNAL_RENDER_CAP);
   const groups = [];
   let lastKey = null;
   /* v676f - THE FEED PRINTS EVERY PAGE IT COUNTS (play tester, 5 Dec 2026). The header counted the whole journal while the feed
