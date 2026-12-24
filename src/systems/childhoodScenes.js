@@ -375,6 +375,15 @@ export function restoreChildhoodScene(S, saved) {
   if (!build) return null;
   if (key === 'first_school_choice' && (S.education?.firstSchoolChosen || S.education?.stage !== 'infancy')) return null;
   if ((key === 'childhood_first_steps' && S.player.age > 2) || (key === 'childhood_first_words' && S.player.age > 3)) return null;
+  /* Weak14-A: the other childhood cards had no stale gate at all, so a
+     saved nursery, summer or arcade card rebuilt for a 30-year-old.
+     A card may wait a year or two while it is open, but childhood
+     cards do not follow the player past childhood, and the Egyptian
+     cards keep their country and era on restore as on queue. */
+  if (['childhood_nursery', 'childhood_age_four', 'childhood_summer', 'childhood_game_shop'].includes(key)
+      && S.player.age > 12) return null;
+  if ((key === 'childhood_summer' || key === 'childhood_game_shop') && S.country !== 'egy') return null;
+  if (key === 'childhood_game_shop' && (S.year < 1992 || S.year > 2012)) return null;
   const sc = build(S);
   return sc ? { ...saved, ...sc } : null;
 }

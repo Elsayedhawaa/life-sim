@@ -42,6 +42,7 @@ import {
   eraLocalCost,
   eraUsdCost,
   priceFactor,
+  liraDenominationFactor,
   usdRate,
   eraSalary, nafisTopUpLocal, creditCardLimitLocal,
   convertCurrency,
@@ -58,7 +59,7 @@ import {
   hasHousePriceSeries,
 } from '../data/economy.js';
 import { getHousingFor, getCarsForYear, getBanksFor } from '../data/institutions.js';
-import { SHOP_MEGA_CATALOG, CARS_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw, carInsuranceLawSentence, fuelPriceUsd2026PerLitre, shopAvailableIn } from '../data/megaCarsAndShop.js';
+import { SHOP_MEGA_CATALOG, CARS_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw, carInsuranceLawSentence, fuelPriceUsd2026PerLitre, shopAvailableIn, brandStockedIn } from '../data/megaCarsAndShop.js';
 import { GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './businessEngine.js';
@@ -415,14 +416,19 @@ export function healthInsurancePremiumLocal(S) {
   const ageFactor = Math.min(2.6, 1 + 0.03 * Math.max(0, age - 40));
   return eraLocalCost(basket.foodAdult * 0.22, S.country, S.year) * ageFactor;
 }
+/* Modelled minimum premium (not an insurer quote): a driven car never
+   insures for 1/month. One owner: the settlement premium and the
+   pre-purchase quote both floor at this figure. */
+export function autoInsuranceFloorLocal(S, tierId) {
+  const floorUsd={tp:45,tp_fire:55,compreh:90,compreh_pl:105}[tierId]||45;
+  return Math.max(1,Math.round(eraUsdCost(floorUsd,S.country,S.year)));
+}
 export function monthlyAutoInsurancePremium(S) {
   const tierId=getAutoInsuranceTier(S);
   const t = CAR_INSURANCE_TIERS[tierId];
   if (!t || !t.mult) return 0;
   const driver = autoInsuranceDriverFactor(S);
-  /* Modelled minimum premium (not an insurer quote): a driven car never insures for 1/month. */
-  const floorUsd={tp:45,tp_fire:55,compreh:90,compreh_pl:105}[tierId]||45;
-  const floor=Math.max(1,Math.round(eraUsdCost(floorUsd,S.country,S.year)));
+  const floor=autoInsuranceFloorLocal(S,tierId);
   let total = 0;
   for (const car of S.cars || []) {
     if (car.moveDecision === 'store') continue;
@@ -467,6 +473,54 @@ export function monthlyCarFuelCost(S, car) {
   const mpg = Number(row?.mpg) > 0 ? Number(row.mpg) : 28;
   const kmPerL = mpg * 1.609344 / 3.785411784;
   return Math.max(1, Math.round(kmPerMonth / kmPerL * priceL));
+}
+
+/* Weak14-B: running costs are priced in the year they are charged,
+   like fuel already was: a 2026-dollar basis, scaled by the US price
+   factor for the year, converted at that year's rate. Scaling the
+   stored figure by the car's own country's CPI instead double-counted
+   inflation the exchange rate had not followed (an Egypt car quoted
+   750 EGP in 2004 billed 1,786 EGP in 2013 while the same car bought
+   new that year quoted 835). One owner: the showroom quote, the
+   settlement, the garage card and the with/without-a-car summary all
+   read this. A stored car costs nothing. */
+export function carUpkeepQuoteLocal(S, basisUsd2026) {
+  return Math.max(15, Math.round(convertCurrency(
+    (Number(basisUsd2026) || 0) * priceFactor('usa', S.year), 'usa', S.country, S.year)));
+}
+export function carMonthlyUpkeepLocal(S, car) {
+  if (!car || isStoredCar(car)) return 0;
+  /* An explicit zero upkeep figure is a recorded zero, not a missing
+     figure: only an inherited car (stamped monthlyUpkeep 0 by the
+     estate path, with inheritedFrom set) falls through to the
+     showroom formula below. */
+  const stored = Number(car.monthlyUpkeep) || 0;
+  if (stored > 0) {
+    /* Recover the 2026-dollar basis: stamped at purchase, or derived
+       from the stored figure, which older quotes wrote as the basis
+       converted at the purchase year's rate. */
+    const basis = Number(car.upkeepBasisUsd) > 0 ? Number(car.upkeepBasisUsd)
+      : convertCurrency(stored, car.country || S.country, 'usa',
+          Number(car.boughtYear) || S.year);
+    return Math.max(1, Math.round(convertCurrency(
+      basis * priceFactor('usa', S.year), 'usa', S.country, S.year)));
+  }
+  if (!car.inheritedFrom && car.monthlyUpkeep != null) return 0;
+  /* An inherited car arrives with no upkeep figure; it still costs
+     money to run. Fall back to the showroom's own formula on the
+     catalogue price (or the car's value where there is no row). */
+  const basis = 75 + (Number(carCatalogRow(car)?.priceUsd2026)
+      || convertCurrency(Number(car.nativeValue ?? car.valueLocal) || 0,
+          car.country || S.country, 'usa', S.year)
+        / Math.max(0.0001, priceFactor('usa', S.year))) * 0.003;
+  return Math.max(1, Math.round(convertCurrency(
+    basis * priceFactor('usa', S.year), 'usa', S.country, S.year)));
+}
+
+/* One owner for the monthly pet bill: the catalogue row, the pet card
+   and the settlement all read this figure, in this year's money. */
+export function petUpkeepLocal(S, ptOrSpec) {
+  return Math.round(convertCurrency(ptOrSpec?.upkeepUsd || 25, 'usa', S.country, S.year));
 }
 
 /* ONE car-purchase core (D2): both catalogues price the car their own way,
@@ -570,6 +624,9 @@ export function finalizeCarPurchase(S, car, opts = {}) {
        already set it. valueLocal mirrors it; readers convert at read. */
     nativeValue: Math.round(convertCurrency(Math.round(opts.usedValue > 0 ? opts.usedValue : fullPrice * 0.88), S.country, car.country || S.country, S.year)),
     monthlyUpkeep,
+    /* Weak14-B: the running-cost basis in dollars at purchase, so the
+       monthly charge reprices with the years (carMonthlyUpkeepLocal). */
+    upkeepBasisUsd: Math.round(convertCurrency(monthlyUpkeep, S.country, 'usa', S.year) / Math.max(0.0001, priceFactor('usa', S.year)) * 100) / 100,
     /* v493: the plate is issued once, at first registration, and stored on the car. It travels with the car when it
        is sold on, so the same plate does not land on a second car. */
     country: car.country || S.country,
@@ -1376,7 +1433,11 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       lic0.expiryNoticeYear = S.year;
       recordJournal(S, `Your driving licence expires this year, in ${S.year}. From ${S.year + 1} you cannot legally drive your own car until you renew it on the Cars screen, and driving anyway risks a checkpoint fine.`, 'life');
     } }
-  if ((S.cars || []).length > 0 && !licenceValidIn(S)
+  /* Weak14-B: a checkpoint can only stop a car driven here. A car
+     stored in another country drew licence and uninsured fines at
+     home while it sat abroad costing nothing. */
+  const drivenHere = (S.cars || []).some(c => c.moveDecision !== 'store' && (c.country || S.country) === S.country);
+  if (drivenHere && !licenceValidIn(S)
       && !(S.housing?.staff || []).some(x => x.roleKey === 'driver')
       && S.lastLicenceFineYear !== S.year && chance(S, 0.04)) {
     S.lastLicenceFineYear = S.year;
@@ -1391,7 +1452,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       : 'you hold no driving licence. Pass the test on the Cars screen';
     recordJournalCapped(S, 'licence_fine', [`Traffic checkpoint: fined ${formatMoney(fine, S.country)} — ${why}.`], 'money', 3);
   }
-  if (insLaw.mandatory && (S.cars || []).length > 0 && getAutoInsuranceTier(S) === 'none' && S.lastUninsuredFineYear !== S.year && chance(S, 0.04)) {
+  if (insLaw.mandatory && drivenHere && getAutoInsuranceTier(S) === 'none' && S.lastUninsuredFineYear !== S.year && chance(S, 0.04)) {
     S.lastUninsuredFineYear = S.year;
     const fine = Math.max(1, Math.round(eraUsdCost(insLaw.fineUsd2026, S.country, S.year)));
     d -= fine;
@@ -1400,11 +1461,14 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     recordJournalCapped(S, 'uninsured_fine', [`Traffic checkpoint: fined ${formatMoney(fine, S.country)} for driving uninsured. ${carInsuranceLawSentence(S.country)}`, `Stopped at a checkpoint again, uninsured. Fined ${formatMoney(fine, S.country)}.`, `Another uninsured-driving fine: ${formatMoney(fine, S.country)}. The car is still not covered.`], 'money', 3);
   }
   if (S.pets && S.pets.length > 0) {
-    const petCost = S.pets.reduce((sum, pt) => sum + Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), 0);
-    if (avail() >= petCost) {
-      summary.living += petCost;
-      d -= petCost;
-    }
+    /* Weak14-B: the pet bill is charged like the living basket and car
+       upkeep, every month. It used to be skipped silently whenever
+       the month's available money fell short, so a horse was free
+       exactly when the household could least afford one, and the
+       quoted running cost was not the charged one. */
+    const petCost = S.pets.reduce((sum, pt) => sum + petUpkeepLocal(S, pt), 0);
+    summary.living += petCost;
+    d -= petCost;
     if (S.month === 6) {
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + Math.min(6, S.pets.length * 2));
       S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
@@ -2585,7 +2649,7 @@ function settleHouseholdMonthRows(S) {
   for (const car of S.cars) {
     if (car.moveDecision === 'store') continue; /* stored abroad: no upkeep and no fuel while it sits there */
     if (car.ledger) car.ledger.months += 1;
-    { const up = Math.round(car.monthlyUpkeep || 0); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) { monthlyLiving += up; if (car.ledger) car.ledger.upkeep += up; } } /* family-covered upkeep comes out of the fund, never from nowhere */
+    { const up = carMonthlyUpkeepLocal(S, car); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) { monthlyLiving += up; if (car.ledger) car.ledger.upkeep += up; } } /* family-covered upkeep comes out of the fund, never from nowhere */
     /* v326 — fuel from the car's own mpg (monthlyCarFuelCost). Billed
        through its own bucket (not monthlyLiving) so the recap shows it
        once, matching v324/v325. The family fund covers it under the same
@@ -3100,7 +3164,7 @@ function settleHouseholdMonthRows(S) {
          before the lease is lost, in the country's own eviction
          law, while there is still time to pay the arrears. */
       if (S.money.missedRentMonths < 3) {
-        const law = evictionLawFor(S.country);
+        const law = evictionLawFor(S.country, S.year);
         const left = 3 - S.money.missedRentMonths;
         recordJournalCapped(S, 'evict_warning', [`Rent is ${S.money.missedRentMonths} month${S.money.missedRentMonths === 1 ? '' : 's'} unpaid at ${S.housing.currentHomeName}. ${left} more missed month${left === 1 ? '' : 's'} and your landlord can end the lease through ${law.court}. Paying the arrears stops it.`], 'money', 3);
       }
@@ -3358,9 +3422,15 @@ function spendAllowanceExcess(S, annual) {
 }
 
 export function settleChildAllowanceYear(S) {
-  if (S && S.player && S.player.age >= 6 && S.player.age < 18 && hasFortune(S)) { const paid = payFamilyAllowanceYear(S); if (paid != null) { spendAllowanceExcess(S, paid); return paid; } }
+  /* Weak14-A: one yearly allowance per year, on the record. The yearly
+     turn calls this once, but nothing stopped a second call in the same
+     year paying the whole year again (measured: three calls, three
+     years of pocket money). The settled year is the guard. */
+  if (S?.money && S.money._allowanceSettledYear === S.year) return 0;
+  if (S && S.player && S.player.age >= 6 && S.player.age < 18 && hasFortune(S)) { const paid = payFamilyAllowanceYear(S); if (paid != null) { if (paid > 0) S.money._allowanceSettledYear = S.year; spendAllowanceExcess(S, paid); return paid; } }
   const monthly = childPocketMoneyMonthly(S);
   if (monthly <= 0) return 0;
+  S.money._allowanceSettledYear = S.year;
   const annual = Math.round(monthly * 12);
   walletMove(S, annual, `Pocket money from ${parentsWording(S)} (${formatMoney(monthly, S.country)}/month × 12)`, 'allowance');
   spendAllowanceExcess(S, annual);
@@ -3385,7 +3455,8 @@ export function settleChildAllowanceYear(S) {
 export function cheapestShopItem(S, predicate) {
   const year = S?.year ?? 2026;
   const matches = SHOP_MEGA_CATALOG.filter(it =>
-    !String(it.id).endsWith('_sig') && shopAvailableIn(it, year) && predicate(it));
+    !String(it.id).endsWith('_sig') && shopAvailableIn(it, year)
+    && brandStockedIn(it.brand, S?.country, year) && predicate(it));
   if (!matches.length) return null;
   matches.sort((a, b) => a.priceUsd2026 - b.priceUsd2026);
   return matches[0];
@@ -3440,10 +3511,14 @@ export function buyShopItemForEvent(S, item, { secondHand = false, label = null 
     category: item.category,
     boughtYear: S.year,
     boughtMonth: S.month, /* v405 wear-out */
-    valueLocal: secondHand ? priceLocal : Math.round(priceLocal * 0.6),
+    /* Weak14-B: a second-hand buy resells below what was paid, like a
+       new one (it used to resell at the full second-hand price, a
+       free refund), and owned things are never silently deleted to
+       make room: the old 60-item truncation dropped the oldest
+       possessions with no record. */
+    valueLocal: Math.round(priceLocal * 0.6),
     appreciates: !!item.appreciates
   });
-  if (S.inventory.length > 60) S.inventory.length = 60;
   return { ok: true, priceLocal, item, msg: `Bought ${itemLabel} for ${formatMoney(priceLocal, S.country)}.` };
 }
 
@@ -3938,7 +4013,9 @@ export function togglePropertyRental(S, propId) {
     return { ok: true, msg: `Listed ${prop.name} for tenant rental income. ${found.msg}` };
   }
   if (!prop.rentedOut && prop.landlord && prop.landlord.tenant) {
-    const ended = endTenancy(S, prop, 'you took it off the rental market');
+    /* Taking it off the market is the stop path: teardown now, as
+       stopUnitLease. Notice is "End the contract", a separate action. */
+    const ended = endTenancy(S, prop, 'you stopped the rent');
     return { ok: true, msg: `Took ${prop.name} off the rental market. ${ended.msg || ''}` };
   }
   return { ok: true, msg: prop.rentedOut ? `Listed ${prop.name} for tenant rental income.` : `Took ${prop.name} off the rental market.` };
@@ -3982,7 +4059,7 @@ export function modestCarQuote(S) {
     if (!(fullPrice > 0)) continue;
     if (!best || fullPrice < best.fullPrice) {
       best = { item, fullPrice,
-        monthlyUpkeep: Math.round(convertCurrency(item.monthlyUpkeepUsd2026, 'usa', S.country, S.year)),
+        monthlyUpkeep: carUpkeepQuoteLocal(S, item.monthlyUpkeepUsd2026),
         registrationFee: carRegistrationQuote(S, fullPrice).feeLocal };
     }
   }
@@ -4014,7 +4091,7 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
   const localPrice = Math.round(convertCurrency(carItem.priceUsd2026, 'usa', S.country, S.year));
   const isLuxuryNonEv = carItem.tier === 'luxury' || carItem.tier === 'executive';
   const finalPrice = Math.round(localPrice * carImportDutyMult(S, isLuxuryNonEv));
-  const monthlyUpkeep = Math.round(convertCurrency(carItem.monthlyUpkeepUsd2026, 'usa', S.country, S.year));
+  const monthlyUpkeep = carUpkeepQuoteLocal(S, carItem.monthlyUpkeepUsd2026);
 
   return finalizeCarPurchase(S, {
     catalogId: carItem.id,
@@ -4521,7 +4598,10 @@ export function carInsuranceQuoteMonthly(S, priceLocal, carClass, tierKey) {
   const t = CAR_INSURANCE_TIERS[tierKey];
   if (!t || !t.mult) return 0;
   const classAdj = (CAR_CLASSES[carClass]?.insurance || 0.035) / 0.035;
-  return Math.round((Number(priceLocal) || 0) * 0.88 * t.mult * classAdj * autoInsuranceDriverFactor(S) / 12);
+  /* The quote carries the same modelled minimum the settlement
+     charges; a cheap car's quote used to sit far under its premium. */
+  return Math.max(autoInsuranceFloorLocal(S, tierKey),
+    Math.round((Number(priceLocal) || 0) * 0.88 * t.mult * classAdj * autoInsuranceDriverFactor(S) / 12));
 }
 
 export function licenceCountryOf(S) {

@@ -3957,12 +3957,20 @@ export function retireFromCareer(S) {
   S.career.statePensionMonthly=Math.max(0,proj.monthly-(S.career.market?.pension?.paidOut?.monthlyTopUp||0));
   S.career.pensionIndexedYear=S.year; // indexation starts the next January, never in the retirement year
   syncEmployerBenefits(S);
-  S.player.vitals.stress = clamp(S.player.vitals.stress - 25);
+  /* Weak14-A: retiring from no recorded work relieved 25 stress and
+     journalled a step back after "0 working years". The relief is
+     for leaving work; a life with no work record and no pension is
+     told so plainly. Singular years read as one year. */
+  const workedYears = Number(S.career.yearsExperience) || 0;
+  if (workedYears > 0) S.player.vitals.stress = clamp(S.player.vitals.stress - 25);
+  const yearsWords = `${workedYears} ${workedYears === 1 ? 'year' : 'years'}`;
   recordJournal(
     S,
     S.career.monthlyPension > 0
-      ? `Retired after ${S.career.yearsExperience} years of work, with a state pension of ${formatMoney(S.career.monthlyPension, S.country)} a month.`
-      : `Stepped back into retirement after ${S.career.yearsExperience} working years.`,
+      ? `Retired after ${yearsWords} of work, with a state pension of ${formatMoney(S.career.monthlyPension, S.country)} a month.`
+      : workedYears > 0
+        ? `Stepped back into retirement after ${yearsWords} of work. No state pension is recorded for you.`
+        : 'You reached pension age with no recorded work, so no state pension is recorded for you.',
     'milestone'
   );
   return { ok: true, msg: 'Retired!' };

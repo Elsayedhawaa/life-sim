@@ -216,6 +216,7 @@ export function heirDisplayName(S, personId) {
    heir drafts the will if none is drafted yet. */
 export function setBusinessHeir(S, biz, personId) {
   ensureExtendedState(S);
+  if ((S.player?.age ?? 0) < 18) return { ok: false, msg: 'A will is for an adult. Naming an heir opens at 18.' };
   if (!biz) return { ok: false, msg: 'No business found.' };
   const eligible = listEligibleHeirs(S);
   const match = eligible.find(e => e.person.id === personId);
@@ -225,11 +226,15 @@ export function setBusinessHeir(S, biz, personId) {
     }
     return { ok: false, msg: 'That person cannot inherit this business. Choose a living spouse, adult child, parent or adult sibling.' };
   }
+  const name = match.person.fullName || match.person.firstName;
+  /* Weak14-A: naming the heir already named writes no new journal line. */
+  if (biz.heirId === personId && S.willPlan?.primaryHeirId === personId) {
+    return { ok: true, msg: `${name} will inherit ${biz.name}.` };
+  }
   biz.heirId = personId;
   if (!S.willPlan) S.willPlan = { charityPct: 0, primaryHeirId: null, draftedYear: null };
   S.willPlan.primaryHeirId = personId;
   if (!S.willPlan.draftedYear) S.willPlan.draftedYear = S.year;
-  const name = match.person.fullName || match.person.firstName;
   recordJournal(
     S,
     `Named ${name} (${match.relation}) as heir to ${biz.name} in your will${match.adult ? '' : ', held in trust until they turn 18'}.`,
@@ -258,6 +263,7 @@ export function primaryHeirEffectText(S, name) {
 
 export function setWillPrimaryHeir(S, personId) {
   ensureExtendedState(S);
+  if ((S.player?.age ?? 0) < 18) return { ok: false, msg: 'A will is for an adult. Naming an heir opens at 18.' };
   const eligible = listEligibleHeirs(S);
   const match = eligible.find(e => e.person.id === personId);
   if (!match) {
@@ -266,10 +272,14 @@ export function setWillPrimaryHeir(S, personId) {
     }
     return { ok: false, msg: 'That person cannot be your heir. Choose a living spouse, adult child, parent or adult sibling.' };
   }
+  const name = match.person.fullName || match.person.firstName;
+  /* Weak14-A: naming the heir already named writes no new journal line. */
+  if (S.willPlan?.primaryHeirId === personId && S.willPlan?.draftedYear) {
+    return { ok: true, msg: `${name} is now your primary heir. ${primaryHeirEffectText(S, name)}` };
+  }
   if (!S.willPlan) S.willPlan = { charityPct: 0, primaryHeirId: null, draftedYear: null };
   S.willPlan.primaryHeirId = personId;
   if (!S.willPlan.draftedYear) S.willPlan.draftedYear = S.year;
-  const name = match.person.fullName || match.person.firstName;
   recordJournal(
     S,
     `Named ${name} (${match.relation}) as the primary heir in your will${match.adult ? '' : ', held in trust until they turn 18'}. ${primaryHeirEffectText(S, name)}`,
