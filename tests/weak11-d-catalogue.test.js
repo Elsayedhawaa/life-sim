@@ -28,7 +28,7 @@ const { showroomCarQuote } = await import('../src/systems/completeLifeSystems.js
 const { formatMoney } = await import('../src/data/countries.js');
 
 /* 1. The eleven leaked names carry founding/rename rows and are out of
-      the unknown list; hundreds of real names stay (471 rows, 502 after weak12). */
+      the unknown list; hundreds of real names stay (471 rows). */
 const ADDED = { ConocoPhillips: 2002, 'AtkinsRéalis': 2023, Leonardo: 2017, 'Garanti BBVA': 2019,
   'WSP Global': 2014, Vale: 2007, 'ST Engineering': 2018, 'Hilton Worldwide': 2009,
   'Apache Egypt': 1996, 'Saudi Aramco': 1988, 'SNC-Lavalin': 1991 };
@@ -36,8 +36,8 @@ for (const [name, year] of Object.entries(ADDED)) {
   assert.equal(employerFoundedYear(name), year, name);
   assert.ok(!EMPLOYER_FOUNDED_UNKNOWN.some(([n]) => n === name), `${name} not unknown`);
 }
-assert.equal(EMPLOYER_FOUNDED.length, 502, 'founding rows after weak12 (31 new founded years on the catalogue entries the branch names)');
-assert.equal(EMPLOYER_FOUNDED_UNKNOWN.length, 682, 'named unknowns after weak12 (16 names the branch now dates leave the unknown list)');
+assert.equal(EMPLOYER_FOUNDED.length, 502, 'founding rows after weak11-d 471 + weak12-d catalogue 31'); /* weak14 declaration */
+assert.equal(EMPLOYER_FOUNDED_UNKNOWN.length, 682, 'named unknowns after weak12-d catalogue founding rows'); /* weak14 declaration */
 /* None of them is offered the year before its row, in any country/track
    the probe reached; each is offered from its year somewhere. */
 {

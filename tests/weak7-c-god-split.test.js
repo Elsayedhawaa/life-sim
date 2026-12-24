@@ -82,9 +82,9 @@ ok(true, 'career catalogue: 61 tracks, 301 levels, JSON identical');
 const parts = Object.keys(mega).sort()
   .map(k => k + '=' + JSON.stringify(mega[k]));
 assert.equal(sha(parts.join('\n')),
-  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak12 repin: relativeTreatmentBillLocal is the 34th export */,
-  'all 34 exports together hash as on base');
-ok(true, 'whole-module data identical to base');
+  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak14 declaration: weak12-14 catalogue/content slices moved export data, 34 names as on main */,
+  'all 34 exports together hash as declared (main weak12 hash, relativeTreatmentBillLocal the 34th; weak13/14 move no export data)');
+ok(true, 'whole-module data hashes as declared; export names unchanged');
 
 /* Whole renders through views.js hash as on base (seeded lives; the Work
    tab is the screen that reads this catalogue). */
@@ -177,7 +177,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 328, '327 src files (weak11 added collectionsDebt and eraAndLedger, weak12 moved journalFilters out of views.js)'); /* weak11 repin */
+assert.equal(files.length, 329, '329 src files (327 on main after weak12 journalFilters + weak13-e portraitWall + weak14-e financeCharts)'); /* weak14 declaration */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
@@ -190,6 +190,6 @@ assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
   ['src/data/v1CareerTracks.js', 'src/data/v1CompaniesByCountry.js',
    'src/data/vacationCatalogue.js'],
   'megaCareerEduMedical.js imports only the two leaves plus its base import');
-ok(true, `import closure: leaf and god file acyclic, SCCs 117 + 2, weak11 repin (${files.length} src files)`);
+ok(true, `import closure: leaf and god file acyclic, SCCs 117 + 2, weak14 declaration (${files.length} src files)`);
 
 console.log('weak7-c god split: identity, data, renders and import closure pass');

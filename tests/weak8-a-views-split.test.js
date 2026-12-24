@@ -81,9 +81,9 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8699,
-  'views.js is 8,698 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5, weak10 adds 3, weak11 integrated adds 4 net, weak12 moves 40 lines into journalFilters.js)'); /* weak11 repin */
-ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,695 lines integrated');
+assert.equal(viewsLines.length, 8583,
+  'views.js is 8,582 lines plus the trailing newline (base 9,102; weak11 integrated 8,735, weak12-e journal-filter split -40, weak13-e portrait-wall split +3 net, weak14-e finance-chart split -116 net)'); /* weak14 declaration: god file shrank */
+ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,582 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
 assert.equal(leaf.canApplyNote(20, { university: 'x', stage: 'completed' }),
@@ -134,7 +134,7 @@ const RENDERS = [
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b',
     '75dac7a8de64e3ddecf0c885b61ca427f1d5702ea3adb56355e8ad46f175b394',
-    '5d8b1375849773461cd9914a7d41840161a5f449f63b23ee4b9dcbdca8f7fbbf'],
+    '5d8b1375849773461cd9914a7d41840161a5f449f63b23ee4b9dcbdca8f7fbbf' /* weak14 declaration: weak12-14 UI copy moved jpn/15 Education render */],
 ];
 for (const [country, age, hudHash, lifeHash, workHash, eduHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
@@ -219,7 +219,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 328, '328 src files (base 322 plus jobCards, familyTree, collectionsDebt, eraAndLedger, weak12 journalFilters and weak13 homeProperty)'); /* weak11 repin */
+assert.equal(files.length, 329, '329 src files (327 on main after weak12 journalFilters + weak13-e portraitWall + weak14-e financeCharts)'); /* weak14 declaration */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
@@ -236,6 +236,6 @@ assert.deepEqual([...adj.get('src/ui/jobCards.js')].sort(),
   'jobCards.js imports only modules views.js already imported');
 assert.ok(adj.get('src/ui/views.js').has('src/ui/jobCards.js'),
   'views.js imports the leaf');
-ok(true, `import closure: leaf and views.js acyclic, SCCs 117 + 2, weak11 repin (${files.length} src files)`);
+ok(true, `import closure: leaf and views.js acyclic, SCCs 117 + 2, weak14 declaration (${files.length} src files)`);
 
 console.log('weak8-a views split: identity, behaviour, renders and import closure pass');

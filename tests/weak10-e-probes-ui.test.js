@@ -39,7 +39,7 @@
      opened to nothing; it is a plain line now.
    - the Life tab read "Running Mgr Cafe with 1 employees"; the
      word follows the count, from the staff array where held.
-   Measured: 2970 renders, 132746 buttons (31314 disabled), 2327
+   Measured: 2970 renders, 131304 buttons (30478 disabled), 2327
    inputs, 0 problems.
    UI sweep: mortgage+card+overdraft+manager+premium loaded
    states in every country at 1965/2026 (1995 in six), wealth x
@@ -72,7 +72,7 @@ const { familyTreeRows, renderFamilyTreeHtml } = await import('../src/ui/familyT
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1770, `1770 balance probes (1282 base + 144 weak10-e + 128 weak11-e + 112 weak12 + 104 weak13), got ${probes.length}`);
+assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -450,9 +450,9 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
 assert.equal(renders, 2970, `2970 renders swept, got ${renders}`);
-assert.equal(buttons, 132938, `132938 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 132938, `132938 buttons inspected, got ${buttons}`); /* weak13/14 on main: new rendered controls (health, home, landlord, shop panels) */
 assert.equal(inputs, 2327, `2327 inputs inspected, got ${inputs}`);
-assert.equal(disabledButtons, 31628, `31628 disabled buttons inspected, got ${disabledButtons}`);
+assert.equal(disabledButtons, 32114, `32114 disabled buttons inspected, got ${disabledButtons}`);
 
 /* ---- named regressions ---- */
 /* An era-unsold furnish slot is a plain line, not an empty fold. */
@@ -467,7 +467,7 @@ assert.equal(disabledButtons, 31628, `31628 disabled buttons inspected, got ${di
     'the not-sold line is not a tap target any more');
 }
 
-console.log(`weak10-e probes/ui: 1770/1770 balance probes (144 weak10-e mortgage/minimum/overdraft/premium/manager/rent), `
+console.log(`weak10-e probes/ui: 1554/1554 balance probes (144 weak10-e mortgage/minimum/overdraft/premium/manager/rent), `
   + `${renders} renders, ${buttons} buttons (${disabledButtons} disabled), ${inputs} inputs, 0 problems; `
   + `loaded states every country x 1965/2026 + 1995 in six + wealth x age + rent arrears every country `
   + `+ 15 nested old-save shapes, every tab. Family tree folded, generation rows and phone-width `

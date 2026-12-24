@@ -449,3 +449,8 @@ weak13-b-people-social.test.js
 weak13-c-home-property.test.js
 weak13-d-travel-visa.test.js
 weak13-e-probes-ui.test.js
+weak14-a-childhood-ageing-estate.test.js
+weak14-b-shopping-cars-pets.test.js
+weak14-c-landlord-tenant-ops.test.js
+weak14-d-legal-religion.test.js
+weak14-e-probes-ui.test.js

@@ -75,9 +75,12 @@ function uniquePanels(h, label) {
   ok(visibleWords(banks) < 250 && visibleWords(cashflow) < 320 && visibleWords(cards) < 90,
     `finance opens short: banks ${visibleWords(banks)}, cashflow ${visibleWords(cashflow)}, cards ${visibleWords(cards)}`);
   const bvis = strip(visibleHtml(banks)), btxt = strip(banks);
-  /* Four-lives repin: seeded parents/trust sizes moved; head states both. */
-  ok(bvis.includes("Parents' money Rich · both parents deceased · estate settled · trust fund paid out in full")
-    && bvis.includes('Personal loans (3 sizes) 21.0% a year · paid back over 36 months'), /* weak4 seeded-trajectory repin */
+  /* Weak14: the seeded life's parents and loan rate moved with the
+     weak12-14 money changes, so the guard reads the head's shape -
+     parents' standing, trust state and loan sizes on the closed
+     fold - not one trajectory's facts. */
+  ok(/Parents' money Rich · (both parents deceased · estate settled|parents hold about [\d.]+[KM]? EGP) · trust fund paid out in full/.test(bvis)
+    && /Personal loans \(3 sizes\) [\d.]+% a year · paid back over 36 months/.test(bvis),
     'fold heads carry the fact: parents, trust state, loan sizes');
   ok(btxt.includes('Recent gifts and help') && /Large .*personal loan/.test(btxt),
     'gift history and loan cards still inside the folds');

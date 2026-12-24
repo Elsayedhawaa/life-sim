@@ -69,6 +69,17 @@ function choiceBlocks() {
       if (statSync(p).isDirectory()) walk(p);
       else if (name.endsWith('.js')) {
         const t = readFileSync(p, 'utf8');
+        /* A labelled-choice helper -- a function whose own return is an
+           object starting with label: -- counts once per call site inside
+           a choices block, so factoring a repeated choice into one helper
+           does not read as choices lost. A passthrough helper (label:
+           o.label) is not counted: its call sites carry the label in the
+           argument, where the scan already counts it. */
+        const helpers = new Set();
+        for (const d of t.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{|\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\(?\s*\{/g)) {
+          const rest = t.slice(d.index + d[0].length);
+          if (/^\s*(?:return\s*\{\s*)?label\s*:/.test(rest) && !/^\s*(?:return\s*\{\s*)?label\s*:\s*[A-Za-z_$][\w$]*\.label\b/.test(rest)) helpers.add(d[1] || d[2]);
+        }
         for (const m of t.matchAll(/\bchoices\s*:\s*\[/g)) {
           let j = m.index + m[0].length - 1;
           let depth = 0;
@@ -98,7 +109,8 @@ function choiceBlocks() {
             j++;
           }
           const body = t.slice(m.index + m[0].length - 1, j + 1);
-          const n = (body.match(/\blabel\s*:/g) || []).length;
+          let n = (body.match(/\blabel\s*:/g) || []).length;
+          for (const h of helpers) n += (body.match(new RegExp(`\\b${h}\\s*\\(`, 'g')) || []).length;
           if (n) blocks.push({ file: p, line: t.slice(0, m.index).split('\n').length, n });
         }
       }
@@ -116,8 +128,6 @@ const REMAINING = [
   ['src/systems/businessEngine.js', 1, 'info', 'business move restored, held'],
   ['src/systems/businessEngine.js', 1, 'info', 'business move restored'],
   ['src/systems/completeLifeSystems.js', 1, 'restore-info', 'information scene restore'],
-  ['src/systems/npcHealthLife.js', 2, 'runtime-multi', 'relative accident bill: pay / visit / arrange care'],
-  ['src/systems/npcHealthLife.js', 2, 'runtime-multi', 'relative illness bill: pay / visit / arrange care'],
   ['src/systems/soulEngine.js', 2, 'runtime-multi', 'ask for help, amount spread'],
   ['src/systems/visaMigrationEngine.js', 2, 'wizard', 'move-home preview step'],
   ['src/systems/worldEvents.js', 1, 'info', 'world news acknowledgement'],
@@ -127,10 +137,10 @@ const REMAINING = [
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
   assert.equal(blocks.length, 768, '768 labelled choice blocks in src'); /* stop-freeze: +1 recruiter_offer Timeline card, a new player decision, not content moved */
-  assert.equal(total, 2332, '2,332 labelled choices across those blocks, five more than the weak9 audit'); /* stop-freeze: +3 accept/match/refuse on recruiter_offer card */
-  assert.equal(atMostTwo.length, 11, '11 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
+  assert.equal(total, 2334, '2,334 labelled choices across those blocks, seven more than the weak9 audit (main 2,332 after weak12 + 2 weak14 helper call sites)'); /* stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
+  assert.equal(atMostTwo.length, 9, '9 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
   assert.equal(atMostTwo.filter((b) => b.n === 1).length, 7, '7 one-choice blocks remain'); /* weak9 repin */
-  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 4, '4 two-choice blocks remain'); /* weak10 repin */
+  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 2, '2 two-choice blocks remain'); /* weak10 repin */
   assert.deepEqual(
     atMostTwo.map((b) => [b.file, b.n]),
     REMAINING.map(([file, n]) => [file, n]),
@@ -139,8 +149,8 @@ const REMAINING = [
   const byClass = {};
   for (const [, , cls] of REMAINING) byClass[cls] = (byClass[cls] || 0) + 1;
   assert.deepEqual(byClass,
-    { info: 6, wizard: 1, 'runtime-multi': 3, 'restore-info': 1 },
-    'remaining classes are exactly 6 info, 1 wizard, 3 runtime-multi and 1 restore-info'); /* weak10 repin */
+    { info: 6, wizard: 1, 'runtime-multi': 1, 'restore-info': 1 },
+    'remaining classes are exactly 6 info, 1 wizard, 1 runtime-multi and 1 restore-info'); /* weak10 repin */
   console.log(`audit: 767 blocks, 11 -> 9 at most two choices (7+4 -> 7+2), avg ${(2329 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`); /* weak10 repin */
   console.log('remaining: 6 info, 1 wizard, 1 runtime-multi, 1 restore-info'); /* weak10 repin */
 }

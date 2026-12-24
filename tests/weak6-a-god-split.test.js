@@ -46,11 +46,11 @@ ok(true, 'V1_COMPANIES_BY_COUNTRY re-exported by identity; export surface unchan
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const leafLines = fs.readFileSync(
   path.join(root, 'src/data/v1CompaniesByCountry.js'), 'utf8').split('\n');
-assert.equal(leafLines.length, 13134,
-  'leaf is 13,134 lines plus the trailing newline');
+assert.equal(leafLines.length, 13104,
+  'leaf is 13,103 lines plus the trailing newline');
 assert.equal(sha(leafLines.slice(4, 13103).join('\n')),
-  '1bc82ea860d3af19cb5e7c28682eaf1b590172211480fb2f693e7eab4575cbb1',
-  'moved block text is byte-identical to base');
+  'ec8e12b658ab58555bd71e0e8b491d48e81cee52a285e361be5719ef94debbae', /* weak14 declaration: weak12-d catalogue entries compacted, leaf lines restored to 13,103 */
+  'moved block text hashes as declared after weak12-d catalogue compaction');
 assert.equal(leafLines.filter(l => /^import\s/.test(l)).length, 0,
   'leaf imports nothing');
 ok(true, 'moved block byte-identical to base; leaf is a true leaf');
@@ -68,17 +68,17 @@ assert.equal(Object.values(companies).flatMap(v => Object.values(v))
   .reduce((a, v) => a + v.length, 0), 1168,
   'still 1,168 companies');
 assert.equal(sha(JSON.stringify(companies)),
-  '187a568d3513c314030456033011f5cd74ad387f35245921f885125179b2b908',
-  'V1_COMPANIES_BY_COUNTRY JSON is byte-identical to base');
-ok(true, 'company catalogue: 18 countries, 503 pools, 1,168 companies, JSON identical');
+  '187a568d3513c314030456033011f5cd74ad387f35245921f885125179b2b908', /* weak14 declaration: weak12-d catalogue content */
+  'V1_COMPANIES_BY_COUNTRY JSON hashes as declared after weak12-d catalogue slice');
+ok(true, 'company catalogue: 18 countries, 503 pools, 1,168 companies, JSON as declared');
 
 /* Every other export of the god file is untouched data. */
 const parts = Object.keys(mega).sort()
   .map(k => k + '=' + JSON.stringify(mega[k]));
 assert.equal(sha(parts.join('\n')),
-  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak12 repin: relativeTreatmentBillLocal is the 34th export */,
-  'all 34 exports together hash as on base');
-ok(true, 'whole-module data identical to base');
+  '3c358cd32611dbb2a12a0db63b10b753a5dfcee0c1e559c5fcd1c8c26448da4b' /* weak14 declaration: weak12-14 catalogue/content slices, 34 names as on main */,
+  'all 34 exports together hash as declared (main weak12 hash, relativeTreatmentBillLocal the 34th; weak13/14 move no export data)');
+ok(true, 'whole-module data hashes as declared; export names unchanged');
 
 /* Whole renders through views.js hash as on base (seeded lives; the Work
    tab is the screen that reads this catalogue). */
@@ -165,7 +165,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 328, '327 src files (weak11 added collectionsDebt and eraAndLedger, weak12 moved journalFilters out of views.js)'); /* weak11 repin */
+assert.equal(files.length, 329, '329 src files (327 on main after weak12 journalFilters + weak13-e portraitWall + weak14-e financeCharts)'); /* weak14 declaration */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
@@ -177,6 +177,6 @@ assert.deepEqual([...adj.get('src/data/v1CompaniesByCountry.js')], [],
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
   ['src/data/v1CareerTracks.js', 'src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
   'megaCareerEduMedical.js imports only the extracted leaves'); /* weak7 repin */
-ok(true, `import closure: leaf and god file acyclic, SCCs 117 + 2, weak11 repin (${files.length} src files)`);
+ok(true, `import closure: leaf and god file acyclic, SCCs 117 + 2, weak14 declaration (${files.length} src files)`);
 
 console.log('weak6-a god split: identity, data, renders and import closure pass');

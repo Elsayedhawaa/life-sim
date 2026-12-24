@@ -88,14 +88,13 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1770, `1770 balance probes (1666 base + 104 weak13-e), got ${probes.length}`);
+assert.equal(probes.length, 1890, `1890 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
-/* Cured on the rebased tree (weak12 live + freeze): the 25 overdraft/
-   rent-arrears stack reds no longer fail, so none are expected. */
+/* The 25 overdraft/rent-arrears stack reds are cured: explicit-zero car upkeep is a recorded zero again (weak14 landability), so no probe is expected to fail. */
 const EXPECTED_FAILS = [];
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `no pre-existing stack reds remain; failing: ${JSON.stringify(failing)}`);
+  `no balance probes fail; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'gig-pay-settled', 'overtime-settled', 'training-course-quote', 'resign-eos-quote',
@@ -124,8 +123,8 @@ assert.equal(sha(leafLines.slice(6, 6 + 20).join('\n')),
   'dc442414b92259bfc82df0e0690332967a4d307b4efedb2e78a44d6d183b385d',
   'moved block text is byte-identical to base views.js lines 1657-1676');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8699,
-  'views.js is 8698 lines integrated plus the trailing newline (base 8695, UI fixes +9, block 20 out, stub 4 in)');
+assert.equal(viewsLines.length, 8583,
+  'views.js is 8582 lines integrated plus the trailing newline (weak13-e 8698, weak14-e -116 finance-chart split)'); /* weak14 declaration */
 assert.equal(leaf.portraitWallCloseness({ rel: { affection: 80, trust: 60, respect: 40, chemistry: 20 } }), 50);
 assert.equal(leaf.portraitWallBondLabel(75), 'very close');
 assert.equal(leaf.portraitWallBondLabel(34), 'distant');
@@ -366,7 +365,7 @@ assert.equal(inputs, 936, `936 inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak13-e probes/ui: 1770 balance probes (104 weak13-e career/people/home/travel), `
-  + `${probes.filter(p => p.pass).length} pass, 0 pre-existing stack reds; `
+  + `${probes.filter(p => p.pass).length} pass, 0 expected fails, 25 cured by explicit-zero car upkeep; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `households with home, trip, spouse and child in every balance country, `
   + `30 nested old-save shapes, every tab. `

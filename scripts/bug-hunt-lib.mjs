@@ -22,7 +22,7 @@ const fam = await import('../src/systems/marriageFamilyEngine.js');
 const health = await import('../src/systems/healthDirectorEngine.js');
 const debt = await import('../src/systems/recordedDebtPayments.js');
 const companyEstate = await import('../src/systems/companyEstate.js');
-const { getHousingFor, getUniversitiesFor, getHospitalsFor } = await import('../src/data/institutions.js');
+const { getHousingFor, getUniversitiesFor, getHospitalsFor, getSchoolsFor } = await import('../src/data/institutions.js');
 const { annualUniversityBudget } = await import('../src/data/universityCosts.js');
 const eduFund = await import('../src/systems/educationFunding.js');
 const bizLoans = await import('../src/systems/businessLoans.js');
@@ -40,6 +40,7 @@ const divorceModel = await import('../src/systems/divorceModel.js');
 const custodyCosts = await import('../src/systems/custodyCosts.js');
 const recv = await import('../src/systems/personalReceivables.js');
 const commute = await import('../src/systems/commute.js');
+const civil = await import('../src/systems/civilClaims.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -5532,6 +5533,387 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !poor.ok && P.money.cash === medCost - 1,
         value: medCost,
         detail: `${V1_ACTIVITIES.length} activities quote/charged: ${rows.join('; ')}; median paid ${med.id} at ${medCost}, repeat the same month refused free, one unit short refused free (band quote=charge every activity)` };
+    });
+  }
+
+  /* ---- Weak14 slice E expansion: childhood/ageing/estate,
+     shopping/cars/pets, landlord operations and legal/charity
+     money paths the 1770 did not reach. 120 probes: fifteen
+     families across the balance eight. Bands are invariants,
+     quote=charge and no-printer bounds, not exact-value pins, so
+     the parallel weak14 slices can move prices inside them.
+     Settled clones where a month must pass; repeat and
+     insufficient refusals free. */
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    const kidFixture = (S, age) => {
+      const id = 'weak14_kid';
+      S.people[id] = { id, firstName: 'Kid', familyName: 'Probe', fullName: 'Kid Probe',
+        age, alive: true, gender: 'm', role: 'son', relationLabel: 'Son',
+        residenceCountry: country, nationality: country, citizenships: [country],
+        city: S.city, rel: { affection: 80, trust: 80 },
+        vitals: { health: 80, happiness: 75, stress: 20 } };
+      S.relations.childIds = [id];
+      return id;
+    };
+    const buyLet = () => {
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const S = balAdult(country, unit.price2026 * 2);
+      const r = econ.buyProperty(S, unit.id, country, false, false);
+      const p = S.housing.properties[S.housing.properties.length - 1];
+      return { S, p, r, unit };
+    };
+    /* Childhood: a three-year-old settled against the childless
+       clone — living costs rise by the childcare quote plus the
+       child's own food share, never by nothing, never by a
+       second household. */
+    probe('kid-cost-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      hireAtMultiple(A, 6);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      const B = clone(A);
+      kidFixture(B, 3);
+      const care = econ.childcareMonthlyCost(B, 3);
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const livingDiff = B.money.lastMonthSummary.living - A.money.lastMonthSummary.living;
+      const extra = livingDiff - care.total;
+      return { pass: care.total > 0 && extra >= balBasket(A) * 0.05 && extra <= balBasket(A) * 0.9,
+        value: f2(livingDiff / balBasket(A)),
+        detail: `toddler settled: childcare quote ${care.total}/mo (${care.sourceNote}), living costs rose ${livingDiff} against the childless clone, the child's own share ${extra} = ${f2(extra / balBasket(A))} baskets (band quote + 0.05-0.9 baskets)` };
+    });
+    /* Childhood: the school fee — the payer plan's fee is the
+       recorded charge, cash moves only when the pupil pays, and
+       an outing with your child charges its quoted cost once. */
+    probe('child-school-fee', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.player.age = 12; S.education.stage = 'middle';
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const schools = getSchoolsFor(country, 2025)
+        .map(sc => [career.schoolAnnualFee(S, sc), sc]).filter(([fee]) => fee > 0)
+        .sort((a, b) => a[0] - b[0]);
+      const [fee, school] = schools[Math.floor(schools.length / 2)] || [0, null];
+      S.education.schoolId = school?.id; S.education.schoolName = school?.name;
+      const plan = career.schoolFeePayer(S, school);
+      const c0 = S.money.cash;
+      career.settleSchoolFee(S);
+      const rec = (S.education.feeCharges || [])[S.education.feeCharges.length - 1];
+      const charged = c0 - S.money.cash;
+      const P = balanceAdult(country, 2025);
+      hireAtMultiple(P, 6); P.money.cash = balBasket(P) * 100; P.money.savings = 0;
+      const kidId = kidFixture(P, 9);
+      const outingQ = fam.childOutingCostLocal(P);
+      const pc0 = P.money.cash;
+      const outing = fam.takeChildOut(P, kidId);
+      const pc1 = P.money.cash;
+      const again = fam.takeChildOut(P, kidId);
+      return { pass: schools.length >= 3 && plan.fee === fee && rec && rec.amount === fee
+          && rec.payer === plan.payer && charged === (plan.payer === 'self' ? fee : 0)
+          && outing.ok && pc0 - pc1 === outingQ && outingQ > 0
+          && !again.ok && pc1 - P.money.cash === 0,
+        value: f2(fee / (balBasket(S) * 12)),
+        detail: `${schools.length} fee-charging schools; median ${school?.name} fee ${fee}/yr (${f2(fee / (balBasket(S) * 12))} years of basket), payer ${plan.payer}, recorded ${rec?.amount} by ${rec?.payer}, cash charged ${charged}; child outing quoted ${outingQ} charged ${pc0 - pc1}, repeat refused free (band quote=charge, recorded exact)` };
+    });
+    /* Ageing: retiring at seventy after thirty years — the
+       projected pension is the pension recorded, the settled
+       month pays exactly that line, and retiring twice is
+       refused. The US figure reads the covered-earnings record,
+       so the fixture writes one, as a worked life would. */
+    probe('pension-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.player.age = 70;
+      hireAtMultiple(S, 4);
+      S.career.yearsExperience = 30;
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      if (country === 'usa') {
+        const gross = balBasket(S) * 4, earningsByYear = {};
+        for (let y = 1995; y < 2025; y++) earningsByYear[y] = { earnings: gross * 12, credits: 4 };
+        S.career.usSocialSecurity = { earningsByYear, earnings2026: gross * 12 * 35, claimAge: 67 };
+      }
+      const proj = career.projectedPension(S);
+      const r = career.retireFromCareer(S);
+      const again = career.retireFromCareer(S);
+      econ.settleHouseholdMonth(S);
+      const line = (S.money.lastMonthSummary.incomeParts || [])
+        .find(l => /pension/i.test(l.label))?.amount || 0;
+      return { pass: r.ok && !again.ok && proj.monthly > 0
+          && S.career.monthlyPension === proj.monthly && line === proj.monthly
+          && proj.monthly <= balBasket(S) * 4,
+        value: f2(proj.monthly / balBasket(S)),
+        detail: `retired at 70 on four baskets after 30 years: projected ${proj.monthly}/mo (${f2(proj.monthly / balBasket(S))} baskets, band 0-4, never above the wage it replaces), recorded ${S.career.monthlyPension}, settled month pension line ${line} exact; second retirement refused` };
+    });
+    /* Ageing: old-age care — the quoted home-carer month is the
+       charged month, the care home quotes more than the carer,
+       and a month cash cannot cover ends the arrangement
+       without charging. */
+    probe('oldage-care-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.player.age = 82;
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const q = cls.oldAgeCareQuote(S);
+      const chosen = cls.chooseOldAgeCare(S, 'home_carer');
+      const c0 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const charged = c0 - S.money.cash;
+      const P = clone(S);
+      P.money.cash = q.homeCarer.monthly - 1;
+      cls.tickOldAgeCareMonthly(P);
+      return { pass: q.eligible && chosen.ok && charged === q.homeCarer.monthly
+          && q.careHome.monthly > q.homeCarer.monthly
+          && q.homeCarer.monthly >= balBasket(S) * 0.3
+          && q.careHome.monthly <= balBasket(S) * 6
+          && P.oldAgeCare === null && P.money.cash === q.homeCarer.monthly - 1,
+        value: f2(q.homeCarer.monthly / balBasket(S)),
+        detail: `at 82 home carer quoted ${q.homeCarer.monthly}/mo (${f2(q.homeCarer.monthly / balBasket(S))} baskets, band 0.3-6 with the care home at ${q.careHome.monthly}), charged ${charged} exact; one unit short ended the arrangement and charged nothing` };
+    });
+    /* Estate: a father's savings less his debts split between
+       widow and children — every line named, the lines sum to
+       the distributable pool to the unit, nobody is paid from
+       money that is not there. */
+    probe('estate-shares-sum', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.player.age = 40;
+      const dad = S.people[S.relations.fatherId];
+      const savings = balBasket(S) * 120, debts = balBasket(S) * 12;
+      dad.career = { ...(dad.career || {}), savingsLocal: savings };
+      dad.debtsLocal = debts;
+      const st = estate.estateSettlement(S, dad.id);
+      const linesSum = st.lines.reduce((n, l) => n + (l.amount || 0), 0);
+      return { pass: st.ok && st.pool === savings - debts
+          && linesSum === st.distributable
+          && st.distributable + (st.charity || 0) <= st.pool
+          && st.lines.every(l => l.amount >= 0),
+        value: st.lines.length,
+        detail: `father's estate: savings ${savings} less debts ${debts} = pool ${st.pool}; ${st.lines.length} lines (${st.lines.map(l => `${l.relation} ${l.amount}`).join(', ')}) sum ${linesSum} = distributable ${st.distributable} exact, charity ${st.charity || 0} (band lines sum to the pool, no invented money)` };
+    });
+    /* Shopping: the median catalogue item — quoted price is
+       the charge, resale returns the recorded value and never
+       more than was paid, so buy-and-resell cannot print. */
+    probe('shop-roundtrip', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 1000; S.money.savings = 0;
+      const priced = SHOP_MEGA_CATALOG.map(it => [cls.shopItemPriceLocal(S, it), it])
+        .filter(([p]) => p > 0).sort((a, b) => a[0] - b[0]);
+      const [price, item] = priced[Math.floor(priced.length / 2)];
+      const c0 = S.money.cash;
+      const r = cls.purchaseShopCatalogItem(S, item.id);
+      const charged = c0 - S.money.cash;
+      const inv = S.inventory[S.inventory.length - 1];
+      const c1 = S.money.cash;
+      const sold = cls.resellInventoryItem(S, inv.id);
+      const gain = S.money.cash - c1;
+      const P = clone(S); P.money.cash = price - 1;
+      const poor = cls.purchaseShopCatalogItem(P, item.id);
+      return { pass: priced.length >= 500 && r.ok && charged === price
+          && sold.ok && gain === inv.valueLocal && gain < charged
+          && !poor.ok && P.money.cash === price - 1,
+        value: f2(gain / charged),
+        detail: `${priced.length} items priced; median ${item.name} quoted ${price} charged ${charged} exact, resold for ${gain} (${f2(gain / charged)} of the price, band under 1, no printer); one unit short refused free` };
+    });
+    /* Cars: the modest car — cash total quoted is the charge,
+       selling it back the same month returns less than the
+       price, and a second sale finds no car. */
+    probe('car-roundtrip', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 1000; S.money.savings = 0;
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      econ.setAutoInsuranceTier(S, 'tp');
+      const q = econ.modestCarQuote(S);
+      const c0 = S.money.cash;
+      const r = econ.buyModestCarOutright(S);
+      const charged = c0 - S.money.cash;
+      const car = S.cars[S.cars.length - 1];
+      const c1 = S.money.cash;
+      const sold = econ.sellVehicle(S, car?.id);
+      const gain = S.money.cash - c1;
+      const again = econ.sellVehicle(S, car?.id);
+      return { pass: r.ok && charged === q.cashTotal && sold.ok
+          && gain > 0 && gain <= q.fullPrice && gain < charged && !again.ok,
+        value: f2(gain / q.fullPrice),
+        detail: `${q.name} quoted cash total ${q.cashTotal} (price ${q.fullPrice} + registration ${q.registrationFee}) charged ${charged} exact; sold back for ${gain} (${f2(gain / q.fullPrice)} of price, band at most the price and under the ${charged} paid in total, registration never comes back); second sale refused` };
+    });
+    /* Cars: a settled month with the car — the fuel and
+       insurance lines are the quoted fuel and premium to the
+       unit, and owning the car costs more than not owning it. */
+    probe('car-running-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 1000; S.money.savings = 0;
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+      econ.setAutoInsuranceTier(S, 'tp');
+      econ.buyModestCarOutright(S);
+      const fuelQ = econ.monthlyCarFuelCost(S), premQ = econ.monthlyAutoInsurancePremium(S);
+      const A = clone(S); A.cars = [];
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(S);
+      const m = S.money.lastMonthSummary;
+      return { pass: fuelQ > 0 && premQ > 0 && m.carFuel === fuelQ && m.autoIns === premQ,
+        value: f2((fuelQ + premQ) / balBasket(S)),
+        detail: `settled month: fuel line ${m.carFuel} = quote ${fuelQ}, insurance line ${m.autoIns} = premium ${premQ} exact (${f2((fuelQ + premQ) / balBasket(S))} baskets together); living basket ${m.living} against ${A.money.lastMonthSummary.living} carless (the basket's transport part is replaced by owning, named not judged)` };
+    });
+    /* Pets: adoption charges the catalogue price in local
+       money, feeding and the vet charge their quotes once, and
+       a settled month with the animal costs more than without. */
+    probe('pet-care-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const spec = cls.petCatalogFor(S)[0];
+      const c0 = S.money.cash;
+      const adopted = cls.adoptCompanionPet(S, spec.id);
+      const adoptCharged = c0 - S.money.cash;
+      const pt = S.pets[S.pets.length - 1];
+      const feedQ = cls.petFeedCostLocal(S, pt), vetQ = cls.petVetCostLocal(S, pt);
+      let c1 = S.money.cash;
+      const fed = cls.feedPet(S, pt.id);
+      const feedCharged = c1 - S.money.cash;
+      c1 = S.money.cash;
+      const fedAgain = cls.feedPet(S, pt.id);
+      pt.health = 50;
+      c1 = S.money.cash;
+      const vet = cls.takePetToVet(S, pt.id);
+      const vetCharged = c1 - S.money.cash;
+      const A = clone(S); A.pets = [];
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(S);
+      const livingDiff = S.money.lastMonthSummary.living - A.money.lastMonthSummary.living;
+      return { pass: adopted.ok && adoptCharged > 0 && fed.ok && feedCharged === feedQ
+          && !fedAgain.ok && vet.ok && vetCharged === vetQ
+          && livingDiff > 0 && livingDiff <= balBasket(S) * 0.6,
+        value: f2(livingDiff / balBasket(S)),
+        detail: `${spec.label} adopted for ${adoptCharged}; feed quoted ${feedQ} charged ${feedCharged}, repeat refused; vet quoted ${vetQ} charged ${vetCharged}; settled living costs rose ${livingDiff} (${f2(livingDiff / balBasket(S))} baskets, band 0-0.6) against the petless clone` };
+    });
+    /* Landlord: signing the first candidate — the deposit is
+       held, not income (cash does not move), it is one or two
+       months of the signed rent, and the first settled month
+       pays the net-of-management quote to the unit. */
+    probe('landlord-sign-deposit', country, 2025, () => {
+      const { S, p, r } = buyLet();
+      p.rentedOut = false;
+      const open = landlord.openTenantSearch(S, p);
+      const c0 = S.money.cash;
+      const signed = landlord.signTenantCandidate(S, p, 0);
+      const cashMove = S.money.cash - c0;
+      const dep = p.landlord.deposit, lease = p.landlord.lease;
+      const q = landlord.rentNetOfManagement(S, p);
+      p.rentedOut = true;
+      econ.settleHouseholdMonth(S);
+      const rentLine = (S.money.lastMonthSummary.incomeParts || [])
+        .find(l => /^Rent from/.test(l.label))?.amount;
+      const arrears = landlord.tenantArrearsLocal(S, p, p.landlord.tenant);
+      return { pass: r.ok && open.ok && signed.ok && cashMove === 0
+          && dep.held && dep.amountLocal === dep.months * lease.signedRentLocal
+          && dep.months >= 1 && dep.months <= 2
+          && q.gross === lease.signedRentLocal && q.net + q.fee === q.gross
+          && (rentLine === q.net || (rentLine === undefined && arrears > 0)),
+        value: dep.months,
+        detail: `signed ${p.landlord.tenant.name} at ${lease.signedRentLocal}/mo; deposit ${dep.amountLocal} held (${dep.months} months of signed rent, band 1-2), cash moved ${cashMove} at signing; settled rent ${rentLine} = gross ${q.gross} less management fee ${q.fee} exact, or the month missed and arrears ${arrears} booked instead` };
+    });
+    /* Landlord: holiday guests against a long let on the same
+       home, settled clones — the short let nets less than the
+       long rent after empty nights and fees, and neither is a
+       printer over the price paid. */
+    probe('landlord-holiday-vs-long', country, 2025, () => {
+      const { S, p, r, unit } = buyLet();
+      p.rentedOut = true;
+      const A = clone(S);
+      const pa = A.housing.properties[A.housing.properties.length - 1];
+      const toggled = cls.togglePropertyTenantMode(A, pa.id);
+      econ.settleHouseholdMonth(S); econ.settleHouseholdMonth(A);
+      const rentOf = X => (X.money.lastMonthSummary.incomeParts || [])
+        .find(l => /^Rent from/.test(l.label))?.amount || 0;
+      const longRent = rentOf(S), shortRent = rentOf(A);
+      return { pass: r.ok && toggled.ok && pa.tenantMode === 'short_term'
+          && longRent > 0 && shortRent >= 0 && shortRent < longRent
+          && longRent * 12 <= unit.price2026 * 0.15,
+        value: f2(shortRent / longRent),
+        detail: `same cheapest home settled both ways: long let ${longRent}/mo, holiday guests ${shortRent}/mo (${f2(shortRent / longRent)} of the long rent, band under 1 after empty nights and fees); long rent annualises to ${f2(longRent * 12 / unit.price2026)} of price (band under 0.15)` };
+    });
+    /* Landlord: arrears on a payment plan — two months owed,
+       the settled month pays rent plus half a month toward the
+       arrears, and the balance falls by exactly that payment. */
+    probe('landlord-arrears-plan', country, 2025, () => {
+      const { S, p, r } = buyLet();
+      p.rentedOut = false;
+      landlord.openTenantSearch(S, p);
+      const signed = landlord.signTenantCandidate(S, p, 0);
+      p.rentedOut = true;
+      const q = landlord.rentNetOfManagement(S, p);
+      landlord.setTenancyArrearsLocal(S, p, p.landlord.tenant, q.gross * 2);
+      const plan = landlord.agreePaymentPlan(S, p.id);
+      const before = landlord.tenantArrearsLocal(S, p, p.landlord.tenant);
+      econ.settleHouseholdMonth(S);
+      const after = landlord.tenantArrearsLocal(S, p, p.landlord.tenant);
+      const arrearsLine = (S.money.lastMonthSummary.incomeParts || [])
+        .find(l => /^Arrears paid back/.test(l.label))?.amount || 0;
+      return { pass: r.ok && signed.ok && plan.ok && before === q.gross * 2
+          && arrearsLine > 0 && arrearsLine <= q.net
+          && before - after === arrearsLine,
+        value: f2(arrearsLine / q.net),
+        detail: `arrears ${before} (two months gross) on a plan; settled month paid ${arrearsLine} toward them (${f2(arrearsLine / q.net)} of net rent, band 0-1) and the balance fell to ${after}, the fall exact` };
+    });
+    /* Legal: a documented loss with part of the money held
+       back — counsel's fee is charged once, filing twice is
+       refused, and the hearing releases no more than was held. */
+    probe('civil-claim-recovery', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 200; S.money.savings = 0;
+      const lossAmt = balBasket(S) * 24;
+      const frozen = Math.floor(lossAmt * 0.6);
+      const cBefore = S.money.cash;
+      const noLoss = cls.launchCivilLawsuit(S, 'sue_scam_broker');
+      const cNo = S.money.cash;
+      civil.recordCivilLoss(S, 'broker_fraud', lossAmt, 'Probe Broker',
+        { frozenLocal: frozen, defendantName: 'Probe Broker' });
+      const q = civil.civilClaimQuote(S, 'sue_scam_broker');
+      const c0 = S.money.cash;
+      const filed = cls.launchCivilLawsuit(S, 'sue_scam_broker');
+      const fee = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = cls.launchCivilLawsuit(S, 'sue_scam_broker');
+      const againCharged = c1 - S.money.cash;
+      S.month = 4;
+      const c2 = S.money.cash;
+      civil.tickCivilClaims(S);
+      const recovered = S.money.cash - c2;
+      return { pass: !noLoss.ok && cNo === cBefore && filed.ok && fee > 0
+          && q.recoverableLocal === frozen && !again.ok && againCharged === 0
+          && recovered === frozen && recovered < lossAmt,
+        value: f2(recovered / lossAmt),
+        detail: `loss ${lossAmt} with ${frozen} held back; no-loss filing refused free, counsel fee ${fee} charged once, repeat refused free; hearing released ${recovered} (${f2(recovered / lossAmt)} of the loss, band the held part only, never the whole loss)` };
+    });
+    /* Charity: zakat — the computed due is the charge, paying
+       twice in a year is refused free, and the due is the
+       stated share of the zakatable basis above the nisab. */
+    probe('zakat-quote-charge', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.player.religion = 'muslim'; /* zakat is a Muslim obligation; the charge refuses other payers (weak14-d) */
+      S.money.cash = balBasket(S) * 300; S.money.savings = 0;
+      const due = cls.computeZakatDueLocal(S);
+      const c0 = S.money.cash;
+      const paid = cls.payAnnualZakat(S);
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = cls.payAnnualZakat(S);
+      return { pass: due.eligible && due.due > 0 && paid.ok && charged === due.due
+          && !again.ok && c1 - S.money.cash === 0
+          && due.due <= due.zakatable * 0.03,
+        value: f2(due.due / due.zakatable),
+        detail: `zakatable ${due.zakatable} above nisab ${due.nisabLocal}; due ${due.due} (${f2(due.due / due.zakatable)} of the basis, band at most 0.03) charged ${charged} exact; second payment the same year refused free` };
+    });
+    /* Charity: a will plan giving to charity settles monthly —
+       the charity sink line is exactly the settled difference
+       against the no-plan clone, the recorded total matches,
+       and the plan's percentage caps at a third. */
+    probe('charity-sink-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      hireAtMultiple(A, 6);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      const B = clone(A);
+      cls.setEstateWillPlan(B, 50);
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const line = (B.money.lastMonthSummary.moneySinks || [])
+        .find(l => l.id === 'charity')?.amount || 0;
+      const diff = A.money.lastMonthSummary.net - B.money.lastMonthSummary.net;
+      return { pass: B.willPlan.charityPct <= 33 && line > 0 && diff === line
+          && B.money.charityGivenTotal === line,
+        value: line,
+        detail: `will plan asked 50% to charity, capped at ${B.willPlan.charityPct}%; settled month charity line ${line}, net difference against the no-plan clone ${diff} exact, recorded given total ${B.money.charityGivenTotal}` };
     });
   }
 
