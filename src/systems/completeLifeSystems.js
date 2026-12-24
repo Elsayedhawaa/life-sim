@@ -105,7 +105,7 @@ import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTen
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal, carUpkeepQuoteLocal } from './economyEngine.js';
 export { petUpkeepLocal };
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
@@ -1277,7 +1277,12 @@ export function roomItemsSummary(S, prop) {
       if (c <= 0) wornOut += 1; else if (c <= 25) failing += 1;
     }
   }
-  return { count, valueLocal, runningLocal, wornOut, failing };
+  /* One monthly bill, one quote: appliance running plus a twelfth of
+     the quoted furnishing upkeep. tickRoomItemsMonthly charges
+     exactly this figure for the lived home, never the two apart. */
+  const upkeepMonthly = Object.keys((prop && prop.furnishedRooms) || {}).length
+    ? Math.round((Number(prop.furnishingUpkeepPerYear) || 0) / 12) : 0;
+  return { count, valueLocal, runningLocal: runningLocal + upkeepMonthly, wornOut, failing };
 }
 
 function makeRoomItemRecord(S, roomKind, slotKey, item, priceLocal, via) {
@@ -1464,9 +1469,16 @@ export function tickRoomItemsMonthly(S) {
      but nothing ever charged it. It is charged monthly now, a
      twelfth of the quoted year (estimate), on every owned home and
      flat that still has furnished rooms, once a month each. */
+  let home = null;
+  for (const p of props) {
+    if (p.id === S.housing.currentHomeId) home = p;
+    const unit = (p.units || []).find(u => u.id === S.housing.currentHomeUnitId);
+    if (unit) home = unit;
+  }
   const upkeepMonthKey = S.year * 12 + S.month;
   for (const pr of props) {
     for (const rec of [pr, ...((pr && pr.units) || [])]) {
+      if (rec === home) continue; /* charged once, inside the summary bill below */
       const perYear = Number(rec && rec.furnishingUpkeepPerYear) || 0;
       if (perYear <= 0 || !Object.keys((rec && rec.furnishedRooms) || {}).length) continue;
       if (rec._furnishingUpkeepBilledMonth === upkeepMonthKey) continue;
@@ -1476,13 +1488,7 @@ export function tickRoomItemsMonthly(S) {
         `Furnished-room upkeep at ${rec.name || rec.unitLabel || 'your home'} (estimate)`, 'housing');
     }
   }
-  let home = null;
-  for (const p of props) {
-    if (p.id === S.housing.currentHomeId) home = p;
-    const unit = (p.units || []).find(u => u.id === S.housing.currentHomeUnitId);
-    if (unit) home = unit;
-  }
-  if (!home || !home.roomItems) return;
+  if (!home || (!home.roomItems && !(Number(home.furnishingUpkeepPerYear) > 0))) return;
   const monthKey = S.year * 12 + S.month;
   if (home._roomItemsBilledMonth === monthKey) return;
   home._roomItemsBilledMonth = monthKey;
@@ -1490,7 +1496,7 @@ export function tickRoomItemsMonthly(S) {
   if (sum.runningLocal > 0) {
     walletMove(S, -sum.runningLocal, `Running your home things (${sum.count} thing${sum.count === 1 ? '' : 's'}, estimate)`, 'housing');
   }
-  for (const room of Object.values(home.roomItems)) {
+  for (const room of Object.values(home.roomItems || {})) {
     for (const rec of Object.values(room.slots || {})) {
       const cond = roomItemCondition(S, rec);
       const band = cond <= 0 ? 'out' : cond <= 25 ? 'failing' : 'ok';
@@ -2297,7 +2303,7 @@ export function showroomCarQuote(S,carId,trimId='base'){
  const dutyMult=S.country==='egy'&&!car.ev&&['lux','exec','sport','hyper'].includes(car.class)?1.75:1;
  const egyRow=S.country==='egy'?egyPriceForYear(car.id,S.year):null,egyEgp=egyPriceEgp(egyRow); /* c34: in Egypt the price on the card is the price charged, with no percent trim */
  const fullPrice=egyEgp!=null?egyEgp:Math.round(convertCurrency(car.priceUsd2026*trim.mult*dutyMult,'usa',S.country,S.year)),terms=autoLoanTerms(S),down=Math.round(fullPrice*terms.downPct),principal=fullPrice-down,balance=Math.round(principal*terms.markup);
- const monthlyUpkeep=Math.max(15,Math.round(convertCurrency(75+car.priceUsd2026*.003,'usa',S.country,S.year)));
+ const monthlyUpkeep=carUpkeepQuoteLocal(S,75+car.priceUsd2026*.003);
  /* Phase A: the quote names registration and tax too, so the first
     payment on the card is the money that actually leaves the account. */
  const registrationFee=carRegistrationQuote(S,fullPrice).feeLocal;
@@ -2548,6 +2554,13 @@ function shopBuyLock(S, item, priceLocal) {
   return '';
 }
 function shopSaveLock(S, item) {
+  /* The save verb refuses shelf rows and owned non-consumables;
+     the panel lock names the same refusal at the choice instead of
+     offering a save that journals a refusal. */
+  const shelf = shopShelfRefusal(S, item);
+  if (shelf) return shelf;
+  if (!isConsumableItem(item) && (S.inventory || []).some(inv => inv.catalogId === item.id))
+    return `You already own the ${item.brand} ${item.name}. It is in your possessions, so there is nothing to save for.`;
   if ((S.shopWishlist || []).some(w => w.catalogId === item.id))
     return `The ${item.brand} ${item.name} is already on your wishlist.`;
   if ((S.shopWishlist || []).length >= 20)

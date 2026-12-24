@@ -42,6 +42,7 @@ import {
   eraLocalCost,
   eraUsdCost,
   priceFactor,
+  liraDenominationFactor,
   usdRate,
   eraSalary, nafisTopUpLocal, creditCardLimitLocal,
   convertCurrency,
@@ -475,33 +476,43 @@ export function monthlyCarFuelCost(S, car) {
 }
 
 /* Weak14-B: running costs are priced in the year they are charged,
-   like fuel and insurance already were. The stored monthlyUpkeep was
-   the purchase year's nominal figure, charged unchanged for decades
-   while prices moved around it, and a car kept in another country had
-   its upkeep charged as if the number were already the player's
-   money (500 AED billed as 500 EGP, while the garage showed the
-   converted figure). One owner: the settlement, the garage card and
-   the with/without-a-car summary all read this. The basis is the
-   dollar figure at purchase (upkeepBasisUsd, stamped by the buy
-   core); older cars derive it from the stored figure in the car's
-   own money at its purchase year. A stored car costs nothing. */
+   like fuel already was: a 2026-dollar basis, scaled by the US price
+   factor for the year, converted at that year's rate. Scaling the
+   stored figure by the car's own country's CPI instead double-counted
+   inflation the exchange rate had not followed (an Egypt car quoted
+   750 EGP in 2004 billed 1,786 EGP in 2013 while the same car bought
+   new that year quoted 835). One owner: the showroom quote, the
+   settlement, the garage card and the with/without-a-car summary all
+   read this. A stored car costs nothing. */
+export function carUpkeepQuoteLocal(S, basisUsd2026) {
+  return Math.max(15, Math.round(convertCurrency(
+    (Number(basisUsd2026) || 0) * priceFactor('usa', S.year), 'usa', S.country, S.year)));
+}
 export function carMonthlyUpkeepLocal(S, car) {
   if (!car || isStoredCar(car)) return 0;
-  /* The basis is 2026 dollars: a 1970 dollar figure converted at the
-     1970 rate and charged as 1990 dollars would still be frozen. */
-  const basisUsd2026 = Number(car.upkeepBasisUsd) > 0
-    ? Number(car.upkeepBasisUsd)
-    : convertCurrency(Number(car.monthlyUpkeep) || 0, car.country || S.country, 'usa',
-        Number(car.boughtYear) || S.year)
-      / Math.max(0.0001, priceFactor('usa', Number(car.boughtYear) || S.year));
+  /* An explicit zero upkeep figure is a recorded zero, not a missing
+     figure: only an inherited car (stamped monthlyUpkeep 0 by the
+     estate path, with inheritedFrom set) falls through to the
+     showroom formula below. */
+  const stored = Number(car.monthlyUpkeep) || 0;
+  if (stored > 0) {
+    /* Recover the 2026-dollar basis: stamped at purchase, or derived
+       from the stored figure, which older quotes wrote as the basis
+       converted at the purchase year's rate. */
+    const basis = Number(car.upkeepBasisUsd) > 0 ? Number(car.upkeepBasisUsd)
+      : convertCurrency(stored, car.country || S.country, 'usa',
+          Number(car.boughtYear) || S.year);
+    return Math.max(1, Math.round(convertCurrency(
+      basis * priceFactor('usa', S.year), 'usa', S.country, S.year)));
+  }
+  if (!car.inheritedFrom && car.monthlyUpkeep != null) return 0;
   /* An inherited car arrives with no upkeep figure; it still costs
      money to run. Fall back to the showroom's own formula on the
      catalogue price (or the car's value where there is no row). */
-  const basis = basisUsd2026 > 0 ? basisUsd2026
-    : 75 + (Number(carCatalogRow(car)?.priceUsd2026)
-        || convertCurrency(Number(car.nativeValue ?? car.valueLocal) || 0,
-            car.country || S.country, 'usa', S.year)
-          / Math.max(0.0001, priceFactor('usa', S.year))) * 0.003;
+  const basis = 75 + (Number(carCatalogRow(car)?.priceUsd2026)
+      || convertCurrency(Number(car.nativeValue ?? car.valueLocal) || 0,
+          car.country || S.country, 'usa', S.year)
+        / Math.max(0.0001, priceFactor('usa', S.year))) * 0.003;
   return Math.max(1, Math.round(convertCurrency(
     basis * priceFactor('usa', S.year), 'usa', S.country, S.year)));
 }
@@ -615,8 +626,7 @@ export function finalizeCarPurchase(S, car, opts = {}) {
     monthlyUpkeep,
     /* Weak14-B: the running-cost basis in dollars at purchase, so the
        monthly charge reprices with the years (carMonthlyUpkeepLocal). */
-    upkeepBasisUsd: Math.round(convertCurrency(monthlyUpkeep, S.country, 'usa', S.year)
-      / Math.max(0.0001, priceFactor('usa', S.year)) * 100) / 100,
+    upkeepBasisUsd: Math.round(convertCurrency(monthlyUpkeep, S.country, 'usa', S.year) / Math.max(0.0001, priceFactor('usa', S.year)) * 100) / 100,
     /* v493: the plate is issued once, at first registration, and stored on the car. It travels with the car when it
        is sold on, so the same plate does not land on a second car. */
     country: car.country || S.country,
@@ -4003,11 +4013,9 @@ export function togglePropertyRental(S, propId) {
     return { ok: true, msg: `Listed ${prop.name} for tenant rental income. ${found.msg}` };
   }
   if (!prop.rentedOut && prop.landlord && prop.landlord.tenant) {
-    const ended = endTenancy(S, prop, 'you took it off the rental market');
-    /* Weak14-C: notice given is not a tenant gone — the home stays
-       let and rent stays due until the notice runs out, and only
-       then comes off the market (the landlord tick does that). */
-    if (ended?.notice) { prop.rentedOut = true; return { ok: ended.ok, notice: true, msg: ended.msg }; }
+    /* Taking it off the market is the stop path: teardown now, as
+       stopUnitLease. Notice is "End the contract", a separate action. */
+    const ended = endTenancy(S, prop, 'you stopped the rent');
     return { ok: true, msg: `Took ${prop.name} off the rental market. ${ended.msg || ''}` };
   }
   return { ok: true, msg: prop.rentedOut ? `Listed ${prop.name} for tenant rental income.` : `Took ${prop.name} off the rental market.` };
@@ -4051,7 +4059,7 @@ export function modestCarQuote(S) {
     if (!(fullPrice > 0)) continue;
     if (!best || fullPrice < best.fullPrice) {
       best = { item, fullPrice,
-        monthlyUpkeep: Math.round(convertCurrency(item.monthlyUpkeepUsd2026, 'usa', S.country, S.year)),
+        monthlyUpkeep: carUpkeepQuoteLocal(S, item.monthlyUpkeepUsd2026),
         registrationFee: carRegistrationQuote(S, fullPrice).feeLocal };
     }
   }
@@ -4083,7 +4091,7 @@ export function buyVehicle(S, carCatalogId, opts = {}) {
   const localPrice = Math.round(convertCurrency(carItem.priceUsd2026, 'usa', S.country, S.year));
   const isLuxuryNonEv = carItem.tier === 'luxury' || carItem.tier === 'executive';
   const finalPrice = Math.round(localPrice * carImportDutyMult(S, isLuxuryNonEv));
-  const monthlyUpkeep = Math.round(convertCurrency(carItem.monthlyUpkeepUsd2026, 'usa', S.country, S.year));
+  const monthlyUpkeep = carUpkeepQuoteLocal(S, carItem.monthlyUpkeepUsd2026);
 
   return finalizeCarPurchase(S, {
     catalogId: carItem.id,
