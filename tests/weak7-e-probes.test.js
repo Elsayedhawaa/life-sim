@@ -43,7 +43,7 @@ const career = await import('../src/systems/careerEducationEngine.js');
 const { getHousingFor } = await import('../src/data/institutions.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1666, `1666 balance probes (755 base + 182 weak7-e + 208 weak8-d + 128 weak9-e + 9 weak9-d + 144 weak10-e + 128 weak11-e + 112 weak12), got ${probes.length}`);
+assert.equal(probes.length, 1770, `1770 balance probes (755 base + 182 weak7-e + 208 weak8-d + 128 weak9-e + 9 weak9-d + 144 weak10-e + 128 weak11-e + 112 weak12 + 104 weak13), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
   `failing set is exactly the named expected fails (empty after the rent-included parents ruling); failing: ${JSON.stringify(failing)}`);
@@ -134,4 +134,4 @@ for (const [name, country, year] of [
     `paying ${pay} of principal cuts instalments by ${owed0 - p.installmentRemaining}, more than the cash (interest saved)`);
 }
 
-console.log('weak7-e-probes: all assertions passed (1666/1666 balance, parents income rent-included birth-year basket, 182 weak7-e probes)');
+console.log('weak7-e-probes: all assertions passed (1770/1770 balance, parents income rent-included birth-year basket, 182 weak7-e probes)');

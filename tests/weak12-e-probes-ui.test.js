@@ -1,4 +1,4 @@
-/* Weak12 slice E: balance probes beyond 1554 (112 new, 1666
+/* Weak12 slice E: balance probes beyond 1554 (112 new, 1770
    total), a UI sweep of business decisions, health/insurance,
    divorce/custody and the thin countries, and one pure block
    out of the views.js god file.
@@ -77,7 +77,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1666, `1666 balance probes (1554 base + 112 weak12-e), got ${probes.length}`);
+assert.equal(probes.length, 1770, `1770 balance probes (1554 base + 112 weak12-e + 104 weak13), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   /* Empty since the weak12 landing: the 25 stack reds this list named
@@ -118,7 +118,7 @@ assert.equal(sha(leafLines.slice(7, 7 + 49).join('\n')),
   '570805eaf3b0c74b1698f93f41d8d8ada5969a59efdc4ef6611235bce016459f',
   'moved block text is byte-identical to base views.js lines 611-659');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8696,
+assert.equal(viewsLines.length, 8699,
   'views.js is 8695 lines plus the trailing newline (base 8735, block 49 out, stub 4 in, +5 slices B/C)');
 assert.equal(leaf.journalFilterCategory({ category: 'marriage' }), 'family');
 assert.equal(leaf.journalFilterCategory({ category: 'life' }), 'other');
@@ -363,7 +363,7 @@ assert.equal(inputs, 1609, `1609 inputs inspected, got ${inputs}`);
   assert.ok(html.includes('Year not recorded'), 'bare journal entry reads year not recorded');
 }
 
-console.log(`weak12-e probes/ui: 1666 balance probes (112 weak12-e business-decisions/health/divorce/thin-catalogue), `
+console.log(`weak12-e probes/ui: 1770 balance probes (112 weak12-e business-decisions/health/divorce/thin-catalogue), `
   + `${probes.filter(p => p.pass).length} pass, 0 pre-existing stack reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `thin countries hired, cafe decisions/ops and insured/uninsured ill households every balance country, `

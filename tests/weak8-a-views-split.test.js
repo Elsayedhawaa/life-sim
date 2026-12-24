@@ -81,8 +81,8 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8696,
-  'views.js is 8,695 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5, weak10 adds 3, weak11 integrated adds 4 net, weak12 moves 40 lines into journalFilters.js)'); /* weak11 repin */
+assert.equal(viewsLines.length, 8699,
+  'views.js is 8,698 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5, weak10 adds 3, weak11 integrated adds 4 net, weak12 moves 40 lines into journalFilters.js)'); /* weak11 repin */
 ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,695 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
@@ -219,7 +219,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 327, '327 src files (base 322 plus jobCards, familyTree, collectionsDebt, eraAndLedger and weak12 journalFilters)'); /* weak11 repin */
+assert.equal(files.length, 328, '328 src files (base 322 plus jobCards, familyTree, collectionsDebt, eraAndLedger, weak12 journalFilters and weak13 homeProperty)'); /* weak11 repin */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,

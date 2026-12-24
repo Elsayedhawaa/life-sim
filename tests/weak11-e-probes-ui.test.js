@@ -1,4 +1,4 @@
-/* Weak11 slice E: balance probes beyond 1426 (128 new, 1666
+/* Weak11 slice E: balance probes beyond 1426 (128 new, 1770
    total), a UI sweep of the visa fold, debt and move-home states,
    and one pure block out of the views.js god file.
    Probes (scripts/bug-hunt-lib.mjs, Weak11-E block), generic
@@ -78,7 +78,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1666, `1666 balance probes (1426 base + 128 weak11-e + 112 weak12), got ${probes.length}`);
+assert.equal(probes.length, 1770, `1770 balance probes (1426 base + 128 weak11-e + 112 weak12 + 104 weak13), got ${probes.length}`);
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -122,7 +122,7 @@ assert.equal(sha(block.join('\n')),
   '661d638f7dbacd04336329592174f72e3a25c5151af27c95f143d6b07686cb94',
   'moved block text is byte-identical to base views.js lines 5277-5345');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8696,
+assert.equal(viewsLines.length, 8699,
   'views.js is 8735 lines plus the trailing newline (weak11 integration growth, era/ledger block out)'); /* weak11 repin */
 assert.equal(leaf.eraNameForYear(1965), 'The Sixties');
 assert.equal(leaf.eraNameForYear(2026), 'The 2020s');
@@ -338,7 +338,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 6810, `6810 renders swept, got ${renders}`);
-assert.equal(buttons, 226925, `226925 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 226978, `226978 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 4900, `4900 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -385,7 +385,7 @@ assert.equal(inputs, 4900, `4900 inputs inspected, got ${inputs}`);
     'the withdraw button does not double Application');
 }
 
-console.log(`weak11-e probes/ui: 1666/1666 balance probes (128 weak11-e collections/money-truth/visa/catalogue), `
+console.log(`weak11-e probes/ui: 1770/1770 balance probes (128 weak11-e collections/money-truth/visa/catalogue), `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `visa fold states every country + era expats + pending/held/bans, debt states every country, `
   + `move-home six countries at every wizard step + old-save pending shapes, 12 nested old-save shapes, every tab. `
