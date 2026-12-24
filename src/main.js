@@ -687,6 +687,11 @@ function renderApp(preserveFilterKey = null, caretPos = null) {
   `;
 
   for(const panel of root.querySelectorAll('details[data-panel]'))if(openPanels.includes(panel.dataset.panel))panel.open=true;
+  if (uiState.pendingPanel) {
+    const target = root.querySelector(`details[data-panel="${uiState.pendingPanel}"]`);
+    uiState.pendingPanel = null;
+    if (target) { target.open = true; requestAnimationFrame(() => target.scrollIntoView({ block: 'start' })); }
+  }
   markScrollableRows();
   setTimeout(markScrollableRows, 120);
   /* v366: the sub-tab row scrolls sideways in one row, and the tab you are on
@@ -912,6 +917,10 @@ if (typeof document !== 'undefined') {
         if (subKey) uiState[subKey] = btn.dataset.sub;
         if (uiState.activeTab === 'people') uiState.peopleSubChosen = true;
       }
+      /* A deep link may name the fold that owns the action (the rental
+         leases that satisfy the wedding home rule), so the button lands
+         on the thing itself, open, not on the tab's front door. */
+      if (btn.dataset.panel) uiState.pendingPanel = btn.dataset.panel;
       renderApp();
       if (btn.dataset.jump) window.scrollTo(0, 0);
       return;
