@@ -3811,8 +3811,21 @@ export function tickCareerMonthly(S) {
         const rose=job.monthlyGross>previousGross;
         /* v385 - REPEAT CAP (design call, mine): a held-pay year is written when the hold starts, then every 3rd held year. Pay itself is unchanged. */
         job.heldPayYears=rose?0:(job.heldPayYears||0)+1;
-        if(!rose&&job.heldPayYears>1&&job.heldPayYears%3!==1){/* quiet held year: no line */}else
-        recordJournal(S,rose?`Annual pay review at ${job.employer}: ${formatMoney(previousGross,S.country)} to ${formatMoney(job.monthlyGross,S.country)} a month gross, up ${Math.max(1,Math.round((job.monthlyGross/previousGross-1)*100))}%.${explain}`:`Annual pay review at ${job.employer}: no rise this year. At ${formatMoney(previousGross,S.country)} a month you already earn more than this role normally tops out at, so your pay is held, not cut.`,'career');
+        /* REPEAT CAP for the review line (mortality-keyed-draws landing, ruled
+           by main): a routine review is noise, so the first review at a given
+           employer is always written and after that only a rise worth reading
+           - 10% or more - is. A change of employer is a first review again.
+           Without this a single life logged the identical sentence 24 times
+           (journal census shard 2). */
+        const risePct=rose?Math.round((job.monthlyGross/previousGross-1)*100):0;
+        const firstAtEmployer=job.payReviewLoggedEmployer!==job.employer;
+        const reviewIsNews=firstAtEmployer||risePct>=10;
+        if(rose&&reviewIsNews)job.payReviewLoggedEmployer=job.employer;
+        if(!rose&&job.heldPayYears>1&&job.heldPayYears%3!==1){/* quiet held year: no line */}
+        else if(rose&&!reviewIsNews){/* routine rise: no line */}
+        else
+        /* The year is in the line so a career of reviews reads as a sequence. */
+        recordJournal(S,rose?`Annual pay review at ${job.employer} for ${S.year}: ${formatMoney(previousGross,S.country)} to ${formatMoney(job.monthlyGross,S.country)} a month gross, up ${Math.max(1,Math.round((job.monthlyGross/previousGross-1)*100))}%.${explain}`:`Annual pay review at ${job.employer} for ${S.year}: no rise this year. At ${formatMoney(previousGross,S.country)} a month you already earn more than this role normally tops out at, so your pay is held, not cut.`,'career');
       }
       if (wouldPromote && rivalBlocks) {
         const rivalPerson = S.people[rivalRec.personId];
