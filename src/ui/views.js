@@ -12,7 +12,7 @@ import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, sibl
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart} from '../systems/courtshipLife.js';
-import{personalLoanGates,loanMonthlyPayment,personalLoanRate,cardMinimumDue,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote}from'../systems/economyEngine.js';
+import{personalLoanGates,loanMonthlyPayment,personalLoanRate,cardMinimumDue,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote,carMonthlyUpkeepLocal}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote,carValueInPlayerMoney}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
@@ -149,7 +149,7 @@ import {
   CAR_LICENCE_RULES,
   shopAvailableIn, brandStockedIn,
 } from '../data/megaCarsAndShop.js';
-import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor, effectiveDurabilityMonths } from '../systems/shopWearOut.js';
+import { shopItemCondition, conditionWord, effectiveResaleLocal, repairCostLocal, partsPayoutLocal, isConsumableItem, repairScarcityFactor, effectiveDurabilityMonths, replaceShopItemQuote } from '../systems/shopWearOut.js';
 import {
   V1_CERTIFICATES,
   V1_CREDIT_CARDS,
@@ -225,7 +225,7 @@ import { driftGapMonths, quietSpan } from '../systems/socialEnergy.js';
 import { licenceValidIn, licenceCountryOf, happinessRestingFor, happinessFloorFor } from '../systems/economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney } from '../systems/recordCountry.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote, oldAgeCareQuote } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, crimeBlock, crimeRiskFor, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote, oldAgeCareQuote } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions, bathroomOptions, BUILD_ROUTES, BUILD_FAILURES, ELEVATOR_MODELS, ELEVATOR_CAPACITIES, ELEVATOR_FINISHES, ELEVATOR_ROUTES, FIRE_SAFETY, LOBBY_TYPES, PENTHOUSE_TYPES, elevatorModel, elevatorAgeYears, elevatorEndOfLife, maxElevatorsFor, DOORS, doorsForType, finishesForType, contractorsForType, liftsRequiredFor, fireSafetyRequired, lobbySizesForType, specRowVisible, stylesForType, serviceVisible, ELEVATOR_CAPACITY_TIERS, specUnitAreaM2, farCap } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
@@ -245,13 +245,15 @@ import {
   petStats,
   petFeedCostLocal,
   petVetCostLocal,
+  petUpkeepLocal,
+  wishlistPriceLocal,
   petAdoptionBoost,
   WEEKLY_FOCUS_MODES,
   CONSULAR_TOURIST_VISAS,
   FACADE_PALETTE_OPTIONS,
   ROOM_SPECIALTY_REMODELS,
   furnishingOptions,
-  roomItemSlots, roomItemOptions, roomItemsOf, roomItemCondition, roomItemResaleLocal, roomItemRunningLocal, roomItemAgeMonths,
+  roomItemSlots, roomItemOptions, roomItemsOf, roomItemCondition, roomItemResaleLocal, roomItemRunningLocal, roomItemAgeMonths, furnishingUpkeepMonthlyLocal, roomItemsSummary,
   finishingUpgradeQuote, propertyUpgradeQuote, repairRoomItemQuote,
   localPostgradQuote,
   localPostgradOptions,
@@ -4204,6 +4206,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
             }).filter(Boolean);
             const firstEmptyNo = (shown.find(r => !r.done) || {}).rm?.no;
             return `
+            ${(() => { const upkeep = furnishingUpkeepMonthlyLocal(curProp); if (!upkeep) return ''; const bill = roomItemsSummary(S, curProp).runningLocal; return `<p class="muted ui-note-xs" style="margin:4px 0">Things running ${esc(formatMoney(bill - upkeep, S.country))} a month + furnishing upkeep ${esc(formatMoney(upkeep, S.country))} a month = monthly bill ${esc(formatMoney(bill, S.country))}.</p>`; })()}
             <div class="furnish-bar">
               <span><strong>${doneCount} of ${rooms.length}</strong> rooms done</span>
               <span>Your cash <strong>${esc(formatMoney(S.money?.cash || 0, S.country))}</strong></span>
@@ -4429,7 +4432,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
               ${tenantWorkButtonsHtml(S, pr)}
               ${(!pr.units?.length && pr.country === S.country && S.housing.currentHomeId !== pr.id) ? ((pr.landlord && pr.landlord.tenant && Number(pr.landlord.lease && pr.landlord.lease.monthsLeft) > 0) ? `<span class="hud-pill">Let for ${Math.round(Number(pr.landlord.lease.monthsLeft))} more ${Math.round(Number(pr.landlord.lease.monthsLeft)) === 1 ? 'month' : 'months'}</span>` : `<button class="btn btn-primary btn-sm" data-action="move-into-prop" data-id="${pr.id}">Move In</button>`) : ''}
               ${!pr.units?.length && S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-rent-prop" data-id="${pr.id}">${pr.rentedOut ? 'Stop Lease' : 'Lease Out'}</button>` : ''}
-              ${!pr.units?.length && S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-tenant-mode" data-id="${pr.id}">${pr.tenantMode === 'short_term' ? 'Switch to long-term rent' : 'Rent to holiday guests'}</button><span class="muted" style="width:100%">Short stays, like Airbnb: more money when booked, but empty months, cleaning and wear. ${esc(holidayGuestsQuote(S, pr, effectiveMonthlyRentNative(S, { ...pr, tenantMode: 'long_term' })).line)}</span>` : ''}
+              ${!pr.units?.length && S.housing.currentHomeId !== pr.id && !pr.ruralCabin ? `<button class="btn btn-sm" data-action="toggle-tenant-mode" data-id="${pr.id}">${pr.tenantMode === 'short_term' ? 'Switch to long-term rent' : 'Rent to holiday guests'}</button><span class="muted" style="width:100%">Short stays${S.year >= 2008 ? ', like Airbnb' : ' through a local agency'}: more money when booked, but empty months, cleaning and wear. ${esc(holidayGuestsQuote(S, pr, effectiveMonthlyRentNative(S, { ...pr, tenantMode: 'long_term' })).line)}</span>` : ''}
               ${/* v2.45: the home you live in used to show NO lease button at all —
                  users read the card header ("rent out to tenants") and found nothing.
                  Show the action disabled with the way through. */ ''}
@@ -5257,130 +5260,8 @@ import { schoolYearLine, schoolPlaceOpensNow, nextIntake } from '../systems/scho
 import { schoolWaitingListFor } from '../systems/educationFunding.js';
 export { recordFinanceHistorySnapshot };
 
-/* --- Finance charts: every number comes from S.ledger / S.financeHistory.
-   Income vs expenses aggregates CASH-account ledger lines only: a transfer
-   between cash and savings writes two lines (one out of cash, one into
-   savings), so summing every account would count the same money twice.
-   The chart is labelled "cash in vs cash out" for exactly that reason. --- */
-/* The money of the months whose lines have left the 400-row ledger. schema.recordLedgerEntry writes a dropped line's money into
-   S.ledgerArchive before it goes, one total per month and currency, so a closed month's line in the chart is fixed instead of
-   being rebuilt from whatever the cap still holds. v676y - before this, a closed year's out fell by 205,610 the month sixteen of
-   its lines were pruned, and the chart's Total out fell with it. */
-function financeArchivedEntries(S) {
-  const out = [];
-  const months = S && S.ledgerArchive && S.ledgerArchive.months;
-  if (!months || typeof months !== 'object') return out;
-  for (const slot of Object.values(months)) {
-    if (!slot || typeof slot !== 'object') continue;
-    const year = Number(slot.year) || 0; const month = Number(slot.month) || 1;
-    if (!year) continue;
-    for (const [cur, t] of Object.entries(slot.byCurrency || {})) {
-      if (!t || typeof t !== 'object') continue;
-      const base = { year, month, currency: cur || undefined, account: 'cash', archived: true };
-      if (Number(t.in) > 0) out.push({ ...base, id: `archived:${year}-${month}:${cur}:in`, delta: Number(t.in) });
-      if (Number(t.out) > 0) out.push({ ...base, id: `archived:${year}-${month}:${cur}:out`, delta: -Number(t.out) });
-      if (Number(t.bizRevenue) > 0) out.push({ ...base, id: `archived:${year}-${month}:${cur}:biz`, delta: Number(t.bizRevenue), bizRevenue: true });
-    }
-  }
-  return out;
-}
-function financeCashEntries(S) {
-  const entries = Array.isArray(S.ledger) ? S.ledger : [];
-  return entries.filter(e => e && e.category !== 'fx' && (e.account === 'cash' || !e.account)).map(e => entryCurrencyIsCurrent(S, e) ? e : { ...e, delta: entryDelta(S, e) }); /* a pure currency conversion is not money in or out */
-}
-/* Every cash line the money-in / money-out chart counts: the ones still in the ledger, plus the stored month totals of the ones
-   that left it. The cash-balance chart keeps using the live lines, because an archived total has no running balance to plot. */
-function financeChartEntries(S) {
-  const archived = financeArchivedEntries(S).filter(e => !e.bizRevenue).map(e => entryCurrencyIsCurrent(S, e) ? e : { ...e, delta: entryDelta(S, e) });
-  return [...financeCashEntries(S), ...archived];
-}
-
-function financeBuckets(entries) {
-  // Monthly buckets when the history covers a year or less, yearly above
-  // that. Returns { mode, buckets: [{ key, label, income, expenses }], truncated }
-  const months = entries.map(e => ({ y: Number(e.year) || 0, m: Number(e.month) || 1, d: Number(e.delta) || 0 }));
-  if (!months.length) return { mode: 'month', buckets: [], truncated: false };
-  const keys = months.map(x => x.y * 12 + (x.m - 1));
-  const span = Math.max(...keys) - Math.min(...keys);
-  const byKey = new Map();
-  const add = (key, label, d) => {
-    if (!byKey.has(key)) byKey.set(key, { key, label, income: 0, expenses: 0 });
-    const b = byKey.get(key);
-    if (d > 0) b.income += d; else b.expenses += Math.abs(d);
-  };
-  if (span <= 11) {
-    for (const x of months) add(x.y * 12 + (x.m - 1), `${MONTH_NAMES[(x.m - 1) % 12].slice(0, 3)} ${x.y}`, x.d);
-    return { mode: 'month', buckets: [...byKey.values()].sort((a, b) => a.key - b.key), truncated: false };
-  }
-  for (const x of months) add(x.y, String(x.y), x.d);
-  let buckets = [...byKey.values()].sort((a, b) => a.key - b.key);
-  let truncated = false;
-  if (buckets.length > 24) { buckets = buckets.slice(-24); truncated = true; }
-  return { mode: 'year', buckets, truncated };
-}
-
-function financeGroupedBarSvg(S, buckets, opts) {
-  const W = 760, H = 196, padL = 10, padR = 10, padT = 30, padB = 24;
-  const maxV = Math.max(1, ...buckets.map(b => Math.max(b.income, b.expenses)));
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const gw = plotW / buckets.length;
-  const barW = Math.max(6, Math.min(30, gw * 0.30));
-  const yFor = v => (padT + plotH - (v / maxV) * plotH).toFixed(1);
-  const bars = buckets.map((b, i) => {
-    const cx = padL + gw * (i + 0.5);
-    const inH = Math.max(0, (b.income / maxV) * plotH);
-    const exH = Math.max(0, (b.expenses / maxV) * plotH);
-    return `
-      <g data-bucket="${esc(b.label)}" data-income="${Math.round(b.income)}" data-expenses="${Math.round(b.expenses)}">
-        <rect x="${(cx - barW - 2).toFixed(1)}" y="${yFor(b.income)}" width="${barW.toFixed(1)}" height="${inH.toFixed(1)}" style="fill:var(--chart-green)" rx="2"/>
-        <rect x="${(cx + 2).toFixed(1)}" y="${yFor(b.expenses)}" width="${barW.toFixed(1)}" height="${exH.toFixed(1)}" style="fill:var(--chart-terracotta)" rx="2"/>
-      </g>`;
-  }).join('');
-  return `
-    <svg viewBox="0 0 ${W} ${H}" width="100%" height="180" role="img" aria-label="${esc(opts.ariaLabel)}" style="background:var(--bg-chart);border:1px solid var(--line-soft);border-radius:8px;display:block">
-      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" style="stroke:var(--chart-grid)"/>
-      ${bars}
-    </svg>${(() => {
-      /* Labels are page text at a readable size, not svg text scaled down with the chart: first, highest and last period only. */
-      const hi = buckets.reduce((bi, b, i) => (b.income > buckets[bi].income ? i : bi), 0);
-      const picks = [...new Set([0, hi, buckets.length - 1])].sort((x, y) => x - y);
-      const part = (b) => `${esc(b.label)}: ${b.income > 0 ? `in ${esc(formatMoney(b.income, S.country))}` : ''}${b.income > 0 && b.expenses > 0 ? ', ' : ''}${b.expenses > 0 ? `out ${esc(formatMoney(b.expenses, S.country))}` : ''}${b.income <= 0 && b.expenses <= 0 ? 'nothing' : ''}`;
-      return `<div class="chart-labels" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:0.78rem;margin-top:4px;color:var(--ink-secondary)">${picks.map(i => `<span>${part(buckets[i])}</span>`).join('')}</div>`;
-    })()}`;
-}
-
-function financeLineSvg(S, pts, opts) {
-  // pts: [{ label, value }] in chronological order. Honest flat-line guard:
-  // callers only call this with >= 2 points.
-  const W = 760, H = 170, padL = 10, padR = 10, padT = 28, padB = 24;
-  const vals = pts.map(p => p.value);
-  const minV = Math.min(...vals), maxV = Math.max(...vals);
-  const span = (maxV - minV) || 1;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const xFor = i => (padL + (pts.length === 1 ? plotW / 2 : (i / (pts.length - 1)) * plotW)).toFixed(1);
-  const yFor = v => (padT + plotH - ((v - minV) / span) * plotH).toFixed(1);
-  const points = pts.map((p, i) => `${xFor(i)},${yFor(p.value)}`).join(' ');
-  const dots = pts.map((p, i) => `<circle cx="${xFor(i)}" cy="${yFor(p.value)}" r="3" style="fill:${opts.color}" data-point-label="${esc(p.label)}" data-point-value="${Math.round(p.value)}"/>`).join('');
-  return `
-    <svg viewBox="0 0 ${W} ${H}" width="100%" height="160" role="img" aria-label="${esc(opts.ariaLabel)}" style="background:var(--bg-chart);border:1px solid var(--line-soft);border-radius:8px;display:block">
-      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" style="stroke:var(--chart-grid)"/>
-      <polyline fill="none" style="stroke:${opts.color}" stroke-width="2.2" points="${points}"/>
-      ${dots}
-    </svg>${(() => {
-      const hi = pts.reduce((bi, p, k) => (p.value > pts[bi].value ? k : bi), 0);
-      /* v223 - ONE LABEL PER MONTH. The highest point and the last point can fall in the same
-         month (his May 1998 held both the peak and the closing balance), which printed the month
-         twice with two figures. Keep the closing point's label; the caption already names the
-         highest and lowest cash figures. */
-      const picked = [...new Set([0, hi, pts.length - 1])];
-      const kept = [];
-      for (const k of [...picked].sort((a, b) => b - a)) {
-        if (!kept.some(j => pts[j].label === pts[k].label)) kept.push(k);
-      }
-      const picks = kept.sort((x, y) => x - y);
-      return `<div class="chart-labels" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:0.78rem;margin-top:4px;color:var(--ink-secondary)">${picks.map(k => `<span>${esc(pts[k].label)}: ${opts.valueWord ? esc(opts.valueWord) + ' ' : ''}${esc(formatMoney(pts[k].value, S.country))}</span>`).join('')}</div>`;
-    })()}`;
-}
+/* Finance-chart helpers live in financeCharts.js; imported back by identity. */
+import { financeArchivedEntries, financeCashEntries, financeChartEntries, financeBuckets, financeGroupedBarSvg, financeLineSvg } from './financeCharts.js';
 
 function renderFinanceChartsHtml(S) {
   const cashEntries = financeCashEntries(S);
@@ -5791,6 +5672,10 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         const prop = (S.housing?.properties || []).find(p => p.id === l.propId);
         const live = !!(prop && prop.landlord && prop.landlord.tenant && prop.landlord.tenant.personId === l.personId);
         if (live) continue;
+        /* Weak14-E: one receivable, one row. A bare tenant record
+           lost the person link, so the live row and the former
+           row both printed the same debt and write-off button. */
+        if (rows.some(r => r.rec && r.rec.id === l.id)) continue;
         rows.push({ personId: l.personId, prop, t: null, owed: Math.round(Number(l.balance) || 0), rec: l });
       }
       if (!rows.length) return '';
@@ -6088,10 +5973,10 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
 
     ${S.player.age >= 18 ? `
       <div class="card">
-        <p class="muted ui-note-sm" style="margin-top:0">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}${S.money.loans.length ? '' : '. No house or car held against a personal loan.'}</p>
+        ${S.money.loans.length ? `<details class="tap-section" data-panel="fin-active-loans"><summary><span>${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}</span><span class="hud-pill">${esc(formatMoney(S.money.loans.reduce((n, l) => n + (Number(l.balance) || 0), 0), S.country))} remaining</span></summary>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
           <div class="muted ui-mb-2">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'paused while you study, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths} month${l.remainingMonths === 1 ? '' : 's'} left`})</div>
-        `).join('')}
+        `).join('')}</details>` : `<p class="muted ui-note-sm" style="margin-top:0">0 active loans. No house or car held against a personal loan.</p>`}
         <details class="tap-section" data-panel="fin-loans"><summary><span>Personal loans (3 sizes)</span><span class="hud-pill">${(personalLoanRate(S) * 100).toFixed(1)}% a year · paid back over 36 months</span></summary>
         <p class="muted ui-note-sm">No house or car held against it.</p>
         ${[3, 8, 18].map((mult, idx) => {
@@ -6153,7 +6038,7 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
             const limitPlayer = cardLimitInPlayerMoney(S, cc);
             /* v2.12 W6: the card's real use targets the first wishlist item
                its available limit covers — buying it is what the buttons do. */
-            const target = (S.shopWishlist || []).find(w => w.priceLocal <= available);
+            const target = (S.shopWishlist || []).find(w => wishlistPriceLocal(S, w) <= available);
             const perkUsed = cc.perkUsedYear === S.year;
             return `
             <div>
@@ -6539,7 +6424,7 @@ export function renderGettingAroundHtml(S) {
   let right;
   if (cars.length) {
     const fuel = cars.reduce((t, c) => t + monthlyCarFuelCost(S, c), 0);
-    const upkeep = cars.reduce((t, c) => t + (Number(c.monthlyUpkeep) || 0), 0);
+    const upkeep = cars.reduce((t, c) => t + carMonthlyUpkeepLocal(S, c), 0);
     const ins = monthlyAutoInsurancePremium(S);
     const dep = (S.cars || []).reduce((t, c) => t + carValueInPlayerMoney(S, c) * carDepreciationPct(c) / 100, 0); /* stored cars count too, converted at read */
     const total = fuel + upkeep + ins;
@@ -6681,7 +6566,7 @@ export function renderGarageHtml(S) {
             <figcaption>
               <span class="grg-plate mono">${esc(`${c.colorName ? c.colorName + ' ' : ''}${c.name}`)}</span>
               ${facts ? `<span class="grg-facts">${esc(facts)}</span>` : ''}
-              <span class="grg-facts">Resale <strong class="figs">${esc(formatMoney(carValueInPlayerMoney(S, c), S.country))}</strong> · Running costs ${esc(formatMoney(c.moveDecision === 'store' ? 0 : convertCurrency(c.monthlyUpkeep || 0, c.country || S.country, S.country, S.year), S.country))}/mo</span>
+              <span class="grg-facts">Resale <strong class="figs">${esc(formatMoney(carValueInPlayerMoney(S, c), S.country))}</strong> · Running costs ${esc(formatMoney(carMonthlyUpkeepLocal(S, c), S.country))}/mo</span>
               <details class="grg-why"><summary>What you can sell it for</summary><span class="grg-facts">${esc(carResaleNote(resale))}</span></details>
               ${fitLine ? `<span class="grg-facts">${esc(fitLine)}</span>` : ''}
               ${c.ledger ? (() => {
@@ -6766,7 +6651,7 @@ export function renderPetCornerHtml(S) {
               <span class="pcr-tag mono">${esc(pt.name)}</span>
               <span class="pcr-facts">${esc(pt.species)} · Adopted ${pt.adoptedYear} · Age about ${petAgeYears(S, pt)} of about ${petLifespanYears(pt)} years</span>
               <span class="pcr-facts">Health <strong>${Math.round(st.health)}%</strong> · Happiness <strong>${Math.round(st.happiness)}%</strong> · Obedience <strong>${Math.round(st.obedience)}%</strong></span>
-              <span class="pcr-facts">Care &amp; Vet Food <strong class="figs">${esc(formatMoney(Math.round(convertCurrency(pt.upkeepUsd || 25, 'usa', S.country, S.year)), S.country))}/mo</strong></span>
+              <span class="pcr-facts">Care &amp; Vet Food <strong class="figs">${esc(formatMoney(petUpkeepLocal(S, pt), S.country))}/mo</strong></span>
               ${line ? `<span class="pcr-line">${esc(line)}</span>` : ''}
               <span class="pcr-actions">
                 ${S.money.cash < feedCost
@@ -7008,7 +6893,7 @@ ${renderPetCornerHtml(S)}
 
       ${petCatalogFor(S).map(spec => {
         const fee = Math.round(convertCurrency(spec.usd, 'usa', S.country, S.year));
-        const upkeep = Math.round(convertCurrency(spec.upkeepUsd, 'usa', S.country, S.year));
+        const upkeep = petUpkeepLocal(S, spec);
         return `
           <div class="item-row">
             <div class="item-row-main">
@@ -7302,7 +7187,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       ${S.inventory.length > 0 ? `
         <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
           <strong style="font-size:0.83rem;color:var(--brand-emerald)">Owned Possessions & Collectibles (${S.inventory.length}):</strong>
-          ${S.inventory.slice(0, 8).map(inv => {
+          ${S.inventory.map(inv => {
             /* v405 wear-out: condition ages against the catalog working life;
                resale scales with it (appreciating assets never wear). */
             const cond = shopItemCondition(S, inv);
@@ -7317,7 +7202,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
               </div>
               <div class="ui-cluster ui-cluster-tight">
                 ${wears && cond <= 50 ? `<button class="btn btn-sm" data-action="repair-item" data-id="${inv.id}">Repair · ${esc(formatMoney(repairCostLocal(S, inv), S.country))}</button>` : ''}
-                ${inv.category === 'phone' && ((inv.repairCount || 0) >= 2 || (S.year - (inv.boughtYear || S.year)) >= 4) ? `<button class="btn btn-sm" data-action="replace-item" data-id="${inv.id}">Replace phone</button>` : ''}
+                ${inv.category === 'phone' && ((inv.repairCount || 0) >= 2 || (S.year - (inv.boughtYear || S.year)) >= 4) ? (() => { const rq = replaceShopItemQuote(S, inv.id); return rq.ok ? `<button class="btn btn-sm" data-action="replace-item" data-id="${inv.id}">Replace phone · ${esc(formatMoney(rq.due, S.country))} after trade-in</button>` : ''; })() : ''}
                 ${wears && cond === 0 ? `<button class="btn btn-sm" data-action="sell-item-parts" data-id="${inv.id}">Sell for parts · ${esc(formatMoney(partsPayoutLocal(S, inv), S.country))}</button>` : ''}
                 ${!consumable && (cond > 0 || !wears) ? `<button class="btn btn-sm" data-action="sell-item" data-id="${inv.id}">Resell</button>` : ''}
               </div>
@@ -7344,18 +7229,18 @@ function renderShoppingMallSubtabHtml(S, uiState) {
       ${(S.shopWishlist || []).length > 0 ? `
         <div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)">
           <strong style="font-size:0.83rem;color:var(--brand-emerald)">Saved For Later: Your Wishlist (${S.shopWishlist.length}):</strong>
-          ${S.shopWishlist.map(w => `
+          ${S.shopWishlist.map(w => { const wPrice = wishlistPriceLocal(S, w); return `
             <div class="item-row">
               <div class="item-row-main">
                 <strong>${esc(w.name)}</strong>
-                <span>${esc(formatMoney(w.priceLocal, S.country))} · ${S.money.cash >= w.priceLocal ? '✓ You can afford this now' : `Need ${esc(formatMoney(w.priceLocal - S.money.cash, S.country))} more`}</span>
+                <span>${esc(formatMoney(wPrice, S.country))} · ${S.money.cash >= wPrice ? '✓ You can afford this now' : `Need ${esc(formatMoney(wPrice - S.money.cash, S.country))} more`}</span>
               </div>
               <div class="ui-cluster ui-cluster-tight">
-                ${(S.inventory || []).some(inv => inv.catalogId === w.catalogId) ? '<button class="btn btn-sm" disabled>Owned</button>' : S.money.cash >= w.priceLocal ? `<button class="btn btn-sm btn-primary" data-action="buy-shop-item" data-id="${w.catalogId}" data-pay="cash">Buy Now</button>` : ''}
+                ${(S.inventory || []).some(inv => inv.catalogId === w.catalogId) ? '<button class="btn btn-sm" disabled>Owned</button>' : S.money.cash >= wPrice ? `<button class="btn btn-sm btn-primary" data-action="buy-shop-item" data-id="${w.catalogId}" data-pay="cash">Buy Now</button>` : ''}
                 <button class="btn btn-sm" data-action="remove-shop-wishlist" data-id="${w.catalogId}">Remove</button>
               </div>
             </div>
-          `).join('')}
+          `; }).join('')}
         </div>
       ` : ''}
 
@@ -7809,8 +7694,8 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
         <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal record' : (S.legal.cases || []).some(c => c.status === 'charged') ? 'Charged · no record yet' : 'No court record'}</span>
       </div>
       ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Charged, waiting on your decision'}</p>`).join('')}
-      ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?'Waiting for the hearing · '+Math.max(0,x.dueAt-S.year*12-S.month)+' month'+(Math.max(0,x.dueAt-S.year*12-S.month)===1?'':'s'):x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'You let it go':'Looked at · the money cannot be collected'}</p>`).join('')}
-      ${(() => { const none = CIVIL_LAWSUITS.filter(su => !civilClaimQuote(S, su.id).available); return none.length === CIVIL_LAWSUITS.length ? '<p class="muted">No dispute is on file. A case shows here when someone broke a deal and you can prove the loss.</p>' : ''; })()}
+      ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?(Number.isFinite(Number(x.dueAt))?'Waiting for the hearing · '+Math.max(0,x.dueAt-S.year*12-S.month)+' month'+(Math.max(0,x.dueAt-S.year*12-S.month)===1?'':'s'):'Waiting for the hearing · date not recorded'):x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'You let it go':'Looked at · the money cannot be collected'}</p>`).join('')}
+      ${(() => { const quotes = CIVIL_LAWSUITS.map(su => civilClaimQuote(S, su.id)); const expired = quotes.find(q => q.tooOld); if (expired) return `<p class="muted">${esc(expired.reason)}</p>`; return quotes.every(q => !q.available) ? '<p class="muted">No dispute is on file. A case shows here when someone broke a deal and you can prove the loss.</p>' : ''; })()}
       ${CIVIL_LAWSUITS.map(su => {
         const fee = Math.round(convertCurrency(su.lawyerFeeUsd, 'usa', S.country, S.year));
         const claim=civilClaimQuote(S,su.id);
@@ -7826,7 +7711,7 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
           <div class="item-row">
             <div class="item-row-main">
               <strong>${esc(su.label)}</strong>
-              <span class="muted">No dispute on file</span>
+              <span class="muted">${esc(claim.reason || 'No dispute on file')}</span>
             </div>
           </div>
         `;
@@ -7852,7 +7737,7 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
         })()}</p>
       ${isInJail(S) ? `<p class="muted">You are inside for ${jailMonthsLeft(S)} more month${jailMonthsLeft(S) === 1 ? '' : 's'}. Nothing on this card is available until you are out.</p>` : ''}
       ${(V1_CRIMES || []).map(cr => actionRowHtml({ title: cr.label,
-        detailHtml: `<span>You would be caught about 1 time in ${Math.max(1, Math.round(1 / (cr.risk || 0.35)))}.</span>` + (() => {
+        detailHtml: `<span>You would be caught about 1 time in ${Math.max(1, Math.round(1 / crimeRiskFor(S, cr)))} (modelled).</span>` + (() => {
               const price = crimeConvictionPreview(S, cr.id);
               if (!price) return '';
               /* Fine and months in one sentence, before the button: nobody presses
@@ -7861,8 +7746,8 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
               return `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))}${inside}, and a criminal record on file.${S.career.employed && !isInJail(S) ? ' Your job goes too.' : ''}</span>`;
             })(),
         action: 'commit-crime', id: cr.id, label: 'Go through with it',
-        disabled: !(S.player.age >= (cr.minAge || 16) && !isInJail(S)),
-        lockHtml: S.player.age < (cr.minAge || 16) ? lockReason(`This opens at ${cr.minAge || 16}`, `You are ${S.player.age}`) : '' })).join('')}
+        disabled: !!crimeBlock(S, cr),
+        lockHtml: crimeBlock(S, cr) ? lockReason(crimeBlock(S, cr), '') : '' })).join('')}
       </details>
     </div>
   `;
