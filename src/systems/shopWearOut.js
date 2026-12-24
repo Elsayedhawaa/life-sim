@@ -22,7 +22,7 @@
    this file imports shopItemPriceLocal/resellInventoryItem back from it. ES
    modules tolerate the cycle because every use is inside a function body.
    ========================================================================== */
-import { SHOP_MEGA_CATALOG } from '../data/megaCarsAndShop.js';
+import { SHOP_MEGA_CATALOG, brandStockedIn } from '../data/megaCarsAndShop.js';
 import { recordJournal, queueScene, walletMove } from '../core/schema.js';
 import { formatMoney, aboutMoney } from '../data/countries.js';
 import { purchase } from './economyEngine.js';
@@ -89,11 +89,16 @@ export function conditionWord(c) {
 }
 
 /* What a Resell actually pays. Appreciating assets ignore condition (gold
-   does not wear); consumables have no second-hand market at all (nobody
-   buys a half-used dish soap); everything else scales with condition. */
+   does not wear), but a dealer does not buy at the retail value either:
+   the buy-back spread below (modelled, my tuning) is what stops a watch
+   bought in the morning selling back at full price in the afternoon,
+   pocketing the card perk and cashback on every cycle. Consumables have
+   no second-hand market at all (nobody buys a half-used dish soap);
+   everything else scales with condition. */
+export const COLLECTIBLE_BUYBACK_PCT = 85; /* TUNED dealer spread */
 export function effectiveResaleLocal(S, inv) {
   if (!inv) return 0;
-  if (inv.appreciates) return Math.max(0, Math.round(inv.valueLocal || 0));
+  if (inv.appreciates) return Math.max(0, Math.round((inv.valueLocal || 0) * COLLECTIBLE_BUYBACK_PCT / 100));
   if (isConsumableItem(catalogEntryFor(inv))) return 0;
   return Math.max(0, Math.round((inv.valueLocal || 0) * shopItemCondition(S, inv) / 100));
 }
@@ -136,18 +141,37 @@ export function repairShopItem(S, invId) {
 }
 
 /* Replace a phone (or any worn item) with the current catalogue model:
-   the record becomes the new item, repairs reset, age resets. */
-export function replaceShopItem(S, invId) {
+   the record becomes the new item, repairs reset, age resets. The quote
+   is the one owner of the figures: the button prints it, the charge
+   takes it. A replacement is a model a shop here actually stocks this
+   year (the till's own brand rule), never a second copy of a durable
+   already owned, and a worn-out trade-in is worth at least its parts
+   price. Collectibles and consumables are not replaced: one is sold,
+   the other is used up. */
+export function replaceShopItemQuote(S, invId) {
   const inv = (S.inventory || []).find(x => x.id === invId);
   if (!inv) return { ok: false, msg: 'Item not found.' };
+  if (inv.appreciates) return { ok: false, msg: `${inv.name} is a collectible. Sell it or keep it; a shop does not replace it.` };
+  if (isConsumableItem(catalogEntryFor(inv))) return { ok: false, msg: `${inv.name} is a consumable. It gets used up and bought again, not replaced.` };
+  const ownedElsewhere = new Set((S.inventory || []).filter(x => x.id !== inv.id).map(x => x.catalogId));
   const candidates = SHOP_MEGA_CATALOG.filter(i => i.category === inv.category
-    && Number(i.yearFrom || 0) <= S.year && (i.yearTo == null || Number(i.yearTo) >= S.year))
+    && !i.appreciates && !isConsumableItem(i) && !ownedElsewhere.has(i.id)
+    && brandStockedIn(i.brand, S.country, S.year)
+    && (i.timeless || (typeof i.yearFrom === 'number' && i.yearFrom <= S.year
+      && !(i.monthFrom && S.year === i.yearFrom && (S.month || 1) < i.monthFrom)
+      && (i.yearTo == null || Number(i.yearTo) >= S.year))))
     .slice().sort((a, b) => Number(b.yearFrom || 0) - Number(a.yearFrom || 0));
-  const next = candidates[0] || catalogEntryFor(inv);
-  if (!next) return { ok: false, msg: 'No replacement is on sale this year.' };
+  const next = candidates[0] || null;
+  if (!next) return { ok: false, msg: 'No replacement is on sale here this year.' };
   const price = shopItemPriceLocal(S, next);
-  const credit = effectiveResaleLocal(S, inv);
-  const due = Math.max(0, price - credit);
+  const credit = Math.max(effectiveResaleLocal(S, inv),
+    shopItemCondition(S, inv) <= 0 ? partsPayoutLocal(S, inv) : 0);
+  return { ok: true, inv, next, price, credit, due: Math.max(0, price - credit) };
+}
+export function replaceShopItem(S, invId) {
+  const q = replaceShopItemQuote(S, invId);
+  if (!q.ok) return q;
+  const { inv, next, price, due } = q;
   const paid = purchase(S, due, `Replaced ${inv.name} with ${next.brand} ${next.name}`, 'cash', { category: 'lifestyle' });
   if (!paid.ok) return paid;
   const oldName = inv.name;

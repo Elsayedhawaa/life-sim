@@ -31,7 +31,7 @@ import { formatMoney, aboutMoney } from '../data/countries.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { CARS_MEGA_CATALOG, carSoldInCountry, carOnShowroomFloor } from '../data/megaCarsAndShop.js';
 import { egyAvailabilityFor } from '../data/egyptShowroomAvailability.js';
-import { finalizeCarPurchase, carDepreciationPct, autoLoanTerms, carRegistrationQuote } from './economyEngine.js';
+import { finalizeCarPurchase, carDepreciationPct, autoLoanTerms, carRegistrationQuote, carUpkeepQuoteLocal } from './economyEngine.js';
 import { recordJournal } from '../core/schema.js';
 
 /* FNV-1a, same pattern as carBreakdowns: deterministic, no random-stream draw. */
@@ -149,7 +149,7 @@ export function usedListingAt(S, car, slot) {
   const bookLocal = np.egyList ? np.local * usedBookFraction(age, dep * 100) : convertCurrency(car.priceUsd2026 * usedBookFraction(age, dep * 100), 'usa', S.country, S.year);
   const newLocal = np.local;
   const priceLocal = Math.max(50, Math.min(newLocal, Math.max(usedFloorLocal(S), Math.round(bookLocal * condFactor))));
-  const upkeepLocal = Math.max(15, Math.round(convertCurrency((75 + car.priceUsd2026 * 0.003) * clamp(1.9 - condition / 100, 1.0, 1.5), 'usa', S.country, S.year))); /* TUNING, see header */
+  const upkeepLocal = carUpkeepQuoteLocal(S, (75 + car.priceUsd2026 * 0.003) * clamp(1.9 - condition / 100, 1.0, 1.5)); /* TUNING, see header */
   return {
     ref: `${car.id}|${manufYear}`,
     car,

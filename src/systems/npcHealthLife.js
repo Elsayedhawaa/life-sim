@@ -89,6 +89,7 @@ export function relativeTreatmentBillLocal(S) {
     covered: share < 1
   };
 }
+
 function payBillChoice(S, person, bill, text) {
   return {
     label: `Pay the treatment bill (${formatMoney(bill, S.country)})`,
@@ -97,7 +98,6 @@ function payBillChoice(S, person, bill, text) {
     effect: (st) => { if ((Number(st.money?.cash) || 0) < bill) return; walletMove(st, -bill, `Treatment for ${person.firstName}`, 'family'); recordMemory(st, person, 'helped_money', `You paid ${formatMoney(bill, st.country)} for treatment after the accident.`, { affection: 10, trust: 8 }); recordJournal(st, text + ` You paid the bill.`, 'family'); }
   };
 }
-
 
 /* A card for a relative's diagnosis, serious injury or recovery. It is built
    from the record just written and only for that event, so it appears once
