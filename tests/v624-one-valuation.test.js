@@ -52,6 +52,12 @@ assert.equal(computeNetWorthLocal(S) - nwAfter, -17970, 'and net worth fell by e
   shop.lastPL = { year: 2026, month: 3, net: -500 };
   const parts = businessValueParts(shop, T);
   assert.equal(parts.account, 0, 'a shop has no company account');
-  assert.equal(parts.value, Math.round(shop.capitalInvested * 0.7) + parts.cash + parts.assets, 'a losing shop is its asset line and cash');
+  /* weak7-A rule: the sale value is an SDE multiple, not capital PLUS a
+     multiple. A losing shop is its asset floor (0.5 x capital, the salvage
+     line) plus cash and assets, and the earnings line adds nothing on top. */
+  assert.equal(parts.value, Math.round(shop.capitalInvested * 0.5) + parts.cash + parts.assets,
+    'a losing shop is its asset floor (0.5 x capital) and cash, not 0.7 x capital plus a multiple');
+  assert.equal(parts.floor, Math.round(shop.capitalInvested * 0.5), 'the floor is the 0.5 x capital salvage line');
+  assert.equal(parts.earnings, 0, 'a losing average earns nothing above the floor');
 }
 console.log('ok v624 one valuation');
