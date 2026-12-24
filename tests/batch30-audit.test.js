@@ -76,7 +76,7 @@ function play(country, birth, tier, seed, stopYear, siblingCount) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm', siblingCount });
   ensureExtendedState(S); S.pacing = 'yearly';
   for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
-    if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+    if (S.activeScene) resolveActiveSceneChoice(S, i % (S.activeScene.choices?.length || 3));
     /* A recruiter offer stops the skip until it is answered, exactly as
        a scene does; the seeded driver answers it (declines) or the life
        freezes in the offer month and never reaches the stop year. */
