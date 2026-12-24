@@ -40,7 +40,7 @@ export function getAllKnownLivingPeople(S) {
 const PAST_TENSE_VERBS = new Set(['told','said','gave','went','kept','took','made','paid','sent','wrote','left','met','brought','spoke','held','drove','ran','taught','thought','fought','built','bought','caught','chose','came','did','drew','ate','fell','felt','found','got','had','heard','hid','hit','knew','led','lent','lost','meant','put','read','rode','rose','saw','sold','sat','slept','spent','stood','swore','threw','understood','wore','won','stayed','moved','reached','promised','called','visited','helped']);
 
 export function rememberDeed(S, person, kind, summary, impact = {}) {
-  if (!person || !person.rel) return;
+  if (!person || !person.rel || person.alive === false) return; /* the dead form no new memories and their regard does not move */
   /* A generic 'event' memory used to store the button label as the memory ("Tell Aya and replace them"). Say what it is: a decision the player made. */
   if (kind === 'event' && typeof summary === 'string' && summary && !/[.!?]$/.test(summary) && !/^You /.test(summary)) {
     /* A deed already written in the past tense ("Promised to stay in touch")
@@ -53,7 +53,11 @@ export function rememberDeed(S, person, kind, summary, impact = {}) {
     const low = /^[A-Z][a-z]/.test(bare) ? bare[0].toLowerCase() + bare.slice(1) : bare;
     summary = past ? `You ${low}.` : `You decided to ${low}.`;
   }
-  person.rel.memories.unshift({
+  /* The same deed written twice in one month is one memory, not two
+     identical lines crowding the five a person keeps. The caller's
+     effect on regard still applies below. */
+  const duplicate = (person.rel.memories || []).some(m => m.kind === kind && m.summary === summary && m.year === S.year && m.month === S.month);
+  if (!duplicate) person.rel.memories.unshift({
     id: nextId(S, 'mem'),
     year: S.year,
     month: S.month,
@@ -66,7 +70,7 @@ export function rememberDeed(S, person, kind, summary, impact = {}) {
   });
   /* v2.15 W5 — a person keeps at most 5 memories; the oldest small
      one is forgotten, a defining one never is (pruneMemories). */
-  pruneMemories(person);
+  if (!duplicate) pruneMemories(person);
 
   if (impact.affection) person.rel.affection = clamp(person.rel.affection + impact.affection);
   if (impact.respect) person.rel.respect = clamp(person.rel.respect + impact.respect);
@@ -75,7 +79,7 @@ export function rememberDeed(S, person, kind, summary, impact = {}) {
 }
 
 export function createPromise(S, person, kind, description, amountLocal = 0, monthsDue = 12) {
-  if (!person || !person.rel) return null;
+  if (!person || !person.rel || person.alive === false) return null;
   const dueYear = S.year + Math.max(1, Math.round(monthsDue / 12));
   const dueMonth = S.month;
   const p = {
@@ -96,6 +100,7 @@ export function createPromise(S, person, kind, description, amountLocal = 0, mon
 
 export function fulfillPromise(S, person, promiseId) {
   if (!person) return { ok: false, reason: 'Person not found.' };
+  if (person.alive === false) return { ok: false, reason: `${person.firstName} has died; a promise to them cannot be paid into a dead record.` };
   const pr = person.rel.promises.find(x => x.id === promiseId && x.status === 'open');
   if (!pr) return { ok: false, reason: 'No open promise found.' };
 
@@ -1048,16 +1053,21 @@ function npcDivorce(S, person) {
   if (sharia) {
     splitLine = 'Under Sharia family law, each kept the savings in their own name.';
   } else {
-    const total = Math.max(0, Number(person.career.savingsLocal) || 0) + Math.max(0, Number(spouse.career.savingsLocal) || 0);
+    /* Savings sit in each home's own currency: convert before adding,
+       split, then convert the spouse's half back into their money. */
+    const personCountry = person.residenceCountry || S.country;
+    const spouseCountry = spouse.residenceCountry || S.country;
+    const spouseInPersonMoney = convertCurrency(Math.max(0, Number(spouse.career.savingsLocal) || 0), spouseCountry, personCountry, S.year);
+    const total = Math.max(0, Number(person.career.savingsLocal) || 0) + spouseInPersonMoney;
     const half = Math.round(total / 2);
     person.career.savingsLocal = half;
-    spouse.career.savingsLocal = total - half;
+    spouse.career.savingsLocal = Math.round(convertCurrency(total - half, personCountry, spouseCountry, S.year));
     const place = countryInSentence(person.residenceCountry || S.country);
     splitLine = `Under the civil law in ${place}, their savings were split evenly.`;
   }
   const kids = npcChildrenOf(S, person).filter(k => k.age < 18);
   const kidsLine = kids.length
-    ? ` Their ${kids.length === 1 ? 'child' : 'children'} ${kids.slice(0, 2).map(k => k.firstName).join(' and ')} will split their time between both parents now.`
+    ? ` Their ${kids.length === 1 ? 'child' : 'children'} ${kids.map(k => k.firstName).join(', ').replace(/, ([^,]*)$/, ' and $1')} will split their time between both parents now.`
     : '';
   const years = person.marriageYear != null ? S.year - person.marriageYear : 0;
   const yearsLine = years > 0 ? ` after ${years} year${years === 1 ? '' : 's'} of marriage` : '';
@@ -1927,6 +1937,19 @@ export function handleNpcDeath(S, person) {
     }
   }
 
+  /* Children who lived with the parent who just died now live with
+     you full time, when they are in your country: no child stays
+     recorded in a dead parent's household, eating three nights in
+     fourteen at yours. Abroad, their home is not guessed. */
+  for (const cid of S.relations?.childIds || []) {
+    const ch = S.people[cid];
+    if (!ch?.alive || ch.householdWith !== person.id) continue;
+    if (ch.residenceCountry !== S.country) continue;
+    ch.householdWith = 'player';
+    if (ch.custody) { ch.custody = { ...ch.custody, arrangement: 'player', playerNightsPer14: 14 }; }
+    recordJournal(S, `${ch.firstName} now lives with you full time, after ${person.firstName}'s death.`, 'family');
+  }
+
   /* An open stake in the dead man's shop is a claim on his estate, settled
      here in the same death that closes his record — never left for a
      follow-up scene that can no longer name a living uncle. */
@@ -2070,6 +2093,14 @@ export function interactWithPerson(S, personId, action, opts = {}) {
   }
   if (repeated) {
     noteSocialContact(S, p);
+    /* One small repeat gain a month, like repeatTalkReward: tapping
+       the same button twenty times is not twenty afternoons. */
+    if (!S.cooldowns) S.cooldowns = {};
+    const repeatRewardKey = `interact_repeat_reward_${p.id}`;
+    if ((S.cooldowns[repeatRewardKey] || 0) > S.turn) {
+      return { ok: true, msg: `More time with ${p.firstName}. You have already caught up properly this month, so nothing more changes.` };
+    }
+    S.cooldowns[repeatRewardKey] = S.turn + 1;
     rememberDeed(S, p, 'visited', `More time together.`, { affection: 1 });
     return { ok: true, msg: `More time with ${p.firstName}. It is nice, but you already caught up this month, so little changes.` };
   }
@@ -2110,7 +2141,8 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   if (action === 'financial_support') {
     if (S.player.age < 18) return { ok: false, msg: 'Adults only.' };
-    const supportAmt = eraLocalCost(cObj.monthlyBasket2026.rentModest, S.country, S.year);
+    if (oncePerTurn(S, `support_sent_${p.id}`)) return { ok: false, msg: `You already sent ${p.firstName} support this month.` };
+    const supportAmt = supportAmountLocal(S);
     if (S.money.cash < supportAmt) return { ok: false, msg: `Need ${formatMoney(supportAmt, S.country)} in cash.` };
     spendEnergy(); /* v2.15 W3 */
     walletMove(S, -supportAmt, `Financial support sent to ${p.fullName}`, 'family');
@@ -2125,6 +2157,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   if (action === 'ask_for_help') {
     if (S.player.age < 18) return { ok: false, msg: 'Your household already covers your childhood needs.' };
+    if (oncePerTurn(S, `ask_help_${(p.id === S.relations?.fatherId || p.id === S.relations?.motherId) ? 'parents' : p.id}`)) return { ok: false, msg: `You already asked ${p.firstName} for help this month.` };
     /* A parent is one half of one household: asking mother or father reads
        the same decision, with the same reason. Never opposite answers. */
     if (p.id === S.relations?.fatherId || p.id === S.relations?.motherId) { spendEnergy(); return askParentsHousehold(S, p, { amountLocal: opts.amountLocal, purpose: opts.purpose, rememberDeed }); }
@@ -2154,6 +2187,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   if (action === 'reconcile') {
     if (p.rel.resentment <= 10) return { ok: false, msg: 'There is no bad blood to clear.' };
+    if (oncePerTurn(S, `reconcile_${p.id}`)) return { ok: false, msg: `You already cleared the air with ${p.firstName} this month. Let it settle.` };
     spendEnergy(); /* v2.15 W3 */
     p.rel.resentment = clamp(p.rel.resentment - 22);
     p.rel.trust = clamp(p.rel.trust + 6);
@@ -2359,6 +2393,10 @@ export function giftableShopItems(S) {
       && i.priceUsd2026 >= 5 && i.priceUsd2026 <= 200)
     .map(i => ({ ...i, priceLocal: Math.max(5, Math.round(convertCurrency(i.priceUsd2026, 'usa', S.country, S.year))) }))
     .sort((a, b) => a.priceLocal - b.priceLocal);
+}
+/* Send Support: the amount on the button is the amount charged. */
+export function supportAmountLocal(S) {
+  return eraLocalCost(getCountry(S.country).monthlyBasket2026.rentModest, S.country, S.year);
 }
 export function cashGiftAmountLocal(S) {
   return eraLocalCost(getCountry(S.country).monthlyBasket2026.foodAdult * 0.45, S.country, S.year);

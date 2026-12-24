@@ -1882,6 +1882,18 @@ export function getMergedCareerTracks(year = 2026, country = null) {
   for (const id of Object.keys(ERA_TRACK_START)) {
     if (year < Number(trackStartFor(id, country))) delete map[id];
   }
+  /* Weak12 slice D: the era field travels with the board row. TRACK_ERA_FIELDS
+     held every track's first year, but merged rows carried none of it, so a
+     screen could not say when a tech niche opens without re-deriving the
+     gate. availableFrom here is the binding year for this country. */
+  for (const tr of Object.values(map)) {
+    const era = TRACK_ERA_FIELDS[tr.id];
+    if (era) {
+      tr.availableFrom = Math.max(era.availableFrom || 1960, trackStartFor(tr.id, country) || 1960);
+      if (era.availableUntil) tr.availableUntil = era.availableUntil;
+      tr.eraBasis = era.basis;
+    }
+  }
   return map;
 }
 

@@ -464,8 +464,8 @@ export function renderChargesCardHtml(S) {
       const b = insuranceClaimBreakdown(S, p, d);
       const claimLine = d.tenantCaused
         ? 'Tenant-caused: it comes out of the deposit at the end, not insurance.'
-        : b.claimLocal > 0 ? insuranceClaimWords(S, p, d)
-        : 'No cover pays for this. A proper fix is your bill in full.';
+        : insuranceClaimWords(S, p, d)
+          || 'No cover pays for this. A proper fix is your bill in full.';
       /* A tenanted home already carries these fix buttons on its
          landlord card above; a home you live in, an empty home and a
          holiday let had none once the scene was gone, so the buttons

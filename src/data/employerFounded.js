@@ -493,6 +493,38 @@ export const EMPLOYER_FOUNDED = [
   ['Apache Egypt', 1996], // safe later year: Apache entered Egypt with the Qarun acquisition in 1996
   ['Saudi Aramco', 1988], // real: Aramco took the Saudi Aramco name in 1988
   ['SNC-Lavalin', 1991], // real: SNC and Lavalin merged as SNC-Lavalin in 1991
+  /* Weak12 slice D: real firms replacing generic emerging-tech placeholders in aus/sgp/bra, plus present-day names that leaked onto early boards (Westpac 1982, merged hospital names, Aspen before its parent existed). */
+  ['Data#3', 1984], // real: Australian IT services firm founded 1984
+  ['Dicker Data', 1978], // real: founded 1978
+  ['MYOB', 1991], // real: founded in Australia in 1991
+  ['CyberCX', 2019], // real: formed in 2019 from Australian security firms
+  ['NEXTDC', 2010], // real: founded 2010
+  ['Macquarie Telecom', 1992], // real: founded 1992 (now Macquarie Technology Group; pool keeps the earlier name)
+  ['NCS Group', 1981], // real: founded 1981 as National Computer Systems, Singapore
+  ['CrimsonLogic', 1988], // real: founded in Singapore in 1988
+  ['Ensign InfoSecurity', 2018], // real: formed in Singapore in 2018
+  ['Singtel', 1992], // real: corporatised as Singapore Telecom in 1992
+  ['Stefanini', 1987], // real: founded in Brazil in 1987
+  ['CI&T', 1995], // real: founded in Campinas in 1995
+  ['TOTVS', 1983], // real: founded in São Paulo in 1983
+  ['Tempest Security', 2000], // real: founded in Brazil in 2000
+  ['Locaweb', 1998], // real: founded in São Paulo in 1998
+  ['Aspen Pharmacare Australia', 1997], // safe later year: parent Aspen Pharmacare founded 1997, so the Australian arm cannot predate it; it stood on a 1990 board
+  ['Westpac', 1982], // real: Bank of New South Wales took the Westpac name in 1982; it stood on a 1960 board
+  ['Lojas Renner', 1965], // real: Lojas Renner founded as a separate company in 1965
+  ['Turkish Airlines Technic', 2006], // real: established as a separate company in 2006; it stood on a 1990 board
+  ['Westminster Academy', 2006], // real: the London academy opened in 2006; it stood on a 1990 board
+  ['Karolinska University Hospital', 2004], // real: formed in 2004 by merging Karolinska Hospital and Huddinge University Hospital; the merged name stood on a 1960 board
+  ['Sahlgrenska University Hospital', 1997], // real: formed in 1997 by merging Gothenburg's hospitals under one name; it stood on a 1960 board
+  ['Geneva University Hospitals', 1995], // real: HUG created in 1995 from Geneva's public hospitals
+  ['Modern English School Cairo', 1990], // real: founded in Cairo in 1990
+  ['Nesma & Partners', 1981], // real: founded in Saudi Arabia in 1981
+  ['Petrojet', 1975], // real: Petroleum Projects and Technical Consultations Company founded 1975
+  ['Nobel İlaç', 1964], // real: founded in Turkey in 1964
+  ['Apotex', 1974], // real: founded in Canada in 1974
+  ['Chevron', 1984], // real: Standard Oil of California took the Chevron name in 1984
+  ['Enbridge', 1998], // real: Interprovincial Pipe Line took the Enbridge name in 1998; it stood on a 1990 board
+  ['ICA Gruppen', 2013], // real: Hakon Invest took the ICA Gruppen name in 2013; it stood on a 1990 board
 ];
 /* country-gaps-d: every employer name in the pools (EMPLOYERS in institutions.js, V1_COMPANIES_BY_COUNTRY
    and EXTRA_REAL_COMPANIES in megaCareerEduMedical.js - the sources employerCandidates and employerSeedMap
@@ -538,7 +570,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Animal Hospital Egypt", 'unverified'],
   ["ANU", 'unverified'],
   ["AP-HP", 'unverified'],
-  ["Apotex", 'unverified'],
   ["Arab Contractors", 'unverified'],
   ["Arabtec Construction", 'gated-in-pool'],
   ["Aramco", 'unverified'],
@@ -548,7 +579,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["As-Salam International", 'unverified'],
   ["Asec Company", 'unverified'],
   ["ASML Veldhoven", 'gated-in-pool'],
-  ["Aspen Pharmacare Australia", 'unverified'],
   ["AT&T", 'unverified'],
   ["Atlas Copco", 'gated-in-pool'],
   ["Atos", 'gated-in-pool'],
@@ -642,7 +672,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Central Bank of Egypt", 'unverified'],
   ["CGI", 'gated-in-pool'],
   ["Charité Berlin", 'unverified'],
-  ["Chevron", 'unverified'],
   ["Chick-fil-A", 'gated-in-pool'],
   ["Chiomenti", 'gated-in-pool'],
   ["Cipla", 'unverified'],
@@ -723,7 +752,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Emirates", 'gated-in-pool'],
   ["Emirates Telegraph Office", 'unverified'],
   ["EMS Pharma", 'unverified'],
-  ["Enbridge", 'unverified'],
   ["Enterprise Computer Operations", 'unverified'],
   ["Enterprise Data Centre", 'unverified'],
   ["Enterprise Data Processing Centre", 'unverified'],
@@ -767,7 +795,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Fujitsu", 'gated-in-pool'],
   ["G42 Group", 'gated-in-pool'],
   ["GB Auto (Ghabbour)", 'gated-in-pool'],
-  ["Geneva University Hospitals", 'unverified'],
   ["German Civil Service", 'unverified'],
   ["Gide Loyrette Nouel", 'unverified'],
   ["Gleiss Lutz", 'unverified'],
@@ -798,7 +825,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["HUMAIN AI (PIF)", 'gated-in-pool'],
   ["Hyatt Hotels", 'unverified'],
   ["IBM", 'unverified'],
-  ["ICA Gruppen", 'unverified'],
   ["ICL", 'gated-in-pool'],
   ["IIT Bombay", 'unverified'],
   ["IKEA", 'unverified'],
@@ -847,7 +873,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Julius Baer", 'unverified'],
   ["Kaiser Permanente", 'unverified'],
   ["Kärcher", 'gated-in-pool'],
-  ["Karolinska University Hospital", 'unverified'],
   ["Kasr Al Ainy Teaching Hospital", 'unverified'],
   ["Kasr El Aini (public)", 'unverified'],
   ["Keio University Hospital", 'unverified'],
@@ -880,7 +905,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Local Newspaper Press", 'unverified'],
   ["Local Newspaper Printing Press", 'unverified'],
   ["Local Photo Processing Lab", 'unverified'],
-  ["Lojas Renner", 'unverified'],
   ["Lonza", 'unverified'],
   ["Lund University", 'unverified'],
   ["Ma'aden Saudi Arabian Mining", 'gated-in-pool'],
@@ -931,7 +955,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Mitsubishi Heavy Industries", 'unverified'],
   ["MNT-Halan", 'gated-in-pool'],
   ["Mobile Application Studio", 'unverified'],
-  ["Modern English School Cairo", 'unverified'],
   ["Momentum Consulting Engineering", 'unverified'],
   ["Moral & Partners", 'unverified'],
   ["Morgan Stanley", 'unverified'],
@@ -946,7 +969,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Neighbourhood Video Library", 'unverified'],
   ["Neighbourhood Video Shop", 'unverified'],
   ["NEOM", 'gated-in-pool'],
-  ["Nesma & Partners", 'unverified'],
   ["Nestlé", 'gated-in-pool'],
   ["Nestlé Egypt", 'unverified'],
   ["Netherlands · Business Data Processing Unit", 'unverified'],
@@ -966,7 +988,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Nile Travel Bureau", 'unverified'],
   ["Nilgiris", 'gated-in-pool'],
   ["Nintendo", 'unverified'],
-  ["Nobel İlaç", 'unverified'],
   ["NUS", 'unverified'],
   ["NVIDIA", 'gated-in-pool'],
   ["OCBC Bank", 'unverified'],
@@ -983,7 +1004,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Paymob Egypt", 'gated-in-pool'],
   ["PepsiCo Egypt", 'unverified'],
   ["Petrobras", 'unverified'],
-  ["Petrojet", 'unverified'],
   ["Pfizer", 'unverified'],
   ["Pfizer Egypt", 'unverified'],
   ["Pfizer Sweden", 'unverified'],
@@ -1033,7 +1053,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Royal Prince Alfred Hospital", 'unverified'],
   ["Sabancı Holding", 'gated-in-pool'],
   ["Sage Group", 'gated-in-pool'],
-  ["Sahlgrenska University Hospital", 'unverified'],
   ["Sainsbury's", 'unverified'],
   ["Sanwa Bank", 'gated-in-pool'],
   ["Sapienza University", 'unverified'],
@@ -1140,7 +1159,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["TU Delft", 'unverified'],
   ["TU Munich", 'unverified'],
   ["Turkish Airlines", 'gated-in-pool'],
-  ["Turkish Airlines Technic", 'unverified'],
   ["Türkiye İş Bankası", 'unverified'],
   ["UBC", 'unverified'],
   ["UCL", 'unverified'],
@@ -1186,8 +1204,6 @@ export const EMPLOYER_FOUNDED_UNKNOWN = [
   ["Wells Fargo", 'unverified'],
   ["Western Union Telegraph Office", 'unverified'],
   ["WestJet", 'gated-in-pool'],
-  ["Westminster Academy", 'unverified'],
-  ["Westpac", 'unverified'],
   ["Wipro", 'unverified'],
   ["Woolworths", 'unverified'],
   ["Würth Group", 'gated-in-pool'],

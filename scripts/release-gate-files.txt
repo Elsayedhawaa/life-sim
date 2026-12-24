@@ -439,3 +439,8 @@ weak11-c-visas.test.js
 weak11-d-catalogue.test.js
 weak11-e-probes-ui.test.js
 audit-stop-advance-fault.test.js
+weak12-a-business-decisions.test.js
+weak12-b-health-medical.test.js
+weak12-c-family-marriage-soul.test.js
+weak12-d-catalogue-parity.test.js
+weak12-e-probes-ui.test.js

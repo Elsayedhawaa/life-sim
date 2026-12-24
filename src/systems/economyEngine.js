@@ -1312,10 +1312,10 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   const cBasket = getCountry(S.country).monthlyBasket2026;
   S.insurance = S.insurance || {};
   S.insurance.lapse = S.insurance.lapse || {};
-  const premiumStep = (key, label, amount, lapse) => {
+  const premiumStep = (key, label, amount, lapse, onPaid) => {
     if (!(amount > 0)) return 0;
     const st = S.insurance.lapse[key] = S.insurance.lapse[key] || { missed: 0 };
-    if (avail() >= amount) { st.missed = 0; return amount; }
+    if (avail() >= amount) { st.missed = 0; if (onPaid) onPaid(); return amount; }
     st.missed = (Number(st.missed) || 0) + 1;
     if (st.missed >= 2) {
       st.missed = 0;
@@ -1331,7 +1331,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     const paid = premiumStep('health', 'health insurance', amt, () => {
       S.insurance.health = false;
       if (S.medical) S.medical.healthInsurance = !!S.insurance.employerHealth;
-    });
+    }, () => { S.insurance.healthPaidThroughIdx = S.year * 12 + S.month; });
     summary.living += paid; d -= paid;
   }
   /* Batch13: once the player owns a home, home cover is per home
@@ -1340,7 +1340,8 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
      remains only for a player who owns no home (contents cover). */
   if (S.insurance?.home && !(S.housing.properties || []).length) {
     const amt = Math.round(eraLocalCost(cBasket.utilities * 0.28, S.country, S.year));
-    const paid = premiumStep('home', 'home contents insurance', amt, () => { S.insurance.home = false; });
+    const paid = premiumStep('home', 'home contents insurance', amt, () => { S.insurance.home = false; },
+      () => { S.insurance.homePaidThroughIdx = S.year * 12 + S.month; });
     summary.living += paid; d -= paid;
   }
   /* v325 — car insurance bills per car from the cover tier and the
@@ -2551,6 +2552,8 @@ function settleHouseholdMonthRows(S) {
             netDelta -= q.premiumLocal; summary.propIns += q.premiumLocal;
             ins.premiumsPaidLocal = (Number(ins.premiumsPaidLocal) || 0) + q.premiumLocal;
             ins.paidThroughIdx = monthIdx;
+            ins.lastPremiumIdx = monthIdx;
+            ins.lastPremiumPaidLocal = q.premiumLocal;
             if (ins.lapsed) {
               ins.lapsed = false;
               recordJournal(S, `Insurance on ${home.name} is paid again. Cover is back on.`, 'housing');

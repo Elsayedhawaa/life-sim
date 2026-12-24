@@ -1,4 +1,3 @@
-import { swissProcedureFeeLocal } from '../data/consultationFees.js';
 import { cardsOnOffer, cardTierHeader } from '../data/cardEra.js';
 import { creditScore, familyNameCreditPoints, familyNameInterviewPoints } from '../systems/familyName.js';
 import { holdsDegree } from '../systems/qualifications.js';
@@ -177,15 +176,15 @@ import {
   CIVIL_LAWSUITS,
   V1_CRIMES
 } from '../data/megaCareerEduMedical.js';
-import { countryInSentence, generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal, relationLabelText } from '../systems/soulEngine.js';
-import { childOutingCostLocal } from '../systems/marriageFamilyEngine.js';
+import { countryInSentence, generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal, supportAmountLocal, relationLabelText } from '../systems/soulEngine.js';
+import { childOutingCostLocal, childSupportActionCost } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, jobEligibility, employerHealthCover, syncEmployerBenefits, degreeLabel, staffLoanTerms, staffTreatmentEligible, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, trackMinAge, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolBoostWords, schoolGrowthCauseRows, stageSchoolFits, schoolGenderFits, pendingStudyApplication, pendingStudyName } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote } from '../systems/marriageFamilyEngine.js';
 import { securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
-import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost } from '../systems/healthDirectorEngine.js';
+import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, diagnosticFeeLocal, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
@@ -235,7 +234,7 @@ import { renderBusinessWillSection, renderWillHeirSection } from '../systems/bus
 import { isSeriousCondition, treatmentOptions, oddsInWords, treatmentQuoteLine } from '../systems/mortalityModel.js';
 const monthNameOf = (m) => MONTH_NAMES[(Number(m) || 1) - 1] || '';
 import {
-  surgeryEligibility, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
+  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
   activityCostLocal,
   computeZakatDueLocal, zakatBasisLine,
   evaluateGig,
@@ -608,55 +607,10 @@ export function renderStorybookHeroHtml(S) {
    TAB 1: TIMELINE, DAILY ACTIVITIES, GOALS & MEMOIR JOURNAL
    ========================================================================== */
 
-/* v2.12 — journal filter types. A journal entry's stored `category` is
-   mapped onto one of these six types; categories that do not belong to any
-   of them (life, milestone, lifestyle, friends, housing, …) are NOT forced
-   into a wrong type — they fall under "Other", labelled as such. */
-export const JOURNAL_FILTER_TYPES = [
-  { id: 'all', label: 'All entries' },
-  { id: 'family', label: 'Family' },
-  { id: 'money', label: 'Money' },
-  { id: 'health', label: 'Health' },
-  { id: 'career', label: 'Career' },
-  { id: 'business', label: 'Business' },
-  { id: 'world', label: 'World' },
-  { id: 'other', label: 'Other' }
-];
-
-const JOURNAL_CATEGORY_MAP = {
-  family: ['family', 'relationship', 'marriage', 'children'],
-  money: ['money', 'bank', 'investment'],
-  health: ['health'],
-  career: ['career', 'school', 'work'],
-  business: ['business'],
-  world: ['world', 'visa']
-};
-
-export function journalFilterCategory(entry) {
-  const cat = String((entry && entry.category) || '').toLowerCase();
-  for (const [type, cats] of Object.entries(JOURNAL_CATEGORY_MAP)) {
-    if (cats.includes(cat)) return type;
-  }
-  return 'other';
-}
-
-/* v2.12 — pure journal filtering, shared by the render and the tests.
-   type: one of JOURNAL_FILTER_TYPES (or 'all'); query: a word matched
-   against the entry text (case-insensitive); year: a year number, or 'all'. */
-export function applyJournalFilters(entries, { type = 'all', query = '', year = 'all' } = {}) {
-  const q = String(query || '').trim().toLowerCase();
-  const y = year === 'all' || year == null || year === '' ? 'all' : String(year);
-  return (entries || []).filter(e => {
-    if (!e) return false;
-    /* v676 - THE FEED REFUSES A REPAIR (parent ruling, 5 Dec 2026): a migration's own bookkeeping is not a page of his life,
-       and a save written before the repair stopped journalling still holds those sentences. */
-    if (isRepairEntry(e)) return false;
-    if (type && type !== 'all' && journalFilterCategory(e) !== type) return false;
-    if (q && !String(e.text || '').toLowerCase().includes(q)) return false;
-    if (y !== 'all' && String(e.year) !== y) return false;
-    return true;
-  });
-}
+/* Journal filter types and the pure filter live in
+   journalFilters.js; the public names are re-exported by identity. */
+import { JOURNAL_FILTER_TYPES, journalFilterCategory, applyJournalFilters } from './journalFilters.js';
+export { JOURNAL_FILTER_TYPES, journalFilterCategory, applyJournalFilters };
 
 
 /* W123 — the Timeline's shelf of chapters: every life chapter a book on a
@@ -854,7 +808,7 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
   const jType = uiState.journalType || 'all';
   const jQueryRaw = String(uiState.journalQuery || '');
   const jYear = uiState.journalYear == null || uiState.journalYear === '' ? 'all' : String(uiState.journalYear);
-  const journalYears = [...new Set((S.journal || []).map(e => e.year).filter(y => y != null))].sort((a, b) => b - a);
+  const journalYears = [...new Set((S.journal || []).map(e => e?.year).filter(y => y != null))].sort((a, b) => b - a);
   const filteredJournal = applyJournalFilters(S.journal || [], { type: jType, query: jQueryRaw, year: jYear });
   /* v676 - the count on the diary is the count of pages it prints: a repair the save still holds is not one of them. */
   const journalTotal = applyJournalFilters(S.journal || [], {}).length;
@@ -923,15 +877,15 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
       ` : ''}
       ${groups.map(g => `
         <section class="dj-page">
-          <button type="button" class="dj-ribbon mono" data-action="set-journal-year" data-year="${g.year}">${g.year} · Age ${g.age}</button>
+          <button type="button" class="dj-ribbon mono" data-action="set-journal-year" data-year="${g.year ?? 'all'}">${g.year ?? 'Year not recorded'}${g.age != null ? ` · Age ${g.age}` : ''}</button>
           ${g.items.map(it => `
             <div class="dj-entry cat-${esc(it.category || 'life')}">
               <span class="dj-date mono">${it.month ? MONTH_NAMES[(it.month - 1) % 12].slice(0, 3) : '·'}</span>
-              <span class="dj-dot" aria-hidden="true"></span>${esc(countryLevelNarrative(ownYearOff(it),S))}
+              <span class="dj-dot" aria-hidden="true"></span>${esc(countryLevelNarrative(ownYearOff(it),S) || 'Moment not recorded in words.')}
               <span style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;align-items:center">
-                ${JOURNAL_REACTIONS.map(r => `
+                ${it.id ? JOURNAL_REACTIONS.map(r => `
                   <button type="button" class="btn btn-sm ${it.reaction === r ? 'btn-navy' : ''}" data-action="journal-react" data-id="${esc(it.id || '')}" data-reaction="${r}">${r}</button>
-                `).join('')}
+                `).join('') : ''}
                 ${it.reaction ? `<span class="muted ui-note-xs">You felt: ${esc(it.reaction)}</span>` : ''}
               </span>
             </div>
@@ -2351,33 +2305,36 @@ function divorceSummaryHtml(S){
        support by the minor children, and every figure still comes from the
        order the engine wrote. */
   return (S.marriage.divorceOrders||[]).map(o=>{
-    const agreementChildIds=[...new Set([...(o.childIds||[]),
-      ...Object.values(S.people||{}).filter(p=>p&&((p.parentIds||[]).includes(o.spouseId)||((p.parentIds||[]).includes('player')&&['child','son','daughter'].includes(p.role)))).map(p=>p.id)])];
+    /* The order's own children only: a child born later to a new
+       marriage was counted here, so the printed support was not the
+       support the settlement charges. */
+    const agreementChildIds=[...new Set((o.childIds&&o.childIds.length)?o.childIds:Object.values(S.people||{}).filter(p=>p&&(p.parentIds||[]).includes('player')&&(p.parentIds||[]).includes(o.spouseId)&&(!o.year||!p.birthYear||p.birthYear<=o.year)).map(p=>p.id))];
+    const exDead=S.people[o.spouseId]&&!S.people[o.spouseId].alive;
     const kids=agreementChildIds.filter(id=>{try{return supportEligible(o.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive!==false&&S.people[id].age<(o.supportAgeLimit??18);}}).length;
     const allKids=agreementChildIds.filter(id=>S.people[id]).length;
     const money=x=>esc(formatMoney(convertCurrency(x||0,o.country,S.country,S.year),S.country));
     const row=(label,value)=>`<div class="settle-row"><span>${esc(label)}</span><strong>${value}</strong></div>`;
     const mainRows=[
-      row('Support', `${money(o.monthlySupport*kids/Math.max(1,agreementChildIds.length))} a month`),
+      row('Support', exDead?'Ended — the other parent died':`${money(o.monthlySupport*kids/Math.max(1,agreementChildIds.length))} a month`),
       row('Support still owed', money(o.arrears)),
-      row('Who the children live with', esc(`${o.custody==='spouse'?'Other parent':o.custody==='player'?'With you':'Shared'} · ${allKids} ${allKids===1?'child':'children'}${kids!==allKids?`, support still running for ${kids}`:''}`)),
-      row('Paid by', esc(o.payer==='player'?'You':'Other parent'))
+      row('Who the children live with', esc(`${exDead?'Other parent died':o.custody==='spouse'?'Other parent':o.custody==='player'?'With you':'Shared'} · ${allKids} ${allKids===1?'child':'children'}${!exDead&&kids!==allKids?`, support still running for ${kids}`:''}`)),
+      ...(exDead?[]:[row('Paid by', esc(o.payer==='player'?'You':'Other parent'))])
     ].join('');
     const detailRows=[
       row('Legal fees', money(o.legalFees)),
       row('Share paid to former spouse', money(o.spouseAward)),
-      row('Sold', esc((o.soldAssets||[]).map(p=>p.name).join(', ')||'None')),
-      row('Kept', esc((o.keptAssets||[]).map(p=>p.name).join(', ')||'None')),
+      row('Sold', esc((o.soldAssets||[]).map(p=>p.name||'unnamed').join(', ')||'None')),
+      row('Kept', esc((o.keptAssets||[]).map(p=>p.name||'unnamed').join(', ')||'None')),
       row('Also given to former spouse', esc((o.financialTransfers||[]).map(a=>{const what=a.name||({investment:'Investments','business-equity':'A share of the business','private-pension':'Private pension'}[a.kind]||'Money');return what+' '+(a.percent!=null?a.percent+'%':money(a.value));}).join(', ')||'None'))
     ].join('');
     return `<div class="card settle-card">
       <div class="section-head">
         <h2>Family agreement</h2>
-        <span class="hud-pill">Ended ${esc(String(o.year))}</span>
+        <span class="hud-pill">${o.year ? `Ended ${esc(String(o.year))}` : 'End year not recorded'}</span>
       </div>
       <p class="settle-who">${esc(S.people[o.spouseId]?.fullName||'Former spouse')}</p>
       <div class="settle-list">${mainRows}</div>
-      <button class="btn btn-sm" data-action="support-review" data-id="${o.id}" ${o.reviewPending?'disabled':''}>${o.reviewPending?'Review pending':'Review support'}</button>
+      ${o.id?`<button class="btn btn-sm" data-action="support-review" data-id="${esc(o.id)}" ${o.reviewPending||exDead?'disabled':''}>${exDead?'Support ended':o.reviewPending?'Review pending':'Review support'}</button>`:''}
       <details class="settle-details"><summary>Agreement details</summary><div class="settle-list">${detailRows}</div></details>
       <p class="settle-note">${esc(o.supportBasisLabel?`Simplified; real rules vary by country. How the support was worked out: ${o.supportBasisLabel}, ${supportDurationText(o)}.`:'Simplified; real rules vary by country.')}</p>
     </div>`;
@@ -2500,9 +2457,9 @@ function renderChildrenSubtabHtml(S) {
                 <span class="npc-name">${esc(ch.fullName)} · Age ${ch.age}</span>
                 <span class="npc-role-badge">Passports: ${esc(ch.citizenships.map(c => getCountry(c).flagCode).join(' '))}</span>
               </div>
-              <div class="muted">${ch.age>=18?(ch.leftHome||ch.householdWith&&ch.householdWith!=='player'?'Separate household · ':ch.householdWith==='player'||ch.leftHome===false?'Living at home · ':''):''}${ch.age<18&&ch.custody?`Who the children live with: ${esc(ch.custody.arrangement)} · ${ch.custody.playerNightsPer14}/14 nights with you. `:''}Education fund: ${esc(formatMoney(convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||S.country,S.country,S.year),S.country))}.</div>
+              <div class="muted">${ch.age>=18?(ch.leftHome||ch.householdWith&&ch.householdWith!=='player'?'Separate household · ':ch.householdWith==='player'||ch.leftHome===false?'Living at home · ':''):''}${ch.age<18&&ch.custody?`Who the children live with: ${esc(ch.custody.arrangement||'arrangement not recorded')}${Number.isFinite(Number(ch.custody.playerNightsPer14))?` · ${ch.custody.playerNightsPer14}/14 nights with you`:' · nights not recorded'}. `:''}Education fund: ${esc(formatMoney(convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||S.country,S.country,S.year),S.country))}.</div>
               ${(() => { const rec = ch.partnerRecord; const partner = rec && ['introduced', 'engaged', 'married'].includes(rec.stage) ? S.people[rec.partnerId] : (ch.spouseIds || []).map(id => S.people[id]).find(p => p?.alive); if (!partner?.alive) return ''; const stage = rec && rec.partnerId === partner.id ? rec.stage : 'married'; const since = stage === 'married' ? (rec?.marriedYear || ch.marriageYear) : stage === 'engaged' ? rec?.engagedYear : rec?.introducedYear; const words = stage === 'married' ? `Married to ${partner.fullName}` : stage === 'engaged' ? `Engaged to ${partner.fullName}` : `Partner: ${partner.fullName}`; return `<div class="muted">${esc(words)}${since ? ` since ${since}` : ''}.</div>`; })()}
-              <div class="ui-cluster"><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="visit">Visit / spend time</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="gift">Buy a gift</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="education">Add to education fund</button></div>
+              <div class="ui-cluster"><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="visit">Visit / spend time</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="gift">Buy a gift · ${esc(formatMoney(childSupportActionCost(S,'gift'),S.country))}</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="education">Add to education fund · ${esc(formatMoney(childSupportActionCost(S,'education'),S.country))}</button></div>
               ${ch.schoolEnrollment?`<p>School: ${esc(ch.schoolEnrollment.label)} · ${ch.schoolEnrollment.from>S.year*12+S.month?`Starts ${esc(ch.schoolEnrollment.intakeMonth||'September')} ${ch.schoolEnrollment.intakeYear||''}, prepaid 12 months from the intake`:ch.schoolEnrollment.until>S.year*12+S.month?'Prepaid '+(ch.schoolEnrollment.until-S.year*12-S.month)+' months left':'Paid year ended; no automatic renewal'}</p>`:''}
               ${ch.age>=6&&ch.age<18?`<button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="standard" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>Local year · ${esc(formatMoney(childSchoolQuote(S,ch.id).cost,S.country))} · exam standing +2</button><button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="international" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>International year · ${esc(formatMoney(childSchoolQuote(S,ch.id,"international").cost,S.country))} · exam standing +4, smarts +1</button>${(() => {
                   /* THE WAITING LIST (item 5, second half, 12 Dec 2026): a parent who decides mid-year can say so and
@@ -2672,7 +2629,7 @@ function renderNpcCardHtml(S, p) {
         ${p.residenceCountry === S.country ? (childActionGate(S, 'family_meal').ok
           ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="family_meal">Friday Meal${socialEnergyCostLabel(S, p, 'interact:family_meal')}</button>`
           : `<span class="hud-pill">${esc(childActionGate(S, 'family_meal').reason)}</span>`) : ''}
-        ${S.player.age >= 18 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="financial_support">Send Support${socialEnergyCostLabel(S, p, 'interact:financial_support')}</button>` : ''}
+        ${S.player.age >= 18 ? `<button class="btn btn-sm" data-action="npc-interact" data-id="${p.id}" data-kind="financial_support">Send Support · ${esc(formatMoney(supportAmountLocal(S),S.country))}${socialEnergyCostLabel(S, p, 'interact:financial_support')}</button>` : ''}
         ${(S.player.age >= 18 && p.age >= 24 && (p.career?.monthlyIncomeNative || 0) > 0) ? (() => {
           /* gaps3-b: the button carries the engine's own checks — a year
              of silence or weak trust locks it with the reason, instead of
@@ -5943,7 +5900,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         <summary><span>Insurance Policies &amp; Estate Will${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? ' / Wasiyyah' : ''}</span>
           <span class="hud-pill">${S.willPlan?.draftedYear ? `Will Notarized (${S.willPlan.charityPct}% ${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? 'Sadaqah' : 'Charity'})` : 'Set by law Default'}</span>
         </summary>
-        <div class="muted ui-mb-2">Covers a hospital stay or a road accident, and damage when a pipe bursts.</div>
+        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, specialist treatment or an operation for a recorded condition (cosmetic work excluded). The premium rises with age after 40, modelled. Home cover pays its share of a proper repair when something breaks.</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
           <button class="btn btn-sm ${S.insurance?.health ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
             ${S.insurance?.health ? '✓ Private Health Insurance' : '+ Private Health Insurance'} (${esc(formatMoney(healthInsurancePremiumLocal(S), S.country))}/mo)
@@ -7659,7 +7616,7 @@ export function renderMedicineCabinetHtml(S) {
       : cd.treatmentStatus === 'partial' ? 'Partly controlled, needs another round'
       : cd.treatmentStatus === 'failed' ? 'Treatment did not work. Try another course'
       : 'Untreated';
-    const meta = [cd.stage ? `stage ${esc(String(cd.stage).replace(/^stage\s+/i, ''))}` : '', `since ${esc(String(cd.sinceYear))}`].filter(Boolean).join(' · ');
+    const meta = [cd.stage ? `stage ${esc(String(cd.stage).replace(/^stage\s+/i, ''))}` : '', cd.sinceYear ? `since ${esc(String(cd.sinceYear))}` : 'start year not recorded'].filter(Boolean).join(' · ');
     let treatment = '';
     if (serious) {
       const courseLock = cd.treatmentStatus === 'treated' ? 'Condition controlled, ongoing care continues.' : cd.lastTreatmentPeriod === S.year * 12 + S.month ? 'You already took a course this month. Look again next month.' : '';
@@ -7680,7 +7637,7 @@ export function renderMedicineCabinetHtml(S) {
       <figure class="mcb-item">
         <div class="mcb-bottle">${medBottleArt(cd.severity)}</div>
         <figcaption>
-          <span class="mcb-name">${esc(cd.label)}</span>
+          <span class="mcb-name">${esc(cd.label || 'Condition not named')}</span>
           <span class="mcb-meta">${meta}</span>
           <span class="mcb-status ${cd.managed || cd.treatmentStatus === 'treated' ? 'is-ok' : 'is-open'}">${esc(status)}</span>
           ${treatment}
@@ -7711,7 +7668,7 @@ export function renderPrescriptionDeskHtml(S) {
   const items = rows.map(row => {
     const r = row.record;
     const item = (V1_MED_MEDICATIONS || []).find(x => x.id === r.medId);
-    const fee = S.player.age < 18 ? 0 : Math.max(5, Math.round(convertCurrency(((item?.monthlyEGP) || 450) / 50, 'usa', S.country, S.year)));
+    const fee = diagnosticFeeLocal(S, 'med', item);
     const forWhat = (r.conditionLabels || []).length ? ` for ${esc(r.conditionLabels.join(', '))}` : '';
     const prescriber = row.prescriber ? ` Prescribed by ${esc(row.prescriber)}.` : '';
     if (row.status === 'active') {
@@ -7765,11 +7722,11 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       </div>
 
       ${(() => { const q = oldAgeCareQuote(S); if (!q.eligible && !S.oldAgeCare) return ''; const cur = S.oldAgeCare; return `<div class="card" style="margin:8px 0"><strong>Care in old age</strong><div class="muted ui-note-xs">${cur ? `Now: ${cur.kind==='family'?'family care':cur.kind==='home_carer'?'a home carer comes daily':'you live in a care home'}${cur.monthly?`, ${esc(formatMoney(cur.monthly,S.country))} a month`:''}.` : 'No care arranged. Choose who helps with meals, medicine and appointments.'}</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${q.family?`<button class="btn btn-sm" data-action="old-age-care" data-kind="family" ${cur?.kind==='family'?'disabled':''}>Family care, ${esc(q.family.name)} helps daily · free</button>`:''}<button class="btn btn-sm" data-action="old-age-care" data-kind="home_carer" ${cur?.kind==='home_carer'?'disabled':''}>Home carer · ${esc(formatMoney(q.homeCarer.monthly,S.country))}/mo</button><button class="btn btn-sm" data-action="old-age-care" data-kind="care_home" ${cur?.kind==='care_home'?'disabled':''}>Care home · ${esc(formatMoney(q.careHome.monthly,S.country))}/mo</button>${cur?`<button class="btn btn-sm" data-action="old-age-care" data-kind="none">End care arrangement</button>`:''}</div></div>`; })()}
-      ${(S.medical.pendingResults||[]).map(r=>`<div class="muted ui-note-xs ui-mb-2">Awaiting result: <strong>${esc(r.label)}</strong>, ${/^(ct_|mri_)/.test(r.id||'') || /\b(CT|MRI|scan)\b/i.test(r.label) ? 'scan done' : 'sample taken'} ${esc(medicalPeriodLabel(r.takenPeriod))}, result expected <strong>${esc(medicalPeriodLabel(r.duePeriod))}</strong>. Nothing to do until it lands; booking it again would only pay twice.</div>`).join('')}
+      ${(S.medical.pendingResults||[]).map(r=>`<div class="muted ui-note-xs ui-mb-2">Awaiting result: <strong>${esc(r.label || 'Test not named')}</strong>, ${/^(ct_|mri_)/.test(r.id||'') || /\b(CT|MRI|scan)\b/i.test(r.label) ? 'scan done' : 'sample taken'} ${esc(medicalPeriodLabel(r.takenPeriod))}, result expected <strong>${esc(medicalPeriodLabel(r.duePeriod))}</strong>. Nothing to do until it lands; booking it again would only pay twice.</div>`).join('')}
       <details><summary>Tests (${V1_MED_TESTS.length}) and medicines for your illness (${medsShown.length}) <span title="Estimated effects, not medical advice." aria-label="Information">ⓘ</span></summary>
       <div class="ui-cluster">
         ${[...(V1_MED_TESTS||[]).map(x=>({...x,kind:'test'})),...medsShown.map(x=>({...x,kind:'med'}))].map(x=>{
-          const fee=S.player.age<18?0:Math.max(x.kind==='test'?8:5,Math.round(convertCurrency(((x.kind==='test'?x.costEGP:x.monthlyEGP)||450)/50,'usa',S.country,S.year)));
+          const fee=diagnosticFeeLocal(S,x.kind,x);
           const used=S.medical.servicePeriods?.[`${x.kind}_${x.id}`]===S.year*12+S.month;
           const pending=x.kind==='test'?(S.medical.pendingResults||[]).find(r=>r.id===x.id):null;
           /* The button carries the engine's own gate, in plain words, so a
@@ -7812,15 +7769,17 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         const offered = ALL_SURGERIES.filter((sg,i,all)=>sg.id!=='ivf_icsi_cycle'&&all.findIndex(x=>x.id===sg.id)===i&&surgeryOnOffer(S, sg));
         const notYet = offered.filter(sg => surgeryEligibility(S,sg).reason === 'No matching active condition for this procedure.');
         const shown = offered.filter(sg => !notYet.includes(sg));
-        const feeOf = sg => (S.country === 'che' ? swissProcedureFeeLocal(sg, S.year) : eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
-        return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once the cause is found (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(surgeryLabel(sg))} · about ${esc(aboutMoney(feeOf(sg), S.country))} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
+        const feeOf = sg => surgeryQuoteLocal(S, sg).youPay;
+        return (notYet.length ? `<details style="margin:8px 0"><summary>Operations a doctor books once the cause is found (${notYet.length})</summary>${notYet.map(sg => `<div class="muted" style="padding:3px 0">${esc(surgeryLabel(sg))}${surgeryEraLock(S, sg) ? ` · ${esc(surgeryEraLock(S, sg))}` : ` · about ${esc(aboutMoney(feeOf(sg), S.country))}`} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}</div>`).join('')}</details>` : '') + shown.map(sg => {
         const eligibility=surgeryEligibility(S,sg);
-        const cost = (S.country === 'che' ? swissProcedureFeeLocal(sg, S.year) : eraLocalCost(Math.round(convertCurrency((sg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
+        const quote=surgeryQuoteLocal(S,sg);
+        const cost=quote.youPay;
+        const eraLock=surgeryEraLock(S,sg);
         return actionRowHtml({ title: surgeryLabel(sg),
-          detailHtml: `<span>Est. Fee: <strong class="figs">${esc(formatMoney(cost, S.country))}</strong> · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}${sg.partial ? ' · Ongoing care, not a guaranteed cure' : ''}</span>`,
+          detailHtml: eraLock ? `<span>${esc(eraLock)}</span>` : `<span>Est. Fee: <strong class="figs">${esc(formatMoney(cost, S.country))}</strong>${quote.coverPays > 0 ? ` after cover (${esc(quote.coverLabel)} pays ${esc(formatMoney(quote.coverPays, S.country))} of ${esc(formatMoney(quote.full, S.country))})` : quote.elective && (S.insurance?.health || S.medical?.healthInsurance) ? ' · cover does not pay for elective work' : ''} · ${(() => { const r = Number(sg.recoveryMonths) || 0; return r === 0 ? 'no recovery time' : r === 0.5 ? 'half a month recovery' : `${r} month${r === 1 ? '' : 's'} recovery`; })()}${sg.partial ? ' · Ongoing care, not a guaranteed cure' : ''}</span>`,
           action: 'surgery-ivf', kind: 'surgery', id: sg.id, label: 'Book',
           disabled: !(S.money.cash >= cost && eligibility.ok),
-          lockHtml: (!eligibility.ok ? lockReason(eligibility.reason) : '') + (S.money.cash < cost ? lockReason('Not enough cash for this procedure', `Need ${esc(formatMoney(Math.round(cost - S.money.cash), S.country))} more`) : '') });
+          lockHtml: (!eligibility.ok ? lockReason(eligibility.reason) : '') + (!eraLock && S.money.cash < cost ? lockReason('Not enough cash for this procedure', `Need ${esc(formatMoney(Math.round(cost - S.money.cash), S.country))} more`) : '') });
       }).join('');
       })()}
     </div>
@@ -7829,13 +7788,14 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
 
 /* c21: second catalogue names for an operation already listed, and operations that did not exist yet */
 const SURGERY_DUPLICATE_IDS = ['lasik_eye', 'cataract_phaco', 'cholecystectomy', 'lithotripsy', 'hernia_mesh'];
-const SURGERY_FIRST_YEAR = { bariatric_sleeve: 2000 };
+/* Weak12-B: first years live in the engine (SURGERY_FIRST_YEAR in
+   completeLifeSystems) so screen and booking gate the same era. */
 /* the catalogue's "Rhinoplasty (nose)" explains the word to nobody; the screen prints the name */
 const surgeryLabel = sg => String(sg.label).replace(/ \((nose)\)$/, '');
 function surgeryOnOffer(S, sg) {
   if (SURGERY_DUPLICATE_IDS.includes(sg.id)) return false;
   if (SURGERY_ONLY_FOR[sg.id] && SURGERY_ONLY_FOR[sg.id] !== S.player.gender) return false;
-  return !(SURGERY_FIRST_YEAR[sg.id] && S.year < SURGERY_FIRST_YEAR[sg.id]);
+  return true; /* era-locked rows stay visible with their lock reason, like diagnostics */
 }
 
 export function renderCourtsAndCrimeSubtabHtml(S) {

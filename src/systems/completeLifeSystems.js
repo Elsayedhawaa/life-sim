@@ -92,7 +92,7 @@ import {
 } from '../data/megaCareerEduMedical.js';
 import { getEmployersFor, getUniversitiesFor, universityCity, MAJORS, majorLabelFor } from '../data/institutions.js';
 import { annualUniversityBudget } from '../data/universityCosts.js';
-import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel } from './careerEducationEngine.js';
+import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel, staffTreatmentEligible } from './careerEducationEngine.js';
 import { runBusinessOp } from './businessEngine.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { tickHardLife } from '../data/eventsHardLife.js';
@@ -3130,7 +3130,54 @@ export function applyGermanChancenkarte(S) {
 
 /* v225: an operation for one sex is for that sex. The list on the Doctors screen and the booking both read this one table. Mastectomy is for both. */
 export const SURGERY_ONLY_FOR={breast_aug:'f',ovarian_drill:'f',tube_surgery:'f',endo_surgery:'f',varicocele:'m'};
+/* Weak12-B: an operation list must match the era in the engine, not
+   only on one screen. A 1965 life could book LASIK (first done
+   1990), a stent (1986) and a gastric sleeve because the only era
+   table lived in the view and named one procedure. First years are
+   when each reached ordinary clinics (modelled, not sourced dates
+   of first experiment): bypass late 1960s, angioplasty late 1970s
+   with stents from the late 1980s, laparoscopic gallbladder/hernia
+   and shockwave lithotripsy 1980s, laser eye surgery 1990s,
+   phaco lens implants and follicular hair transplants 1990s,
+   sleeve gastrectomy 2000s. */
+export const SURGERY_FIRST_YEAR={
+ cabg:1968, angioplasty:1987, lasik:1991, lasik_eye:1991,
+ cholecystectomy:1989, hernia_mesh:1989, lithotripsy:1984,
+ cataract_phaco:1992, hair_transplant:1995, bariatric_sleeve:2002,
+ ovarian_drill:1985, endo_surgery:1985, dental_veneers:1985,
+ breast_aug:1963
+};
+export function surgeryEraLock(S,surg){
+ const firstYear=surg&&SURGERY_FIRST_YEAR[surg.id];
+ return firstYear&&S.year<firstYear
+  ? `Not in ${S.year}: ${surg.label} reaches clinics from ${firstYear}`:'';
+}
+/* Weak12-B: one owner for the operation fee. The screen and the
+   booking each carried the formula, and neither applied the cover
+   the Medical tab promises cuts treatment bills: an insured
+   gallbladder removal charged the full list fee. Cover pays the
+   same shares as specialist treatment (private policy or staff
+   treatment 75%, employer plan 45%) on an operation that treats a
+   recorded condition. Cosmetic and elective work (appearance,
+   hair, veneers, laser eye correction) is excluded, as real
+   policies exclude it; the screen says so where it applies. */
+export function surgeryQuoteLocal(S,surg){
+ const full=(S.country==='che'?swissProcedureFeeLocal(surg,S.year)
+  :eraLocalCost(Math.round(convertCurrency((surg.baseCostEGP||35000)/55.83,'usa',S.country,2026)),S.country,S.year));
+ const elective=!!surg.cosmetic||!surg.cures?.length||surg.id==='lasik'||surg.id==='lasik_eye';
+ let coverShare=0,coverLabel='';
+ if(!elective){
+  if(S.insurance?.health){coverShare=0.75;coverLabel='your private health policy';}
+  else if(staffTreatmentEligible(S)){coverShare=0.75;coverLabel='staff treatment at your own hospital';}
+  else if(S.insurance?.employerHealth||S.medical?.healthInsurance){coverShare=0.45;coverLabel='your health cover';}
+ }
+ const youPay=Math.round(full*(1-coverShare));
+ return {full,youPay,coverPays:full-youPay,coverShare,coverLabel,elective};
+}
+export function surgeryCostLocal(S,surg){return surgeryQuoteLocal(S,surg).youPay;}
 export function surgeryEligibility(S,surg){
+ const eraLock=surgeryEraLock(S,surg);
+ if(eraLock)return {ok:false,reason:eraLock+'.'};
  if(SURGERY_ONLY_FOR[surg.id]&&SURGERY_ONLY_FOR[surg.id]!==S.player.gender)return {ok:false,reason:'This procedure is not for you.'};
  if(surg.id==='ivf_icsi_cycle')return {ok:false,reason:'Use the chance of a baby clinic for conception treatment.'};
  if(S.medical.surgeryRecoveryUntil>S.year*12+S.month)return {ok:false,reason:'Finish recovery from the previous surgery first.'};
@@ -3161,7 +3208,8 @@ export function undergoSurgeryOrFertility(S, kind, id) {
     const surg = ALL_SURGERIES.find(s => s.id === id);
     if (!surg) return { ok: false, msg: 'Procedure not found.' };
     const eligible=surgeryEligibility(S,surg);if(!eligible.ok)return {ok:false,msg:eligible.reason};
-    const cost = (S.country === 'che' ? swissProcedureFeeLocal(surg, S.year) : eraLocalCost(Math.round(convertCurrency((surg.baseCostEGP || 35000) / 55.83, 'usa', S.country, 2026)), S.country, S.year));
+    const quote = surgeryQuoteLocal(S, surg);
+    const cost = quote.youPay;
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${surg.label}.` };
 
     walletMove(S, -cost, `Surgical procedure: ${surg.label}`, 'medical');
@@ -3179,7 +3227,7 @@ export function undergoSurgeryOrFertility(S, kind, id) {
     S.player.vitals.health = clamp(S.player.vitals.health + (surg.healthBoost || 6));
     const recMonths = Number(surg.recoveryMonths) || 0;
     const recWords = recMonths === 0 ? 'no recovery time' : recMonths === 0.5 ? 'half a month' : `${recMonths} month${recMonths === 1 ? '' : 's'}`;
-    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}), ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${recWords}.`, 'health');
+    recordJournal(S, `Underwent ${surg.label} (${formatMoney(cost, S.country)}${quote.coverPays>0?`, ${quote.coverLabel} paid ${formatMoney(quote.coverPays, S.country)} of the ${formatMoney(quote.full, S.country)} fee`:''}), ${surg.partial?'condition managed, not a guaranteed cure':'procedure completed'}. Recovery: ${recWords}.`, 'health');
     return { ok: true, msg: `Completed ${surg.label}. ${surg.partial?'Condition remains under ongoing care. ':''}Recovery: ${recWords}.` };
   }
 
@@ -4784,10 +4832,24 @@ export function toggleInsurancePolicy(S, policyKey) {
     const r = setAutoInsuranceTier(S, on ? 'none' : 'compreh');
     return r.ok ? { ok: true, msg: `Car cover: ${on ? 'off' : 'on'}` } : r;
   }
+  const period = S.year * 12 + S.month;
   if (!S.insurance[policyKey]) {
     const premium = insurancePremiumLocal(S, policyKey);
     if (premium > 0 && S.money.cash < premium) {
       return { ok: false, msg: `This cover costs ${formatMoney(premium, S.country)} a month. ${cashHoldWords(S.money.cash, S.country, true)} in cash.` };
+    }
+    S.insurance[`${policyKey}SinceIdx`] = period;
+  } else if (S.insurance[`${policyKey}SinceIdx`] === period
+      && Number(S.insurance[`${policyKey}PaidThroughIdx`] || 0) < period) {
+    /* Weak12-B: cover taken out and cancelled inside one month was
+       free — buy the policy, take the discounted treatment, cancel
+       before the settlement ever billed a premium. The month the
+       cover was held is charged on cancellation; a policy held
+       into a settlement is billed there as before, never twice. */
+    const premium = Math.round(insurancePremiumLocal(S, policyKey));
+    if (premium > 0) {
+      walletMove(S, -premium, `${policyKey === 'health' ? 'Private health' : 'Home and plumbing'} insurance premium for the month cover was held`, 'money');
+      S.insurance[`${policyKey}PaidThroughIdx`] = period;
     }
   }
   S.insurance[policyKey] = !S.insurance[policyKey];

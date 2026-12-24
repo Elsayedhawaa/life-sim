@@ -28,8 +28,7 @@
 import { hashSeed, clamp } from '../core/rng.js';
 import { recordJournal, queueScene, walletMove } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
-import { treatmentCostLocal } from './mortalityModel.js';
-import { convertCurrency } from '../data/economy.js';
+import { convertCurrency, priceFactor, liraDenominationFactor } from '../data/economy.js';
 import { recordMemory } from './npcMemory.js';
 
 export const NPC_HEALTH_MIN_AGE = 18;
@@ -71,6 +70,33 @@ function relatives(S) {
 const ROLE_WORD = { mother: 'your mother', father: 'your father', spouse: 'your spouse', sibling: 'your sibling', child: 'your child' };
 const who = (p, role) => `${ROLE_WORD[role]}, ${p.firstName}`;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* Weak12-B: a relative's accident bill is the relative's treatment,
+   priced for the person paying it. It used to read the player's own
+   treatment quote, so a minor player was offered an adult sibling's
+   bill at 0 and a hospital worker's staff discount (own treatment
+   only) quietly covered the whole family, while the card text said
+   there was no cover. Family cover here is the modelled private
+   policy / employer plan share; staff treatment never applies.
+   The 2026 figure is the old one; earlier years era-scale it. */
+export function relativeTreatmentBillLocal(S) {
+  const share = S.insurance?.health ? 0.25
+    : S.insurance?.employerHealth ? 0.55 : 1;
+  const bill2026 = Math.round(convertCurrency(6000 * share, 'usa', S.country, 2026));
+  return {
+    bill: Math.max(1, Math.round(bill2026
+      * priceFactor(S.country, S.year) * liraDenominationFactor(S.country, S.year))),
+    covered: share < 1
+  };
+}
+function payBillChoice(S, person, bill, text) {
+  return {
+    label: `Pay the treatment bill (${formatMoney(bill, S.country)})`,
+    available: (st) => (Number(st.money?.cash) || 0) >= bill,
+    lockReason: (st) => `Not enough cash for the bill. This needs ${formatMoney(bill, st.country)}; you have ${formatMoney(Math.max(0, Number(st.money?.cash) || 0), st.country)} in cash. Visiting and helping costs nothing.`,
+    effect: (st) => { if ((Number(st.money?.cash) || 0) < bill) return; walletMove(st, -bill, `Treatment for ${person.firstName}`, 'family'); recordMemory(st, person, 'helped_money', `You paid ${formatMoney(bill, st.country)} for treatment after the accident.`, { affection: 10, trust: 8 }); recordJournal(st, text + ` You paid the bill.`, 'family'); }
+  };
+}
 
 
 /* A card for a relative's diagnosis, serious injury or recovery. It is built
@@ -125,14 +151,11 @@ export function tickNpcHealthLife(S, { die } = {}) {
         else {
           const cause = person.age < 6 ? `fell at home in ${person.city || 'their city'} and broke a bone`
             : `was hurt at school in ${person.city || 'their city'}`;
-          /* treatmentCostLocal is 0 for a minor PLAYER; the bill here is
-             the parent's, so price it the same way with cover applied. */
-          const bill = treatmentCostLocal(S, { treatmentUsd2026: 6000 }, 'private')
-            || Math.round(convertCurrency(6000 * (S.insurance?.health ? 0.25 : S.medical?.healthInsurance ? 0.55 : 1), 'usa', S.country, S.year));
+          const { bill, covered } = relativeTreatmentBillLocal(S);
           person.accident = { ...person.accident, cause, bill };
-          const text = `${cap(who(person, role))} was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${S.medical?.healthInsurance || S.insurance?.health ? ' after cover' : ', with no cover to soften it'}.`;
+          const text = `${cap(who(person, role))} was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${covered ? ' after cover' : ', with no cover to soften it'}.`;
           healthCard(S, person, role, 'relative_injury', `${person.firstName} Was Hurt`, text, { severity: sev, cause, bill, choices: [
-            { label: `Pay the treatment bill (${formatMoney(bill, S.country)})`, effect: (st) => { walletMove(st, -bill, `Treatment for ${person.firstName}`, 'family'); recordMemory(st, person, 'helped_money', `You paid ${formatMoney(bill, st.country)} for treatment after the accident.`, { affection: 10, trust: 8 }); recordJournal(st, text + ` You paid the bill.`, 'family'); } },
+            payBillChoice(S, person, bill, text),
             { label: 'Visit and help in person', effect: (st) => { recordMemory(st, person, 'visited', `You visited and helped after the accident.`, { affection: 8, trust: 6 }); recordJournal(st, text + ` You visited and helped.`, 'family'); } },
             { label: 'Arrange care and check in daily', effect: (st) => { recordMemory(st, person, 'supported_crisis', `You arranged care after the accident.`, { affection: 6, trust: 6 }); recordJournal(st, text + ` You arranged care.`, 'family'); } },
           ] });
@@ -171,11 +194,11 @@ export function tickNpcHealthLife(S, { die } = {}) {
         const cause = person.age >= 50 ? `fell at home in ${person.city || 'their city'} and broke a bone`
           : job ? `was hurt at work as ${/^[aeiou]/i.test(job) ? 'an' : 'a'} ${job} in ${person.city || 'their city'}`
           : `was hurt in a road accident in ${person.city || 'their city'}`;
-        const bill = treatmentCostLocal(S, { treatmentUsd2026: 6000 }, 'private');
+        const { bill, covered } = relativeTreatmentBillLocal(S);
         person.accident = { ...person.accident, cause, bill };
-        const text = `${cap(who(person, role))} was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${S.medical?.healthInsurance || S.insurance?.health ? ' after cover' : ', with no cover to soften it'}.`;
+        const text = `${cap(who(person, role))} was hurt in an accident. ${person.firstName} ${cause}. Treatment costs ${formatMoney(bill, S.country)}${covered ? ' after cover' : ', with no cover to soften it'}.`;
         healthCard(S, person, role, 'relative_injury', `${person.firstName} Was Hurt`, text, { severity: sev, cause, bill, choices: [
-          { label: `Pay the treatment bill (${formatMoney(bill, S.country)})`, effect: (st) => { walletMove(st, -bill, `Treatment for ${person.firstName}`, 'family'); recordMemory(st, person, 'helped_money', `You paid ${formatMoney(bill, st.country)} for treatment after the accident.`, { affection: 10, trust: 8 }); recordJournal(st, text + ` You paid the bill.`, 'family'); } },
+          payBillChoice(S, person, bill, text),
           { label: 'Visit and help in person', effect: (st) => { recordMemory(st, person, 'visited', `You visited and helped after the accident.`, { affection: 8, trust: 6 }); recordJournal(st, text + ` You visited and helped.`, 'family'); } },
           { label: 'Arrange care and check in daily', effect: (st) => { recordMemory(st, person, 'supported_crisis', `You arranged care after the accident.`, { affection: 6, trust: 6 }); recordJournal(st, text + ` You arranged care.`, 'family'); } },
         ] });

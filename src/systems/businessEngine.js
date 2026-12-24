@@ -1251,6 +1251,10 @@ function ventureViabilityBaseHtml(S, bp, ev = null) {
    ------------------------------------------------------------------ */
 export function normalizeBusiness(S, biz) {
   if (!biz || typeof biz !== 'object') return null;
+  /* Weak12-E: a bare old-save record with no name read "undefined
+     moved" on its move card and "the sale of undefined" in the
+     estate. It is an unnamed business until the player names it. */
+  if (!biz.name) biz.name = biz.label || 'Unnamed business';
   if (typeof biz.level !== 'number') biz.level = 1;
   /* v2.20 I4 — ONE level cap: businessLevelCap(biz), one function of
      the premises (home = 2, rented or owned = no cap). maxLevel is a

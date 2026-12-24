@@ -16,7 +16,7 @@ import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, mon
 import { parentsWording, recordCheckup, normalizeConditions, conditionTreated } from '../core/stateTruth.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
-import { eraLocalCost, convertCurrency, goldPricePerGram } from '../data/economy.js';
+import { eraLocalCost, convertCurrency, goldPricePerGram, priceFactor, liraDenominationFactor } from '../data/economy.js';
 import { consultationFeeLocal, publicConsultationFeeLocal } from '../data/consultationFees.js';
 import { MEDICAL_CONDITIONS, getHospitalsFor, hospitalNameWithPlace } from '../data/institutions.js';
 import { V1_MED_TESTS, V1_MED_MEDICATIONS } from '../data/megaCareerEduMedical.js';
@@ -66,6 +66,12 @@ export function hospitalVisitCost(S, sector = 'public') {
      both routes, as treatmentCostQuote already does, so private never
      undercuts public on the same cover. */
   if (S.insurance?.health) return Math.round(list * 0.25);
+  /* Weak12-B: the Medical tab said staff treatment cuts your own
+     private treatment to about a quarter and the prices already
+     include it, but the private checkup button charged a hospital
+     doctor the full list fee. Staff cover is private-route only,
+     exactly as the copy says; it does not stack with employer cover. */
+  if (sector === 'private' && staffTreatmentEligible(S)) return Math.round(list * 0.25);
   if (S.insurance?.employerHealth || S.medical?.healthInsurance) return Math.round(list * 0.55);
   return list;
 }
@@ -169,6 +175,8 @@ export function visitHospitalCheckup(S, sector = 'public') {
    like blood pressure). The Medical tab reads S.medical.pendingResults, and
    the month tick delivers what is due, so the desk and the journal agree. */
 export function medicalPeriodLabel(period) {
+  /* Weak12-E: a bare pending-result record read "undefined NaN". */
+  if (!Number.isFinite(Number(period)) || Number(period) <= 0) return 'date not recorded';
   const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   return `${names[(((period - 1) % 12) + 12) % 12]} ${Math.floor((period - 1) / 12)}`;
 }
@@ -351,6 +359,24 @@ export function diagnosticLock(S, item) {
   return '';
 }
 
+/* Weak12-B: one owner for a test/prescription fee, so the Medical
+   list, the prescription desk and the charge can never disagree.
+   The catalogue figure is a 2026 EGP anchor scaled to a 2026 local
+   fee (unchanged in 2026); earlier years carry that fee back on
+   the country's own price index instead of converting at the old
+   exchange rate, which left a 1970 Egyptian test at the 8-unit
+   floor and a 2026 American blood-pressure check at 8 dollars by
+   the same accident. The floor is part of the 2026 fee, so it
+   era-scales with it. Modelled fees, not sourced prices. */
+export function diagnosticFeeLocal(S, kind, item) {
+  if (S.player.age < 18) return 0;
+  const egp = (kind === 'test' ? item?.costEGP : item?.monthlyEGP) || 450;
+  const fee2026 = Math.max(kind === 'test' ? 8 : 5,
+    Math.round(convertCurrency(egp / 50, 'usa', S.country, 2026)));
+  return Math.max(1, Math.round(fee2026
+    * priceFactor(S.country, S.year) * liraDenominationFactor(S.country, S.year)));
+}
+
 export function runDiagnosticTestOrMed(S, kind, id) {
   if(!['test','med'].includes(kind))return {ok:false,msg:'Medical action unavailable.'};
   const item=(kind==='test'?V1_MED_TESTS:V1_MED_MEDICATIONS).find(x=>x.id===id);
@@ -365,7 +391,7 @@ export function runDiagnosticTestOrMed(S, kind, id) {
   if(history[key]===period)return {ok:false,msg:'Already completed this month.'};
   const matches=S.medical.conditions.filter(c=>(kind==='test'?item.detects:item.treats||[]).includes(c.id));
   if(kind==='med'&&!matches.length)return {ok:false,msg:'No matching active condition for this prescription.'};
-  const cost=S.player.age<18?0:Math.max(kind==='test'?8:5,Math.round(convertCurrency(((kind==='test'?item.costEGP:item.monthlyEGP)||450)/50,'usa',S.country,S.year)));
+  const cost=diagnosticFeeLocal(S,kind,item);
   if(S.money.cash<cost)return {ok:false,msg:`Need ${formatMoney(cost,S.country)} for ${item.label}.`};
   /* A refill first writes any lapse the clock already crossed, so the old
      course is recorded lapsed before the new one replaces it. This runs
@@ -1762,7 +1788,7 @@ export function buildDiagnosisScene(S,snapshot){
  const record=st=>{st.medical.diagnosisReplies??={};st.medical.diagnosisReplies[key]=true;};
  const minor=(S.player?.age??18)<18;
  if(minor)q.costs={private:0,public:0};
- const choices=['private','public'].map(care=>({label:minor?((care==='private'?'Private':'Public')+' treatment · covered by ' + parentsWording(S) + ', no bill for you'):((care==='private'?'Private':'Public')+' treatment · '+treatmentQuoteLine(S,entry,care,n=>formatMoney(n,q.country))),available:st=>{const c=current(st);return !!c&&!answered(st)&&!conditionTreated(c)&&c.lastTreatmentPeriod!==st.year*12+st.month&&st.money.cash>=q.costs[care]&&treatmentCostLocal(st,c,care)===q.costs[care];},effect:st=>{const c=current(st);if(!c||answered(st)||conditionTreated(c)||c.lastTreatmentPeriod===st.year*12+st.month||st.money.cash<q.costs[care]||treatmentCostLocal(st,c,care)!==q.costs[care])return;
+ const choices=['private','public'].map(care=>({label:minor?((care==='private'?'Private':'Public')+' treatment · covered by ' + parentsWording(S) + ', no bill for you'):((care==='private'?'Private':'Public')+' treatment · '+treatmentQuoteLine(S,entry,care,n=>formatMoney(n,q.country))),available:st=>{const c=current(st);return !!c&&!answered(st)&&!conditionTreated(c)&&c.lastTreatmentPeriod!==st.year*12+st.month&&(care==='public'||st.money.cash>=q.costs[care])&&treatmentCostLocal(st,c,care)===q.costs[care];},lockReason:st=>{const c=current(st);if(!c||answered(st)||conditionTreated(c))return 'This treatment is no longer open on this card. The Medical tab carries the current record.';if(c.lastTreatmentPeriod===st.year*12+st.month)return 'A course is already recorded this month. Look again next month.';if(treatmentCostLocal(st,c,care)!==q.costs[care])return 'Your cover changed since this card was priced, so its figure is stale. Use the Medical tab, where the price is current.';return 'Not enough cash for private treatment. Public treatment is not turned away for cash.';},effect:st=>{const c=current(st);if(!c||answered(st)||conditionTreated(c)||c.lastTreatmentPeriod===st.year*12+st.month||(care!=='public'&&st.money.cash<q.costs[care])||treatmentCostLocal(st,c,care)!==q.costs[care])return;
  if(serious){const r=runDiseaseTreatment(st,c.id,care);if(r.ok)record(st);return;}
  moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
  if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
