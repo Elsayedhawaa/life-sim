@@ -1264,6 +1264,16 @@ export function roomItemRunningLocal(S, roomKind, rec) {
   return Math.max(1, Math.round((rec.priceLocal || 0) * slot.runPct / 100 * (2 - cond / 100)));
 }
 
+/* One owner for the monthly furnishing upkeep: a twelfth of the quoted
+   year, only while furnished rooms remain. The summary quote and the
+   monthly charge both read this, so the billed amount is the number
+   the player is shown. */
+export function furnishingUpkeepMonthlyLocal(prop) {
+  const perYear = Number(prop && prop.furnishingUpkeepPerYear) || 0;
+  if (perYear <= 0 || !Object.keys((prop && prop.furnishedRooms) || {}).length) return 0;
+  return Math.round(perYear / 12);
+}
+
 export function roomItemsSummary(S, prop) {
   let count = 0, valueLocal = 0, runningLocal = 0, wornOut = 0, failing = 0;
   for (const room of Object.values((prop && prop.roomItems) || {})) {
@@ -1275,6 +1285,9 @@ export function roomItemsSummary(S, prop) {
       if (c <= 0) wornOut += 1; else if (c <= 25) failing += 1;
     }
   }
+  /* The one monthly bill quote: running the things plus the furnished
+     rooms' upkeep twelfth. tickRoomItemsMonthly charges exactly this. */
+  runningLocal += furnishingUpkeepMonthlyLocal(prop);
   return { count, valueLocal, runningLocal, wornOut, failing };
 }
 
@@ -1458,29 +1471,31 @@ export function sellRoomItem(S, propId, roomKey, slotKey) {
    thing that stops working tells you once, by name, with its age. */
 export function tickRoomItemsMonthly(S) {
   const props = (S.housing && S.housing.properties) || [];
-  /* Weak13-C: the furnishing choices quote upkeep a year to keep,
-     but nothing ever charged it. It is charged monthly now, a
-     twelfth of the quoted year (estimate), on every owned home and
-     flat that still has furnished rooms, once a month each. */
-  const upkeepMonthKey = S.year * 12 + S.month;
-  for (const pr of props) {
-    for (const rec of [pr, ...((pr && pr.units) || [])]) {
-      const perYear = Number(rec && rec.furnishingUpkeepPerYear) || 0;
-      if (perYear <= 0 || !Object.keys((rec && rec.furnishedRooms) || {}).length) continue;
-      if (rec._furnishingUpkeepBilledMonth === upkeepMonthKey) continue;
-      rec._furnishingUpkeepBilledMonth = upkeepMonthKey;
-      const due = Math.round(perYear / 12);
-      if (due > 0) walletMove(S, -due,
-        `Furnished-room upkeep at ${rec.name || rec.unitLabel || 'your home'} (estimate)`, 'housing');
-    }
-  }
   let home = null;
   for (const p of props) {
     if (p.id === S.housing.currentHomeId) home = p;
     const unit = (p.units || []).find(u => u.id === S.housing.currentHomeUnitId);
     if (unit) home = unit;
   }
-  if (!home || !home.roomItems) return;
+  /* Weak13-C: the furnishing choices quote upkeep a year to keep,
+     but nothing ever charged it. It is charged monthly now, a
+     twelfth of the quoted year (estimate), on every owned home and
+     flat that still has furnished rooms, once a month each. The home
+     you live in is charged once through roomItemsSummary below, whose
+     runningLocal already carries its upkeep twelfth — never twice. */
+  const upkeepMonthKey = S.year * 12 + S.month;
+  for (const pr of props) {
+    for (const rec of [pr, ...((pr && pr.units) || [])]) {
+      if (rec === home) continue;
+      const due = furnishingUpkeepMonthlyLocal(rec);
+      if (due <= 0) continue;
+      if (rec._furnishingUpkeepBilledMonth === upkeepMonthKey) continue;
+      rec._furnishingUpkeepBilledMonth = upkeepMonthKey;
+      walletMove(S, -due,
+        `Furnished-room upkeep at ${rec.name || rec.unitLabel || 'your home'} (estimate)`, 'housing');
+    }
+  }
+  if (!home) return;
   const monthKey = S.year * 12 + S.month;
   if (home._roomItemsBilledMonth === monthKey) return;
   home._roomItemsBilledMonth = monthKey;
@@ -1488,7 +1503,7 @@ export function tickRoomItemsMonthly(S) {
   if (sum.runningLocal > 0) {
     walletMove(S, -sum.runningLocal, `Running your home things (${sum.count} thing${sum.count === 1 ? '' : 's'}, estimate)`, 'housing');
   }
-  for (const room of Object.values(home.roomItems)) {
+  for (const room of Object.values(home.roomItems || {})) {
     for (const rec of Object.values(room.slots || {})) {
       const cond = roomItemCondition(S, rec);
       const band = cond <= 0 ? 'out' : cond <= 25 ? 'failing' : 'ok';

@@ -703,9 +703,16 @@ export function maybeHeadhunterApproach(S, opts = {}) {
   m.lastApproachTurn = S.turn;
   recordJournal(
     S,
-    `${offer.recruiterName}, a recruiter, called about ${/^[aeiou]/i.test(offer.title || '') ? 'an' : 'a'} ${offer.title} role at ${offer.employer}, ${formatMoney(offer.monthlyGross, S.country)}/month gross, against your ${formatMoney(S.career.job.monthlyGross, S.country)} now.${offer.achievementLabel ? ` They called because of your ${offer.achievementLabel}.` : ''} The offer is on your Career tab.`,
+    `${offer.recruiterName}, a recruiter, called about ${/^[aeiou]/i.test(offer.title || '') ? 'an' : 'a'} ${offer.title} role at ${offer.employer}, ${formatMoney(offer.monthlyGross, S.country)}/month gross, against your ${formatMoney(S.career.job.monthlyGross, S.country)} now.${offer.achievementLabel ? ` They called because of your ${offer.achievementLabel}.` : ''} Answer it on the Timeline, or on your Career tab under Jobs.`,
     'career'
   );
+  /* STOP-CLASS invariant: the generator window is three months
+     (HEADHUNTER_OFFER_MONTHS), and all three frozen saves sat exactly
+     three turns from expiry. An offer presented only inside Career >
+     Jobs is a silent clock-stop for every player who never opens that
+     tab, so creation itself presents it on the Timeline, same turn,
+     whatever tab the player is on. */
+  presentRecruiterOffer(S);
   return { ok: true, offer };
 }
 
@@ -723,9 +730,10 @@ export function acceptHeadhunterOffer(S) {
   if (!offer || offer.status !== 'open') return { ok: false, msg: 'There is no open headhunter offer right now.' };
   const job = S.career.job;
   if (!job) return { ok: false, msg: 'You are not employed any more. The offer has lapsed.' };
-  if (staleOffer(S, m)) { m.offer = null; return { ok: false, msg: 'That offer has lapsed: it was made for your previous job, or its window has closed.' }; }
+  if (staleOffer(S, m)) { m.offer = null; clearRecruiterOfferScene(S); return { ok: false, msg: 'That offer has lapsed: it was made for your previous job, or its window has closed.' }; }
   const auth = canLegallyWorkInCurrentCountry(S);
   if (!auth.allowed || auth.partTimeOnly || auth.sponsorSearch) {
+    m.offer = null; clearRecruiterOfferScene(S);
     return { ok: false, msg: 'Your permission to work does not cover this move right now. The offer ends.' };
   }
   const oldEmployer = job.employer;
@@ -746,7 +754,7 @@ export function acceptHeadhunterOffer(S) {
     qualifiedByDegree: true
   }, auth, { exactGross: offer.monthlyGross });
   if (!hired.ok) {
-    m.offer = null;
+    m.offer = null; clearRecruiterOfferScene(S);
     return { ok: false, msg: 'The move fell through after you resigned. The new employer withdrew. You are unemployed now.' };
   }
   if (offer.bossQuality === 'demanding') {
@@ -762,7 +770,7 @@ export function acceptHeadhunterOffer(S) {
   }
   if (offer.city && offer.city !== oldCity) S.city = offer.city;
   if (offer.hasNonCompete) m.nonCompete = { employer: oldEmployer, untilYear: S.year + 2 };
-  m.offer = null;
+  m.offer = null; clearRecruiterOfferScene(S);
   recordJournal(
     S,
     `Accepted ${offer.recruiterName}'s offer: ${offer.title} at ${offer.employer}, ${formatMoney(offer.monthlyGross, S.country)}/month gross (was ${formatMoney(oldGross, S.country)} at ${oldEmployer}).${offer.city && offer.city !== oldCity ? ` You moved to ${offer.city} for the job.` : ''}${offer.hasNonCompete ? ` You signed a non-compete with ${oldEmployer} until ${S.year + 2}.` : ''}`,
@@ -776,7 +784,7 @@ export function declineHeadhunterOffer(S) {
   const offer = m.offer;
   if (!offer) return { ok: false, msg: 'There is no open headhunter offer right now.' };
   /* Refusing clears any offer record, open or stale: it is the way out. */
-  m.offer = null;
+  m.offer = null; clearRecruiterOfferScene(S);
   recordJournal(S, `Turned down ${offer.recruiterName}'s offer from ${offer.employer}. The money was better, but the trade-offs were not worth it.`, 'career');
   return { ok: true, msg: `Declined, ${offer.employer} will hire someone else.` };
 }
@@ -793,11 +801,11 @@ export function negotiateWithOffer(S) {
   const job = S?.career?.job;
   if (!offer || offer.status !== 'open') return { ok: false, msg: 'There is no open offer to negotiate with.' };
   if (!job) return { ok: false, msg: 'You are not employed any more. The offer has lapsed.' };
-  if (staleOffer(S, m)) { m.offer = null; return { ok: false, msg: 'That offer has lapsed: it was made for your previous job, or its window has closed. There is nothing to negotiate with.' }; }
+  if (staleOffer(S, m)) { m.offer = null; clearRecruiterOfferScene(S); return { ok: false, msg: 'That offer has lapsed: it was made for your previous job, or its window has closed. There is nothing to negotiate with.' }; }
   const boss = bossOf(S);
   const bossRespect = boss ? boss.rel.respect : 60;
   const score = job.performance * 0.6 + bossRespect * 0.4 + 12;
-  m.offer = null;
+  m.offer = null; clearRecruiterOfferScene(S);
   /* v2.18 W2 — a frozen employer cannot match anything: pay is
      frozen while the crisis lasts, so negotiating with an outside
      offer gets a plain refusal, not a raise. The offer is spent
@@ -830,6 +838,77 @@ export function negotiateWithOffer(S) {
   recordJournal(S, `You showed ${boss ? boss.firstName : 'management'} the ${offer.employer} offer and they called your bluff. No raise, no match. The offer is gone now.`, 'career');
   return { ok: false, msg: `They refused to match it, and the ${offer.employer} offer is spent. Your manager knows you were looking (respect −3).` };
 }
+
+/* STOP-CLASS (2026-12-22): an open offer stopped both advance buttons
+   while its only card sat folded inside Career > Jobs, and its expiry
+   counted turns that could not move while it blocked them. Rule now:
+   an offer may stop the clock ONLY as this Timeline scene, answerable
+   where the player pressed. Expiry is by calendar month as well as
+   turn, and a stale offer (job gone/changed, window closed) is cleared
+   with a journal line, never held. */
+export function openRecruiterOffer(S) {
+  const m = S?.career?.market; const offer = m?.offer;
+  if (!offer) return null;
+  const monthIndex = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
+  const expired = offer.status !== 'open'
+    || (Number.isFinite(offer.expiresTurn) && S.turn >= offer.expiresTurn)
+    || (Number.isFinite(offer.expiresMonthIndex) && monthIndex > offer.expiresMonthIndex);
+  const job = S.career?.job;
+  const stale = !job || (offer.fromEmployer && (offer.fromEmployer !== job.employer || offer.fromTrack !== job.track));
+  if (expired || stale) {
+    m.offer = null; clearRecruiterOfferScene(S);
+    recordJournal(S, expired
+      ? `The offer from ${offer.employer} expired. ${offer.recruiterName || 'The recruiter'} hired someone else.`
+      : `The offer from ${offer.employer} lapsed: it was made for your previous job, so there was nothing left to answer.`, 'career');
+    return null;
+  }
+  return offer;
+}
+export function buildRecruiterOfferScene(S) {
+  const offer = openRecruiterOffer(S);
+  if (!offer) return null;
+  const job = S.career.job;
+  const act = fn => st => { const r = fn(st); if (r && !r.ok && r.msg) recordJournal(st, r.msg, 'career'); };
+  return {
+    key: 'recruiter_offer', baseId: 'recruiter_offer', urgent: true, presentationExempt: true,
+    title: `Recruiter offer from ${offer.employer}`, category: 'career',
+    text: `${offer.recruiterName}, a recruiter, wants you for ${offer.title} at ${offer.employer}: ${formatMoney(offer.monthlyGross, S.country)} gross a month, against your ${formatMoney(job.monthlyGross, S.country)} now as ${job.title} at ${job.employer}. ${(offer.tradeoffs || []).map(t => t.text).join(' ')} Time does not move until you answer this, so answer it here: accept, ask your job to match it, or refuse. The same offer is on your Career tab under Jobs.`,
+    choices: [
+      { label: `Accept, move to ${offer.employer}`, effect: act(acceptHeadhunterOffer) },
+      { label: 'Ask your job to match it', effect: act(negotiateWithOffer) },
+      { label: `Refuse ${offer.employer} and stay`, effect: act(declineHeadhunterOffer) }
+    ]
+  };
+}
+/* Answering on the Career tab (or expiry/staleness) clears the record;
+   the Timeline scene for that offer must go with it, or the player is
+   left answering a dead offer while the clock stays held. */
+export function clearRecruiterOfferScene(S) {
+  if (S?.activeScene?.key === 'recruiter_offer') S.activeScene = null;
+  if (Array.isArray(S?.sceneQueue)) S.sceneQueue = S.sceneQueue.filter(q => q.key !== 'recruiter_offer');
+}
+export function restoreRecruiterOfferScene(S, saved) {
+  if (!saved || saved.key !== 'recruiter_offer') return null;
+  return buildRecruiterOfferScene(S);
+}
+/* Present the offer on the Timeline, ahead of anything queued behind
+   it. Returns the scene, or null when no live offer exists. */
+export function presentRecruiterOffer(S) {
+  const scene = buildRecruiterOfferScene(S);
+  if (!scene) { clearRecruiterOfferScene(S); return null; }
+  /* Never reuse a standing scene: a later offer (the loop recurs on
+     every offer) must present its own employer and labels, not the
+     previous offer's scene acting on the new record. */
+  if (S.activeScene?.key === 'recruiter_offer') {
+    S.activeScene = { ...scene, createdTurn: S.activeScene.createdTurn ?? S.turn, createdYear: S.activeScene.createdYear ?? S.year };
+    return S.activeScene;
+  }
+  S.sceneQueue = (S.sceneQueue || []).filter(q => q.key !== 'recruiter_offer');
+  if (S.activeScene) S.sceneQueue.unshift(S.activeScene);
+  S.activeScene = { ...scene, createdTurn: S.turn, createdYear: S.year };
+  return S.activeScene;
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Mentors                                                             */
@@ -1073,7 +1152,7 @@ export function tickCareerMarketMonth(S) {
   applyPensionGrowth(S);
   const job = S.career.job;
   if (!S.career.employed || !job) {
-    if (m.offer) m.offer = null;
+    if (m.offer) { m.offer = null; clearRecruiterOfferScene(S); }
     return;
   }
   if (m.mentor && !liveMentor(S)) m.mentor = null;
@@ -1092,7 +1171,7 @@ export function tickCareerMarketMonth(S) {
   }
   if (m.offer && S.turn >= m.offer.expiresTurn) {
     const o = m.offer;
-    m.offer = null;
+    m.offer = null; clearRecruiterOfferScene(S);
     recordJournal(S, `The offer from ${o.employer} expired. ${o.recruiterName} hired someone else.`, 'career');
   }
   if (m.nonCompete && S.year > m.nonCompete.untilYear) m.nonCompete = null;
