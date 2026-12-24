@@ -43,8 +43,43 @@ export const DEFAULT_EVICTION_LAW = {
   depositNote: 'Held by you as landlord; the local court decides any dispute.'
 };
 
-export function evictionLawFor(countryId) {
-  return EVICTION_LAW[countryId] || DEFAULT_EVICTION_LAW;
+/* Weak14-C: the venue names are era-gated, so a 1970 tenancy is not
+   sent to a body that did not exist yet. Modelled estimates: Ejar
+   registration in Saudi Arabia from 2014, Dubai's Rental Dispute
+   Centre from 2013 (the Rent Committee before it), government-backed
+   deposit protection in Britain from 2007, and France's tribunal
+   d'instance renamed the tribunal judiciaire in 2020. */
+export function evictionLawFor(countryId, year) {
+  const law = { ...(EVICTION_LAW[countryId] || DEFAULT_EVICTION_LAW) };
+  const y = Number(year) || 2026;
+  if (countryId === 'sau' && y < 2014) {
+    law.court = 'the general court';
+    law.depositNote = 'Held by you as landlord; there is no rental registration system yet, so a dispute is decided by the court on the evidence.';
+  }
+  if (countryId === 'uae' && y < 2013) {
+    law.court = 'the Rent Committee';
+    law.depositNote = 'Held by you as landlord; the Rent Committee decides disputes.';
+  }
+  if (countryId === 'gbr' && y < 2007) {
+    law.depositNote = 'Held by you as landlord; there is no deposit-protection scheme yet, so a dispute is decided by the County Court on the evidence.';
+  }
+  if (countryId === 'fra' && y >= 2020) law.court = 'the local court (tribunal judiciaire)';
+  return law;
+}
+
+/* Weak14-C: the most a rent may rise at one renewal, by country.
+   Modelled estimates, labelled as estimates where the player meets
+   them: tight caps where rent law ties rises to an index or a
+   multi-year ceiling (France, the Netherlands, Sweden, Germany),
+   wider ones where the market sets it. A rise above the cap is
+   refused in plain words, never silently cut to the cap. */
+export const RENT_RAISE_CAP_PCT = {
+  egy: 10, sau: 10, uae: 20, gbr: 10, usa: 10, deu: 15, can: 5,
+  aus: 10, nld: 5, fra: 4, jpn: 10, ita: 10, sgp: 10, bra: 10,
+  ind: 10, che: 5, swe: 5, tur: 25
+};
+export function rentRaiseCapPct(countryId) {
+  return RENT_RAISE_CAP_PCT[countryId] ?? 10;
 }
 
 /* ------------------------------------------------------------------ *

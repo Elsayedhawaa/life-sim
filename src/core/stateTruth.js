@@ -168,8 +168,13 @@ export const PET_LIFESPAN_YEARS = {
 export function petAgeYears(S, pet) {
   if (!pet) return 0;
   const adoptedAge = Number.isFinite(pet.adoptedAgeYears) ? pet.adoptedAgeYears : 1;
-  const years = Math.max(0, (S?.year ?? pet.adoptedYear ?? 0) - (pet.adoptedYear ?? S?.year ?? 0));
-  return adoptedAge + years;
+  /* Weak14-B: months count. A pet adopted in December used to age a
+     full year in January, and die up to a year before its span.
+     Old saves carry no adoptedMonth and read as January, as before. */
+  const months = Math.max(0,
+    ((S?.year ?? pet.adoptedYear ?? 0) - (pet.adoptedYear ?? S?.year ?? 0)) * 12
+    + ((S?.month || 1) - (pet.adoptedMonth || 1)));
+  return Math.round((adoptedAge + months / 12) * 100) / 100;
 }
 export function petLifespanYears(pet) {
   return PET_LIFESPAN_YEARS[pet?.specId] || PET_LIFESPAN_YEARS[String(pet?.species || '').toLowerCase()] || 14;

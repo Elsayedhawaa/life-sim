@@ -9134,17 +9134,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_pc_support": [
-      {
-        "name": "Data#3",
-        "founded": 1984,
+{
+        "name": "Data#3", "founded": 1984,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Dicker Data",
-        "founded": 1978,
+        "name": "Dicker Data", "founded": 1978,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -9152,17 +9150,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_web_dev": [
-      {
-        "name": "Atlassian",
-        "founded": 2002,
+{
+        "name": "Atlassian", "founded": 2002,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "MYOB",
-        "founded": 1991,
+        "name": "MYOB", "founded": 1991,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -9170,17 +9166,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_mobile_apps": [
-      {
-        "name": "Canva",
-        "founded": 2012,
+{
+        "name": "Canva", "founded": 2012,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Atlassian",
-        "founded": 2002,
+        "name": "Atlassian", "founded": 2002,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -9268,17 +9262,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cybersecurity": [
-      {
-        "name": "CyberCX",
-        "founded": 2019,
+{
+        "name": "CyberCX", "founded": 2019,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Data#3",
-        "founded": 1984,
+        "name": "Data#3", "founded": 1984,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -9286,17 +9278,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cloud_devops": [
-      {
-        "name": "NEXTDC",
-        "founded": 2010,
+{
+        "name": "NEXTDC", "founded": 2010,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Macquarie Telecom",
-        "founded": 1992,
+        "name": "Macquarie Telecom", "founded": 1992,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12051,17 +12041,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_pc_support": [
-      {
-        "name": "NCS Group",
-        "founded": 1981,
+{
+        "name": "NCS Group", "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "CrimsonLogic",
-        "founded": 1988,
+        "name": "CrimsonLogic", "founded": 1988,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12069,17 +12057,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_web_dev": [
-      {
-        "name": "Sea Group",
-        "founded": 2009,
+{
+        "name": "Sea Group", "founded": 2009,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Grab",
-        "founded": 2012,
+        "name": "Grab", "founded": 2012,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12087,17 +12073,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_mobile_apps": [
-      {
-        "name": "Grab",
-        "founded": 2012,
+{
+        "name": "Grab", "founded": 2012,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Sea Group",
-        "founded": 2009,
+        "name": "Sea Group", "founded": 2009,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12185,17 +12169,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cybersecurity": [
-      {
-        "name": "Ensign InfoSecurity",
-        "founded": 2018,
+{
+        "name": "Ensign InfoSecurity", "founded": 2018,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "NCS Group",
-        "founded": 1981,
+        "name": "NCS Group", "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12203,17 +12185,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cloud_devops": [
-      {
-        "name": "NCS Group",
-        "founded": 1981,
+{
+        "name": "NCS Group", "founded": 1981,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Singtel",
-        "founded": 1992,
+        "name": "Singtel", "founded": 1992,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12452,17 +12432,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_pc_support": [
-      {
-        "name": "Stefanini",
-        "founded": 1987,
+{
+        "name": "Stefanini", "founded": 1987,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "CI&T",
-        "founded": 1995,
+        "name": "CI&T", "founded": 1995,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12470,17 +12448,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_web_dev": [
-      {
-        "name": "CI&T",
-        "founded": 1995,
+{
+        "name": "CI&T", "founded": 1995,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "TOTVS",
-        "founded": 1983,
+        "name": "TOTVS", "founded": 1983,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12488,17 +12464,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_mobile_apps": [
-      {
-        "name": "Nubank",
-        "founded": 2013,
+{
+        "name": "Nubank", "founded": 2013,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "iFood",
-        "founded": 2011,
+        "name": "iFood", "founded": 2011,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12586,17 +12560,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cybersecurity": [
-      {
-        "name": "Tempest Security",
-        "founded": 2000,
+{
+        "name": "Tempest Security", "founded": 2000,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Stefanini",
-        "founded": 1987,
+        "name": "Stefanini", "founded": 1987,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
@@ -12604,17 +12576,15 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cloud_devops": [
-      {
-        "name": "TOTVS",
-        "founded": 1983,
+{
+        "name": "TOTVS", "founded": 1983,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,
         "prestige": 2
       },
       {
-        "name": "Locaweb",
-        "founded": 1998,
+        "name": "Locaweb", "founded": 1998,
         "payMult": 1,
         "benefits": [],
         "stability": 0.72,

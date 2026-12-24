@@ -11206,6 +11206,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     repeatable: false,
     gates: { requiredPeople: ['spouse'],"minAge": 25, "abroad": true, "countries": ["sau", "uae"]},
     build:(S,ctx)=>{
+      if(String(S.player?.religion||'').toLowerCase()!=='muslim')return null; /* Umrah is a Muslim pilgrimage, in the Gulf too */
       const dest=ALL_VACATIONS.find(v=>v.pilgrimage==='umrah');if(!dest)return null;
       const quote=tripExecutionQuote(S,dest),cost=tripCostLocal(S,dest);
       const saveAmt=Math.max(0,Math.min(Math.floor(S.money.cash||0),Math.round(cost/4)));
