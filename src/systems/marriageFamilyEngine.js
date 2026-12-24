@@ -347,6 +347,32 @@ export function qaimaQuote(S, tierChoice = 'standard', signQaima = true) {
   return { signed, value: signed ? Math.max(baseQaima, gehazAlready + quote.shabkaCost) : 0, base: baseQaima, gehazAlready };
 }
 
+/* Audit item 3: a partner who has married someone else, died, or whose
+   courtship ended is no longer a partner, whatever an old partnerId
+   says. The thread closes once, named, and no proposal card is dealt
+   for a married ex. */
+export function partnerThreadOpen(S, partner) {
+  if (!partner || !partner.alive) return false;
+  if (partner.courtship?.endedAt != null) return false;
+  const couple = getCoupleForSpouse(S, partner.id);
+  if (couple && ['ended', 'divorced', 'separated'].includes(couple.stage)) return false;
+  const marriedElsewhere = partner.maritalStatus === 'married'
+    && ((partner.spouseIds || []).some(id => id !== 'player' && S.people[id]?.alive)
+      || (partner.spouseId && partner.spouseId !== 'player'));
+  if (marriedElsewhere && !(S.relations.spouseIds || []).includes(partner.id)) return false;
+  return true;
+}
+export function closeStalePartnerThread(S) {
+  const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
+  if (!partner || partnerThreadOpen(S, partner)) return null;
+  S.relations.partnerId = null;
+  if (partner.role === 'partner') partner.role = 'ex_partner';
+  if (/Prospective Match|Romantic Partner/.test(partner.relationLabel || '')) partner.relationLabel = 'Former Partner';
+  S.sceneQueue = (S.sceneQueue || []).filter(sc => sc.speakerId !== partner.id || !/raises marriage/.test(sc.title || ''));
+  if (S.activeScene?.speakerId === partner.id && /raises marriage/.test(S.activeScene.title || '')) S.activeScene = null;
+  return partner;
+}
+
 /* One gate, read by the button and the engine: time together (a family
    introduction moves faster, neither is same-day) and a said-not-yet
    cooldown. Arranged paths keep their own shorter road. */
@@ -376,8 +402,11 @@ export function proposalGate(S, partner) {
 
 /* Propose Formal Engagement — Enforces Country Customs, Wali Vetting, Medical Screening & Mixed-Marriage Permits! */
 export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) {
+  const stale = closeStalePartnerThread(S);
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
-  if (!partner || !partner.alive) return { ok: false, msg: 'Meet a partner first.' };
+  if (!partner || !partner.alive) return { ok: false, msg: stale
+    ? (stale.alive ? `${stale.firstName} has moved on. That proposal is no longer open; meet someone new when you are ready.` : `${stale.firstName} has died. That proposal is closed.`)
+    : 'Meet a partner first.' };
   /* Already engaged (or married) to this same person: proposing again
      charged the shabka and the medical fee a second time and presented
      the gold twice. A new partner on the polygamy path has no such
@@ -1410,7 +1439,8 @@ export function maybeNpcRelationshipOpportunity(S) {
   const now = S.year * 12 + S.month;
   S.marriage = S.marriage || {};
   const stancePartner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
-  if (stancePartner?.alive && stancePartner.courtship?.endedAt == null) {
+  closeStalePartnerThread(S);
+  if (stancePartner?.alive && partnerThreadOpen(S, stancePartner)) {
     const scene = buildChildrenStanceScene(S, stancePartner.id);
     if (scene) return queueScene(S, scene, true);
   }
@@ -1441,7 +1471,7 @@ export function maybeNpcRelationshipOpportunity(S) {
     });
   }
 
-  if (partner && partner.alive && livingSpouses.length === 0) {
+  if (partner && partnerThreadOpen(S, partner) && livingSpouses.length === 0) {
     const startedAt = partner.courtship?.startedAt;
     const monthsTogether = startedAt != null ? now - startedAt : 0;
     const affection = partner.rel?.affection ?? 0;
