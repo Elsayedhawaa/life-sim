@@ -1319,6 +1319,86 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   return { ok: true, msg: `Married ${partner.fullName}! Wedding ${formatMoney(totalDue, S.country)}${familyPaid > 0 ? `, family covered ${formatMoney(familyPaid, S.country)}` : ''}${noqtaCash > 0 ? `, guests gifted ${formatMoney(noqtaCash, S.country)}` : ''}: your cash ${netCash >= 0 ? `fell by ${formatMoney(netCash, S.country)}` : `rose by ${formatMoney(-netCash, S.country)}`}.`, contract, netCash, noqtaCash, familyPaid };
 }
 
+/* Audit E follow-up 2: the family goal and the partner's children
+   stance have to meet before the last click. Kafala was refused at
+   the final step ("Samar does not want children, so no child is
+   placed with you both") after a whole life on "Build a family that
+   lasts": her trait was printed in the panel all along and nothing
+   connected it to the goal. One standing, read by the proposal
+   screen, the marriage panel, the goal screen and one early
+   conversation scene. The stance record is binary (personMind
+   wantsChildren, derived from warmth/traditionalism; there is no
+   "unsure" value), so the enumeration is: wants / does not want,
+   plus the mother's age facts the conception engine already uses
+   (42-45 low monthly chance, 46+ no baby with her own eggs, kafala
+   still open while both want a child). The inverse (partner wants
+   children, player's ambition is not the family one) has no player
+   stance field to conflict with; spouse autonomy already raises it
+   as her own ask, so it is reported here, not scenified. */
+export function familyGoalChildrenStanding(S, person) {
+  if (!person) return null;
+  const goalActive = S.ambition === 'family_dynasty'
+    || (S.goals || []).some(g => (g.stages || []).some(st => st.check === 'has_child'));
+  const wantsChildren = !!spouseMind(S, person).wantsChildren;
+  const motherAge = S.player.gender === 'f' ? S.player.age : person.age;
+  const hasChild = (S.relations?.childIds || []).length > 0;
+  const conflict = goalActive && !wantsChildren && !hasChild;
+  const acknowledged = !!person.courtship?.childrenStance?.choice;
+  let line = '';
+  if (conflict) {
+    line = `Your goal is "Build a family that lasts", and ${person.firstName} does not want children. `
+      + `That means no baby together and no ${['egy','sau','uae'].includes(S.country) ? 'kafala' : 'adoption'} placement with you both. `
+      + `Marrying ${person.gender === 'f' ? 'her' : 'him'} is still your choice; children would not be part of that marriage.`;
+  } else if (goalActive && wantsChildren && !hasChild && motherAge >= 46) {
+    line = `${person.firstName} wants children, but from 46 there is no baby with her own eggs. `
+      + `${['egy','sau','uae'].includes(S.country) ? 'Kafala guardianship' : 'Adoption'} stays open while you both want a child.`;
+  } else if (goalActive && wantsChildren && !hasChild && motherAge >= 42) {
+    line = `${person.firstName} wants children. At ${motherAge}, a baby each month is a low chance, not a plan; `
+      + `${['egy','sau','uae'].includes(S.country) ? 'kafala guardianship' : 'adoption'} is the surer road.`;
+  }
+  return { goalActive, wantsChildren, motherAge, hasChild, conflict, acknowledged,
+    inverse: !goalActive && wantsChildren, line };
+}
+export function buildChildrenStanceScene(S, partnerId) {
+  const partner = S.people?.[partnerId];
+  if (!partner?.alive) return null;
+  const standing = familyGoalChildrenStanding(S, partner);
+  if (!standing?.conflict || standing.acknowledged) return null;
+  const engaged = S.marriage?.engagement?.partnerId === partner.id;
+  const record = (st, choice) => {
+    const c = partner.courtship ||= { startedAt: st.year * 12 + st.month, lastTimeAt: st.year * 12 + st.month, deferrals: 0, history: [], serial: 0 };
+    c.childrenStance = { choice, at: st.year * 12 + st.month };
+    (c.history ||= []).push({ kind: 'children_stance', choice, at: c.childrenStance.at });
+  };
+  return {
+    key: `children_stance_${partner.id}`, baseId: `children_stance_${partner.id}`,
+    recurring: true, presentationExempt: true, childrenStance: { partnerId: partner.id },
+    category: 'relationship', speakerId: partner.id,
+    title: `${partner.firstName} and children`,
+    text: `${partner.firstName} says it plainly, before ${engaged ? 'the wedding' : 'this goes further'}: `
+      + `"I do not want children. Not later, not if things go well. I need you to choose me knowing that, or not choose me." `
+      + standing.line,
+    choices: [
+      { label: `Proceed with ${partner.firstName}, knowing there will be no children`,
+        effect: (st) => { record(st, 'proceed'); recordJournal(st, `You chose ${partner.fullName} knowing ${partner.gender === 'f' ? 'she' : 'he'} does not want children. The family you build together will not include a child.`, 'relationship'); } },
+      { label: 'Talk it through together first',
+        effect: (st) => { record(st, 'talk'); if (partner.rel) partner.rel.trust = clamp((partner.rel.trust || 0) + 2);
+          recordJournal(st, `You talked it through with ${partner.fullName}. ${partner.gender === 'f' ? 'She' : 'He'} did not move: no children, settled, not a mood. You both know where you stand now.`, 'relationship'); } },
+      { label: engaged ? `Break off the engagement to ${partner.firstName}` : `End it with ${partner.firstName} honestly`,
+        effect: (st) => { record(st, 'end');
+          if (st.marriage?.engagement?.partnerId === partner.id) st.marriage.engagement = null;
+          if (st.relations.partnerId === partner.id) st.relations.partnerId = null;
+          if (partner.courtship) partner.courtship.endedAt = st.year * 12 + st.month;
+          recordJournal(st, `You parted from ${partner.fullName} over children: you want a family with a child in it, and ${partner.gender === 'f' ? 'she' : 'he'} does not. It was said early and honestly.`, 'relationship'); } }
+    ]
+  };
+}
+export function restoreChildrenStanceScene(S, saved) {
+  const d = saved?.childrenStance;
+  return d ? buildChildrenStanceScene(S, d.partnerId) : null;
+}
+
+
 /* Slice C: other people start things too. A single adult may be offered
    an introduction; a settled dating partner may raise marriage. Every
    step is consent: meet / not now / decline, propose / not yet / part.
@@ -1329,6 +1409,11 @@ export function maybeNpcRelationshipOpportunity(S) {
   if (!S || S.player.age < 18 || S.activeScene) return false;
   const now = S.year * 12 + S.month;
   S.marriage = S.marriage || {};
+  const stancePartner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
+  if (stancePartner?.alive && stancePartner.courtship?.endedAt == null) {
+    const scene = buildChildrenStanceScene(S, stancePartner.id);
+    if (scene) return queueScene(S, scene, true);
+  }
   if (now < (S.marriage.npcOpportunityCooldownUntil || 0)) return false;
   const livingSpouses = (S.relations.spouseIds || []).map(id => S.people[id]).filter(p => p && p.alive);
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;

@@ -81,7 +81,7 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8584,
+assert.equal(viewsLines.length, 8592,
   'views.js is 8,582 lines plus the trailing newline (base 9,102; weak11 integrated 8,735, weak12-e journal-filter split -40, weak13-e portrait-wall split +3 net, weak14-e finance-chart split -116 net)'); /* weak14 declaration: god file shrank */
 ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,582 lines integrated');
 
@@ -120,15 +120,15 @@ ok(true, 'canApplyNote, gigShownLabel, jobReqIcon and examCardHtml match base ex
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'c3deced9e59235b4ea65abebbc2ac0a807a47ab1d9bf4e07ad1ca8f47838c2ac',
+    '29dd55fe212ba3c1873e64d3f02a21a025bf511216b469b59a295530e1c46ff0',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e',
     'ff297b4b8fc8d87530307999fac0f9bdce3b6f00f6366c1dd5da35144ae40900'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    'd0efd5f2d91ea39570ff8c60ddc5de081c97a497d81fe9c37fbcefebbe4ea45e',
+    '4b3de0b64eea74ce87e491adf9e3ec084f339db271a01186e3e23a6dbefbd12e',
     'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2',
     'd85dfb2fee88510c77b304187ee9b18d87b43395973fe4d64fdaa5c862aca0db'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    '278bb309bf89f1b6f745c6745f30734815fd00eda7dee499a6748f1478ed6807',
+    'a71bc9364e1898ced6e348f7ee400b6f87e9785924ce098de480155f3b303d4f',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b',
     '78c5d2f08ad0073cc191832f2002d33f6980a253cd85c9b69827e6779eff7a25'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',

@@ -87,10 +87,10 @@ const { createNewLifeState, ensureExtendedState } =
   await import('../src/core/schema.js');
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'c3deced9e59235b4ea65abebbc2ac0a807a47ab1d9bf4e07ad1ca8f47838c2ac',
+    '29dd55fe212ba3c1873e64d3f02a21a025bf511216b469b59a295530e1c46ff0',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
-    '278bb309bf89f1b6f745c6745f30734815fd00eda7dee499a6748f1478ed6807',
+    'a71bc9364e1898ced6e348f7ee400b6f87e9785924ce098de480155f3b303d4f',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
