@@ -110,8 +110,11 @@ export function tickCommute(S) {
   }
   const total = j.commute.minutesEach * 2;
   if (j.commute.mode === 'taxi') {
-    const fare = taxiMonthly(S);
-    if (S.money.cash >= fare) walletMove(S, -fare, 'Taxi to work', 'general');
+    /* Weak13-E: the fare was skipped whole when cash fell short,
+       so a broke month rode free and the quoted monthly sum was
+       not the charge. It is a bill like any other: charged, and
+       the overdraft is the record of not covering it. */
+    walletMove(S, -taxiMonthly(S), 'Taxi to work', 'general');
   }
   if (total >= 90) S.player.vitals.stress = clamp(S.player.vitals.stress + 1);
   else if (total <= 40) S.player.vitals.stress = clamp(S.player.vitals.stress - 1);

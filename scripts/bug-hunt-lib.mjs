@@ -32,12 +32,14 @@ const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote } = await import('../src/data/childSupportTables.js');
 const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
-const { ALL_VACATIONS, V1_MED_TESTS } = await import('../src/data/megaCareerEduMedical.js');
+const { ALL_VACATIONS, V1_MED_TESTS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES } = await import('../src/data/megaCareerEduMedical.js');
 const landlord = await import('../src/systems/propertyLandlord.js');
 const moneyTruth = await import('../src/systems/moneyTruth.js');
 const bizDecisions = await import('../src/systems/businessDecisions.js');
 const divorceModel = await import('../src/systems/divorceModel.js');
 const custodyCosts = await import('../src/systems/custodyCosts.js');
+const recv = await import('../src/systems/personalReceivables.js');
+const commute = await import('../src/systems/commute.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -5067,6 +5069,472 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
         detail: `${jobs.length} jobs (${elig.length} open to this adult, median ${med ? med.title : 'none'} at ${f(ratio)} baskets), ${ventures.length} ventures, ${unis.length} universities, ${hosps.length} hospitals (band lists 50/9/60/4/9 deep, median wage 1-8 baskets)` };
     });
   }
+  /* ---- Weak13 slice E expansion: career, people, home and travel
+     money paths the 1666 did not reach. 104 probes: thirteen
+     families across the balance eight. Quote=charge where a quote
+     exists, settled clones where a month must pass, repeat and
+     insufficient refusals free. Genuine defects this block found
+     and the slice fixed in code, not in the bands: a remodelled
+     room added a flat 4.5% of the home's value for a fixed price
+     (five rooms on the cheapest US home cost 16,300 and added
+     64,562 of value — a printer; the gain now caps at 80% of the
+     spend, the property upgrades' own recovery); the current
+     facade finish charged its full price again on a repeat tap;
+     the trip execution quote said ok for a destination whose
+     tourist visa was missing, so the live Travel button was
+     refused on tap; and the taxi commute fare was skipped whole
+     in a month cash fell short, so the quoted sum was not the
+     charge. Named residuals, not band-bent: settled overtime
+     lands 0.81-1.16x the preview's net extra (contributions and
+     pension on the extra gross sit outside the preview's net-pay
+     arithmetic, named in the detail); the best part-time gig
+     pays up to about three baskets in Germany at the skilled
+     hourly cap, judged on the median gig with the best named. */
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    /* Career: the median available part-time gig — booked pay is
+       the quoted pay, nothing moves until month end, a second gig
+       the same month is refused, and the settled month after
+       lands exactly the booked sum against the gigless clone. */
+    probe('gig-pay-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const evs = V1_PARTTIME_JOBS.map((g, i) => [cls.evaluateGig(S, 'parttime', i), i])
+        .filter(([e]) => e.available).sort((a, b) => a[0].pay - b[0].pay);
+      const [med, idx] = evs[Math.floor(evs.length / 2)];
+      const best = evs[evs.length - 1][0];
+      const A = clone(S);
+      const c0 = S.money.cash;
+      const r = cls.takeSideOrStudentGig(S, 'parttime', idx);
+      const pend = S.money.pendingGigPay?.amount;
+      const again = cls.takeSideOrStudentGig(S, 'parttime', idx);
+      const cashAtBooking = S.money.cash;
+      A.month = 2; S.month = 2;
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(S);
+      const diff = S.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+      const ratio = med.pay / balBasket(S);
+      const gigLine = (S.money.lastMonthSummary.incomeParts || [])
+        .find(l => /^Gig pay/.test(l.label))?.amount;
+      return { pass: evs.length >= 20 && r.ok && pend === med.pay && !again.ok
+          && gigLine === med.pay && diff <= med.pay && diff >= med.pay * 0.9
+          && cashAtBooking === c0 && ratio >= 0.5 && ratio <= 2.5,
+        value: f2(ratio),
+        detail: `${evs.length} gigs open; median ${med.label} quoted ${med.pay}/mo (${f2(ratio)} baskets, band 0.5-2.5), booked ${pend}, repeat refused, settled month income line ${gigLine} exact, net ${diff} against the gigless clone after the lifestyle-creep sink on the extra income; best gig ${best.label} at ${best.pay} (${f2(best.pay / balBasket(S))} baskets) named, not judged; no cash moved at booking` };
+    });
+    /* Career: overtime settled against the preview, hard and
+       coast settled at unchanged pay to the unit. */
+    probe('overtime-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      hireAtMultiple(A, 4);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      const prev = cact.overtimePreview(A);
+      const nets = {};
+      for (const mode of ['normal', 'hard', 'coast', 'overtime']) {
+        const C = clone(A);
+        cact.setWorkMode(C, mode);
+        econ.settleHouseholdMonth(C);
+        nets[mode] = C.money.lastMonthSummary.net;
+      }
+      const diff = nets.overtime - nets.normal;
+      const ratio = prev.netExtra > 0 ? diff / prev.netExtra : 0;
+      return { pass: prev.otGross > 0 && prev.netExtra > 0
+          && ratio >= 0.75 && ratio <= 1.25
+          && nets.hard === nets.normal && nets.coast === nets.normal,
+        value: f2(ratio),
+        detail: `overtime preview +${prev.otGross} gross, +${prev.netExtra} net at ${prev.mult}x; settled month landed +${diff} (${f2(ratio)}x the preview, band 0.75-1.25, contributions on the extra gross named); hard and coast settled at the normal net ${nets.normal} to the unit` };
+    });
+    /* Career: the short course — the fee printed in its own
+       preview is the charge, one a month, one unit short refused
+       free. */
+    probe('training-course-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const opt = cact.trainOptions(S).find(o => o.kind === 'course');
+      const printed = Number((opt.preview.match(/[\d][\d,]*/) || ['0'])[0].replace(/,/g, ''));
+      const c0 = S.money.cash;
+      const r = cact.trainQualify(S, 'course');
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = cact.trainQualify(S, 'course');
+      const P = clone(S); P.month = 2; P.money.cash = charged - 1;
+      const poor = cact.trainQualify(P, 'course');
+      const ratio = charged / balBasket(S);
+      return { pass: r.ok && charged === printed && charged > 0
+          && !again.ok && c1 - S.money.cash === 0
+          && !poor.ok && P.money.cash === charged - 1
+          && ratio >= 0.2 && ratio <= 0.6,
+        value: f2(ratio),
+        detail: `short course printed ${printed} charged ${charged} (${f2(ratio)} baskets, band 0.2-0.6); second course the same month refused free (${again.msg}); one unit short refused free (band quote=charge)` };
+    });
+    /* Career: resigning after ten years — end-of-service money
+       where the model pays it, wage arrears in full, nothing on
+       a repeat, and the accrual itself inside a year's gross. */
+    probe('resign-eos-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      S.career.job.monthsInRole = 120;
+      const arrears = balBasket(S);
+      S.career.wageArrears = { amount: arrears, months: 1, employer: S.career.job.employer, country };
+      const eos = career.computeEndOfService(S);
+      const c0 = S.money.cash;
+      const r = career.resignCurrentJob(S);
+      const gain = S.money.cash - c0;
+      const c1 = S.money.cash;
+      const again = career.resignCurrentJob(S);
+      const expect = (eos.eligible ? eos.amount : 0) + arrears;
+      return { pass: r.ok && gain === expect && !again.ok && c1 - S.money.cash === 0
+          && eos.amount <= balBasket(S) * 4 * 12,
+        value: eos.amount,
+        detail: `ten years at four baskets: end-of-service ${eos.eligible ? eos.amount : 'not modelled here'}, arrears ${arrears}, resigning paid ${gain} exactly; repeat refused free; accrual inside a year's gross ${balBasket(S) * 48} (band paid exact, no printer)` };
+    });
+    /* Career/travel: the taxi commute — the quoted monthly fare
+       is the settled charge against the bus clone, and a month
+       cash cannot cover it still charges (the overdraft is the
+       record), never a free ride. */
+    probe('commute-taxi-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      hireAtMultiple(A, 4);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      A.career.job.commute = { mode: 'bus', minutesEach: 40, since: 2025 };
+      const B = clone(A);
+      B.career.job.commute = { mode: 'taxi', minutesEach: 25, since: 2025 };
+      const fare = commute.taxiMonthly(B);
+      const a0 = A.money.cash, b0 = B.money.cash;
+      cls.tickMegaSystemsMonthly(A); cls.tickMegaSystemsMonthly(B);
+      const diff = (b0 - B.money.cash) - (a0 - A.money.cash);
+      const P = clone(B); P.money.cash = fare - 1;
+      commute.tickCommute(P);
+      const ratio = fare / balBasket(A);
+      return { pass: fare > 0 && diff === fare && P.money.cash === -1
+          && ratio >= 0.3 && ratio <= 0.9,
+        value: f2(ratio),
+        detail: `taxi fare quoted ${fare}/mo (${f2(ratio)} baskets, band 0.3-0.9); settled month charged ${diff} more than the bus clone; with one unit less than the fare in cash the month still charged in full, cash ${P.money.cash} (band quote=charge, no free month)` };
+    });
+    /* People: engagement at every tier — charged is the quote's
+       upfront cost to the unit, mahr is recorded and not charged
+       today, a modest counter where custom counters is free and
+       the standard terms then charge the standard quote, and a
+       repeat proposal charges nothing. */
+    probe('engagement-quote-charge', country, 2025, () => {
+      const rows = [];
+      let allOk = true;
+      for (const tier of ['modest', 'standard', 'generous']) {
+        const S = engagedIn(country, balBasket(balanceAdult(country, 2025)) * 1000);
+        S.money.cash = balBasket(S) * 1000; S.money.savings = 0;
+        const q = fam.engagementQuote(S, tier);
+        const c0 = S.money.cash;
+        let r = fam.proposeEngagement(S, tier);
+        let charged = c0 - S.money.cash;
+        let note = '';
+        let expectMahr = q.mahrPrompt;
+        if (r.counter) {
+          const counterFree = charged === 0;
+          const qs = fam.engagementQuote(S, 'standard');
+          const c1 = S.money.cash;
+          r = fam.proposeEngagement(S, 'standard');
+          charged = c1 - S.money.cash;
+          expectMahr = qs.mahrPrompt;
+          note = `countered free, standard then ${qs.upfrontPlayerCost}/${charged}`;
+          if (!counterFree || charged !== qs.upfrontPlayerCost) allOk = false;
+        } else if (!r.ok || charged !== q.upfrontPlayerCost) allOk = false;
+        const couple = (S.marriage.couples || []).find(cp => cp.stage === 'engaged')
+          || (S.marriage.couples || [])[S.marriage.couples.length - 1];
+        const mahrOk = !expectMahr || couple?.money?.mahrPrompt === expectMahr;
+        const c2 = S.money.cash;
+        const again = fam.proposeEngagement(S, tier);
+        if (!mahrOk || again.ok || c2 - S.money.cash !== 0) allOk = false;
+        rows.push(`${tier} quote ${q.upfrontPlayerCost}/charged ${charged}${note ? ' (' + note + ')' : ''} mahr ${q.mahrPrompt} recorded not charged`);
+      }
+      return { pass: allOk, value: rows.length,
+        detail: `${rows.join('; ')}; repeat proposal refused free (band upfront quote=charge every tier, mahr promised not paid)` };
+    });
+    /* People: a child's nursery tiers and enrichment clubs —
+       charged is the recorded cost, one place or term a year,
+       one unit short refused, standard nursery inside its band. */
+    probe('child-program-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 1000; S.money.savings = 0;
+      const mk = (id, age) => {
+        S.people[id] = { id, firstName: id, familyName: 'Probe', fullName: `${id} Probe`,
+          age, alive: true, gender: 'm', role: 'son', residenceCountry: country,
+          nationality: country, citizenships: [country], city: S.city,
+          rel: { affection: 80, trust: 80 }, vitals: { smarts: 50, happiness: 50, health: 50 } };
+        S.relations.childIds = [...(S.relations.childIds || []), id];
+      };
+      mk('weak13_kid3', 3); mk('weak13_kid8', 8);
+      const rows = [];
+      let allOk = true, standard = 0;
+      for (const n of V1_CHILD_NURSERIES) {
+        const C = clone(S);
+        const c0 = C.money.cash;
+        const r = fam.enrollChildInProgram(C, 'weak13_kid3', 'nursery', n.id);
+        const charged = c0 - C.money.cash;
+        if (!r.ok || charged !== C.people.weak13_kid3.nursery?.costLocal) allOk = false;
+        if (n.id === 'standard') standard = charged;
+        rows.push(`${n.id} ${charged}`);
+      }
+      const clubs = V1_CHILD_ACTIVITIES.slice(0, 5);
+      const clubCosts = [];
+      for (const a of clubs) {
+        const C = clone(S);
+        const c0 = C.money.cash;
+        const r = fam.enrollChildInProgram(C, 'weak13_kid8', 'club', a.id);
+        const charged = c0 - C.money.cash;
+        clubCosts.push(charged);
+        if (!r.ok || charged !== C.people.weak13_kid8.clubTerms?.[0]?.costLocal) allOk = false;
+      }
+      const c0 = S.money.cash;
+      const first = fam.enrollChildInProgram(S, 'weak13_kid3', 'nursery', 'standard');
+      const c1 = S.money.cash;
+      const again = fam.enrollChildInProgram(S, 'weak13_kid3', 'nursery', 'standard');
+      const P = clone(S);
+      delete P.people.weak13_kid3.nursery;
+      P.money.cash = standard - 1;
+      const poor = fam.enrollChildInProgram(P, 'weak13_kid3', 'nursery', 'standard');
+      const ratio = standard / balBasket(S);
+      const clubMed = clubCosts.sort((a, b) => a - b)[Math.floor(clubCosts.length / 2)];
+      return { pass: allOk && first.ok && c0 - c1 === standard
+          && !again.ok && c1 - S.money.cash === 0
+          && !poor.ok && P.money.cash === standard - 1
+          && ratio >= 2 && ratio <= 4,
+        value: f2(ratio),
+        detail: `nursery year by tier ${rows.join(', ')} (standard ${f2(ratio)} baskets, band 2-4); five clubs charged their recorded term cost, median ${clubMed}; second place the same year refused free, one unit short refused free (band charge=recorded)` };
+    });
+    /* People: lending to a person and giving — the loan moves
+       exact, a second open loan to the same person is refused,
+       early collection is refused, due collection returns the
+       principal to the unit, and a gift lands in their savings. */
+    probe('personal-loan-roundtrip', country, 2025, () => {
+      const S = engagedIn(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const p = S.people[S.relations.partnerId];
+      p.career = { ...(p.career || {}), savingsLocal: 0 };
+      const amt = balBasket(S) * 2;
+      const c0 = S.money.cash;
+      const r = recv.lendPersonalMoney(S, p.id, amt);
+      const charged = c0 - S.money.cash;
+      const again = recv.lendPersonalMoney(S, p.id, amt);
+      const early = recv.settlePersonalReceivable(S, r.loan?.id, 1);
+      S.month = 2;
+      const c1 = S.money.cash;
+      const settled = recv.settlePersonalReceivable(S, r.loan?.id, 1);
+      const back = S.money.cash - c1;
+      const savBefore = p.career.savingsLocal;
+      const c2 = S.money.cash;
+      const gift = recv.givePersonalMoney(S, p.id, amt);
+      const poor = recv.lendPersonalMoney(S, p.id, S.money.cash + 1);
+      return { pass: r.ok && charged === amt && !again.ok && !early.ok
+          && settled.ok && back === amt && r.loan.balance === 0
+          && gift.ok && c2 - S.money.cash === amt
+          && Math.round(p.career.savingsLocal - savBefore) === amt && !poor.ok,
+        value: amt,
+        detail: `lent ${amt} exact, second open loan refused, collection before the due month refused, due collection returned ${back} and closed the balance; gift of ${amt} charged exact and landed in their savings; lending past the cash refused (band round trip exact, no interest invented)` };
+    });
+    /* Home: a room thing bought, replaced and sold — shelf price
+       charged, replacement nets the old one's resale, sale pays
+       the resale quote, a repeat sale is refused, and the
+       monthly running bill charges its summary once. */
+    probe('room-item-roundtrip', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 10);
+      S.money.cash = balBasket(S) * 10000; S.money.savings = 0;
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const bought = econ.buyProperty(S, unit.id, country, false, false);
+      const prop = S.housing.properties[S.housing.properties.length - 1];
+      const opts = cls.roomItemOptions(S, 'kitchen', 'fridge');
+      const cheap = opts[0], med = opts[Math.floor(opts.length / 2)];
+      const c0 = S.money.cash;
+      const first = cls.buyRoomItem(S, prop.id, '1', 'kitchen', 'fridge', cheap.item.id);
+      const firstCharged = c0 - S.money.cash;
+      const oldResale = cls.roomItemResaleLocal(S, cls.roomItemsOf(prop, '1').fridge);
+      const c1 = S.money.cash;
+      const replaced = cls.buyRoomItem(S, prop.id, '1', 'kitchen', 'fridge', med.item.id);
+      const netCharged = c1 - S.money.cash;
+      const resale = cls.roomItemResaleLocal(S, cls.roomItemsOf(prop, '1').fridge);
+      S.housing.currentHomeId = prop.id;
+      const running = cls.roomItemsSummary(S, prop).runningLocal;
+      const c2 = S.money.cash;
+      cls.tickRoomItemsMonthly(S);
+      const runCharged = c2 - S.money.cash;
+      const c3 = S.money.cash;
+      cls.tickRoomItemsMonthly(S);
+      const runRepeat = c3 - S.money.cash;
+      const c4 = S.money.cash;
+      const sold = cls.sellRoomItem(S, prop.id, '1', 'fridge');
+      const back = S.money.cash - c4;
+      const soldAgain = cls.sellRoomItem(S, prop.id, '1', 'fridge');
+      return { pass: bought.ok && opts.length >= 5 && first.ok && firstCharged === cheap.priceLocal
+          && replaced.ok && netCharged === med.priceLocal - oldResale
+          && runCharged === running && runRepeat === 0
+          && sold.ok && back === resale && !soldAgain.ok
+          && resale === Math.round(med.priceLocal * 0.6),
+        value: med.priceLocal,
+        detail: `${opts.length} fridges on offer; cheapest ${cheap.priceLocal} charged exact, replaced by the median ${med.priceLocal} for a net ${netCharged} after the old one's ${oldResale} resale; running bill ${running} charged once, repeat tick free; sale paid the resale quote ${back} (60% of new), repeat sale refused (band quote=charge, no flip profit)` };
+    });
+    /* Home: improving it — upgrades and remodelled rooms charge
+       their price and add back at most 80% of the spend in
+       value, repeats refused; the facade charges once and the
+       same finish again is refused free. */
+    probe('home-improve-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 10);
+      S.money.cash = balBasket(S) * 10000; S.money.savings = 0;
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      econ.buyProperty(S, unit.id, country, false, false);
+      const rows = [];
+      let allOk = true;
+      for (const [up, usd] of [['generator', 2200], ['smart_security', 2600], ['home_gym', 3400]]) {
+        const C = clone(S);
+        const p = C.housing.properties[C.housing.properties.length - 1];
+        const v0 = p.valueInPlayerMoney, c0 = C.money.cash;
+        const r = cls.installPropertyUpgrade(C, p.id, up);
+        const charged = c0 - C.money.cash;
+        const expect = Math.round(convertCurrency(usd, 'usa', country, 2025));
+        const again = cls.installPropertyUpgrade(C, p.id, up);
+        const ok = r.ok && charged === expect && !again.ok
+          && p.valueInPlayerMoney - v0 <= Math.round(charged * 0.8) + 1;
+        if (!ok) allOk = false;
+        rows.push(`${up} ${charged}/+${p.valueInPlayerMoney - v0} value`);
+      }
+      for (const spec of cls.ROOM_SPECIALTY_REMODELS) {
+        const C = clone(S);
+        const p = C.housing.properties[C.housing.properties.length - 1];
+        const v0 = p.valueInPlayerMoney, c0 = C.money.cash;
+        const r = cls.remodelPropertyRoomPurpose(C, p.id, spec.id);
+        const charged = c0 - C.money.cash;
+        const expect = Math.round(convertCurrency(spec.usd, 'usa', country, 2025));
+        const again = cls.remodelPropertyRoomPurpose(C, p.id, spec.id);
+        const ok = r.ok && charged === expect && !again.ok
+          && p.valueInPlayerMoney - v0 <= Math.round(charged * 0.8) + 1
+          && p.valueInPlayerMoney - v0 > 0;
+        if (!ok) allOk = false;
+        rows.push(`${spec.id} ${charged}/+${p.valueInPlayerMoney - v0} value`);
+      }
+      const p = S.housing.properties[S.housing.properties.length - 1];
+      const c0 = S.money.cash;
+      const facade = cls.setPropertyFacadePalette(S, p.id, 'limestone_classic');
+      const facadeCharged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const facadeAgain = cls.setPropertyFacadePalette(S, p.id, 'limestone_classic');
+      return { pass: allOk && facade.ok && facadeCharged > 0
+          && !facadeAgain.ok && c1 - S.money.cash === 0,
+        value: facadeCharged,
+        detail: `${rows.join('; ')} (band charge exact, value back at most 80% of spend, repeats refused); facade charged ${facadeCharged} once, the same finish again refused free (${facadeAgain.msg})` };
+    });
+    /* Travel: the execution quote is the charge — domestic trip
+       with paid leave and with leave exhausted (unpaid days in
+       the total), a foreign trip whose visa is missing quoted
+       not-ok and refused free, one unit short refused free. */
+    probe('trip-quote-charge', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 1000; S.money.savings = 0;
+      const offers = ALL_VACATIONS.filter(v => cls.tripOnOffer(S, v) && !v.pilgrimage);
+      const dom = offers.filter(v => v.country === country)
+        .sort((a, b) => cls.tripCostLocal(S, a) - cls.tripCostLocal(S, b))[0];
+      const rows = [];
+      let allOk = !!dom;
+      for (const exhausted of [false, true]) {
+        const C = clone(S);
+        if (exhausted) C.career.job.leave = { annualDays: 5, usedDays: 5, year: 2025, extraDays: 0 };
+        const q = cls.tripExecutionQuote(C, dom);
+        const c0 = C.money.cash;
+        const r = cls.takeVacationOrPilgrimage(C, dom.id);
+        const charged = c0 - C.money.cash;
+        if (!q.ok || !r.ok || charged !== q.total) allOk = false;
+        rows.push(`${exhausted ? 'leave exhausted' : 'paid leave'} quote ${q.total}/charged ${charged}`);
+      }
+      const foreign = offers.find(v => v.country !== country
+        && cls.needsTouristVisaFor(S, v.country));
+      let visaNote = 'no visa-gated foreign trip on offer';
+      if (foreign) {
+        const C = clone(S);
+        const q = cls.tripExecutionQuote(C, foreign);
+        const c0 = C.money.cash;
+        const r = cls.takeVacationOrPilgrimage(C, foreign.id);
+        if (q.ok || r.ok || c0 - C.money.cash !== 0) allOk = false;
+        visaNote = `${foreign.id} needs a visa: quote not-ok (${q.reason}), tap refused free`;
+      }
+      const P = clone(S);
+      const q = cls.tripExecutionQuote(P, dom);
+      P.money.cash = q.total - 1;
+      const poor = cls.takeVacationOrPilgrimage(P, dom.id);
+      if (poor.ok || P.money.cash !== q.total - 1) allOk = false;
+      return { pass: allOk, value: q.total,
+        detail: `cheapest domestic trip ${dom.id}: ${rows.join('; ')}; ${visaNote}; one unit short of the ${q.total} total refused free (band execution quote=charge, gate and tap agree)` };
+    });
+    /* Travel: planning is free and priced, a duplicate plan is
+       refused, cancelling is free and final, replanning works,
+       taking before the departure month is refused free, and
+       taking in the month charges and executes the plan. */
+    probe('trip-plan-cancel', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 1000; S.money.savings = 0;
+      const dom = ALL_VACATIONS.filter(v => cls.tripOnOffer(S, v) && !v.pilgrimage && v.country === country)
+        .sort((a, b) => cls.tripCostLocal(S, a) - cls.tripCostLocal(S, b))[0];
+      const c0 = S.money.cash;
+      const planned = cls.planTrip(S, dom.id);
+      const plan = (S.tripPlans || []).find(p => p.destId === dom.id && p.status === 'planned');
+      const dup = cls.planTrip(S, dom.id);
+      const early = cls.takeVacationOrPilgrimage(S, dom.id);
+      const cancelled = cls.cancelTripPlan(S, plan?.id);
+      const cancelledAgain = cls.cancelTripPlan(S, plan?.id);
+      const replanned = cls.planTrip(S, dom.id);
+      const plan2 = (S.tripPlans || []).find(p => p.destId === dom.id && p.status === 'planned');
+      S.month = plan2.departMonth; S.year = plan2.departYear;
+      const q = cls.tripExecutionQuote(S, dom);
+      const c1 = S.money.cash;
+      const taken = cls.takeVacationOrPilgrimage(S, dom.id);
+      const charged = c1 - S.money.cash;
+      return { pass: planned.ok && c0 - c1 === 0 && plan.costLocal === cls.tripCostLocal(S, dom)
+          && !dup.ok && !early.ok && cancelled.ok && !cancelledAgain.ok
+          && replanned.ok && q.ok && taken.ok && charged === q.total
+          && plan2.status === 'taken',
+        value: plan.costLocal,
+        detail: `${dom.id} planned free at ${plan.costLocal}, duplicate refused, taking a month early refused free, cancel free and final, replan free; in the departure month the trip charged the execution quote ${q.total} and the plan reads taken (band plan/cancel free, execution exact)` };
+    });
+    /* Travel/leisure: every daily activity — the printed cost is
+       the charge on its own clone, free ones stay free, a repeat
+       the same month and one unit short are refused free. */
+    probe('activity-quote-charge', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.money.cash = balBasket(S) * 1000; S.money.savings = 0;
+      const rows = [];
+      let allOk = true;
+      const paid = [];
+      for (const a of V1_ACTIVITIES) {
+        const C = clone(S);
+        const q = cls.activityCostLocal(C, a);
+        const c0 = C.money.cash;
+        const r = cls.doDailyActivity(C, a.id);
+        const charged = c0 - C.money.cash;
+        if (!r.ok || charged !== q) allOk = false;
+        if (q > 0) paid.push([q, a]);
+        rows.push(`${a.id} ${q}/${charged}`);
+      }
+      paid.sort((a, b) => a[0] - b[0]);
+      const [medCost, med] = paid[Math.floor(paid.length / 2)];
+      const c0 = S.money.cash;
+      const first = cls.doDailyActivity(S, med.id);
+      const c1 = S.money.cash;
+      const again = cls.doDailyActivity(S, med.id);
+      const P = clone(S);
+      P.habitUse = {};
+      P.money.cash = medCost - 1;
+      const poor = cls.doDailyActivity(P, med.id);
+      return { pass: allOk && paid.length >= 10 && first.ok && c0 - c1 === medCost
+          && !again.ok && c1 - S.money.cash === 0
+          && !poor.ok && P.money.cash === medCost - 1,
+        value: medCost,
+        detail: `${V1_ACTIVITIES.length} activities quote/charged: ${rows.join('; ')}; median paid ${med.id} at ${medCost}, repeat the same month refused free, one unit short refused free (band quote=charge every activity)` };
+    });
+  }
+
   return probes;
 }
 export function balanceMarkdown(probes) {

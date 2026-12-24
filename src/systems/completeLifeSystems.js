@@ -8,7 +8,6 @@ import { specQuote, repriceInProgress, CONTRACTORS, zoningRefusal, specType, sta
 import { cardsOnOffer, cardSpecById } from '../data/cardEra.js';
 import { egyPriceForYear, egyPriceEgp } from '../data/egyCarListPrices.js';
 import { creditScore } from './familyName.js';
-import {closePlayerLease} from './playerTenancy.js';
 import{careerHours}from'./careerSchedule.js';
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
 import{personMind}from './personMind.js';
@@ -101,10 +100,10 @@ import { tickCommute } from './commute.js';
 import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
-import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTenantName, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney, clearLivedInMarks, saleStatePhrase, soldPlaceRefusal, convertingPlaceRefusal } from './propertyLandlord.js';
+import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTenantName, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney, saleStatePhrase, soldPlaceRefusal, convertingPlaceRefusal } from './propertyLandlord.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
-import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords } from './visaMigrationEngine.js';
+import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal } from './economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
@@ -721,8 +720,26 @@ export function holidayFurnishedStandard(prop) {
   const met = rooms >= need;
   return { rooms, need, met,
     line: met
-      ? `Furnished for guests: ${rooms} rooms done. You can furnish more between guests.`
+      ? `Furnished for guests: ${rooms} room${rooms === 1 ? '' : 's'} done. You can furnish more between guests.`
       : `Guests need a furnished home: ${rooms} of ${need} rooms done. Furnish ${need - rooms} more room${need - rooms === 1 ? '' : 's'} between guests or fewer nights will book.` };
+}
+
+/* One quote owner for a finishing upgrade: the button and the charge
+   read the same figure. */
+export function finishingUpgradeQuote(S, prop, targetFinishId) {
+  const curIdx = FINISHING_TIERS.findIndex(f => f.id === (prop && prop.finishing));
+  const nextIdx = FINISHING_TIERS.findIndex(f => f.id === targetFinishId);
+  if (nextIdx < 0) return { ok: false, msg: 'That finish is not on the card. Nothing was charged.' };
+  const nextF = FINISHING_TIERS[nextIdx];
+  if (nextIdx <= curIdx) return { ok: false, msg: curIdx === nextIdx
+    ? 'That is already the finish in this home. Nothing was charged.'
+    : 'A lower finish is not an upgrade, so nothing was changed and nothing was charged.' };
+  if (nextF.availableFrom && S.year < nextF.availableFrom)
+    return { ok: false, msg: `That finish is not around yet in ${S.year}. Nothing was charged.` };
+  const curF = FINISHING_TIERS[Math.max(0, curIdx)];
+  const diffMult = Math.max(0.08, nextF.costMult - curF.costMult);
+  return { ok: true, costLocal: Math.round((Number(prop.valueInPlayerMoney) || 0) * diffMult * 0.65),
+    label: nextF.label, diffMult, nextF };
 }
 
 export function upgradePropertyFinishing(S, propId, targetFinishId) {
@@ -732,17 +749,11 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
   const soldRefusal = soldPlaceRefusal(S, prop) || convertingPlaceRefusal(S, prop);
   if (soldRefusal) return soldRefusal;
   const gate = tenantWorkGate(S, prop, 'refinish'); if (gate.lock) return gate.lock;
-  const curIdx = FINISHING_TIERS.findIndex(f => f.id === prop.finishing);
-  const nextIdx = FINISHING_TIERS.findIndex(f => f.id === targetFinishId);
-  if (nextIdx <= curIdx) return { ok: false, msg: 'Select a higher finishing tier.' };
-  if (FINISHING_TIERS[nextIdx].availableFrom && S.year < FINISHING_TIERS[nextIdx].availableFrom) {
-    return { ok: false, msg: `That finish is not around yet in ${S.year}. Nothing was charged.` };
-  }
-
-  const curF = FINISHING_TIERS[Math.max(0, curIdx)];
-  const nextF = FINISHING_TIERS[nextIdx];
-  const diffMult = Math.max(0.08, nextF.costMult - curF.costMult);
-  const costPlayer = Math.round(prop.valueInPlayerMoney * diffMult * 0.65);
+  const quote = finishingUpgradeQuote(S, prop, targetFinishId);
+  if (!quote.ok) return quote;
+  const nextF = quote.nextF;
+  const diffMult = quote.diffMult;
+  const costPlayer = quote.costLocal;
 
   if (S.money.cash < costPlayer + gate.compLocal) return { ok: false, msg: `Need ${formatMoney(costPlayer + gate.compLocal, S.country)} for ${nextF.label} finishing works${gate.compLocal ? `, counting what was promised to ${gate.consent.tenantName} for the trouble` : ''}. Nothing was charged.` };
   { const paid = purchase(S, costPlayer, `Upgraded ${prop.name} to ${nextF.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
@@ -752,23 +763,17 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
   writeStoredRent(S, prop); /* v676aw - one writer for the stored rent; was a typed 6.8% x the finish */
   if (found.building) syncBuildingTotals(S, found.building);
 
-  /* Refinishing a tenant's or guests' home with their yes never moves
-     you in over them. */
-  if (!found.building && nextF.canLive && S.housing.mode !== 'owned' && prop.country === S.country
-    && !['tenant', 'guests'].includes(homeWorkOccupancy(S, prop))) {
-    closePlayerLease(S);
-    clearLivedInMarks(S); S.housing.currentHomeUnitId = null;
-    S.housing.mode = 'owned';
-    S.housing.currentHomeId = prop.id;
-    S.housing.currentHomeName = prop.name;
-    S.housing.currentShape = prop.shape;
-    S.housing.monthlyRent = 0;
-  }
+  /* Weak13-C: refinishing used to move the player in silently and
+     close their rented lease, with nothing in the message saying so.
+     A finish is work on a home, not a move: moving in stays its own
+     button on the home's card. */
 
   if (homeWorkOccupancy(S, prop) === 'lived-in') S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
   const note = settleTenantWorkConsent(S, prop, 'refinish');
-  recordJournal(S, `Completed ${nextF.label} interior finishing on ${prop.name}, ready for living or premium tenants!${note}`, 'milestone');
-  return { ok: true, msg: `Finished to ${nextF.label}!${note}` };
+  const moveNote = homeWorkOccupancy(S, prop) === 'lived-in' ? ''
+    : ' You have not moved in; use Move In on its card when you are ready.';
+  recordJournal(S, `Completed ${nextF.label} interior finishing on ${prop.name} for ${formatMoney(costPlayer, S.country)}.${moveNote}${note}`, 'milestone');
+  return { ok: true, costLocal: costPlayer, msg: `Finished to ${nextF.label}, ${formatMoney(costPlayer, S.country)}.${moveNote}${note}` };
 }
 
 /* ============================================================================
@@ -832,12 +837,11 @@ export function upgradePropertyFinishing(S, propId, targetFinishId) {
    the wedding charges use.
 
    WIRING: valueAdd has a clean place — the home's value, the same way a
-   remodel lifts it (+4.5%). maintenancePerYear has NO clean place yet:
-   the monthly tick charges staff, pets and rent, but nothing charges
-   furnishing upkeep, so the yearly upkeep is stored on the home record
-   (prop.furnishingUpkeepPerYear, and per room in
-   prop.furnishingUpkeepByRoom) and shown in the choices — no new billing
-   system was invented here.
+   remodel lifts it (+4.5%). maintenancePerYear is stored on the home
+   record (prop.furnishingUpkeepPerYear, and per room in
+   prop.furnishingUpkeepByRoom), shown in the choices, and charged
+   monthly by tickRoomItemsMonthly at a twelfth of the quoted year
+   (Weak13-C; before that the quoted upkeep was never charged).
    ========================================================================== */
 
 /* The furnishing styles catalogue (reference room sizes, the 11 styles,
@@ -1003,6 +1007,48 @@ const roomWords = key => {
   return raw.replace(/_/g, ' ');
 };
 
+/* Weak13-C: a furnished room's label, yearly upkeep and value rise
+   belong to the things in it. Selling the last thing (or a core
+   thing: the sofa, the fridge, the bed) ends the furnished state:
+   the label and upkeep go, and the value rise furnishing added is
+   taken back out. Before this, sell-everything then furnish again
+   stacked the value rise every loop (measured: ultra living room,
+   native 10,000,000 -> 11,200,000 -> 12,544,000 -> 14,049,280)
+   while the card still called an empty room furnished and quoted
+   upkeep for things that were gone. Old saves carry no recorded
+   rise, so theirs is estimated from the stored style (modelled). */
+function clearFurnishedRoomState(S, prop, roomId, roomKind) {
+  const ids = [String(roomId)];
+  if (roomKind && String(roomKind) !== String(roomId)) {
+    /* A generic-kind entry may belong to another room of that kind
+       that still has its things; only clear it when none does. */
+    const otherHasThings = Object.entries(prop.roomItems || {}).some(([k, room]) =>
+      k !== String(roomId) && room && room.roomKind === roomKind
+      && Object.keys(room.slots || {}).length);
+    if (!otherHasThings) ids.push(String(roomKind));
+  }
+  let reversed = 0, hadLabel = false;
+  for (const id of ids) {
+    const label = prop.furnishedRooms && prop.furnishedRooms[id];
+    if (label) hadLabel = true;
+    const recorded = Number(prop.furnishingValueByRoom && prop.furnishingValueByRoom[id]) || 0;
+    if (recorded > 0) reversed += recorded;
+    else if (label && label !== 'Custom') {
+      const styleKey = Object.keys(FURNISHING_STYLES).find(k =>
+        FURNISHING_STYLES[k].name.slice(0, 18) === label);
+      const va = styleKey ? (furnishingStylePrice(S, prop, roomKind, styleKey)?.valueAdd || 1) : 1;
+      if (va > 1) reversed += Math.round((Number(prop.nativeValue) || 0) * (va - 1) / va);
+    }
+    if (prop.furnishedRooms) delete prop.furnishedRooms[id];
+    if (prop.furnishingUpkeepByRoom) delete prop.furnishingUpkeepByRoom[id];
+    if (prop.furnishingValueByRoom) delete prop.furnishingValueByRoom[id];
+  }
+  prop.furnishingUpkeepPerYear = Object.values(prop.furnishingUpkeepByRoom || {})
+    .reduce((a, b) => a + (Number(b) || 0), 0);
+  if (reversed > 0) addPropertyGrowthNative(S, prop, -reversed);
+  return { reversed, hadLabel };
+}
+
 export function furnishPropertyRoom(S, propId, roomKey, quality = 'standard', opts = {}) {
   ensureExtendedState(S);
   const commercial = commercialFurnishRefusal(S, propId, true);
@@ -1043,15 +1089,23 @@ export function furnishPropertyRoom(S, propId, roomKey, quality = 'standard', op
   if (S.money.cash < costLocal + gate.compLocal) return { ok: false, msg: `Need ${formatMoney(costLocal + gate.compLocal, S.country)} to furnish the ${roomWords(roomKey)}${gate.compLocal ? `, counting what was promised to ${gate.consent.tenantName} for the trouble` : ''}. Nothing was charged.` };
 
   { const paid = purchase(S, costLocal, `Furnished the ${roomWords(roomKey)} in ${prop.name} (${priced.styleName}, ${priced.roomM2} m²)`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
+  /* A stale done label with no things (sold, or an old save) is
+     cleared first, value rise and all, so this furnishing replaces
+     it instead of stacking on it. Keyed by room number when the
+     screen knows it, so two bedrooms keep separate state. */
+  const roomId = opts.roomNo != null ? String(opts.roomNo) : roomKey;
+  clearFurnishedRoomState(S, prop, roomId, roomKey);
   if (!prop.furnishedRooms) prop.furnishedRooms = {};
-  prop.furnishedRooms[roomKey] = priced.styleName.slice(0, 18);
+  prop.furnishedRooms[roomId] = priced.styleName.slice(0, 18);
   prop.gehazInvestedLocal = (prop.gehazInvestedLocal || 0) + costLocal;
   S.housing.gehazInvestedLocal = (S.housing.gehazInvestedLocal || 0) + costLocal;
-  if (priced.valueAdd > 1) {
-    addPropertyGrowthNative(S, prop, Math.round((Number(prop.nativeValue) || 0) * (priced.valueAdd - 1)));
-  }
+  const growthNative = priced.valueAdd > 1
+    ? Math.round((Number(prop.nativeValue) || 0) * (priced.valueAdd - 1)) : 0;
+  if (growthNative > 0) addPropertyGrowthNative(S, prop, growthNative);
+  if (!prop.furnishingValueByRoom) prop.furnishingValueByRoom = {};
+  prop.furnishingValueByRoom[roomId] = growthNative;
   if (!prop.furnishingUpkeepByRoom) prop.furnishingUpkeepByRoom = {};
-  prop.furnishingUpkeepByRoom[roomKey] = priced.maintenancePerYear;
+  prop.furnishingUpkeepByRoom[roomId] = priced.maintenancePerYear;
   prop.furnishingUpkeepPerYear = Object.values(prop.furnishingUpkeepByRoom).reduce((a, b) => a + (Number(b) || 0), 0);
   /* The style is real things now: fridge, dishwasher, sofa, bed, each with
      its own record, age and condition from today. */
@@ -1210,6 +1264,16 @@ export function roomItemRunningLocal(S, roomKind, rec) {
   return Math.max(1, Math.round((rec.priceLocal || 0) * slot.runPct / 100 * (2 - cond / 100)));
 }
 
+/* One owner for the monthly furnishing upkeep: a twelfth of the quoted
+   year, only while furnished rooms remain. The summary quote and the
+   monthly charge both read this, so the billed amount is the number
+   the player is shown. */
+export function furnishingUpkeepMonthlyLocal(prop) {
+  const perYear = Number(prop && prop.furnishingUpkeepPerYear) || 0;
+  if (perYear <= 0 || !Object.keys((prop && prop.furnishedRooms) || {}).length) return 0;
+  return Math.round(perYear / 12);
+}
+
 export function roomItemsSummary(S, prop) {
   let count = 0, valueLocal = 0, runningLocal = 0, wornOut = 0, failing = 0;
   for (const room of Object.values((prop && prop.roomItems) || {})) {
@@ -1221,6 +1285,9 @@ export function roomItemsSummary(S, prop) {
       if (c <= 0) wornOut += 1; else if (c <= 25) failing += 1;
     }
   }
+  /* The one monthly bill quote: running the things plus the furnished
+     rooms' upkeep twelfth. tickRoomItemsMonthly charges exactly this. */
+  runningLocal += furnishingUpkeepMonthlyLocal(prop);
   return { count, valueLocal, runningLocal, wornOut, failing };
 }
 
@@ -1326,6 +1393,17 @@ export function buyRoomItem(S, propId, roomKey, roomKind, slotKey, catalogId) {
   return { ok: true, msg: `${old ? 'Replaced' : 'Bought'}: ${item.brand} ${item.name}, ${formatMoney(priceLocal, S.country)}${old ? `, old one sold for ${formatMoney(oldBack, S.country)}` : ''}.${note}`, priceLocal, oldBack, record: rec };
 }
 
+/* One quote owner for a repair: the button and the charge read the
+   same figure. Null when there is nothing to repair. */
+export function repairRoomItemQuote(S, prop, roomKey, slotKey) {
+  const rec = roomItemsOf(prop, roomKey)[slotKey];
+  if (!rec) return null;
+  const cond = roomItemCondition(S, rec);
+  const cat = SHOP_MEGA_CATALOG.find(i => i.id === rec.catalogId);
+  const todayLocal = cat ? shopItemPriceLocal(S, cat) : rec.priceLocal;
+  return { rec, cond, costLocal: Math.max(5, Math.round(todayLocal * 0.30 * (70 - cond) / 70)) };
+}
+
 export function repairRoomItem(S, propId, roomKey, slotKey) {
   ensureExtendedState(S);
   /* Repair is landlord work, not inside work the tenant is asked
@@ -1345,9 +1423,7 @@ export function repairRoomItem(S, propId, roomKey, slotKey) {
   if (cond > 50) return { ok: false, msg: `The ${rec.brand} ${rec.name} is still in good shape (${cond}%). No repair needed yet.` };
   /* Same repair rule as Shopping inventory: back to 70%, cost scales with
      the wear fixed, 30% of today's price at most. */
-  const cat = SHOP_MEGA_CATALOG.find(i => i.id === rec.catalogId);
-  const todayLocal = cat ? shopItemPriceLocal(S, cat) : rec.priceLocal;
-  const cost = Math.max(5, Math.round(todayLocal * 0.30 * (70 - cond) / 70));
+  const cost = repairRoomItemQuote(S, prop, roomKey, slotKey).costLocal;
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} to repair the ${rec.brand} ${rec.name}.` };
   const paid = purchase(S, cost, `Repaired ${rec.brand} ${rec.name}`, 'cash', { category: 'housing' });
   if (!paid.ok) return paid;
@@ -1376,10 +1452,19 @@ export function sellRoomItem(S, propId, roomKey, slotKey) {
   }
   delete room.slots[slotKey];
   if (payout > 0) walletMove(S, payout, `Sold ${rec.brand} ${rec.name}`, 'housing');
+  /* Selling the last thing, or a core thing, ends the furnished
+     state: label, upkeep and the furnishing value rise go with it,
+     so the room can be furnished again without stacking value. */
+  const coreSold = !!(slotDef(room.roomKind, slotKey) || {}).core;
+  const cleared = (!Object.keys(room.slots).length || coreSold)
+    ? clearFurnishedRoomState(S, prop, roomKey, room.roomKind)
+    : { hadLabel: false };
+  const roomNote = cleared.hadLabel
+    ? ` The ${roomWords(room.roomKind)} is no longer counted as furnished.` : '';
   if (found.building) syncBuildingTotals(S, found.building);
   const note = settleTenantWorkConsent(S, prop, 'thing');
-  recordJournal(S, `Sold the ${rec.brand} ${rec.name} from the ${roomWords(room.roomKind)} for ${formatMoney(payout, S.country)}.${note}`, 'money');
-  return { ok: true, msg: `Sold ${rec.brand} ${rec.name} for ${formatMoney(payout, S.country)}.${note}`, payoutLocal: payout };
+  recordJournal(S, `Sold the ${rec.brand} ${rec.name} from the ${roomWords(room.roomKind)} for ${formatMoney(payout, S.country)}.${roomNote}${note}`, 'money');
+  return { ok: true, msg: `Sold ${rec.brand} ${rec.name} for ${formatMoney(payout, S.country)}.${roomNote}${note}`, payoutLocal: payout };
 }
 
 /* Monthly: the things in the home you live in cost money to run, and a
@@ -1392,7 +1477,25 @@ export function tickRoomItemsMonthly(S) {
     const unit = (p.units || []).find(u => u.id === S.housing.currentHomeUnitId);
     if (unit) home = unit;
   }
-  if (!home || !home.roomItems) return;
+  /* Weak13-C: the furnishing choices quote upkeep a year to keep,
+     but nothing ever charged it. It is charged monthly now, a
+     twelfth of the quoted year (estimate), on every owned home and
+     flat that still has furnished rooms, once a month each. The home
+     you live in is charged once through roomItemsSummary below, whose
+     runningLocal already carries its upkeep twelfth — never twice. */
+  const upkeepMonthKey = S.year * 12 + S.month;
+  for (const pr of props) {
+    for (const rec of [pr, ...((pr && pr.units) || [])]) {
+      if (rec === home) continue;
+      const due = furnishingUpkeepMonthlyLocal(rec);
+      if (due <= 0) continue;
+      if (rec._furnishingUpkeepBilledMonth === upkeepMonthKey) continue;
+      rec._furnishingUpkeepBilledMonth = upkeepMonthKey;
+      walletMove(S, -due,
+        `Furnished-room upkeep at ${rec.name || rec.unitLabel || 'your home'} (estimate)`, 'housing');
+    }
+  }
+  if (!home) return;
   const monthKey = S.year * 12 + S.month;
   if (home._roomItemsBilledMonth === monthKey) return;
   home._roomItemsBilledMonth = monthKey;
@@ -1400,7 +1503,7 @@ export function tickRoomItemsMonthly(S) {
   if (sum.runningLocal > 0) {
     walletMove(S, -sum.runningLocal, `Running your home things (${sum.count} thing${sum.count === 1 ? '' : 's'}, estimate)`, 'housing');
   }
-  for (const room of Object.values(home.roomItems)) {
+  for (const room of Object.values(home.roomItems || {})) {
     for (const rec of Object.values(room.slots || {})) {
       const cond = roomItemCondition(S, rec);
       const band = cond <= 0 ? 'out' : cond <= 25 ? 'failing' : 'ok';
@@ -1414,6 +1517,24 @@ export function tickRoomItemsMonthly(S) {
       }
     }
   }
+}
+
+const PROPERTY_UPGRADES = {
+  solar: { label: 'Rooftop Solar & Battery Array (−40% utility bill)', usd: 5800, hap: 4, from: 2000 },
+  pool: { label: 'Private Heated Swimming Pool', usd: 14500, hap: 8 },
+  smart_security: { label: 'Smart Automation & CCTV Perimeter', usd: 2600, hap: 3, from: 2010 },
+  home_gym: { label: 'Private Home Fitness Studio', usd: 3400, hap: 4 },
+  generator: { label: 'Silent Backup Power Inverter/Generator', usd: 2200, hap: 3 }
+};
+/* One quote owner for a home improvement: the button and the charge
+   read the same figure (modelled from a dollar price). */
+export function propertyUpgradeQuote(S, prop, upgKey) {
+  const spec = PROPERTY_UPGRADES[upgKey];
+  if (!spec) return { ok: false, msg: 'That improvement is not on the card. Nothing was charged.' };
+  if (spec.from && S.year < spec.from)
+    return { ok: false, msg: `That is not around yet in ${S.year}. Nothing was charged.`, from: spec.from };
+  return { ok: true, costLocal: Math.round(convertCurrency(spec.usd, 'usa', S.country, S.year)),
+    label: spec.label, hap: spec.hap };
 }
 
 export function installPropertyUpgrade(S, propId, upgKey) {
@@ -1431,28 +1552,18 @@ export function installPropertyUpgrade(S, propId, upgKey) {
   if (!prop.upgrades) prop.upgrades = [];
   if (prop.upgrades.includes(upgKey)) return { ok: false, msg: 'Upgrade already installed.' };
 
-  const UPGRADE_COSTS_USD = {
-    solar: { label: 'Rooftop Solar & Battery Array (−40% utility bill)', usd: 5800, hap: 4 },
-    pool: { label: 'Private Heated Swimming Pool', usd: 14500, hap: 8 },
-    smart_security: { label: 'Smart Automation & CCTV Perimeter', usd: 2600, hap: 3 },
-    home_gym: { label: 'Private Home Fitness Studio', usd: 3400, hap: 4 },
-    generator: { label: 'Silent Backup Power Inverter/Generator', usd: 2200, hap: 3 }
-  };
-  const spec = UPGRADE_COSTS_USD[upgKey];
-  if(!spec)return {ok:false,msg:'Unknown property upgrade.'};
   /* Batch31: rooftop solar and smart automation are not 1975
      choices, on the card or through the engine. */
-  const upgradeFrom = { solar: 2000, smart_security: 2010 }[upgKey];
-  if (upgradeFrom && S.year < upgradeFrom) {
-    return { ok: false, msg: `That is not around yet in ${S.year}. Nothing was charged.` };
-  }
+  const quote = propertyUpgradeQuote(S, prop, upgKey);
+  if (!quote.ok) return quote;
+  const spec = quote;
   const areas=propertyAreas(prop);
   if(upgKey==='pool'){
     if(prop.hasPool||areas.poolM2>0)return {ok:false,msg:'This home already has a private pool.'};
     if(['apartment','studio','penthouse','duplex','family_duplex'].includes(prop.shape))return {ok:false,msg:'Pool construction requires a ground-level private-house plot, not an apartment unit.'};
-    if(areas.gardenM2<30)return {ok:false,msg:'Pool construction needs30m²of private garden:24m²water plus6m²clearance.'};
+    if(areas.gardenM2<30)return {ok:false,msg:`A pool needs 30 m² of private garden: 24 m² of water and 6 m² clear around it. This home has ${Math.round(areas.gardenM2)} m². Nothing was charged.`};
   }
-  const cost = Math.round(convertCurrency(spec.usd, 'usa', S.country, S.year));
+  const cost = quote.costLocal;
   if (S.money.cash < cost + gate.compLocal) return { ok: false, msg: `Need ${formatMoney(cost + gate.compLocal, S.country)}${gate.compLocal ? `, counting what was promised to ${gate.consent.tenantName} for the trouble` : ''}. Nothing was charged.` };
 
   { const paid = purchase(S, cost, `Installed ${spec.label} at ${prop.name}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
@@ -1468,8 +1579,8 @@ export function installPropertyUpgrade(S, propId, upgKey) {
   if (found.building) syncBuildingTotals(S, found.building);
   if (homeWorkOccupancy(S, prop) === 'lived-in') S.player.vitals.happiness = clamp(S.player.vitals.happiness + spec.hap);
   const note = settleTenantWorkConsent(S, prop, 'upgrade');
-  recordJournal(S, `Installed ${spec.label} at ${prop.name}!${note}`, 'life');
-  return { ok: true, msg: `Installed ${spec.label}!${note}` };
+  recordJournal(S, `Installed ${spec.label} at ${prop.name} for ${formatMoney(cost, S.country)}.${note}`, 'life');
+  return { ok: true, costLocal: cost, msg: `Installed ${spec.label}, ${formatMoney(cost, S.country)}.${note}` };
 }
 
 export const HOUSEHOLD_STAFF_ROLES={cleaner:{catalog:'maid',label:'Cleaner',does:'keeps the home clean and slows wear'},cook:{catalog:'chef',label:'Cook',does:'cooks at home, better food and less stress'},guard:{catalog:'security',label:'Guard',does:'watches the door, far fewer break-ins'},driver:{catalog:'chauffeur',label:'Driver',does:'drives you, no licence needed'},gardener:{catalog:'gardener',label:'Gardener',does:'keeps the garden alive and the home looking cared for'},assistant:{catalog:'personal_assistant',label:'Assistant',does:'books, bills and errands handled, less stress'}};
@@ -3317,7 +3428,7 @@ export function tripLeaveImpact(S,dest) {
   dest = vacationFor(S, dest);
   const job=S.career?.employed&&S.career.job;
   if(!job)return {unpaidDays:0,lostPay:0};
-  const annual=job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country,Math.floor((job.monthsInRole||0)/12));
+  const annual=job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country,Math.floor((job.monthsInRole||0)/12))+(job.leave?.extraDays||0); /* Weak13-A: negotiated extra days carry into the new year */
   const used=job.leave?.year===S.year?(job.leave.usedDays||0):0;
   const unpaidDays=Math.max(0,(dest.days_typical||5)-Math.max(0,annual-used));
   return {unpaidDays,lostPay:Math.round(computeMonthlyNetPay(job.monthlyGross,S.country,S.year,true,egyptHouseholdFor(S)).net/30*unpaidDays)};
@@ -3347,7 +3458,22 @@ export function tripExecutionQuote(S,dest){
  const plan=(S.tripPlans||[]).find(p=>p.destId===dest.id&&p.status==='planned');
  const early=plan&&now<plan.departYear*12+plan.departMonth;
  const total=tripCostLocal(S,dest)+tripLeaveImpact(S,dest).lostPay;
- const reason=!tripOnOffer(S,dest)?'That trip is not on offer to you.':dest.pilgrimage==='hajj'&&!hajjInSeasonNow(S)?hajjSeasonLine(S):early?'Planned departure is '+plan.departYear+'/'+plan.departMonth+'.':used+days>calendarDays?'Not enough travel days left this month.':S.money.cash<total?'Need '+formatMoney(total,S.country)+' cash including unpaid leave.':null;
+ /* Weak13-E: the quote is the button's gate, so it carries every
+    refusal the tap would meet — age, a fulfilled Hajj, the border
+    and the missing tourist visa — not only offer, season, plan,
+    calendar and cash. A live Travel button that the tap then
+    refuses for a visa is a quote that lied. */
+ const border=dest.country!==S.country?checkCanCrossBorder(S):{ok:true};
+ const missingVisa=dest.country!==S.country&&!dest.pilgrimage?needsTouristVisaFor(S,dest.country):null;
+ const reason=!tripOnOffer(S,dest)?'That trip is not on offer to you.'
+  :S.player.age<18?'Independent trips start at age 18. Minors travel with family.'
+  :dest.pilgrimage==='hajj'&&S.credentials?.hajjCompleted?'You have already fulfilled your obligatory Hajj!'
+  :dest.pilgrimage==='hajj'&&!hajjInSeasonNow(S)?hajjSeasonLine(S)
+  :!border.ok?border.reason
+  :missingVisa?'Passport requires a valid '+missingVisa.regionLabel+' foil first! Apply under Passport \u2192 Embassy Visa Desk.'
+  :early?'Planned departure is '+plan.departYear+'/'+plan.departMonth+'.'
+  :used+days>calendarDays?'Not enough travel days left this month.'
+  :S.money.cash<total?'Need '+formatMoney(total,S.country)+' cash including unpaid leave.':null;
  return{ok:!reason,reason,total,days,daysLeft:Math.max(0,calendarDays-used),at:now};
 }
 
@@ -3381,9 +3507,14 @@ export function planTrip(S, destId) {
     papers.push('National ID, a domestic trip, no passport needed.');
   } else {
     papers.push(hasValidPassport(S) ? 'Valid passport, yours is in date.' : 'Valid passport, yours is EXPIRED. Renew it on the Passport & World screen first.');
+    const ban = entryBanFor(S, dest.country);
+    if (ban) papers.push(`Entry ban: ${getCountry(ban.country).name} will not admit you until ${ban.untilYear}${ban.reason ? ` (${ban.reason})` : ''}. This trip cannot be taken until the ban ends.`);
     if (visa) {
-      const feeLocal = Math.round(convertCurrency(visa.feeUsd, 'usa', S.country, S.year));
-      papers.push(`Tourist visa: ${visa.regionLabel}, ${formatMoney(feeLocal, S.country)} embassy fee. Apply at Passport → Embassy Visa Desk.`);
+      /* Weak13-D quote=charge: the plan quoted the modern dollar fee for
+         every era; the desk charges the year's fee in the year's money. */
+      const eraV = consularVisaFor(visa, S.year);
+      let feeLocal; try { feeLocal = Math.round(convertCurrency(eraV.feeAmount, eraV.feeCur, S.country, S.year)); } catch (e) { feeLocal = Math.round(convertCurrency(eraV.feeAmount, 'usa', S.country, S.year)); }
+      papers.push(`Tourist visa: ${eraV.label}, ${formatMoney(feeLocal, S.country)} embassy fee. Apply at Passport → Embassy Visa Desk.`);
     } else {
       papers.push('No tourist visa needed for your passport on this route.');
     }
@@ -3394,7 +3525,7 @@ export function planTrip(S, destId) {
   if (S.career?.employed && S.career?.job) {
     const job = S.career.job;
     const yearsService = Math.floor((job.monthsInRole || 0) / 12);
-    const annualDays = job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country, yearsService);
+    const annualDays = job.leave?.year===S.year?job.leave.annualDays:vacationEntitlementDays(S.country, yearsService)+(job.leave?.extraDays||0);
     const used = (job.leave && job.leave.year === S.year) ? (job.leave.usedDays || 0) : 0;
     const left = Math.max(0, annualDays - used);
     papers.push(`${days} days of leave. You have ${left} paid days left this year${left < days ? `, so ${days - left} day${days - left === 1 ? '' : 's'} would be unpaid (${formatMoney(tripLeaveImpact(S,dest).lostPay,S.country)} lost pay)` : ''}.`);
@@ -3487,6 +3618,10 @@ export function takeVacationOrPilgrimage(S, destId) {
   if (dest.country !== S.country) {
     const border = checkCanCrossBorder(S);
     if (!border.ok) return { ok: false, msg: border.reason };
+    /* Weak13-D: an entry ban stops the trip itself, stamped visa or
+       visa-free passport or pilgrimage package notwithstanding. */
+    const ban = entryBanFor(S, dest.country);
+    if (ban) return { ok: false, msg: `Entry ban: ${getCountry(ban.country).name} will not admit you until ${ban.untilYear}${ban.reason ? ` (${ban.reason})` : ''}. No trip money was taken.` };
     if (!dest.pilgrimage) {
       const missingVisa = needsTouristVisaFor(S, dest.country);
       if (missingVisa) {
@@ -3526,7 +3661,7 @@ export function takeVacationOrPilgrimage(S, destId) {
   if (S.career?.employed && S.career?.job) {
     const job = S.career.job;
     const yearsService = Math.floor((job.monthsInRole || 0) / 12);
-    if (!job.leave || job.leave.year !== S.year) job.leave = { annualDays: vacationEntitlementDays(S.country, yearsService), usedDays: 0, year: S.year, extraDays: 0 };
+    if (!job.leave || job.leave.year !== S.year) { const extraDays = job.leave?.extraDays || 0; job.leave = { annualDays: vacationEntitlementDays(S.country, yearsService) + extraDays, usedDays: 0, year: S.year, extraDays }; }
     const tripDays = dest.days_typical || 5;
     const {unpaidDays:newUnpaid,lostPay}=tripLeaveImpact(S,dest);
     job.leave.usedDays += tripDays;
@@ -5333,6 +5468,10 @@ export function setPropertyFacadePalette(S, propId, facadeId) {
   if (soldRefusal) return soldRefusal;
   const spec = FACADE_PALETTE_OPTIONS.find(f => f.id === facadeId);
   if (!spec) return { ok: false, msg: 'Unknown outside material.' };
+  /* Weak13-E: the current finish's button reads ticked but stayed
+     live, and tapping it charged the full cladding price again for
+     the walls already on the house. */
+  if (prop.facadeStyle === spec.id) return { ok: false, msg: `${prop.name} already wears the ${spec.label} outside finish. Nothing was charged.` };
 
   const cost = Math.round(eraUsdCost(950, S.country, S.year));
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for exterior cladding & stonework.` };
@@ -5363,12 +5502,21 @@ export function remodelPropertyRoomPurpose(S, propId, specialtyId) {
   { const paid = purchase(S, cost, `Remodeled room: ${spec.label}`, 'cash', { category: 'housing' }); if (!paid.ok) return paid; }
   prop.remodeledRooms.push(spec.id);
   prop.conditionPct = Math.min(100, Math.max(Number(prop.conditionPct ?? 100), 0) + 5);
-  const wing = scalePropertyValue(S, prop, 1.045);
+  /* Weak13-E: a flat +4.5% of the home's value for a fixed-price
+     room printed money on a dear home (the five rooms cost 16,300
+     on the cheapest US home and added 64,562 of value). The gain
+     is the smaller of that share and 80% of what was spent, the
+     same recovery the property upgrades already use, recorded as
+     an improvement through the value owner. */
+  const before = propertyValueLocal(S, prop);
+  const gainLocal = Math.min(Math.round(before * 0.045), Math.round(cost * 0.8));
+  addPropertyGrowthNative(S, prop, Math.round(convertCurrency(gainLocal, S.country, prop.country || S.country, S.year)));
+  const after = setPropertyValueLocal(S, prop);
   if (found.building) syncBuildingTotals(S, found.building);
   S.housing.gehazInvestedLocal = (S.housing.gehazInvestedLocal || 0) + cost;
   const note = settleTenantWorkConsent(S, prop, 'remodel');
-  recordJournal(S, `Converted an interior wing of ${prop.name} into ${/^[aeiou]/i.test(spec.label) ? 'an' : 'a'} ${spec.label} (${spec.benefit}). ${prop.name} is now worth about ${aboutMoney(wing.after, S.country)}, up from about ${aboutMoney(wing.before, S.country)} (+4.5%).${sittingTenantRentNote(prop)}${note}`, 'housing');
-  return { ok: true, msg: `Built ${spec.label} (+4.5% share)!${note}` };
+  recordJournal(S, `Converted an interior wing of ${prop.name} into ${/^[aeiou]/i.test(spec.label) ? 'an' : 'a'} ${spec.label} (${spec.benefit}). ${prop.name} is now worth about ${aboutMoney(after, S.country)}, up from about ${aboutMoney(before, S.country)}.${sittingTenantRentNote(prop)}${note}`, 'housing');
+  return { ok: true, msg: `Built ${spec.label}!${note}` };
 }
 
 export function expandPropertyFootprint(S, propId) {

@@ -444,3 +444,8 @@ weak12-b-health-medical.test.js
 weak12-c-family-marriage-soul.test.js
 weak12-d-catalogue-parity.test.js
 weak12-e-probes-ui.test.js
+weak13-a-career-education-decisions.test.js
+weak13-b-people-social.test.js
+weak13-c-home-property.test.js
+weak13-d-travel-visa.test.js
+weak13-e-probes-ui.test.js
