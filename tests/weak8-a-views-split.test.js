@@ -81,9 +81,9 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8736,
-  'views.js is 8,735 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5, weak10 adds 3, weak11 integrated adds 4 net)'); /* weak11 repin */
-ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,735 lines integrated');
+assert.equal(viewsLines.length, 8696,
+  'views.js is 8,695 lines plus the trailing newline (base 9,102; split alone 8,667, weak8-d/e adds 56, weak9 family-tree fold adds 5, weak10 adds 3, weak11 integrated adds 4 net, weak12 moves 40 lines into journalFilters.js)'); /* weak11 repin */
+ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,695 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
 assert.equal(leaf.canApplyNote(20, { university: 'x', stage: 'completed' }),
@@ -134,7 +134,7 @@ const RENDERS = [
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b',
     '75dac7a8de64e3ddecf0c885b61ca427f1d5702ea3adb56355e8ad46f175b394',
-    '85cfab51cdf7650138d6557101b8ffc9fa085d6747da6663ef65b6b67fd2d8ee'],
+    '5d8b1375849773461cd9914a7d41840161a5f449f63b23ee4b9dcbdca8f7fbbf'],
 ];
 for (const [country, age, hudHash, lifeHash, workHash, eduHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
@@ -219,7 +219,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 326, '326 src files (base 322 plus jobCards, familyTree, collectionsDebt and eraAndLedger)'); /* weak11 repin */
+assert.equal(files.length, 327, '327 src files (base 322 plus jobCards, familyTree, collectionsDebt, eraAndLedger and weak12 journalFilters)'); /* weak11 repin */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,

@@ -9134,7 +9134,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_pc_support": [
-{
+      {
         "name": "Data#3",
         "founded": 1984,
         "payMult": 1,
@@ -9152,7 +9152,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_web_dev": [
-{
+      {
         "name": "Atlassian",
         "founded": 2002,
         "payMult": 1,
@@ -9170,7 +9170,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_mobile_apps": [
-{
+      {
         "name": "Canva",
         "founded": 2012,
         "payMult": 1,
@@ -9268,7 +9268,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cybersecurity": [
-{
+      {
         "name": "CyberCX",
         "founded": 2019,
         "payMult": 1,
@@ -9286,7 +9286,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cloud_devops": [
-{
+      {
         "name": "NEXTDC",
         "founded": 2010,
         "payMult": 1,
@@ -12051,7 +12051,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_pc_support": [
-{
+      {
         "name": "NCS Group",
         "founded": 1981,
         "payMult": 1,
@@ -12069,7 +12069,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_web_dev": [
-{
+      {
         "name": "Sea Group",
         "founded": 2009,
         "payMult": 1,
@@ -12087,7 +12087,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_mobile_apps": [
-{
+      {
         "name": "Grab",
         "founded": 2012,
         "payMult": 1,
@@ -12185,7 +12185,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cybersecurity": [
-{
+      {
         "name": "Ensign InfoSecurity",
         "founded": 2018,
         "payMult": 1,
@@ -12203,7 +12203,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cloud_devops": [
-{
+      {
         "name": "NCS Group",
         "founded": 1981,
         "payMult": 1,
@@ -12452,7 +12452,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_pc_support": [
-{
+      {
         "name": "Stefanini",
         "founded": 1987,
         "payMult": 1,
@@ -12470,7 +12470,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_web_dev": [
-{
+      {
         "name": "CI&T",
         "founded": 1995,
         "payMult": 1,
@@ -12488,7 +12488,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_mobile_apps": [
-{
+      {
         "name": "Nubank",
         "founded": 2013,
         "payMult": 1,
@@ -12586,7 +12586,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cybersecurity": [
-{
+      {
         "name": "Tempest Security",
         "founded": 2000,
         "payMult": 1,
@@ -12604,7 +12604,7 @@ export const V1_COMPANIES_BY_COUNTRY = {
       }
     ],
     "emerging_cloud_devops": [
-{
+      {
         "name": "TOTVS",
         "founded": 1983,
         "payMult": 1,
