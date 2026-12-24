@@ -3817,10 +3817,11 @@ export function tickCareerMonthly(S) {
            - 10% or more - is. A change of employer is a first review again.
            Without this a single life logged the identical sentence 24 times
            (journal census shard 2). */
-        const risePct=rose?Math.round((job.monthlyGross/previousGross-1)*100):0;
         const firstAtEmployer=job.payReviewLoggedEmployer!==job.employer;
-        const reviewIsNews=firstAtEmployer||risePct>=10;
-        if(rose&&reviewIsNews)job.payReviewLoggedEmployer=job.employer;
+        const loggedGross=firstAtEmployer?previousGross:(job.payReviewLoggedGross||previousGross);
+        const cumPct=loggedGross>0?Math.round((job.monthlyGross/loggedGross-1)*100):0;
+        const reviewIsNews=firstAtEmployer||cumPct>=10;
+        if(rose&&reviewIsNews){job.payReviewLoggedEmployer=job.employer;job.payReviewLoggedGross=job.monthlyGross;}
         if(!rose&&job.heldPayYears>1&&job.heldPayYears%3!==1){/* quiet held year: no line */}
         else if(rose&&!reviewIsNews){/* routine rise: no line */}
         else
