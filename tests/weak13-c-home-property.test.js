@@ -72,7 +72,7 @@ const life = () => {
   furnishPropertyRoom(S, 'v1', 'living', 'modern');
   const cash0 = S.money.cash;
   tickRoomItemsMonthly(S);
-  const due = Math.round(opt.maintenancePerYear / 12) + roomItemsSummary(S, v).runningLocal;
+  const due = roomItemsSummary(S, v).runningLocal; /* summary is the one monthly quote: running plus upkeep twelfth */
   assert.equal(cash0 - S.money.cash, due,
     'one month charges a twelfth of the quoted yearly upkeep plus running costs');
   tickRoomItemsMonthly(S);
@@ -81,7 +81,7 @@ const life = () => {
   const cash1 = S.money.cash;
   tickRoomItemsMonthly(S);
   assert.equal(cash1 - S.money.cash,
-    Math.round(opt.maintenancePerYear / 12) + roomItemsSummary(S, v).runningLocal,
+    roomItemsSummary(S, v).runningLocal,
     'the next month charges the upkeep twelfth again');
 }
 

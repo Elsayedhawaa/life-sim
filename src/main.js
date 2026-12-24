@@ -59,7 +59,7 @@ import { createNewLifeState, ensureExtendedState, queueScene, createSaveGoal, se
 import { playerFamilyStakes, familyStakeBookValue } from './core/businessRecord.js';
 import {
   advanceSingleTurn, advanceQuietMonths,
-  fastForwardTurns,
+  fastForwardTurns, healWaitingScenes,
   resolveActiveSceneChoice,
   focusOpenedScene,
   saveGameToStorage,
@@ -1801,14 +1801,17 @@ if (typeof document !== 'undefined') {
       const yearBefore = S.year;
       const yearlyStep = S.pacing === 'yearly';
       uiState.skipReceipt = null; /* v364: the receipt belongs to the skip that produced it */
-      const res = advanceQuietMonths(S);
+      let res;
+      try { res = advanceQuietMonths(S); }
+      catch (err) { console.error('[world-life] advance failed', err); try { healWaitingScenes(S); } catch (_) {} uiState.activeTab = 'life'; showToast(S.activeScene ? `Advance hit a problem and stopped. Answer this card first: ${S.activeScene.title}.` : 'Advance hit a problem and stopped. Time did not move. Try again; your save is intact.'); renderApp(); return; }
+      if (res.fault) showToast(`Time did not move, and that was a fault. ${S.activeScene ? 'Answer this card first: ' + S.activeScene.title + '.' : 'Try advance again.'}`);
       try { evaluateProgress(S); } catch (e) { console.warn('[world-life] progress evaluation failed', e); }
       /* Quiet-month aggregation: an adult press that ran more than one
          month reports as the aggregated span it was, never as one month. */
       uiState.turnResult = (!yearlyStep && res.stepsRun > 1)
         ? buildTurnResult(S, before, 'fastforward', res.stepsRun)
         : buildTurnResult(S, before, S.pacing === 'monthly' ? 'month' : 'year');
-      if (res.pausedForScene || res.gameOver) uiState.activeTab = 'life';
+      if (res.pausedForScene || res.gameOver || res.fault) uiState.activeTab = 'life';
       /* v2.49 W118 — the year-in-review card: only on a single advance that
          turned the calendar. v375: the year is queued even when that advance
          also opened a scene. The card still never covers a waiting scene (the
@@ -1849,7 +1852,7 @@ if (typeof document !== 'undefined') {
       const pacingBefore = S.pacing;
       let res;
       try { res = fastForwardTurns(S, 12); }
-      catch (err) { showToast('Skip ahead hit a problem and stopped. Time did not move.'); renderApp(); return; }
+      catch (err) { console.error('[world-life] skip ahead failed', err); try { healWaitingScenes(S); } catch (_) {} uiState.activeTab = 'life'; showToast(S.activeScene ? `Skip ahead hit a problem and stopped. Answer this card first: ${S.activeScene.title}.` : 'Skip ahead hit a problem and stopped. Time did not move. Try again; your save is intact.'); renderApp(); return; }
       try { evaluateProgress(S); } catch (e) { console.warn('[world-life] progress evaluation failed', e); }
       uiState.turnResult = buildTurnResult(S, before, 'fastforward', res.stepsRun);
       /* v364 — THE SKIP RECEIPT (GAME DESIGN CALLS, mine, unsourced):
@@ -1885,11 +1888,12 @@ if (typeof document !== 'undefined') {
             pacingAfter: S.pacing,
           };
       if (res.pausedForScene || S.gameOver) uiState.activeTab = 'life';
-      /* Six-lives D: a skip stopped by a recruiter offer lands on the
-         card that answers it, not wherever the player happened to be. */
-      if (res.stopReason === 'offer') { uiState.activeTab = 'work'; uiState.workSub = 'jobs'; }
+      /* STOP-CLASS: a skip stopped by a recruiter offer lands on the
+         Timeline card that answers it, where the player pressed. */
+      if (res.stopReason === 'offer' || res.fault) uiState.activeTab = 'life';
       showToast(res.stepsRun > 0
         ? (res.pausedForScene ? `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}. It stopped at a decision${res.stopTitle ? ': ' + res.stopTitle : ''}.` : `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}.`)
+        : res.fault ? `Time did not move, and that was a fault. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`
         : `Skip ahead did not move time. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`);
       renderApp();
       /* v364: the story the skip produced used to sit below the fold with

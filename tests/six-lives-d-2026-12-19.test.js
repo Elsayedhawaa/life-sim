@@ -109,8 +109,8 @@ const mk = (country, birthYear, age, seed = 42) => {
   assert.equal(declineHeadhunterOffer(S).ok, true, 'closing a stale offer works');
   assert.equal(S.career.market.offer, null);
   const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.ok(main.includes("if (res.stopReason === 'offer') { uiState.activeTab = 'work'; uiState.workSub = 'jobs'; }"),
-    'a skip stopped by an offer lands on the card that answers it');
+  assert.ok(main.includes("if (res.stopReason === 'offer' || res.fault) uiState.activeTab = 'life';"),
+    'a skip stopped by an offer lands on the Timeline card that answers it (stop-freeze: offer presented where the player pressed, not folded in Career > Jobs)');
 }
 
 /* 6. Chronic conditions do not sit unresolved for decades in silence;

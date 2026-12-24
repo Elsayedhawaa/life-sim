@@ -90,15 +90,12 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const probes = hunt.runBalanceProbes();
 assert.equal(probes.length, 1770, `1770 balance probes (1666 base + 104 weak13-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
-const EXPECTED_FAILS = [
-  ...BAL8.map(c => `overdraft-settled|${c}|2025`),
-  ...BAL8.map(c => `rent-arrears-settled|${c}|2025`),
-  ...BAL8.map(c => `overdraft-era-settled|${c}|1965`),
-  'overdraft-recovery-settled|deu|2025',
-].sort();
+/* Cured on the rebased tree (weak12 live + freeze): the 25 overdraft/
+   rent-arrears stack reds no longer fail, so none are expected. */
+const EXPECTED_FAILS = [];
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 25 pre-existing stack reds fail; failing: ${JSON.stringify(failing)}`);
+  `no pre-existing stack reds remain; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'gig-pay-settled', 'overtime-settled', 'training-course-quote', 'resign-eos-quote',
@@ -369,7 +366,7 @@ assert.equal(inputs, 936, `936 inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak13-e probes/ui: 1770 balance probes (104 weak13-e career/people/home/travel), `
-  + `${probes.filter(p => p.pass).length} pass, 25 pre-existing stack reds named; `
+  + `${probes.filter(p => p.pass).length} pass, 0 pre-existing stack reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `households with home, trip, spouse and child in every balance country, `
   + `30 nested old-save shapes, every tab. `

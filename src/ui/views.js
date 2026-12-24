@@ -755,7 +755,7 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
   const chapter = getCurrentChapter(S);
   noteChapterChange(S, chapter, { fromRender: true });
   let topHtml = '';
-  if (!S.gameOver && S.activeScene) settleActiveScene(S, true); /* v658: nothing is drawn with every choice locked */
+  if (!S.gameOver) settleActiveScene(S, true); /* v658 + STOP-CLASS: nothing drawn locked, no queue buried behind an empty slot */
   if (S.gameOver) {
     topHtml = renderLegacyScreenHtml(S);
   } else if (S.activeScene) {

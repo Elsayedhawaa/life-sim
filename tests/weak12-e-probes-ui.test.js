@@ -20,10 +20,10 @@
    bonus's settled saving measured near zero against its cost
    and is judged only as no printer; shared-custody support at
    equal incomes quotes zero, so the review probe keeps incomes
-   unequal. Twenty-five probes from earlier slices fail on this
-   stacked base (overdraft and rent-arrears after weak11-A
-   collections, named exactly below): pre-existing stack reds
-   for integration/repin, not absorbed here. Older probe-count
+   unequal. Twenty-five probes from earlier slices used to fail on
+   this stacked base (overdraft and rent-arrears after weak11-A
+   collections). They all pass on the weak12 merged tree, so the
+   expected-fail list is empty and none is tolerated any more. Older probe-count
    pins (1426 in weak10-e and earlier, 1554 in weak11-e) and
    weak11-e's views line pin are judge pins left untouched for
    the repin ruling.
@@ -80,14 +80,14 @@ const probes = hunt.runBalanceProbes();
 assert.equal(probes.length, 1666, `1666 balance probes (1554 base + 112 weak12-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
-  ...BAL8.map(c => `overdraft-settled|${c}|2025`),
-  ...BAL8.map(c => `rent-arrears-settled|${c}|2025`),
-  ...BAL8.map(c => `overdraft-era-settled|${c}|1965`),
-  'overdraft-recovery-settled|deu|2025',
+  /* Empty since the weak12 landing: the 25 stack reds this list named
+     (overdraft-settled and rent-arrears-settled across the eight balance
+     countries, overdraft-era-settled at 1965, and overdraft-recovery-settled
+     in Germany) all pass on the merged tree, so none is tolerated any more. */
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 25 pre-existing stack reds fail; failing: ${JSON.stringify(failing)}`);
+  `no pre-existing stack reds remain; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'decision-quote-charge', 'decision-repeat-insufficient', 'business-op-quote-settled',
@@ -364,7 +364,7 @@ assert.equal(inputs, 1609, `1609 inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak12-e probes/ui: 1666 balance probes (112 weak12-e business-decisions/health/divorce/thin-catalogue), `
-  + `${probes.filter(p => p.pass).length} pass, 25 pre-existing stack reds named; `
+  + `${probes.filter(p => p.pass).length} pass, 0 pre-existing stack reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `thin countries hired, cafe decisions/ops and insured/uninsured ill households every balance country, `
   + `divorce three custody shapes six countries, 14 nested old-save shapes, every tab. `
