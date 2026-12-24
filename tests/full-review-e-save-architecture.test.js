@@ -89,7 +89,10 @@ const html = await import('../src/core/htmlEscape.js');
   const S = schema.createNewLifeState({ seed: 3, country: 'egy', birthYear: 1998 });
   schema.ensureExtendedState(S);
   S.player.age = 40; S.year = 2038;
-  for (let i = 0; i < 200; i++) S.journal.push({ year: 2000 + (i % 30), text: `Moment number ${i} of the life.` });
+  /* Built the way recordJournal builds it (unshift, newest first): the array
+     this fixture used to append to was oldest-first, which is why slice(-60)
+     looked correct here while hiding every recent entry in a real save. */
+  for (let i = 0; i < 200; i++) S.journal.unshift({ year: 2000 + (i % 30), text: `Moment number ${i} of the life.` });
   const folded = views.renderLifeTabHtml(S, {});
   assert.ok(folded.includes('Latest 60 of'), 'the folded life tab says it shows the latest 60 moments');
   assert.ok(folded.includes('data-action="journal-show-all"'), 'the folded life tab offers "show all"');
