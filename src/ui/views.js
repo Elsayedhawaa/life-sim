@@ -757,7 +757,7 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
   const chapter = getCurrentChapter(S);
   noteChapterChange(S, chapter, { fromRender: true });
   let topHtml = '';
-  if (!S.gameOver && S.activeScene) settleActiveScene(S, true); /* v658: nothing is drawn with every choice locked */
+  if (!S.gameOver) settleActiveScene(S, true); /* v658 + STOP-CLASS: nothing drawn locked, no queue buried behind an empty slot */
   if (S.gameOver) {
     topHtml = renderLegacyScreenHtml(S);
   } else if (S.activeScene) {
@@ -5972,10 +5972,10 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
 
     ${S.player.age >= 18 ? `
       <div class="card">
-        <p class="muted ui-note-sm" style="margin-top:0">${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}${S.money.loans.length ? '' : '. No house or car held against a personal loan.'}</p>
+        ${S.money.loans.length ? `<details class="tap-section" data-panel="fin-active-loans"><summary><span>${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}</span><span class="hud-pill">${esc(formatMoney(S.money.loans.reduce((n, l) => n + (Number(l.balance) || 0), 0), S.country))} remaining</span></summary>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
           <div class="muted ui-mb-2">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'paused while you study, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths} month${l.remainingMonths === 1 ? '' : 's'} left`})</div>
-        `).join('')}
+        `).join('')}</details>` : `<p class="muted ui-note-sm" style="margin-top:0">0 active loans. No house or car held against a personal loan.</p>`}
         <details class="tap-section" data-panel="fin-loans"><summary><span>Personal loans (3 sizes)</span><span class="hud-pill">${(personalLoanRate(S) * 100).toFixed(1)}% a year · paid back over 36 months</span></summary>
         <p class="muted ui-note-sm">No house or car held against it.</p>
         ${[3, 8, 18].map((mult, idx) => {

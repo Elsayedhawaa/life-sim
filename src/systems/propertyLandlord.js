@@ -4901,14 +4901,11 @@ export function stopUnitLease(S, unitId) {
   }
   let note = '';
   if (unit.landlord?.tenant) {
-    const ended = endTenancy(S, unit, 'you took it off the rental market');
-    /* Weak14-C: notice given is not a tenant gone. The flat stays
-       let, and rent stays due, until the notice runs out; only then
-       does it come off the market (the tick does that part). */
-    if (ended?.notice) {
-      if (building) syncBuildingTotals(S, building);
-      return { ok: ended.ok, notice: true, msg: ended.msg, unit };
-    }
+    /* "Stop the rent" is the explicit teardown: tenant leaves, deposit
+       settles, shell is free to re-let at once. Notice by country is
+       the separate "End the contract" path (endTenancy 'you ended…'),
+       never a trap behind the stop button. */
+    const ended = endTenancy(S, unit, 'you stopped the rent');
     note = ended?.msg ? ` ${ended.msg}` : '';
   }
   unit.rentedOut = false; unit.tenantMode = 'long_term';
