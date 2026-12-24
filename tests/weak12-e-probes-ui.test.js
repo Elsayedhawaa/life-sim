@@ -77,17 +77,13 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1666, `1666 balance probes (1554 base + 112 weak12-e), got ${probes.length}`);
+assert.equal(probes.length, 1890, `1890 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
-const EXPECTED_FAILS = [
-  ...BAL8.map(c => `overdraft-settled|${c}|2025`),
-  ...BAL8.map(c => `rent-arrears-settled|${c}|2025`),
-  ...BAL8.map(c => `overdraft-era-settled|${c}|1965`),
-  'overdraft-recovery-settled|deu|2025',
-].sort();
+/* The 25 overdraft/rent-arrears stack reds are cured: explicit-zero car upkeep is a recorded zero again (weak14 landability), so no probe is expected to fail. */
+const EXPECTED_FAILS = [];
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 25 pre-existing stack reds fail; failing: ${JSON.stringify(failing)}`);
+  `no balance probes fail; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'decision-quote-charge', 'decision-repeat-insufficient', 'business-op-quote-settled',
@@ -118,8 +114,8 @@ assert.equal(sha(leafLines.slice(7, 7 + 49).join('\n')),
   '570805eaf3b0c74b1698f93f41d8d8ada5969a59efdc4ef6611235bce016459f',
   'moved block text is byte-identical to base views.js lines 611-659');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8696,
-  'views.js is 8695 lines plus the trailing newline (base 8735, block 49 out, stub 4 in, +5 slices B/C)');
+assert.equal(viewsLines.length, 8583,
+  'views.js is 8582 lines plus the trailing newline (weak12-e 8695, weak13-e +3, weak14-e -116 god-file splits)'); /* weak14 declaration */
 assert.equal(leaf.journalFilterCategory({ category: 'marriage' }), 'family');
 assert.equal(leaf.journalFilterCategory({ category: 'life' }), 'other');
 assert.equal(leaf.applyJournalFilters(
@@ -364,7 +360,7 @@ assert.equal(inputs, 1609, `1609 inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak12-e probes/ui: 1666 balance probes (112 weak12-e business-decisions/health/divorce/thin-catalogue), `
-  + `${probes.filter(p => p.pass).length} pass, 25 pre-existing stack reds named; `
+  + `${probes.filter(p => p.pass).length} pass, 0 expected fails, 25 cured by explicit-zero car upkeep; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `thin countries hired, cafe decisions/ops and insured/uninsured ill households every balance country, `
   + `divorce three custody shapes six countries, 14 nested old-save shapes, every tab. `

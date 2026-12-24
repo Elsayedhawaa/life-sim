@@ -85,15 +85,14 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const probes = hunt.runBalanceProbes();
 assert.equal(probes.length, 1890, `1890 balance probes (1770 base + 120 weak14-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
-const EXPECTED_FAILS = [
-  ...BAL8.map(c => `overdraft-settled|${c}|2025`),
-  ...BAL8.map(c => `rent-arrears-settled|${c}|2025`),
-  ...BAL8.map(c => `overdraft-era-settled|${c}|1965`),
-  'overdraft-recovery-settled|deu|2025',
-].sort();
+/* The 25 overdraft/rent-arrears stack reds are cured: an explicit
+   zero car-upkeep figure is a recorded zero again (only inherited
+   cars fall through to the showroom formula), so the probe cars no
+   longer draw invented running costs into the settled month. */
+const EXPECTED_FAILS = [];
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 25 pre-existing stack reds fail; failing: ${JSON.stringify(failing)}`);
+  `no balance probes fail; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'kid-cost-settled', 'child-school-fee', 'pension-settled', 'oldage-care-settled',
@@ -367,7 +366,7 @@ assert.equal(inputs, 1166, `1166 inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak14-e probes/ui: 1890 balance probes (120 weak14-e childhood/ageing/estate, shopping/cars/pets, landlord, legal/charity), `
-  + `${probes.filter(p => p.pass).length} pass, 25 pre-existing stack reds named; `
+  + `${probes.filter(p => p.pass).length} pass, 0 expected fails, 25 cured by explicit-zero car upkeep; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `landlord, elder, child and teen households in every balance country, `
   + `30 nested old-save shapes, every tab. `

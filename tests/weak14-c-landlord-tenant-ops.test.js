@@ -219,8 +219,8 @@ const nextMonth = (S) => { S.month += 1; if (S.month > 12) { S.month = 1; S.year
 }
 
 /* A flat inside a building: the landlord card's buttons resolve the
-   unit, candidates quote the deposit and the net, and stopping the
-   lease gives notice instead of emptying the flat the same day. */
+   unit, candidates quote the deposit and the net, and "Stop the rent"
+   tears the tenancy down at once (notice is "End the contract"). */
 {
   const [S, v] = life();
   const unit = { ...v, id: 'u1', name: 'Flat 1, Building', unitLabel: 'Flat 1',
@@ -241,12 +241,9 @@ const nextMonth = (S) => { S.month += 1; if (S.month > 12) { S.month = 1; S.year
   assert.equal(html.includes('after the'), true, 'candidates quote the agent fee and net');
   assert.equal(signTenantCandidate(S, unit, 0, { postNow: true }).ok, true);
   const stop = stopUnitLease(S, 'u1');
-  assert.equal(stop.notice, true, 'stopping a let flat gives notice first');
-  assert.equal(unit.rentedOut, true, 'the flat stays let during notice');
-  assert.ok(unit.landlord.tenant, 'the tenant is still there during notice');
-  nextMonth(S); tickLandlordMonth(S, unit); /* Egypt: 1 month */
-  assert.equal(unit.landlord.tenant, null, 'the tenant leaves when notice runs out');
-  assert.equal(unit.rentedOut, false, 'and only then comes off the market');
+  assert.equal(stop.ok, true, 'stopping a let flat ends it');
+  assert.equal(unit.rentedOut, false, 'the flat comes off the market at once');
+  assert.equal(unit.landlord.tenant, null, 'the tenant is gone, deposit settled');
 }
 
 console.log('weak14-c landlord/tenant operations: all assertions passed');

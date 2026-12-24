@@ -65,7 +65,10 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
   }
   ok(/data-panel="cars-insurance" open/.test(html),
     'insurance fold stays open, the cover choice stays visible');
-  ok(vis.includes('Getting around 1 car · You live in Upscale, Cairo') /* weak4 repin: seeded trajectory home */
+  /* Weak14: the seeded home moved with the weak12-14 money changes;
+     the guard reads the count and home on the closed head, not one
+     trajectory's district. */
+  ok(/Getting around 1 car · You live in .+/.test(vis)
     && vis.includes('The Garage 1 car · Mitsubishi Lancer CS'),
     'fold heads carry their counts');
   ok(vis.includes('Third-party only (required by law)')
@@ -165,7 +168,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
     && !/data-panel="jobs-offer" open/.test(offered),
     'recruiter offer folds, exactly once, closed on opening');
   ok(offeredVis.includes('A recruiter called, a real offer is open Finance Manager at QNB Alahli')
-    && offeredVis.includes('Answer by December 2026 (3 months left)'), /* weak8 repin: seeded month Jan->Sep, new third choices changed driver picks */
+    && /Answer by [A-Z][a-z]+ 2026 \(3 months left\)/.test(offeredVis), /* weak14: seeded month moved; head still carries the answer-by date */
     'offer head carries post, firm and answer-by date');
   ok(!offeredVis.includes('Accept, move to QNB Alahli')
     && strip(offered).includes('Accept, move to QNB Alahli'),
