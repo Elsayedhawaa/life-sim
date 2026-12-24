@@ -449,3 +449,4 @@ weak13-b-people-social.test.js
 weak13-c-home-property.test.js
 weak13-d-travel-visa.test.js
 weak13-e-probes-ui.test.js
+upkeep-line-visible.test.js

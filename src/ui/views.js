@@ -251,7 +251,7 @@ import {
   FACADE_PALETTE_OPTIONS,
   ROOM_SPECIALTY_REMODELS,
   furnishingOptions,
-  roomItemSlots, roomItemOptions, roomItemsOf, roomItemCondition, roomItemResaleLocal, roomItemRunningLocal, roomItemAgeMonths,
+  roomItemSlots, roomItemOptions, roomItemsOf, roomItemCondition, roomItemResaleLocal, roomItemRunningLocal, roomItemAgeMonths, furnishingUpkeepMonthlyLocal, roomItemsSummary,
   finishingUpgradeQuote, propertyUpgradeQuote, repairRoomItemQuote,
   localPostgradQuote,
   localPostgradOptions,
@@ -4204,6 +4204,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
             }).filter(Boolean);
             const firstEmptyNo = (shown.find(r => !r.done) || {}).rm?.no;
             return `
+            ${(() => { const upkeep = furnishingUpkeepMonthlyLocal(curProp); if (!upkeep) return ''; const bill = roomItemsSummary(S, curProp).runningLocal; return `<p class="muted ui-note-xs" style="margin:4px 0">Things running ${esc(formatMoney(bill - upkeep, S.country))} a month + furnishing upkeep ${esc(formatMoney(upkeep, S.country))} a month = monthly bill ${esc(formatMoney(bill, S.country))}.</p>`; })()}
             <div class="furnish-bar">
               <span><strong>${doneCount} of ${rooms.length}</strong> rooms done</span>
               <span>Your cash <strong>${esc(formatMoney(S.money?.cash || 0, S.country))}</strong></span>
