@@ -17,21 +17,29 @@ import { convertCurrency, priceFactor, liraDenominationFactor } from '../data/ec
 import { MEDICAL_CONDITIONS } from '../data/institutions.js';
 import { staffTreatmentEligible } from './careerEducationEngine.js';
 
-/* Mortality has its OWN seeded RNG stream (S.mortalityRng, derived from the
-   life's seed). Every mortality roll — staging, treatment, disease death,
-   baseline death, aging signs — draws from it, never from the main stream.
-   That way tuning mortality never reshuffles story events, job offers or
-   random scenes, which all draw from the main stream. Same seed -> same
-   life, exactly as before. */
-export function mortRand(S) {
-  if (!S) throw new Error('mortRand() called without a game state.');
-  if (typeof S.mortalityRng !== 'number') {
-    S.mortalityRng = hashSeed(String(S.seed ?? 'world-life-2') + ':mortality');
-  }
-  let t = (S.mortalityRng = (S.mortalityRng + 0x6D2B79F5) >>> 0);
+/* Mortality draws are counter-based (keyed), never sequential. Every
+   uniform is a pure function of stable identity — life seed, person, year,
+   purpose, and the condition/event key — so inserting, substituting or
+   removing a card cannot reshuffle who dies when: draw order and draw
+   count are not inputs. (The old sequential S.mortalityRng stream made
+   lifespan a function of how many random things had happened; the field
+   stays in saves, unread, for rollback.) Probabilities are untouched by
+   this change; only which uniform each slot gets. Existing saves will
+   draw different mortality numbers from the next tick than the old stream
+   would have given — deliberate, named in the commit. */
+export function mortDraw(S, purpose, key = '') {
+  if (!S) throw new Error('mortDraw() called without a game state.');
+  const lifeSeed = String(S.seed ?? 'world-life-2');
+  let t = hashSeed(`${lifeSeed}|player|${S.year}|${purpose}|${key}`) >>> 0;
+  /* Murmur-style finalizer (the old mortRand avalanche): FNV-1a on
+     near-identical strings (adjacent years, sibling purposes) needs it
+     or neighbouring slots correlate. */
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+export function mortChance(S, probability, purpose, key = '') {
+  return mortDraw(S, purpose, key) < probability;
 }
 /* Onset weighting — JUDGMENT CALL correcting a distortion in a uniform
    pick: the 49-condition pool treats every condition as equally likely,
@@ -60,11 +68,11 @@ export function onsetWeight(cond, age) {
   if (RARE[cond.id] !== undefined) return age < 16 && cond.id === 'type1_diabetes' ? 0.3 : RARE[cond.id];
   return 1.0;
 }
-export function mortPickWeighted(S, list, weightFn) {
+export function mortPickWeighted(S, list, weightFn, purpose = 'pick-weighted', key = '') {
   if (!Array.isArray(list) || list.length === 0) return null;
   let total = 0;
   for (const item of list) total += weightFn(item);
-  let r = mortRand(S) * total;
+  let r = mortDraw(S, purpose, key) * total;
   for (const item of list) {
     r -= weightFn(item);
     if (r <= 0) return item;
@@ -72,10 +80,9 @@ export function mortPickWeighted(S, list, weightFn) {
   return list[list.length - 1];
 }
 
-export function mortChance(S, probability) { return mortRand(S) < probability; }
-export function mortPick(S, list) {
+export function mortPick(S, list, purpose = 'pick', key = '') {
   if (!Array.isArray(list) || list.length === 0) return null;
-  return list[Math.floor(mortRand(S) * list.length)];
+  return list[Math.floor(mortDraw(S, purpose, key) * list.length)];
 }
 
 /* --------------------------------------------------------------------------
@@ -340,7 +347,7 @@ export function assignStage(S, cond) {
   if (gap <= 2) w = [0.45, 0.30, 0.18, 0.07];
   else if (gap <= 5) w = [0.30, 0.30, 0.25, 0.15];
   else w = [0.15, 0.25, 0.35, 0.25];
-  const r = mortRand(S);
+  const r = mortDraw(S, 'stage', `${cond.id}:${cond.sinceYear ?? S.year}`);
   let acc = 0;
   const stages = ['I', 'II', 'III', 'IV'];
   let stage = 'IV';
@@ -497,7 +504,7 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
   /* the bill belongs on the outcome line, not on a second line beside it */
   const bill = cost > 0 ? ` The course cost ${formatMoney(cost, S.country)}.` : '';
   const chemoWord = isCancer(cond.id) ? 'The cancer medicine treatment course' : 'The treatment course';
-  const roll = mortRand(S);
+  const roll = mortDraw(S, 'treatment', `${cond.id}:${cond.sinceYear ?? ''}:${cond.lastTreatmentPeriod}`);
   if (roll < p) {
     if (isCancer(cond.id)) {
       S.medical.conditions = S.medical.conditions.filter(c => c.id !== cond.id);
@@ -516,7 +523,7 @@ export function runDiseaseTreatment(S, condId, care, opts = {}) {
     return { ok: true, outcome: 'treated', msg: `${chemoWord} worked, ${label} is now controlled.` };
   }
   /* Failed the success roll: partial response vs outright failure. */
-  if (mortChance(S, 0.5)) {
+  if (mortChance(S, 0.5, 'treatment-partial', `${cond.id}:${cond.sinceYear ?? ''}:${cond.lastTreatmentPeriod}`)) {
     cond.treatmentStatus = 'partial';
     cond.managed = true;
     S.player.vitals.health = clamp(S.player.vitals.health + 2);
@@ -622,7 +629,7 @@ export function maybeProgressHypertension(S) {
   if (!hyp) return;
   if (hyp.managed || hyp.treatmentStatus === 'treated') { hyp.yearsUnmanaged = 0; return; }
   hyp.yearsUnmanaged = (hyp.yearsUnmanaged || 0) + 1;
-  if (hyp.yearsUnmanaged >= 5 && mortChance(S, 0.06)) {
+  if (hyp.yearsUnmanaged >= 5 && mortChance(S, 0.06, 'hypertension-progress', `hypertension:${hyp.sinceYear ?? ''}`)) {
     S.medical.conditions = conds.filter(c => c.id !== 'hypertension');
     S.medical.conditions.push({
       id: 'heart_disease', label: 'Coronary Heart Disease', severity: 'severe',
@@ -638,7 +645,7 @@ export function maybeProgressHypertension(S) {
 export function progressUntreatedDiseases(S) {
   for (const cond of [...(S.medical?.conditions || [])]) {
     const status = cond.treatmentStatus || (cond.managed ? 'treated' : 'untreated');
-    if (isCancer(cond.id) && status === 'untreated' && mortChance(S, 0.25)) {
+    if (isCancer(cond.id) && status === 'untreated' && mortChance(S, 0.25, 'progression', `${cond.id}:${cond.sinceYear ?? ''}`)) {
       advanceStage(cond);
       recordJournal(S, `Without treatment, your ${cond.label.toLowerCase()} has advanced to stage ${String(cond.stage).replace(/^stage\s+/i, '')}.`, 'health');
     }
@@ -649,7 +656,7 @@ export function progressUntreatedDiseases(S) {
     if (cond.treatmentStatus === 'treated') cond.yearsTreated = (cond.yearsTreated || 0) + 1;
   }
   for (const h of [...(S.medical?.cancerHistory || [])]) {
-    if (h.outcome === 'remission' && mortChance(S, 0.02)) {
+    if (h.outcome === 'remission' && mortChance(S, 0.02, 'recurrence', `${h.id}:${h.year ?? ''}`)) {
       S.medical.cancerHistory = S.medical.cancerHistory.filter(x => x !== h);
       S.medical.conditions.push({
         id: h.id, label: h.label, severity: 'severe', chronic: false,
@@ -777,7 +784,7 @@ export function rollMortality(S) {
   if (age < 20 || S.gameOver) return null;
   const { accident, ranked, criticalExcess, baselineResidual } = annualDeathProbBreakdown(S);
   /* Accident first — rare, specific cause, carved out of the baseline. */
-  if (mortChance(S, accident)) {
+  if (mortChance(S, accident, 'accident')) {
     return { died: true, cause: 'in a car accident' };
   }
   /* Disease excess: each condition rolls only the risk it adds over the
@@ -785,7 +792,7 @@ export function rollMortality(S) {
      year cannot kill this year (filtered in the breakdown): the diagnosis
      scene is only just queued, so the player must get a turn to respond. */
   for (const { cond, excess } of ranked) {
-    if (excess > 0 && mortChance(S, excess)) {
+    if (excess > 0 && mortChance(S, excess, 'disease', `${cond.id}:${cond.sinceYear ?? ''}`)) {
       const cause = cond.id === 'heart_attack' ? 'of a heart attack'
         : cond.id === 'stroke_recovery' ? 'of a stroke'
         : `of ${cond.label.toLowerCase()}`;
@@ -795,7 +802,7 @@ export function rollMortality(S) {
   /* Critical health: the body gives out — worst condition or organ failure.
      Only a condition carrying a real risk (>=1%/yr) is named as the cause;
      a 0.1% residual risk (e.g. an old hernia) must never be blamed. */
-  if (criticalExcess > 0 && mortChance(S, criticalExcess)) {
+  if (criticalExcess > 0 && mortChance(S, criticalExcess, 'critical')) {
     const real = ranked.filter(x => x.p >= 0.01);
     if (real.length) {
       const c = real[0].cond;
@@ -805,7 +812,7 @@ export function rollMortality(S) {
   }
   /* Baseline old age, from the real life table, less the accident share
      already rolled above. */
-  if (mortChance(S, baselineResidual)) {
+  if (mortChance(S, baselineResidual, 'baseline')) {
     if (age >= 85) return { died: true, cause: 'peacefully of old age' };
     const real = ranked.filter(x => x.p >= 0.01);
     if (real.length) {
@@ -933,7 +940,7 @@ const AGING_SIGNS = [
           st.medical.lastCheckupYear = st.year; st.medical.lastCheckupPeriod = st.year * 12 + (st.month || 1);
           st.player.vitals.health = clamp(st.player.vitals.health + 2);
           const hasDem = (st.medical.conditions || []).some(c => c.id === 'dementia');
-          if (!hasDem && st.player.age >= 68 && mortChance(st, 0.30)) {
+          if (!hasDem && st.player.age >= 68 && mortChance(st, 0.30, 'dementia-clinic-check')) {
             st.medical.conditions.push({
               id: 'dementia', label: "Alzheimer's Disease", severity: 'severe', chronic: true,
               sinceYear: st.year, managed: true, treatmentStatus: 'treated', stage: 'early',
@@ -1082,7 +1089,7 @@ export function maybeQueueAgingSign(S, queueScene) {
     if (age < sign.minAge) continue;
     if ((S.sceneCounts[sign.id] || 0) >= 3) continue;
     if ((S.medical.agingCooldowns[sign.id] || 0) > S.year) continue;
-    if (!mortChance(S, sign.prob(S))) continue;
+    if (!mortChance(S, sign.prob(S), 'aging-sign', sign.id)) continue;
     const scene = {
       key: `${sign.id}_${S.year}`,
       baseId: sign.id,

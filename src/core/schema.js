@@ -3019,8 +3019,8 @@ function ensureExtendedStateInner(S, opts) {
   if (typeof S.rngState !== 'number') {
     S.rngState = hashSeed(S.seed ?? 'world-life-2');
   }
-  /* v2.6 mortality stream: lazily (re)derived from the seed in mortRand(),
-     so old saves without it still work; initialise it here when possible. */
+  /* Mortality draws are keyed (mortDraw), not sequential; S.mortalityRng
+     is kept in saves unread for rollback, initialised here as before. */
   if (typeof S.mortalityRng !== 'number') {
     S.mortalityRng = hashSeed(String(S.seed ?? 'world-life-2') + ':mortality');
   }

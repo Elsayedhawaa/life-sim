@@ -511,7 +511,7 @@ export function tickHealthAndMortalityYearly(S) {
      would make it far too common at 55. */
   if (age >= 65 && S.medical.conditions.length < 2
     && !S.medical.conditions.some(c => c.id === 'dementia')
-    && mortChance(S, dementiaOnsetProb(age))) {
+    && mortChance(S, dementiaOnsetProb(age), 'dementia-onset')) {
     S.medical.conditions.push({
       id: 'dementia', label: "Alzheimer's Disease", severity: 'severe', chronic: true,
       sinceYear: S.year, managed: false, treatmentStatus: 'untreated', stage: 'early',
@@ -532,7 +532,7 @@ export function tickHealthAndMortalityYearly(S) {
   ]);
 
   const condProb = age < 16 ? 0.025 : age < 35 ? 0.03 : age < 55 ? 0.065 : 0.12;
-  if (S.medical.conditions.length < 2 && mortChance(S, condProb)) {
+  if (S.medical.conditions.length < 2 && mortChance(S, condProb, 'onset')) {
     const pool = MEDICAL_CONDITIONS.filter(m => {
       if (S.medical.conditions.some(ex => ex.id === m.id)) return false;
       /* Dementia has its own age-based onset roll above, not this pool. */
@@ -554,7 +554,7 @@ export function tickHealthAndMortalityYearly(S) {
     });
     /* Weighted pick: rare deadly diseases (cancers) must not dominate new
        diagnoses the way a uniform pick over 49 conditions makes them do. */
-    const picked = mortPickWeighted(S, pool, (m) => onsetWeight(m, age));
+    const picked = mortPickWeighted(S, pool, (m) => onsetWeight(m, age), 'onset-pick');
     if (picked) {
       const entry = {
         id: picked.id,
