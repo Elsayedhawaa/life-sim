@@ -91,11 +91,10 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
   for (const panel of ['edu-school-file', 'edu-licences']) {
     ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
   }
-  /* Shape guard: mortality keyed draws moved this seeded life's choices
-     (exam 78 -> 74); the head must carry stage and score, not one
-     trajectory's score. */
-  ok(/Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam \d+\/100/.test(vis),
-    'school file head carries stage and exam score');
+  /* Keyed draws changed which uniform this life gets, so the seeded
+     exam score moved 78 to 74; pin the exact new score. */
+  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 74/100'),
+    'school file head carries stage and exam score 74');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');
   ok(txt.includes('School reviews') && txt.includes('IELTS Academic'),
