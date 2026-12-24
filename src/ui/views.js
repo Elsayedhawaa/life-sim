@@ -180,7 +180,7 @@ import { countryInSentence, generateContextualLine, visitTripCostLocal, giftable
 import { childOutingCostLocal, childSupportActionCost } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, jobEligibility, employerHealthCover, syncEmployerBenefits, degreeLabel, staffLoanTerms, staffTreatmentEligible, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, trackMinAge, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolBoostWords, schoolGrowthCauseRows, stageSchoolFits, schoolGenderFits, pendingStudyApplication, pendingStudyName } from '../systems/careerEducationEngine.js';
-import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote } from '../systems/marriageFamilyEngine.js';
+import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote, familyGoalChildrenStanding } from '../systems/marriageFamilyEngine.js';
 import { securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
@@ -1264,6 +1264,11 @@ function renderGoalsCardHtml(S) {
      Its ending (achieved or failed, with the reason) is journalled once. */
   const amb = ambitionStatus(S);
   noteAmbitionOutcome(S, amb);
+  const goalPartner = (S.relations?.partnerId ? S.people?.[S.relations.partnerId] : null)
+    || (S.relations?.spouseIds || []).map(id => S.people?.[id]).find(x => x?.alive) || null;
+  const goalChildren = goalPartner ? familyGoalChildrenStanding(S, goalPartner) : null;
+  const goalChildrenLine = goalChildren?.line
+    ? `<div class="ui-note-sm" style="margin-top:6px">${esc(goalChildren.line)}</div>` : '';
   /* Batch25: goals are a tap card — done count and score on the head,
      every goal card and the score reasons inside. */
   return `
@@ -1273,6 +1278,7 @@ function renderGoalsCardHtml(S) {
       ${S.goals.some(g => g.label === amb.label) ? '' : `<div style="margin-bottom:10px;padding:10px 12px;border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;color:#141413">
         <div class="ui-note"><strong>Your ambition: ${esc(amb.label)}</strong>, ${amb.state === 'achieved' ? 'Achieved' : amb.state === 'failed' ? 'Ended' : 'In progress'} (${amb.pct}%). It is shown beside your goals and is not counted in the ${doneCount}/${S.goals.length} above.</div>
         <div class="ui-note-sm ui-ink-2">${esc(amb.reason)}</div>
+        ${goalChildrenLine}
         ${amb.failNote ? `<div class="ui-note-xs ui-ink-2">${esc(amb.failNote)}</div>` : ''}
       </div>`}
       ${S.goals.map(g => {
@@ -1289,6 +1295,7 @@ function renderGoalsCardHtml(S) {
               <span class="figs" style="flex:none;padding:3px 9px;border-radius:999px;font-size:0.75rem;font-weight:800;border:1.4px solid ${chipC};color:${chipC}">${goalIsComplete(S, g) ? 'DONE' : `${d.pct}%`}</span>
             </div>
             <div style="${sub};font-size:0.8rem;padding-top:4px">${esc(d.text)}</div>
+            ${g.id === 'g_ambition' ? goalChildrenLine : ''}
             <div style="height:6px;background:rgba(20,20,19,0.14);border-radius:3px;margin:8px 0;overflow:hidden"><div style="height:100%;width:${d.pct}%;background:${goalIsComplete(S, g) ? '#2F6B4F' : '#141413'};border-radius:3px"></div></div>
             ${stages.map(st => `<div style="display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(20,20,19,0.12);font-size:0.8rem;${st.state === 'locked' ? sub : ink}">${jobReqIcon(st.state === 'done' ? 'met' : st.state === 'current' ? 'missing' : 'later')}<div>${esc(st.label)}${st.state === 'locked' ? ', locked until the step before is done' : ''}</div></div>`).join('')}
           </div>
@@ -2093,6 +2100,7 @@ function renderMarriageSubtabHtml(S) {
           <div><strong>${esc(partner.fullName)}</strong><br><span class="muted">${S.marriage.engagement ? 'Engaged' : 'Seeing'} · Age ${partner.age}${partner.career?.title ? ` · ${esc(workTitleWord(partner.career.title))}` : ''} · ${spouseMind(S, partner).wantsChildren ? 'Wants children' : 'Does not want children'}</span></div>
         </div>` : '')}
 
+      ${partner ? (() => { const cs = familyGoalChildrenStanding(S, partner); return cs?.line ? `<p class="muted"><strong>Children:</strong> ${esc(cs.line)}</p>` : ''; })() : ''}
       ${gehazCredit > 0 ? `
         <div class="muted" style="margin-bottom:10px;padding:8px 10px;background:#EAF6F0;border-radius:8px;color:#1B734E">
           ✓ <strong>Furniture already in your home:</strong> ${esc(formatMoney(gehazCredit, S.country))} worth. ${S.country === 'egy' ? 'It lowers the wedding home-setup cost and counts in the Qa\'ima list.' : 'It lowers the wedding home-setup cost.'}
