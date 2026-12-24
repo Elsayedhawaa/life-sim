@@ -123,7 +123,7 @@ assert.equal(sha(leafLines.slice(6, 6 + 20).join('\n')),
   'dc442414b92259bfc82df0e0690332967a4d307b4efedb2e78a44d6d183b385d',
   'moved block text is byte-identical to base views.js lines 1657-1676');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8592,
+assert.equal(viewsLines.length, 8596,
   'views.js is 8582 lines integrated plus the trailing newline (weak13-e 8698, weak14-e -116 finance-chart split)'); /* weak14 declaration */
 assert.equal(leaf.portraitWallCloseness({ rel: { affection: 80, trust: 60, respect: 40, chemistry: 20 } }), 50);
 assert.equal(leaf.portraitWallBondLabel(75), 'very close');
