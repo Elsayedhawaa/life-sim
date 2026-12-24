@@ -1,0 +1,205 @@
+{
+  "note": "main d5158265, 2026-12-24; regenerate with node scripts/lifespan-baseline.mjs --write-fixture",
+  "lives": [
+    {
+      "country": "uae",
+      "wealthClass": "middle",
+      "birthYear": 1967,
+      "seed": 1978,
+      "gender": "m",
+      "diedAge": 50,
+      "endedBy": "death",
+      "finalAge": 50
+    },
+    {
+      "country": "uae",
+      "wealthClass": "rich",
+      "birthYear": 1974,
+      "seed": 2956,
+      "gender": "f",
+      "diedAge": 95,
+      "endedBy": "death",
+      "finalAge": 95
+    },
+    {
+      "country": "uae",
+      "wealthClass": "poor",
+      "birthYear": 1981,
+      "seed": 3934,
+      "gender": "m",
+      "diedAge": 84,
+      "endedBy": "death",
+      "finalAge": 84
+    },
+    {
+      "country": "uae",
+      "wealthClass": "middle",
+      "birthYear": 1988,
+      "seed": 4912,
+      "gender": "f",
+      "diedAge": 92,
+      "endedBy": "death",
+      "finalAge": 92
+    },
+    {
+      "country": "egy",
+      "wealthClass": "middle",
+      "birthYear": 1967,
+      "seed": 1982,
+      "gender": "m",
+      "diedAge": 63,
+      "endedBy": "death",
+      "finalAge": 63
+    },
+    {
+      "country": "egy",
+      "wealthClass": "rich",
+      "birthYear": 1974,
+      "seed": 2960,
+      "gender": "f",
+      "diedAge": 64,
+      "endedBy": "death",
+      "finalAge": 64
+    },
+    {
+      "country": "egy",
+      "wealthClass": "poor",
+      "birthYear": 1981,
+      "seed": 3938,
+      "gender": "m",
+      "diedAge": 65,
+      "endedBy": "death",
+      "finalAge": 65
+    },
+    {
+      "country": "egy",
+      "wealthClass": "middle",
+      "birthYear": 1988,
+      "seed": 4916,
+      "gender": "f",
+      "diedAge": 74,
+      "endedBy": "death",
+      "finalAge": 74
+    },
+    {
+      "country": "usa",
+      "wealthClass": "middle",
+      "birthYear": 1967,
+      "seed": 1986,
+      "gender": "m",
+      "diedAge": 29,
+      "endedBy": "death",
+      "finalAge": 29
+    },
+    {
+      "country": "usa",
+      "wealthClass": "rich",
+      "birthYear": 1974,
+      "seed": 2964,
+      "gender": "f",
+      "diedAge": 88,
+      "endedBy": "death",
+      "finalAge": 88
+    },
+    {
+      "country": "usa",
+      "wealthClass": "poor",
+      "birthYear": 1981,
+      "seed": 3942,
+      "gender": "m",
+      "diedAge": 66,
+      "endedBy": "death",
+      "finalAge": 66
+    },
+    {
+      "country": "usa",
+      "wealthClass": "middle",
+      "birthYear": 1988,
+      "seed": 4920,
+      "gender": "f",
+      "diedAge": 78,
+      "endedBy": "death",
+      "finalAge": 78
+    },
+    {
+      "country": "gbr",
+      "wealthClass": "middle",
+      "birthYear": 1967,
+      "seed": 1990,
+      "gender": "m",
+      "diedAge": 68,
+      "endedBy": "death",
+      "finalAge": 68
+    },
+    {
+      "country": "gbr",
+      "wealthClass": "rich",
+      "birthYear": 1974,
+      "seed": 2968,
+      "gender": "f",
+      "diedAge": null,
+      "endedBy": "maxAge",
+      "finalAge": 105
+    },
+    {
+      "country": "gbr",
+      "wealthClass": "poor",
+      "birthYear": 1981,
+      "seed": 3946,
+      "gender": "m",
+      "diedAge": 80,
+      "endedBy": "death",
+      "finalAge": 80
+    },
+    {
+      "country": "gbr",
+      "wealthClass": "middle",
+      "birthYear": 1988,
+      "seed": 4924,
+      "gender": "f",
+      "diedAge": 85,
+      "endedBy": "death",
+      "finalAge": 85
+    },
+    {
+      "country": "jpn",
+      "wealthClass": "middle",
+      "birthYear": 1967,
+      "seed": 1994,
+      "gender": "m",
+      "diedAge": 77,
+      "endedBy": "death",
+      "finalAge": 77
+    },
+    {
+      "country": "jpn",
+      "wealthClass": "rich",
+      "birthYear": 1974,
+      "seed": 2972,
+      "gender": "f",
+      "diedAge": 86,
+      "endedBy": "death",
+      "finalAge": 86
+    },
+    {
+      "country": "jpn",
+      "wealthClass": "poor",
+      "birthYear": 1981,
+      "seed": 3950,
+      "gender": "m",
+      "diedAge": 82,
+      "endedBy": "death",
+      "finalAge": 82
+    },
+    {
+      "country": "jpn",
+      "wealthClass": "middle",
+      "birthYear": 1988,
+      "seed": 4928,
+      "gender": "f",
+      "diedAge": 40,
+      "endedBy": "death",
+      "finalAge": 40
+    }
+  ]
+}
