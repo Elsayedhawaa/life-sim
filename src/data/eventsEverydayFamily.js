@@ -1471,6 +1471,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
     gates: { minAge: 18, maxAge: 85, minYear: 1970 },
     repeatable: true, cooldownYears: 4,
     build: (S, ctx) => {
+      /* Weak14-D: voting needs citizenship of the country you live in
+         and a country that holds elections. Saudi Arabia and the UAE
+         have no general election to queue for, and a resident on a
+         visa does not vote in the other sixteen either. Japan voted
+         at 20 until 2016. */
+      if (['sau', 'uae'].includes(S.country)) return null;
+      if (!(S.legal?.citizenships || []).includes(S.country)) return null;
+      if (S.country === 'jpn' && S.year < 2016 && S.player.age < 20) return null;
       const p = live(S, ctx);
       return {
         key: 'ev_life_voting_day', category: 'life',
