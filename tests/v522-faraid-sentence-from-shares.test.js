@@ -13,6 +13,11 @@ function build({ spouse = null, kids = [], parents = [], charity = 0, player = '
   S.year = 2026; S.month = 6; S.player.religion = 'muslim'; S.player.gender = player; S.money.cash = 900000; S.money.savings = 0;
   for (const id of Object.keys(S.people)) { const p = S.people[id]; if (p.role === 'father' || p.role === 'mother') delete S.people[id]; }
   S.relations.spouseIds = []; S.relations.childIds = [];
+  /* The heir set is explicit, not inherited from the seed: seed 21 gives three living sisters, and with no father
+     before them the sisters take the residue with a daughter (art. 21 residuaries), so there would be no return
+     to distribute (art. 30); two or more siblings also cut the mother to 1/6 (art. 14). Clear them. */
+  for (const id of (S.relations.siblingIds || [])) delete S.people[id];
+  S.relations.siblingIds = [];
   const add = (o) => { const p = createPerson(S, { familyName: S.player.familyName, ...o }); p.alive = true; S.people[p.id] = p; return p; };
   if (spouse) S.relations.spouseIds = [add({ firstName: 'Nour', gender: spouse, role: spouse === 'f' ? 'wife' : 'husband', birthYear: 1962 }).id];
   kids.forEach((g, i) => S.relations.childIds.push(add({ firstName: 'Kid' + i, gender: g, role: 'child', birthYear: 1990 + i }).id));

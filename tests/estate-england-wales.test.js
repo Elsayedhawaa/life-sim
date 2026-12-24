@@ -12,6 +12,7 @@ const { createNewLifeState, ensureExtendedState, createPerson } = await import('
 const { estateSettlement, statutoryLegacy } = await import('../src/systems/estateShares.js');
 const { renderLegacyScreenHtml } = await import('../src/ui/views.js');
 const { renderWillHeirSection } = await import('../src/systems/businessLegacy.js');
+const { buildPlayerEstateRecord } = await import('../src/systems/companyEstate.js');
 const plain = (html) => String(html).replace(/&nbsp;/g, ' ').replace(/&#8722;/g, '-').replace(/[\u2212\u2013\u2014]/g, '-');
 function build(year, country = 'gbr', religion = 'christian') {
   const S = ensureExtendedState(createNewLifeState({ seed: 21, country, birthYear: year - 64 }));
@@ -64,7 +65,10 @@ for (const year of [2024, 1998]) {
   const { S } = build(year);
   const panel = plain(renderWillHeirSection(S));
   const page = plain(renderLegacyScreenHtml(S));
-  const st = estateSettlement(S, 'player');
+  /* Both surfaces print the charged record (s46 AEA 1925; HMRC IHTM12122): tax comes off before the split,
+     so compare against buildPlayerEstateRecord, not the pre-tax settlement. Every line's amount must still
+     appear on both the panel and the page. */
+  const st = buildPlayerEstateRecord(S).settlement;
   for (const line of st.lines) {
     const amount = line.amount.toLocaleString('en-US');
     assert.ok(panel.includes(amount), `${year}: panel prints ${line.name} ${amount}`);

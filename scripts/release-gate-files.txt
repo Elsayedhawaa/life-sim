@@ -460,3 +460,7 @@ audit-find-home-rentals.test.js
 audit-married-ex-proposal.test.js
 mortality-keyed-draws.test.js
 audit-estate-delivery.test.js
+faraid-law-77-shares.test.js
+v522-faraid-sentence-from-shares.test.js
+estate-england-wales.test.js
+v221-estate-scope-note.test.js
