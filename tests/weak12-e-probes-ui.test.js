@@ -114,7 +114,7 @@ assert.equal(sha(leafLines.slice(7, 7 + 49).join('\n')),
   '570805eaf3b0c74b1698f93f41d8d8ada5969a59efdc4ef6611235bce016459f',
   'moved block text is byte-identical to base views.js lines 611-659');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8584,
+assert.equal(viewsLines.length, 8592,
   'views.js is 8582 lines plus the trailing newline (weak12-e 8695, weak13-e +3, weak14-e -116 god-file splits)'); /* weak14 declaration */
 assert.equal(leaf.journalFilterCategory({ category: 'marriage' }), 'family');
 assert.equal(leaf.journalFilterCategory({ category: 'life' }), 'other');

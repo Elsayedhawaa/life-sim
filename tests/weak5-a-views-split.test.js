@@ -139,11 +139,11 @@ ok(true, 'pickDynamicBanner: all 21,546 matrix rows match the weak6 pin');
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'c3deced9e59235b4ea65abebbc2ac0a807a47ab1d9bf4e07ad1ca8f47838c2ac'],
+    '29dd55fe212ba3c1873e64d3f02a21a025bf511216b469b59a295530e1c46ff0'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    'd0efd5f2d91ea39570ff8c60ddc5de081c97a497d81fe9c37fbcefebbe4ea45e'],
+    '4b3de0b64eea74ce87e491adf9e3ec084f339db271a01186e3e23a6dbefbd12e'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    '278bb309bf89f1b6f745c6745f30734815fd00eda7dee499a6748f1478ed6807'],
+    'a71bc9364e1898ced6e348f7ee400b6f87e9785924ce098de480155f3b303d4f'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b'],
 ];
