@@ -55,7 +55,7 @@
    bracket and wrong plurals, singular counts, doubled words,
    duplicate exact buttons/ids/headings, dead controls, unlabelled
    buttons/inputs/links/images, empty folded panels and options.
-   Measured: 3293 renders, 62043 buttons (1883 disabled), 1282
+   Measured: 3293 renders, 62044 buttons (1883 disabled), 1282
    inputs, 0 problems. Headless only: layout, overlap, tap targets,
    colour contrast and
    whether a handler's outcome is right are outside what this
@@ -265,7 +265,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
 assert.equal(renders, 3293, `3293 renders swept, got ${renders}`);
-assert.equal(buttons, 62043, `62043 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 62044, `62044 buttons inspected, got ${buttons}`); /* audit-find-home-rentals landing: item 2 adds the find-home-rentals action button, 62043 -> 62044 */
 assert.equal(inputs, 1282, `1282 inputs inspected, got ${inputs}`);
 assert.equal(disabledButtons, 1883, `1883 disabled buttons inspected, got ${disabledButtons}`);
 

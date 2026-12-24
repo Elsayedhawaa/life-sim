@@ -424,7 +424,7 @@ for (const country of COUNTRY_IDS)
 
 assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${problems.slice(0, 20).join('\n')}`);
 assert.equal(renders, 3067, `3067 renders swept, got ${renders}`);
-assert.equal(buttons, 93164, `93164 buttons inspected, got ${buttons}`); /* weak14 declaration: weak13/14 UI slices on main added rendered buttons */
+assert.equal(buttons, 93165, `93165 buttons inspected, got ${buttons}`); /* weak14 declaration: weak13/14 UI slices on main added rendered buttons; audit-find-home-rentals landing: item 2 adds the find-home-rentals action button, 93164 -> 93165 */
 
 /* ---- named regressions ---- */
 /* The minimal old save: shells seeded, marriage read from the spouse
