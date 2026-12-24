@@ -891,6 +891,11 @@ export function advanceSingleTurn(S) {
       if (S.sceneQueue.length > 0) {
         S.activeScene = S.sceneQueue.shift();
         settleActiveScene(S, true);
+      } else if (S.player.age >= 60 && !S.willPlan?.draftedYear && !(S.sceneCounts?.st_sixty_estate_reflection)) {
+        /* Audit E: bounded delivery — the first month past 60 with no
+           scene open, the will card is dealt, not rolled for. */
+        const curated = pickCuratedLifeScene(S);
+        if (curated && queueScene(S, curated, true)) noteRandomLifeEventFired(S, curated);
       } else if (chance(S, 0.24)) {
         const domino = maybePickDominoSoulScene(S);
         if (domino) {
