@@ -23,8 +23,8 @@ const shop = (months) => ({
   const before = businessValuation(withGood);
   const after = businessValuation(without);
   assert.equal(before, Math.round(36120 * 28.8 / 12), 'the good month is averaged over the twelve months it sits in');
-  assert.equal(before - after, Math.round(36120 * 28.8 / 12), 'one month leaving moves the value by profit x 33.6 / 12');
-  assert.notEqual(before - after, Math.round(36120 * 28.8), 'and not by 33.6 x the profit: that was the -1,213,632 swing');
+  assert.equal(before - after, Math.round(36120 * 28.8 / 12), 'one month leaving moves the value by profit x 28.8 / 12');
+  assert.notEqual(before - after, Math.round(36120 * 28.8), 'and not by 28.8 x the profit: that was the -1,213,632 swing');
 }
 /* 2. TWO LOSS-MAKERS WITH THE SAME ASSETS SHARE THE FLOOR. Different losses, same value, and it is the asset line. */
 {

@@ -464,3 +464,12 @@ faraid-law-77-shares.test.js
 v522-faraid-sentence-from-shares.test.js
 estate-england-wales.test.js
 v221-estate-scope-note.test.js
+v624-valuation-trailing-average.test.js
+v624-base-keeps-its-name.test.js
+v624-engagement-quote.test.js
+v624-identity-records.test.js
+v624-notice-cards-survive-a-save.test.js
+v624-one-runway.test.js
+v624-one-valuation.test.js
+v624-passport-issued-before-visas.test.js
+v624-run-rate-reads-the-settled-month.test.js
