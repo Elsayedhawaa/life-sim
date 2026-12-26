@@ -2353,11 +2353,15 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             },
           },
           {
-            label: "Cancel and use phone data",
+            /* Weak15-C: living on phone data is a smartphone-era answer;
+               in 2000 the alternative was the internet café. Same money. */
+            label: S.year < 2012 ? "Cancel and use internet cafés" : "Cancel and use phone data",
             effect: (st) => {
-              walletMove(st, -B, 'Cancel and use phone data', 'money');
+              walletMove(st, -B, st.year < 2012 ? 'Cancel and use internet cafés' : 'Cancel and use phone data', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              recordJournal(st, `You cancelled the home internet and lived on phone data for ${formatMoney(B, S.country)} a month.`, 'money');
+              recordJournal(st, st.year < 2012
+                ? `You cancelled the home internet and used internet cafés for ${formatMoney(B, S.country)} a month.`
+                : `You cancelled the home internet and lived on phone data for ${formatMoney(B, S.country)} a month.`, 'money');
             },
           },
         ],

@@ -12,7 +12,7 @@ import { closeBondCount } from './closeBond.js';
 import { completedGoalCount } from './goalFacts.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
-import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId } from '../core/schema.js';
+import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId, privateHealthCoverActive } from '../core/schema.js';
 import { parentsWording, recordCheckup, normalizeConditions, conditionTreated } from '../core/stateTruth.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
@@ -65,14 +65,14 @@ export function hospitalVisitCost(S, sector = 'public') {
      American paid less privately (80) than publicly (240). Cover cuts
      both routes, as treatmentCostQuote already does, so private never
      undercuts public on the same cover. */
-  if (S.insurance?.health) return Math.round(list * 0.25);
+  if (privateHealthCoverActive(S)) return Math.round(list * 0.25); /* weak15-B: not in the waiting month */
   /* Weak12-B: the Medical tab said staff treatment cuts your own
      private treatment to about a quarter and the prices already
      include it, but the private checkup button charged a hospital
      doctor the full list fee. Staff cover is private-route only,
      exactly as the copy says; it does not stack with employer cover. */
   if (sector === 'private' && staffTreatmentEligible(S)) return Math.round(list * 0.25);
-  if (S.insurance?.employerHealth || S.medical?.healthInsurance) return Math.round(list * 0.55);
+  if (S.insurance?.employerHealth || (S.medical?.healthInsurance && !S.insurance?.health)) return Math.round(list * 0.55);
   return list;
 }
 

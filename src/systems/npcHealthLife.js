@@ -26,7 +26,7 @@
    back-filled for old saves. The rates are game-design numbers, not
    actuarial data. */
 import { hashSeed, clamp } from '../core/rng.js';
-import { recordJournal, queueScene, walletMove } from '../core/schema.js';
+import { recordJournal, queueScene, walletMove, privateHealthCoverActive } from '../core/schema.js';
 import { formatMoney } from '../data/countries.js';
 import { convertCurrency, priceFactor, liraDenominationFactor } from '../data/economy.js';
 import { recordMemory } from './npcMemory.js';
@@ -80,7 +80,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
    policy / employer plan share; staff treatment never applies.
    The 2026 figure is the old one; earlier years era-scale it. */
 export function relativeTreatmentBillLocal(S) {
-  const share = S.insurance?.health ? 0.25
+  const share = privateHealthCoverActive(S) ? 0.25 /* weak15-B: waiting month pays nothing */
     : S.insurance?.employerHealth ? 0.55 : 1;
   const bill2026 = Math.round(convertCurrency(6000 * share, 'usa', S.country, 2026));
   return {
