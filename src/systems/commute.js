@@ -21,6 +21,7 @@ import { clamp } from '../core/rng.js';
 import { queueScene, recordJournalCapped, walletMove } from '../core/schema.js';
 import { eraLocalCost } from '../data/economy.js';
 import { formatMoney, getCountry } from '../data/countries.js';
+import { climateMonth } from '../data/seasonCalendar.js';
 
 export const COMMUTE_MIN = {
   city_centre: { walk: 15, bus: 30, car: 30, taxi: 25 },
@@ -142,6 +143,13 @@ export function tickCommute(S) {
      cure down to zero. */
   if (total >= 90 && S.player.vitals.stress < 85) S.player.vitals.stress = clamp(S.player.vitals.stress + 1);
   else if (total <= 40 && S.player.vitals.stress > 30) S.player.vitals.stress = clamp(S.player.vitals.stress - 1);
+  /* Weak16-D: the way to work is weather-exposed by mode. Walking or
+     waiting for a bus through a heat wave, dust storm, snow or
+     monsoon month wears; a car or taxi mostly does not. Bounded:
+     one stress point, and never past the same 85 the long day uses. */
+  if ((j.commute.mode === 'walk' || j.commute.mode === 'bus')
+    && climateMonth(S, 'commute') && S.player.vitals.stress < 85)
+    S.player.vitals.stress = clamp(S.player.vitals.stress + 1);
 }
 
 /* v393 JOB REACH. DESIGN CALL (mine, disclosed): the life holds no map and no per-job address, so reach is read from two recorded

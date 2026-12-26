@@ -1,6 +1,7 @@
 import { INK_PORTRAIT_ARCHETYPES, inkArchetypeFits } from '../ui/portraits.js';
 import { egyptHouseholdFor } from '../data/economy.js';
 import { hajjSeasonMonth, nextHajjSeason } from '../data/feastDates.js';
+import { weatherFor, climateHazards } from '../data/seasonCalendar.js';
 import { normalizeLanguages, parentsWording, petAgeYears, petLifespanYears } from '../core/stateTruth.js';
 import { SCHOLARSHIPS, scholarshipName } from '../data/educationExtras.js';
 import { swissProcedureFeeLocal } from '../data/consultationFees.js';
@@ -108,10 +109,17 @@ import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal, carUpkeepQuoteLocal, creatorIncomeTargetLocal } from './economyEngine.js';
 import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
+import { LEISURE_ACTIVITIES, HABIT_SKILL, SKILL_LABEL, PHYSICAL_ACTIVITIES, activityLabelFor, hobbySkillOf, hobbyLevelWord, hobbyGain, injuryChance, activeInjury, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, languageGain, languageExamPassChance, EXAM_LANGUAGE_CODE, subscriptionQuote, subscriptionCovers, leisureActivityUsd } from './leisureLife.js';
+export { subscriptionQuote, activityLabelFor };
+/* Weak16-B: one activity list everywhere — the old 17 plus team
+   sport, racket, martial arts, cycling, music, art, chess, garden,
+   fishing, cinema, home screen, gaming and four language practices. */
+export const ALL_ACTIVITIES = [...V1_ACTIVITIES, ...LEISURE_ACTIVITIES];
+const activityById = id => ALL_ACTIVITIES.find(a => a.id === id);
 export { petUpkeepLocal };
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
-import { startPregnancy, motherRecoveryMonthsLeft } from './marriageFamilyEngine.js';
+import { startPregnancy, motherRecoveryMonthsLeft, contraceptionFor } from './marriageFamilyEngine.js';
 import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
 /* weak3 slice D: the furnishing styles catalogue is a pure leaf module
    (imports nothing, outside the systems import cycle). The public names
@@ -3181,10 +3189,16 @@ export function sitExamOrLicensingBoard(S, kind, examId) {
     S.credentials.examAttempts={...S.credentials.examAttempts,[examKey]:examPeriod};
     walletMove(S, -fee, `Sat ${label}`, 'career');
 
-    const passed = S.player.vitals.smarts >= ex.minSmartsForBand7 || chance(S, 0.72);
+    /* Weak16-B: the exam certifies what was learned. Was a flat 72%
+       pass for anyone — no study, no language, still certified.
+       Odds now follow language progress (practice, school, a held
+       level) with smarts a small nudge; the card prints the level. */
+    const code = EXAM_LANGUAGE_CODE[ex.id] || 'english';
+    const pts = Math.max(languageProgressOf(S, code), seededLanguagePoints(S, code));
+    const passed = chance(S, languageExamPassChance(S, code));
     if (!passed) {
-      recordJournal(S, `Fell half a band short on ${label}, study harder and retake.`, 'career');
-      return { ok: false, msg: `Missed target score on ${label}.` };
+      recordJournal(S, `Fell short on ${label}. Your ${LANGUAGE_NAMES[code]} is at ${languageLevelWord(pts)} level (${pts}/100); practise it and retake.`, 'career');
+      return { ok: false, msg: `Missed target score on ${label}. Your ${LANGUAGE_NAMES[code]} is ${languageLevelWord(pts)} (${pts}/100) — practise the language, then retake.` };
     }
     S.credentials.languageCerts = S.credentials.languageCerts.filter(c => c.id !== ex.id);
     S.credentials.languageCerts.push({ id: ex.id, label, lang, expiresYear: S.year + ex.validityYears });
@@ -3401,11 +3415,30 @@ export function fertilityCostLocal(S,ft){const usd=FERTILITY_USD2026[ft?.id]||Ma
    born in 1978 and ICSI arrived in 1992; clomiphene reached clinics in
    1967. A 1970 clinic card offered all three. One table; screen and
    engine read it. */
-export const FERTILITY_FIRST_YEAR = { clomid_course: 1967, ivf_cycle: 1978, icsi_cycle: 1992 };
+export const FERTILITY_FIRST_YEAR = { clomid_course: 1967, iui_cycle: 1980, ivf_cycle: 1978, icsi_cycle: 1992 };
 export function fertilityEraLock(S, id) {
   const firstYear = FERTILITY_FIRST_YEAR[id === 'ivf' ? 'ivf_cycle' : id];
   return firstYear && S.year < firstYear
     ? `Not in ${S.year}: this treatment reaches clinics from ${firstYear}` : '';
+}
+/* Weak16-A: the clinic rolled the catalogue percentage flat, so a
+   45-year-old had the same IVF chance as a 28-year-old and the household
+   score meant nothing here while meaning everything at home. One quote
+   now: catalogue chance scaled by the mother's age band and the clamped
+   household score, all MODELLED tuning, printed on the button and rolled
+   by the engine. IUI joins the era table (modelled 1980: washed-sperm
+   IUI as a clinic service, not the older insemination it grew from). */
+export function fertilityQuote(S, ft, maternalAge = null) {
+  const cost = fertilityCostLocal(S, ft);
+  const base = Number(ft?.successPct) || 0;
+  if (!(base > 0)) return { cost, successChance: 0, modelled: true };
+  const age = Number.isFinite(maternalAge) ? maternalAge : 30;
+  const ageFactor = age < 35 ? 1 : age < 38 ? 0.8 : age < 41 ? 0.6 : age < 43 ? 0.4 : 0.25;
+  const score = Number.isFinite(S.medical?.fertilityScore)
+    ? Math.max(0, Math.min(100, S.medical.fertilityScore)) : 85;
+  const scoreFactor = Math.max(0.5, Math.min(1.15, score / 85));
+  return { cost, modelled: true,
+    successChance: Math.max(0, Math.min(0.85, base * ageFactor * scoreFactor)) };
 }
 
 export function undergoSurgeryOrFertility(S, kind, id) {
@@ -3446,6 +3479,9 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   const partner=ivfSpouses.find(p=>personMind(S,p).wantsChildren)||ivfSpouses[0];
   if(!partner)return {ok:false,msg:'This chance of a baby route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not covered.'};
   if(!personMind(S,partner).wantsChildren)return{ok:false,msg:partner.firstName+' does not want children.'};
+  const contra = contraceptionFor(S, partner.id);
+  if (contra?.method === 'sterilisation') return { ok: false, msg: 'Sterilisation was permanent, so the clinic cannot help this couple conceive.' };
+  if (contra) return { ok: false, msg: 'A contraception decision is recorded with ' + partner.firstName + '. End it under Relationships & Marriage before a clinic cycle.' };
   const maternalAge=S.player.gender==='f'?S.player.age:partner.age;
   if(maternalAge>=46)return {ok:false,msg:'Own-egg chance of a baby cycles are covered only below age 46. Donor-egg routes are not covered.'};
   /* The clinic waits for the same recovery as trying at home, and says so
@@ -3453,6 +3489,11 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   const recoveryLeft=motherRecoveryMonthsLeft(S,S.player.gender==='f'?'player':partner.id);
   if(recoveryLeft>0)return {ok:false,msg:`Still recovering from the last birth. A cycle can start again in ${recoveryLeft} month${recoveryLeft===1?'':'s'}.`};
   if(S.medical.lastFertilityCycleYear===S.year&&S.medical.lastFertilityCycleMonth===S.month)return {ok:false,msg:'Wait until next month before another chance of a baby cycle.'};
+  /* An assessment is an assessment: it could be bought monthly forever,
+     charging each time and recording nothing. Once in 12 months. */
+  if(id==='fert_consult'&&Number.isFinite(S.medical.lastFertilityConsultAt)
+     &&(S.year*12+S.month)-S.medical.lastFertilityConsultAt<12)
+    return {ok:false,msg:'The clinic already assessed you within the last year. A new assessment opens after 12 months; treatment cycles are not blocked by it.'};
   if(id!=='ivf'&&!V1_FERTILITY_TREATMENTS.some(f=>f.id===id))return {ok:false,msg:'Unknown chance of a baby treatment.'};
   /* IVF / ICSI Fertility Treatment */
   const ft = V1_FERTILITY_TREATMENTS.find(f => f.id === (id==='ivf'?'ivf_cycle':id));
@@ -3461,16 +3502,18 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for IVF/ICSI cycle.` };
 
   S.medical.lastFertilityCycleYear=S.year;S.medical.lastFertilityCycleMonth=S.month;
+  if(id==='fert_consult')S.medical.lastFertilityConsultAt=S.year*12+S.month;
   walletMove(S, -cost, `Clinic for help having a baby cycle: ${ft?.label || 'IVF / ICSI'}`, 'medical');
   /* A cycle used to add 28 to the household score for good, so paying for
      treatment permanently raised the chance of a baby at home too. The
      score is the couple's own; the cycle's chance is the cycle's. */
-  if (!S.marriage.pregnancy && ft.successPct>0 && chance(S, ft.successPct)) {
+  const quote = fertilityQuote(S, ft, maternalAge);
+  if (!S.marriage.pregnancy && quote.successChance>0 && chance(S, quote.successChance)) {
     const spId = partner.id;
     const started = startPregnancy(S, S.player.gender === 'f' ? 'player' : spId, { twinChance: 0.08 });
     if (started.ok) {
-      recordJournal(S, `Joyful news from the chance of a baby clinic. The IVF/ICSI embryo transfer succeeded! ${S.marriage.pregnancy.babyCount===2?'Twins due':'Baby due'} in 9 months!`, 'milestone');
-      return { ok: true, msg: 'IVF Succeeded: Expecting in 9 months!' };
+      recordJournal(S, `Joyful news from the chance of a baby clinic. The ${ft.label} worked! ${S.marriage.pregnancy.babyCount===2?'Twins due':'Baby due'} in 9 months!`, 'milestone');
+      return { ok: true, msg: `${ft.label} succeeded: expecting in 9 months!` };
     }
   }
   recordJournal(S, ft.successPct>0?`Completed ${ft.label}; no pregnancy this cycle.`:`Completed ${ft.label}; assessment only, no procedure performed.`, 'health');
@@ -3545,6 +3588,24 @@ export function vacationFor(S, v) {
   return out;
 }
 
+/* Weak16-D: destination weather can disrupt a trip, by mechanism
+   and in the quote. The roll is deterministic for this life,
+   destination and month, so the quote knows whether the disruption
+   lands and carries its rebooking fee (10% of the trip, modelled)
+   in the total before the tap - quote equals charge, and waiting a
+   month is a real choice. Pilgrimage packages are not disrupted. */
+const DISRUPTIVE = ['storm', 'monsoon_rain', 'heavy_rain', 'cold_snap', 'dust_storm'];
+export function tripWeatherDisruption(S, dest) {
+  dest = vacationFor(S, dest);
+  if (!dest || dest.pilgrimage) return null;
+  const hazard = weatherFor(
+    { seed: S.seed, year: S.year, month: S.month, country: dest.country },
+    { id: `trip:${dest.id}`, country: dest.country });
+  if (!hazard || !DISRUPTIVE.includes(hazard.id)) return null;
+  return { id: hazard.id, label: hazard.label,
+    feeLocal: Math.round(tripCostLocal(S, dest) * 0.10),
+    basis: 'Modelled disruption: 10% of the trip cost to rebook around the weather.' };
+}
 export function tripExecutionQuote(S,dest){
  dest = vacationFor(S, dest);
  const now=S.year*12+S.month,days=dest.days_typical||5;
@@ -3552,7 +3613,8 @@ export function tripExecutionQuote(S,dest){
  const used=S.travelCalendar?.at===now?S.travelCalendar.daysUsed:0;
  const plan=(S.tripPlans||[]).find(p=>p.destId===dest.id&&p.status==='planned');
  const early=plan&&now<plan.departYear*12+plan.departMonth;
- const total=tripCostLocal(S,dest)+tripLeaveImpact(S,dest).lostPay;
+ const weather=tripWeatherDisruption(S,dest);
+ const total=tripCostLocal(S,dest)+tripLeaveImpact(S,dest).lostPay+(weather?weather.feeLocal:0);
  /* Weak13-E: the quote is the button's gate, so it carries every
     refusal the tap would meet — age, a fulfilled Hajj, the border
     and the missing tourist visa — not only offer, season, plan,
@@ -3569,7 +3631,7 @@ export function tripExecutionQuote(S,dest){
   :early?'Planned departure is '+plan.departYear+'/'+plan.departMonth+'.'
   :used+days>calendarDays?'Not enough travel days left this month.'
   :S.money.cash<total?'Need '+formatMoney(total,S.country)+' cash including unpaid leave.':null;
- return{ok:!reason,reason,total,days,daysLeft:Math.max(0,calendarDays-used),at:now};
+ return{ok:!reason,reason,total,days,daysLeft:Math.max(0,calendarDays-used),at:now,weather};
 }
 
 const MONTH_NAMES_HAJJ = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -3616,6 +3678,10 @@ export function planTrip(S, destId) {
   }
   if (dest.pilgrimage === 'hajj') papers.push(S.year >= NUSUK_YEAR ? 'Nusuk Hajj package, booked through the official Nusuk platform.' : 'Hajj place, arranged through your country\'s Hajj authority and a licensed operator, on paper.');
   if (dest.pilgrimage === 'umrah') papers.push(S.year >= NUSUK_YEAR ? 'Nusuk Umrah package, booked through the official Nusuk platform.' : 'Umrah package from a licensed operator, on paper.');
+  const departHazards = climateHazards(dest.country, S.year)
+    .filter(h => DISRUPTIVE.includes(h.id) && h.months.includes(S.month === 12 ? 1 : S.month + 1));
+  if (!dest.pilgrimage && departHazards.length)
+    papers.push(`Weather: departure month is ${departHazards.map(h => h.label.toLowerCase()).join(' / ')} season there (modelled). If it disrupts the trip, rebooking adds about 10% and is quoted before you pay.`);
   papers.push(`Money: ${formatMoney(cost, S.country)} travel cost, unpaid leave extra${S.money.cash >= cost ? ', you can afford it now.' : `, you still need ${formatMoney(cost - S.money.cash, S.country)}.`}`);
   if (S.career?.employed && S.career?.job) {
     const job = S.career.job;
@@ -3745,6 +3811,9 @@ export function takeVacationOrPilgrimage(S, destId) {
   const execution=tripExecutionQuote(S,dest);if(!execution.ok)return{ok:false,msg:execution.reason};
   S.travelCalendar={at:execution.at,daysUsed:(S.travelCalendar?.at===execution.at?S.travelCalendar.daysUsed:0)+execution.days};
   walletMove(S, -totalCostLocal, `Trip: ${eraTripName(dest.name, S.year)}`, 'lifestyle');
+  const weatherFee = execution.weather ? execution.weather.feeLocal : 0;
+  if (weatherFee > 0)
+    walletMove(S, -weatherFee, `Weather rebooking (${execution.weather.label.toLowerCase()}): ${eraTripName(dest.name, S.year)}`, 'lifestyle');
 
   /* v2.12 W6: taking a planned trip executes the plan — one plan per journey. */
   const plan = (S.tripPlans || []).find(p => p.destId === dest.id && p.status === 'planned');
@@ -3793,10 +3862,13 @@ export function takeVacationOrPilgrimage(S, destId) {
     return { ok: true, msg: `Umrah Mabroor!${leaveNote}` };
   }
 
-  S.player.vitals.happiness = clamp(S.player.vitals.happiness + 12);
-  S.player.vitals.stress = clamp(S.player.vitals.stress - 18);
-  recordJournal(S, `Enjoyed a ${dest.days_typical || 5}-day getaway to ${eraTripName(dest.name, S.year)} (${formatMoney(totalCostLocal, S.country)}).${staffNote}${leaveNote}`, 'lifestyle');
-  return { ok: true, msg: `Great trip to ${eraTripName(dest.name, S.year)}!${staffNote}${leaveNote}` };
+  const weatherNote = weatherFee > 0
+    ? ` The ${execution.weather.label.toLowerCase()} disrupted the travel and rebooking cost ${formatMoney(weatherFee, S.country)} (modelled), as quoted.`
+    : '';
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness + (weatherFee > 0 ? 6 : 12));
+  S.player.vitals.stress = clamp(S.player.vitals.stress - (weatherFee > 0 ? 9 : 18));
+  recordJournal(S, `Enjoyed a ${dest.days_typical || 5}-day getaway to ${eraTripName(dest.name, S.year)} (${formatMoney(totalCostLocal, S.country)}).${weatherNote}${staffNote}${leaveNote}`, 'lifestyle');
+  return { ok: true, msg: `Great trip to ${eraTripName(dest.name, S.year)}!${weatherNote}${staffNote}${leaveNote}` };
 }
 
 /* Weak15-D: activity prices are 2026 USD anchors at local cost of
@@ -3812,9 +3884,14 @@ export const ACTIVITY_USD2026 = {
   volunteer: 0, drink: 120, smoke: 60, gamble: 0, lottery: 8, party: 200,
 };
 export function activityCostLocal(S, actOrId) {
-  const act = typeof actOrId === 'string' ? V1_ACTIVITIES.find(a => a.id === actOrId) : actOrId;
+  const act = typeof actOrId === 'string' ? activityById(actOrId) : actOrId;
   if (!act) return 0;
-  if (act.id === 'gym' && S.leisureMemberships?.gym) return 0;
+  /* Weak16-B: a session a running subscription covers is not charged
+     again (gym, sports club, newspaper, streaming). */
+  if (subscriptionCovers(S, act.id)) return 0;
+  const leisureUsd = leisureActivityUsd(S, act);
+  if (leisureUsd != null)
+    return leisureUsd > 0 ? Math.round(eraUsdCost(leisureUsd, S.country, S.year)) : 0;
   if (act.id === 'gamble') {
     const gross = Number(S.career?.job?.monthlyGross) || 0;
     return gross > 0 ? Math.max(1, Math.round(gross / 30))
@@ -3836,7 +3913,8 @@ export function activityCostLocal(S, actOrId) {
 export function activityGate(S, act) {
   const age = S.player?.age ?? 0, country = S.country, year = S.year;
   if (S.gameOver) return { ok: false, reason: 'This life is over.', locked: 'over' };
-  if (isInJail(S) && !['jog', 'read', 'meditate'].includes(act.id))
+  if (isInJail(S) && !['jog', 'read', 'meditate', 'chess'].includes(act.id)
+      && !act.language)
     return { ok: false, reason: 'Not available while you are inside.', locked: 'jail' };
   const drinkAge = { usa: 21, egy: 21, uae: 21, ind: 21, jpn: 20 }[country] ?? 18;
   const smokeAge = { usa: 21, jpn: 20 }[country] ?? 18;
@@ -3851,7 +3929,21 @@ export function activityGate(S, act) {
     return { ok: false, reason: 'No licensed lottery or gaming here yet.', locked: 'era' };
   if (act.id === 'lottery' && year < 1970)
     return { ok: false, reason: 'No state lottery to buy a ticket for yet.', locked: 'era' };
-  if (['gym', 'jog', 'swim', 'party'].includes(act.id)
+  /* Weak16-B era/home/language/injury gates, same lock the button
+     shows: no home video games in 1965, no garden with no home, no
+     practising a language already held native/fluent, and a sport
+     injury rests every physical habit until it heals. */
+  if (act.availableFrom && year < act.availableFrom)
+    return { ok: false, reason: `Not in ${year}. This starts in ${act.availableFrom}.`, locked: 'era' };
+  if (act.needsHome && ['homeless', 'street', 'none'].includes(String(S.housing?.mode || '')))
+    return { ok: false, reason: 'Needs a home with somewhere to plant.', locked: 'home' };
+  if (act.language && Math.max(languageProgressOf(S, act.language),
+      seededLanguagePoints(S, act.language)) >= 100)
+    return { ok: false, reason: `You already hold ${LANGUAGE_NAMES[act.language]} at full strength.`, locked: 'fluent' };
+  const injury = activeInjury(S);
+  if (injury && PHYSICAL_ACTIVITIES.includes(act.id))
+    return { ok: false, reason: `Resting a ${injury.label || 'sport injury'} until it heals.`, locked: 'injury' };
+  if ([...PHYSICAL_ACTIVITIES, 'party'].includes(act.id)
       && (S.player?.vitals?.health ?? 70) < 25)
     return { ok: false, reason: 'Your health is too poor for this right now.', locked: 'health' };
   return { ok: true };
@@ -3865,7 +3957,7 @@ export function activityGate(S, act) {
    habit also has a minAge. State lives in S.habitUse, part of the save. */
 export const CHILD_YEAR_SESSIONS = 1;
 export function activityAvailability(S, actOrId) {
-  const act = typeof actOrId === 'string' ? V1_ACTIVITIES.find(a => a.id === actOrId) : actOrId;
+  const act = typeof actOrId === 'string' ? activityById(actOrId) : actOrId;
   if (!act) return { ok: false, reason: 'Unknown activity.' };
   const gate = activityGate(S, act);
   if (!gate.ok) return gate;
@@ -3908,15 +4000,15 @@ export function activityAvailability(S, actOrId) {
 }
 
 export function doDailyActivity(S, actId) {
-  const act = V1_ACTIVITIES.find(a => a.id === actId);
+  const act = activityById(actId);
   if (!act) return { ok: false, msg: 'Unknown activity.' };
   const gate = activityAvailability(S, act);
-  if (!gate.ok) return { ok: false, msg: `${act.label || act.name}: ${gate.reason}` };
+  if (!gate.ok) return { ok: false, msg: `${activityLabelFor(S, act)}: ${gate.reason}` };
   const cost = activityCostLocal(S, act);
   if(S.player.age<18&&cost>0&&!chargeLivingParents(S,cost))return {ok:false,msg:'Your parents cannot cover this activity from their savings. Try a free activity.'};
   if (S.player.age >= 18 && cost > 0) {
     if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)}.` };
-    walletMove(S, -cost, `Activity: ${act.label || act.name}`, 'lifestyle');
+    walletMove(S, -cost, `Activity: ${activityLabelFor(S, act)}`, 'lifestyle');
   }
 
   /* Apply the activity's OWN effects, so each habit honestly does what its
@@ -3931,7 +4023,7 @@ export function doDailyActivity(S, actId) {
      at fitness 95 or age 85 as at fitness 50 and age 25. Losses
      (drink, smoke, party) are not softened. */
   const headroom = cur => Math.max(0.25, Math.min(1, (100 - (Number(cur) || 0)) / 50));
-  const ageScale = ['gym', 'jog', 'swim'].includes(actId) && S.player.age >= 75 ? 0.5 : 1;
+  const ageScale = PHYSICAL_ACTIVITIES.includes(actId) && S.player.age >= 75 ? 0.5 : 1;
   for (const k of ['health', 'smarts', 'happiness']) {
     if (Number(fx[k]) > 0)
       fx[k] = Math.max(1, Math.round(fx[k] * headroom(S.player.vitals[k]) * (k === 'health' ? ageScale : 1)));
@@ -3970,15 +4062,92 @@ export function doDailyActivity(S, actId) {
   /* v2.6: gym / run / swim genuinely raise fitness — the aging model slows
      the yearly health decline for fit players, so this is the "hit the gym"
      path. (The wellness weekly focus already adds fitness monthly.) */
-  if (['gym', 'jog', 'swim'].includes(actId)) {
+  if (PHYSICAL_ACTIVITIES.includes(actId)) {
     const beforeFit = Number(S.skills.fitness) || 50;
-    const gain = Math.max(1, Math.round((actId === 'gym' ? 4 : 3)
+    const gain = Math.max(1, Math.round((['gym', 'football', 'martial'].includes(actId) ? 4 : 3)
       * headroom(beforeFit) * ageScale));
     S.skills.fitness = clamp(beforeFit + gain);
     const realFit = S.skills.fitness - beforeFit;
     if (realFit !== 0) deltas.push({ key: 'fitness', label: 'Fitness', delta: realFit });
     if (!S.medical) S.medical = {};
     S.medical.lastExerciseYear = S.year;
+  }
+
+  /* Weak16-B: a hobby is a skill, not only a bar bump. The named
+     skill rises with diminishing room, creative hobbies feed the
+     Creativity skill the creator channel reads, language practice
+     moves real progress toward the exam levels, and crossing into
+     advanced/expert is an amateur milestone people notice (a local
+     competition, recital or exhibition — reputation, no cash farm). */
+  let leisureNote = '';
+  {
+    const skill = act.skill || HABIT_SKILL[act.id];
+    if (skill) {
+      if (!S.hobbySkills) S.hobbySkills = {};
+      const before = hobbySkillOf(S, skill);
+      const gain = hobbyGain(S, act);
+      const rec = S.hobbySkills[skill] || { level: before, sessions: 0 };
+      rec.level = clamp(before + gain);
+      rec.sessions = (Number(rec.sessions) || 0) + 1;
+      rec.lastMonthIndex = S.year * 12 + S.month;
+      S.hobbySkills[skill] = rec;
+      if (rec.level !== before)
+        deltas.push({ key: `hobby_${skill}`, label: `${SKILL_LABEL[skill] || skill} (${hobbyLevelWord(rec.level)})`, delta: rec.level - before });
+      for (const mark of [65, 85]) {
+        if (before < mark && rec.level >= mark && S.player.age >= 12) {
+          S.reputation = clamp((S.reputation ?? 55) + (mark === 85 ? 2 : 1));
+          const venue = ['football', 'tennis', 'martial', 'cycling', 'running', 'swimming', 'strength'].includes(skill)
+            ? 'a local competition' : skill === 'music' ? 'a small recital'
+            : skill === 'art' ? 'a local exhibition' : skill === 'chess' ? 'a club tournament' : 'a local showcase';
+          recordJournal(S, `Your ${SKILL_LABEL[skill] || skill} reached ${hobbyLevelWord(rec.level)} level, and people at ${venue} knew your name.`, 'milestone');
+          leisureNote += ` ${SKILL_LABEL[skill] || skill} is now ${hobbyLevelWord(rec.level)} (${rec.level}/100).`;
+        }
+      }
+    }
+    if (act.creative) {
+      const before = Number(S.skills.creativity) || 44;
+      const gain = Math.max(1, Math.round(2 * headroom(before)));
+      S.skills.creativity = clamp(before + gain);
+      if (S.skills.creativity !== before)
+        deltas.push({ key: 'creativity', label: 'Creativity', delta: S.skills.creativity - before });
+    }
+    if (act.language) {
+      if (!S.languageLearning) S.languageLearning = {};
+      const before = Math.max(languageProgressOf(S, act.language),
+        seededLanguagePoints(S, act.language));
+      const gain = languageGain(S, act.language);
+      const rec = S.languageLearning[act.language] || { points: before, sessions: 0 };
+      rec.points = clamp(before + gain);
+      rec.sessions = (Number(rec.sessions) || 0) + 1;
+      rec.lastMonthIndex = S.year * 12 + S.month;
+      S.languageLearning[act.language] = rec;
+      deltas.push({ key: `lang_${act.language}`, label: `${LANGUAGE_NAMES[act.language]} ${languageLevelWord(rec.points)}`, delta: rec.points - before });
+      leisureNote += ` ${LANGUAGE_NAMES[act.language]} progress ${rec.points}/100 (${languageLevelWord(rec.points)}).`;
+      if (rec.points >= 75 && before < 75)
+        recordJournal(S, `Your ${LANGUAGE_NAMES[act.language]} reached B2 level. An exam could now certify it.`, 'milestone');
+    }
+  }
+
+  /* Weak16-B injury: a modelled knock, disclosed on the button.
+     No surprise treatment charge rides on the session quote — the
+     price printed is the price charged; the cost is rest, longer
+     when health is already poor. Physical habits lock until healed. */
+  let injuryNote = '';
+  if (PHYSICAL_ACTIVITIES.includes(actId) && chance(S, injuryChance(S, act))) {
+    const labels = { football: 'twisted ankle', tennis: 'strained shoulder', martial: 'bruised ribs', cycling: 'scraped knee from a fall', gym: 'pulled back muscle', jog: 'strained calf', swim: 'strained shoulder' };
+    const label = labels[actId] || 'sport injury';
+    const months = (S.player.vitals.health ?? 70) >= 50 ? 1 : 2;
+    if (!S.medical) S.medical = {};
+    S.medical.sportInjury = { label, fromActivity: actId,
+      sinceMonthIndex: S.year * 12 + S.month,
+      untilMonthIndex: S.year * 12 + S.month + months };
+    const beforeHealth = S.player.vitals.health;
+    S.player.vitals.health = clamp(beforeHealth - 4);
+    S.player.vitals.stress = clamp(S.player.vitals.stress + 4);
+    if (S.player.vitals.health !== beforeHealth)
+      deltas.push({ key: 'health', label: 'Health (injury)', delta: S.player.vitals.health - beforeHealth });
+    recordJournal(S, `You picked up a ${label} doing ${activityLabelFor(S, act).toLowerCase()}. Physical habits rest for ${months} month${months === 1 ? '' : 's'} while it heals.`, 'medical');
+    injuryNote = ` Injury: a ${label}. Physical habits rest ${months} month${months === 1 ? '' : 's'}.`;
   }
 
   {
@@ -4009,7 +4178,30 @@ export function doDailyActivity(S, actId) {
   const deltaTxt = deltas.length
     ? deltas.map(d => `${d.label} ${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)}`).join(', ')
     : 'no stat change (already maxed)';
-  return { ok: true, msg: `${act.label || act.name}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? `Paid from ${parentsWording(S, { possessive: true })} savings.` : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}${gambleNote}`, deltas, actLabel: act.label || act.name };
+  return { ok: true, msg: `${activityLabelFor(S, act)}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? `Paid from ${parentsWording(S, { possessive: true })} savings.` : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}${gambleNote}${leisureNote}${injuryNote}`, deltas, actLabel: activityLabelFor(S, act) };
+}
+
+/* Weak16-B subscriptions: join at the printed quote (first month
+   paid now, settlement charges later months at the same figure),
+   cancel any time. Era/country/age locks are the quote's own. */
+export function joinLeisureSubscription(S, kind) {
+  ensureExtendedState(S);
+  const q = subscriptionQuote(S, kind);
+  if (!q.ok) return { ok: false, msg: q.lock };
+  if (isInJail(S)) return { ok: false, msg: 'Not available while you are inside.' };
+  if ((S.money?.cash ?? 0) < q.monthlyLocal)
+    return { ok: false, msg: `Need ${formatMoney(q.monthlyLocal, S.country)} for the first month. You hold ${formatMoney(Math.round(S.money?.cash ?? 0), S.country)}.` };
+  walletMove(S, -q.monthlyLocal, `First month: ${q.label}`, 'lifestyle');
+  S.leisureMemberships[kind] = { monthlyUsd: q.monthlyUsd, country: S.country,
+    sinceYear: S.year, sinceMonth: S.month, paidThrough: S.year * 12 + S.month };
+  recordJournal(S, `You started ${q.label.toLowerCase()} at ${formatMoney(q.monthlyLocal, S.country)} a month (modelled price). It renews monthly until you cancel.`, 'life');
+  return { ok: true, msg: `${q.label} started: ${formatMoney(q.monthlyLocal, S.country)}/month (modelled), charged monthly until you cancel.` };
+}
+export function cancelLeisureSubscription(S, kind) {
+  const q = subscriptionQuote(S, kind);
+  if (!S.leisureMemberships?.[kind]) return { ok: false, msg: 'That subscription is not running.' };
+  delete S.leisureMemberships[kind];
+  return { ok: true, msg: `${q.label || 'Subscription'} cancelled. No further monthly charge.` };
 }
 
 export function launchCivilLawsuit(S, suitId) {
@@ -4960,6 +5152,16 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   if (picked === 'medical_edu'
       && !(S.education.degrees || []).some(d => ['medicine', 'dentistry', 'pharmacy', 'nursing'].includes(d)))
     return { ok: false, msg: 'Health videos need a health degree (medicine, dentistry, pharmacy or nursing). Sponsors and viewers will not take medical advice from an unqualified channel, and neither will the platform for long.' };
+  /* Weak16-B: the living basket already charges phone/internet, so
+     a basic post is possible — but a real device and fast home
+     internet are what reach is made of. Without them the upload is
+     borrowed, slow and reaches half as far (modelled); a computer,
+     tablet or smartphone from Shopping and a broadband subscription
+     each lift it. */
+  const ownsDevice = (S.inventory || []).some(it =>
+    ['laptop', 'tablet', 'desktop'].includes(it.category)
+    || (it.category === 'phone'
+      && /iphone|galaxy|pixel|oneplus|xiaomi|smartphone|razr\+/i.test(`${it.name || ''}`)));
   const key = `creator_post_${S.year}_${S.month}`;
   if (S.cooldowns[key]) return { ok: false, msg: 'Already published content this month, advance to next month!' };
   S.cooldowns[key] = 999999;
@@ -5002,8 +5204,11 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
       recordJournal(S, `Your ${S.creatorChannel.niche} lost ${lost.toLocaleString()} followers after ${silentMonths} months with no posts. Sponsors pay for a living audience, not a silent one.`, 'career');
     }
   }
-  const quality = (S.player.vitals.smarts * 0.6 + S.player.vitals.looks * 0.3 + (S.skills?.creativity || 40) * 0.5);
-  const baseReach = 8 + quality * 0.35;
+  /* Weak16-B: a real creative hobby (music/art level) and fast home
+     internet feed reach; neither is granted by the button alone. */
+  const creativeHobby = Math.max(hobbySkillOf(S, 'music'), hobbySkillOf(S, 'art'));
+  const quality = (S.player.vitals.smarts * 0.6 + S.player.vitals.looks * 0.3 + (S.skills?.creativity || 40) * 0.5 + creativeHobby * 0.2);
+  const baseReach = (8 + quality * 0.35) * (ownsDevice ? 1 : 0.5) * (S.leisureMemberships?.broadband ? 1.15 : 1);
   const audienceBoost = Math.min(4000, S.creatorChannel.followers * 0.06);
   const gain = Math.max(1, Math.round((baseReach + audienceBoost) * studioMult));
   S.creatorChannel.followers += gain;

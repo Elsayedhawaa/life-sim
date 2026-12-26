@@ -26,6 +26,7 @@ import {RURAL_CABIN} from '../data/ruralCabin.js';
 import {shapeForKind} from '../data/propertyShape.js';
 import {settleChildSupportMonth} from './divorceModel.js';
 import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses,settleMusicLessons } from './educationFunding.js';
+import { SUBSCRIPTION_KINDS } from './leisureLife.js';
 /* ============================================================================
    World Life 2.0 — Household Economy, Banking, Gold, Real Estate & Cars Engine
    Exact monthly accounting, progressive taxes, inflation-linked CDs, physical
@@ -37,7 +38,7 @@ import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, re
 import { parentsWording, parentsSubjectVerb } from '../core/stateTruth.js';
 import { householdSeason } from '../data/seasonCalendar.js';
 import { applyOldRentTenancy } from '../data/egyOldRent.js';
-import { getCountry, countryNameInSentence, formatMoney, aboutMoney, homePlaceForRegion } from '../data/countries.js';
+import { getCountry, countryNameInSentence, formatMoney, aboutMoney, homePlaceForRegion, conscriptionRuleFor } from '../data/countries.js';
 import {
   eraLocalCost,
   eraUsdCost,
@@ -90,6 +91,7 @@ import { evictionLawFor } from '../data/propertyLandlordData.js';
 import { taxiMonthly } from './commute.js';
 import { carUsable } from './carBreakdowns.js';
 import { isInJail } from './jail.js';
+import { tickUtilityArrearsMonthly } from './utilityBills.js';
 
 const LIFESTYLE_MULTS = {
   frugal: 0.74,
@@ -157,7 +159,11 @@ export function livingBasketParts(S, mode) {
   const phoneEraShare = S.year < 1970 ? 0.25 : S.year < 1980 ? 0.35
     : S.year < 1990 ? 0.45 : S.year < 1995 ? 0.55 : S.year < 2000 ? 0.7
     : S.year < 2005 ? 0.85 : S.year < 2010 ? 0.95 : 1;
+  /* Weak16-B: a small child living with parents does not pay the
+     household phone bill out of pocket money; from 12 a share of it
+     is the child's own phone, which is the age it appears. */
   const phone2026 = (jailed && adults === 1) ? 0
+    : (parentsFree && (S.player?.age ?? 0) < 12) ? 0
     : cObj.monthlyBasket2026.phoneInternet * phoneEraShare
       * Math.min(2, 1 + 0.3 * (adults - 1));
   /* v670 - THE FLAT BASKET IS STILL THE ONE THE SCREEN ALREADY PRINTS. The four parts are
@@ -201,8 +207,9 @@ export function leisureMembershipMonthlyLocal(S, kind) {
   return Math.round(eraUsdCost(Number(rec.monthlyUsd), S.country, S.year));
 }
 export function leisureMonthlyLocal(S) {
-  return leisureMembershipMonthlyLocal(S, 'gym')
-    + leisureMembershipMonthlyLocal(S, 'streaming');
+  /* Weak16-B: every catalogue subscription, not only gym/streaming. */
+  return SUBSCRIPTION_KINDS.reduce((n, kind) =>
+    n + leisureMembershipMonthlyLocal(S, kind), 0);
 }
 
 
@@ -1426,7 +1433,13 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     : (S.housing.properties || []).find(pr => pr && (pr.units || []).some(u => u && u.id === curProp?.id)
         && Array.isArray(pr.upgrades) && pr.upgrades.includes('solar'));
   if (solarHome) {
-    const solarSave = eraLocalCost(getCountry(S.country).monthlyBasket2026.utilities * 0.4, S.country, S.year);
+    /* Weak16-C: panels save a share of the bill this household
+       actually pays — never more than that bill, and nothing in a
+       month with no utility bill of its own (parents, homeless). */
+    const actualUtilities = livingBasketParts(S, S.money.lifestyleMode || 'comfortable').utilities;
+    const solarSave = Math.min(
+      eraLocalCost(getCountry(S.country).monthlyBasket2026.utilities * 0.4, S.country, S.year),
+      Math.round(actualUtilities * 0.4));
     summary.income += solarSave;
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Solar panels, money saved on electricity', amount: solarSave });
     d += solarSave;
@@ -1576,6 +1589,12 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     const paid = premiumStep('home', 'home contents insurance', amt, () => { S.insurance.home = false; },
       () => { S.insurance.homePaidThroughIdx = S.year * 12 + S.month; });
     summary.living += paid; d -= paid;
+  }
+  /* Weak16-C: a utility payment plan is collected like any bill;
+     two missed months disconnect (utilityBills.js owns the record). */
+  {
+    const paid = tickUtilityArrearsMonthly(S, amt => avail() >= amt);
+    if (paid > 0) { summary.living += paid; d -= paid; }
   }
   /* v325 — car insurance bills per car from the cover tier and the
      car's real value. Own bucket + own recap line. */
@@ -2159,10 +2178,18 @@ function settleHouseholdMonthRows(S) {
   }
 
   if(S.money.pendingGigPay&&S.year*12+S.month>=S.money.pendingGigPay.dueAbs){const g=S.money.pendingGigPay;S.money.pendingGigPay=null;netDelta+=addIncome(g.amount,`Gig pay, ${g.label} (${g.payer})`);recordJournal(S,`Gig pay landed: ${formatMoney(g.amount,S.country)} for ${g.label}.`,'career');}
-  /* 2. MILITARY CONSCRIPTION STIPEND */
+  /* 2. MILITARY CONSCRIPTION STIPEND (Weak16-C: the home board's own
+     modelled stipend, era-scaled there and converted if an old save
+     has him serving away from home; never a flat 2,500 of whatever
+     currency he happens to stand in). */
   if (S.legal.military.status === 'active_duty') {
-    const stip = eraSalary(cObj.conscription?.monthlyStipend2026 || 2500, S.country, S.year);
-    netDelta += addIncome(stip, 'Army service pay');
+    const home = S.homeCountry || S.country;
+    const anchor = conscriptionRuleFor(home, S.year)?.monthlyStipend2026
+      || getCountry(home).conscription?.monthlyStipend2026 || 0;
+    const stipHome = eraSalary(anchor, home, S.year);
+    const stip = home === S.country ? stipHome
+      : Math.round(convertCurrency(stipHome, home, S.country, S.year));
+    if (stip > 0) netDelta += addIncome(stip, 'Army service pay (modelled)');
   }
 
   /* v2.11 W1 — per-business P&L lines collected here so the apply stage
@@ -2856,23 +2883,44 @@ function settleHouseholdMonthRows(S) {
      before it still charges, as it always did. */
   if (S.career?.employed && S.career?.job?.commute?.mode === 'taxi')
     S.money._taxiCommuteChargedAt = S.year * 12 + S.month;
-  /* Recurring leisure memberships (gym, streaming): charged monthly
-     after the joining month the card already paid for. A gym month
-     also keeps a little fitness, with diminishing room at the top. */
+  /* Recurring leisure memberships: charged monthly after the joining
+     month already paid for, at the catalogue figure the join quote
+     printed. Weak16-B: every catalogue kind, and a gym month keeps
+     fitness only when the month was actually charged and the player
+     could train (not jailed, not injured, health holding) — paying
+     for a gym you cannot use does not make you fit. */
   {
     const monthIndex = S.year * 12 + S.month;
     let leisure = 0;
-    for (const kind of ['gym', 'streaming']) {
+    for (const kind of SUBSCRIPTION_KINDS) {
       const rec = S.leisureMemberships?.[kind];
       if (!rec || !(Number(rec.monthlyUsd) > 0)) continue;
       if ((Number(rec.paidThrough) || 0) >= monthIndex) continue;
       leisure += leisureMembershipMonthlyLocal(S, kind);
       rec.paidThrough = monthIndex;
-      if (kind === 'gym' && !isInJail(S) && S.player.age < 70
+      const injured = Number(S.medical?.sportInjury?.untilMonthIndex) >= monthIndex;
+      if (kind === 'gym' && !isInJail(S) && !injured && S.player.age < 70
           && (S.player.vitals.health ?? 70) >= 25 && (S.skills?.fitness ?? 50) < 90)
         S.skills.fitness = clamp((S.skills.fitness || 50) + 1);
     }
     if (leisure > 0) { monthlyLiving += leisure; summary.leisure = leisure; }
+    /* Weak16-B rust: a hobby untouched for a year slips a point a
+       month; a language untouched for six months slips a point.
+       Once per settled month, stamped so a re-settle cannot double. */
+    if (S.money._leisureDecayAt !== monthIndex) {
+      S.money._leisureDecayAt = monthIndex;
+      for (const rec of Object.values(S.hobbySkills || {})) {
+        if (rec && Number.isFinite(Number(rec.lastMonthIndex))
+            && monthIndex - Number(rec.lastMonthIndex) > 12 && Number(rec.level) > 0)
+          rec.level = Math.max(0, Number(rec.level) - 1);
+      }
+      for (const rec of Object.values(S.languageLearning || {})) {
+        if (rec && Number.isFinite(Number(rec.lastMonthIndex))
+            && monthIndex - Number(rec.lastMonthIndex) > 6
+            && Number(rec.points) > 0 && Number(rec.points) < 100)
+          rec.points = Math.max(0, Number(rec.points) - 1);
+      }
+    }
   }
   /* Weak15-D: the lifestyle standard is a trade, not a free saving.
      Frugal while the money could plainly carry more wears a little;
@@ -3628,22 +3676,39 @@ const CHILDCARE_SOURCE_NOTE = {
   usa: 'Care.com Cost of Care Report 2025',
 };
 export function childcareMonthlyCost(S) {
-  if (!S || !S.player || !S.career?.employed || !S.career?.job) return { total: 0, kids: 0 };
-  const spouse = (S.relations?.spouseIds || [])
+  const sourceNote = CHILDCARE_SOURCE_NOTE[S?.country] || 'a modelled typical cost, no country source read';
+  if (!S || !S.player || !S.career?.employed || !S.career?.job) return { total: 0, kids: 0, sourceNote };
+  /* Weak16-A: the FIRST co-resident spouse decided cover, so a working
+     first wife billed full nursery while a second wife was home with the
+     children. Any co-resident spouse out of work covers care. */
+  const spouses = (S.relations?.spouseIds || [])
     .map(id => S.people?.[id])
-    .find(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && (sp.residenceCountry || S.country) === S.country);
-  if (spouse && !(Number(spouse.career?.monthlyIncomeNative) > 0)) return { total: 0, kids: 0 };
-  const kids = (S.relations?.childIds || []).filter(id => {
+    .filter(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && (sp.residenceCountry || S.country) === S.country);
+  if (spouses.some(sp => !(Number(sp.career?.monthlyIncomeNative) > 0))) return { total: 0, kids: 0, sourceNote };
+  /* A month of parental leave is a month at home: the bill does not
+     charge for care the parent on leave is giving. */
+  const leavePeriod = S.career.job.actionState?.parentalLeavePeriod;
+  if (leavePeriod === S.year * 12 + S.month) return { total: 0, kids: 0, sourceNote };
+  const allKids = (S.relations?.childIds || []).filter(id => {
     const c = S.people?.[id];
     return c && c.alive && c.age < 6 && (c.residenceCountry || S.country) === S.country;
   });
-  if (!kids.length) return { total: 0, kids: 0 };
+  /* A paid nursery place for this year already bought this care: the
+     monthly bill charged for it a second time. */
+  const kids = allKids.filter(id => S.people[id].nursery?.year !== S.year);
+  const coveredKids = allKids.length - kids.length;
+  if (!kids.length) return { total: 0, kids: 0, coveredKids, sourceNote };
   const per = childcareAnchorLocal(S.country, S.year);
   /* Weak15-D: nursery follows the nights the child is actually here
-     and the days the player actually works — a child here three
-     nights in fourteen, or a part-time contract, was billed a full
-     month of full-time care. */
-  const frac = S.career.job.employmentFraction === 0.45 ? 0.45 : 1;
+     and the days the parents actually work. Weak16-A: any recorded
+     employment fraction counts, not only the one 0.45 shape, and a
+     part-time spouse's fraction caps the care that must be bought. */
+  const fracOf = job => {
+    const f = Number(job?.employmentFraction);
+    return Number.isFinite(f) && f > 0 ? Math.min(1, f) : 1;
+  };
+  const spouseFracs = spouses.map(sp => fracOf(sp.career)).filter(f => f < 1);
+  const frac = Math.min(fracOf(S.career.job), ...(spouseFracs.length ? spouseFracs : [1]));
   const equivalents = kids.reduce((n, id) => {
     const c = S.people[id];
     if (!c.custody) return n + 1;
@@ -3651,10 +3716,9 @@ export function childcareMonthlyCost(S) {
     if (other && !other.alive) return n + 1;
     return n + Math.max(0, Math.min(14, c.custody.playerNightsPer14 || 0)) / 14;
   }, 0);
-  return { total: Math.round(per * equivalents * frac), kids: kids.length, per,
-    sourceNote: CHILDCARE_SOURCE_NOTE[S.country] || 'a typical cost, no country source read' };
+  return { total: Math.round(per * equivalents * frac), kids: kids.length, coveredKids, per,
+    sourceNote };
 }
-
 /* Two-lives Slice C (2026-12-18): allowance is spending money. A rich
    child's whole allowance used to sit untouched in cash because housing,
    food and school were covered, so a wealthy teenager reached 18 holding
