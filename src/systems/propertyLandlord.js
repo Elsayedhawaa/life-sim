@@ -221,7 +221,16 @@ export function propertyChargesForMonth(S, prop) {
     const cond = Number(prop.conditionPct ?? 100);
     const condRisk = cond < 40 ? 1.6 : cond < 60 ? 1.3 : 1;
     const tenantRisk = (prop.rentedOut && !prop.ownerOccupied) ? 1.15 : 1;
-    const annual = valueNative * cover.rate * (HOME_RISK[cid] ?? 1) * condRisk * tenantRisk * era;
+    /* Weak15-B: a home could claim every year and its premium never
+       moved — car cover loads x1.25 for three years after a claim,
+       home cover loaded nothing, so claiming was free money against
+       a premium priced as if it never happened. Same modelled
+       loading here: one claim in the last 36 months, x1.25, read
+       off the claim record the repair already writes. Quote and
+       settlement both read this function, so they stay one figure. */
+    const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
+    const claimRisk = (ins.claims || []).some(c => nowIdx - ((Number(c.year) || 0) * 12 + (Number(c.month) || 0)) <= 36 && (Number(c.paidLocal) || 0) > 0) ? 1.25 : 1;
+    const annual = valueNative * cover.rate * (HOME_RISK[cid] ?? 1) * condRisk * tenantRisk * claimRisk * era;
     premiumLocal = Math.round(convertCurrency(annual / 12, cid, S.country, S.year));
     /* Batch31: in 1975 money basic and full both rounded to
        1 EGP/mo — more cover for the same price is no choice.
@@ -300,7 +309,10 @@ export function setPropertyInsurance(S, propId, cover) {
   const q = propertyChargesForMonth(S, prop);
   /* Batch39 playtest: two same flats, full cover 54 and 62 GBP —
      the rented one costs more and nothing said why. */
-  const riskNote = cover !== 'none' && prop.rentedOut && !prop.ownerOccupied
+  const recentClaim = (ins.claims || []).some(c => (S.year * 12 + S.month) - ((Number(c.year) || 0) * 12 + (Number(c.month) || 0)) <= 36 && (Number(c.paidLocal) || 0) > 0);
+  const riskNote = cover !== 'none' && recentClaim
+    ? ' A claim in the last three years loads the premium.'
+    : cover !== 'none' && prop.rentedOut && !prop.ownerOccupied
     ? ' A tenant lives there, so the premium is higher.'
     : cover !== 'none' && Number(prop.conditionPct ?? 100) < 60
       ? ' The home is in poor shape, so the premium is higher.' : '';
