@@ -122,6 +122,7 @@ function choiceBlocks() {
 
 /* Remaining 9 after weak10 lifted two genuine scenes (weak10 repin), in file/line order: [file, choices, class, scene]. */
 const REMAINING = [
+  ['src/data/eventsEverydayFamily.js', 2, 'runtime-multi', 'contraception decision, method spread'], /* weak16-on-main: new player decision */
   ['src/systems/businessEngine.js', 1, 'info', 'business moved out of storage'],
   ['src/systems/businessEngine.js', 1, 'info', 'business moved out of retired family'],
   ['src/systems/businessEngine.js', 1, 'info', 'business housed from home'],
@@ -136,11 +137,11 @@ const REMAINING = [
   const blocks = choiceBlocks();
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
-  assert.equal(blocks.length, 769, '769 labelled choice blocks in src'); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +1 recruiter_offer Timeline card, a new player decision, not content moved */
-  assert.equal(total, 2337, '2,337 labelled choices across those blocks, ten more than the weak9 audit (main 2,332 after weak12 + 2 weak14 helper call sites)'); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
-  assert.equal(atMostTwo.length, 9, '9 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
+  assert.equal(blocks.length, 770, '770 labelled choice blocks in src' /* weak16-on-main repin: 769 -> 770, contraception decision card */); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +1 recruiter_offer Timeline card, a new player decision, not content moved */
+  assert.equal(total, 2340, '2,340 labelled choices across those blocks, ten more than the weak9 audit (main 2,332 after weak12 + 2 weak14 helper call sites)'); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
+  assert.equal(atMostTwo.length, 10, '10 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
   assert.equal(atMostTwo.filter((b) => b.n === 1).length, 7, '7 one-choice blocks remain'); /* weak9 repin */
-  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 2, '2 two-choice blocks remain'); /* weak10 repin */
+  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 3, '3 two-choice blocks remain'); /* weak10 repin */
   assert.deepEqual(
     atMostTwo.map((b) => [b.file, b.n]),
     REMAINING.map(([file, n]) => [file, n]),
@@ -149,7 +150,7 @@ const REMAINING = [
   const byClass = {};
   for (const [, , cls] of REMAINING) byClass[cls] = (byClass[cls] || 0) + 1;
   assert.deepEqual(byClass,
-    { info: 6, wizard: 1, 'runtime-multi': 1, 'restore-info': 1 },
+    { info: 6, wizard: 1, 'runtime-multi': 2, 'restore-info': 1 },
     'remaining classes are exactly 6 info, 1 wizard, 1 runtime-multi and 1 restore-info'); /* weak10 repin */
   console.log(`audit: 767 blocks, 11 -> 9 at most two choices (7+4 -> 7+2), avg ${(2329 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`); /* weak10 repin */
   console.log('remaining: 6 info, 1 wizard, 1 runtime-multi, 1 restore-info'); /* weak10 repin */

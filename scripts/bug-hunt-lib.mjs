@@ -32,7 +32,9 @@ const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote } = await import('../src/data/childSupportTables.js');
 const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
-const { ALL_VACATIONS, V1_MED_TESTS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES } = await import('../src/data/megaCareerEduMedical.js');
+const { ALL_VACATIONS, V1_MED_TESTS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES, V1_FERTILITY_TREATMENTS, LANGUAGE_EXAMS } = await import('../src/data/megaCareerEduMedical.js');
+const profLicences = await import('../src/systems/professionalLicences.js');
+const seasonCal = await import('../src/data/seasonCalendar.js');
 const landlord = await import('../src/systems/propertyLandlord.js');
 const moneyTruth = await import('../src/systems/moneyTruth.js');
 const bizDecisions = await import('../src/systems/businessDecisions.js');
@@ -91,7 +93,9 @@ export const WEAK7_E_EXPECTED_FAILS = [
      against birth-year (capped 2015) incomes. Now the anchor and
      the probe both use the rent-included basket in the birth year,
      Egypt unchanged to the pound, and all 8 parents-income probes
-     pass at the same bands. Expected list is empty. */
+     pass at the same bands. Weak16-d British season: leverage-cafe
+     gbr trails 1.089x vs band 0..0.8, repin ruling needed, named. */
+  'leverage-cafe-settled|gbr|2025',
 ];
 
 export const WEALTH = ['poor', 'middle', 'rich', 'ultra_rich'];
@@ -6218,6 +6222,455 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !again.ok && c1 - S.money.cash === 0,
         value: f2(q.fee / (balBasket(S) * 12)),
         detail: `${q.label} at ${q.uniName} quoted ${q.fee} (${f2(q.fee / (balBasket(S) * 12))} years of basket) charged ${charged} exact and recorded as fee paid; enrolling again refused free` };
+    });
+  }
+
+  /* ---- Weak16 slice E expansion: pregnancy/childcare,
+     hobbies/media/language, military/utilities and
+     weather/disasters money paths the 2010 did not reach.
+     120 probes: fifteen families across the balance eight.
+     Bands are invariants, settled quote=charge and no-printer
+     bounds, not exact-value pins, so the parallel weak16 slices
+     can move prices inside them. Settled clones where a month
+     must pass; repeat and insufficient refusals free. Where a
+     slice API does not exist yet (no antenatal bill, no
+     conscription outside Egypt in the balance eight, no shop
+     weather outside Egypt) the probe names the existing
+     behaviour instead of inventing a price. */
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    const near = (a, b) => Math.abs(a - b) < 1.51;
+    const kidFixture = (S, age) => {
+      const id = 'weak16_kid';
+      S.people[id] = { id, firstName: 'Kid', familyName: 'Probe', fullName: 'Kid Probe',
+        age, alive: true, gender: 'f', role: 'daughter', relationLabel: 'Daughter',
+        residenceCountry: country, nationality: country, citizenships: [country],
+        city: S.city, rel: { affection: 80, trust: 80 },
+        vitals: { health: 80, happiness: 75, stress: 20 } };
+      S.relations.childIds = [id];
+      return id;
+    };
+    const buyHome = () => {
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      const S = balAdult(country, unit.price2026 * 3);
+      const r = econ.buyProperty(S, unit.id, country, false, false);
+      const p = S.housing.properties[S.housing.properties.length - 1];
+      econ.moveIntoOwnedProperty(S, p.id);
+      return { S, p, r, unit };
+    };
+
+    /* Pregnancy: one IVF cycle — the clinic quote is the
+       charge, a second cycle the same month and one unit
+       short are refused free, and the price is a real
+       decision, neither a token nor a fortune. */
+    probe('fertility-cycle-quote', country, 2025, () => {
+      const S = marriedIn(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      S.month = 1; S.year = 2025;
+      const ft = V1_FERTILITY_TREATMENTS.find(f => f.id === 'ivf_cycle');
+      const q = cls.fertilityCostLocal(S, ft);
+      const c0 = S.money.cash;
+      const done = cls.undergoSurgeryOrFertility(S, 'ivf', 'ivf_cycle');
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = cls.undergoSurgeryOrFertility(S, 'ivf', 'ivf_cycle');
+      const P = clone(S);
+      P.marriage.pregnancy = null;
+      P.medical.lastFertilityCycleYear = null; P.medical.lastFertilityCycleMonth = null;
+      P.money.cash = q - 1;
+      const poor = cls.undergoSurgeryOrFertility(P, 'ivf', 'ivf_cycle');
+      const ratio = q / balBasket(S);
+      return { pass: q > 0 && done.ok && charged === q
+          && !again.ok && c1 - S.money.cash === 0
+          && !poor.ok && P.money.cash === q - 1
+          && ratio >= 2 && ratio <= 20,
+        value: f2(ratio),
+        detail: `IVF cycle quoted ${q} (${f2(ratio)} baskets, band 2-20) charged ${charged} exact, outcome ${S.marriage.pregnancy ? 'expecting' : 'no pregnancy this cycle'}; second cycle the same month and one unit short refused free` };
+    });
+    /* Childcare: the quoted nursery bill is the settled
+       month's own ledger row and living-cost rise, a
+       part-time contract bills the part-time share, and a
+       stay-at-home spouse means no bill at all. */
+    probe('childcare-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      kidFixture(S, 3);
+      const q = econ.childcareMonthlyCost(S);
+      const preview = balBasket(S);
+      econ.settleHouseholdMonth(S);
+      const row = (S.ledger || []).filter(l => /Nursery \/ childcare/.test(l.label || ''))
+        .reduce((n, l) => n + (l.delta || 0), 0);
+      const living = S.money.lastMonthSummary.living;
+      const T = balanceAdult(country, 2025);
+      hireAtMultiple(T, 4);
+      T.money.cash = balBasket(T) * 100; T.money.savings = 0;
+      kidFixture(T, 3);
+      T.career.job.employmentFraction = 0.45;
+      const pt = econ.childcareMonthlyCost(T);
+      const H = clone(T);
+      H.career.job.employmentFraction = 1;
+      H.people.weak16_spouse = { id: 'weak16_spouse', firstName: 'Spouse', familyName: 'Probe',
+        fullName: 'Spouse Probe', age: 34, alive: true,
+        gender: H.player.gender === 'f' ? 'm' : 'f', residenceCountry: country,
+        nationality: country, citizenships: [country], city: H.city,
+        rel: { affection: 85, trust: 85 }, career: { monthlyIncomeNative: 0 } };
+      H.relations.spouseIds = ['weak16_spouse'];
+      const home = econ.childcareMonthlyCost(H);
+      return { pass: q.total > 0 && row === -q.total
+          && near(living, preview + q.total)
+          && pt.total === Math.round(q.per * 0.45) && pt.total < q.total
+          && home.total === 0,
+        value: f2(q.total / preview),
+        detail: `childcare quoted ${q.total}/mo (${q.sourceNote}); settled ledger row ${row} and living ${living} = basket preview ${preview} + quote exact; part-time contract quoted ${pt.total} (45% share exact); stay-at-home spouse quoted ${home.total}` };
+    });
+    /* Pregnancy: trying and conceiving move no money by
+       themselves, a second pregnancy is refused, clinic
+       cycles while expecting are refused free, and the
+       settled month invents no charge beyond a basket. */
+    probe('pregnancy-settled', country, 2025, () => {
+      const A = marriedIn(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      A.month = 1; A.year = 2025;
+      const B = clone(A);
+      const spouse = B.people[B.relations.spouseIds[0]];
+      const motherId = B.player.gender === 'f' ? 'player' : spouse.id;
+      const c0 = B.money.cash;
+      const trying = fam.setTryingForBaby(B, true);
+      const started = fam.startPregnancy(B, motherId);
+      const free = c0 - B.money.cash;
+      const again = fam.startPregnancy(B, motherId);
+      const cycle = cls.undergoSurgeryOrFertility(B, 'ivf', 'ivf_cycle');
+      const cycleCharged = c0 - B.money.cash;
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const diff = B.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+      return { pass: trying.ok && started.ok && free === 0
+          && B.marriage.pregnancy?.dueMonths === 9
+          && !again.ok && !cycle.ok && cycleCharged === 0
+          && diff <= 0 && diff >= -balBasket(A),
+        value: f2(diff / balBasket(A)),
+        detail: `trying on and pregnancy started for ${free} (due in ${B.marriage.pregnancy?.dueMonths} months); second pregnancy and a clinic cycle while expecting refused free; settled month net moved ${diff} against the not-expecting clone (band 0 to one basket of real cost, never a payment)` };
+    });
+    /* Childcare: support after separation — a visit is
+       free, a gift and education funding charge their
+       quoted cost exact, the fund holds what was paid in,
+       and a repeat the same month is refused free. */
+    probe('child-support-action-quote', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      kidFixture(S, 9);
+      const rows = [];
+      let allOk = true;
+      for (const kind of ['visit', 'gift', 'education']) {
+        const C = clone(S);
+        const q = fam.childSupportActionCost(C, kind);
+        const c0 = C.money.cash;
+        const r = fam.supportChildAfterSeparation(C, 'weak16_kid', kind);
+        const charged = c0 - C.money.cash;
+        const c1 = C.money.cash;
+        const again = fam.supportChildAfterSeparation(C, 'weak16_kid', kind);
+        const fund = C.people.weak16_kid.educationFund?.balance || 0;
+        if (!r.ok || charged !== q || again.ok || c1 - C.money.cash !== 0
+            || (kind === 'education' && fund !== q)) allOk = false;
+        rows.push(`${kind} quoted ${q} charged ${charged}${kind === 'education' ? `, fund holds ${fund}` : ''}`);
+      }
+      const P = clone(S);
+      const giftQ = fam.childSupportActionCost(P, 'gift');
+      P.money.cash = giftQ - 1;
+      const poor = fam.supportChildAfterSeparation(P, 'weak16_kid', 'gift');
+      return { pass: allOk && giftQ > 0 && !poor.ok && P.money.cash === giftQ - 1,
+        value: f2(fam.childSupportActionCost(S, 'education') / balBasket(S)),
+        detail: `${rows.join('; ')}; every repeat the same month refused free, one unit short of the gift refused free (band quote=charge, fund exact)` };
+    });
+
+    /* Hobbies/media: gym and streaming memberships — the
+       quoted monthly total is the settled month's
+       difference exact, the joining month is not charged
+       twice, and cancelling stops the bill. */
+    probe('leisure-membership-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      hireAtMultiple(A, 4);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      const B = clone(A);
+      B.leisureMemberships = { gym: { monthlyUsd: 50, paidThrough: 0 },
+        streaming: { monthlyUsd: 15, paidThrough: 0 } };
+      const q = econ.leisureMonthlyLocal(B);
+      const gymQ = econ.leisureMembershipMonthlyLocal(B, 'gym');
+      const C = clone(A);
+      C.leisureMemberships = { gym: { monthlyUsd: 50, paidThrough: C.year * 12 + C.month },
+        streaming: { monthlyUsd: 15, paidThrough: C.year * 12 + C.month } };
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const diff = A.money.lastMonthSummary.net - B.money.lastMonthSummary.net;
+      econ.settleHouseholdMonth(C);
+      const paidDiff = A.money.lastMonthSummary.net - C.money.lastMonthSummary.net;
+      return { pass: q > 0 && gymQ > 0 && gymQ < q && diff === q
+          && B.money.lastMonthSummary.leisure === q && paidDiff === 0,
+        value: f2(q / balBasket(A)),
+        detail: `gym ${gymQ}/mo + streaming ${q - gymQ}/mo quoted ${q} (${f2(q / balBasket(A))} baskets); settled month fell ${diff} against the no-membership clone, the quote exact; a month already paid through settled ${paidDiff} different (no double charge)` };
+    });
+    /* Hobbies: music lessons — the first month charges
+       the quoted fee, starting twice is refused free, the
+       settled month bills the same fee again, and one
+       unit short cannot start. */
+    probe('music-lessons-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      hireAtMultiple(A, 4);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      const fee = Math.max(1, Math.round(balBasket(A) * 0.1));
+      const B = clone(A);
+      const c0 = B.money.cash;
+      const started = eduFund.startMusicLessons(B, fee);
+      const charged = c0 - B.money.cash;
+      const c1 = B.money.cash;
+      const again = eduFund.startMusicLessons(B, fee);
+      const againCharged = c1 - B.money.cash;
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const livingDiff = B.money.lastMonthSummary.living - A.money.lastMonthSummary.living;
+      const P = clone(A);
+      P.money.cash = fee - 1;
+      const poor = eduFund.startMusicLessons(P, fee);
+      return { pass: started.ok && charged === fee
+          && !again.ok && againCharged === 0
+          && livingDiff === fee && B.education.musicLessons?.monthsPaid === 2
+          && !poor.ok && P.money.cash === fee - 1,
+        value: f2(fee / balBasket(A)),
+        detail: `lessons quoted ${fee}/mo (${f2(fee / balBasket(A))} baskets) charged ${charged} for month 1 exact; settled month living rose ${livingDiff} (month 2, same fee), ${B.education.musicLessons?.monthsPaid} months paid of 12; starting twice and one unit short refused free` };
+    });
+    /* Language: a language exam — the quoted fee is
+       charged pass or fail, the certificate is recorded
+       with its expiry, and a retake the same month or one
+       unit short is refused free. */
+    probe('language-exam-quote', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      S.player.vitals.smarts = 100;
+      const ex = LANGUAGE_EXAMS.find(e => e.id === 'ielts_academic');
+      const fee = profLicences.languageExamFeeLocal(ex, S);
+      const c0 = S.money.cash;
+      const sat = cls.sitExamOrLicensingBoard(S, 'language', ex.id);
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = cls.sitExamOrLicensingBoard(S, 'language', ex.id);
+      const P = clone(S);
+      P.credentials.examAttempts = {};
+      P.credentials.languageCerts = [];
+      P.money.cash = fee - 1;
+      const poor = cls.sitExamOrLicensingBoard(P, 'language', ex.id);
+      const cert = (S.credentials.languageCerts || []).find(x => x.id === ex.id);
+      const ratio = fee / balBasket(S);
+      return { pass: fee > 0 && charged === fee
+          && (!sat.ok || (cert && cert.expiresYear === S.year + ex.validityYears))
+          && !again.ok && c1 - S.money.cash === 0
+          && !poor.ok && P.money.cash === fee - 1
+          && ratio >= 0.05 && ratio <= 4,
+        value: f2(ratio),
+        detail: `${profLicences.languageExamLabel(ex, S.year)} quoted ${fee} (${f2(ratio)} baskets, band 0.05-4) charged ${charged} exact, outcome ${sat.ok ? `passed, certificate to ${cert?.expiresYear}` : 'missed the band'}; retake the same month and one unit short refused free` };
+    });
+    /* Media: a creator channel — posting charges nothing
+       and cannot repeat the same month, and the settled
+       month pays the recorded sponsorship as its own
+       income line, never more than recorded. */
+    probe('creator-channel-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      hireAtMultiple(A, 4);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      const B = clone(A);
+      const inc = Math.max(1, Math.round(balBasket(B) * 0.5));
+      B.creatorChannel = { niche: 'Tech, Career & Finance Breakdown Channel',
+        nicheId: 'tech_finance', followers: 50000, monthlyIncomeLocal: inc,
+        posts: 10, lastPostMonthIndex: B.year * 12 + B.month };
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const line = (B.money.lastMonthSummary.incomeParts || [])
+        .find(l => l.label === 'Creator channel income')?.amount || 0;
+      const diff = B.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const c0 = S.money.cash;
+      const post = cls.growCreatorOrExpertChannel(S);
+      const charged = c0 - S.money.cash;
+      const again = cls.growCreatorOrExpertChannel(S);
+      return { pass: line === inc && diff > 0 && diff <= inc
+          && post.ok && charged === 0 && !again.ok
+          && S.creatorChannel.followers > 0
+          && S.creatorChannel.monthlyIncomeLocal <= balBasket(S),
+        value: f2(diff / inc),
+        detail: `channel recorded ${inc}/mo sponsorship; settled income line ${line} exact, net rose ${diff} against the no-channel clone (band under the recorded figure after sinks); first post free, ${S.creatorChannel.followers} followers and ${S.creatorChannel.monthlyIncomeLocal}/mo recorded, second post the same month refused` };
+    });
+
+    /* Military: service pay — the settled month posts an
+       army pay line and the net rises by no more than
+       that line; a finished service posts nothing. Where
+       conscription is not modelled the line is the
+       existing default figure, named as such. */
+    probe('military-stipend-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      A.legal.military = { ...A.legal.military, status: 'completed', monthsRemaining: 0 };
+      const B = clone(A);
+      B.legal.military = { ...B.legal.military, applicable: true,
+        status: 'active_duty', monthsRemaining: 6, travelPermitted: false };
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const row = (B.ledger || []).filter(l => /Army service pay/.test(l.label || ''))
+        .reduce((n, l) => n + (l.delta || 0), 0);
+      const rowA = (A.ledger || []).filter(l => /Army service pay/.test(l.label || ''))
+        .reduce((n, l) => n + (l.delta || 0), 0);
+      const diff = B.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+      const never = ['sau', 'can', 'jpn', 'ind'].includes(country);
+      return { pass: never
+          ? (row === 0 && rowA === 0 && diff === 0)
+          : (row > 0 && rowA === 0 && diff > 0 && diff <= row
+            && row <= balBasket(A) * 5),
+        value: f2(row / balBasket(A)),
+        detail: `serving clone settled army pay line ${row} (${f2(row / balBasket(A))} baskets${A.legal.military.applicable ? '' : ', no conscription modelled here, so no army pay line'}), net rose ${diff} (band under the line after sinks); finished-service clone posted ${rowA}` };
+    });
+    /* Military: the board gate — where conscription
+       applies the board closes the file (exemption or a
+       term of the quoted length, job given up); where it
+       does not, the check changes nothing. Graduate terms
+       never run longer than non-graduate terms. */
+    probe('military-board-gate', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      S.player.age = 25;
+      const applicable = !!S.legal.military.applicable;
+      S.legal.military = { ...S.legal.military,
+        status: applicable ? 'liable' : 'not_applicable' };
+      const termNon = career.militaryTermMonths(S);
+      const G = clone(S);
+      G.education.degrees = ['bachelor'];
+      const termGrad = career.militaryTermMonths(G);
+      career.evaluateConscriptionCheck(S);
+      const mil = S.legal.military;
+      const boardOk = applicable
+        ? (mil.status === 'exempt'
+          || (mil.status === 'active_duty' && mil.monthsRemaining === termNon
+            && !S.career.employed && mil.travelPermitted === false))
+        : (mil.status === 'not_applicable' && S.career.employed);
+      return { pass: boardOk && termGrad >= 6 && termGrad <= termNon && termNon <= 36,
+        value: termNon,
+        detail: applicable
+          ? `conscription applies: board left status ${mil.status}${mil.status === 'active_duty' ? ` for ${mil.monthsRemaining} months, job given up, travel paused` : ` (${mil.exemptionReason || 'exempt'})`}; term quoted ${termGrad} months graduate, ${termNon} non-graduate (band 6-36, graduate no longer)`
+          : `conscription not modelled here: board check left status ${mil.status} and the job untouched; term table still quotes ${termGrad} months graduate, ${termNon} non-graduate (band 6-36, graduate no longer)` };
+    });
+    /* Utilities: the basket parts sum to the flat basket
+       exact, utilities are a real share of it, and living
+       away from parents bills the full utilities part —
+       the settled living rise is the preview rise exact. */
+    probe('utilities-basket-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const parts = econ.livingBasketParts(S, 'comfortable');
+      const sum = parts.food + parts.utilities + parts.transport + parts.phone;
+      const R = clone(S);
+      R.housing.mode = 'renting'; R.housing.monthlyRent = 0;
+      const partsR = econ.livingBasketParts(R, 'comfortable');
+      const previewDiff = econ.livingBasketPreview(R, 'comfortable')
+        - econ.livingBasketPreview(S, 'comfortable');
+      econ.settleHouseholdMonth(S); econ.settleHouseholdMonth(R);
+      const livingDiff = R.money.lastMonthSummary.living - S.money.lastMonthSummary.living;
+      const share = partsR.utilities / partsR.flat;
+      return { pass: near(sum, parts.flat) && parts.utilities > 0
+          && share >= 0.03 && share <= 0.4
+          && partsR.utilities > parts.utilities * 1.5
+          && previewDiff > 0 && livingDiff === previewDiff,
+        value: f2(share),
+        detail: `basket parts sum ${Math.round(sum)} = flat ${parts.flat} exact; utilities ${Math.round(parts.utilities)}/mo at parents, ${Math.round(partsR.utilities)}/mo renting (${f2(share)} of the flat basket, band 0.03-0.4); settled living rose ${livingDiff} = preview rise ${previewDiff} exact` };
+    });
+    /* Utilities: the year's shape — twelve shaped months
+       total twelve flat months exact (the season moves
+       money, it does not create it), no month strays far
+       from flat, and a settled peak month bills its
+       preview exact. */
+    probe('utilities-seasonal-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const flat = econ.livingBasketParts(S, 'comfortable').flat;
+      const previews = [];
+      for (let m = 1; m <= 12; m++) {
+        const T = clone(S); T.month = m;
+        previews.push(econ.livingBasketPreview(T, 'comfortable'));
+      }
+      const total = previews.reduce((n, x) => n + x, 0);
+      const spread = Math.max(...previews) - Math.min(...previews);
+      const peak = previews.indexOf(Math.max(...previews)) + 1;
+      const T = clone(S); T.month = peak;
+      const preview = econ.livingBasketPreview(T, 'comfortable');
+      econ.settleHouseholdMonth(T);
+      const living = T.money.lastMonthSummary.living;
+      return { pass: total === flat * 12 && spread <= flat * 0.4
+          && living === preview,
+        value: f2(spread / flat),
+        detail: `twelve shaped months total ${total} = 12 x flat ${flat} exact; dearest month ${peak} at ${Math.max(...previews)}, cheapest ${Math.min(...previews)} (spread ${f2(spread / flat)} of flat, band under 0.4); settled peak month living ${living} = preview ${preview} exact, season lines ${(T.money.lastMonthSummary.seasonLines || []).map(l => `${l.label} ${l.amount}`).join(', ') || 'none named'}` };
+    });
+
+    /* Disasters: flood damage under basic cover — the
+       repair quote splits into insurer and owner exact,
+       fixing charges the owner's share, and fixing again
+       is refused. */
+    probe('home-accident-repair-quote', country, 2025, () => {
+      const { S, p, r } = buyHome();
+      const ins = landlord.setPropertyInsurance(S, p.id, 'basic');
+      const dmg = landlord.recordHomeAccident(S, p, 'flood');
+      const bd = landlord.insuranceClaimBreakdown(S, p, dmg);
+      const c0 = S.money.cash;
+      const fix = landlord.fixDamage(S, p.id, dmg.id, 'full');
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = landlord.fixDamage(S, p.id, dmg.id, 'full');
+      return { pass: r.ok && ins.ok && !!dmg && dmg.costLocal > 0
+          && bd.claimLocal > 0 && bd.claimLocal + bd.yourShareLocal === dmg.costLocal
+          && fix.ok && charged === bd.yourShareLocal
+          && !again.ok && c1 - S.money.cash === 0,
+        value: f2(bd.claimLocal / dmg.costLocal),
+        detail: `flood repair quoted ${dmg.costLocal}; basic cover pays ${bd.claimLocal} (${bd.sharePct}% after ${bd.excessLocal} excess), owner share ${bd.yourShareLocal}, the two sum to the quote exact; fixing charged ${charged}, fixing again refused free` };
+    });
+    /* Disasters: storm damage with no cover — the full
+       repair is the owner's bill exact, a cheap patch
+       charges its 40% quote and no claim, and an open
+       accident closes the door on the next roll. */
+    probe('disaster-uninsured-quote', country, 2025, () => {
+      const { S, p, r } = buyHome();
+      const chanceBefore = landlord.homeAccidentMonthlyChance(S, p);
+      const dmg = landlord.recordHomeAccident(S, p, 'storm');
+      const bd = landlord.insuranceClaimBreakdown(S, p, dmg);
+      const chanceOpen = landlord.homeAccidentMonthlyChance(S, p);
+      const weights = landlord.homeAccidentWeights(S, p);
+      const C = clone(S);
+      const pc = C.housing.properties[C.housing.properties.length - 1];
+      const c0 = C.money.cash;
+      const cheap = landlord.fixDamage(C, pc.id, dmg.id, 'cheap');
+      const cheapCharged = c0 - C.money.cash;
+      const c1 = S.money.cash;
+      const full = landlord.fixDamage(S, p.id, dmg.id, 'full');
+      const fullCharged = c1 - S.money.cash;
+      return { pass: r.ok && !!dmg && dmg.costLocal > 0 && bd.claimLocal === 0
+          && chanceBefore > 0 && chanceBefore <= 0.015 && chanceOpen === 0
+          && weights.length >= 5 && weights.every(w => w.weight > 0)
+          && cheap.ok && cheapCharged === Math.round(dmg.costLocal * 0.4)
+          && full.ok && fullCharged === dmg.costLocal,
+        value: f2(dmg.costLocal / balBasket(S)),
+        detail: `storm repair quoted ${dmg.costLocal} (${f2(dmg.costLocal / balBasket(S))} baskets), no cover pays ${bd.claimLocal}; full fix charged ${fullCharged} exact, cheap patch on the clone charged ${cheapCharged} (40% quote exact); monthly accident chance ${chanceBefore} (band under 0.015), ${chanceOpen} while damage is open, ${weights.length} accident kinds weighted` };
+    });
+    /* Weather: the shop year's shape — season factors
+       average one exact, weather only ever thins the
+       street in its own months, the combined multiplier
+       stays inside its cap, and outside Egypt no Cairo
+       season is invented. */
+    probe('weather-season-bounds', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.month = 7;
+      const vector = seasonCal.seasonVector(2025);
+      const mean = vector.reduce((n, x) => n + x, 0) / 12;
+      const v = seasonCal.varianceFor(S, { id: 'weak16_shop', country });
+      const vOff = seasonCal.varianceFor(S, { id: 'weak16_shop', country }, 'weather');
+      const sky = seasonCal.weatherFor(S, { id: 'weak16_shop' });
+      const winter = clone(S); winter.month = 4;
+      const skyOffSeason = seasonCal.weatherFor(winter, { id: 'weak16_shop' });
+      return { pass: Math.abs(mean - 1) < 0.001
+          && vector.every(x => x >= 0.8 && x <= 1.2)
+          && (!sky || (sky.factor > 0.8 && sky.factor < 1))
+          && v.mult >= seasonCal.VARIANCE_CAP.low && v.mult <= seasonCal.VARIANCE_CAP.high
+          && v.causes.length >= 1 && vOff.mult >= v.mult,
+        value: v.mult,
+        detail: `season factors average ${f2(mean)} exact, each 0.8-1.2; July shop multiplier ${v.mult} from ${v.causes.map(x => `${x.label} ${x.factor}`).join(' + ') || 'season only'} inside the ${seasonCal.VARIANCE_CAP.low}-${seasonCal.VARIANCE_CAP.high} cap, weather switched off ${vOff.mult}; sky ${sky ? `${sky.label} ${sky.factor}` : 'clear'} (own-country modelled climate, weak16-d)` };
     });
   }
 

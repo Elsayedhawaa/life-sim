@@ -81,9 +81,9 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8540,
-  'views.js is 8,539 lines plus the trailing newline (base 9,102; main 8,595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
-ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,539 lines integrated');
+assert.equal(viewsLines.length, 8490 /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+  'views.js is 8,489 lines plus the trailing newline (base 9,102; main 8,595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
+ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,489 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
 assert.equal(leaf.canApplyNote(20, { university: 'x', stage: 'completed' }),
@@ -121,19 +121,19 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 /* weak15-on-main repin: Life-tab hashes re-measured on candidate (egy 29dd55fe -> f5982a97, gbr 4b3de0b6 -> 3c086a99, usa a71bc936 -> 4b2b57d6); weak15-d repriced habits per country and added the More-habits fold, HUD/Work/Education unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'f5982a9718361ae07ccffa2aab548183ee68878b4b8838c51dd18183f71166bf',
+    '8247ab69d274a779f724a6a9608ab7bad5a279faabbd6c926d494b3efa9b7408',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e',
-    'ff297b4b8fc8d87530307999fac0f9bdce3b6f00f6366c1dd5da35144ae40900'],
+    'fc75be01588ebff32d19d2beff6dd94579fa25ed856740a5e1a46b3916b7beeb'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    '3c086a99a282ae270e133173adb048fc61abeae450e6b6273cddcea25c3db666',
+    '88e5e7066814394fa1655963129890b04cb982e725eff7168d92e01c4ba67fb5',
     'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2',
-    'd85dfb2fee88510c77b304187ee9b18d87b43395973fe4d64fdaa5c862aca0db'],
+    'f17d88330bf089b294c21e4498e8129f1fade1b03871943fe7f855aaec888170'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    '4b2b57d61896cec830cc974c7b7291c315c823c829d716be61da7971efd55396',
+    'a4eb2b6259c3cf7f4ff81ac93d11fea21abcecacbd8ea1512e8e4c376d7c1cd0',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b',
-    '78c5d2f08ad0073cc191832f2002d33f6980a253cd85c9b69827e6779eff7a25'],
+    'b951b404f17706c7cad1354b1cb706d1347cf7f8e59f7813d33f9e3def60a205'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    '545c822450aff69dd9be035336a6c3c90649e6984d70357281cbd047c1536e49',
+    'ddffd5bf4bcd33763d867bb8b299448950be7c8c4b643b72cd8ae9c11c5d7d64',
     '2b077534cca59d84af3ecfbae38c3ce154a063840c1ee22ed27d072a6d098930',
     '5d8b1375849773461cd9914a7d41840161a5f449f63b23ee4b9dcbdca8f7fbbf' /* weak14 declaration: weak12-14 UI copy moved jpn/15 Education render */],
 ];
@@ -220,13 +220,13 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 331, '331 src files (329 on main + weak15-c gigEra + weak15-e ledgerHistory)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 334, '334 src files (329 on main + weak15-c gigEra + weak15-e ledgerHistory)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [117, 2],
-  'non-trivial SCC sizes are 117 + 2 (weak11 collectionsDebt joined)');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [118, 2],
+  'non-trivial SCC sizes are 118 + 2 (weak16 modules joined)');
 assert.deepEqual([...adj.get('src/ui/jobCards.js')].sort(),
   ['src/core/listPhrase.js', 'src/data/countries.js', 'src/data/economy.js',
    'src/data/gigEra.js', 'src/data/institutions.js', /* weak15-c gig era leaf */ 'src/systems/careerActions.js',

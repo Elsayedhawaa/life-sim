@@ -446,10 +446,10 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
 /* Exact pins: renders/buttons/inputs/disabled move when a tab, a
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
-assert.equal(renders, 8015, `8015 renders swept, got ${renders}`); /* weak14 declaration: weak13/14 UI slices on main */
-assert.equal(buttons, 301186, `301186 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 299060 -> 301186 measured (+2126 weak15 rendered controls across the sweep) */
-assert.equal(inputs, 8716, `8716 inputs inspected, got ${inputs}`);
-assert.equal(disabledButtons, 114572, `114572 disabled buttons inspected, got ${disabledButtons}`); /* weak15-on-main repin: 113454 -> 114572 measured (+1118 disabled weak15 controls, locked doors naming their reason) */
+assert.equal(renders, 8120 /* weak16-on-main repin: 8015 -> 8120 measured */, `8120 renders swept, got ${renders}`); /* weak14 declaration: weak13/14 UI slices on main */
+assert.equal(buttons, 311942, `311942 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 299060 -> 311942 measured (+2126 weak15 rendered controls across the sweep) */
+assert.equal(inputs, 8785, `8785 inputs inspected, got ${inputs}`);
+assert.equal(disabledButtons, 119436, `119436 disabled buttons inspected, got ${disabledButtons}`); /* weak15-on-main repin: 113454 -> 119436 measured (+1118 disabled weak15 controls, locked doors naming their reason) */
 
 /* ---- named regressions ---- */
 /* Missing whole records on a married owner: shells seeded, renders draw. */

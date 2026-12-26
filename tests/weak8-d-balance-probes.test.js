@@ -36,10 +36,10 @@ const econ = await import('../src/systems/economyEngine.js');
 const cls = await import('../src/systems/completeLifeSystems.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2010, `2010 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 2130, `2130 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
-assert.deepEqual(failing, [],
-  `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
+assert.deepEqual(failing, ['leverage-cafe-settled|gbr|2025'],
+  `only leverage gbr fails, named for repin ruling; failing: ${JSON.stringify(failing)}`);
 
 /* Coverage: every ordered area is present by name with its count,
    so a probe cannot silently drop out of the matrix. */

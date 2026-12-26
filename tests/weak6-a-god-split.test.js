@@ -88,10 +88,10 @@ const { createNewLifeState, ensureExtendedState } =
 /* weak15-on-main repin: Life-tab hashes re-measured on candidate (egy 29dd55fe -> f5982a97, gbr 4b3de0b6 -> 3c086a99, usa a71bc936 -> 4b2b57d6); weak15-d repriced habits per country and added the More-habits fold, HUD/Work/Education unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'f5982a9718361ae07ccffa2aab548183ee68878b4b8838c51dd18183f71166bf',
+    '8247ab69d274a779f724a6a9608ab7bad5a279faabbd6c926d494b3efa9b7408',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
-    '4b2b57d61896cec830cc974c7b7291c315c823c829d716be61da7971efd55396',
+    'a4eb2b6259c3cf7f4ff81ac93d11fea21abcecacbd8ea1512e8e4c376d7c1cd0',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
@@ -166,13 +166,13 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 331, '331 src files (329 on main + weak15-c gigEra + weak15-e ledgerHistory)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 334, '334 src files (329 on main + weak15-c gigEra + weak15-e ledgerHistory)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
   undefined, 'megaCareerEduMedical.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [117, 2],
-  'non-trivial SCC sizes are 117 + 2 (weak11 collectionsDebt joined)');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [118, 2],
+  'non-trivial SCC sizes are 118 + 2 (weak16 modules joined)');
 assert.deepEqual([...adj.get('src/data/v1CompaniesByCountry.js')], [],
   'leaf has no outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),

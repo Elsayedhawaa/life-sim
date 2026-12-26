@@ -140,13 +140,13 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 /* weak15-on-main repin: Life-tab hashes re-measured on candidate (egy 29dd55fe -> f5982a97, gbr 4b3de0b6 -> 3c086a99, usa a71bc936 -> 4b2b57d6); weak15-d repriced habits per country and added the More-habits fold, HUD/Work/Education unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'f5982a9718361ae07ccffa2aab548183ee68878b4b8838c51dd18183f71166bf'],
+    '8247ab69d274a779f724a6a9608ab7bad5a279faabbd6c926d494b3efa9b7408'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    '3c086a99a282ae270e133173adb048fc61abeae450e6b6273cddcea25c3db666'],
+    '88e5e7066814394fa1655963129890b04cb982e725eff7168d92e01c4ba67fb5'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    '4b2b57d61896cec830cc974c7b7291c315c823c829d716be61da7971efd55396'],
+    'a4eb2b6259c3cf7f4ff81ac93d11fea21abcecacbd8ea1512e8e4c376d7c1cd0'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    '545c822450aff69dd9be035336a6c3c90649e6984d70357281cbd047c1536e49'],
+    'ddffd5bf4bcd33763d867bb8b299448950be7c8c4b643b72cd8ae9c11c5d7d64'],
 ];
 for (const [country, age, hudHash, lifeHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
@@ -159,7 +159,7 @@ for (const [country, age, hudHash, lifeHash] of RENDERS) {
 ok(true, 'HUD and Life tab renders byte-identical to base for 4 seeded lives');
 
 /* Import closure: the leaf and views.js sit outside every non-trivial
-   SCC; the big SCC is 117 after weak11 collectionsDebt joined its 116 base. */
+   SCC; the big SCC is 118 after weak16 modules joined its 117 base. */
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 function walk(d) {
   const out = [];
@@ -222,8 +222,8 @@ assert.equal(nontrivial.find(c => c.includes('src/ui/viewHelpers.js')), undefine
   'viewHelpers.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 117,
-  'largest import SCC is 117 files (weak11 collectionsDebt joined the 116 base)');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 118,
+  'largest import SCC is 118 files (weak16 leisureLife/utilityBills joined the 117 base)');
 assert.deepEqual([...adj.get('src/ui/viewHelpers.js')].sort(),
   ['src/data/countries.js', 'src/data/institutions.js',
    'src/systems/economyEngine.js', 'src/ui/countryArt.js',

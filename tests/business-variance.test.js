@@ -60,8 +60,15 @@ assert.equal(seasonName(1998, 6), 'Season');
   assert.equal(varianceFor(s, biz, 'weather').causes.some(c => c.id !== 'season'), false);
   const sky = both.causes.find(c => c.id !== 'season');
   if (sky) assert.equal(varianceFor(s, biz, sky.id).causes.some(c => c.id === sky.id), false);
-  /* a shop outside Egypt gets no cause rather than a Cairo season */
-  assert.equal(varianceFor({ ...s, country: 'gbr' }, { ...biz, country: 'gbr' }).causes.length, 0);
+  /* Weak16-D repin: a shop outside Egypt used to get no cause at all
+     (17 of 18 countries flat all year). It now gets its own country's
+     season and sky - a British January is named Winter, not Cairo's
+     season - while an unknown country code still gets no cause. */
+  const gbr = varianceFor({ ...s, country: 'gbr' }, { ...biz, country: 'gbr' });
+  assert.ok(gbr.causes.length >= 1, 'a British shop has a season now');
+  assert.equal(gbr.causes[0].label, 'Winter', 'and it is a British winter, not a Cairo season');
+  assert.equal(varianceFor({ ...s, country: 'xxx' }, { ...biz, country: 'xxx' }).causes.length, 0,
+    'an unknown country still gets no borrowed season');
 }
 /* THE LINE IS THE REPLAY. A settled month carries its causes and, for each one, the takings difference measured by running
    the same month again with that cause removed. The lines add up to the whole difference, and the state is not disturbed. */
