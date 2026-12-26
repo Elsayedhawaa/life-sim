@@ -3224,7 +3224,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `Your chest feels tight for no clear reason, your heart races in quiet rooms, and small worries grow into big ones before you can stop them. It has been weeks now, and it is not passing.`,
         choices: [
           {
-            label: "See a therapist",
+            label: `See a therapist · ${formatMoney(A, S.country)} a session`,
             effect: (st) => {
               walletMove(st, -A, 'See a therapist', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
@@ -3276,7 +3276,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `For weeks now, nothing has felt quite worth doing. Food tastes flat, sleep is heavy, and the things that used to make you laugh barely register. It is not sadness exactly. It is emptiness.`,
         choices: [
           {
-            label: "See a doctor about it",
+            label: `See a doctor about it · ${formatMoney(A, S.country)}`,
             effect: (st) => {
               walletMove(st, -A, 'See a doctor about it', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+4));
@@ -4124,8 +4124,12 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
       const childName = ctx.child ? ctx.child.firstName : 'your child';
       const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraHealthCost(1000, S.country, S.year);
-      const B = eraHealthCost(1000, S.country, S.year);
+      /* Weak17-C: the label carried no price and "weekly sessions"
+         charged one session once, for ever. A session is priced like
+         the anxiety therapist's; weekly books the first month of
+         four sessions and charges all four. Modelled session price. */
+      const A = eraHealthCost(150, S.country, S.year);
+      const B = A;
       return {
         key: 'ev_health_therapy_first',
         category: 'health',
@@ -4133,17 +4137,17 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         text: `You sit in a small room with a therapist who asks, simply, how you are, and means it. The hour passes faster than you expected, and you leave feeling lighter than you have in months.`,
         choices: [
           {
-            label: "Book weekly sessions",
+            label: `Book weekly sessions · ${formatMoney(A * 4, S.country)} for the first month`,
             effect: (st) => {
-              walletMove(st, -A, 'Book weekly sessions', 'health');
+              walletMove(st, -A * 4, 'Book weekly sessions', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+5));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (-6));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+4));
-              recordJournal(st, `You booked weekly therapy sessions at ${formatMoney(A, S.country)} each. It became the best money you spent.`, 'health');
+              recordJournal(st, `You booked weekly therapy sessions at ${formatMoney(A, S.country)} each and paid the first month, ${formatMoney(A * 4, S.country)}. It became the best money you spent.`, 'health');
             },
           },
           {
-            label: "Go once a month",
+            label: `Go once a month · ${formatMoney(B, S.country)} a session`,
             effect: (st) => {
               walletMove(st, -B, 'Go once a month', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+2));

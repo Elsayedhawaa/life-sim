@@ -26,8 +26,8 @@ import {canonicalUniversityId,canonicalUniversityName,universitySectorLabel,univ
 
 import { presentAbroadDestinations, studyAbroadOpen, restoreAbroadDecision } from './studyAbroadScenes.js';
 import { stageSchoolFits, schoolGenderFits, normalizeLanguages } from '../core/stateTruth.js';
-import { familyCoversUniversity,chargeFamilyEducation,recordEducationFeeCharge } from './educationFunding.js';
-import { narrativeLoanQuote } from './narrativeLoans.js';
+import { familyCoversUniversity,chargeFamilyEducation,recordEducationFeeCharge,heldScholarshipLive,settleLoanOnWithdrawal,reviewScholarshipRenewal } from './educationFunding.js';
+import { narrativeLoanQuote,studentLoanOpen,enrolmentKey,studentLoanMonthlyPayment } from './narrativeLoans.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed, privateHealthCoverActive } from '../core/schema.js';
 import { isInJail } from './jail.js';
@@ -938,7 +938,7 @@ function cheapestPublicUniversity(S) {
 export function scholarshipPctOf(sch){return sch?.coverage==='full'?1:sch?.coverage==='partial'?0.5:0;}
 function playerHasFullScholarship(S, uni) {
   const edu = S.education;
-  if (!edu.awardedScholarship || !scholarshipPctOf(edu.awardedScholarship)) return null;
+  if (!edu.awardedScholarship || !heldScholarshipLive(S) || !scholarshipPctOf(edu.awardedScholarship)) return null;
   const award=SCHOLARSHIPS.find(x=>x.id===edu.awardedScholarship.schId);if(award?.level==='postgrad')return null;
   if(award&&award.country!=='eu'&&award.country!==uni.country)return null;
   const req = edu.awardedScholarship.reqUni;
@@ -985,7 +985,9 @@ export function universityAffordability(S, uni,majorId=null) {
     paths.push(`A cheaper university: ${cheap.name} (public, ${formatMoney(annualUniversityBudget(S, cheap), S.country)}/yr).`);
   }
   paths.push('A full scholarship, see Named Scholarships below; winning one pays university fees in full.');
-  paths.push(`An estimated student loan can cover the degree at 6% a year, deferred while you study, then 60 monthly payments; one student loan at a time.`);
+  paths.push(studentLoanOpen(S)
+    ? `An estimated student loan can cover the degree at 6% a year; payments and interest wait while you are enrolled in that degree, then 60 monthly payments; one student loan at a time.`
+    : `There is no student-loan product in ${countryNameInSentence(S.country)} in ${S.year}, so a loan cannot cover these fees.`);
   paths.push('Work for a year first, save, then reapply.');
   if (cash >= annualTuition) {
     return {
@@ -1257,7 +1259,7 @@ export function joinClub(S, clubId) {
      (modelled): each one takes real evenings. Old saves keep the
      clubs they already hold; only new joins are capped. */
   const sameLevel = edu.clubs.filter(id => CLUBS.find(c => c.id === id)?.level === club.level).length;
-  if (sameLevel >= 2) return { ok: false, msg: `You are already in two ${club.level} clubs. Two at a time is the limit (modelled): each club takes real evenings.` };
+  if (sameLevel >= 2) return { ok: false, msg: `You are already in two ${club.level} clubs. Two at a time is the limit: each club takes real evenings.` };
   if (club.level === 'school') {
     if (S.player.age < 6 || S.player.age > 17 || !['primary', 'middle', 'high'].includes(edu.stage)) {
       return { ok: false, msg: `${club.label} is a school club. Join between ages 6 and 17.` };
@@ -1295,6 +1297,18 @@ export function applyScholarship(S, schId) {
   if (edu.scholarships.some(a => a.id === schId && a.year === S.year)) {
     return { ok: false, msg: `You already applied for the ${scholarshipName(sch, S.year)} this year.` };
   }
+  /* Weak17-B: one held award at a time. Winning a second award used to
+     silently overwrite the first, so the earlier win vanished with no
+     word. An expired held award is cleared and named instead. */
+  if (edu.awardedScholarship && !heldScholarshipLive(S)) {
+    const stale = SCHOLARSHIPS.find(x => x.id === edu.awardedScholarship.schId);
+    edu.awardedScholarship = null;
+    recordJournal(S, `Your ${stale ? scholarshipName(stale, S.year) : 'scholarship'} award lapsed unused: an award must be taken up within three years of winning it.`, 'career');
+  }
+  if (edu.awardedScholarship) {
+    const held = SCHOLARSHIPS.find(x => x.id === edu.awardedScholarship.schId);
+    return { ok: false, msg: `You already hold the ${held ? scholarshipName(held, S.year) : 'scholarship award'}. Use it for a course before applying for another award; one award at a time, and it must be taken up within three years of winning.` };
+  }
   /* v2.7 — one source of truth with the tab: the same gates the tab locks
      on are the gates the action refuses on, with the same plain reason. */
   const lock = scholarshipLockReason(S, sch);
@@ -1303,13 +1317,13 @@ export function applyScholarship(S, schId) {
   const won = chance(S, winChance);
   edu.scholarships.push({ id: schId, status: won ? 'awarded' : 'rejected', year: S.year });
   if (won) {
-    edu.awardedScholarship = { schId, coverage: sch.coverage, reqUni: sch.reqUni || null };
+    edu.awardedScholarship = { schId, coverage: sch.coverage, reqUni: sch.reqUni || null, wonYear: S.year };
     if(edu.university&&sch.level!=='postgrad'&&playerHasFullScholarship(S,edu.university)){edu.university.fundingSource='scholarship';edu.university.scholarshipPct=scholarshipPctOf(sch);edu.awardedScholarship=null;
       const covered = Math.round((Number(edu.university.annualTuition) || 0) * scholarshipPctOf(sch));
       if (covered > 0) recordEducationFeeCharge(S, { amount: covered, payer: 'scholarship', institution: edu.university.name, period: `university year ${S.year}` });}
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
     recordJournal(S, `You WON the ${scholarshipName(sch, S.year)}. It pays the institution directly against your fees; it is never paid into your cash.`, 'milestone');
-    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your university fees are covered, paid straight to the institution.':'Full funding secured, paid straight to the institution against your fees.'}` };
+    return { ok: true, msg: `You won the ${scholarshipName(sch, S.year)}! ${sch.coverage==='partial'?'Half your university fees are covered, paid straight to the institution.':'Full funding secured, paid straight to the institution against your fees.'} Take it up within three years or it lapses.` };
   }
   S.player.vitals.happiness = clamp(S.player.vitals.happiness - 2);
   const score = Math.round(Number(edu.highSchoolScore ?? edu.academicSkill ?? 0));
@@ -1362,10 +1376,16 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   if (!uniSupportsMajor(uni.name, majorId)) {
     return { ok: false, msg: `${major.label} is not available at ${uni.name}.` };
   }
-  const score = edu.highSchoolScore ?? Math.round(edu.academicSkill || 65);
+  /* Weak17-B: a second degree is admitted on university performance,
+     not on a school score from decades earlier. Modelled on the same
+     0-100 index; a first degree still reads the school result. */
+  const score = edu.degrees.length ? Math.round(edu.academicSkill || 0)
+    : (edu.highSchoolScore ?? Math.round(edu.academicSkill || 65));
   const bar = tansikCutoffFor(S.country, uni, majorId, S.year).cutoff;
   if (score < bar) {
-    return { ok: false, msg: `${major.label} at ${uni.name} needs ${bar}% in ${S.year}. You scored ${score}%. Try a programme or university with a lower admission cutoff.` };
+    return { ok: false, msg: edu.degrees.length
+      ? `${major.label} at ${uni.name} needs ${bar}% in ${S.year}. Your university standing is about ${score}%, so a second degree there is shut; try a programme or university with a lower admission cutoff.`
+      : `${major.label} at ${uni.name} needs ${bar}% in ${S.year}. You scored ${score}%. Try a programme or university with a lower admission cutoff.` };
   }
   const annualTuition = annualUniversityBudget(S,uni,majorId);
   const aff = universityAffordability(S, uni,majorId);
@@ -1373,30 +1393,59 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   /* Use the same family rule as the admission screen and monthly billing. */
   /* A held scholarship pays first: the family is not also charged for
      the same fees in the same enrolment. */
-  const familyPaysTuition = !hasFullScholarship&&!['self','scholarship','loan'].includes(funding)&&familyCoversUniversity(S, annualTuition, S.country,{years:major.years});
-  if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:`Your parents do not have enough estimated savings for the whole ${major.years}-year degree after keeping an emergency buffer.`};
-  const loanPaysTuition=funding==='loan'&&!hasFullScholarship;
-  if(loanPaysTuition&&(S.money.loans||[]).some(l=>l.narrativeKind==='student'))return {ok:false,msg:'You already have a student loan; a second one is not offered.'};
+  /* Weak17-B: parents pay for a first degree only under 30, the same
+     gate the admission screen and postgraduate route already used;
+     the engine used to charge rich parents for a 45-year-old. An
+     explicit family choice may still save a held award for later
+     (it lapses in three years); the automatic route spends it first. */
+  const familyPaysTuition = !['self','scholarship','loan'].includes(funding)
+    &&(funding==='family'||!hasFullScholarship)&&S.player.age<30
+    &&familyCoversUniversity(S, annualTuition, S.country,{years:major.years});
+  if(funding==='family'&&!familyPaysTuition)return {ok:false,msg:S.player.age>=30
+    ? 'At your age university fees are your own bill; your parents no longer pay for a degree.'
+    : `Your parents do not have enough estimated savings for the whole ${major.years}-year degree after keeping an emergency buffer.`};
+  /* Weak17-B: a loan route where no student-loan product exists used
+     to enrol the student with fundingSource 'loan' and no loan booked,
+     so the degree was free. Quote first, enrol only with a real loan.
+     A held award reduces the principal and is spent on this degree. */
+  const loanPaysTuition=funding==='loan';
+  let loanQuote=null,loanPrincipal=0;
+  if(loanPaysTuition){
+    if((S.money.loans||[]).some(l=>l.narrativeKind==='student'))return {ok:false,msg:'You already have a student loan; a second one is not offered.'};
+    if(!studentLoanOpen(S))return {ok:false,msg:`There is no student-loan product in ${countryNameInSentence(S.country)} in ${S.year}. Pay from cash, family or a scholarship.`};
+    loanPrincipal=Math.round(annualTuition*major.years*(1-heldPct));
+    if(!(loanPrincipal>0))return {ok:false,msg:'There are no university fees left to borrow for on this course, so no student loan is needed.'};
+    loanQuote=narrativeLoanQuote(S,'student',loanPrincipal);
+    if(!loanQuote)return {ok:false,msg:'The estimated student loan could not be quoted, so enrolment did not go through.'};
+  }
   if(funding==='scholarship'&&!hasFullScholarship)return {ok:false,msg:'Win an eligible first-degree scholarship first.'};
   const familyCovers = familyPaysTuition;
-  if (!familyCovers && !loanPaysTuition && annualTuition > 0 && S.money.cash < annualTuition*(1-heldPct)) {
+  const scholarshipPays=hasFullScholarship&&!['self','family','loan'].includes(funding);
+  /* The cash gate is the share this route actually charges: saving a
+     held award by paying yourself means the full fee, not half. */
+  const cashShare=scholarshipPays?(1-heldPct):1;
+  if (!familyCovers && !loanPaysTuition && annualTuition > 0 && S.money.cash < annualTuition*cashShare) {
     /* v2.7 — the refusal names the total and the parts, and offers the real
        paths, like the wedding refusal: never a dead "you need money". */
     const total = annualTuition * major.years;
     return {
       ok: false,
-      msg: `${uni.name} costs ${formatMoney(annualTuition, S.country)} a year, ${formatMoney(total, S.country)} over the ${major.years}-year ${major.label} degree.${heldPct > 0 ? ` Your scholarship covers ${Math.round(heldPct * 100)}% of the fees, paid straight to the institution, so your share is ${formatMoney(Math.round(annualTuition * (1 - heldPct)), S.country)} a year.` : ''} ${cashHoldWords(S.money.cash, S.country, true)} in cash and need at least ${formatMoney(Math.round(annualTuition * (1 - heldPct)), S.country)} in hand to start. ${aff.paths.join(' ')}`
+      msg: `${uni.name} costs ${formatMoney(annualTuition, S.country)} a year, ${formatMoney(total, S.country)} over the ${major.years}-year ${major.label} degree.${scholarshipPays && heldPct > 0 ? ` Your scholarship covers ${Math.round(heldPct * 100)}% of the fees, paid straight to the institution, so your share is ${formatMoney(Math.round(annualTuition * (1 - heldPct)), S.country)} a year.` : ''} ${cashHoldWords(S.money.cash, S.country, true)} in cash and need at least ${formatMoney(Math.round(annualTuition * cashShare), S.country)} in hand to start. ${aff.paths.join(' ')}`
     };
   }
-  const scholarshipPays=hasFullScholarship&&!['self','family','loan'].includes(funding);
-  if(funding==='self'&&S.money.cash<annualTuition*(1-heldPct))return {ok:false,msg:'You need a first-year cash buffer to self-fund.'};
+  if(funding==='self'&&S.money.cash<annualTuition)return {ok:false,msg:'You need a first-year cash buffer to self-fund.'};
   const pct = scholarshipPays ? heldPct : 0;
   if(familyPaysTuition&&!chargeFamilyEducation(S,annualTuition))return {ok:false,msg:'Parent savings changed. Choose another funding route.'};
-  if (scholarshipPays) edu.awardedScholarship = null;
+  if (scholarshipPays || (loanPaysTuition && heldPct > 0)) edu.awardedScholarship = null;
   const enrolled = enrollInUniversity(S, uni, majorId, pct);
   if (!enrolled.ok || !edu.university) return { ok: false, msg: enrolled.msg || 'Enrolment did not go through. No second enrolment was started.' };
   edu.university.fundingSource = scholarshipPays ? 'scholarship' : familyPaysTuition ? 'family' : loanPaysTuition ? 'loan' : 'self';
-  if(loanPaysTuition){const principal=Math.round(annualTuition*major.years*(1-heldPct));const q=narrativeLoanQuote(S,'student',principal);if(q){S.money.loans.push({...q,id:nextId(S,'narrloan'),label:'Student loan, 6% annual (estimated)',country:S.country,narrativeKind:'student',missedMonths:0});recordJournal(S,`You took a modelled student loan of ${formatMoney(principal,S.country)} for ${uni.name}: 6% a year, payments deferred while you study, then 60 monthly payments.`,'money');}}
+  if(loanPaysTuition){
+    if(heldPct>0){edu.university.scholarshipPct=heldPct;
+      recordEducationFeeCharge(S,{amount:Math.round(annualTuition*heldPct),payer:'scholarship',institution:uni.name,period:`university year ${S.year}`});}
+    S.money.loans.push({...loanQuote,id:nextId(S,'narrloan'),label:'Student loan, 6% annual (estimated)',country:S.country,narrativeKind:'student',missedMonths:0,deferredFor:enrolmentKey(edu.university),loanStartElapsed:0});
+    recordJournal(S,`You took a student loan of ${formatMoney(loanPrincipal,S.country)} for ${uni.name}: 6% a year, payments and interest wait while you are enrolled in this degree, then 60 monthly payments.`,'money');
+  }
   if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;
     recordEducationFeeCharge(S, { amount: annualTuition, payer: 'family', institution: uni.name, period: `university year ${S.year}` });}
   if(scholarshipPays && pct > 0) recordEducationFeeCharge(S, { amount: Math.round(annualTuition * pct), payer: 'scholarship', institution: uni.name, period: `university year ${S.year}` });
@@ -1446,7 +1495,61 @@ export function tickUniversityAndConscriptionMonthly(S) {
   /* 1. University Progression on September / academic year rollover */
   const activeUni=S.education.university,now=S.year*12+S.month;
   if(activeUni){if(activeUni.elapsedMonths==null)activeUni.elapsedMonths=Math.max(0,((activeUni.yearInProgram||1)-1)*12);if(activeUni.progressMonth!==now){activeUni.elapsedMonths++;activeUni.progressMonth=now;}activeUni.yearInProgram=Math.min(activeUni.totalYears,Math.floor(activeUni.elapsedMonths/12)+1);}
-  if (activeUni&&activeUni.elapsedMonths>=activeUni.totalYears*12) {
+  /* Weak17-B: university standing is real. Effort used to be a dead
+     button at university (the yearly tick only read it at school) and
+     graduation was pure elapsed time: coasting at 20% standing with a
+     full-time job graduated on schedule. Modelled yearly review at
+     each 12-month boundary: hard study lifts standing, coasting drops
+     it, heavy paid work drags it. Under 40% is a weak year: first a
+     warning, a second in a row repeats the year (fees keep running;
+     a loan-funded repeat year is added to the loan), a third in a row
+     is dismissal. Old saves review from the next boundary, never
+     retroactively. */
+  if(activeUni&&activeUni.elapsedMonths>0&&activeUni.elapsedMonths%12===0&&activeUni.standingReviewedAt!==activeUni.elapsedMonths){
+    activeUni.standingReviewedAt=activeUni.elapsedMonths;
+    const edu=S.education;
+    const hours=careerHours(S);
+    const workDrag=hours>=35?3:hours>=20?1:0;
+    const delta=(edu.studyEffort==='hard'?3:edu.studyEffort==='coasting'?-4:1)-workDrag;
+    edu.academicSkill=clamp((edu.academicSkill??55)+delta,20,97);
+    if(edu.studyEffort==='hard')S.player.vitals.stress=clamp(S.player.vitals.stress+2);
+    const standing=Math.round(edu.academicSkill);
+    /* Scholarship renewal reviews first at the same boundary: an award
+       lost on results presents its funding choice before any repeat or
+       dismissal, and that boundary is a grace year for standing. */
+    reviewScholarshipRenewal(S);
+    if(standing<40&&activeUni.fundingSource!=='scholarship_ended'){
+      activeUni.weakYears=(activeUni.weakYears||0)+1;
+      if(activeUni.weakYears>=3){
+        settleLoanOnWithdrawal(S,activeUni);
+        edu.history=edu.history||[];
+        edu.history.push({kind:'dismissed',name:activeUni.name,majorLabel:activeUni.majorLabel,year:S.year});
+        edu.university=null;edu.stage='completed';
+        recordJournal(S,`Dismissed from ${activeUni.name}: your standing stayed under 40% (${standing}%) through a repeated year, so the university ended your ${activeUni.majorLabel} place. Fees already paid are not refunded.`,'milestone');
+        evaluateConscriptionCheck(S);
+      }else if(activeUni.weakYears===2||activeUni.elapsedMonths>=activeUni.totalYears*12){
+        activeUni.elapsedMonths-=12;
+        activeUni.standingReviewedAt=activeUni.elapsedMonths;
+        activeUni.yearInProgram=Math.min(activeUni.totalYears,Math.floor(activeUni.elapsedMonths/12)+1);
+        let loanNote='';
+        if(activeUni.fundingSource==='loan'){
+          const loan=(S.money.loans||[]).find(l=>l.narrativeKind==='student'&&l.deferredFor===enrolmentKey(activeUni));
+          if(loan){
+            const extra=Math.round(convertCurrency((Number(activeUni.annualTuition)||0)*(1-(activeUni.scholarshipPct||0)),activeUni.country||S.country,loan.country||S.country,S.year));
+            if(extra>0){loan.balance+=extra;loan.amount=(loan.amount||0)+extra;loan.monthlyPayment=studentLoanMonthlyPayment(loan.balance);
+              loanNote=` The repeated year's fees (${formatMoney(extra,loan.country||S.country)}) were added to your student loan.`;}
+          }
+        }
+        recordJournal(S,`You must repeat a year of ${activeUni.majorLabel} at ${activeUni.name}: standing under 40% (${standing}%) ${activeUni.weakYears>=2?'two years running':'in your final year'}, so the degree is not awarded yet. Fees keep running for the repeated year.${loanNote}`,'career');
+      }else{
+        recordJournal(S,`Academic warning at ${activeUni.name}: your standing is ${standing}%, under the 40% line. Another weak year means repeating a year.`,'career');
+      }
+    }else if(activeUni.weakYears){
+      activeUni.weakYears=0;
+      recordJournal(S,`Your standing at ${activeUni.name} recovered to ${standing}%, clear of the 40% warning line.`,'career');
+    }
+  }
+  if (activeUni&&S.education.university===activeUni&&activeUni.elapsedMonths>=activeUni.totalYears*12) {
     const u=activeUni;
     if (u.yearInProgram >= u.totalYears) {
       /* GRADUATION! */
@@ -1550,7 +1653,7 @@ function applyConscriptionExemption(S, reason) {
       : reason === 'Dual Nationality Security Exemption'
         ? 'Granted Dual-Nationality Military Exemption.'
         : reason === 'Not selected at the board'
-          ? 'The board did not select you for service this cohort (modelled selection). Your file is closed and you are free of the call-up.'
+          ? 'The board did not select you for service this cohort . Your file is closed and you are free of the call-up.'
           : 'Granted Medical / Batch Surplus Exemption at the military screening board!',
     'visa'
   );
@@ -1637,7 +1740,7 @@ export function evaluateConscriptionCheck(S) {
   }
   recordJournal(
     S,
-    `Inducted for ${durationMos} months of mandatory national military service (${hasUniDegree ? 'Graduate Reserve Cohort' : 'Standard Conscript Term'}, modelled term). Overseas travel permits are paused until discharge.`,
+    `Inducted for ${durationMos} months of mandatory national military service (${hasUniDegree ? 'Graduate Reserve Cohort' : 'Standard Conscript Term'}). Overseas travel permits are paused until discharge.`,
     'visa'
   );
 }
@@ -1669,7 +1772,7 @@ export function buildMilitaryBoardScene(S) {
     recurring: true,
     militaryBoardSnapshot: { year: S.year },
     title: 'The mobilization board',
-    text: `Your name is on the conscription roll. In Egypt a man reports to the mobilization board, is examined, and is either exempted, deferred, or taken for service: ${term} months for a ${grad ? 'graduate' : 'non-graduate'} in ${S.year} (modelled). Until the board closes your file, travel papers and some jobs stay blocked.${parent ? ` ${parent.firstName} has been asking when you will go and finish it.` : ''}`,
+    text: `Your name is on the conscription roll. In Egypt a man reports to the mobilization board, is examined, and is either exempted, deferred, or taken for service: ${term} months for a ${grad ? 'graduate' : 'non-graduate'} in ${S.year}. Until the board closes your file, travel papers and some jobs stay blocked.${parent ? ` ${parent.firstName} has been asking when you will go and finish it.` : ''}`,
     choices: [
       { label: 'Report to the board and be examined', effect: st => {
           st.legal.military.boardAskedYear = st.year;

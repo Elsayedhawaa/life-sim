@@ -2844,7 +2844,7 @@ function ensureExtendedStateInner(S, opts) {
       privateTutoring: false, academicSkill: 55, highSchoolScore: null,
       teacher: null, university: null
     });
-    arrays(education, ['teacherHistory', 'schoolReviews', 'degrees', 'degreeRecords', 'languages']);
+    arrays(education, ['teacherHistory', 'schoolReviews', 'degrees', 'degreeRecords', 'languages', 'clubs', 'scholarships', 'internships']);
     finite(education, 'academicSkill', 55);
     const career = shell('career', {
       employed: !!(S.career && typeof S.career === 'object' && S.career.job),
@@ -3258,7 +3258,11 @@ function ensureExtendedStateInner(S, opts) {
     || !S.postgrad.active.label
     || !Number.isFinite(Number(S.postgrad.active.monthsLeft))
     || !Number.isFinite(Number(S.postgrad.active.totalMonths)))) S.postgrad.active = null;
-  if (!S.creatorChannel) S.creatorChannel = { niche: null, followers: 0, monthlyIncomeLocal: 0 };
+  /* Weak17-on-main: a string creator record ('tech') is no channel;
+     the sponsor-pause settlement writes onto the record and threw
+     on the string shape weak16-e sweeps. */
+  if (!S.creatorChannel || typeof S.creatorChannel !== 'object' || Array.isArray(S.creatorChannel))
+    S.creatorChannel = { niche: null, followers: 0, monthlyIncomeLocal: 0 };
   /* Weak16-B old saves: hobby skills and language progress start
      empty, language progress seeded from languages already held so a
      B2 holder does not restart from zero. Subscription records are
@@ -3296,6 +3300,22 @@ function ensureExtendedStateInner(S, opts) {
     S.skills = { charisma: 45, financialIq: 42, fitness: 50, creativity: 44, wasta: 35 };
   }
   if (S.reputation === undefined) S.reputation = 55;
+  /* Weak17-D old saves: reputation is a finite 0-100 figure (a
+     string/NaN record rendered NaN/100), the civic record starts
+     empty rather than invented, and a creator record with no
+     finite audience or income is an empty channel, not a NaN one. */
+  if (!Number.isFinite(Number(S.reputation))) S.reputation = 55;
+  S.reputation = Math.max(0, Math.min(100, Number(S.reputation)));
+  if (!S.civic || typeof S.civic !== 'object' || Array.isArray(S.civic))
+    S.civic = { votes: [], campaigns: [], office: null };
+  if (!Array.isArray(S.civic.votes)) S.civic.votes = [];
+  if (!Array.isArray(S.civic.campaigns)) S.civic.campaigns = [];
+  if (S.creatorChannel && typeof S.creatorChannel === 'object') {
+    if (!Number.isFinite(Number(S.creatorChannel.followers))) S.creatorChannel.followers = 0;
+    if (!Number.isFinite(Number(S.creatorChannel.monthlyIncomeLocal))) S.creatorChannel.monthlyIncomeLocal = 0;
+    S.creatorChannel.followers = Math.max(0, Math.round(Number(S.creatorChannel.followers)));
+    S.creatorChannel.monthlyIncomeLocal = Math.max(0, Math.round(Number(S.creatorChannel.monthlyIncomeLocal)));
+  }
   if (!S.values) {
     S.values = { integrity: 60, familyDevotion: 65, ambitionDrive: 60 };
   }
@@ -3357,6 +3377,27 @@ function ensureExtendedStateInner(S, opts) {
   if (S.housing?.playerLease && typeof S.housing.playerLease === 'object'
     && !Array.isArray(S.housing.playerLease.damage))
     S.housing.playerLease.damage = [];
+  /* Weak17-E: a string or bare university record read "studying
+     at undefined", "Year undefined/undefined" and NaN months on
+     the life and education cards, and settlement threw writing
+     the prepaid flag onto a string. A record naming no
+     university or programme is no enrolment; a real one keeps
+     its numbers as numbers. A string awarded scholarship is
+     no award. */
+  if (S.education && typeof S.education === 'object') {
+    const uni = S.education.university;
+    if (uni && (typeof uni !== 'object' || Array.isArray(uni) || !uni.name || !uni.majorLabel)) {
+      S.education.university = null;
+      if (S.education.stage === 'university') S.education.stage = 'completed';
+    } else if (uni) {
+      for (const k of ['annualTuition', 'yearInProgram', 'totalYears', 'elapsedMonths', 'scholarshipPct'])
+        if (uni[k] !== undefined)
+          uni[k] = Number.isFinite(Number(uni[k])) ? Number(uni[k]) : 0;
+    }
+    const award = S.education.awardedScholarship;
+    if (award && (typeof award !== 'object' || Array.isArray(award) || !award.schId))
+      S.education.awardedScholarship = null;
+  }
   if (!Array.isArray(S.petMemorials)) S.petMemorials = [];
   S.petMemorials = S.petMemorials.filter(m => m && typeof m === 'object');
   for (const m of S.petMemorials) {
