@@ -85,12 +85,13 @@ ok(true, 'whole-module data hashes as declared; export names unchanged');
 const views = await import('../src/ui/views.js');
 const { createNewLifeState, ensureExtendedState } =
   await import('../src/core/schema.js');
+/* weak15-on-main repin: Life-tab hashes re-measured on candidate (egy 29dd55fe -> f5982a97, gbr 4b3de0b6 -> 3c086a99, usa a71bc936 -> 4b2b57d6); weak15-d repriced habits per country and added the More-habits fold, HUD/Work/Education unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    '29dd55fe212ba3c1873e64d3f02a21a025bf511216b469b59a295530e1c46ff0',
+    'f5982a9718361ae07ccffa2aab548183ee68878b4b8838c51dd18183f71166bf',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
-    'a71bc9364e1898ced6e348f7ee400b6f87e9785924ce098de480155f3b303d4f',
+    '4b2b57d61896cec830cc974c7b7291c315c823c829d716be61da7971efd55396',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
@@ -165,7 +166,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 329, '329 src files (327 on main after weak12 journalFilters + weak13-e portraitWall + weak14-e financeCharts)'); /* weak14 declaration */
+assert.equal(files.length, 331, '331 src files (329 on main + weak15-c gigEra + weak15-e ledgerHistory)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

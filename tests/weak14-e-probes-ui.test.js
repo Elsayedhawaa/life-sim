@@ -83,7 +83,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1890, `1890 balance probes (1770 base + 120 weak14-e), got ${probes.length}`);
+assert.equal(probes.length, 2010, `2010 balance probes (1770 base + 120 weak14-e + 120 weak15-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* The 25 overdraft/rent-arrears stack reds are cured: an explicit
    zero car-upkeep figure is a recorded zero again (only inherited
@@ -120,8 +120,8 @@ assert.equal(sha(leafLines.slice(10, 10 + 124).join('\n')),
   '322a70108a87f3fb896c51d74c40ef124fb047967f2359451fd28dc611ea8e54',
   'moved block text is byte-identical to base views.js lines 5260-5383');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8596,
-  'views.js is 8582 lines integrated (B/C/D views edits +2) plus the trailing newline (base 8698, block 124 out, stub 2 in, dedupe +4)');
+assert.equal(viewsLines.length, 8540,
+  'views.js is 8539 lines integrated plus the trailing newline (main 8595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 assert.deepEqual(leaf.financeBuckets([
   { year: 2025, month: 1, delta: 100 }, { year: 2025, month: 1, delta: -40 },
   { year: 2025, month: 2, delta: 50 },
@@ -321,7 +321,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1860, `1860 renders swept, got ${renders}`);
-assert.equal(buttons, 87100, `87100 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 87625, `87625 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1166, `1166 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

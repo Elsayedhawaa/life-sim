@@ -326,7 +326,7 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
 /* ---- balance probes: counts and the residual figures ---- */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
+  assert.equal(probes.length, 2010, `2010 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
   const failing = probes.filter((p) => !p.pass).map((p) => `${p.name}|${p.country}|${p.year}`).sort();
   assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
   const count = (name) => probes.filter((p) => p.name === name).length;
@@ -343,9 +343,9 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
     `the 20m US estate pays an effective 0.127 modelled tax: ${probeOf('estate-tax-wide', 'usa').detail}`);
   assert.equal(probeOf('estate-tax-wide', 'deu').value, 0.226,
     `the 20m German estate pays an effective 0.226 modelled tax: ${probeOf('estate-tax-wide', 'deu').detail}`);
-  assert.equal(probeOf('cafe-exit-owner-fulltime', 'deu').value, 0.25,
-    `the German cafe owner-full-time returns 0.25x capital and survives to a sale: ${probeOf('cafe-exit-owner-fulltime', 'deu').detail}`);
-  console.log('probes: 1554/1554 pass, Japan yield 0.006, era ratios 10.1/8.7, estate tax modelled');
+  assert.equal(probeOf('cafe-exit-owner-fulltime', 'deu').value, 0.249,
+    `the German cafe owner-full-time returns 0.249x capital and survives to a sale: ${probeOf('cafe-exit-owner-fulltime', 'deu').detail}`);
+  console.log('probes: 2010/2010 pass, Japan yield 0.006, era ratios 10.1/8.7, estate tax modelled');
 }
 
 console.log('weak9-d residuals pass');

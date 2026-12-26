@@ -72,7 +72,7 @@ const { familyTreeRows, renderFamilyTreeHtml } = await import('../src/ui/familyT
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
+assert.equal(probes.length, 2010, `2010 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -450,9 +450,9 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
 assert.equal(renders, 2970, `2970 renders swept, got ${renders}`);
-assert.equal(buttons, 132938, `132938 buttons inspected, got ${buttons}`); /* weak13/14 on main: new rendered controls (health, home, landlord, shop panels) */
+assert.equal(buttons, 133946, `133946 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 132938 -> 133946 measured (+1008 weak15 rendered controls: More-habits fold, gig/creator, insurance and daily-needs doors across the sweep) */
 assert.equal(inputs, 2327, `2327 inputs inspected, got ${inputs}`);
-assert.equal(disabledButtons, 32114, `32114 disabled buttons inspected, got ${disabledButtons}`);
+assert.equal(disabledButtons, 32124, `32124 disabled buttons inspected, got ${disabledButtons}`); /* weak15-on-main repin: 32114 -> 32124 measured (+10 disabled weak15 controls, locked doors naming their reason) */
 
 /* ---- named regressions ---- */
 /* An era-unsold furnish slot is a plain line, not an empty fold. */

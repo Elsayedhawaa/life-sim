@@ -78,7 +78,7 @@ const career = await import('../src/systems/careerEducationEngine.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 1890, `1890 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e), got ${probes.length}`);
+assert.equal(probes.length, 2010, `2010 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [], `no balance probe fails at its stated band; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;

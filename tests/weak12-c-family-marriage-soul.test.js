@@ -65,7 +65,7 @@ const kid = (s, wife, age = 8) => {
   const [wife] = marry(s); const child = kid(s, wife);
   assert.equal(initiateDivorce(s, wife.id, 'standard', { confirmed: true, custody: 'spouse' }).ok, true);
   const o = s.marriage.divorceOrders[0];
-  assert.ok(o.monthlySupport > 0); assert.equal(childFoodEquivalent(s), 3 / 14);
+  assert.ok(o.monthlySupport > 0); assert.equal(childFoodEquivalent(s), 0.8 * 3 / 14); /* weak15-d: an 8-year-old eats 0.8 of an adult basket, before the 3/14 custody share */
   o.arrears = 500;
   wife.alive = false;
   const exSavings = wife.career.savingsLocal || 0;
@@ -74,7 +74,7 @@ const kid = (s, wife, age = 8) => {
   assert.equal(wife.career.savingsLocal || 0, exSavings, 'dead savings record untouched');
   assert.equal(o.arrears, 500, 'arrears already owed stay on the record');
   assert.equal(o.active, false);
-  assert.equal(childFoodEquivalent(s), 1, 'child eats here full time once the other parent has died');
+  assert.equal(childFoodEquivalent(s), 0.8, 'child eats here full time once the other parent has died (0.8 age share, weak15-d)');
   const journals = s.journal.filter(j => j.text.includes('Child support with')).length;
   settleChildSupportMonth(s, 100000);
   assert.equal(s.journal.filter(j => j.text.includes('Child support with')).length, journals, 'ended support is named once');

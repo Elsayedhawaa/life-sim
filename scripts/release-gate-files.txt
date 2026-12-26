@@ -473,3 +473,8 @@ v624-one-runway.test.js
 v624-one-valuation.test.js
 v624-passport-issued-before-visas.test.js
 v624-run-rate-reads-the-settled-month.test.js
+weak15-a-investments-tax-pension-benefits.test.js
+weak15-b-insurance-claims.test.js
+weak15-c-tech-gig-creator.test.js
+weak15-d-daily-needs.test.js
+weak15-e-probes-ui.test.js

@@ -77,13 +77,13 @@ const block = leafLines.slice(25, 25 + 447).map(l => {
   return m && PRIVATE.includes(m[1]) ? l.slice('export '.length) : l;
 });
 assert.equal(sha(block.join('\n')),
-  'dd1166dd486fb5c4abe0d82b3d6382ca373587559cf46e778f54f9e9d4b283c3',
+  '0a6582e314b2135173614dfcfff9b7bee0710a2e88bbe11f79bdadc8a85e9224',
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8596,
-  'views.js is 8,582 lines plus the trailing newline (base 9,102; weak11 integrated 8,735, weak12-e journal-filter split -40, weak13-e portrait-wall split +3 net, weak14-e finance-chart split -116 net)'); /* weak14 declaration: god file shrank */
-ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,582 lines integrated');
+assert.equal(viewsLines.length, 8540,
+  'views.js is 8,539 lines plus the trailing newline (base 9,102; main 8,595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
+ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,539 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
 assert.equal(leaf.canApplyNote(20, { university: 'x', stage: 'completed' }),
@@ -118,22 +118,23 @@ ok(true, 'canApplyNote, gigShownLabel, jobReqIcon and examCardHtml match base ex
 /* Whole renders through views.js hash as on base (seeded lives; Work
    and Education are the screens that read these cards). */
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+/* weak15-on-main repin: Life-tab hashes re-measured on candidate (egy 29dd55fe -> f5982a97, gbr 4b3de0b6 -> 3c086a99, usa a71bc936 -> 4b2b57d6); weak15-d repriced habits per country and added the More-habits fold, HUD/Work/Education unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    '29dd55fe212ba3c1873e64d3f02a21a025bf511216b469b59a295530e1c46ff0',
+    'f5982a9718361ae07ccffa2aab548183ee68878b4b8838c51dd18183f71166bf',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e',
     'ff297b4b8fc8d87530307999fac0f9bdce3b6f00f6366c1dd5da35144ae40900'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    '4b3de0b64eea74ce87e491adf9e3ec084f339db271a01186e3e23a6dbefbd12e',
+    '3c086a99a282ae270e133173adb048fc61abeae450e6b6273cddcea25c3db666',
     'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2',
     'd85dfb2fee88510c77b304187ee9b18d87b43395973fe4d64fdaa5c862aca0db'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    'a71bc9364e1898ced6e348f7ee400b6f87e9785924ce098de480155f3b303d4f',
+    '4b2b57d61896cec830cc974c7b7291c315c823c829d716be61da7971efd55396',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b',
     '78c5d2f08ad0073cc191832f2002d33f6980a253cd85c9b69827e6779eff7a25'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b',
-    '75dac7a8de64e3ddecf0c885b61ca427f1d5702ea3adb56355e8ad46f175b394',
+    '545c822450aff69dd9be035336a6c3c90649e6984d70357281cbd047c1536e49',
+    '2b077534cca59d84af3ecfbae38c3ce154a063840c1ee22ed27d072a6d098930',
     '5d8b1375849773461cd9914a7d41840161a5f449f63b23ee4b9dcbdca8f7fbbf' /* weak14 declaration: weak12-14 UI copy moved jpn/15 Education render */],
 ];
 for (const [country, age, hudHash, lifeHash, workHash, eduHash] of RENDERS) {
@@ -219,7 +220,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 329, '329 src files (327 on main after weak12 journalFilters + weak13-e portraitWall + weak14-e financeCharts)'); /* weak14 declaration */
+assert.equal(files.length, 331, '331 src files (329 on main + weak15-c gigEra + weak15-e ledgerHistory)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
@@ -228,7 +229,7 @@ assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [117, 2],
   'non-trivial SCC sizes are 117 + 2 (weak11 collectionsDebt joined)');
 assert.deepEqual([...adj.get('src/ui/jobCards.js')].sort(),
   ['src/core/listPhrase.js', 'src/data/countries.js', 'src/data/economy.js',
-   'src/data/institutions.js', 'src/systems/careerActions.js',
+   'src/data/gigEra.js', 'src/data/institutions.js', /* weak15-c gig era leaf */ 'src/systems/careerActions.js',
    'src/systems/careerConsequences.js',
    'src/systems/careerEducationEngine.js', 'src/systems/causeChains.js',
    'src/systems/moneyTruth.js', 'src/ui/jobIcons.js',

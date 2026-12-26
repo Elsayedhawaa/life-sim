@@ -137,15 +137,16 @@ ok(true, 'pickDynamicBanner: all 21,546 matrix rows match the weak6 pin');
 
 /* Whole renders through views.js hash as on base (seeded lives). */
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
+/* weak15-on-main repin: Life-tab hashes re-measured on candidate (egy 29dd55fe -> f5982a97, gbr 4b3de0b6 -> 3c086a99, usa a71bc936 -> 4b2b57d6); weak15-d repriced habits per country and added the More-habits fold, HUD/Work/Education unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    '29dd55fe212ba3c1873e64d3f02a21a025bf511216b469b59a295530e1c46ff0'],
+    'f5982a9718361ae07ccffa2aab548183ee68878b4b8838c51dd18183f71166bf'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    '4b3de0b64eea74ce87e491adf9e3ec084f339db271a01186e3e23a6dbefbd12e'],
+    '3c086a99a282ae270e133173adb048fc61abeae450e6b6273cddcea25c3db666'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    'a71bc9364e1898ced6e348f7ee400b6f87e9785924ce098de480155f3b303d4f'],
+    '4b2b57d61896cec830cc974c7b7291c315c823c829d716be61da7971efd55396'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    '0ae2b239e6ce395095bfbc64d96a6ad96ebc213531f4bbbd95d7c53b6166b26b'],
+    '545c822450aff69dd9be035336a6c3c90649e6984d70357281cbd047c1536e49'],
 ];
 for (const [country, age, hudHash, lifeHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });

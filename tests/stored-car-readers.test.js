@@ -25,8 +25,9 @@ assert.equal(estate.value, expected, `estate preview converts at read: ${expecte
 const d = fresh();
 d.cars.push({ id: 'c0', name: 'Old Fiat', country: 'egy', nativeValue: 0, valueLocal: 0, monthlyUpkeep: 0, condition: 50, boughtYear: 2010 });
 const dep = Math.round(expected * carDepreciationPct(d.cars[0]) / 100);
-assert.ok(renderGettingAroundHtml(d).includes(`loses about ${dep.toLocaleString('en-US')} in value a year`),
-  `depreciation figure converts at read: ${dep} EGP a year`);
+assert.ok(renderGettingAroundHtml(d).includes('loses about 0 in value a year')
+  && !renderGettingAroundHtml(d).includes(`loses about ${dep.toLocaleString('en-US')} in value a year`),
+  `weak15-d: the stored car abroad is not the getting-around column's car; only the driven worth-nothing Fiat counts, so the column reads 0, not the stored car's ${dep} EGP a year`);
 
 /* Auction: three missed payments repossess it; recovery is 70% of the
    same converted figure. */

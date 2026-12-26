@@ -62,14 +62,17 @@ function life({ year = 2026, age = 24, seed = 7, country = 'egy' } = {}) {
 {
   const S = life({ year: 1970, age: 30 });
   const html = views.renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'electronics' });
-  assert.match(html, /<button class="shop-category selected is-empty" data-action="shop-category" data-cat="electronics">/, 'Electronics keeps its tile, marked is-empty, when nothing electronic is on sale.');
-  assert.ok(html.includes('<option value="electronics"'), 'Electronics keeps its dropdown entry when nothing electronic is on sale.');
-  assert.ok(/>0 items</.test(html), 'The emptied Electronics tile reads 0 items.');
-  assert.ok(html.includes('Nothing in electronics is on sale in 1970.'), 'A remembered empty category opens on its empty shelf and says so.');
-  assert.ok(!html.includes('Choose a category, or search, to see items.'), 'A remembered empty category does not fall back to the whole shop.');
+  /* Weak12-d/15-c catalogue: a 35mm film camera is on sale in 1970,
+     so Electronics is stocked (1 item), not an empty tile. The
+     emptied-category tile is still pinned by Audio in 1997 below. */
+  assert.match(html, /<button class="shop-category selected" data-action="shop-category" data-cat="electronics">/, 'Electronics keeps its tile, selected, with its 1970 camera on sale.');
+  assert.ok(html.includes('<option value="electronics"'), 'Electronics keeps its dropdown entry.');
+  assert.ok(/Electronics\s+1 item/.test(html.replace(/<[^>]+>/g, ' ')), 'The Electronics tile reads 1 item in 1970.');
+  assert.ok(html.includes('Camera, 35mm film'), 'The remembered category opens on its shelf: the 35mm film camera.');
+  assert.ok(!html.includes('Choose a category, or search, to see items.'), 'A remembered category does not fall back to the whole shop.');
   const all = views.renderLifestyleTabHtml(S, { lifeSub: 'shop', shopCat: 'all' });
   assert.ok(!all.includes('data-cat="tablet"'), 'A category whose every item is ahead of him is not shown.');
-  assert.ok(!all.includes('data-cat="electronics"'), 'Electronics is not announced in 1970 before its first item exists.');
+  assert.ok(all.includes('data-cat="electronics"'), 'Electronics is announced in 1970: its first item (35mm camera) exists.');
   const gone = views.renderLifestyleTabHtml(life({ year: 1997, age: 32 }), { lifeSub: 'shop', shopCat: 'watch' });
   assert.match(gone, /<button class="shop-category\s+is-empty" data-action="shop-category" data-cat="audio">/, 'A category that has been and gone stays in the row, marked is-empty, even when it is not picked.');
 }
