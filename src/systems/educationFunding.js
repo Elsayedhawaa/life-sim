@@ -218,6 +218,13 @@ function localServiceAnnual(country,year,usdAnchor){
 export const CHILD_DEGREES=['BSc Computer Science','BEng Civil Engineering','MBBS Medicine',
  'BCom Accounting','BA Law','BSc Pharmacy','BEd Education','BA Business Administration',
  'BSc Nursing','BA Architecture'];
+/* Weak16-A: a child could enrol for a computer-science degree in 1965.
+   Modelled availability, like the clinic era table. */
+const CHILD_DEGREE_FROM_YEAR={'BSc Computer Science':1970};
+export function childDegreeAvailable(S,degree){
+ const from=CHILD_DEGREE_FROM_YEAR[degree];
+ return !from||S.year>=from;
+}
 /* The degree is chosen, never rolled: the quote names the chosen degree
    (the child's recorded choice, or the one picked on the screen), and
    enrolment records exactly that degree through to graduation. */
@@ -229,13 +236,15 @@ export function childCourseQuote(S,childId,degreeChoice=null){
  const uni=unis.length?unis[Math.abs((S.seed||0)+childId.length)%unis.length]:null;
  const wanted=degreeChoice||ch.chosenDegree||ch.education?.intendedDegree||null;
  if(wanted&&!CHILD_DEGREES.includes(wanted))return null;
- const degree=wanted||CHILD_DEGREES[0];
+ if(wanted&&!childDegreeAvailable(S,wanted))return null;
+ const degree=wanted||CHILD_DEGREES.find(d=>childDegreeAvailable(S,d))||CHILD_DEGREES[0];
  return{annual:Math.round(annual),monthly:Math.round(annual/12),country,
   degree,university:uni?uni.name:null};
 }
 export function enrollChildCourse(S,childId,degreeChoice=null){
  const ch=S.people[childId];
  if(degreeChoice&&!CHILD_DEGREES.includes(degreeChoice))return{ok:false,msg:'Choose a degree from the list; no degree is picked at random.'};
+ if(degreeChoice&&!childDegreeAvailable(S,degreeChoice))return{ok:false,msg:degreeChoice+' is not a degree on offer in '+S.year+' (modelled from '+CHILD_DEGREE_FROM_YEAR[degreeChoice]+').'};
  const q=childCourseQuote(S,childId,degreeChoice);if(!q)return{ok:false,msg:'This course is available for your living children aged 18 to 30.'};
  if(ch.parentFundedCourse)return{ok:false,msg:'A course is already active or completed.'};
  const fund=convertCurrency(ch.educationFund?.balance||0,ch.educationFund?.country||q.country,S.country,S.year);
@@ -283,9 +292,11 @@ export function childSchoolQuote(S,childId,tier='standard'){
     stay eligible up to two months longer. That was measured and ruled intended; do not shorten this date to end
     support earlier, and do not change the support rule to match a shorter date. */
  const intake=nextIntake(S),start=intake.year*12+SCHOOL_INTAKE_MONTH;
- const systemLabel=tier==='international'?'International school'
-  :{egy:'Egyptian national school',gbr:'State school',usa:'Public school',deu:'Staatliche Schule',
-    sau:'Saudi national school',uae:'UAE national school'}[country]||'Local school';
+ /* Weak16-A: the paid standard year called itself the state/public/
+    national school while naming a fee-charging school (Harrow, Dalton)
+    and charging for it; the free state place is the default in
+    tickChildSchooling. This tier is a paid local school, and says so. */
+ const systemLabel=tier==='international'?'International school':'Paid local school';
  const stageInfo=childSchoolStage(ch.age);
  const schools=getSchoolsFor(country,S.year).filter(x=>(tier==='international'
    ?/international/i.test(x.name+x.tier):x.tier!=='international')
@@ -348,6 +359,30 @@ export function enrollChildSchoolYear(S,childId,tier='standard'){
     intake month and the two months before it, and nowhere else in the year. A player who tries
     mid-term is told the date to come back rather than refused without a reason. */
  if(!schoolPlaceOpensNow(S)){const n=nextIntake(S);return{ok:false,msg:'School places are arranged for the '+n.monthName+' intake, and the next one is '+n.monthsUntil+' months away. A child joins at the intake, not mid-term.'};}
+ /* Upgrading a paid local year to international for the same intake
+    pays the difference, once, and gains the difference in effect. A
+    downgrade refunds nothing and is refused in words. */
+ const existing=ch.schoolEnrollment;
+ if(existing?.until>q.from&&existing.from===q.from&&existing.tier!==tier){
+  if(!(existing.tier==='standard'&&tier==='international'))
+   return{ok:false,msg:'This school year is already paid at the higher tier; moving down refunds nothing, so it stays as paid.'};
+  const alreadyPaid=Math.round(convertCurrency(existing.paidLocal||0,existing.paymentCountry||S.country,S.country,S.year));
+  const difference=q.cost-alreadyPaid;
+  if(difference<=0)return{ok:false,msg:'This school year is already paid; no extra charge.'};
+  if(S.money.cash<difference)return{ok:false,msg:'Upgrading to the international year costs the difference, '+formatMoney(difference,S.country)+' (modelled). Not enough cash.'};
+  walletMove(S,-difference,'International school upgrade for '+ch.firstName,'education');
+  const effectAlreadyApplied=ch.schoolEffectFor===existing.from;
+  ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:q.systemLabel};
+  ch.schoolHistory??=[];ch.schoolHistory.push({...ch.schoolEnrollment,upgradeDifference:difference});
+  delete ch.schoolWaitingList;
+  if(effectAlreadyApplied){
+   const extra=CHILD_SCHOOL_TIER_EFFECT.international.examStanding-CHILD_SCHOOL_TIER_EFFECT.standard.examStanding;
+   ch.schoolExamStanding=Math.min(100,(ch.schoolExamStanding??70)+extra);
+   if(ch.vitals)ch.vitals.smarts=Math.min(100,(ch.vitals.smarts||50)+CHILD_SCHOOL_TIER_EFFECT.international.smarts);
+  }
+  recordJournal(S,'Upgraded '+ch.firstName+' to the international school year from '+q.intakeMonth+' '+q.intakeYear+', paying the '+formatMoney(difference,S.country)+' difference (modelled).','family');
+  return{ok:true,msg:'Upgraded to the international year for the '+formatMoney(difference,S.country)+' difference (modelled).'};
+ }
  if(ch.schoolEnrollment?.until>q.from)return{ok:false,msg:'This school year is already paid; no extra charge.'};
  if(S.money.cash<q.cost)return{ok:false,msg:'Not enough cash to pay the school year ahead.'};
  walletMove(S,-q.cost,'Prepaid '+tier+' school year for '+ch.firstName,'education');
@@ -370,14 +405,25 @@ export function tickChildSchooling(S){
   if(paid){const st=childSchoolStage(ch.age);ch.schooling={status:'paid',schoolName:ch.schoolEnrollment.schoolName||null,
     systemLabel:ch.schoolEnrollment.systemLabel||null,examLabel:ch.schoolEnrollment.examLabel||null,
     stage:ch.schoolEnrollment.stage||st?.stage||null,stageLabel:ch.schoolEnrollment.stageLabel||st?.label||null};
-   /* The tier effect lands once per school year, in the intake term,
-      never once per monthly tick. */
-   if(ch.schoolEffectYear!==S.year&&now>=ch.schoolEnrollment.from){ch.schoolEffectYear=S.year;
+   /* The tier effect lands once per PAID school year, keyed to the
+      enrollment's own start. Weak16-A: it was keyed to the calendar
+      year, so a September-to-August year paid once and gained twice -
+      once in the autumn, again in January. A legacy record with only
+      the calendar year is read as already applied for this enrollment. */
+   const intakeYear=Math.floor((ch.schoolEnrollment.from-1)/12);
+   if(ch.schoolEffectFor==null&&ch.schoolEffectYear>=intakeYear&&ch.schoolEffectYear<=intakeYear+1)ch.schoolEffectFor=ch.schoolEnrollment.from;
+   if(ch.schoolEffectFor!==ch.schoolEnrollment.from&&now>=ch.schoolEnrollment.from){ch.schoolEffectFor=ch.schoolEnrollment.from;ch.schoolEffectYear=S.year;
     const eff=CHILD_SCHOOL_TIER_EFFECT[ch.schoolEnrollment.tier]||CHILD_SCHOOL_TIER_EFFECT.standard;
     ch.schoolExamStanding=Math.min(100,(ch.schoolExamStanding??70)+eff.examStanding);
     if(eff.smarts&&ch.vitals)ch.vitals.smarts=Math.min(100,(ch.vitals.smarts||50)+eff.smarts);}
    continue;}
-  if(ch.schooling?.checkedYear===S.year)continue;
+  /* The free-local slip is once per school year (September to August),
+     not once per calendar year: January used to slip a child a second
+     time inside the same school year. */
+  const schoolYearStart=(S.month||1)>=SCHOOL_INTAKE_MONTH?S.year*12+SCHOOL_INTAKE_MONTH:(S.year-1)*12+SCHOOL_INTAKE_MONTH;
+  const startYear=Math.floor((schoolYearStart-1)/12);
+  if(ch.schooling?.checkedFor==null&&ch.schooling?.checkedYear>=startYear&&ch.schooling?.checkedYear<=startYear+1)ch.schooling.checkedFor=schoolYearStart;
+  if(ch.schooling?.checkedFor===schoolYearStart)continue;
   const country=ch.residenceCountry||S.country;
   const st=childSchoolStage(ch.age);
   const fits=x=>stageSchoolFits(x.name,st.stage)&&schoolGenderFits(x.name,ch.gender);
@@ -386,7 +432,7 @@ export function tickChildSchooling(S){
   const school=schools[0]||getSchoolsFor(country,S.year).filter(fits)[0]||null;
   const lapsed=!!ch.schoolEnrollment;
   const plainName=st.stage==='primary'?'the local primary school':st.stage==='middle'?'the local middle school':'the local secondary school';
-  ch.schooling={status:'free_local',checkedYear:S.year,
+  ch.schooling={status:'free_local',checkedYear:S.year,checkedFor:schoolYearStart,
     schoolName:school?school.name:plainName,systemLabel:'Free local school',
     stage:st.stage,stageLabel:st.label,
     examLabel:ch.age>=16?'Final school exams':'School exams'};

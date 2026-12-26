@@ -36,6 +36,7 @@ import {
   onsetWeight
 } from './mortalityModel.js';
 import { adjustCreditScore } from './creditScoreScale.js';
+import { climateMonth } from '../data/seasonCalendar.js';
 
 /* ============================================================================
    1. HEALTH, HOSPITALS, EXTREME-STAT CRISES & MORTALITY
@@ -439,6 +440,43 @@ export function runDiagnosticTestOrMed(S, kind, id) {
     recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. It covers ${rxPeriodLabel(period)}; refill due ${rxPeriodLabel(period+1)}. No automatic refill.`,'health');
   }
   return {ok:true,msg:kind==='test'?'Screening done, no treatment effect.':'Prescription course filled for matching conditions.'};
+}
+
+/* Weak16-D: the month's sky reaches the body, bounded and by
+   mechanism. Heat bites the old and the heart/diabetes conditions,
+   dust and smoke bite asthma/COPD, a cold snap bites the old; a
+   managed condition is adaptation and takes no health hit. Everyone
+   else just has a harder month (stress, capped). No condition is
+   created, nobody dies of a weather roll, and the same month ticked
+   twice is ticked once. Frequencies are the modelled climate table. */
+export function tickClimateHealth(S) {
+  const idx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+  if (S._climateHealthAt === idx) return null;
+  S._climateHealthAt = idx;
+  const hazard = climateMonth(S, 'health');
+  if (!hazard || !hazard.health || !S.player?.vitals) return null;
+  const age = Number(S.player.age) || 0;
+  const conds = Array.isArray(S.medical?.conditions) ? S.medical.conditions : [];
+  const has = ids => conds.find(c => c && ids.includes(c.id));
+  const relevant = hazard.health === 'heat' ? has(['heart_disease', 'heart_attack', 'hypertension', 'type2_diabetes', 'ckd'])
+    : hazard.health === 'air' ? has(['asthma', 'copd'])
+    : has(['arthritis', 'heart_disease', 'copd']);
+  const vulnerable = age >= 65 || !!relevant;
+  const adapted = !!(relevant && relevant.managed);
+  if (vulnerable && !adapted) {
+    S.player.vitals.health = clamp((S.player.vitals.health ?? 70) - 1);
+    S.player.vitals.stress = clamp((S.player.vitals.stress || 0) + 2);
+    recordJournalCapped(S, 'climate_health', [
+      `The ${hazard.label.toLowerCase()} this month was hard on you${relevant ? ` with your ${String(relevant.label || relevant.id).toLowerCase()}` : ' at your age'}. You kept indoors and took it slowly.`,
+      `A ${hazard.label.toLowerCase()} month, and your body felt it. Rest, fluids, and no heroics.`
+    ], 'health', 3);
+  } else if ((S.player.vitals.stress || 0) < 85) {
+    S.player.vitals.stress = clamp((S.player.vitals.stress || 0) + 1);
+    if (adapted) recordJournalCapped(S, 'climate_health_managed', [
+      `The ${hazard.label.toLowerCase()} came, and your managed ${String(relevant.label || relevant.id).toLowerCase()} stayed settled. The routine is doing its work.`
+    ], 'health', 3);
+  }
+  return hazard;
 }
 
 export function tickHealthAndMortalityYearly(S) {
@@ -1791,9 +1829,9 @@ export function buildCriticalAdmissionScene(S,snapshot){
     where it is. Existing conditions are cured by neither. */
  q.privateFee ??= Math.round(eraLocalCost(getCountry(S.country).healthcare.checkup2026*8,S.country,S.year));
  const answered=st=>{st.medical.emergencyAidHistory??=[];return st.medical.emergencyAidHistory.some(r=>r.key===q.key);};
- return{key:q.key,baseId:q.key,maxPerLife:1,category:'health',title:'Emergency Aid ('+q.year+')',criticalAdmissionSnapshot:q,text:`Free emergency aid restores a minimum health level and charges no cash. Private emergency care costs ${formatMoney(q.privateFee,q.country)} ${MODELLED_MARK} and restores more. Refusing aid leaves your health where it is. Existing conditions are not cured either way.`,choices:[
+ return{key:q.key,baseId:q.key,maxPerLife:1,category:'health',title:'Emergency Aid ('+q.year+')',criticalAdmissionSnapshot:q,text:`Free emergency aid restores a minimum health level and charges no cash. Private emergency care costs ${formatMoney(q.privateFee,q.country)} and restores more. Refusing aid leaves your health where it is. Existing conditions are not cured either way.`,choices:[
   {label:'Accept emergency aid · free',effect:st=>{if(answered(st))return;st.medical.emergencyAidHistory.push({key:q.key,year:st.year,month:st.month,cost:0});st.player.vitals.health=Math.max(42,st.player.vitals.health);st.player.vitals.stress=clamp(st.player.vitals.stress-15);recordJournalCapped(st,'emergency_aid',['Received free emergency aid. Existing medical conditions and treatment plans remain.','Emergency aid got you back on your feet. Your conditions and treatment plans are unchanged.','You were treated under emergency aid at no cost. Nothing about your long-term care changed.','A clinic took you in and the aid covered it. Your ongoing conditions are as they were.','Emergency aid paid for your care. The longer-term problems still need their own treatment.'],'health',3);}},
-  {label:`Pay for private emergency care · ${formatMoney(q.privateFee,q.country)} ${MODELLED_MARK}`,available:st=>st.country===q.country&&st.money.cash>=q.privateFee,lockReason:'Not enough cash for private emergency care',effect:st=>{if(answered(st)||st.country!==q.country||st.money.cash<q.privateFee)return;st.medical.emergencyAidHistory.push({key:q.key,year:st.year,month:st.month,cost:q.privateFee,private:true});walletMove(st,-q.privateFee,'Private emergency care','medical');st.player.vitals.health=Math.max(58,st.player.vitals.health);st.player.vitals.stress=clamp(st.player.vitals.stress-10);recordJournal(st,`You paid ${formatMoney(q.privateFee,q.country)} for private emergency care. It restored more than the free aid would have, and your existing conditions still need their own treatment.`,'health');}},
+  {label:`Pay for private emergency care · ${formatMoney(q.privateFee,q.country)}`,available:st=>st.country===q.country&&st.money.cash>=q.privateFee,lockReason:'Not enough cash for private emergency care',effect:st=>{if(answered(st)||st.country!==q.country||st.money.cash<q.privateFee)return;st.medical.emergencyAidHistory.push({key:q.key,year:st.year,month:st.month,cost:q.privateFee,private:true});walletMove(st,-q.privateFee,'Private emergency care','medical');st.player.vitals.health=Math.max(58,st.player.vitals.health);st.player.vitals.stress=clamp(st.player.vitals.stress-10);recordJournal(st,`You paid ${formatMoney(q.privateFee,q.country)} for private emergency care. It restored more than the free aid would have, and your existing conditions still need their own treatment.`,'health');}},
   {label:'Refuse aid and rest at home',effect:st=>{if(answered(st))return;st.medical.emergencyAidHistory.push({key:q.key,year:st.year,month:st.month,cost:0,refused:true});st.player.vitals.stress=clamp(st.player.vitals.stress+5);recordJournal(st,'You refused emergency aid and rested at home. Your health stayed where it was, and your conditions still need their own treatment.','health');}}
  ]};
 }

@@ -44,6 +44,7 @@
    ========================================================================== */
 
 import { residentialGrossYield } from '../data/residentialYields.js';
+import { hazardMonths, climateTrend } from '../data/seasonCalendar.js';
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, createPerson, recordJournal, walletMove, moveBalance, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair, MONTH_NAMES, propertyDebtPrincipalLocal } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, missingCountry } from '../data/countries.js';
@@ -406,11 +407,14 @@ export const HOME_ACCIDENTS = [
   { key: 'electrical', label: 'Electrical fault', pctOfValue: 0.015, condHit: 6, tenantCaused: false },
   { key: 'tenant_damage', label: 'Tenant damage', pctOfValue: 0.01, condHit: 5, tenantCaused: true }
 ];
-/* Country weight per accident (estimate). Missing country = 1. */
+/* Country weight per accident (modelled estimate). Weak16-D: every
+   country has a flood/storm/burst-pipe row now - a missing row used
+   to read as weight 1, so a Singapore flat flooded like a Dutch one
+   and a Canadian one stormed like a Floridian one. */
 const ACCIDENT_COUNTRY = {
-  flood: { egy: 0.3, sau: 0.2, uae: 0.2, nld: 1.4, bra: 1.4, ind: 1.4, jpn: 1.3, gbr: 1.2, deu: 1.2, che: 0.7 },
-  burst_pipe: { can: 1.6, swe: 1.5, deu: 1.3, gbr: 1.3, nld: 1.3, che: 1.3, usa: 1.2, egy: 0.6, sau: 0.5, uae: 0.5, ind: 0.7, bra: 0.7 },
-  storm: { usa: 1.6, aus: 1.4, jpn: 1.4, bra: 1.2, ind: 1.2, gbr: 1.1, egy: 0.3, sau: 0.4, uae: 0.4, che: 0.5, deu: 0.7 },
+  flood: { egy: 0.3, sau: 0.2, uae: 0.2, gbr: 1.2, usa: 1.1, deu: 1.2, can: 1.0, aus: 1.1, jpn: 1.3, nld: 1.4, fra: 1.1, ita: 1.0, sgp: 1.2, bra: 1.4, ind: 1.4, che: 0.7, swe: 0.8, tur: 1.0 },
+  burst_pipe: { egy: 0.6, sau: 0.5, uae: 0.5, gbr: 1.3, usa: 1.2, deu: 1.3, can: 1.6, aus: 0.7, jpn: 1.0, nld: 1.3, fra: 1.1, ita: 0.9, sgp: 0.5, bra: 0.7, ind: 0.7, che: 1.3, swe: 1.5, tur: 1.0 },
+  storm: { egy: 0.3, sau: 0.4, uae: 0.4, gbr: 1.1, usa: 1.6, deu: 0.7, can: 0.9, aus: 1.4, jpn: 1.4, nld: 0.9, fra: 0.8, ita: 0.8, sgp: 0.5, bra: 1.2, ind: 1.2, che: 0.5, swe: 0.7, tur: 0.7 },
   theft: { bra: 1.3, ind: 1.1, egy: 1.1, jpn: 0.6, che: 0.7, swe: 0.8, sau: 0.7, uae: 0.7 },
   fire: { usa: 1.1, ind: 1.2, egy: 1.1, jpn: 0.9, deu: 0.9 },
   electrical: { egy: 1.2, ind: 1.2, bra: 1.1, tur: 1.1, deu: 0.8, che: 0.8, jpn: 0.9 }
@@ -450,8 +454,30 @@ export function homeAccidentWeights(S, prop) {
     }
     if (spec.key === 'electrical') w *= year < 1980 ? 1.8 : year < 2000 ? 1.3 : year >= 2020 ? 0.8 : 1;
     if (spec.key === 'fire') w *= year < 1980 ? 1.4 : year >= 2020 ? 0.9 : 1;
-    if (spec.key === 'flood' || spec.key === 'storm') w *= year >= 2010 ? 1.15 : 1;
-    return { ...spec, weight: Math.round(w * 1000) / 1000 };
+    /* Weak16-D: weather damage has a season. A flood used to weigh
+       the same in a dry January as in monsoon July, and a burst pipe
+       the same in August as in a Canadian February. The months come
+       from the one climate table the shop's sky reads. In season the
+       weight rises, out of season it falls - it never reaches zero,
+       because a pipe can burst and a river can rise in any month. */
+    const month = Math.min(12, Math.max(1, Number(S.month) || 1));
+    if (spec.key === 'flood') w *= hazardMonths(cid, ['heavy_rain', 'monsoon_rain', 'storm', 'cold_rain']).includes(month) ? 1.8 : 0.35;
+    if (spec.key === 'storm') w *= hazardMonths(cid, ['storm']).includes(month) ? 1.9 : 0.3;
+    if (spec.key === 'burst_pipe') {
+      const cold = hazardMonths(cid, ['cold_snap']);
+      if (cold.length) w *= cold.includes(month) ? 1.6 : 0.7;
+    }
+    /* Era: wet hazards trend gradually (the climate table's trend,
+       1.00 in 2026), not a cliff at 2010. */
+    if (spec.key === 'flood' || spec.key === 'storm') w *= climateTrend('wet', year);
+    /* Adaptation the player paid for (fixDamage 'adapt'): protection
+       against this hazard cuts both how often it bites and how hard. */
+    const adapted = !!(prop.climateProtection && prop.climateProtection[spec.key]);
+    if (adapted) w *= 0.45;
+    return { ...spec, adapted,
+      pctOfValue: adapted ? spec.pctOfValue * 0.6 : spec.pctOfValue,
+      condHit: adapted ? Math.max(1, Math.ceil(spec.condHit * 0.6)) : spec.condHit,
+      weight: Math.round(w * 1000) / 1000 };
   }).filter(x => x.weight > 0);
 }
 /* Monthly chance of one accident (estimate). One open accident at a
@@ -468,6 +494,21 @@ export function homeAccidentMonthlyChance(S, prop) {
   chance *= cond < 40 ? 2.4 : cond < 60 ? 1.7 : 1;
   chance *= occ === 'empty' ? 1.3 : occ === 'tenanted' ? 1.1 : 1;
   return Math.min(0.015, chance);
+}
+/* Weak16-D relief: a flood or storm at an uninsured home whose owner
+   cannot cover the repair draws modelled state/charity relief - a
+   share of the bill, never the whole bill, and never beside an
+   insurance claim (the same damage is not paid twice). A household
+   that can pay, or holds cover, gets none: relief follows need and
+   the absence of cover, not the dice. Shares are modelled. */
+const RELIEF_SHARE = { egy: 0.15, ind: 0.15, bra: 0.2, tur: 0.2, sau: 0.2, uae: 0.2 };
+export function disasterReliefFor(S, prop, key, costLocal, claimLocal) {
+  if (key !== 'flood' && key !== 'storm') return 0;
+  if ((Number(claimLocal) || 0) > 0) return 0;
+  const cost = Math.max(0, Number(costLocal) || 0);
+  if (!(cost > 0) || (Number(S.money?.cash) || 0) >= cost) return 0;
+  const share = RELIEF_SHARE[prop.country || S.country] ?? 0.3;
+  return Math.round(cost * share);
 }
 /* Record one accident: damage record, journal line, repair choice.
    Money moves only when the player chooses a repair (fixDamage). */
@@ -487,10 +528,24 @@ export function recordHomeAccident(S, prop, key) {
   L.lastAccidentIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
   prop.conditionPct = Math.max(CONDITION_FLOOR_PCT, (prop.conditionPct ?? 100) - spec.condHit);
   const claim = insuranceClaimFor(S, prop, dmg);
-  const coverNote = spec.tenantCaused
+  /* Relief is stamped at the damage, like cover: getting richer or
+     poorer afterwards does not rewrite it, and an old save's damage
+     (no stamp) simply has none. */
+  dmg.reliefLocal = disasterReliefFor(S, prop, spec.key, costLocal, claim);
+  const reliefNote = dmg.reliefLocal > 0
+    ? ` Relief covers ${formatMoney(dmg.reliefLocal, S.country)} of a proper repair (modelled), because there is no cover and the bill is more than the cash in hand.`
+    : '';
+  /* Living through it is felt, bounded: a flooded or storm-hit home
+     you live in is a bad month, not a ruined life. */
+  const livedIn = accidentOccupancy(S, prop, L) === 'lived-in';
+  if (livedIn && ['flood', 'storm', 'fire'].includes(spec.key) && S.player?.vitals) {
+    S.player.vitals.stress = clamp((S.player.vitals.stress || 0) + 4);
+    S.player.vitals.happiness = clamp((S.player.vitals.happiness ?? 50) - 3);
+  }
+  const coverNote = (spec.tenantCaused
     ? 'Tenant damage: it comes from the deposit, not insurance.'
     : insuranceClaimWords(S, prop, dmg)
-      || 'No cover pays for this. A proper repair is your bill in full. Basic home insurance would cover the next accident, not this one.';
+      || 'No cover pays for this. A proper repair is your bill in full. Basic home insurance would cover the next accident, not this one.') + reliefNote;
   recordJournal(S, `${spec.label} at ${prop.name}. Proper repair ${formatMoney(costLocal, S.country)}. ${coverNote}`, 'housing');
   const cheap = Math.round(costLocal * 0.4);
   queueScene(S, decorateLandlordScene(S, {
@@ -504,6 +559,10 @@ export function recordHomeAccident(S, prop, key) {
         effect: () => fixDamage(S, prop.id, dmg.id, 'full') },
       { label: `Fix it cheaply (${formatMoney(cheap, S.country)}, no insurance, may break again)`,
         effect: () => fixDamage(S, prop.id, dmg.id, 'cheap') },
+      ...((spec.key === 'flood' || spec.key === 'storm') && !spec.adapted
+        ? [{ label: `Fix it and protect against the next one (${formatMoney(Math.round(costLocal * 1.25), S.country)}: ${spec.key === 'flood' ? 'flood barriers and raised electrics' : 'roof ties and storm shutters'}, modelled)`,
+            effect: () => fixDamage(S, prop.id, dmg.id, 'adapt') }]
+        : []),
       { label: 'Leave it for now (condition falls)', effect: () => fixDamage(S, prop.id, dmg.id, 'ignore') },
       ...(claim > 0 || spec.tenantCaused ? [] : [{ label: 'Take out basic home insurance for next time (it does not pay for this damage)', effect: (st) => { const r = setPropertyInsurance(st, prop.id, 'basic'); recordJournal(st, r?.ok ? `Basic home insurance taken out on ${prop.name} for the next accident. This damage is still your bill.` : `Basic home insurance could not be taken out on ${prop.name}: ${r?.msg || 'not available'}.`, 'housing'); } }])
     ]
@@ -2921,11 +2980,28 @@ export function fixDamage(S, propId, damageId, mode) {
   if (d.status !== 'open' && d.status !== 'ignored') return { ok: false, msg: 'That damage is already fixed.' };
   if (d.status === 'ignored' && mode === 'ignore') return { ok: false, msg: 'That damage is already left unfixed. Fix it properly or cheaply when you are ready.' };
   const t = L.tenant;
-  if (mode === 'full') {
-    if ((Number(S.money?.cash) || 0) < d.costLocal) {
-      return { ok: false, msg: `A proper fix costs ${formatMoney(d.costLocal, S.country)}, not enough cash.` };
+  if (mode === 'full' || mode === 'adapt') {
+    /* Weak16-D: 'adapt' is a proper fix plus protection against the
+       next flood/storm, quoted at 125% of the repair and charged at
+       exactly that. Relief stamped at the damage is credited once;
+       the cash gate is the charge less relief, so relief can actually
+       be used by the household it was stamped for. Insurance still
+       pays on the repair itself, never on the upgrade. */
+    const adapt = mode === 'adapt' && (d.key === 'flood' || d.key === 'storm');
+    const charge = adapt ? Math.round(d.costLocal * 1.25) : d.costLocal;
+    const relief = d.reliefPaidLocal ? 0 : Math.min(Math.max(0, Number(d.reliefLocal) || 0), charge);
+    if ((Number(S.money?.cash) || 0) < charge - relief) {
+      return { ok: false, msg: `A proper fix costs ${formatMoney(charge, S.country)}${relief > 0 ? `, relief covers ${formatMoney(relief, S.country)} of it` : ''}, not enough cash.` };
     }
-    walletMove(S, -d.costLocal, `Repair: ${d.label} at ${prop.name}`, 'housing');
+    walletMove(S, -charge, adapt ? `Repair and ${d.key} protection: ${d.label} at ${prop.name}` : `Repair: ${d.label} at ${prop.name}`, 'housing');
+    if (relief > 0) {
+      walletMove(S, relief, `Disaster relief toward repair: ${d.label} at ${prop.name}`, 'housing');
+      d.reliefPaidLocal = relief;
+      recordJournal(S, `Relief paid ${formatMoney(relief, S.country)} toward the ${d.label.toLowerCase()} repair at ${prop.name} (modelled).`, 'housing');
+    }
+    if (adapt) {
+      prop.climateProtection = { ...(prop.climateProtection || {}), [d.key]: true };
+    }
     /* Batch47 playtest: tenant damage "comes from the deposit" in
        every sentence, but fixing it now charged the owner in full
        and the tenant later got the whole deposit back. The deposit
@@ -2950,23 +3026,28 @@ export function fixDamage(S, propId, damageId, mode) {
       recordJournal(S, `Insurance claim paid: your ${b.coverLabel.toLowerCase()} on ${prop.name} paid ${formatMoney(claim, S.country)} of the ${formatMoney(d.costLocal, S.country)} repair (${b.sharePct}% after the first ${formatMoney(b.excessLocal, S.country)} you pay yourself, the excess). Your share was ${formatMoney(b.yourShareLocal, S.country)}.`, 'housing');
     }
     d.status = 'fixed';
-    prop.conditionPct = clamp((prop.conditionPct ?? 100) + 2, 0, 100);
+    prop.conditionPct = clamp((prop.conditionPct ?? 100) + (adapt ? 4 : 2), 0, 100);
     if (t) t.relationship = clamp(t.relationship + 3);
     /* v676b - MAINTENANCE ON A BUILDING IS NOT A MOMENT IN HIS LIFE (parent ruling, 5 Dec 2026): it says its piece in the
        repair log, where it can be read, and it is not a page with Cherish, Proud and Regret under it. */
-    noteRepair(S, `Fixed ${d.label.toLowerCase()} at ${prop.name} properly (${formatMoney(d.costLocal, S.country)}${depositPaid > 0 ? `, the tenant's deposit paid ${formatMoney(depositPaid, S.country)} of it` : ''}).`, 'fixed-properly:' + prop.name);
-    return { ok: true, msg: claim > 0
-      ? `Fixed properly for ${formatMoney(d.costLocal, S.country)}. Insurance paid ${formatMoney(claim, S.country)} of it back, so you paid ${formatMoney(d.costLocal - claim, S.country)}.`
-      : depositPaid > 0
-        ? `Fixed properly for ${formatMoney(d.costLocal, S.country)}. The tenant's deposit paid ${formatMoney(depositPaid, S.country)} of it, so you paid ${formatMoney(d.costLocal - depositPaid, S.country)}.`
-        : `Fixed properly for ${formatMoney(d.costLocal, S.country)}.` };
+    noteRepair(S, `Fixed ${d.label.toLowerCase()} at ${prop.name} properly (${formatMoney(charge, S.country)}${depositPaid > 0 ? `, the tenant's deposit paid ${formatMoney(depositPaid, S.country)} of it` : ''}).`, 'fixed-properly:' + prop.name);
+    const back = claim + relief + depositPaid;
+    const adaptNote = adapt ? ` ${prop.name} is now protected against the next ${d.key}: it should bite less often and less hard.` : '';
+    return { ok: true, msg: (back > 0
+      ? `Fixed properly for ${formatMoney(charge, S.country)}. ${[claim > 0 ? `Insurance paid ${formatMoney(claim, S.country)}` : '', relief > 0 ? `relief paid ${formatMoney(relief, S.country)}` : '', depositPaid > 0 ? `the tenant's deposit paid ${formatMoney(depositPaid, S.country)}` : ''].filter(Boolean).join(', ')} of it back, so you paid ${formatMoney(charge - back, S.country)}.`
+      : `Fixed properly for ${formatMoney(charge, S.country)}.`) + adaptNote };
   }
   if (mode === 'cheap') {
     const cheapCost = Math.round(d.costLocal * 0.4);
-    if ((Number(S.money?.cash) || 0) < cheapCost) {
+    const reliefCheap = d.reliefPaidLocal ? 0 : Math.min(Math.max(0, Number(d.reliefLocal) || 0), cheapCost);
+    if ((Number(S.money?.cash) || 0) < cheapCost - reliefCheap) {
       return { ok: false, msg: `Even a cheap fix costs ${formatMoney(cheapCost, S.country)}, not enough cash.` };
     }
     walletMove(S, -cheapCost, `Cheap repair: ${d.label} at ${prop.name}`, 'housing');
+    if (reliefCheap > 0) {
+      walletMove(S, reliefCheap, `Disaster relief toward repair: ${d.label} at ${prop.name}`, 'housing');
+      d.reliefPaidLocal = reliefCheap;
+    }
     const depositPaidCheap = d.tenantCaused && L.deposit.held
       ? Math.min(cheapCost, Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0))) : 0;
     if (depositPaidCheap > 0) {
@@ -2977,8 +3058,9 @@ export function fixDamage(S, propId, damageId, mode) {
     prop.conditionPct = clamp((prop.conditionPct ?? 100) + 1, 0, 100);
     /* the cheap fix is the same bill in a quieter voice: repair log, never the month feed. */
     noteRepair(S, `Patched ${d.label.toLowerCase()} at ${prop.name} cheaply (${formatMoney(cheapCost, S.country)}). It may break again.`, 'patched-cheaply:' + prop.name);
-    return { ok: true, msg: depositPaidCheap > 0
-      ? `Patched cheaply for ${formatMoney(cheapCost, S.country)}. The tenant's deposit paid ${formatMoney(depositPaidCheap, S.country)} of it, so you paid ${formatMoney(cheapCost - depositPaidCheap, S.country)}. It may break again.`
+    const backCheap = depositPaidCheap + reliefCheap;
+    return { ok: true, msg: backCheap > 0
+      ? `Patched cheaply for ${formatMoney(cheapCost, S.country)}. ${[depositPaidCheap > 0 ? `The tenant's deposit paid ${formatMoney(depositPaidCheap, S.country)}` : '', reliefCheap > 0 ? `relief paid ${formatMoney(reliefCheap, S.country)}` : ''].filter(Boolean).join(', ')} of it, so you paid ${formatMoney(cheapCost - backCheap, S.country)}. It may break again.`
       : `Patched cheaply for ${formatMoney(cheapCost, S.country)}. It may break again.` };
   }
   /* ignore */
@@ -3660,7 +3742,7 @@ export function restoreLandlordScene(S,saved){
  /* Full review A: an arrears card is rebuilt from the one current
     balance on restore, never replayed from its snapshot. */
  if(q.kind==='arrears'&&t){const parts=arrearsSceneParts(S,prop,t);q.title=parts.title;q.text=parts.text;q.labels=parts.labels;}
- const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_nopay'?(q.nopayFirst==='time'?[st=>giveTenantTime(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]: [st=>startEviction(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]):q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?[...['full','cheap','ignore'].map(mode=>st=>fixDamage(st,q.propId,q.damageId,mode)),st=>{const r=setPropertyInsurance(st,q.propId,'basic');const pr=findPropertyOrUnit(st,q.propId);recordJournal(st,r?.ok?`Basic home insurance taken out on ${pr?.name||'the home'} for the next accident. This damage is still your bill.`:`Basic home insurance could not be taken out: ${r?.msg||'not available'}.`,'housing');return r;}]:['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
+ const actions=q.kind==='arrears'?[st=>startEviction(st,q.propId),st=>agreePaymentPlan(st,q.propId),st=>writeOffArrears(st,q.propId)]:q.kind==='job'?[st=>giveTenantTime(st,q.propId),st=>startEviction(st,q.propId)]:q.kind==='lease'?[st=>renewLease(st,q.propId,'same'),st=>renewLease(st,q.propId,'raise',5),st=>renewLease(st,q.propId,'sell')]:q.kind==='lease_nopay'?(q.nopayFirst==='time'?[st=>giveTenantTime(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]: [st=>startEviction(st,q.propId),st=>renewLease(st,q.propId,'anyway'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant))]):q.kind==='lease_over'?[st=>renewLease(st,q.propId,'carry'),st=>endTenancy(st,(findPropertyOrUnit(st,q.propId)),leaseOverReason(st,st.housing.properties.find(p=>p.id===q.propId),normalizeLandlordState(st,findPropertyOrUnit(st,q.propId)).tenant)),st=>renewLease(st,q.propId,'sell')]:q.kind==='damage'?(q.labels||[]).map(label=>/protect against the next one/.test(label)?(st=>fixDamage(st,q.propId,q.damageId,'adapt')):/basic home insurance/i.test(label)?(st=>{const r=setPropertyInsurance(st,q.propId,'basic');const pr=findPropertyOrUnit(st,q.propId);recordJournal(st,r?.ok?`Basic home insurance taken out on ${pr?.name||'the home'} for the next accident. This damage is still your bill.`:`Basic home insurance could not be taken out: ${r?.msg||'not available'}.`,'housing');return r;}):/cheaply/i.test(label)?(st=>fixDamage(st,q.propId,q.damageId,'cheap')):/leave it|ignore/i.test(label)?(st=>fixDamage(st,q.propId,q.damageId,'ignore')):(st=>fixDamage(st,q.propId,q.damageId,'full'))):['keep','return'].map(mode=>st=>settleDeposit(st,q.propId,mode));
  return{key:q.key,category:'money',title:q.title,text:q.text,landlordSnapshot:q,recurring:q.recurring===true,choices:(q.kind==='lease_nopay'&&q.labels.length===2?[actions[0],actions[2]]:actions.slice(0,q.labels.length)).map((act,i)=>({label:q.labels[i],available:valid,effect:st=>{if(!valid(st))return;st.housing.landlordSceneReplies??={};if(st.housing.landlordSceneReplies[q.key])return;const r=act(st);if(r?.ok)st.housing.landlordSceneReplies[q.key]=true;return r;}}))};
 }
 

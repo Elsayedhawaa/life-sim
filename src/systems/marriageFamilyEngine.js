@@ -981,17 +981,115 @@ export function motherRecoveryMonthsLeft(S, motherId) {
    spacing since the last birth each lower it, and none of them raises it.
    The household score is a multiplier around 85, as before. Modelled. */
 export function conceptionChanceMonthly(S, mother, father) {
-  if (!mother || mother.age < 18 || mother.age >= 46) return 0;
+  if (!mother || !Number.isFinite(mother.age) || mother.age < 18 || mother.age >= 46) return 0;
+  if (father && (!Number.isFinite(father.age) || father.age < 18)) return 0;
   const since = monthsSinceLastBirth(S, mother.id || 'player');
   if (since !== null && since < 6) return 0;
   const base = mother.age < 32 ? 0.18 : mother.age < 38 ? 0.11 : mother.age < 42 ? 0.05 : 0.02;
   const spacing = since !== null && since < 12 ? 0.5 : 1;
-  const health = mother.vitals?.health ?? 85;
+  const health = Number.isFinite(mother.vitals?.health) ? mother.vitals.health : 85;
   const healthFactor = health >= 50 ? 1 : health >= 35 ? 0.75 : health >= 20 ? 0.5 : 0.25;
   const fatherAge = father?.age ?? 30;
   const fatherFactor = fatherAge < 50 ? 1 : fatherAge < 60 ? 0.8 : fatherAge < 70 ? 0.6 : 0.4;
-  const score = Number.isFinite(S.medical?.fertilityScore) ? S.medical.fertilityScore : 85;
-  return base * spacing * healthFactor * fatherFactor * (score / 85);
+  /* Weak16-A: the score is a 0-100 index. An old or corrupt save holding
+     10000 made this a 21.2 "chance" (certainty many times over) and a
+     negative score made it negative; both now read as the ends of the
+     scale they claim to be on, and the result is a probability. */
+  const score = Number.isFinite(S.medical?.fertilityScore)
+    ? Math.max(0, Math.min(100, S.medical.fertilityScore)) : 85;
+  return Math.max(0, Math.min(1, base * spacing * healthFactor * fatherFactor * (score / 85)));
+}
+
+/* ---- CONTRACEPTION (weak16-A) ----
+   There was no such decision: turning "trying" off was perfect, free,
+   era-less contraception, and turning it on was the only state in which
+   a pregnancy could happen at all. A couple who are not trying now say
+   how: barrier, pill, long-acting, sterilisation, or openly
+   unprotected. Every figure here is MODELLED game tuning, not a sourced
+   failure rate or price: failureShare is the share of the unprotected
+   monthly chance that remains, prices are shares of the local monthly
+   basket in era money, and the era gates are modelled availability, the
+   same in all 18 countries (no country's law is invented here).
+   An old save has no record and keeps the old behaviour exactly: no
+   record, no roll. Only a recorded choice rolls, so nobody's existing
+   life gains a surprise pregnancy from a field that did not exist. */
+export const CONTRACEPTION_METHODS = {
+  unprotected: { label: 'Not trying, no contraception', failureShare: 1, monthlyBasketShare: 0, oneOffBasketShare: 0, fromYear: 1960 },
+  barrier: { label: 'Barrier (condoms)', failureShare: 0.07, monthlyBasketShare: 0.02, oneOffBasketShare: 0, fromYear: 1960 },
+  pill: { label: 'The pill', failureShare: 0.035, monthlyBasketShare: 0.03, oneOffBasketShare: 0, fromYear: 1961 },
+  long_acting: { label: 'Long-acting (IUD / implant)', failureShare: 0.002, monthlyBasketShare: 0, oneOffBasketShare: 1.2, fromYear: 1970 },
+  sterilisation: { label: 'Sterilisation (permanent)', failureShare: 0.0005, monthlyBasketShare: 0, oneOffBasketShare: 3, fromYear: 1960, permanent: true },
+};
+export function contraceptionFor(S, spouseId) {
+  const rec = S.marriage?.contraceptionBySpouse?.[spouseId];
+  return rec && CONTRACEPTION_METHODS[rec.method] ? rec : null;
+}
+export function contraceptionQuote(S, spouseId, method) {
+  const def = CONTRACEPTION_METHODS[method];
+  if (!def) return null;
+  const basket = getCountry(S.country).monthlyBasket2026;
+  const basketSum = basket.foodAdult + basket.utilities + basket.transport + basket.phoneInternet;
+  const monthly = def.monthlyBasketShare
+    ? Math.max(1, Math.round(eraLocalCost(basketSum * def.monthlyBasketShare, S.country, S.year))) : 0;
+  const oneOff = def.oneOffBasketShare
+    ? Math.max(1, Math.round(eraLocalCost(basketSum * def.oneOffBasketShare, S.country, S.year))) : 0;
+  const eraLock = S.year < def.fromYear
+    ? `Not in ${S.year}: this reaches clinics from ${def.fromYear} (modelled)` : '';
+  return { method, label: def.label, monthly, oneOff, eraLock,
+    failureShare: def.failureShare, permanent: !!def.permanent, modelled: true,
+    line: `${def.label}: modelled failure leaves ${Math.round(def.failureShare * 1000) / 10}% of the unprotected monthly chance` };
+}
+export function setContraception(S, spouseId, method) {
+  const sp = S.people?.[spouseId];
+  if (!sp?.alive || !(S.relations.spouseIds || []).includes(spouseId))
+    return { ok: false, msg: 'Contraception is a decision with a living spouse.' };
+  if (sp.gender === S.player.gender)
+    return { ok: false, msg: 'No pregnancy route is modelled for this couple, so no contraception is needed.' };
+  if (sp.residenceCountry !== S.country || sp.relationshipProgress?.stage === 'separated')
+    return { ok: false, msg: `${sp.firstName} is not living with you, so this decision waits until you share a home.` };
+  if (S.player.age < 18 || sp.age < 18)
+    return { ok: false, msg: 'Family planning opens at 18.' };
+  const current = contraceptionFor(S, spouseId);
+  if (current?.method === 'sterilisation' && method !== 'sterilisation')
+    return { ok: false, msg: 'Sterilisation was permanent. It cannot be switched back in this game.' };
+  if (method === 'none') {
+    if (current?.method === 'sterilisation')
+      return { ok: false, msg: 'Sterilisation was permanent. It cannot be switched back in this game.' };
+    if (S.marriage.contraceptionBySpouse) delete S.marriage.contraceptionBySpouse[spouseId];
+    return { ok: true, msg: `No contraception decision recorded with ${sp.firstName}. Nothing is rolled while trying is off.` };
+  }
+  const q = contraceptionQuote(S, spouseId, method);
+  if (!q) return { ok: false, msg: 'Choose a contraception method from the list.' };
+  if (q.eraLock) return { ok: false, msg: q.eraLock + '.' };
+  if (S.marriage.pregnancy) return { ok: false, msg: 'Already expecting. This decision is for after the birth.' };
+  const wants = spouseMind(S, sp).wantsChildren;
+  if (method === 'unprotected' && !wants)
+    return { ok: false, msg: `${sp.firstName} does not want children, so going unprotected is not a joint decision. Choose a method, or talk first.` };
+  if (method === 'sterilisation' && S.player.age < 25)
+    return { ok: false, msg: 'Sterilisation is a permanent decision the clinic here books from age 25 (modelled).' };
+  if (current?.method === method)
+    return { ok: false, msg: `${q.label} is already the recorded decision with ${sp.firstName}.` };
+  if (S.money.cash < q.oneOff)
+    return { ok: false, msg: `${q.label} costs ${formatMoney(q.oneOff, S.country)} once (modelled). ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  if (q.oneOff > 0) walletMove(S, -q.oneOff, `${q.label} with ${sp.firstName} (modelled fee)`, 'medical');
+  S.marriage.contraceptionBySpouse = S.marriage.contraceptionBySpouse || {};
+  S.marriage.contraceptionBySpouse[spouseId] = {
+    method, sinceYear: S.year, sinceMonth: S.month, monthlyLocal: q.monthly, country: S.country,
+  };
+  setTryingWithSpouse(S, spouseId, false);
+  /* Choosing protection while a spouse wants a child is a real
+     disagreement, once a year at most so switching methods cannot farm
+     or drain the relationship. */
+  const now = S.year * 12 + S.month;
+  if (method !== 'unprotected' && wants
+      && now - (S.marriage.contraceptionDisagreementAt || -99) >= 12) {
+    S.marriage.contraceptionDisagreementAt = now;
+    if (sp.rel) { sp.rel.affection = clamp(sp.rel.affection - 4); sp.rel.resentment = clamp((sp.rel.resentment || 0) + 5); }
+    recordJournal(S, `You and ${sp.firstName} recorded ${q.label.toLowerCase()} for now. ${sp.firstName} still wants a child, and said so plainly.`, 'family');
+  } else {
+    recordJournal(S, `Family planning with ${sp.firstName}: ${q.label.toLowerCase()}${q.monthly ? `, ${formatMoney(q.monthly, S.country)} a month (modelled)` : ''}${q.oneOff ? `, ${formatMoney(q.oneOff, S.country)} once (modelled)` : ''}. Trying is off.`, 'family');
+  }
+  return { ok: true, msg: `${q.label} recorded with ${sp.firstName}. Trying is off${q.monthly ? `; ${formatMoney(q.monthly, S.country)} a month (modelled)` : ''}.` };
 }
 function motherOfCouple(S, spouse) {
   return S.player.gender === 'f'
@@ -1014,6 +1112,11 @@ export function setTryingForBaby(S, value, spouseId = null) {
     if (!spouseMind(S, sp).wantsChildren) return { ok: false, msg: sp.firstName + ' does not want children.' };
     const mother = motherOfCouple(S, sp);
     if (mother.person.age >= 46) return { ok: false, msg: 'From 46, no baby with her own eggs. The switch stays off.' };
+    if (contraceptionFor(S, sp.id)?.method === 'sterilisation')
+      return { ok: false, msg: 'Sterilisation was permanent, so trying cannot switch on with ' + sp.firstName + '.' };
+    /* Trying and contraception are opposite decisions for one couple:
+       switching trying on ends the recorded method for that spouse. */
+    if (S.marriage.contraceptionBySpouse) delete S.marriage.contraceptionBySpouse[sp.id];
     setTryingWithSpouse(S, sp.id, true);
     const left = motherRecoveryMonthsLeft(S, mother.id);
     if (left > 0) {
@@ -1040,6 +1143,18 @@ export function adoptionQuote(S) {
 export function adoptChild(S) {
   if (S.player.age < 25) return { ok: false, msg: 'Adoption opens at 25, with a settled home.' };
   if (S.player.age > 60) return { ok: false, msg: 'Agencies place young children with parents under 60 in this game.' };
+  /* Weak16-A: five children could be placed in one month, one tap each,
+     because a fee was the only gate. A placement is assessed and a new
+     child settles before the next: one placement in 12 months, and no
+     new placement into a home already raising six minors (modelled
+     agency practice, not a sourced rule). */
+  const nowAt = S.year * 12 + S.month;
+  if (Number.isFinite(S.marriage?.lastAdoptionAt) && nowAt - S.marriage.lastAdoptionAt < 12)
+    return { ok: false, msg: `The last placement is still settling. The next assessment opens in ${12 - (nowAt - S.marriage.lastAdoptionAt)} months (modelled).` };
+  const minorsAtHome = (S.relations.childIds || [])
+    .map(id => S.people[id]).filter(c => c?.alive && c.age < 18).length;
+  if (minorsAtHome >= 6)
+    return { ok: false, msg: 'Six children under 18 are already being raised here. No agency places another into this home now (modelled).' };
   const spouses = (S.relations.spouseIds || []).map(id => S.people[id]).filter(x => x?.alive);
   const reluctant = spouses.find(sp => !spouseMind(S, sp).wantsChildren);
   if (reluctant) return { ok: false, msg: `${reluctant.firstName} does not want children, so no child is placed with you both.` };
@@ -1054,7 +1169,8 @@ export function adoptChild(S) {
     affection: 75, respect: 60, trust: 70
   });
   child.adopted = true; child.adoptionKind = q.kafala ? 'kafala' : 'adoption';
-  child.adoptedYear = S.year;
+  child.adoptedYear = S.year; child.birthMonth = S.month;
+  S.marriage.lastAdoptionAt = S.year * 12 + S.month;
   child.parentIds = ['player', ...spouses.map(sp => sp.id)];
   child.householdWith = 'player';
   S.people[child.id] = child;
@@ -1072,6 +1188,55 @@ export function cycleHouseholdSplit(S) {
   return { ok: true, msg: `Home money: ${{ traditional_provider: 'one pays for all', shared_50_50: 'shared 50/50', proportional: 'share by income' }[S.marriage.householdSplit]}.` };
 }
 
+/* Weak16-A old-save repair: a pregnancy record with dueMonths missing or
+   NaN never counted down (NaN - 1 is NaN, never <= 0), so the mother was
+   pregnant for life, and a checkupsDone that was not a list crashed the
+   tick on push. The record is read back into shape: months left derived
+   from the conception turn when that is on record, else the full nine
+   (nothing better is recorded, and the alternative was forever). */
+export function normalizePregnancyRecord(S) {
+  const p = S.marriage?.pregnancy;
+  if (!p || typeof p !== 'object') { if (S.marriage) S.marriage.pregnancy = null; return null; }
+  if (!Number.isFinite(p.dueMonths) || p.dueMonths < 1 || p.dueMonths > 9) {
+    const elapsed = Number.isFinite(p.conceptionTurn) && Number.isFinite(S.turn)
+      ? Math.max(0, S.turn - p.conceptionTurn) : 0;
+    p.dueMonths = Math.max(1, Math.min(9, 9 - elapsed));
+  }
+  p.dueMonths = Math.round(p.dueMonths);
+  if (!Array.isArray(p.checkupsDone)) p.checkupsDone = [];
+  p.checkupsDone = p.checkupsDone.filter(m => [2, 4, 6, 8].includes(m));
+  p.babyCount = Math.max(1, Math.min(3, Math.round(p.babyCount) || 1));
+  if (!['public', 'private', 'auto'].includes(p.careRoute)) p.careRoute = 'auto';
+  return p;
+}
+/* Pregnancy care, quoted before it is charged. The checkup and delivery
+   used to auto-buy private care whenever cash happened to cover it and
+   fall back to a free public clinic when it did not, with no price shown
+   anywhere and health cover ignored. One quote now: public cover first,
+   then health cover at the same modelled 45% share surgery uses, and a
+   route the player chose. 'auto' is the old behaviour, kept for old
+   saves until a route is picked. All figures modelled. */
+export function pregnancyCareQuote(S) {
+  const cObj = getCountry(S.country);
+  const afterPublic = 1 - (cObj.healthcare.publicCoveragePct || 0) * 0.6;
+  const insured = !!(S.insurance?.health || S.insurance?.employerHealth || S.medical?.healthInsurance);
+  const coverShare = insured ? 0.45 : 0;
+  const price = mult => Math.max(0, Math.round(
+    eraLocalCost(cObj.healthcare.checkup2026 * mult, S.country, S.year) * afterPublic * (1 - coverShare)));
+  return { checkup: price(1), delivery: price(5), insured, coverShare, modelled: true,
+    route: normalizePregnancyRecord(S)?.careRoute || 'auto' };
+}
+export function setPregnancyCareRoute(S, route) {
+  const p = normalizePregnancyRecord(S);
+  if (!p) return { ok: false, msg: 'Nobody is expecting, so there is no care route to choose.' };
+  if (!['public', 'private'].includes(route)) return { ok: false, msg: 'Choose public or private pregnancy care.' };
+  p.careRoute = route;
+  const q = pregnancyCareQuote(S);
+  return { ok: true, msg: route === 'public'
+    ? 'Pregnancy care will be at the public clinic, with no private bill (modelled).'
+    : `Private pregnancy care chosen: checkups ${formatMoney(q.checkup, S.country)} each and delivery ${formatMoney(q.delivery, S.country)} (modelled${q.insured ? ', after your health cover' : ''}), charged only if cash covers each bill, else the public clinic.` };
+}
+
 /* THE one pregnancy writer (D4): the monthly tick and the IVF clinic both
    open a pregnancy through here, so there is exactly one record and one shape. */
 export function startPregnancy(S, motherId, opts = {}) {
@@ -1083,7 +1248,10 @@ export function startPregnancy(S, motherId, opts = {}) {
   const left = motherRecoveryMonthsLeft(S, motherId);
   if (left > 0) return { ok: false, msg: `Still recovering from the last birth. The chance starts again in ${left} month${left === 1 ? '' : 's'}.` };
   const familyPartner=motherId&&motherId!=='player'?S.people[motherId]:S.relations.spouseIds.map(id=>S.people[id]).find(p=>p?.alive&&p.gender!==S.player.gender);
-  if(familyPartner&&!spouseMind(S,familyPartner).wantsChildren)return{ok:false,msg:familyPartner.firstName+' does not want children.'};
+  /* Trying and the clinic need a spouse who wants a child. A recorded
+     contraception failure does not ask again: the method was the joint
+     decision, and its failure is exactly what it failed to prevent. */
+  if(familyPartner&&opts.conceptionRoute!=='contraception_failure'&&!spouseMind(S,familyPartner).wantsChildren)return{ok:false,msg:familyPartner.firstName+' does not want children.'};
   const couple = opts.coupleId
     ? S.marriage.couples.find(c => c.id === opts.coupleId)
     : (motherId && motherId !== 'player' ? getCoupleForSpouse(S, motherId) : getActiveCoupleForPlayer(S));
@@ -1508,20 +1676,29 @@ export function tickMarriageAndFamilyMonthly(S) {
   const livingSpouses = S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive);
 
   /* 1. Active 9-Month Pregnancy Countdown */
+  normalizePregnancyRecord(S);
   if(S.marriage.pregnancy&&S.marriage.pregnancy.motherId!=='player'&&!S.people[S.marriage.pregnancy.motherId]?.alive){
     setTryingWithSpouse(S,S.marriage.pregnancy.motherId,false);S.marriage.pregnancy=null;
     recordJournal(S,'The pregnancy ended after the mother died. The family needs time to grieve.','health');
   }
+  /* Contraception with a monthly price is paid monthly, at the quote
+     the decision printed, whether or not a pregnancy is running with
+     another spouse. One-off methods were paid when chosen. */
+  for (const sp of livingSpouses) {
+    const rec = contraceptionFor(S, sp.id);
+    if (!rec) continue;
+    const q = contraceptionQuote(S, sp.id, rec.method);
+    if (q?.monthly > 0 && sp.residenceCountry === S.country && sp.relationshipProgress?.stage !== 'separated')
+      walletMove(S, -q.monthly, `${q.label} with ${sp.firstName} (modelled monthly cost)`, 'medical');
+  }
   if (S.marriage.pregnancy) {
     const pregNow = S.marriage.pregnancy;
-    pregNow.checkupsDone ??= [];
     const monthOfPregnancy = 9 - pregNow.dueMonths + 1;
     if ([2, 4, 6, 8].includes(monthOfPregnancy) && !pregNow.checkupsDone.includes(monthOfPregnancy)) {
       pregNow.checkupsDone.push(monthOfPregnancy);
       const motherName = pregNow.motherId === 'player' ? 'You' : (S.people[pregNow.motherId]?.firstName || 'She');
-      const cObjP = getCountry(S.country);
-      const checkupCost = Math.round(eraLocalCost(cObjP.healthcare.checkup2026, S.country, S.year) * (1 - cObjP.healthcare.publicCoveragePct * 0.6));
-      if (S.money.cash >= checkupCost && checkupCost > 0) {
+      const checkupCost = pregnancyCareQuote(S).checkup;
+      if (pregNow.careRoute !== 'public' && S.money.cash >= checkupCost && checkupCost > 0) {
         walletMove(S, -checkupCost, `Pregnancy checkup, month ${monthOfPregnancy}`, 'medical');
         recordJournal(S, `${motherName} went for the month ${monthOfPregnancy} pregnancy checkup (${formatMoney(checkupCost, S.country)}). The baby is growing as expected.`, 'health');
       } else {
@@ -1548,7 +1725,7 @@ export function tickMarriageAndFamilyMonthly(S) {
       const otherParent = preg.motherId === 'player'
         ? livingSpouses.find(sp => sp.gender !== S.player.gender) || livingSpouses[0] || null
         : S.people[preg.motherId];
-      deliverNewbornChild(S, otherParent, preg.babyCount || 1, preg.motherId);
+      deliverNewbornChild(S, otherParent, preg.babyCount || 1, preg.motherId, preg.careRoute);
     }
   } else if (livingSpouses.length > 0) {
     ensureTryingBySpouse(S);
@@ -1564,6 +1741,30 @@ export function tickMarriageAndFamilyMonthly(S) {
         const started = startPregnancy(S, mother.id);
         if (started.ok) {
           recordJournal(S, `Wonderful news, you and ${coResSpouse.firstName} are expecting ${S.marriage.pregnancy.babyCount === 2 ? 'twins' : 'a baby'} in 9 months!`, 'milestone');
+        }
+      }
+    }
+    /* Not trying, with a recorded method (or openly none): the modelled
+       failure share of the same monthly chance is rolled. No record, no
+       roll - an old save keeps the behaviour it was saved under. */
+    if (!S.marriage.pregnancy && S.player.age >= 18) {
+      const covered = livingSpouses.filter(sp => !tryingWithSpouse(S, sp.id)
+        && contraceptionFor(S, sp.id) && sp.residenceCountry === S.country
+        && sp.relationshipProgress?.stage !== 'separated'
+        && sp.gender !== S.player.gender && sp.age >= 18);
+      for (const coResSpouse of (S.player.gender === 'f' ? covered.slice(0, 1) : covered)) {
+        if (S.marriage.pregnancy) break;
+        const rec = contraceptionFor(S, coResSpouse.id);
+        const mother = motherOfCouple(S, coResSpouse);
+        const monthlyChance = conceptionChanceMonthly(S, mother.person, mother.father)
+          * CONTRACEPTION_METHODS[rec.method].failureShare;
+        if (monthlyChance > 0 && chance(S, monthlyChance)) {
+          const started = startPregnancy(S, mother.id, { conceptionRoute: 'contraception_failure' });
+          if (started.ok) {
+            recordJournal(S, rec.method === 'unprotected'
+              ? `You and ${coResSpouse.firstName} were not trying and using no contraception, and ${S.marriage.pregnancy.babyCount === 2 ? 'twins are' : 'a baby is'} on the way in 9 months.`
+              : `The ${CONTRACEPTION_METHODS[rec.method].label.toLowerCase()} failed: you and ${coResSpouse.firstName} are expecting ${S.marriage.pregnancy.babyCount === 2 ? 'twins' : 'a baby'} in 9 months.`, 'milestone');
+          }
         }
       }
     }
@@ -1660,7 +1861,7 @@ export function restoreBabyNamingScene(S, saved) {
   return saved?.babyNamingSnapshot ? buildBabyNamingScene(S, saved.babyNamingSnapshot) : null;
 }
 
-function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null) {
+function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null, careRoute = 'auto') {
   const cObj = getCountry(S.country);
   /* Culturally accurate surname: father's surname in Arab/Western tradition */
   const marriedToOther = otherParent && ((S.relations?.spouseIds || []).includes(otherParent.id)
@@ -1720,9 +1921,11 @@ function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null) {
   }
   const baby = babies[0];
 
-  const privDeliveryCost = Math.round(eraLocalCost(cObj.healthcare.checkup2026 * 5, S.country, S.year) * (1 - cObj.healthcare.publicCoveragePct * 0.6));
-  if (S.money.cash >= privDeliveryCost) {
+  const privDeliveryCost = pregnancyCareQuote(S).delivery;
+  if (careRoute !== 'public' && S.money.cash >= privDeliveryCost && privDeliveryCost > 0) {
     walletMove(S, -privDeliveryCost, 'Maternity and hospital delivery', 'medical');
+  } else if (careRoute === 'public') {
+    recordJournal(S, 'The birth was at the public hospital, the care route chosen during pregnancy.', 'health');
   } else {
     recordJournal(S, 'The birth was at the public hospital, because private care was out of reach.', 'health');
   }
@@ -1884,50 +2087,92 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
   return { ok: true, msg: `Divorced ${spouse.firstName}.` };
 }
 
-/* Child Nurseries (Ages 0–5) & After-School Enrichment Clubs (Ages 5–17) from V1 */
-export function enrollChildInProgram(S, childId, kind, progId) {
-  const ch = S.people[childId];
-  if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
-
+/* Child Nurseries (Ages 1-5) & After-School Enrichment Clubs (Ages 4-17).
+   Weak16-A: the buttons printed no price at all and the tap charged a
+   figure the player had never seen; every nursery tier gave the same
+   +4/+5, so luxury bought a label; a child living abroad could be
+   enrolled at home prices; six different clubs could stack their stat
+   gains in one year; and a camp priced by an annual figure fell through
+   to a cheap monthly default. One quote now carries price and effect,
+   the button prints it, and the charge reads it. All modelled. */
+const NURSERY_TIER_EFFECT = {
+  minimal: { smarts: 2, happiness: 3 }, standard: { smarts: 4, happiness: 5 },
+  premium: { smarts: 5, happiness: 7 }, luxury: { smarts: 6, happiness: 9 },
+  organic: { smarts: 6, happiness: 10 },
+};
+const CLUB_FROM_YEAR = { coding: 1995, robotics: 1998, game_dev: 2000, nasa_space_camp: 1982, finance_kids: 1990 };
+export function childProgramQuote(S, childId, kind, progId) {
+  const ch = S.people?.[childId];
   if (kind === 'nursery') {
-    if (ch.age > 5) return { ok: false, msg: `${ch.firstName} is past nursery age (${ch.age}). Choose an enrichment club instead!` };
-    if (ch.nursery && ch.nursery.year === S.year)
-      return { ok: false, msg: `${ch.firstName} is already in ${ch.nursery.label} this year. One nursery place, paid once.` };
     const nurs = (V1_CHILD_NURSERIES || []).find(n => n.id === progId) || V1_CHILD_NURSERIES[0];
-    /* Priced where you live: months of local rent by tier, in era money. */
+    if (!nurs) return null;
     const tierMonths = { minimal: 1, standard: 2.5, premium: 6, luxury: 14, organic: 24 }[nurs.id] ?? 2.5;
     const cost = Math.max(25, Math.round(eraLocalCost(
       getCountry(S.country).monthlyBasket2026.rentStandard * tierMonths, S.country, S.year)));
-    if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${nurs.label}.` };
-    walletMove(S, -cost, `Nursery fees for ${ch.firstName} (${nurs.label})`, 'family');
-    ch.nursery = { id: nurs.id, label: nurs.label, year: S.year, month: S.month,
-      country: S.country, costLocal: cost };
-    ch.vitals.smarts = clamp(ch.vitals.smarts + 4);
-    ch.vitals.happiness = clamp(ch.vitals.happiness + 5);
+    const eff = NURSERY_TIER_EFFECT[nurs.id] || NURSERY_TIER_EFFECT.standard;
+    const repeat = (ch?.nurseryYears || 0) > 0;
+    const smarts = repeat ? Math.ceil(eff.smarts / 2) : eff.smarts;
+    return { kind, id: nurs.id, label: nurs.label, cost, modelled: true,
+      effect: { smarts, happiness: eff.happiness },
+      effectLine: `Smarts +${smarts}, happiness +${eff.happiness} this year${repeat ? ' (later nursery years teach less that is new)' : ''}; covers the monthly childcare bill for this child this year` };
+  }
+  const act = (V1_CHILD_ACTIVITIES || []).find(a => a.id === progId) || V1_CHILD_ACTIVITIES[0];
+  if (!act) return null;
+  const fromYear = CLUB_FROM_YEAR[act.id];
+  const eraLock = fromYear && S.year < fromYear ? `${act.label} does not exist in ${S.year} (modelled from ${fromYear})` : '';
+  const usd = act.annualEGP ? act.annualEGP / 50 : ((act.monthlyEGP || 1500) * 6) / 50;
+  const cost = Math.max(15, Math.round(convertCurrency(usd, 'usa', S.country, S.year)));
+  /* Catalogue gains are capped: one term is one term, however grand the
+     brochure (a camp promised smarts +25 in a single tap). */
+  const effect = { smarts: Math.min(6, act.smarts ?? 0), health: Math.min(6, act.health ?? 0),
+    happiness: Math.min(8, act.happiness ?? 0) };
+  return { kind: 'club', id: act.id, label: act.label, cost, eraLock, modelled: true, effect,
+    effectLine: `Smarts +${effect.smarts}, health +${effect.health}, happiness +${effect.happiness} for the term` };
+}
+export function enrollChildInProgram(S, childId, kind, progId) {
+  const ch = S.people[childId];
+  if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
+  if (ch.residenceCountry && ch.residenceCountry !== S.country)
+    return { ok: false, msg: `${ch.firstName} lives in ${getCountry(ch.residenceCountry).name}. A nursery or club here is not theirs to attend.` };
+  const q = childProgramQuote(S, childId, kind, progId);
+  if (!q) return { ok: false, msg: 'That programme is not on offer.' };
+
+  if (kind === 'nursery') {
+    if (ch.age < 1) return { ok: false, msg: `${ch.firstName} is under one. Nursery places here start at age 1; baby care is the monthly childcare bill, not a school place.` };
+    if (ch.age > 5) return { ok: false, msg: `${ch.firstName} is past nursery age (${ch.age}). Choose an enrichment club instead!` };
+    if (ch.nursery && ch.nursery.year === S.year)
+      return { ok: false, msg: `${ch.firstName} is already in ${ch.nursery.label} this year. One nursery place, paid once.` };
+    if (S.money.cash < q.cost) return { ok: false, msg: `Need ${formatMoney(q.cost, S.country)} for ${q.label} (modelled).` };
+    walletMove(S, -q.cost, `Nursery fees for ${ch.firstName} (${q.label})`, 'family');
+    ch.nursery = { id: q.id, label: q.label, year: S.year, month: S.month,
+      country: S.country, costLocal: q.cost };
+    ch.nurseryYears = (ch.nurseryYears || 0) + 1;
+    ch.vitals.smarts = clamp(ch.vitals.smarts + q.effect.smarts);
+    ch.vitals.happiness = clamp(ch.vitals.happiness + q.effect.happiness);
     ch.rel.affection = clamp(ch.rel.affection + 5);
-    recordJournal(S, `Enrolled ${ch.firstName} in ${nurs.label} (${formatMoney(cost, S.country)}).`, 'family');
-    return { ok: true, msg: `Enrolled ${ch.firstName} in ${nurs.label}!` };
+    recordJournal(S, `Enrolled ${ch.firstName} in ${q.label} (${formatMoney(q.cost, S.country)}, modelled). The monthly childcare bill no longer charges for ${ch.firstName} this year.`, 'family');
+    return { ok: true, msg: `Enrolled ${ch.firstName} in ${q.label} for ${formatMoney(q.cost, S.country)} (modelled)!` };
   }
 
-  const act = (V1_CHILD_ACTIVITIES || []).find(a => a.id === progId) || V1_CHILD_ACTIVITIES[0];
-  const actFrom = { coding: 1995, robotics: 1998, game_dev: 2000 }[act.id];
-  if (actFrom && S.year < actFrom) return { ok: false, msg: `${act.label} does not exist in ${S.year}.` };
+  if (q.eraLock) return { ok: false, msg: q.eraLock + '.' };
   if (ch.age < 4 || ch.age >= 18) return { ok: false, msg: `Enrichment clubs are for children aged 4–17.` };
-  /* One term of the same club a year, like the nursery place above:
-     joining again charged again and raised the same stats again. */
-  if ((ch.clubTerms || []).some(t => t.id === act.id && t.year === S.year))
-    return { ok: false, msg: `${ch.firstName} is already in ${act.label} this year. One term, paid once.` };
-  const cost = Math.max(15, Math.round(convertCurrency(((act?.monthlyEGP || 1500) * 6) / 50, 'usa', S.country, S.year)));
-  if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for ${act.label}.` };
-  walletMove(S, -cost, `${act.label} term for ${ch.firstName}`, 'family');
+  /* One term of the same club a year, and two clubs a year in all: a
+     child's week is not six clubs deep, however the stats stack. */
+  const termsThisYear = (ch.clubTerms || []).filter(t => t.year === S.year);
+  if (termsThisYear.some(t => t.id === q.id))
+    return { ok: false, msg: `${ch.firstName} is already in ${q.label} this year. One term, paid once.` };
+  if (termsThisYear.length >= 2)
+    return { ok: false, msg: `${ch.firstName} already has two clubs this year (${termsThisYear.map(t => t.label).join(' and ')}). A third leaves no week for school or sleep (modelled).` };
+  if (S.money.cash < q.cost) return { ok: false, msg: `Need ${formatMoney(q.cost, S.country)} for ${q.label} (modelled).` };
+  walletMove(S, -q.cost, `${q.label} term for ${ch.firstName}`, 'family');
   ch.clubTerms = [...(ch.clubTerms || []).filter(t => t.year >= S.year - 1),
-    { id: act.id, label: act.label, year: S.year, month: S.month, costLocal: cost }];
-  ch.vitals.smarts = clamp(ch.vitals.smarts + (act.smarts || 2));
-  ch.vitals.health = clamp(ch.vitals.health + (act.health || 3));
-  ch.vitals.happiness = clamp(ch.vitals.happiness + (act.happiness || 5));
-  rememberDeed(S, ch, 'proud_moment', `Supported ${act.label} lessons.`, { affection: 7, respect: 5 });
-  recordJournal(S, `Signed ${ch.firstName} up for ${act.label} (+skills & confidence).`, 'family');
-  return { ok: true, msg: `${ch.firstName} joined ${act.label}!` };
+    { id: q.id, label: q.label, year: S.year, month: S.month, costLocal: q.cost }];
+  ch.vitals.smarts = clamp(ch.vitals.smarts + q.effect.smarts);
+  ch.vitals.health = clamp(ch.vitals.health + q.effect.health);
+  ch.vitals.happiness = clamp(ch.vitals.happiness + q.effect.happiness);
+  rememberDeed(S, ch, 'proud_moment', `Supported ${q.label} lessons.`, { affection: 7, respect: 5 });
+  recordJournal(S, `Signed ${ch.firstName} up for ${q.label} (${formatMoney(q.cost, S.country)}, modelled).`, 'family');
+  return { ok: true, msg: `${ch.firstName} joined ${q.label} for ${formatMoney(q.cost, S.country)} (modelled)!` };
 }
 
 /* ============================================================================

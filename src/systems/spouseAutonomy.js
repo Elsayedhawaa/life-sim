@@ -141,7 +141,12 @@ export function answerSpouseDecision(S,id,accept){
   const e=checkSocialEnergy(S,3);if(!e.ok)return e;spendSocialEnergy(S,3);noteSocialContact(S,sp);
  }
  if(accept&&kind==='spending'){const cost=spouseRequestCost(S,kind);if(S.money.cash<cost)return{ok:false,msg:'Not enough shared cash.'};walletMove(S,-cost,'Agreed household purchase','family');sp.vitals.happiness=clamp(sp.vitals.happiness+5);S.player.vitals.happiness=clamp(S.player.vitals.happiness+2);}
- if(accept&&kind==='kids'){if(!m.wantsChildren||sp.relationshipProgress?.stage==='separated'||S.marriage.pregnancy)return{ok:false,msg:'Family planning unavailable.'};setTryingWithSpouse(S,id,true);}
+ if(accept&&kind==='kids'){if(!m.wantsChildren||sp.relationshipProgress?.stage==='separated'||S.marriage.pregnancy)return{ok:false,msg:'Family planning unavailable.'};
+  /* Weak16-A: trying and a recorded contraception method are opposite
+     decisions; agreeing to try ends the method, unless it was permanent. */
+  if(S.marriage.contraceptionBySpouse?.[id]?.method==='sterilisation')return{ok:false,msg:'Sterilisation was permanent, so trying cannot switch on.'};
+  if(S.marriage.contraceptionBySpouse)delete S.marriage.contraceptionBySpouse[id];
+  setTryingWithSpouse(S,id,true);}
  if(kind==='no_kids')setTryingWithSpouse(S,id,false);
  if(accept&&kind==='budget')S.money.lifestyleMode='frugal';
  if(accept&&kind==='career')S.marriage.householdSplit='proportional';

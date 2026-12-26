@@ -972,7 +972,7 @@ function moneyHtml(S, biz, net, pl, hasPL) {
       .slice(-6);
     if (prior.length < 2) return '';
     const average = prior.reduce((n, h) => n + Number(h.revenue || 0), 0) / prior.length;
-    if (!(thisMonth < average)) return '';
+    if (!(thisMonth < average - 1)) return ''; /* rounding to the average is at the average */
     return `<div class="bd-note">Takings here swing by about a fifth either way from month to month with nothing having changed. A low month is just the month, not a fault in the shop.</div>`;
   })();
   const supplierNote = pl && pl.supplierLine ? `<div class="bd-note">${esc(String(pl.supplierLine))}</div>` : '';
