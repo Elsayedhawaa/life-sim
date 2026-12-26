@@ -69,7 +69,7 @@ import {RURAL_CABIN} from '../data/ruralCabin.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {ABROAD_LEVELS,ABROAD_SUBJECTS,abroadUniversities,studyAbroadQuote} from '../systems/studyAbroadPlanning.js';
 import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget,outdoorAreaSummary} from '../data/propertyAreas.js';
-import {familyCoversUniversity,childSchoolQuote,childCourseQuote,CHILD_DEGREES} from '../systems/educationFunding.js';
+import {familyCoversUniversity,childSchoolQuote,childCourseQuote,CHILD_DEGREES,childDegreeAvailable} from '../systems/educationFunding.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
 import {degreeProgramFor,programsForCountry} from '../data/degreePrograms.js';
 import {universitySectorLabel, canonicalUniversityName, majorLabelFor} from '../data/institutions.js';
@@ -178,7 +178,7 @@ import {
   V1_CRIMES
 } from '../data/megaCareerEduMedical.js';
 import { countryInSentence, generateContextualLine, visitTripCostLocal, giftableShopItems, cashGiftAmountLocal, supportAmountLocal, relationLabelText } from '../systems/soulEngine.js';
-import { childOutingCostLocal, childSupportActionCost } from '../systems/marriageFamilyEngine.js';
+import { childOutingCostLocal, childSupportActionCost, childProgramQuote, contraceptionFor, contraceptionQuote, CONTRACEPTION_METHODS, pregnancyCareQuote, normalizePregnancyRecord } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, jobEligibility, employerHealthCover, syncEmployerBenefits, degreeLabel, staffLoanTerms, staffTreatmentEligible, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, trackMinAge, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolBoostWords, schoolGrowthCauseRows, stageSchoolFits, schoolGenderFits, pendingStudyApplication, pendingStudyName } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote, familyGoalChildrenStanding } from '../systems/marriageFamilyEngine.js';
@@ -226,8 +226,9 @@ import { driftGapMonths, quietSpan } from '../systems/socialEnergy.js';
 import { licenceValidIn, licenceCountryOf, happinessRestingFor, happinessFloorFor } from '../systems/economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney } from '../systems/recordCountry.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, crimeBlock, crimeRiskFor, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote, oldAgeCareQuote } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, ALL_ACTIVITIES, activityLabelFor, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, crimeBlock, crimeRiskFor, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote, oldAgeCareQuote } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
+import { SUBSCRIPTION_KINDS, subscriptionQuote, SKILL_LABEL, hobbyLevelWord, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, EXAM_LANGUAGE_CODE, PHYSICAL_ACTIVITIES } from '../systems/leisureLife.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions, bathroomOptions, BUILD_ROUTES, BUILD_FAILURES, ELEVATOR_MODELS, ELEVATOR_CAPACITIES, ELEVATOR_FINISHES, ELEVATOR_ROUTES, FIRE_SAFETY, LOBBY_TYPES, PENTHOUSE_TYPES, elevatorModel, elevatorAgeYears, elevatorEndOfLife, maxElevatorsFor, DOORS, doorsForType, finishesForType, contractorsForType, liftsRequiredFor, fireSafetyRequired, lobbySizesForType, specRowVisible, stylesForType, serviceVisible, ELEVATOR_CAPACITY_TIERS, specUnitAreaM2, farCap } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
@@ -235,7 +236,7 @@ import { renderBusinessWillSection, renderWillHeirSection } from '../systems/bus
 import { isSeriousCondition, treatmentOptions, oddsInWords, treatmentQuoteLine } from '../systems/mortalityModel.js';
 const monthNameOf = (m) => MONTH_NAMES[(Number(m) || 1) - 1] || '';
 import {
-  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
+  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, fertilityQuote, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
   activityCostLocal,
   computeZakatDueLocal, zakatBasisLine,
   evaluateGig,
@@ -773,12 +774,12 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
      meditate, club, volunteer and the rest were dead content. The
      first five stay on the strip; the rest sit in a fold. Age,
      country and era locks are not listed at all. */
-  const allActs = (V1_ACTIVITIES || []).filter(a => !['age', 'country', 'era'].includes(activityAvailability(S, a).locked));
+  const allActs = (ALL_ACTIVITIES || []).filter(a => !['age', 'country', 'era', 'fluent'].includes(activityAvailability(S, a).locked));
   const quickActs = allActs.slice(0, 5);
   const moreActs = allActs.slice(5);
   const actBtn = a => `
           <button type="button" class="btn btn-sm habit-btn" data-action="do-activity" data-id="${esc(a.id)}" ${activityAvailability(S, a).ok ? '' : 'disabled'}>
-            ${esc(a.id === 'jog' && S.player.age < 10 ? 'Play outside' : (a.label || a.name))}${activityAvailability(S, a).ok ? '' : lockReason(activityAvailability(S, a).reason, '')}
+            ${esc(a.id === 'jog' && S.player.age < 10 ? 'Play outside' : activityLabelFor(S, a))}${PHYSICAL_ACTIVITIES.includes(a.id) ? ' <span class="muted">(small injury risk, modelled)</span>' : ''}${activityAvailability(S, a).ok ? '' : lockReason(activityAvailability(S, a).reason, '')}
             <span class="muted"> · ${activityCostLocal(S, a) > 0 ? esc(formatMoney(activityCostLocal(S, a), S.country)) : 'Free'}</span>
           </button>`;
   const routineHtml = (!S.gameOver && (quickActs.length > 0 || S.player.age >= 12 || zakat.eligible)) ? `
@@ -799,6 +800,27 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
         ${S.player.age >= 12 ? `<span class="hud-pill">People you know <strong>${Math.round(S.skills?.wasta || 15)}</strong></span>`: ''}
         ${S.player.age >= 12 ? `<span class="muted" style="font-size:0.75rem;margin-left:auto">Values: Integrity: <strong>${Math.round(S.values?.integrity || 60)}</strong> · Family: <strong>${Math.round(S.values?.familyDevotion || 65)}</strong> · Ambition: <strong>${Math.round(S.values?.ambitionDrive || 60)}</strong></span>` : ''}
       </div>
+
+      <details class="tap-section" data-panel="hobbies-media" style="margin-top:10px">
+        <summary><span>Hobbies, media &amp; subscriptions</span><span class="hud-pill">modelled prices</span></summary>
+        <div class="muted" style="font-size:0.78rem;margin:6px 0">
+          ${(() => { const skills = Object.entries(S.hobbySkills || {}).filter(([, r]) => r && r.level > 0).sort((a, b) => b[1].level - a[1].level).slice(0, 6);
+            return skills.length ? `Your hobbies: ${skills.map(([k, r]) => `${esc(SKILL_LABEL[k] || k)} ${Math.round(r.level)}/100 (${hobbyLevelWord(r.level)})`).join(' · ')}. A year away lets a hobby rust.` : 'Sport, music, art, chess and the rest build a named skill month by month. A year away lets it rust.'; })()}
+        </div>
+        <div class="muted" style="font-size:0.78rem;margin:6px 0">
+          Languages: ${Object.keys(LANGUAGE_NAMES).map(code => { const pts = Math.max(languageProgressOf(S, code), seededLanguagePoints(S, code)); return `${LANGUAGE_NAMES[code]} ${pts}/100 (${languageLevelWord(pts)})`; }).join(' · ')}. Exams certify what you practised; six months away lets a language slip.
+        </div>
+        <div class="muted" style="font-size:0.78rem;margin:6px 0">
+          Phone and internet in the living basket: about <strong>${esc(formatMoney(Math.round(livingBasketParts(S, S.money?.lifestyleMode || 'comfortable').phone), S.country))}/mo</strong> for this household${S.year < 1995 ? ' (a landline share in this era)' : S.year < 2010 ? ' (landline, mobile and early internet in this era)' : ''}. Fast home internet below is extra.
+        </div>
+        <div class="ui-cluster">
+          ${SUBSCRIPTION_KINDS.map(kind => { const q = subscriptionQuote(S, kind); const held = !!S.leisureMemberships?.[kind];
+            return held
+              ? `<span class="hud-pill">${esc(q.label)}: ${esc(formatMoney(leisureMembershipMonthlyLocal(S, kind), S.country))}/mo <button type="button" class="btn btn-sm" data-action="cancel-leisure" data-kind="${kind}">Cancel</button></span>`
+              : `<button type="button" class="btn btn-sm" data-action="join-leisure" data-kind="${kind}" ${q.ok && (S.money?.cash ?? 0) >= q.monthlyLocal ? '' : 'disabled'} title="${esc(q.note)}">${esc(q.label)} · ${esc(formatMoney(q.monthlyLocal, S.country))}/mo${q.lock ? lockReason(q.lock, '') : (S.money?.cash ?? 0) < q.monthlyLocal ? lockReason(`Needs ${formatMoney(q.monthlyLocal, S.country)} for the first month`, '') : ''}</button>`; }).join('')}
+        </div>
+        <p class="muted" style="font-size:0.76rem;margin:6px 0 0">Subscriptions charge monthly until cancelled, at the modelled price shown. Sessions a subscription covers are not charged again.</p>
+      </details>
 
       ${S.player.age >= 16 ? `
         <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line-soft)">
@@ -2279,21 +2301,34 @@ function renderMarriageSubtabHtml(S) {
         </div>
       ` : ''}
 
-      ${spouses.map(sp=>{const r=sp.relationshipProgress;const m=spouseMind(S,sp);return `<div class="card"><strong>${esc(sp.firstName)} · ${r?.stage==='separated'?'Separated':'Together'}</strong><div class="muted">${m.ambition>65?'Ambitious · ':''}${m.thrift>65?'Careful with money · ':''}${m.independence>55?'Independent · ':''}${m.wantsChildren?'Wants children':'Does not want children'}</div>${m.pending&&S.year*12+S.month-m.pending.at<3?`<p>${esc(spouseDecisionLine(S,sp,m.pending))} <span class="muted">Waiting ${S.year*12+S.month-m.pending.at===0?'since this month':(S.year*12+S.month-m.pending.at)+' month'+(S.year*12+S.month-m.pending.at===1?'':'s')}; it closes unsettled after three months.</span>${m.pending.kind==='spending'?` · ${esc(formatMoney(spouseRequestCost(S,'spending'),S.country))}`:''}</p><button class="btn btn-sm" data-action="spouse-decision" data-spouse="${sp.id}" data-accept="yes">Agree</button> <button class="btn btn-sm" data-action="spouse-decision" data-spouse="${sp.id}" data-accept="no">Not now</button>`:''}${r?.affair&&r.affair.status!=='hidden'?'<p>Affair confirmed</p>':''}${r?.courtCase?`<p>${esc(r.courtCase.stage)} · ${Math.max(0,r.courtCase.dueAt-S.year*12-S.month)} mo</p>`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="counsel">Talking help</button>${r?.stage==='separated'?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="reconcile" ${r?.courtCase?'disabled':''}>Make peace</button>`:`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="separate">Separate</button>`}${r?.affair?.status==='discovered'?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="discuss">Discuss affair</button>`:''}<button class="btn btn-sm" data-action="toggle-baby" data-spouse="${sp.id}" ${r?.stage==='separated'?'disabled':''}>${(S.marriage.tryingBySpouse||{})[sp.id] || S.marriage.tryingForBaby ? `✓ Trying for Baby (Pause) with ${esc(sp.firstName)}` : `Try for a baby with ${esc(sp.firstName)}`}</button><button class="btn btn-sm" data-action="divorce" data-spouse="${sp.id}" data-mode="standard">Divorce ${esc(sp.firstName)} and sell what you own together</button><button class="btn btn-sm" data-action="divorce" data-spouse="${sp.id}" data-mode="standard" data-assets="buyout">Divorce ${esc(sp.firstName)}, keep home and car (buyout)</button></div></div>`;}).join('')}
+      ${spouses.map(sp=>{const r=sp.relationshipProgress;const m=spouseMind(S,sp);return `<div class="card"><strong>${esc(sp.firstName)} · ${r?.stage==='separated'?'Separated':'Together'}</strong><div class="muted">${m.ambition>65?'Ambitious · ':''}${m.thrift>65?'Careful with money · ':''}${m.independence>55?'Independent · ':''}${m.wantsChildren?'Wants children':'Does not want children'}</div>${m.pending&&S.year*12+S.month-m.pending.at<3?`<p>${esc(spouseDecisionLine(S,sp,m.pending))} <span class="muted">Waiting ${S.year*12+S.month-m.pending.at===0?'since this month':(S.year*12+S.month-m.pending.at)+' month'+(S.year*12+S.month-m.pending.at===1?'':'s')}; it closes unsettled after three months.</span>${m.pending.kind==='spending'?` · ${esc(formatMoney(spouseRequestCost(S,'spending'),S.country))}`:''}</p><button class="btn btn-sm" data-action="spouse-decision" data-spouse="${sp.id}" data-accept="yes">Agree</button> <button class="btn btn-sm" data-action="spouse-decision" data-spouse="${sp.id}" data-accept="no">Not now</button>`:''}${r?.affair&&r.affair.status!=='hidden'?'<p>Affair confirmed</p>':''}${r?.courtCase?`<p>${esc(r.courtCase.stage)} · ${Math.max(0,r.courtCase.dueAt-S.year*12-S.month)} mo</p>`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="counsel">Talking help</button>${r?.stage==='separated'?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="reconcile" ${r?.courtCase?'disabled':''}>Make peace</button>`:`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="separate">Separate</button>`}${r?.affair?.status==='discovered'?`<button class="btn btn-sm" data-action="relationship-step" data-spouse="${sp.id}" data-step="discuss">Discuss affair</button>`:''}<button class="btn btn-sm" data-action="toggle-baby" data-spouse="${sp.id}" ${r?.stage==='separated'?'disabled':''}>${(S.marriage.tryingBySpouse||{})[sp.id] ? `✓ Trying for Baby (Pause) with ${esc(sp.firstName)}` : `Try for a baby with ${esc(sp.firstName)}`}</button><button class="btn btn-sm" data-action="divorce" data-spouse="${sp.id}" data-mode="standard">Divorce ${esc(sp.firstName)} and sell what you own together</button><button class="btn btn-sm" data-action="divorce" data-spouse="${sp.id}" data-mode="standard" data-assets="buyout">Divorce ${esc(sp.firstName)}, keep home and car (buyout)</button></div>${(() => {
+        /* Weak16-A contraception: the decision, its modelled price and
+           failure share, beside the trying switch it replaces. */
+        if (sp.gender === S.player.gender || r?.stage === 'separated' || sp.residenceCountry !== S.country) return '';
+        const cur = contraceptionFor(S, sp.id);
+        const trying = !!(S.marriage.tryingBySpouse || {})[sp.id];
+        const rows = Object.keys(CONTRACEPTION_METHODS).map(method => {
+          const q = contraceptionQuote(S, sp.id, method);
+          const price = q.eraLock ? q.eraLock : q.monthly ? `${formatMoney(q.monthly, S.country)}/mo modelled` : q.oneOff ? `${formatMoney(q.oneOff, S.country)} once modelled` : 'free';
+          const fail = method === 'unprotected' ? 'the full monthly chance' : `modelled failure ${Math.round(q.failureShare * 1000) / 10}% of the unprotected chance`;
+          return `<button class="btn btn-sm" data-action="set-contraception" data-spouse="${sp.id}" data-method="${method}" ${q.eraLock || cur?.method === method || cur?.method === 'sterilisation' ? 'disabled' : ''}>${cur?.method === method ? '✓ ' : ''}${esc(q.label)} · ${esc(price)} · ${esc(fail)}</button>`;
+        }).join('');
+        return `<div class="muted ui-note-sm" style="margin-top:8px">Family planning with ${esc(sp.firstName)}: ${trying ? 'trying for a baby' : cur ? esc(CONTRACEPTION_METHODS[cur.method].label) : 'no decision recorded, nothing is rolled while trying is off'}. Prices and failure shares are modelled, not sourced.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${rows}${cur && cur.method !== 'sterilisation' ? `<button class="btn btn-sm" data-action="set-contraception" data-spouse="${sp.id}" data-method="none">Clear decision</button>` : ''}</div>`;
+      })()}</div>`;}).join('')}
       ${spouses.length > 0 ? `
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft)">
           ${S.marriage.pregnancy
-            ? `<span class="hud-pill" style="background:#EAF6F0;color:#1B734E">Expecting baby in ${S.marriage.pregnancy.dueMonths} month${S.marriage.pregnancy.dueMonths === 1 ? '' : 's'}</span>`
+            ? `<span class="hud-pill" style="background:#EAF6F0;color:#1B734E">Expecting baby in ${normalizePregnancyRecord(S).dueMonths} month${S.marriage.pregnancy.dueMonths === 1 ? '' : 's'}</span>${(() => { const q = pregnancyCareQuote(S); return `<span class="muted" style="font-size:0.82rem;align-self:center">Care route: ${q.route === 'public' ? 'public clinic, no private bill' : q.route === 'private' ? `private, checkups ${esc(formatMoney(q.checkup, S.country))} and delivery ${esc(formatMoney(q.delivery, S.country))} modelled${q.insured ? ' after health cover' : ''}` : `not chosen, private if cash covers it (checkups ${esc(formatMoney(q.checkup, S.country))}, delivery ${esc(formatMoney(q.delivery, S.country))} modelled)`}</span><button class="btn btn-sm" data-action="pregnancy-care" data-route="public" ${q.route === 'public' ? 'disabled' : ''}>Public clinic care</button><button class="btn btn-sm" data-action="pregnancy-care" data-route="private" ${q.route === 'private' ? 'disabled' : ''}>Private care · delivery ${esc(formatMoney(q.delivery, S.country))}</button>`; })()}`
             : ''}
           ${babySwitchRefused ? `<span class="muted" style="font-size:0.82rem;align-self:center">${esc(homeSpouse.firstName)} does not want children, so this switch will not turn on</span>` : ''}
           ${recoveryLine ? `<span class="muted" style="font-size:0.82rem;align-self:center">${esc(recoveryLine)}</span>` : ''}
-          ${S.player.age>=25&&S.player.age<=60?`<button class="btn btn-sm" data-action="adopt-child">${adoptionQuote(S).kafala?'Take a child under kafala':'Adopt a child'} · ${esc(formatMoney(adoptionQuote(S).fee,S.country))} fees</button>`:''}
+          ${S.player.age>=25&&S.player.age<=60?`<button class="btn btn-sm" data-action="adopt-child">${adoptionQuote(S).kafala?'Take a child under kafala':'Adopt a child'} · ${esc(formatMoney(adoptionQuote(S).fee,S.country))} modelled fees</button>`:''}
           <button class="btn btn-sm" data-action="cycle-split">Finances: ${S.marriage.householdSplit === 'traditional_provider' ? 'One pays for all' : S.marriage.householdSplit === 'shared_50_50' ? 'Shared 50/50' : 'Share by income'}</button>
           ${spouses.some(sp => sp.residenceCountry !== S.country) ? `<button class="btn btn-navy btn-sm" data-action="reunify-family">Bring your family to live in ${esc(countryNameInSentence(S.country))}</button>` : ''}
           ${(S.player.gender === 'f' && prof.hasMahr && spouses.length === 1) ? `<button class="btn btn-sm" data-action="divorce" data-spouse="${spouses[0].id}" data-mode="khula">Ask for khula divorce</button>` : ''}
         </div>
       ` : ''}
-      ${spouses.length === 0 && S.player.age>=25 && S.player.age<=60 ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft)"><button class="btn btn-sm" data-action="adopt-child">${adoptionQuote(S).kafala?'Take a child under kafala':'Adopt a child'} · ${esc(formatMoney(adoptionQuote(S).fee,S.country))} fees</button></div>` : ''}
+      ${spouses.length === 0 && S.player.age>=25 && S.player.age<=60 ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft)"><button class="btn btn-sm" data-action="adopt-child">${adoptionQuote(S).kafala?'Take a child under kafala':'Adopt a child'} · ${esc(formatMoney(adoptionQuote(S).fee,S.country))} modelled fees</button></div>` : ''}
     </div>
   `;
 }
@@ -2363,7 +2398,7 @@ function divorceSummaryHtml(S){
    not a percentage. Same ruled index component as v372. */
 function renderChildrenReadinessHtml(S) {
   const spouses = S.relations.spouseIds.map(id => S.people[id]).filter(p => p && p.alive);
-  const atHome = spouses.find(sp => sp.residenceCountry === S.country && sp.gender !== S.player.gender);
+  const atHome = spouses.find(sp => sp.residenceCountry === S.country && sp.gender !== S.player.gender && sp.relationshipProgress?.stage !== 'separated');
   const mind = atHome ? spouseMind(S, atHome) : null;
   /* NO MEASUREMENT, NO NUMBER. The card printed 82 as a measurement when the save held no score at all. */
   const fertRaw = S.medical?.fertilityScore;
@@ -2429,7 +2464,7 @@ function renderChildrenReadinessHtml(S) {
     detail: ivf && fertilityEraLock(S, 'ivf_cycle')
       ? `${fertilityEraLock(S, 'ivf_cycle')}.`
       : ivf
-      ? `Also needs a spouse at home · ${ivf.label} ${formatMoney(ivfCost, S.country)} · ${Math.round(ivf.successPct * 100)} in 100 a cycle`
+      ? `Also needs a spouse at home · ${ivf.label} ${formatMoney(ivfCost, S.country)} · modelled ${Math.round(fertilityQuote(S, ivf, atHome ? (S.player.gender === 'f' ? S.player.age : atHome.age) : null).successChance * 100)} in 100 a cycle at the mother's age`
       : 'Booked at Doctors & hospitals'
   });
 
@@ -2470,7 +2505,7 @@ function renderChildrenSubtabHtml(S) {
               ${(() => { const rec = ch.partnerRecord; const partner = rec && ['introduced', 'engaged', 'married'].includes(rec.stage) ? S.people[rec.partnerId] : (ch.spouseIds || []).map(id => S.people[id]).find(p => p?.alive); if (!partner?.alive) return ''; const stage = rec && rec.partnerId === partner.id ? rec.stage : 'married'; const since = stage === 'married' ? (rec?.marriedYear || ch.marriageYear) : stage === 'engaged' ? rec?.engagedYear : rec?.introducedYear; const words = stage === 'married' ? `Married to ${partner.fullName}` : stage === 'engaged' ? `Engaged to ${partner.fullName}` : `Partner: ${partner.fullName}`; return `<div class="muted">${esc(words)}${since ? ` since ${since}` : ''}.</div>`; })()}
               <div class="ui-cluster"><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="visit">Visit / spend time</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="gift">Buy a gift · ${esc(formatMoney(childSupportActionCost(S,'gift'),S.country))}</button><button class="btn btn-sm" data-action="child-support-action" data-cid="${ch.id}" data-kind="education">Add to education fund · ${esc(formatMoney(childSupportActionCost(S,'education'),S.country))}</button></div>
               ${ch.schoolEnrollment?`<p>School: ${esc(ch.schoolEnrollment.label)} · ${ch.schoolEnrollment.from>S.year*12+S.month?`Starts ${esc(ch.schoolEnrollment.intakeMonth||'September')} ${ch.schoolEnrollment.intakeYear||''}, prepaid 12 months from the intake`:ch.schoolEnrollment.until>S.year*12+S.month?'Prepaid '+(ch.schoolEnrollment.until-S.year*12-S.month)+' months left':'Paid year ended; no automatic renewal'}</p>`:''}
-              ${ch.age>=6&&ch.age<18?`<button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="standard" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>Local year · ${esc(formatMoney(childSchoolQuote(S,ch.id).cost,S.country))} · exam standing +2</button><button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="international" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>International year · ${esc(formatMoney(childSchoolQuote(S,ch.id,"international").cost,S.country))} · exam standing +4, smarts +1</button>${(() => {
+              ${ch.age>=6&&ch.age<18?`<button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="standard" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>Paid local year · ${esc(formatMoney(childSchoolQuote(S,ch.id).cost,S.country))} · exam standing +2</button><button class="btn btn-sm" data-action="child-school-year" data-cid="${ch.id}" data-tier="international" ${schoolPlaceOpensNow(S)?'':'disabled title="Places are arranged for the intake month and the two months before it"'}>International year · ${esc(formatMoney(childSchoolQuote(S,ch.id,"international").cost,S.country))} · exam standing +4, smarts +1</button>${(() => {
                   /* THE WAITING LIST (item 5, second half, 12 Dec 2026): a parent who decides mid-year can say so and
                      hold a date instead of only being told to come back. It costs nothing and moves no figure. */
                   const it = nextIntake(S);
@@ -2482,26 +2517,24 @@ function renderChildrenSubtabHtml(S) {
                   /* ITEM 7, MODELLED NUMBERS LABELLED: the two school-year prices are modelled, not sourced - no country's
                      published fee schedule is on the record - so the card says so beside them rather than printing them as
                      if a school had quoted them. The same label rides the child's course tuition below. */
-                  const feeNote = `<div class="muted ui-note-sm">Both fees are modelled, not sourced: no country's published fee schedule is on the record.</div>`;
+                  const feeNote = `<div class="muted ui-note-sm">Both fees are modelled, not sourced: no country's published fee schedule is on the record. Paying for neither leaves ${esc(ch.firstName)} at the free local school.</div>`;
                   if (w && w.expired) return `<div class="muted ui-note-sm">The waiting-list place for the ${esc(w.intakeMonth)} ${w.intakeYear} intake has expired; join the list for the next intake if you still want a place.</div>${feeNote}`;
                   if (w && w.offered) return `${openNote}<div class="muted ui-note-sm">The place you were waiting for, the ${esc(w.intakeMonth)} ${w.intakeYear} intake, has come up: take it with the buttons above.</div>`;
                   if (w) return `<div class="muted ui-note-sm">On the waiting list for the ${esc(w.intakeMonth)} ${w.intakeYear} intake, ${w.monthsUntil} month${w.monthsUntil === 1 ? '' : 's'} away. The place is offered at the intake, not before.<br><button class="btn btn-sm" data-action="child-school-waitlist-leave" data-cid="${ch.id}">Leave the waiting list</button></div>${feeNote}`;
                   if (!open && !covered) return `${closedNote}<div class="ui-mt-2"><button class="btn btn-sm" data-action="child-school-waitlist" data-cid="${ch.id}" data-tier="standard">Join the waiting list for ${esc(it.monthName)} ${it.year}</button></div>${feeNote}`;
                   return openNote + feeNote;
                 })()}`:''}
-              ${childCourseQuote(S,ch.id)?(()=>{const q=childCourseQuote(S,ch.id);return `<p>Course tuition: ${esc(formatMoney(q.monthly,q.country))}/mo · 48 months <span class="muted">${esc(MODELLED_MARK)}</span></p>${ch.parentFundedCourse?`<p class="muted ui-note-sm">Degree on record: ${esc(ch.parentFundedCourse.degree||q.degree)}${ch.parentFundedCourse.university?' at '+esc(ch.parentFundedCourse.university):''}.</p>`:`<label class="muted ui-note-sm">Degree for ${esc(ch.firstName)} <select data-child-degree="${ch.id}">${CHILD_DEGREES.map(d=>`<option value="${esc(d)}" ${d===q.degree?'selected':''}>${esc(d)}</option>`).join('')}</select></label><p class="muted ui-note-sm">Quoted for ${esc(q.degree)}${q.university?' at '+esc(q.university):''}; the degree chosen here is the degree recorded.</p>`}<button class="btn btn-sm" data-action="child-course" data-cid="${ch.id}" ${ch.parentFundedCourse?'disabled':''}>${ch.parentFundedCourse?(ch.parentFundedCourse.completed?'Course completed':ch.parentFundedCourse.paused?'Course paused, insufficient funds':ch.parentFundedCourse.monthsRemaining+' months remaining'):'Enroll and fund child course'}</button>`;})():''}
+              ${childCourseQuote(S,ch.id)?(()=>{const q=childCourseQuote(S,ch.id);return `<p>Course tuition: ${esc(formatMoney(q.monthly,q.country))}/mo · 48 months <span class="muted">${esc(MODELLED_MARK)}</span></p>${ch.parentFundedCourse?`<p class="muted ui-note-sm">Degree on record: ${esc(ch.parentFundedCourse.degree||q.degree)}${ch.parentFundedCourse.university?' at '+esc(ch.parentFundedCourse.university):''}.</p>`:`<label class="muted ui-note-sm">Degree for ${esc(ch.firstName)} <select data-child-degree="${ch.id}">${CHILD_DEGREES.filter(d=>childDegreeAvailable(S,d)).map(d=>`<option value="${esc(d)}" ${d===q.degree?'selected':''}>${esc(d)}</option>`).join('')}</select></label><p class="muted ui-note-sm">Quoted for ${esc(q.degree)}${q.university?' at '+esc(q.university):''}; the degree chosen here is the degree recorded.</p>`}<button class="btn btn-sm" data-action="child-course" data-cid="${ch.id}" ${ch.parentFundedCourse?'disabled':''}>${ch.parentFundedCourse?(ch.parentFundedCourse.completed?'Course completed':ch.parentFundedCourse.paused?'Course paused, insufficient funds':ch.parentFundedCourse.monthsRemaining+' months remaining'):'Enroll and fund child course'}</button>`;})():''}
               <div class="muted">Smarts: <strong>${Math.round(ch.vitals.smarts)}%</strong> · Health: <strong>${Math.round(ch.vitals.health)}%</strong> · Happiness: <strong>${Math.round(ch.vitals.happiness)}%</strong></div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
-                ${ch.age <= 5 ? nurseries.map(n => `
-                  <button class="btn btn-sm" data-action="child-program" data-cid="${ch.id}" data-kind="nursery" data-pid="${n.id}">
-                    ${esc(n.label)}
-                  </button>
-                `).join('') : ''}
-                ${(ch.age >= 4 && ch.age < 18) ? clubs.map(cl => `
-                  <button class="btn btn-sm" data-action="child-program" data-cid="${ch.id}" data-kind="club" data-pid="${cl.id}">
-                    ${esc(cl.label)}
-                  </button>
-                `).join('') : ''}
+                ${ch.age >= 1 && ch.age <= 5 ? nurseries.map(n => { const q = childProgramQuote(S, ch.id, 'nursery', n.id); return `
+                  <button class="btn btn-sm" data-action="child-program" data-cid="${ch.id}" data-kind="nursery" data-pid="${n.id}" ${ch.nursery?.year === S.year ? 'disabled' : ''}>
+                    ${esc(n.label)} · ${esc(formatMoney(q.cost, S.country))} modelled · smarts +${q.effect.smarts}
+                  </button>`; }).join('') : ''}
+                ${(ch.age >= 4 && ch.age < 18) ? clubs.map(cl => { const q = childProgramQuote(S, ch.id, 'club', cl.id); return `
+                  <button class="btn btn-sm" data-action="child-program" data-cid="${ch.id}" data-kind="club" data-pid="${cl.id}" ${q.eraLock ? 'disabled' : ''}>
+                    ${esc(cl.label)} · ${q.eraLock ? esc(q.eraLock) : `${esc(formatMoney(q.cost, S.country))} modelled`}
+                  </button>`; }).join('') : ''}
                 ${/* v2.12 W5: Children verbs: Play, Teach, Take out, Homework.
                        Distinct data-actions (audit: one verb, child-program, 14x).
                        Unavailable verbs show the plain reason inline. */
@@ -3507,14 +3540,14 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
              this card keeps only degrees, conscription, syndicate and
              postgrad, each section exactly once. Weak4-D: the heading said Certificates, duplicating the credentials wall above, and with no service duty and no degree the card was a heading and a pill with nothing in it; it now names what it holds and says so when it holds nothing. */''}
       ${!mil.applicable && !edu.degrees.length ? `<p class="muted">No service duty applies to you and no degree is on record yet, so there is nothing to arrange here. This card fills in after a first degree.</p>` : ''}
-      ${mil.applicable ? `
+      ${(mil.applicable || mil.status === 'exempt' || mil.status === 'completed') ? `
         <div class="item-row">
           <div class="item-row-main">
             <strong>National Military Service</strong>
             <span>Status: ${esc(studentDefermentLapsed(S) ? (edu.degrees.length > 0 ? 'put off while you studied, that ended with your degree' : 'put off while you studied, that ended at 28')
               : ({ deferred_minor: S.player.age > 18 ? 'your name is on the list, not yet called up' : 'put off while you are under 18',
                    deferred_student: 'put off while you study', liable: 'your name is on the list, not yet called up',
-                   active_duty: 'serving now', completed: 'service finished', exempt: (mil.exemptionReason === 'pre_law_cohort' || S.country === 'uae') ? 'exempt' : 'free of service, excused' })[mil.status] || mil.status.replace(/_/g, ' '))}${mil.exemptionReason ? (() => { const r = mil.exemptionReason === 'pre_law_cohort' ? 'born before the service law' : mil.exemptionReason; return r.includes('(') ? `: ${esc(r)}` : ` (${esc(r)})`; })() : ''}${mil.monthsRemaining > 0 ? ` · ${mil.monthsRemaining} month${mil.monthsRemaining === 1 ? '' : 's'} left` : ''}</span>
+                   active_duty: 'serving now', completed: mil.servedMonths ? `service finished, ${mil.servedMonths} months served` : 'service finished', exempt: (mil.exemptionReason === 'pre_law_cohort' || S.country === 'uae') ? 'exempt' : 'free of service, excused' })[mil.status] || mil.status.replace(/_/g, ' '))}${mil.exemptionReason ? (() => { const r = mil.exemptionReason === 'pre_law_cohort' ? 'born before the service law' : mil.exemptionReason; return r.includes('(') ? `: ${esc(r)}` : ` (${esc(r)})`; })() : ''}${mil.monthsRemaining > 0 ? ` · ${mil.monthsRemaining} month${mil.monthsRemaining === 1 ? '' : 's'} left` : ''}</span>
           </div>
           <span class="hud-pill">${mil.travelPermitted ? 'Travel Cleared' : 'Travel Restricted'}</span>
         </div>
@@ -3569,7 +3602,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
           return examCardHtml({
             title: label, facts: `Certifies ${esc(lang)}`,
             figs: [...(held || lock ? [['FEE', `<span class="figs ui-ink">${esc(formatMoney(fee, S.country))}</span>`]] : []), ['VALID FOR', ex.validityYears >= 50 ? 'Never ends' : `${ex.validityYears} yrs`]],
-            reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: 'Fee in cash' }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }],
+            reqs: held ? [] : [{ met: (S.money.cash || 0) >= fee, text: 'Fee in cash' }, { met: !attempted, text: attempted ? 'Already sat this month' : 'Not sat this month' }, { met: Math.max(languageProgressOf(S, EXAM_LANGUAGE_CODE[ex.id] || 'english'), seededLanguagePoints(S, EXAM_LANGUAGE_CODE[ex.id] || 'english')) >= 55, text: `Your ${LANGUAGE_NAMES[EXAM_LANGUAGE_CODE[ex.id] || 'english']} is ${languageLevelWord(Math.max(languageProgressOf(S, EXAM_LANGUAGE_CODE[ex.id] || 'english'), seededLanguagePoints(S, EXAM_LANGUAGE_CODE[ex.id] || 'english')))} (${Math.max(languageProgressOf(S, EXAM_LANGUAGE_CODE[ex.id] || 'english'), seededLanguagePoints(S, EXAM_LANGUAGE_CODE[ex.id] || 'english'))}/100) — the exam certifies what you practised` }],
             held, heldText: 'CERTIFIED', lock,
             btn: held || lock ? '' : `<button class="btn btn-sm btn-primary" data-action="sit-exam" data-kind="language" data-id="${ex.id}">Sit ${esc(label)} <span class="ui-nowrap">· ${esc(formatMoney(fee, S.country))}</span></button>`,
           });
@@ -5591,7 +5624,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           `).join('')}
         </div>
         <div class="muted" style="font-size:0.8rem;margin-top:2px">At ${esc(S.money.lifestyleMode || 'comfortable')}, the living basket runs about <strong>${esc(aboutMoney(livingBasketPreview(S, S.money.lifestyleMode), S.country))}/mo</strong> for this household now (frugal ${esc(formatMoney(livingBasketPreview(S, 'frugal'), S.country))} · lavish ${esc(formatMoney(livingBasketPreview(S, 'lavish'), S.country))}).${(() => { /* v670 - the row and the statement read one breakdown, so they cannot disagree about the basket or about why this month is not the flat month. */ const bd = livingBasketBreakdown(S, S.money.lifestyleMode); if (!bd.delta) return ''; const why = (bd.lines || []).filter(l => l.amount !== 0).map(l => `${l.label} ${l.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(l.amount), S.country)}`).join(', '); return ` This month's shape takes it ${bd.delta > 0 ? 'up' : 'down'} ${esc(formatMoney(Math.abs(bd.delta), S.country))}${why ? ` (${esc(why)})` : ''}.`; })()} Frugal saves money and wears a little when you could plainly afford more; generous and lavish lift a little while the cash is there. The statement above shows last month's settled numbers; the new standard moves them from next month.</div>
-        ${['gym', 'streaming'].filter(k => S.leisureMemberships?.[k]).map(k => `<div class="muted" style="font-size:0.8rem;margin-top:4px">${k === 'gym' ? 'Gym membership' : 'Streaming subscription'}: <strong>${esc(formatMoney(leisureMembershipMonthlyLocal(S, k), S.country))}/mo</strong>, charged monthly. <button class="btn btn-sm" data-action="cancel-leisure" data-kind="${k}">Cancel</button></div>`).join('')}
+        ${SUBSCRIPTION_KINDS.filter(k => S.leisureMemberships?.[k]).map(k => `<div class="muted" style="font-size:0.8rem;margin-top:4px">${esc(subscriptionQuote(S, k).label)}: <strong>${esc(formatMoney(leisureMembershipMonthlyLocal(S, k), S.country))}/mo</strong> (modelled), charged monthly until cancelled. <button class="btn btn-sm" data-action="cancel-leisure" data-kind="${k}">Cancel</button></div>`).join('')}
         ${(() => { const cc = childcareMonthlyCost(S); if (!(cc.total > 0)) return ''; return `<div class="muted" style="font-size:0.8rem;margin-top:2px">Nursery / childcare: <strong>${esc(formatMoney(cc.total, S.country))}/mo</strong> for ${cc.kids} child${cc.kids > 1 ? 'ren' : ''} under 6 (${esc(formatMoney(cc.per, S.country))} each, ${esc(cc.sourceNote)}). Charged because you work and there is no stay-at-home parent at home.</div>`; })()}
         ${/* Support for parents needs a living parent to send it to. It stays visible while a remittance is actually running so it can always be cancelled. */ ((['wealthy', 'very_wealthy'].includes(S.familyTier) || ![S.relations.fatherId, S.relations.motherId].some(id => id && S.people[id]?.alive)) && !(S.money.remittanceMonthlyLocal > 0)) ? '' : `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
@@ -7405,6 +7438,7 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
               <span>Travel cost: <strong class="figs">${esc(formatMoney(cost, S.country))}</strong></span>
               <span class="ui-block">${execution.daysLeft} travel days left this month${execution.total !== cost ? ` · Total cash ${esc(formatMoney(execution.total,S.country))}` : ''}</span>
               ${tripLeaveImpact(S,v).unpaidDays?`<span class="ui-block ui-mt-2">${tripLeaveImpact(S,v).unpaidDays} unpaid leave days: ${esc(formatMoney(tripLeaveImpact(S,v).lostPay,S.country))} lost pay in addition to travel cost.</span>`:""}
+              ${execution.weather?`<span class="ui-block ui-mt-2">${esc(execution.weather.label)} there this month: rebooking adds ${esc(formatMoney(execution.weather.feeLocal,S.country))} (modelled), included in the total.</span>`:""}
             </div>
             <div style="display:flex;gap:5px;align-items:flex-start;flex-wrap:wrap;width:100%;justify-content:flex-end">
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
@@ -7606,7 +7640,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
             || (S.marriage.pregnancy?'Already expecting. No further cycle is needed':'')
             || (maternalAge>=46?'Own-egg cycles are covered only below age 46':'')
             || (recoveryLeft>0?`Still recovering from the last birth. A cycle can start again in ${recoveryLeft} month${recoveryLeft===1?'':'s'}`:'');
-          return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${!lock && S.money.cash>=fertilityCostLocal(S,ft) && ivfPartner ? '':'disabled'}>${esc(ft.label)}${eraLock?'':` · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}`}</button>${lock?lockReason(lock):!ivfPartner ? '' : S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}${eraLock?'':`<div class="muted">${ft.successPct>0?`${Math.round(ft.successPct*100)}% conception chance per cycle; no guarantee.`:'Assessment only, no conception attempt.'}</div>`}</div>`;}).join('')}
+          return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${!lock && S.money.cash>=fertilityCostLocal(S,ft) && ivfPartner ? '':'disabled'}>${esc(ft.label)}${eraLock?'':` · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}`}</button>${lock?lockReason(lock):!ivfPartner ? '' : S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}${eraLock?'':`<div class="muted">${ft.successPct>0?`Modelled ${Math.round(fertilityQuote(S,ft,maternalAge).successChance*100)}% conception chance per cycle at the mother's age; no guarantee.`:'Assessment only, no conception attempt. Once in 12 months.'}</div>`}</div>`;}).join('')}
       </div>
       ${(() => {
         /* c21: one row per operation. The catalogue carries second names for the same operation at another price, and two later ones; those are not shown. */
@@ -8116,93 +8150,9 @@ export function renderBottomDockHtml(S, activeTab = 'life', uiState = null) {
    form (hidden panels stay in the DOM, so the draft-sync FormData read
    in main.js keeps working), and the family-tier radios carry the same
    name="familyTier" the old select used. */
-/* v374 — the new-life hero, and the Chapter One card that follows it, pick the
-   birth country's OWN painted scene, and a NEUTRAL picture when the country has
-   none. The old map covered ten codes and fell back to city_europe_west.jpg,
-   which is the UK's Oxford-and-London scene (countryArt.js tags it ['gbr']), so
-   Germany and Brazil opened on a British city. Two of the ten keys (qat, kwt)
-   were not countries in the roster at all.
-   Countries with their own scene: egy, sau, uae, gbr, usa, deu, can, jpn, che,
-   swe, tur. Countries with none (aus, nld, fra, ita, sgp, bra, ind) share
-   new_life_beginnings_ink.jpg — a road to the horizon with no city in it, so no
-   country is shown another country's place. The caption names the country
-   either way. No new art was made for this. */
-export const NL_COUNTRY_BANNER = {
-  egy: 'cairo_nile_felucca_ink.jpg',
-  sau: 'riyadh_neighborhood_ink.jpg',
-  uae: 'uae_city_neighborhood_ink.jpg',
-  gbr: 'uk_terraced_neighborhood_ink.jpg',
-  usa: 'usa_chicago_neighborhood_ink.jpg',
-  deu: 'germany_berlin_neighborhood_ink.jpg',
-  can: 'canada_toronto_neighborhood_ink.jpg',
-  jpn: 'japan_neighborhood_ink.jpg',
-  che: 'switzerland_alps_lake_ink.jpg',
-  swe: 'sweden_stockholm_archipelago_ink.jpg',
-  tur: 'turkey_istanbul_bosphorus_ink.jpg'
-};
-export const NL_NEUTRAL_BANNER = 'new_life_beginnings_ink.jpg';
-function nlHeroBanner(country) {
-  return NL_COUNTRY_BANNER[String(country || '').toLowerCase()] || NL_NEUTRAL_BANNER;
-}
-/* A hero that draws one city must be the player's city: Alexandria does
-   not open on Cairo's Nile and Abu Dhabi does not open on Dubai's
-   skyline. Where the country banner already fits the city it stands;
-   where it does not, the city's own picture, else the country's neutral
-   scene, else the neutral road. */
-function heroBannerFor(country, city, homeCountry) {
-  const base = NL_COUNTRY_BANNER[String(homeCountry || '').toLowerCase()] || nlHeroBanner(country);
-  if (bannerFitsCity(base, city)) return base;
-  const ownCity = cityBannerFor(city);
-  if (ownCity && bannerFitsCountry(ownCity, country)) return ownCity;
-  const scene = COUNTRY_SCENES[String(country || '').toLowerCase()]?.scene;
-  if (scene && bannerFitsCity(scene, city)) return scene;
-  return NL_NEUTRAL_BANNER;
-}
-
-/* Family-tier one-liners: plain statements of what each tier's recorded
-   fields already mean (salaryMult / schoolPref / homeMode in FAMILY_TIERS,
-   schema.js) — a description of the starting position, never a promise of
-   outcomes. GAME DESIGN copy, disclosed. */
-const NL_TIER_NOTES = {
-  poor: 'Money is tight. State school and a rented home. Your parents help only if they truly have it spare. No trust fund.',
-  middle: 'A steady family home and private school. Your parents can help with real limits, and set aside a small trust fund.',
-  rich: 'Real family money: a villa, top schools, a trust fund, and parents who can cover a fair ask.',
-  ultra_rich: 'Old family money: a palace, top schools and a full trust fund. Money is never the problem.'
-};
-
-/* The painted era scenes exist for two stretches only: the old tram street (the sixties to the mid eighties) and the modern skyline (2010 on). Between them
-   there is no picture that fits, so callers draw a year card or nothing. */
-/* ---- the drop cap and names ------------------------------------------------
-   A spread card sets the first letter of its body as a drop cap (CSS
-   .spread .scene-body::first-letter). That is right for "School starts in
-   September" and wrong for "Ibrahim, your friend from school": the name prints
-   a huge I and "brahim, your friend..." beside it, which reads as a lowercased
-   name. Sixty-nine scene bodies in real lives open on a name, so the fix lives
-   here, once, instead of in sixty-nine strings: where the body opens on a first
-   name from the same pools the people are drawn from, the drop cap is off and
-   the name prints normally. */
-const DROP_CAP_NAMES = (() => {
-  const set = new Set();
-  for (const pool of Object.values(NAME_POOLS || {})) {
-    for (const sex of ['male', 'female']) for (const n of pool[sex] || []) set.add(String(n));
-  }
-  return set;
-})();
-export function sceneBodyOpensOnName(text) {
-  const m = String(text || '').trim().match(/^[^\p{L}]*([\p{L}][\p{L}'\u2019-]*)/u);
-  return !!m && DROP_CAP_NAMES.has(m[1]);
-}
-export function sceneBodyDropCapClass(text) {
-  return sceneBodyOpensOnName(text) ? ' no-drop-cap' : '';
-}
-
-export function eraArtFor(year, country) {
-  const y = Number(year) || 0;
-  if (y <= 1985) return (!country || bannerFitsCountry('era_vintage_street_ink.jpg', country)) ? 'era_vintage_street_ink.jpg' : null;
-  if (y >= 2010) return 'era_modern_city_ink.jpg';
-  return null;
-}
-function eraLower(year) { return eraNameForYear(year).toLowerCase(); }
+/* New-life banner, tier notes, drop-cap and era art live in newLifeArt.js; imported back by identity. */
+import { NL_COUNTRY_BANNER, NL_NEUTRAL_BANNER, heroBannerFor, NL_TIER_NOTES, sceneBodyOpensOnName, sceneBodyDropCapClass, eraArtFor, eraLower } from './newLifeArt.js';
+export { NL_COUNTRY_BANNER, NL_NEUTRAL_BANNER, sceneBodyOpensOnName, sceneBodyDropCapClass, eraArtFor };
 
 export function renderNewLifePreviewInnerHtml(d = {}) {
   const country = COUNTRIES[d.country] ? d.country : 'egy';
