@@ -13,7 +13,7 @@ import { businessValuation, companyBookValue } from '../data/businessValuation.j
 
 import { hashSeed, rand, randInt, pick, clamp, nextId } from './rng.js';
 export { nextId };
-import { getCountry, formatMoney, COUNTRIES, missingCountry, citiesInYear, cityExistsInYear, homePlaceForRegion } from '../data/countries.js';
+import { getCountry, formatMoney, COUNTRIES, missingCountry, citiesInYear, cityExistsInYear, homePlaceForRegion, conscriptionCohortApplies } from '../data/countries.js';
 import { pickFirstName, pickFamilyName, NAME_POOLS } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry, monthlyBasketWithRentLocal } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
@@ -23,6 +23,7 @@ import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
 import { normalizeLanguages, normalizeConditions } from './stateTruth.js';
 import { carValueInPlayerMoney } from '../systems/carResale.js';
+import { SUBSCRIPTIONS, seededLanguagePoints } from '../systems/leisureLife.js';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -484,8 +485,10 @@ export function createNewLifeState(opts = {}) {
         { country: countryId, issuedYear: birthYear, expiresYear: birthYear + cObj.passportValidityYears }
       ],
       military: {
-        applicable: !!(cObj.conscription?.enabled && gender === 'm'),
-        status: (cObj.conscription?.enabled && gender === 'm') ? 'deferred_minor' : 'not_applicable',
+        /* Weak16-C: liability is cohort-shaped — a German born in 2000
+           never faces a board, a Swedish woman born in 2000 does. */
+        applicable: conscriptionCohortApplies(countryId, birthYear, gender),
+        status: conscriptionCohortApplies(countryId, birthYear, gender) ? 'deferred_minor' : 'not_applicable',
         // deferred_minor | deferred_student | liable | active_duty | completed | exempt
         monthsRemaining: 0,
         exemptionReason: null,
@@ -1134,7 +1137,10 @@ export function isMarried(S) {
 export function studentDefermentLapsed(S) {
   const mil = S?.legal?.military;
   if (!mil || mil.status !== 'deferred_student') return false;
-  return (S.education?.degrees?.length || 0) > 0 || (S.player?.age || 0) >= 28;
+  /* Weak16-C: the age cap is the home country's own (Egypt 28 by the
+     Act above; other boards modelled in countries.js). */
+  const cap = COUNTRIES[S.homeCountry]?.conscription?.deferStudentUntilAge || 28;
+  return (S.education?.degrees?.length || 0) > 0 || (S.player?.age || 0) >= cap;
 }
 
 export function recordJournalCapped(S, key, variants, category = 'life', max = 3) {
@@ -2851,12 +2857,38 @@ function ensureExtendedStateInner(S, opts) {
     for (const k of ['yearsExperience', 'unemployedMonths', 'monthlyPension']) finite(career, k, 0);
     if (!S.legal || typeof S.legal !== 'object' || Array.isArray(S.legal)) S.legal = {};
     if (!S.legal.military || typeof S.legal.military !== 'object') {
-      const liable = !!(COUNTRIES[S.country]?.conscription?.enabled && S.player?.gender === 'm');
+      const liable = conscriptionCohortApplies(S.homeCountry || S.country,
+        Number(S.player?.birthYear) || (Number(S.year) - age), S.player?.gender);
       S.legal.military = {
         applicable: liable,
         status: liable ? (age < 18 ? 'deferred_minor' : 'liable') : 'not_applicable',
         monthsRemaining: 0, exemptionReason: null, travelPermitted: true
       };
+    } else {
+      /* Weak16-C old-save repair: a save written when only six
+         countries had a flag carries applicable:false for a German,
+         French, Dutch, Italian, Brazilian or Swedish cohort that
+         really faced a board, and applicable:true for cohorts the
+         era never called (a UAE man born before the 2014 law could
+         reach him, a Swedish woman before 2017). Repair the flag
+         from the cohort; a finished or exempted record is history
+         and is never rewritten, and no service is invented. */
+      const mil = S.legal.military;
+      const cohort = conscriptionCohortApplies(S.homeCountry || S.country,
+        Number(S.player?.birthYear) || (Number(S.year) - age), S.player?.gender);
+      if (!['completed', 'exempt', 'active_duty'].includes(mil.status)) {
+        if (cohort && !mil.applicable) {
+          mil.applicable = true;
+          if (!mil.status || mil.status === 'not_applicable')
+            mil.status = age < 18 ? 'deferred_minor' : 'liable';
+        } else if (!cohort && mil.applicable) {
+          mil.applicable = false;
+          mil.status = 'not_applicable';
+          mil.monthsRemaining = 0;
+          mil.travelPermitted = true;
+        }
+      }
+      if (mil.status === 'completed' && mil.veteran === undefined) mil.veteran = true;
     }
     const medical = shell('medical', { fertilityScore: 82, healthInsurance: false });
     arrays(medical, ['conditions', 'prescriptions']);
@@ -3227,6 +3259,39 @@ function ensureExtendedStateInner(S, opts) {
     || !Number.isFinite(Number(S.postgrad.active.monthsLeft))
     || !Number.isFinite(Number(S.postgrad.active.totalMonths)))) S.postgrad.active = null;
   if (!S.creatorChannel) S.creatorChannel = { niche: null, followers: 0, monthlyIncomeLocal: 0 };
+  /* Weak16-B old saves: hobby skills and language progress start
+     empty, language progress seeded from languages already held so a
+     B2 holder does not restart from zero. Subscription records are
+     corrected to the catalogue price (streaming was stored at a
+     modelled $120 a month no household pays; it is $18) and unknown
+     kinds are dropped rather than charged by the generic settlement. */
+  if (!S.hobbySkills || typeof S.hobbySkills !== 'object' || Array.isArray(S.hobbySkills)) S.hobbySkills = {};
+  for (const [k, rec] of Object.entries(S.hobbySkills)) {
+    if (!rec || typeof rec !== 'object' || !Number.isFinite(Number(rec.level))) { delete S.hobbySkills[k]; continue; }
+    rec.level = Math.max(0, Math.min(100, Number(rec.level)));
+    rec.sessions = Math.max(0, Math.round(Number(rec.sessions) || 0));
+  }
+  if (!S.languageLearning || typeof S.languageLearning !== 'object' || Array.isArray(S.languageLearning)) S.languageLearning = {};
+  for (const code of ['english', 'german', 'french', 'japanese']) {
+    const rec = S.languageLearning[code];
+    const seeded = seededLanguagePoints(S, code);
+    if (!rec || typeof rec !== 'object' || !Number.isFinite(Number(rec.points))) {
+      if (seeded > 0) S.languageLearning[code] = { points: seeded, sessions: 0, lastMonthIndex: null };
+      else delete S.languageLearning[code];
+    } else {
+      rec.points = Math.max(seeded, Math.min(100, Number(rec.points)));
+      rec.sessions = Math.max(0, Math.round(Number(rec.sessions) || 0));
+    }
+  }
+  if (!S.leisureMemberships || typeof S.leisureMemberships !== 'object' || Array.isArray(S.leisureMemberships)) S.leisureMemberships = {};
+  for (const [kind, rec] of Object.entries(S.leisureMemberships)) {
+    if (!SUBSCRIPTIONS[kind] || !rec || typeof rec !== 'object') { delete S.leisureMemberships[kind]; continue; }
+    rec.monthlyUsd = SUBSCRIPTIONS[kind].monthlyUsd;
+    if (!Number.isFinite(Number(rec.paidThrough))) rec.paidThrough = 0;
+  }
+  if (S.medical && S.medical.sportInjury
+      && !Number.isFinite(Number(S.medical.sportInjury.untilMonthIndex)))
+    S.medical.sportInjury = null;
   if (!S.skills) {
     S.skills = { charisma: 45, financialIq: 42, fitness: 50, creativity: 44, wasta: 35 };
   }
@@ -3261,6 +3326,37 @@ function ensureExtendedStateInner(S, opts) {
       else st.monthlyCostLocal = Number(st.monthlyCostLocal);
     }
   }
+  /* Weak16-E: a bare or string pregnancy read "Expecting baby in
+     undefined months" on the marriage card, and a string landlord
+     damage list threw on the home and finance cards, which read
+     it without the landlord normaliser. A pregnancy with no
+     mother or no due month is no pregnancy; damage is a list. */
+  if (S.marriage && typeof S.marriage === 'object') {
+    const preg = S.marriage.pregnancy;
+    if (preg && (typeof preg !== 'object' || Array.isArray(preg) || !preg.motherId)) {
+      S.marriage.pregnancy = null;
+    } else if (preg) {
+      /* A record naming the mother is a pregnancy even when an old
+         save left the due month off; it defaults to a full term
+         rather than vanishing and reopening the clinic. */
+      preg.dueMonths = Number.isFinite(Number(preg.dueMonths))
+        && Number(preg.dueMonths) >= 0 && Number(preg.dueMonths) <= 12
+        ? Number(preg.dueMonths) : 9;
+      if (!Number.isFinite(Number(preg.babyCount)) || Number(preg.babyCount) < 1)
+        preg.babyCount = 1;
+      else preg.babyCount = Number(preg.babyCount);
+    }
+  }
+  for (const prop of (Array.isArray(S.housing?.properties) ? S.housing.properties : [])) {
+    for (const rec of [prop, ...(Array.isArray(prop?.units) ? prop.units : [])]) {
+      if (rec && typeof rec === 'object' && rec.landlord
+        && typeof rec.landlord === 'object' && !Array.isArray(rec.landlord.damage))
+        rec.landlord.damage = [];
+    }
+  }
+  if (S.housing?.playerLease && typeof S.housing.playerLease === 'object'
+    && !Array.isArray(S.housing.playerLease.damage))
+    S.housing.playerLease.damage = [];
   if (!Array.isArray(S.petMemorials)) S.petMemorials = [];
   S.petMemorials = S.petMemorials.filter(m => m && typeof m === 'object');
   for (const m of S.petMemorials) {

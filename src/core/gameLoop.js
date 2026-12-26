@@ -61,7 +61,7 @@ import {
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
 import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene,restoreChildrenStanceScene,restoreBabyNamingScene,restoreAdultChildDisagreementScene } from '../systems/marriageFamilyEngine.js';
-import { tickHealthAndMortalityYearly, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses } from '../systems/healthDirectorEngine.js';
+import { tickHealthAndMortalityYearly, tickClimateHealth, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses } from '../systems/healthDirectorEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -869,6 +869,7 @@ export function advanceSingleTurn(S) {
       checkBusinessFate(S); /* v2.17 W5 §6 — a failing or booming business reaches the rest of the life (bank, spouse, friends) */
       checkCareerConsequences(S); /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy */
       tickMegaSystemsMonthly(S);
+      tickClimateHealth(S); /* Weak16-D: the month's weather reaches the body, once */
       advancePropertyDevelopment(S); /* v492 — construction instalments, completions and rent from finished units */
       finalizeCompanyMonths(S); /* v585 — the build has paid, so the month's closing balance is the account itself */
       tickShopWearOut(S); /* v405 — one 'your item is failing' scene a month, repair or replace is the player's call */

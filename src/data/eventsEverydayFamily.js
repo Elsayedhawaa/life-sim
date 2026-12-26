@@ -24,6 +24,7 @@ import { usdMonthlyPayToLocal } from '../systems/careerEducationEngine.js';
    buyShopItemForEvent in economyEngine.js): real item, real price, charged
    through the ledger, and the item exists in the player's possessions after. */
 import { cheapestShopItem, shopItemPriceLocal, buyShopItemForEvent, modestCarQuote, buyModestCarOutright } from '../systems/economyEngine.js';
+import { utilityArrearsLocal, payUtilityArrears } from '../systems/utilityBills.js';
 
 /* Cheapest mobile phone on sale this year (landlines and pagers excluded). */
 function cheapestMobilePhone(S) {
@@ -232,6 +233,27 @@ export const EVENTS_EVERYDAY_FAMILY = [
     gates: { minAge: 10, maxAge: 85, hasHome: true },
     build: (S, ctx) => {
       const p = live(S, ctx);
+      /* Weak16-C: if the supply was cut for arrears, the dark house
+         is not a street outage — it is the disconnection, and the
+         way back is paying the quoted arrears in full. */
+      if (S.utilityAccount?.disconnected) {
+        const due = utilityArrearsLocal(S);
+        return {
+          key: 'ev_life_power_cut', category: 'life',
+          title: 'The Supply Is Cut',
+          text: `Your home is dark and the street is lit: the supply was disconnected over ${formatMoney(due, S.country)} of utility arrears. Paying it in full reconnects you.`,
+          choices: [
+            { label: `Pay the ${formatMoney(due, S.country)} arrears and reconnect`,
+              available: (st) => (Number(st.money?.cash) || 0) >= due,
+              lockReason: () => `Need ${formatMoney(due, S.country)} in cash.`,
+              effect: (st) => { payUtilityArrears(st); } },
+            { label: 'Light candles and wait', effect: (st) => {
+                st.player.vitals.stress = clamp(st.player.vitals.stress + 5);
+                recordJournal(st, `You sat in a dark home in ${st.city} with the supply still cut over unpaid utility arrears.`, 'life');
+            } },
+          ],
+        };
+      }
       return {
         key: 'ev_life_power_cut', category: 'life',
         title: 'The Lights Go Out',
@@ -882,9 +904,9 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (st.leisureMemberships?.gym) { recordJournal(st, `A gym near work made its offer, but you already belong to one.`, 'life'); return; }
               walletMove(st, -month, 'First gym membership payment', 'money');
               startMembership(st, 'gym', 50);
-              st.player.vitals.health = clamp(st.player.vitals.health + 4);
-              st.skills.fitness = clamp(st.skills.fitness + 6);
-              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
+              /* Weak16-B: joining is not training. Fitness comes from
+                 sessions and charged months, not the signature. */
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `You joined a gym near work in ${st.city} for ${formatMoney(month, st.country)} a month.`, 'life');
           } },
           { label: 'Turn it down, you will exercise at home', effect: (st) => {
@@ -1041,10 +1063,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_life_subscription_renewal',
     category: 'life',
-    gates: { minAge: 18, maxAge: 70, minYear: 2010, hasJob: true },
+    gates: { minAge: 18, maxAge: 70, minYear: 2016, hasJob: true }, /* Weak16-B: streaming reached all 18 countries by 2016 (modelled) */
     build: (S, ctx) => {
       const p = live(S, ctx);
-      const fee = cost(S, 120);
+      const fee = cost(S, 18); /* Weak16-B: catalogue streaming price, modelled */
       return {
         key: 'ev_life_subscription_renewal', category: 'life',
         title: 'A Subscription You Forgot About',
@@ -1058,7 +1080,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           } },
           { label: `Keep it, you might use it one day (${formatMoney(fee, S.country)}/month)`, effect: (st) => {
               walletMove(st, -fee, 'Monthly streaming subscription', 'money');
-              startMembership(st, 'streaming', 120);
+              startMembership(st, 'streaming', 18);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `You kept paying ${formatMoney(fee, st.country)} a month for a streaming service you barely use.`, 'life');
           } },
@@ -7985,8 +8007,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
           { label: S.leisureMemberships?.gym ? 'You already belong to a gym; train there together' : `Join with them (${formatMoney(month, S.country)}/month)`, effect: (st) => {
               if (!st.leisureMemberships?.gym) { walletMove(st, -month, 'Gym membership with a friend', 'money'); startMembership(st, 'gym', 50); }
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Joined the gym as their training partner.', { affection: 8, trust: 7 });
-              st.player.vitals.health = clamp(st.player.vitals.health + 4);
-              st.skills.fitness = clamp(st.skills.fitness + 6);
+              st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `You joined the gym with ${frName} as their training partner.`, 'friends');
           } },
           { label: 'Decline, the gym is not for you', effect: (st) => {

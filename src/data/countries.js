@@ -33,7 +33,8 @@ export const COUNTRIES = {
       gradMonths: 12,
       nonGradMonths: 24,
       exemptReasons: ['only_son', 'medical_myopia', 'dual_citizen', 'security_surplus'],
-      monthlyStipend2026: 2500
+      monthlyStipend2026: 2500, citizenOnly: true, maxAge: 30, deferStudentUntilAge: 28,
+      windows: [{ from: 1960, to: 9999, gender: 'm', gradMonths: 12, nonGradMonths: 24 }]
     },
     healthcare: { publicCoveragePct: 0.45, publicQuality: 52, privateQuality: 86, checkup2026: 1800 },
     monthlyBasket2026: {
@@ -80,7 +81,7 @@ export const COUNTRIES = {
       tutoringMonthly2026: 900,
       placementName: 'Unified University Admission'
     },
-    conscription: { enabled: false },
+    conscription: { enabled: false, windows: [] },
     healthcare: { publicCoveragePct: 0.85, publicQuality: 80, privateQuality: 90, checkup2026: 450 },
     monthlyBasket2026: {
       foodAdult: 1900,
@@ -134,7 +135,7 @@ export const COUNTRIES = {
       tutoringMonthly2026: 1200,
       placementName: 'NAPO / University Admission'
     },
-    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 11, nonGradMonths: 24, monthlyStipend2026: 6000, startYear: 2014 },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 11, nonGradMonths: 24, monthlyStipend2026: 6000, startYear: 2014, maxAge: 30, deferStudentUntilAge: 25, windows: [{ from: 2014, to: 9999, gender: 'm', gradMonths: 11, nonGradMonths: 24 }] },
     healthcare: { publicCoveragePct: 0.85, publicQuality: 85, privateQuality: 93, checkup2026: 550 },
     monthlyBasket2026: {
       foodAdult: 2600,
@@ -189,7 +190,7 @@ export const COUNTRIES = {
       tutoringMonthly2026: 260,
       placementName: 'UCAS Application'
     },
-    conscription: { enabled: false },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 24, nonGradMonths: 24, monthlyStipend2026: 1100, maxAge: 21, deferStudentUntilAge: 21, windows: [{ from: 1960, to: 1960, gender: 'm', gradMonths: 24, nonGradMonths: 24, callUpChance: 0.85 }] },
     healthcare: { publicCoveragePct: 0.92, publicQuality: 78, privateQuality: 92, checkup2026: 180 },
     monthlyBasket2026: {
       foodAdult: 340,
@@ -233,7 +234,7 @@ export const COUNTRIES = {
       tutoringMonthly2026: 350,
       placementName: 'Common App Admissions'
     },
-    conscription: { enabled: false },
+    conscription: { enabled: true, gender: 'm', citizenOnly: false, gradMonths: 24, nonGradMonths: 24, monthlyStipend2026: 2000, maxAge: 26, deferStudentUntilAge: 24, windows: [{ from: 1960, to: 1972, gender: 'm', gradMonths: 24, nonGradMonths: 24, callUpChance: 0.35 }] },
     healthcare: { publicCoveragePct: 0.25, publicQuality: 70, privateQuality: 95, checkup2026: 320 },
     monthlyBasket2026: {
       foodAdult: 520,
@@ -276,7 +277,7 @@ export const COUNTRIES = {
       tutoringMonthly2026: 220,
       placementName: 'Hochschulstart / Uni Admission'
     },
-    conscription: { enabled: false },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 9, nonGradMonths: 9, monthlyStipend2026: 1200, maxAge: 25, deferStudentUntilAge: 25, windows: [{ from: 1960, to: 1972, gender: 'm', gradMonths: 18, nonGradMonths: 18, callUpChance: 0.75 }, { from: 1973, to: 1989, gender: 'm', gradMonths: 15, nonGradMonths: 15, callUpChance: 0.65 }, { from: 1990, to: 2001, gender: 'm', gradMonths: 12, nonGradMonths: 12, callUpChance: 0.5 }, { from: 2002, to: 2010, gender: 'm', gradMonths: 9, nonGradMonths: 9, callUpChance: 0.35 }] },
     healthcare: { publicCoveragePct: 0.90, publicQuality: 88, privateQuality: 94, checkup2026: 120 },
     monthlyBasket2026: {
       foodAdult: 390,
@@ -318,7 +319,7 @@ export const COUNTRIES = {
       tutoringMonthly2026: 280,
       placementName: 'OUAC / Provincial University Portal'
     },
-    conscription: { enabled: false },
+    conscription: { enabled: false, windows: [] },
     healthcare: { publicCoveragePct: 0.88, publicQuality: 80, privateQuality: 90, checkup2026: 140 },
     monthlyBasket2026: {
       foodAdult: 520,
@@ -352,7 +353,7 @@ export const COUNTRIES = {
     passportValidityYears: 10,
     cities: ['Sydney', 'Melbourne', 'Brisbane', 'Perth'],
     examSystem: { name: 'ATAR / HSC', code: 'atar', tutoringLabel: 'ATAR Coaching', tutoringMonthly2026: 300, placementName: 'UAC / VTAC' },
-    conscription: { enabled: false },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 24, nonGradMonths: 24, monthlyStipend2026: 2200, maxAge: 21, deferStudentUntilAge: 21, windows: [{ from: 1965, to: 1972, gender: 'm', gradMonths: 24, nonGradMonths: 24, callUpChance: 0.25 }] },
     healthcare: { publicCoveragePct: 0.88, publicQuality: 85, privateQuality: 92, checkup2026: 130 },
     monthlyBasket2026: { foodAdult: 560, foodChild: 330, utilities: 250, transport: 220, phoneInternet: 85, rentModest: 1750, rentStandard: 2550, rentUpscale: 4100 },
     annualSalaryTiers2026: { entry: 62000, mid: 96000, senior: 140000, lead: 185000, exec: 265000 },
@@ -373,7 +374,7 @@ export const COUNTRIES = {
     passportValidityYears: 10,
     cities: ['Amsterdam', 'Rotterdam', 'Eindhoven', 'Utrecht'],
     examSystem: { name: 'VWO Diploma', code: 'vwo', tutoringLabel: 'Bijles Exam Prep', tutoringMonthly2026: 220, placementName: 'Studielink' },
-    conscription: { enabled: false },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 12, nonGradMonths: 12, monthlyStipend2026: 900, maxAge: 25, deferStudentUntilAge: 25, windows: [{ from: 1960, to: 1996, gender: 'm', gradMonths: 14, nonGradMonths: 14, callUpChance: 0.5 }] },
     healthcare: { publicCoveragePct: 0.86, publicQuality: 87, privateQuality: 92, checkup2026: 140 },
     monthlyBasket2026: { foodAdult: 380, foodChild: 220, utilities: 240, transport: 140, phoneInternet: 60, rentModest: 1050, rentStandard: 1650, rentUpscale: 2750 },
     annualSalaryTiers2026: { entry: 40000, mid: 60000, senior: 88000, lead: 120000, exec: 175000 },
@@ -394,7 +395,7 @@ export const COUNTRIES = {
     passportValidityYears: 10,
     cities: ['Paris', 'Lyon', 'Toulouse', 'Marseille'],
     examSystem: { name: 'Baccalauréat', code: 'bac', tutoringLabel: 'Cours Particuliers', tutoringMonthly2026: 210, placementName: 'Parcoursup' },
-    conscription: { enabled: false },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 10, nonGradMonths: 10, monthlyStipend2026: 800, maxAge: 25, deferStudentUntilAge: 25, windows: [{ from: 1960, to: 1969, gender: 'm', gradMonths: 16, nonGradMonths: 16, callUpChance: 0.7 }, { from: 1970, to: 1991, gender: 'm', gradMonths: 12, nonGradMonths: 12, callUpChance: 0.6 }, { from: 1992, to: 1996, gender: 'm', gradMonths: 10, nonGradMonths: 10, callUpChance: 0.45 }] },
     healthcare: { publicCoveragePct: 0.90, publicQuality: 88, privateQuality: 93, checkup2026: 110 },
     monthlyBasket2026: { foodAdult: 380, foodChild: 220, utilities: 210, transport: 95, phoneInternet: 50, rentModest: 850, rentStandard: 1400, rentUpscale: 2500 },
     annualSalaryTiers2026: { entry: 34000, mid: 50000, senior: 74000, lead: 102000, exec: 155000 },
@@ -415,7 +416,7 @@ export const COUNTRIES = {
     passportValidityYears: 10,
     cities: ['Tokyo', 'Osaka', 'Yokohama', 'Kyoto'],
     examSystem: { name: 'Common University Entrance Exam', code: 'kyotsu', tutoringLabel: 'Juku (Cram School)', tutoringMonthly2026: 38000, placementName: 'National / Private Exam' },
-    conscription: { enabled: false },
+    conscription: { enabled: false, windows: [] },
     healthcare: { publicCoveragePct: 0.70, publicQuality: 90, privateQuality: 93, checkup2026: 15000 },
     monthlyBasket2026: { foodAdult: 52000, foodChild: 30000, utilities: 22000, transport: 16000, phoneInternet: 8000, rentModest: 85000, rentStandard: 145000, rentUpscale: 280000 },
     annualSalaryTiers2026: { entry: 3800000, mid: 5800000, senior: 8600000, lead: 12000000, exec: 18500000 },
@@ -436,7 +437,7 @@ export const COUNTRIES = {
     passportValidityYears: 10,
     cities: ['Milan', 'Rome', 'Turin', 'Bologna'],
     examSystem: { name: 'Esame di Maturità', code: 'maturita', tutoringLabel: 'Ripetizioni', tutoringMonthly2026: 180, placementName: 'Immatricolazione' },
-    conscription: { enabled: false },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 10, nonGradMonths: 10, monthlyStipend2026: 700, maxAge: 26, deferStudentUntilAge: 26, windows: [{ from: 1960, to: 1999, gender: 'm', gradMonths: 12, nonGradMonths: 12, callUpChance: 0.55 }, { from: 2000, to: 2004, gender: 'm', gradMonths: 10, nonGradMonths: 10, callUpChance: 0.35 }] },
     healthcare: { publicCoveragePct: 0.88, publicQuality: 82, privateQuality: 90, checkup2026: 110 },
     monthlyBasket2026: { foodAdult: 350, foodChild: 210, utilities: 200, transport: 90, phoneInternet: 45, rentModest: 750, rentStandard: 1250, rentUpscale: 2200 },
     annualSalaryTiers2026: { entry: 28000, mid: 42000, senior: 64000, lead: 90000, exec: 138000 },
@@ -457,7 +458,7 @@ export const COUNTRIES = {
     passportValidityYears: 10,
     cities: ['Singapore'],
     examSystem: { name: 'Singapore-Cambridge GCE A-Levels', code: 'sg_alevels', tutoringLabel: 'Tuition Centre', tutoringMonthly2026: 450, placementName: 'Joint Admissions' },
-    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 24, nonGradMonths: 24, monthlyStipend2026: 750 },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 24, nonGradMonths: 24, monthlyStipend2026: 750, startYear: 1967, maxAge: 25, deferStudentUntilAge: 19, windows: [{ from: 1967, to: 9999, gender: 'm', gradMonths: 24, nonGradMonths: 24 }] },
     healthcare: { publicCoveragePct: 0.75, publicQuality: 92, privateQuality: 96, checkup2026: 220 },
     monthlyBasket2026: { foodAdult: 650, foodChild: 380, utilities: 240, transport: 180, phoneInternet: 65, rentModest: 2100, rentStandard: 3600, rentUpscale: 6500 },
     annualSalaryTiers2026: { entry: 54000, mid: 88000, senior: 138000, lead: 195000, exec: 310000 },
@@ -478,7 +479,7 @@ export const COUNTRIES = {
     passportValidityYears: 10,
     cities: ['São Paulo', 'Rio de Janeiro', 'Curitiba', 'Brasília'],
     examSystem: { name: 'ENEM', code: 'enem', tutoringLabel: 'Cursinho Pré-Vestibular', tutoringMonthly2026: 650, placementName: 'SiSU' },
-    conscription: { enabled: false },
+    conscription: { enabled: true, gender: 'm', citizenOnly: true, gradMonths: 12, nonGradMonths: 12, monthlyStipend2026: 1000, maxAge: 21, deferStudentUntilAge: 21, windows: [{ from: 1960, to: 9999, gender: 'm', gradMonths: 12, nonGradMonths: 12, callUpChance: 0.15 }] },
     healthcare: { publicCoveragePct: 0.65, publicQuality: 60, privateQuality: 88, checkup2026: 420 },
     monthlyBasket2026: { foodAdult: 1100, foodChild: 650, utilities: 450, transport: 380, phoneInternet: 160, rentModest: 1800, rentStandard: 3200, rentUpscale: 6800 },
     annualSalaryTiers2026: { entry: 38000, mid: 72000, senior: 138000, lead: 220000, exec: 380000 },
@@ -499,7 +500,7 @@ export const COUNTRIES = {
     passportValidityYears: 10,
     cities: ['Bengaluru', 'Mumbai', 'Delhi NCR', 'Hyderabad', 'Pune'],
     examSystem: { name: 'CBSE Class XII + JEE/NEET', code: 'cbse', tutoringLabel: 'Coaching Institute', tutoringMonthly2026: 8500, placementName: 'JoSAA / University talking help' },
-    conscription: { enabled: false },
+    conscription: { enabled: false, windows: [] },
     healthcare: { publicCoveragePct: 0.40, publicQuality: 54, privateQuality: 89, checkup2026: 3500 },
     monthlyBasket2026: { foodAdult: 9500, foodChild: 5500, utilities: 4200, transport: 3800, phoneInternet: 900, rentModest: 15000, rentStandard: 32000, rentUpscale: 75000 },
     annualSalaryTiers2026: { entry: 480000, mid: 1100000, senior: 2400000, lead: 4200000, exec: 7800000 },
@@ -533,7 +534,8 @@ export const COUNTRIES = {
       nonGradMonths: 6,
       exemptReasons: ['medical', 'civilian_service'],
       monthlyStipend2026: 1900,
-      citizenOnly: true
+      citizenOnly: true, maxAge: 25, deferStudentUntilAge: 25,
+      windows: [{ from: 1960, to: 9999, gender: 'm', gradMonths: 6, nonGradMonths: 6, callUpChance: 0.8 }]
     },
     healthcare: { publicCoveragePct: 0.99, publicQuality: 90, privateQuality: 94, checkup2026: 250 },
     monthlyBasket2026: {
@@ -584,8 +586,8 @@ export const COUNTRIES = {
       nonGradMonths: 11,
       exemptReasons: ['medical'],
       monthlyStipend2026: 5500,
-      citizenOnly: true,
-      startYear: 2017
+      citizenOnly: true, maxAge: 25, deferStudentUntilAge: 25,
+      windows: [{ from: 1960, to: 2009, gender: 'm', gradMonths: 11, nonGradMonths: 11, callUpChance: 0.45 }, { from: 2017, to: 9999, gender: 'all', gradMonths: 11, nonGradMonths: 11, callUpChance: 0.15 }]
     },
     healthcare: { publicCoveragePct: 0.99, publicQuality: 88, privateQuality: 90, checkup2026: 300 },
     monthlyBasket2026: {
@@ -636,7 +638,8 @@ export const COUNTRIES = {
       nonGradMonths: 6,
       exemptReasons: ['medical', 'only_son_deferment', 'paid_exemption'],
       monthlyStipend2026: 3000,
-      citizenOnly: true
+      citizenOnly: true, maxAge: 30, deferStudentUntilAge: 28,
+      windows: [{ from: 1960, to: 2018, gender: 'm', gradMonths: 12, nonGradMonths: 15 }, { from: 2019, to: 9999, gender: 'm', gradMonths: 6, nonGradMonths: 6 }]
     },
     healthcare: { publicCoveragePct: 0.85, publicQuality: 70, privateQuality: 85, checkup2026: 1500 },
     monthlyBasket2026: {
@@ -663,6 +666,36 @@ export const COUNTRIES = {
 };
 
 export const COUNTRY_IDS = Object.keys(COUNTRIES);
+/* Weak16-C conscription eras (modelled, labelled as such wherever a
+   term is printed): compulsory service is a country-and-era fact, not
+   a permanent flag. Germany called men up until the 2011 suspension,
+   France and the Netherlands until the mid-1990s, Italy until 2004,
+   Sweden's men until 2009 and everyone selectively from 2017, the UAE
+   only from its 2014 law, Singapore from 1967; Saudi Arabia, Canada,
+   Japan and India have no peacetime conscription in the playable era.
+   Windows carry the era term and, where the board took only a share of
+   the cohort (lottery, surplus, civilian-service diversion), a
+   modelled callUpChance for that one board decision. Stipends are
+   2026 local-currency anchors, era-scaled where they are paid. */
+export function conscriptionRuleFor(countryId, year) {
+  const c = COUNTRIES[countryId]?.conscription;
+  if (!c?.enabled) return null;
+  const y = Number(year);
+  const w = (c.windows || []).find(x => y >= x.from && y <= x.to);
+  return w ? { ...c, ...w } : null;
+}
+export function conscriptionGenderFits(rule, gender) {
+  return !!rule && (rule.gender === 'all' || rule.gender === gender);
+}
+/* Would this cohort ever face a board? True when a window overlaps the
+   years from turning 18 to the country's liability age cap. */
+export function conscriptionCohortApplies(countryId, birthYear, gender) {
+  const c = COUNTRIES[countryId]?.conscription;
+  if (!c?.enabled) return false;
+  const from = Number(birthYear) + 18, to = Number(birthYear) + (c.maxAge || 30);
+  return (c.windows || []).some(w => w.to >= from && w.from <= to
+    && (w.gender === 'all' || w.gender === gender));
+}
 /* Four-lives Slice A: a city that did not exist yet is not a birthplace,
    a move target or a listing city. New Cairo was decreed in 2000 and
    Sheikh Zayed City founded in 1995; 6 October City dates from 1979.
