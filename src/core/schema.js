@@ -2754,6 +2754,22 @@ export function normaliseDoubledNames(S) {
   }
   return changed;
 }
+/* Weak15-B: a private health policy has a waiting month. It used to
+   pay three quarters of a bill the same day it was bought, so the
+   winning move was to stay uninsured, get diagnosed, buy cover,
+   take the discounted treatment and cancel inside the month (one
+   premium against a five-figure bill). Real policies carry a
+   waiting period before they pay; modelled here as the first month
+   held: cover pays from the month after it starts, once a premium
+   has actually been billed. A policy with no start stamp (old
+   saves, seeded cover) is long-held and pays as before. One owner:
+   every bill that reads the private policy reads this. */
+export function privateHealthCoverActive(S) {
+  if (!S?.insurance?.health) return false;
+  const since = Number(S.insurance.healthSinceIdx);
+  if (!Number.isFinite(since) || since <= 0) return true;
+  return (Number(S.year) || 0) * 12 + (Number(S.month) || 0) > since;
+}
 export function ensureExtendedState(S, opts) {
   if (!S) return S;
   sweepRepairEntries(S);
@@ -3197,9 +3213,19 @@ function ensureExtendedStateInner(S, opts) {
      backfills them from servicePeriods when the desk or the turn asks. */
   if (!Array.isArray(S.medical.prescriptions)) S.medical.prescriptions = [];
   normalizeConditions(S); /* one record per condition; managed/treatment agree */
-  if (S.gamiya === undefined) S.gamiya = null;
+  /* Weak15-E: a string or bare savings-circle/postgrad record
+     threw or rendered NaN months on load; restore the shells a
+     new life starts with, never invent an enrolment or a circle. */
+  if (!S.gamiya || typeof S.gamiya !== 'object'
+    || (S.gamiya.active && !Number.isFinite(Number(S.gamiya.monthlyContribution)))) S.gamiya = null;
   if (!S.syndicate) S.syndicate = { registered: false, name: null, joinedYear: null };
-  if (!S.postgrad) S.postgrad = { active: null, completed: [] };
+  if (!S.postgrad || typeof S.postgrad !== 'object' || Array.isArray(S.postgrad))
+    S.postgrad = { active: null, completed: [] };
+  if (!Array.isArray(S.postgrad.completed)) S.postgrad.completed = [];
+  if (S.postgrad.active && (typeof S.postgrad.active !== 'object'
+    || !S.postgrad.active.label
+    || !Number.isFinite(Number(S.postgrad.active.monthsLeft))
+    || !Number.isFinite(Number(S.postgrad.active.totalMonths)))) S.postgrad.active = null;
   if (!S.creatorChannel) S.creatorChannel = { niche: null, followers: 0, monthlyIncomeLocal: 0 };
   if (!S.skills) {
     S.skills = { charisma: 45, financialIq: 42, fitness: 50, creativity: 44, wasta: 35 };
@@ -3216,6 +3242,25 @@ function ensureExtendedStateInner(S, opts) {
     if (!pt.species) pt.species = 'pet';
     if (!pt.adoptedYear) pt.adoptedYear = S.year;
   }
+  /* Weak15-E: a bare business read "sale of undefined" in the
+     estate card and a bare staff record carried no wage or name;
+     restore ids and plain names, drop non-records. */
+  if (Array.isArray(S.career?.businesses)) {
+    S.career.businesses = S.career.businesses.filter(b => b && typeof b === 'object');
+    for (const b of S.career.businesses) {
+      if (!b.id) b.id = nextId(S, 'biz');
+      if (!b.name) b.name = 'Unnamed business';
+    }
+  }
+  if (Array.isArray(S.housing?.staff)) {
+    S.housing.staff = S.housing.staff.filter(st => st && typeof st === 'object');
+    for (const st of S.housing.staff) {
+      if (!st.id) st.id = nextId(S, 'stf');
+      if (!st.name) st.name = 'Household staff';
+      if (!Number.isFinite(Number(st.monthlyCostLocal))) st.monthlyCostLocal = 0;
+      else st.monthlyCostLocal = Number(st.monthlyCostLocal);
+    }
+  }
   if (!Array.isArray(S.petMemorials)) S.petMemorials = [];
   S.petMemorials = S.petMemorials.filter(m => m && typeof m === 'object');
   for (const m of S.petMemorials) {
@@ -3226,7 +3271,7 @@ function ensureExtendedStateInner(S, opts) {
     if (m.ageYears == null) m.ageYears = 0;
   }
   S.prefs ??= {}; if (S.prefs.hardLifeEvents === undefined) S.prefs.hardLifeEvents = true;
-  if (!S.insurance) {
+  if (!S.insurance || typeof S.insurance !== 'object' || Array.isArray(S.insurance)) {
     S.insurance = { health: false, auto: false, home: false, employerHealth: false };
   }
   /* v2.8 — employer health cover flag (W1 §2e): true when the current job's
@@ -3259,6 +3304,7 @@ function ensureExtendedStateInner(S, opts) {
   for (const pr of S.housing.properties) {
     if (!COUNTRIES[pr.country]) pr.country = S.country;
     if (!pr.city) pr.city = S.city;
+    if (!pr.id) pr.id = nextId(S, 'prop');
     if (!pr.name) pr.name = 'Home';
     if (!Number.isFinite(Number(pr.conditionPct))) pr.conditionPct = 100;
     if (!pr.furnishedRooms || typeof pr.furnishedRooms !== 'object') pr.furnishedRooms = {};

@@ -65,6 +65,18 @@ function healthCost(st, baseUsd) { return usdMonthlyPayToLocal(st.country, st.ye
 /* A business stake is sized against what people earn, not what goods cost: 2,500 USD at US wages, in this country's wages (the same scale the career pay and family fund use). By goods prices it was 1.4-1.6 months of entry pay in Egypt, Turkey and Brazil against 0.8 in the USA. */
 function stakeCost(st, baseUsd) { return usdMonthlyPayToLocal(st.country, st.year, baseUsd); }
 function money(st, base2026) { return formatMoney(cost(st, base2026), st.country); }
+/* Weak15-D: a monthly membership is a record the settlement charges
+   every month after the joining month, not a one-off card payment
+   wearing a "/month" label. */
+function startMembership(st, kind, monthlyUsd) {
+  st.leisureMemberships = st.leisureMemberships || {};
+  st.leisureMemberships[kind] = { monthlyUsd, country: st.country,
+    sinceYear: st.year, sinceMonth: st.month,
+    paidThrough: st.year * 12 + st.month };
+}
+function stopMembership(st, kind) {
+  if (st.leisureMemberships) delete st.leisureMemberships[kind];
+}
 
 /* Weak2-B (2026-12-20) — the third way out of a binary scene. Most of
    this file's cards were yes/no or pay/refuse, so the middle a real
@@ -521,10 +533,15 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_internet_down', category: 'life',
         title: 'The Internet Dies Before a Deadline',
-        text: `Your internet connection drops in the middle of a work task, right when a deadline is looming. The router blinks red, your phone hotspot is slow, and the provider says the outage could last hours.`,
+        /* Weak15-C: the card is gated from 2000, but a phone hotspot and
+           café Wi-Fi are a decade younger. The early years get the
+           connection they actually had. */
+        text: S.year < 2010
+          ? `Your internet connection drops in the middle of a work task, right when a deadline is looming. The modem will not reconnect, and the provider says the outage could last hours.`
+          : `Your internet connection drops in the middle of a work task, right when a deadline is looming. The router blinks red, your phone hotspot is slow, and the provider says the outage could last hours.`,
         choices: [
-          { label: 'Work from a café with Wi-Fi', effect: (st) => {
-              walletMove(st, -cost(st, 60), 'Café Wi-Fi and coffee', 'money');
+          { label: S.year < 2010 ? 'Work from an internet café' : 'Work from a café with Wi-Fi', effect: (st) => {
+              walletMove(st, -cost(st, 60), st.year < 2010 ? 'Internet café and coffee' : 'Café Wi-Fi and coffee', 'money');
               if (st.career.job) st.career.job.performance = clamp((st.career.job.performance || 60) + 3);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
               recordJournal(st, `When your internet died before a deadline, you finished the work from a café in ${st.city}.`, 'life');
@@ -861,8 +878,10 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'A Gym Membership Offer',
         text: `A gym near your work in your city is offering a founding-member rate: ${formatMoney(month, S.country)} a month, no joining fee, if you sign up this week. You have been meaning to get fitter for a year.`,
         choices: [
-          { label: `Join the gym (${formatMoney(month, S.country)}/month)`, effect: (st) => {
+          { label: S.leisureMemberships?.gym ? 'You already belong to a gym; keep that one' : `Join the gym (${formatMoney(month, S.country)}/month)`, effect: (st) => {
+              if (st.leisureMemberships?.gym) { recordJournal(st, `A gym near work made its offer, but you already belong to one.`, 'life'); return; }
               walletMove(st, -month, 'First gym membership payment', 'money');
+              startMembership(st, 'gym', 50);
               st.player.vitals.health = clamp(st.player.vitals.health + 4);
               st.skills.fitness = clamp(st.skills.fitness + 6);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3);
@@ -916,7 +935,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: 'Dinner, Ruined',
         text: `You tried a new recipe tonight and it has gone badly wrong. The sauce has split, the rice is burnt at the bottom, and the kitchen smells of smoke. Dinner is in the pot, but nobody would call it dinner.`,
         choices: [
-          { label: 'Order takeaway and laugh about it', effect: (st) => {
+          { label: `Order takeaway and laugh about it (${formatMoney(cost(S, 150), S.country)})`, effect: (st) => {
               walletMove(st, -cost(st, 150), 'Takeaway after a ruined dinner', 'money');
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
@@ -959,7 +978,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               if (p.friend) rememberDeed(st, p.friend, 'gift', 'Cooked them your best dish yet.', { affection: 5, trust: 3 });
               recordJournal(st, `You cooked your best dish yet and invited ${p.friend ? nm(p.friend, 'a friend') : 'a friend'} over to taste it.`, 'life');
           } },
-          thirdWay({ label: 'Cook it again tomorrow while it is fresh in your hands', journal: `The dish finally came out right, so you cooked it again the next day while your hands still remembered how.`, cash: -cost(S, 25), cashLabel: 'Ingredients to cook the dish again', happiness: 4, stress: 1, skill: 'creativity', skillBy: 3, category: 'life' }),
+          thirdWay({ label: `Cook it again tomorrow while it is fresh in your hands (${formatMoney(cost(S, 25), S.country)} of ingredients)`, journal: `The dish finally came out right, so you cooked it again the next day while your hands still remembered how.`, cash: -cost(S, 25), cashLabel: 'Ingredients to cook the dish again', happiness: 4, stress: 1, skill: 'creativity', skillBy: 3, category: 'life' }),
         ],
       };
     },
@@ -1032,12 +1051,14 @@ export const EVENTS_EVERYDAY_FAMILY = [
         text: `Your bank statement shows a charge of ${formatMoney(fee, S.country)} for a streaming service you signed up for months ago and barely use. It renews every month, quietly, in the background.`,
         choices: [
           { label: 'Cancel it right now', effect: (st) => {
+              stopMembership(st, 'streaming');
               st.skills.financialIq = clamp(st.skills.financialIq + 4);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2);
               recordJournal(st, `You spotted a forgotten subscription charging ${formatMoney(fee, st.country)} a month and cancelled it.`, 'life');
           } },
-          { label: 'Keep it, you might use it one day', effect: (st) => {
+          { label: `Keep it, you might use it one day (${formatMoney(fee, S.country)}/month)`, effect: (st) => {
               walletMove(st, -fee, 'Monthly streaming subscription', 'money');
+              startMembership(st, 'streaming', 120);
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
               recordJournal(st, `You kept paying ${formatMoney(fee, st.country)} a month for a streaming service you barely use.`, 'life');
           } },
@@ -1525,7 +1546,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.stress = clamp(st.player.vitals.stress - 1);
               recordJournal(st, `You listened to the neighbourhood derby from your window in ${st.city}.`, 'life');
           } },
-          thirdWay({ label: 'Watch it with other fans somewhere warm', journal: `You watched the neighbourhood derby with other fans somewhere warm, close enough to hear the ground and cheap enough to enjoy it.`, cash: -cost(S, 10), cashLabel: 'Watching the match with other fans', happiness: 4, skill: 'charisma', skillBy: 2, category: 'life' }),
+          thirdWay({ label: `Watch it with other fans somewhere warm (${formatMoney(cost(S, 10), S.country)})`, journal: `You watched the neighbourhood derby with other fans somewhere warm, close enough to hear the ground and cheap enough to enjoy it.`, cash: -cost(S, 10), cashLabel: 'Watching the match with other fans', happiness: 4, skill: 'charisma', skillBy: 2, category: 'life' }),
         ],
       };
     },
@@ -7136,7 +7157,11 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_friend_birthday_forgot', category: 'friends',
         title: `You Forgot ${frName}'s Birthday`,
-        text: `You see the photos online, ${frName}'s birthday, a cake, friends gathered. And you were not there, because you forgot. Completely. They have not said anything, which somehow makes it worse.`,
+        /* Weak15-C: photos online need social media; earlier years hear
+           about the party the old way. The event itself is every era. */
+        text: S.year < 2008
+          ? `You hear about it the next day, ${frName}'s birthday, a cake, friends gathered. And you were not there, because you forgot. Completely. They have not said anything, which somehow makes it worse.`
+          : `You see the photos online, ${frName}'s birthday, a cake, friends gathered. And you were not there, because you forgot. Completely. They have not said anything, which somehow makes it worse.`,
         choices: [
           { label: 'Call now, apologise, and take them out', effect: (st) => {
               walletMove(st, -cost(st, 150), 'Belated birthday dinner for a friend', 'money');
@@ -7440,7 +7465,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} offered you a spare ticket to the big match and you passed.`, 'friends');
           } },
-          thirdWay({ label: 'Watch it together at yours instead', journal: `Your friend offered a spare match ticket; you watched it together at yours instead, with food and no crowd.`, cash: -cost(S, 25), cashLabel: 'Food for watching the match at home', person: p.friend, rel: { affection: 6, trust: 4 }, happiness: 4, category: 'friends' }),
+          thirdWay({ label: `Watch it together at yours instead (${formatMoney(cost(S, 25), S.country)} of food)`, journal: `Your friend offered a spare match ticket; you watched it together at yours instead, with food and no crowd.`, cash: -cost(S, 25), cashLabel: 'Food for watching the match at home', person: p.friend, rel: { affection: 6, trust: 4 }, happiness: 4, category: 'friends' }),
         ],
       };
     },
@@ -7957,8 +7982,8 @@ export const EVENTS_EVERYDAY_FAMILY = [
         title: `${frName} Wants a Gym Partner`,
         text: `${frName} has joined a gym and wants you to join too. A training partner, someone to keep them honest on the days they want to quit. The membership is ${formatMoney(month, S.country)} a month, and they have already told the gym you are coming.`,
         choices: [
-          { label: `Join with them (${formatMoney(month, S.country)}/month)`, effect: (st) => {
-              walletMove(st, -month, 'Gym membership with a friend', 'money');
+          { label: S.leisureMemberships?.gym ? 'You already belong to a gym; train there together' : `Join with them (${formatMoney(month, S.country)}/month)`, effect: (st) => {
+              if (!st.leisureMemberships?.gym) { walletMove(st, -month, 'Gym membership with a friend', 'money'); startMembership(st, 'gym', 50); }
               if (p.friend) rememberDeed(st, p.friend, 'supported_crisis', 'Joined the gym as their training partner.', { affection: 8, trust: 7 });
               st.player.vitals.health = clamp(st.player.vitals.health + 4);
               st.skills.fitness = clamp(st.skills.fitness + 6);
@@ -7969,7 +7994,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               st.player.vitals.happiness = clamp(st.player.vitals.happiness - 1);
               recordJournal(st, `${frName} wanted you to join the gym as their training partner and you declined.`, 'friends');
           } },
-          thirdWay({ label: 'Try one month together before committing', journal: `Your friend wanted a gym partner; you tried one month together before committing, and kept each other honest.`, cash: -cost(S, 50), cashLabel: 'One month of gym membership', person: p.friend, rel: { affection: 5, trust: 4 }, health: 3, stress: 1, category: 'friends' }),
+          thirdWay({ label: `Try one month together before committing (${formatMoney(cost(S, 50), S.country)})`, journal: `Your friend wanted a gym partner; you tried one month together before committing, and kept each other honest.`, cash: -cost(S, 50), cashLabel: 'One month of gym membership', person: p.friend, rel: { affection: 5, trust: 4 }, health: 3, stress: 1, category: 'friends' }),
         ],
       };
     },

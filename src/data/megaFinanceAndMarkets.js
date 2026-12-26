@@ -5665,3 +5665,28 @@ export function marketPositionName(S, pos) {
   const a = GLOBAL_MARKET_ASSETS.find(x => x.id === pos.assetId);
   return a ? marketAssetName(a, S.year) : pos.name;
 }
+
+/* Weak15-A: investment income was the one untaxed income in the game —
+   a German wage lost ~56% to tax and social insurance while dividends,
+   coupons and a realised gain landed whole, so shifting pay into a
+   portfolio was a tax shelter no country here offers. One modelled
+   withholding rate per country on payouts (dividends/coupons) and on a
+   realised gain over cost basis. MODELLED flat rates, not a statute:
+   real systems have allowances, bands and holding rules this does not
+   reproduce (UK dividend allowance, US qualified-dividend bands,
+   Australia franking, Switzerland's private capital-gains exemption).
+   The shape is the point: Gulf states and Singapore levy no personal
+   tax on this income, Germany/France/Sweden withhold heavily, the rest
+   sit between. Egypt's dividend tax dates from 2014, so an Egyptian
+   payout before then is untaxed here; Egyptian T-Bill interest carries
+   its own 20% withholding in the payout code. */
+export const INVESTMENT_TAX_RATE = {
+  egy: 0.10, sau: 0, uae: 0, gbr: 0.15, usa: 0.15, deu: 0.25,
+  can: 0.15, aus: 0.15, nld: 0.15, fra: 0.30, jpn: 0.20, ita: 0.26,
+  sgp: 0, bra: 0.15, ind: 0.125, che: 0.15, swe: 0.30, tur: 0.10
+};
+export function investmentTaxRateFor(countryId, year = 2026, assetId = null) {
+  if (assetId === 'tbill_egy' && countryId === 'egy') return 0.20;
+  if (countryId === 'egy' && Number(year) < 2014) return 0;
+  return INVESTMENT_TAX_RATE[countryId] ?? 0;
+}
