@@ -26,7 +26,11 @@ import {RURAL_CABIN} from '../data/ruralCabin.js';
 import {shapeForKind} from '../data/propertyShape.js';
 import {settleChildSupportMonth} from './divorceModel.js';
 import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses,settleMusicLessons } from './educationFunding.js';
+import { studentLoanDeferred } from './narrativeLoans.js';
 import { SUBSCRIPTION_KINDS } from './leisureLife.js';
+/* Weak17-D: reputation decay, sponsor pause and the council
+   allowance read the one civic owner. */
+import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue } from './civicLife.js';
 /* ============================================================================
    World Life 2.0 — Household Economy, Banking, Gold, Real Estate & Cars Engine
    Exact monthly accounting, progressive taxes, inflation-linked CDs, physical
@@ -795,6 +799,10 @@ export function finalizeCarPurchase(S, car, opts = {}) {
 export function creatorIncomeTargetLocal(S, followers = S?.creatorChannel?.followers) {
   const f = Math.max(0, Number(followers) || 0);
   if (f < 1000 || !S || S.year < 2006) return 0;
+  /* Weak17-D: endorsements pause under a scandal. Was: a convicted
+     creator kept full sponsorship forever. Modelled line at
+     reputation 35, the same line gig clients use. */
+  if (sponsorsPaused(S)) return 0;
   const entryMonthly = eraSalary(getCountry(S.country).annualSalaryTiers2026.entry, S.country, S.year) / 12;
   const eraRamp = S.year < 2010 ? 0.25 : S.year < 2014 ? 0.5 : S.year < 2018 ? 0.75 : 1;
   return Math.round(Math.min(entryMonthly * 6, entryMonthly * (Math.floor(f / 1000) * 0.0045)) * eraRamp);
@@ -812,6 +820,7 @@ export function creatorSilentMonths(S) {
 export function creatorIncomeCountedLocal(S) {
   const income = Math.max(0, Number(S?.creatorChannel?.monthlyIncomeLocal) || 0);
   const silent = creatorSilentMonths(S);
+  if (sponsorsPaused(S)) return 0;
   return silent != null && silent > 3 ? 0 : income;
 }
 
@@ -1399,6 +1408,11 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   let d = 0;
   const avail = () => (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDeltaAtEntry + d;
 
+  /* Weak17-D: standing fades toward ordinary (civicLife), once a
+     month. Was: reputation only ever rose, so a name built once
+     stayed built for life. */
+  tickReputationMonthly(S);
+
   /* UAE Nafis private-sector Emirati salary top-up (2021+) */
   if (S.country === 'uae' && S.year >= 2021 && S.legal.citizenships.includes('uae') && S.career.employed && S.career.job) {
     const nafisTopUp = nafisTopUpLocal({ hasDegree: S.education.degrees.length > 0,
@@ -1479,6 +1493,9 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         if (fp && fp.alive) rememberDeed(S, fp, 'broke_promise', `Missed monthly share in ${gm.name}.`, { trust: -15, respect: -14, resentment: 18 });
       }
       gm.arrears+=gm.monthlyContribution;
+      /* Weak17-D: the journal always said this hurt your reputation;
+         now it does (modelled -4). */
+      adjustReputation(S, -4);
       recordJournal(S, `Missed your monthly ${gm.name} share, word spread quickly through the circle, hurting your reputation!`, 'relationship');
     }
     if (gm.currentMonth >= gm.totalMonths) {
@@ -1525,10 +1542,33 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       }
     }
   }
+  /* Weak17-D: a scandal pauses endorsement money at the settlement
+     too, not only at the next post — the month after a conviction
+     does not pay in full. Journalled once per pause. */
+  if (S.creatorChannel && sponsorsPaused(S) && S.creatorChannel.monthlyIncomeLocal > 0) {
+    S.creatorChannel.monthlyIncomeLocal = 0;
+    if (!S.creatorChannel.sponsorsPaused) {
+      S.creatorChannel.sponsorsPaused = true;
+      recordJournal(S, `Sponsors paused your ${S.creatorChannel.niche || 'creator channel'} while your reputation is below 35. The audience is still there; the endorsement money waits for your name to recover.`, 'career');
+    }
+  }
+  if (S.creatorChannel && !sponsorsPaused(S)) S.creatorChannel.sponsorsPaused = false;
   if (S.creatorChannel && S.creatorChannel.monthlyIncomeLocal > 0) {
     summary.income += S.creatorChannel.monthlyIncomeLocal;
     if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Creator channel income', amount: S.creatorChannel.monthlyIncomeLocal });
     d += S.creatorChannel.monthlyIncomeLocal;
+  }
+  /* Weak17-D: the council allowance, in the money of the country
+     that elected it, until the term ends (civicLife). */
+  {
+    const due = officeAllowanceDue(S);
+    if (due.ended)
+      recordJournal(S, `Your term on the local council in ${due.office.city || S.city} ended. The allowance stops with it.`, 'life');
+    if (due.amount > 0) {
+      summary.income += due.amount;
+      if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Local council allowance', amount: due.amount });
+      d += due.amount;
+    }
   }
   /* v2.9: resolve through resolveCurrentHome so a rented home is found too
      (was: owned-properties lookup, silent miss for every renter). */
@@ -2739,6 +2779,16 @@ function settleHouseholdMonthRows(S) {
   const coResidentSpouses = S.relations.spouseIds
     .map(id => S.people[id])
     .filter(sp => sp && sp.alive && sp.relationshipProgress?.stage!=='separated' && sp.residenceCountry === S.country);
+  /* Weak17: moving in together promises shared household bills and sets
+     the shared split, so a live-in partner who is not a spouse puts in
+     the same share. Without this the promise charged the player the
+     whole household and the partner's pay never arrived. */
+  const liveInPartner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
+  if (liveInPartner && liveInPartner.alive && liveInPartner.relationLabel === 'Live-In Partner'
+      && !coResidentSpouses.includes(liveInPartner)
+      && (!liveInPartner.residenceCountry || liveInPartner.residenceCountry === S.country)) {
+    coResidentSpouses.push(liveInPartner);
+  }
 
   for (const sp of coResidentSpouses) {
     const spIncome = Number(sp.career?.monthlyIncomeNative) || 0;
@@ -2749,7 +2799,7 @@ function settleHouseholdMonthRows(S) {
     const contrib = Math.round(spIncome * share);
     const kept = spIncome - contrib;
     if (contrib > 0) {
-      netDelta += addIncome(contrib, `Spouse income, ${sp.firstName} earns ${formatMoney(spIncome, S.country)}/mo, keeps ${formatMoney(kept, S.country)}, puts ${formatMoney(contrib, S.country)} in the shared pot (${splitLabel})`);
+      netDelta += addIncome(contrib, `${sp.relationLabel === 'Live-In Partner' ? 'Partner' : 'Spouse'} income, ${sp.firstName} earns ${formatMoney(spIncome, S.country)}/mo, keeps ${formatMoney(kept, S.country)}, puts ${formatMoney(contrib, S.country)} in the shared pot (${splitLabel})`);
       /* Anti-double-count (see rule above): the spouse's own savings must
          only grow on the income they kept, not on the share already paid
          into the household ledger this month. */
@@ -3037,7 +3087,7 @@ function settleHouseholdMonthRows(S) {
   consolidateOverdraftCollectionsPlans(S);
   const remainingLoans = [];
   for (const loan of S.money.loans) {
-    if(loan.deferredEducation&&(S.education.university||(loan.deferredPostgrad&&S.postgrad?.active))){remainingLoans.push(loan);continue;}
+    if(studentLoanDeferred(S,loan)){remainingLoans.push(loan);continue;}
     /* The loan's balance and payment are its own country's money; household
        cash pays the converted amount, as the property instalment already does. */
     const loanCountry = stampRecordCountry(S, loan);

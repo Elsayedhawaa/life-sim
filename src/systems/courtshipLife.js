@@ -1,5 +1,7 @@
 import {clamp} from '../core/rng.js';
-import {recordJournal,recordJournalCapped,queueScene,setCoupleStage,getCoupleForPartner,newCoupleRecord,syncCoupleToLegacy,isMarried} from '../core/schema.js';
+import {recordJournal,recordJournalCapped,queueScene,setCoupleStage,getCoupleForPartner,newCoupleRecord,syncCoupleToLegacy,isMarried,walletMove} from '../core/schema.js';
+import {eraLocalCost} from '../data/economy.js';
+import {getCountry,formatMoney} from '../data/countries.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from './socialEnergy.js';
 import {recordMemory} from './npcMemory.js';
 import {personMind} from './personMind.js';
@@ -8,6 +10,56 @@ const now = S => S.year * 12 + S.month;
 export function courtshipState(S,p) {
   // Old saves start here, with no invented history of neglect.
   return p.courtship ||= {startedAt:now(S),lastTimeAt:now(S),deferrals:0,history:[],serial:0};
+}
+/* Weak17-A: ONE owner for how well two people fit, read from records the
+   game already keeps — both trait sets, faith where it matters to them,
+   and the age gap. MODELLED (game design, unsourced): trait closeness
+   carries most of it; a faith difference only weighs where the two of
+   them are traditional enough for it to matter, so it is never a blanket
+   penalty on an interfaith couple. The introduction, the date gains and
+   the proposal answer all read this score, so they cannot disagree. */
+export function courtshipCompatibility(S,p){
+  const a=S.player?.traits||{},b=p?.traits||{};
+  const keys=['warmth','traditionalism','materialism','ambition'];
+  let dist=0,n=0;
+  for(const k of keys)if(Number.isFinite(a[k])&&Number.isFinite(b[k])){dist+=Math.abs(a[k]-b[k]);n++;}
+  const traitScore=n?Math.max(0,100-(dist/n)*1.6):55;
+  const trad=((a.traditionalism??50)+(b.traditionalism??50))/2;
+  const faithA=String(S.player?.religion||'').toLowerCase(),faithB=String(p?.religion||p?.faith||'').toLowerCase();
+  const sameFaith=!!faithA&&faithA===faithB;
+  const faithScore=sameFaith?100:Math.max(20,100-Math.max(0,trad-35)*1.1);
+  const gap=Math.abs((S.player?.age??0)-(p?.age??0));
+  const ageScore=gap<=5?100:gap<=10?85:gap<=15?68:gap<=22?48:30;
+  const score=Math.round(clamp(0.7*traitScore+0.15*faithScore+0.15*ageScore));
+  const reasons=[];
+  if(Number.isFinite(a.traditionalism)&&Number.isFinite(b.traditionalism)&&Math.abs(a.traditionalism-b.traditionalism)<=15)reasons.push('You want similar things from family life.');
+  if(!sameFaith&&trad>=60)reasons.push('Your faiths differ, and that matters to both families.');
+  if(gap>15)reasons.push(`There is a ${gap}-year age gap between you.`);
+  if(Number.isFinite(a.materialism)&&Number.isFinite(b.materialism)&&Math.abs(a.materialism-b.materialism)>35)reasons.push('You spend money very differently.');
+  if(Number.isFinite(a.warmth)&&Number.isFinite(b.warmth)&&Math.abs(a.warmth-b.warmth)>35)reasons.push('One of you is far warmer than the other.');
+  return{score,modelled:true,reasons};
+}
+/* Weak17-A: ONE owner for what making time together costs. MODELLED
+   (game design, unsourced): a date is a share of one adult's monthly
+   food basket in this country and era — a family visit with family
+   around costs less than a date out, an evening at home less still, and
+   a partner abroad is a long call with no bill. A partner who earns and
+   is not materialistic splits the bill; that is their choice, read from
+   their record, and the quote prints the player's share before the tap.
+   When cash cannot cover the share the evening becomes a walk at no
+   cost and smaller gains — the quote says so, and quote equals charge
+   either way, never a silent free date at full gain. */
+export function courtshipDateQuote(S,p){
+  const abroad=!!(p?.residenceCountry&&p.residenceCountry!==S.country);
+  const liveIn=p?.relationLabel==='Live-In Partner';
+  const share=abroad?0:liveIn?0.12:p?.metChannel==='family_intro'?0.18:0.35;
+  const basket=getCountry(S.country).monthlyBasket2026.foodAdult;
+  const total=Math.round(eraLocalCost(basket*share,S.country,S.year));
+  const partnerSplits=!abroad&&total>0&&(p?.career?.monthlyIncomeNative||0)>0&&(p?.traits?.materialism??50)<55;
+  const standard=partnerSplits?Math.ceil(total/2):total;
+  const affordable=(S.money?.cash??0)>=standard;
+  return{modelled:true,total,playerCost:affordable?standard:0,partnerSplits,lowCost:!affordable&&standard>0,
+    kind:abroad?'call':liveIn?'evening at home':p?.metChannel==='family_intro'?'family visit':'date'};
 }
 function active(S,p){return p?.alive&&S.relations.partnerId===p.id&&!S.marriage.engagement;}
 export function courtshipSceneCurrent(S,scene){const d=scene?.courtshipDecision;return !d||!!(active(S,S.people[d.id])&&S.people[d.id].courtship?.pending?.serial===d.serial);}
@@ -19,9 +71,19 @@ function endCourtship(S,p,reason){
   const couple=getCoupleForPartner(S,p.id);if(couple){setCoupleStage(S,couple,'ended');couple.endedReason=reason;}
   S.relations.partnerId=null;S.marriage.status=isMarried(S)?'married':'single';
   p.role='ex_partner';p.relationLabel='Former Partner';p.householdWith=p.id;
+  /* The partner's father is not family once the courtship is over. */
+  if(p.waliId)S.relations.inLawIds=(S.relations.inLawIds||[]).filter(id=>id!==p.waliId);
   clearDecision(S,p.id);
   r.endedAt=now(S);r.endedReason=reason;r.pending=null;note(S,p,reason);
-  recordMemory(S,p,'courtship_ended',reason==='stopped_waiting'?'Ended courtship after months apart.':'You ended the courtship.',{weight:3});
+  /* An ending lands on the other person, harder the longer it ran and
+     harder when they were the one left. This is what a later request to
+     meet again reads — a breakup is not a reset button. */
+  const monthsTogether=Math.max(0,now(S)-(r.startedAt??now(S)));
+  const weight=monthsTogether>=24?3:monthsTogether>=12?2:monthsTogether>=3?1:0;
+  const impact=reason==='stopped_waiting'
+    ?{weight:3,affection:-3,trust:-4,resentment:4}
+    :{weight:3,affection:-(4+weight*3),trust:-(3+weight*2),resentment:5+weight*4};
+  recordMemory(S,p,'courtship_ended',reason==='stopped_waiting'?'Ended courtship after months apart.':'You ended the courtship.',impact);
   recordJournal(S,reason==='stopped_waiting'?`${p.firstName} ended the relationship. You had not made time for each other in ${courtshipMonthsApart(S,p)} months.`:`You told ${p.firstName} you did not want to continue seeing each other.`,'relationship');
 }
 /* Weak7-D: how an ending is answered is a decision the other person
@@ -60,11 +122,18 @@ export function courtshipAction(S,id,kind,serial=null){
     if(r.lastPlannedAt===now(S))return{ok:false,msg:'You already made time together this month.'};
     const e=checkSocialEnergy(S,3);if(!e.ok)return e;spendSocialEnergy(S,3);noteSocialContact(S,p);
     clearDecision(S,p.id);
+    const quote=courtshipDateQuote(S,p);
+    if(quote.playerCost>0)walletMove(S,-quote.playerCost,`Date with ${p.firstName}`,'family');
     r.lastTimeAt=now(S);r.lastPlannedAt=now(S);r.deferrals=0;r.warningAt=null;r.pending=null;
-    p.rel.affection=clamp(p.rel.affection+5);p.rel.trust=clamp(p.rel.trust+3);note(S,p,'made_time');
+    const fit=courtshipCompatibility(S,p).score;
+    const gains=quote.lowCost?[2,1]:fit>=65?[6,4]:fit>=45?[5,3]:[3,2];
+    p.rel.affection=clamp(p.rel.affection+gains[0]);p.rel.trust=clamp(p.rel.trust+gains[1]);note(S,p,'made_time');
     recordMemory(S,p,'courtship_time','You kept time free to see each other.',{weight:1});
-    recordJournalCapped(S,`courtship_evening_${p.id}`,[`You kept an evening free for ${p.firstName}.`],'relationship',3);
-    return{ok:true,msg:'Made time together'};
+    const line=quote.kind==='call'?`You had a long call with ${p.firstName}.`
+      :quote.lowCost?`Money was tight, so you and ${p.firstName} took a walk instead of a paid date.`
+      :`You kept an evening free for ${p.firstName} and paid ${formatMoney(quote.playerCost,S.country)} for the ${quote.kind}${quote.partnerSplits?`; ${p.firstName} split the bill with you`:''}.`;
+    recordJournalCapped(S,`courtship_evening_${p.id}`,[line],'relationship',3);
+    return{ok:true,msg:quote.playerCost>0?`Made time together · paid ${formatMoney(quote.playerCost,S.country)}`:'Made time together'};
   }
   if(kind==='end'){endCourtship(S,p,'player_ended');return{ok:true,msg:'Courtship ended'};}
   if(kind!=='later')return{ok:false,msg:'Choice unavailable.'};
@@ -82,7 +151,7 @@ export function buildCourtshipScene(S,id,serial){
   const months=courtshipMonthsApart(S,p),final=pending.kind==='boundary';
   return{key:`courtship_${id}_${serial}`,baseId:`courtship_${id}_${serial}`,courtshipDecision:{id,serial},category:'relationship',title:final?`${p.firstName}: Make a Plan`:`A Message from ${p.firstName}`,
     text:final?`${months} months without time together. ${p.firstName}: "I want a relationship where we actually see each other. If nothing changes, I am moving on."`:`${p.firstName}: "Are we going to see each other this month?" It has been ${months} months since you last made time.`,
-    choices:[{label:'Keep an evening free',available:()=>checkSocialEnergy(S,3).ok,effect:st=>courtshipAction(st,id,'time',serial)},
+    choices:[{label:(()=>{const q=courtshipDateQuote(S,p);return q.playerCost>0?`Keep an evening free · date ${formatMoney(q.playerCost,S.country)}`:q.lowCost?'Keep an evening free · a walk, no cost':'Keep an evening free';})(),available:()=>checkSocialEnergy(S,3).ok,effect:st=>courtshipAction(st,id,'time',serial)},
       {label:S.career.employed&&S.career.job?'Take extra work · performance +2, stress +3':'Not ready to make plans',effect:st=>courtshipAction(st,id,'later',serial)},
       {label:'End the courtship',effect:st=>courtshipAction(st,id,'end',serial)}]};
 }
@@ -112,7 +181,7 @@ export function reconnectCourtship(S,id){
   if(married)return{ok:false,msg:`${p.firstName} has married. They are not available.`};
   if(r.lastReconnectAt!=null&&now(S)-r.lastReconnectAt<12)return{ok:false,msg:'They already answered. Give them space.'};
   const e=checkSocialEnergy(S,2);if(!e.ok)return e;spendSocialEnergy(S,2);r.lastReconnectAt=now(S);
-  if(p.rel.trust<60||p.rel.affection<60||(r.deferrals>=2&&now(S)-r.endedAt<36)){
+  if(p.rel.trust<60||p.rel.affection<60||(p.rel.resentment??0)>=55||(r.deferrals>=2&&now(S)-r.endedAt<36)){
     recordJournal(S,`${p.firstName}: "I do not want to start this again."`,'relationship');note(S,p,'reconnect_declined');return{ok:true,msg:'They do not want to start again.'};
   }
   p.role='partner';p.relationLabel='Romantic Partner';r.lastTimeAt=now(S);r.warningAt=null;r.pending=null;r.deferrals=0;r.nextAskAt=now(S)+3;

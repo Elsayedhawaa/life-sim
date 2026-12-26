@@ -7,8 +7,8 @@ import {closeCollectionsDebt} from './collectionsDebt.js';
 import {endTenancy, clearLivedInMarks, homeSaleQuote, coOwnerSaleSplit, handDepositToNewOwner} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
-import {chargeFamilyEducation} from './educationFunding.js';
-import {narrativeLoanQuote} from './narrativeLoans.js';
+import {chargeFamilyEducation,settleLoanOnWithdrawal} from './educationFunding.js';
+import {narrativeLoanQuote,enrolmentKey,postgradKey} from './narrativeLoans.js';
 import {nextId} from '../core/schema.js';
 /* ============================================================================
    World Life 2.0 — Passports, Visas, Study Abroad, Gulf Kafala & Migration
@@ -448,7 +448,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
 
   // These courses are full-time in-person routes, not portable remote credentials.
   if(S.education.university?.international&&S.education.university.country!==destCountry){
-    const u=S.education.university;S.education.history??=[];S.education.history.push({kind:'withdrawn_move',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';recordJournal(S,`Left full-time study at ${u.name} when moving away. Paid university fees are not refunded.`,'education');
+    const u=S.education.university;settleLoanOnWithdrawal(S,u);S.education.history??=[];S.education.history.push({kind:'withdrawn_move',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';recordJournal(S,`Left full-time study at ${u.name} when moving away. Paid university fees are not refunded.`,'education');
   }
   if(S.postgrad?.active?.international&&S.postgrad.active.country!==destCountry){const p=S.postgrad.active;S.postgrad.history??=[];S.postgrad.history.push({...p,status:'withdrawn_move',year:S.year});S.postgrad.active=null;recordJournal(S,`Left ${p.label} when moving away from its study country. Paid university fees are not refunded.`,'education');}
   const escrow=S.legal.blockedAccount;
@@ -967,6 +967,14 @@ function finishStudyAbroad(S,q){
     S.postgrad??={active:null,completed:[]};
     S.postgrad.active={tier:q.level==='phd'?'fellowship_phd':'masters_mba',label:`${q.level==='phd'?'PhD':"Master's"} in ${q.majorLabel} · ${q.uniName}`,monthsLeft:q.years*12,totalMonths:q.years*12,feePaid:q.tuitionDest,country:q.dest,international:true,uniId:q.uniId,majorId:q.majorId};
   }
+  /* Weak17-B: the study-abroad loan's deferral binds to the course
+     that actually starts, not to any later enrolment. */
+  if(q.funding==='loan'){
+    const loan=(S.money.loans||[]).find(l=>l.narrativeKind==='student'&&l.deferredPendingStudy);
+    if(loan){loan.deferredPendingStudy=false;
+      if(q.level==='bachelor'&&S.education.university){loan.deferredFor=enrolmentKey(S.education.university);loan.loanStartElapsed=0;}
+      else if(S.postgrad?.active){S.postgrad.active.startedMonth=S.year*12+S.month;loan.deferredPostgradFor=postgradKey(S.postgrad.active);loan.deferredPostgrad=true;}}
+  }
   S.city=q.city || getCountry(q.dest).cities[0]; /* city truth: never keep the old country's city */
   recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}${q.city?` in ${q.city}`:''}. International university fees funded via ${q.funding}${q.blockedDest>0?'; living-cost money held aside is released monthly':'; living costs are yours to cover'}. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
 }
@@ -989,7 +997,7 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
     if(!chargeFamilyEducation(S,q.totalPlayer))return {ok:false,msg:'Parent savings changed.'};
   }else if(q.funding==='loan'){
     const lq=narrativeLoanQuote(S,'student',q.loanPrincipalPlayer);if(!lq)return {ok:false,msg:'The estimated student loan could not be quoted.'};
-    S.money.loans.push({...lq,id:nextId(S,'narrloan'),label:'Student loan, 6% annual (estimated)',country:S.country,narrativeKind:'student',missedMonths:0});
+    S.money.loans.push({...lq,id:nextId(S,'narrloan'),label:'Student loan, 6% annual (estimated)',country:S.country,narrativeKind:'student',missedMonths:0,deferredPendingStudy:true});
     walletMove(S,q.loanPrincipalPlayer,'Estimated student loan disbursement for study abroad','bank');
     walletMove(S,-q.totalPlayer,'International university fees, living-cost money held aside and estimated relocation budget (reserved while the student visa is decided)','education');
   }else{

@@ -12,7 +12,7 @@ import { creditScore } from './familyName.js';
 import{careerHours}from'./careerSchedule.js';
 import{recordCivilLoss,fileCivilClaim,tickCivilClaims}from './civilClaims.js';
 import{personMind}from './personMind.js';
-import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition,familyCanCover,recordEducationFeeCharge} from './educationFunding.js';
+import {chargeFamilyEducation as chargeLivingParents,familyCoversUniversity as familyCoversTuition,familyCanCover,recordEducationFeeCharge,heldScholarshipLive} from './educationFunding.js';
 import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/propertyAreas.js';
 /* ============================================================================
    World Life Complete Edition — Deep Systems & Causal Chain Wiring
@@ -30,7 +30,7 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
    ========================================================================== */
 
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
-import { narrativeLoanQuote } from './narrativeLoans.js';
+import { narrativeLoanQuote, postgradKey } from './narrativeLoans.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene , propertyDebtPrincipalLocal, privateHealthCoverActive } from '../core/schema.js';
 import { sendToPrison, isInJail } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
@@ -111,6 +111,12 @@ import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBank
 import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
 import { LEISURE_ACTIVITIES, HABIT_SKILL, SKILL_LABEL, PHYSICAL_ACTIVITIES, activityLabelFor, hobbySkillOf, hobbyLevelWord, hobbyGain, injuryChance, activeInjury, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, languageGain, languageExamPassChance, EXAM_LANGUAGE_CODE, subscriptionQuote, subscriptionCovers, leisureActivityUsd } from './leisureLife.js';
 export { subscriptionQuote, activityLabelFor };
+/* Weak17-D: reputation and civic rules have one owner (civicLife);
+   the actions below charge money and write the journal, the owner
+   decides eligibility, quotes and standing. Re-exported so the
+   screens and main read the same predicates the presses enforce. */
+import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal } from './civicLife.js';
+export { voteBlock, VOTE_PRIORITIES, campaignQuote, reputationOf, sponsorsPaused };
 /* Weak16-B: one activity list everywhere — the old 17 plus team
    sport, racket, martial arts, cycling, music, art, chess, garden,
    fishing, cinema, home screen, gaming and four language practices. */
@@ -4095,7 +4101,7 @@ export function doDailyActivity(S, actId) {
         deltas.push({ key: `hobby_${skill}`, label: `${SKILL_LABEL[skill] || skill} (${hobbyLevelWord(rec.level)})`, delta: rec.level - before });
       for (const mark of [65, 85]) {
         if (before < mark && rec.level >= mark && S.player.age >= 12) {
-          S.reputation = clamp((S.reputation ?? 55) + (mark === 85 ? 2 : 1));
+          adjustReputation(S, mark === 85 ? 2 : 1);
           const venue = ['football', 'tennis', 'martial', 'cycling', 'running', 'swimming', 'strength'].includes(skill)
             ? 'a local competition' : skill === 'music' ? 'a small recital'
             : skill === 'art' ? 'a local exhibition' : skill === 'chess' ? 'a club tournament' : 'a local showcase';
@@ -4399,6 +4405,13 @@ export function commitRiskyCrime(S, crimeId) {
       if (kase.months > 0) sendToPrison(st, kase.months, kase.charge);
       const hadJob = !!st.career.employed;
       if (hadJob) { st.career.employed = false; st.career.job = null; }
+      /* Weak17-D: a conviction is a scandal with a price in standing.
+         Was: reputation never moved, sponsors kept paying in full
+         and a council seat (now modelled) would have survived it.
+         Modelled: -12 standing, the seat goes, and below 35 the
+         sponsors pause (civicLife / economyEngine). */
+      adjustReputation(st, -12);
+      const lostOffice = loseOfficeToScandal(st);
       st.player.vitals.happiness = clamp(st.player.vitals.happiness - 24);
       st.player.vitals.stress = clamp(st.player.vitals.stress + 25);
       let shookFamily = false;
@@ -4409,7 +4422,8 @@ export function commitRiskyCrime(S, crimeId) {
       /* Say only what happened. A retired or jobless character loses no job, and a
          character with no family left has nobody to shake. (Play-test, deploy 16.) */
       const jobLine = hadJob ? ' Your job is gone.' : (st.career.retired ? ' You were already retired, so no job went with it.' : '');
-      recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file.${jobLine}${shookFamily ? ' Your family is shaken.' : ''}`, 'life');
+      const officeLine = lostOffice ? ' Your council seat is gone with it.' : '';
+      recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file and your reputation took the hit.${jobLine}${officeLine}${shookFamily ? ' Your family is shaken.' : ''}`, 'life');
     };
     const kinAlive = [['mother', S.relations.motherId], ['father', S.relations.fatherId]].map(([w, id]) => [w, id && S.people[id]]).find(([, x]) => x && x.alive);
     const parentLine = kinAlive ? `Your ${kinAlive[0]} is in the hallway and nobody is saying anything.` : 'The flat is very quiet afterwards.';
@@ -4492,13 +4506,31 @@ function gigState(S) {
    keeps its history until the gig is next worked. */
 function gigHistoryRead(S, gigId, kind = 'parttime') {
   const byId = S.career?.gigs?.byId || {};
-  return byId[`${kind}:${gigId}`] || byId[gigId] || { months: 0, reputation: 50, complaints: 0 };
+  const rec = byId[`${kind}:${gigId}`] || byId[gigId] || { months: 0, reputation: 50, complaints: 0 };
+  /* Weak17-D: clients forget. A gig reputation used to freeze at
+     its peak (or its floor) for decades away from the work, so a
+     name built at 25 paid its premium at 60 and a complaint lock
+     never lifted. Modelled: after six months away it drifts one
+     point a month back toward the starting 50, both ways. A record
+     from before the stamp existed does not decay — its age is
+     unknown, not proof of absence. Read-only: renders never write. */
+  const last = Number(rec.lastWorkedMonthIndex) || null;
+  if (last == null) return rec;
+  const away = Math.max(0, (S.year * 12 + S.month) - last - 6);
+  if (!away) return rec;
+  const rep = Number(rec.reputation) || 50;
+  const effective = rep > 50 ? Math.max(50, rep - away) : Math.min(50, rep + away);
+  return { ...rec, reputation: effective };
 }
 
 function gigHistory(S, gigId, kind = 'parttime') {
   const st = gigState(S);
   const key = `${kind}:${gigId}`;
   if (!st.byId[key]) st.byId[key] = st.byId[gigId] || { months: 0, reputation: 50, complaints: 0 };
+  /* Store the decayed figure the card quoted, then stamp the month
+     worked, so the next absence decays from here. */
+  st.byId[key].reputation = gigHistoryRead(S, gigId, kind).reputation;
+  st.byId[key].lastWorkedMonthIndex = S.year * 12 + S.month;
   return st.byId[key];
 }
 
@@ -4870,7 +4902,12 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
   }
   S.player.vitals.stress = clamp(S.player.vitals.stress + stressAdd);
   if (healthCost) S.player.vitals.health = clamp(S.player.vitals.health - healthCost);
-  S.reputation = clamp((S.reputation ?? 55) + 1);
+  /* Weak17-D: no +1 global reputation for showing up. Measured:
+     24 gig months took standing 55 -> 79, complaint or caught
+     included, and it never decayed. The gig's own client
+     reputation below is the record of the work; global standing
+     moves only when something is actually noticed — a complaint
+     (-2) or being caught off the books (-3), modelled. */
 
   /* Reputation builds: a reliable worker gets recommended; complaints hurt. */
   let complaintNote = '';
@@ -4880,6 +4917,7 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
   if (chance(S, complaintChance)) {
     hist.complaints += 1;
     hist.reputation = clamp(hist.reputation - 8);
+    adjustReputation(S, -2);
     complaintNote = ' A customer complained, your reputation for this gig fell.';
   } else {
     hist.reputation = clamp(hist.reputation + 2);
@@ -4894,6 +4932,7 @@ export function takeSideOrStudentGig(S, kind = 'parttime', idx = 0) {
     const minorDark = S.player.age < 18 && (Number(ev.gig.riskLevel) || 0) >= 3;
     const catchChance = (0.03 + (Number(ev.gig.riskLevel) || 0) * 0.03) * (minorDark ? 1.5 : 1);
     if (chance(S, catchChance)) {
+      adjustReputation(S, -3);
       const fine = Math.min(Math.max(0, S.money.cash), Math.round(ev.pay * 2));
       if (fine > 0) walletMove(S, -fine, `Fine, caught working ${ev.label} without papers`, 'legal');
       S.player.vitals.stress = clamp(S.player.vitals.stress + 12);
@@ -5038,7 +5077,14 @@ export function localPostgradQuote(S, tier = 'masters_mba', uniId = null, subjec
   const label = isDoc
     ? (majorId === 'medicine' ? 'Clinical Specialty Fellowship' : subject ? `Doctorate in ${subject}` : 'Doctoral Research Degree (PhD)')
     : (majorId === 'business' ? 'Executive MBA' : subject ? `Master's in ${subject}` : 'Master of Science (MSc)');
-  const floor = Math.round(convertCurrency(isDoc ? 8500 : 6200, 'usa', S.country, S.year));
+  /* Weak17-B: the modelled minimum is priced off the country's own
+     living basket, era-scaled, not converted at market FX. The FX
+     floor made a Cairo public master's EGP 346,146 upfront and a 1965
+     German one EUR 12,369; the USA figure is unchanged by
+     construction (basket sum 1155 = the old dollar anchor). */
+  const basket = getCountry(S.country).monthlyBasket2026;
+  const basketSum = basket.foodAdult + basket.utilities + basket.transport + basket.phoneInternet;
+  const floor = Math.round(eraLocalCost(basketSum * (isDoc ? 8500 : 6200) / 1155, S.country, S.year));
   const budgetFee = uni ? Math.round(annualUniversityBudget(S, uni, majorId) * years) : 0;
   const fee = Math.max(floor, budgetFee);
   const feeSource = budgetFee > floor ? 'budget' : 'minimum';
@@ -5069,7 +5115,7 @@ export function postgradParentsCanPay(S, tier, uniId = null) {
    One award, one programme: it is spent on enrolment. */
 export function postgradScholarshipAward(S) {
   const held = S?.education?.awardedScholarship;
-  if (!held || !['full','partial'].includes(held.coverage)) return null;
+  if (!held || !heldScholarshipLive(S) || !['full','partial'].includes(held.coverage)) return null;
   const sch = SCHOLARSHIPS.find(x => x.id === held.schId);
   if (!sch || sch.level === 'undergrad') return null;
   if (sch.country !== 'eu' && sch.country !== S.country) return null;
@@ -5112,7 +5158,8 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (S.money.loans.some(l => l.narrativeKind === 'student')) return { ok: false, msg: 'Clear your existing student loan before taking another.' };
     const q = narrativeLoanQuote(S, 'student', feeLocal);
     if (!q) return { ok: false, msg: `There is no student-loan product in ${countryNameInSentence(S.country)} in ${S.year}. Pay from cash, family or a scholarship.` };
-    S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: `Loan for study after your first degree, 6% annual`, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true });
+    S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: `Loan for study after your first degree, 6% annual`, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true,
+      deferredPostgradFor: postgradKey({ tier, uniId: quote.uniId, majorId: quote.majorId, startedMonth: S.year * 12 + S.month }) });
     /* The loan is paid straight to the university: the money never touches the player's cash. */
     paidBy = 'a student loan';
   } else {
@@ -5121,7 +5168,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   }
   if (funding === 'family') recordEducationFeeCharge(S, { amount: feeLocal, payer: 'family', institution: quote.uniName || label, period: label });
   else if (funding === 'scholarship') recordEducationFeeCharge(S, { amount: feeLocal - partialRest, payer: 'scholarship', institution: quote.uniName || label, period: label });
-  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId };
+  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId, startedMonth: S.year * 12 + S.month };
   /* Six-lives Slice A: a Sorbonne student lives in Paris, not Toulouse.
      Postgraduate enrolment moves the player to the university's city,
      as first-degree enrolment already did. */
@@ -5135,10 +5182,26 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
    audience lives (creatorIncomeTargetLocal, economyEngine), decays in
    the monthly settlement while the channel is silent, and is not
    passive: a post costs time and stress every month it is made. */
+/* Weak17-D: one block predicate for the creator buttons and the
+   press. Was: the buttons were always live and the handler refused
+   after the tap — and it never refused a prisoner, who could post
+   monthly from a cell and keep sponsors paying. */
+export function creatorPostBlock(S, niche = 'tech_finance') {
+  if (!S || S.gameOver) return 'This life is over.';
+  if (S.player.age < 16) return 'Available from age 16+.';
+  if (S.year < 2006) return 'Online creator & video channels emerged from 2006 onward!';
+  if (isInJail(S)) return 'Not available while you are inside.';
+  if (niche === 'medical_edu'
+      && !(S.education.degrees || []).some(d => ['medicine', 'dentistry', 'pharmacy', 'nursing'].includes(d)))
+    return 'Health videos need a health degree (medicine, dentistry, pharmacy or nursing). Sponsors and viewers will not take medical advice from an unqualified channel, and neither will the platform for long.';
+  if (S.cooldowns?.[`creator_post_${S.year}_${S.month}`])
+    return 'Already published content this month, advance to next month!';
+  return '';
+}
 export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   ensureExtendedState(S);
-  if (S.player.age < 16) return { ok: false, msg: 'Available from age 16+.' };
-  if (S.year < 2006) return { ok: false, msg: 'Online creator & video channels emerged from 2006 onward!' };
+  const block = creatorPostBlock(S, niche);
+  if (block) return { ok: false, msg: block };
   const labels = {
     tech_finance: 'Tech, Career & Finance Breakdown Channel',
     medical_edu: 'Health and Wellness Videos Channel',
@@ -5146,12 +5209,7 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
     lifestyle_food: 'Culinary, Travel & Lifestyle Vlog'
   };
   const picked = labels[niche] ? niche : 'tech_finance';
-  /* Weak15-C: health advice is not a niche anyone can pick up. Was: a
-     16-year-old with no qualification could run a health channel and
-     take sponsorship for it. A health degree is the gate, named. */
-  if (picked === 'medical_edu'
-      && !(S.education.degrees || []).some(d => ['medicine', 'dentistry', 'pharmacy', 'nursing'].includes(d)))
-    return { ok: false, msg: 'Health videos need a health degree (medicine, dentistry, pharmacy or nursing). Sponsors and viewers will not take medical advice from an unqualified channel, and neither will the platform for long.' };
+  /* Health-degree gate: creatorPostBlock above (weak15-C rule). */
   /* Weak16-B: the living basket already charges phone/internet, so
      a basic post is possible — but a real device and fast home
      internet are what reach is made of. Without them the upload is
@@ -5163,8 +5221,14 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
     || (it.category === 'phone'
       && /iphone|galaxy|pixel|oneplus|xiaomi|smartphone|razr\+/i.test(`${it.name || ''}`)));
   const key = `creator_post_${S.year}_${S.month}`;
-  if (S.cooldowns[key]) return { ok: false, msg: 'Already published content this month, advance to next month!' };
   S.cooldowns[key] = 999999;
+  /* Weak17-D: an old save already past 100,000 followers has had
+     its fame moment (or farmed it); mark it awarded before this
+     post moves the audience, so no retroactive grant and no
+     drop-and-regrow farm. A channel still under the line keeps
+     its one genuine crossing. */
+  if (S.creatorChannel.fameMilestoneAwarded === undefined)
+    S.creatorChannel.fameMilestoneAwarded = (S.creatorChannel.followers || 0) >= 100000;
 
   /* Weak15-C: changing niche does not carry the audience with it. Was:
      one click relabelled a food vlog as a health channel with every
@@ -5217,7 +5281,15 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   const targetIncome = creatorIncomeTargetLocal(S);
   const prevIncome = Number(S.creatorChannel.monthlyIncomeLocal) || 0;
   let incomeNote = '';
-  if (prevIncome > 0 && targetIncome < prevIncome) {
+  /* Weak17-D: sponsors pause under a scandal (reputation below 35,
+     modelled) — the target is already 0 there, but the smoothing
+     floor below would have kept paying 80% of the old figure to a
+     convicted creator. A pause is a pause, not a step-down. */
+  if (sponsorsPaused(S)) {
+    S.creatorChannel.monthlyIncomeLocal = 0;
+    S.creatorChannel.sponsorsPaused = true;
+    incomeNote = ' Sponsors are paused while your reputation is below 35; they return when your name recovers.';
+  } else if (prevIncome > 0 && targetIncome < prevIncome) {
     const floor = Math.round(prevIncome * 0.8);
     S.creatorChannel.monthlyIncomeLocal = Math.max(targetIncome, floor);
     incomeNote = ` Sponsorship income eased to ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month as the audience shrank; it steps down gradually, not all at once.`;
@@ -5226,6 +5298,7 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   } else {
     S.creatorChannel.monthlyIncomeLocal = targetIncome;
   }
+  if (!sponsorsPaused(S)) S.creatorChannel.sponsorsPaused = false;
 
   /* A post is work: filming, editing, answering comments. It costs
      stress every month, and a full-time job feels it at review time. */
@@ -5238,8 +5311,14 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
   }
   /* Fame bites as well as pays: at 100,000 followers strangers know
      your face, which lifts your name and costs you privacy. */
-  if (S.creatorChannel.followers >= 100000 && S.creatorChannel.followers - gain < 100000) {
-    S.reputation = clamp((S.reputation ?? 55) + 5);
+  /* Once ever, not once per crossing: dropping the audience (niche
+     change, silence) and regrowing across the line farmed +5 a
+     cycle. An old save already past the line is treated as awarded
+     — no retroactive grant, no farm. */
+  if (!S.creatorChannel.fameMilestoneAwarded
+      && S.creatorChannel.followers >= 100000 && S.creatorChannel.followers - gain < 100000) {
+    S.creatorChannel.fameMilestoneAwarded = true;
+    adjustReputation(S, 5);
     S.player.vitals.stress = clamp(S.player.vitals.stress + 5);
     recordJournal(S, `Your ${S.creatorChannel.niche} crossed 100,000 followers. Strangers recognise you now; your name carries further, and so does every mistake.`, 'milestone');
   }
@@ -5247,6 +5326,49 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
     ok: true,
     msg: `+${gain.toLocaleString()} followers (${S.creatorChannel.followers.toLocaleString()} total${S.creatorChannel.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/mo` : ''}).${nicheNote}${churnNote}${incomeNote} Stress +3.`
   };
+}
+
+/* Weak17-D civic actions. Rules and quotes live in civicLife; here
+   is the press: charge exactly the quoted campaign cost, record
+   the deed, journal it. Voting pays no stat — it is a duty with a
+   record, not a reputation farm — and one election is one vote /
+   one candidacy, however often the button is pressed. */
+export function castVote(S, priority = 'economy') {
+  ensureExtendedState(S);
+  const block = voteBlock(S);
+  if (block) return { ok: false, msg: block };
+  const picked = VOTE_PRIORITIES.find(p => p.id === priority) || VOTE_PRIORITIES[0];
+  const civic = ensureCivic(S);
+  civic.votes.push({ country: S.country, year: S.year, month: S.month, priority: picked.id });
+  recordJournal(S, `Voted in the ${S.year} national election in ${countryNameInSentence(S.country)}, with ${picked.label.toLowerCase()} first in mind.`, 'life');
+  return { ok: true, msg: `Vote cast in the ${S.year} election. One person, one vote; the next election here is ${S.year + 4}.` };
+}
+
+export function runLocalCampaign(S) {
+  ensureExtendedState(S);
+  const q = campaignQuote(S);
+  if (!q.ok) return { ok: false, msg: q.lock };
+  /* Quote = charge: the figure on the button is the figure taken. */
+  walletMove(S, -q.costLocal, `Local council campaign in ${S.city}`, 'life');
+  const civic = ensureCivic(S);
+  const won = chance(S, q.winChance);
+  civic.campaigns.push({ country: S.country, year: S.year, month: S.month, costLocal: q.costLocal, won });
+  S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
+  /* Campaigning takes evenings a job feels, like a creator post. */
+  if (S.career.employed && S.career.job)
+    S.career.job.performance = clamp((S.career.job.performance ?? 70) - 3);
+  if (won) {
+    civic.office = {
+      country: S.country, city: S.city, sinceYear: S.year, sinceMonth: S.month,
+      allowanceLocal: q.allowanceLocal,
+      termEndsMonthIndex: (S.year + 4) * 12 + S.month,
+    };
+    adjustReputation(S, 2);
+    recordJournal(S, `Won a seat on the local council in ${S.city} after a campaign that cost ${formatMoney(q.costLocal, S.country)} (modelled). The seat pays ${formatMoney(q.allowanceLocal, S.country)} a month for the term.`, 'milestone');
+    return { ok: true, msg: `You won the council seat in ${S.city}. Campaign cost ${formatMoney(q.costLocal, S.country)} as quoted; allowance ${formatMoney(q.allowanceLocal, S.country)}/month for the term. Stress +8.` };
+  }
+  recordJournal(S, `Stood for the local council in ${S.city} and lost. The campaign cost ${formatMoney(q.costLocal, S.country)} (modelled), and the name is known a little better for having stood.`, 'life');
+  return { ok: true, msg: `You stood and lost. The campaign cost ${formatMoney(q.costLocal, S.country)} as quoted, and the next election here is ${S.year + 4}. Stress +8.` };
 }
 
 export const PET_CATALOG = [
@@ -5644,8 +5766,12 @@ export function setEstateWillPlan(S, charityPct = 0) {
   const shariaEstate = ['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim'; /* Turkey divides by civil law */
   S.willPlan.charityPct = pct;
   S.willPlan.draftedYear = S.year;
-  if(!S.willPlan.reputationAwarded){
-    S.reputation = clamp(S.reputation + (pct >= 10 ? 6 : 2));
+  /* Weak17-D: standing follows the bequest, not the paperwork. A
+     will naming 0% to charity paid +2, and marking it awarded then
+     would have blocked the real award later. Once only, and only
+     when charity is actually named (modelled +6 at 10%+, else +2). */
+  if(!S.willPlan.reputationAwarded && pct > 0){
+    adjustReputation(S, pct >= 10 ? 6 : 2);
     S.willPlan.reputationAwarded=true;
   }
   recordJournal(
@@ -6105,7 +6231,7 @@ export const FACADE_PALETTE_OPTIONS = [
 export const ROOM_SPECIALTY_REMODELS = [
   { id: 'private_clinic',    label: 'Private Medical / Consulting Clinic', usd: 4200, benefit: '+Monthly private practice fees (Med/Law/Eng)' },
   { id: 'creator_studio',    label: 'Acoustic Creator & Broadcast Studio', usd: 2600, benefit: '2.2× Creator Channel subscriber & sponsor growth' },
-  { id: 'diplomatic_majlis', label: 'Formal Diplomatic Majlis Salon',      usd: 3500, benefit: '+3 Wasta & +2 Reputation every year' },
+  { id: 'diplomatic_majlis', label: 'Formal Diplomatic Majlis Salon',      usd: 3500, benefit: '+3 Wasta & reputation from hosting, every year (modelled; standing still fades without deeds)' },
   { id: 'montessori_lab',    label: 'Montessori & Olympiad Study Lab',     usd: 2200, benefit: '+4/yr Child Smarts & exam readiness' },
   { id: 'hammam_spa',        label: 'Private Hammam & Recovery Spa',       usd: 3800, benefit: '+5 Health & −8 Stress every year' }
 ];
@@ -6624,7 +6750,7 @@ export function tickMegaSystemsMonthly(S) {
       const rem = curHome.remodeledRooms || [];
       if (rem.includes('diplomatic_majlis')) {
         S.skills.wasta = clamp((S.skills.wasta || 35) + 3);
-        S.reputation = clamp((S.reputation || 55) + 2);
+        adjustReputation(S, 2); /* through the owner: gains shrink as the name grows, and monthly decay means a room alone cannot hold a name up */
       }
       if (rem.includes('montessori_lab')) {
         for (const cid of S.relations.childIds) {

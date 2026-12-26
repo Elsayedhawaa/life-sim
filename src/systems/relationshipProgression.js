@@ -18,7 +18,19 @@ export function tickRelationshipProgression(S){
  const ready=[];const now=S.year*12+S.month;
  for(const id of S.relations.spouseIds||[]){const sp=S.people[id];if(!sp?.alive)continue;const r=sp.relationshipProgress??={stage:'together'};
  if(r.stage==='together'&&!r.affair&&sp.rel.trust<50&&sp.rel.affection<50&&r.lastEventYear!==S.year){r.lastEventYear=S.year;const loyalty=personMind(S,sp).loyalty;const roll=hashSeed(`${S.seed}|relationship|${id}|${S.year}`)%1000;const risk=loyalty>=75?0:loyalty>=55?10:loyalty>=35?30:60;if(roll<risk){r.affair={startedAt:now,status:'hidden'};}}
- if(r.affair?.status==='hidden'&&now-r.affair.startedAt>=2){r.affair.status='discovered';sp.rel.trust=clamp(sp.rel.trust-15);recordJournal(S,`You learned that ${sp.firstName} has been having an affair.`,'family');}
+ /* Weak17-A: discovery is not a two-month timer every affair obeys.
+    MODELLED: each month carries a chance of it coming out, rising the
+    longer it runs, drawn from a hash of the record so the life's random
+    stream does not move. And a marriage that genuinely recovers can end
+    the affair in secret — the spouse's choice, never journalled, because
+    the player never knew. */
+ if(r.affair?.status==='hidden'){
+  if(sp.rel.trust>=65&&sp.rel.affection>=65){r.affair={...r.affair,status:'ended',endedAt:now};}
+  else{const months=now-r.affair.startedAt;
+   if(months>=1){const risk=Math.min(0.65,0.16+0.07*months);
+    const roll=hashSeed(`${S.seed}|affair-discovery|${id}|${r.affair.startedAt}|${now}`)%1000;
+    if(roll<risk*1000){r.affair.status='discovered';r.affair.discoveredAt=now;sp.rel.trust=clamp(sp.rel.trust-15);recordJournal(S,`You learned that ${sp.firstName} has been having an affair.`,'family');}}}}
+
  if(r.courtCase){const c=r.courtCase;if(now>=c.dueAt)ready.push({spouseId:id,...c});else if(now>c.filedAt)c.stage=c.options.contested?'hearing pending':'agreement review';}
  }
  return ready;
