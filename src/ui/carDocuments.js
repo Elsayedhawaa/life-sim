@@ -8,6 +8,7 @@ import { registrationRenewalFor, renewalLinesInEra, plateFeeFor, EGY_INSPECTION 
 import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
 import { eraLocalCost, priceFactor } from '../data/economy.js';
 import { plateFor, plateSecondLine, PLATE_SPECS, hash32 } from '../core/carPlate.js';
+import { carValueInPlayerMoney } from '../systems/carResale.js'; /* weak15-B: quote the value the charge reads */
 export { plateFor, plateSecondLine, PLATE_SPECS };
 
 /* v496: a published fee is an exact number, not a basket price, so it is scaled by the same index without the basket's
@@ -63,7 +64,7 @@ function whyPanel(lines) {
 }
 export function renderRunningCostsHtml(S, car) {
   if ((car.country || S.country) !== 'egy') return '';
-  const value = Math.max(0, Math.round(Number(car.ledger && car.ledger.price) || 0));
+  const value = Math.max(0, Math.round(carValueInPlayerMoney(S, car) || Number(car.ledger && car.ledger.price) || 0)); /* weak15-B: current value, as charged */
   const prem = comprehensivePremiumFor(value);
   const classId = String(car.class || (catalogueRowForCar(car) || {}).class || '').toLowerCase();
   const svcSheet = serviceCostPerYear(classId);
@@ -72,7 +73,7 @@ export function renderRunningCostsHtml(S, car) {
   const paidIns = Number(car.insurance && car.insurance.paidYear) === Number(S.year);
   const paidSvc = Number(car.servicedYear) === Number(S.year);
   const money = (v) => `${Math.round(v).toLocaleString('en-US')} EGP`;
-  const insPaid = paidIns ? `<span class="muted" style="font-size:0.75rem">Cover paid for ${esc(String(S.year))}.</span>` : value > 0 ? `<button class="btn btn-sm" data-action="pay-car-insurance" data-id="${esc(car.id)}">Pay cover</button>` : '';
+  const insPaid = paidIns ? `<span class="muted" style="font-size:0.75rem">Cover paid for ${esc(String(S.year))}: damage to the car itself is covered.</span>` : value > 0 ? `<button class="btn btn-sm" data-action="pay-car-insurance" data-id="${esc(car.id)}">Pay cover</button>` : '';
   const svcPaid = svc ? (paidSvc ? `<span class="muted" style="font-size:0.75rem">Serviced in ${esc(String(S.year))}.</span>` : `<button class="btn btn-sm" data-action="pay-car-service" data-id="${esc(car.id)}">Service now</button>`) : '';
   return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
@@ -81,7 +82,7 @@ export function renderRunningCostsHtml(S, car) {
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #EDE7DA"><span>Dealer service</span><span style="white-space:nowrap">${svc ? `<strong class="figs">${esc(money(svc.yearly))}</strong> a year ${svcPaid}` : '<span class="muted">no row for this class</span>'}</span></div>
       <div style="${FIELD};display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0"><span>92 octane fuel</span><strong class="figs" style="white-space:nowrap">${fuel ? `${esc(String(fuel.price))} EGP a litre` : 'no price this month'}</strong></div>
       ${whyPanel([
-        value > 0 ? `Comprehensive cover is ${esc(String((prem.rate * 100).toFixed(1)))}% of what you paid for the car. Compulsory third-party cover is in the renewal above.` : 'No price recorded for this car, so no premium can be worked out.',
+        value > 0 ? `Comprehensive cover is ${esc(String((prem.rate * 100).toFixed(1)))}% of what the car is worth now. Paying it covers damage to the car itself for the year, and the monthly comprehensive premium does not bill this car again. Compulsory third-party cover is in the renewal above.` : 'No price recorded for this car, so no premium can be worked out.',
         svc ? `Priced on the sheet's ${esc(svc.label)} row (${esc(svc.model)} is the model it prices), taken at 15,000 km a year. Excludes tyres, battery, brake wear and unscheduled repairs.` : 'No service row for this class, so no figure is shown.',
         fuel ? `Fuel: ${esc(fuel.note)}.` : 'No published fuel price for this month.',
       ])}
