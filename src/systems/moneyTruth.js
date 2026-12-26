@@ -193,7 +193,7 @@ export function salaryNetFor(S) {
   const netWithoutCrisis = Math.round(computeMonthlyNetPay(baseGross + overtimePay, S.country, S.year, isCit, egyptHouseholdFor(S)).net);
   const incomeTax = Math.round(pay.incomeTax);
   const socialSecurity = Math.max(0, gross - incomeTax - net);
-  const pension = pensionShareFor(S.country, isCit);
+  const pension = pensionShareFor(S.country, isCit, S.year);
   return {
     hasJob: true,
     withheld: false,
@@ -206,7 +206,7 @@ export function salaryNetFor(S) {
     socialSecurity,
     pensionContribution: Math.round(socialSecurity * pension.share),
     pensionModelled: pension.modelled,
-    employerPension: Math.round(gross * employerPensionPctFor(S.country, isCit)),
+    employerPension: Math.round(gross * employerPensionPctFor(S.country, isCit, S.year)),
     effectiveRate: pay.effectiveRate,
     taxBands: pay.taxBands,
     developmentDuty: pay.developmentDuty || 0,
