@@ -478,3 +478,9 @@ weak15-b-insurance-claims.test.js
 weak15-c-tech-gig-creator.test.js
 weak15-d-daily-needs.test.js
 weak15-e-probes-ui.test.js
+weak16-a-pregnancy-fertility.test.js
+weak16-a-childcare-schooling.test.js
+weak16-b-hobbies-sports-media.test.js
+weak16-c-military-utilities.test.js
+weak16-d-weather-seasons-disasters.test.js
+weak16-e-probes-ui.test.js
