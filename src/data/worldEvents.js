@@ -377,6 +377,51 @@ export const WORLD_EVENTS = [
       },
     },
   },
+  /* Weak16-D: dated disasters beyond Egypt. The dates and places are
+     real; the effect sizes are modelled at game scale, small on
+     purpose - a disaster makes a country's year harder, it does not
+     halve it, and it never touches a household directly (home damage
+     is the home-accident record's job, with its own repair choice). */
+  {
+    id: 'izmit_earthquake_1999',
+    name: 'The İzmit Earthquake',
+    startYear: 1999, startMonth: 8, endYear: 2000, endMonth: 8,
+    headline: 'A night earthquake has levelled whole districts around İzmit. Rescue teams are digging by hand and the death toll climbs every hour.',
+    whatItMeans: 'Rebuilding, inspections and argument about shoddy construction dominate the year; work and housing near the fault are unsettled for a long time.',
+    effects: { countries: { tur: { house: 0.97, business: 0.97, salary: 0.99 } } },
+  },
+  {
+    id: 'katrina_2005',
+    name: 'Hurricane Katrina',
+    startYear: 2005, startMonth: 8, endYear: 2006, endMonth: 8,
+    headline: 'Katrina has drowned most of New Orleans. The levees failed, the city is emptying, and the Gulf coast is counting its dead.',
+    whatItMeans: 'Insurance, rebuilding and fuel prices carry the shock far beyond Louisiana; a Gulf home is repriced by water now.',
+    effects: { countries: { usa: { house: 0.99, business: 0.985, salary: 1.0 } } },
+  },
+  {
+    id: 'tohoku_2011',
+    name: 'The Tōhoku Earthquake and Tsunami',
+    startYear: 2011, startMonth: 3, endYear: 2012, endMonth: 3,
+    headline: 'A magnitude-9 earthquake and tsunami have devastated Japan\'s north-east coast, and the Fukushima plant is in crisis.',
+    whatItMeans: 'Power shortages, supply chains stopping, and a country rethinking its coast and its reactors all at once.',
+    effects: { countries: { jpn: { house: 0.98, business: 0.96, salary: 0.99 } } },
+  },
+  {
+    id: 'australia_bushfires_2019',
+    name: 'The Australian Bushfire Summer',
+    startYear: 2019, startMonth: 11, endYear: 2020, endMonth: 3,
+    headline: 'Bushfires are burning across eastern Australia and Sydney is breathing smoke. Whole towns have been told to leave.',
+    whatItMeans: 'Homes, farms and tourist towns in fire country carry the loss; the smoke reaches everyone, the fire only some.',
+    effects: { countries: { aus: { house: 0.995, business: 0.99, salary: 1.0 } } },
+  },
+  {
+    id: 'kahramanmaras_2023',
+    name: 'The Kahramanmaraş Earthquakes',
+    startYear: 2023, startMonth: 2, endYear: 2024, endMonth: 2,
+    headline: 'Twin earthquakes have collapsed buildings across Türkiye\'s south-east. Tens of thousands are dead and whole cities are tents.',
+    whatItMeans: 'Rebuilding the south-east is the work of years; building safety is argued about in every city in the country.',
+    effects: { countries: { tur: { house: 0.98, business: 0.97, salary: 0.99 } } },
+  },
   {
     id: 'cairo_black_cloud_1999',
     name: 'The Black Cloud',

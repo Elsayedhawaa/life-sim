@@ -42,11 +42,155 @@ export const WEATHER = [
    cannot be wrecked by three causes at once, and one cannot be made. */
 export const VARIANCE_CAP = { low: 0.75, high: 1.15 };
 
+/* ============================================================================
+   Weak16-D - EVERY COUNTRY HAS A SKY, NOT ONLY EGYPT.
+
+   Before this, varianceFor returned no cause and a flat 1.00 for 17 of
+   the 18 countries: a Toronto shop had no winter, a Mumbai shop no
+   monsoon, a Sydney shop summer in July. The table below is MODELLED,
+   not researched: broad climate shape per country (which months are
+   hot, cold, wet or stormy, and roughly how often a bad month of that
+   kind keeps people off the street), labelled as a proposal wherever
+   it is read. Egypt's own rows above are unchanged at 2026, so an
+   Egyptian month prices exactly as it did; the era trend is normalised
+   to 1.00 in 2026 and only moves other years.
+
+   Era mechanism, modelled: heat/wet/storm hazards get likelier from
+   1960 to the 2020s while cold snaps get rarer; at the same time
+   cooling, heating, drainage and warnings blunt each hit, so the
+   footfall loss per event is larger in 1960 and smaller after 2026.
+   Frequency up, impact per event down - adaptation is in the model,
+   not just worsening weather. Neither trend can run away: both clamp.
+   ========================================================================== */
+export const CLIMATE_BASIS = 'Modelled climate proposal, not researched weather statistics: broad seasonal shape and bad-month frequency per country, era trends normalised to 2026.';
+const HAZARDS = {
+  heat_wave:    { label: 'Heat wave', months: [6, 7, 8, 9], chance: 0.25, factor: 0.94, trend: 'heat', health: 'heat' },
+  cold_rain:    { label: 'Cold rain', months: [12, 1, 2], chance: 0.20, factor: 0.95, trend: 'wet', health: null },
+  dust_storm:   { label: 'Dust storm', months: [3, 4, 5], chance: 0.20, factor: 0.96, trend: 'heat', health: 'air' },
+  heavy_rain:   { label: 'Heavy rain', months: [10, 11, 12, 1, 2, 3], chance: 0.18, factor: 0.96, trend: 'wet', health: null },
+  cold_snap:    { label: 'Cold snap', months: [12, 1, 2], chance: 0.22, factor: 0.93, trend: 'cold', health: 'cold' },
+  storm:        { label: 'Storm', months: [6, 7, 8, 9, 10, 11], chance: 0.08, factor: 0.90, trend: 'wet', health: null },
+  monsoon_rain: { label: 'Monsoon rain', months: [6, 7, 8, 9], chance: 0.35, factor: 0.93, trend: 'wet', health: null },
+  humid_heat:   { label: 'Humid heat', months: [4, 5, 6, 7, 8, 9], chance: 0.20, factor: 0.97, trend: 'heat', health: 'heat' },
+  wildfire_smoke: { label: 'Wildfire smoke', months: [6, 7, 8, 9], chance: 0.12, factor: 0.95, trend: 'heat', health: 'air' }
+};
+/* shape: the year's footfall shape. ramadan: the share of the country
+   whose month Ramadan moves (a Gulf shop and a Cairo shop both feel
+   it; a Berlin shop, in this model, does not). southern: seasons run
+   six months opposite. label/months/chance overrides name the local
+   form of a hazard (a typhoon is not called a hurricane in Osaka). */
+export const CLIMATE = {
+  egy: { shape: 'hot', ramadan: 1, hazards: ['heat_wave', 'cold_rain', 'dust_storm'] },
+  sau: { shape: 'gulf', ramadan: 1, hazards: ['heat_wave', 'dust_storm', 'heavy_rain'],
+    over: { heat_wave: { chance: 0.35, months: [5, 6, 7, 8, 9] }, dust_storm: { months: [3, 4, 5, 6, 7] }, heavy_rain: { chance: 0.06, months: [11, 12, 1, 2] } } },
+  uae: { shape: 'gulf', ramadan: 1, hazards: ['heat_wave', 'dust_storm', 'heavy_rain'],
+    over: { heat_wave: { chance: 0.35, months: [5, 6, 7, 8, 9] }, dust_storm: { months: [3, 4, 5, 6, 7] }, heavy_rain: { chance: 0.06, months: [11, 12, 1, 2] } } },
+  gbr: { shape: 'temperate', ramadan: 0, hazards: ['heavy_rain', 'cold_snap', 'storm'],
+    over: { storm: { label: 'Winter storm', months: [10, 11, 12, 1, 2], chance: 0.10, factor: 0.94 } } },
+  usa: { shape: 'temperate', ramadan: 0, hazards: ['heat_wave', 'cold_snap', 'storm', 'wildfire_smoke'],
+    over: { storm: { label: 'Hurricane season storm' }, cold_snap: { label: 'Snow and ice' } } },
+  deu: { shape: 'temperate', ramadan: 0, hazards: ['heavy_rain', 'cold_snap', 'heat_wave'],
+    over: { heat_wave: { chance: 0.15 } } },
+  can: { shape: 'cold', ramadan: 0, hazards: ['cold_snap', 'heavy_rain', 'heat_wave', 'wildfire_smoke'],
+    over: { cold_snap: { label: 'Snow and ice', chance: 0.35, months: [11, 12, 1, 2, 3] }, heat_wave: { chance: 0.12 } } },
+  aus: { shape: 'temperate', southern: true, ramadan: 0, hazards: ['heat_wave', 'wildfire_smoke', 'heavy_rain', 'storm'],
+    over: { storm: { label: 'Tropical cyclone', months: [11, 12, 1, 2, 3, 4], chance: 0.07 } } },
+  jpn: { shape: 'temperate', ramadan: 0, hazards: ['heat_wave', 'storm', 'heavy_rain', 'cold_snap'],
+    over: { storm: { label: 'Typhoon', months: [6, 7, 8, 9, 10], chance: 0.14 }, humid_heat: { chance: 0.25 } } },
+  nld: { shape: 'temperate', ramadan: 0, hazards: ['heavy_rain', 'cold_snap', 'heat_wave'],
+    over: { heavy_rain: { chance: 0.24 }, heat_wave: { chance: 0.12 } } },
+  fra: { shape: 'temperate', ramadan: 0, hazards: ['heat_wave', 'heavy_rain', 'cold_snap'],
+    over: { heat_wave: { chance: 0.20 } } },
+  ita: { shape: 'temperate', ramadan: 0, hazards: ['heat_wave', 'heavy_rain', 'cold_snap'],
+    over: { heat_wave: { chance: 0.28 } } },
+  sgp: { shape: 'tropical', ramadan: 0.15, hazards: ['heavy_rain', 'humid_heat'],
+    over: { heavy_rain: { months: [11, 12, 1, 2], chance: 0.30 }, humid_heat: { months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], chance: 0.15 } } },
+  bra: { shape: 'tropical', southern: true, ramadan: 0, hazards: ['heavy_rain', 'heat_wave'],
+    over: { heavy_rain: { months: [11, 12, 1, 2, 3], chance: 0.26 } } },
+  ind: { shape: 'monsoon', ramadan: 0.15, hazards: ['heat_wave', 'monsoon_rain', 'dust_storm'],
+    over: { heat_wave: { months: [4, 5, 6], chance: 0.30 }, dust_storm: { months: [4, 5], chance: 0.12 } } },
+  che: { shape: 'cold', ramadan: 0, hazards: ['cold_snap', 'heavy_rain', 'heat_wave'],
+    over: { cold_snap: { label: 'Snow and ice', chance: 0.30 }, heat_wave: { chance: 0.12 } } },
+  swe: { shape: 'cold', ramadan: 0, hazards: ['cold_snap', 'heavy_rain'],
+    over: { cold_snap: { label: 'Snow and ice', chance: 0.32, months: [11, 12, 1, 2, 3] } } },
+  tur: { shape: 'temperate', ramadan: 0.8, hazards: ['heat_wave', 'cold_snap', 'heavy_rain', 'dust_storm'],
+    over: { dust_storm: { chance: 0.08 } } }
+};
+const SHAPE_BASE = {
+  gulf:      { 1: 1.03, 2: 1.03, 3: 1.02, 4: 1.00, 5: 0.97, 6: 0.94, 7: 0.93, 8: 0.93, 9: 0.96, 10: 1.00, 11: 1.03, 12: 1.03 },
+  temperate: { 1: 0.94, 2: 0.95, 3: 0.99, 4: 1.01, 5: 1.03, 6: 1.05, 7: 1.05, 8: 1.04, 9: 1.02, 10: 1.00, 11: 0.97, 12: 1.02 },
+  cold:      { 1: 0.92, 2: 0.93, 3: 0.97, 4: 1.00, 5: 1.03, 6: 1.06, 7: 1.06, 8: 1.05, 9: 1.02, 10: 0.99, 11: 0.95, 12: 0.98 },
+  tropical:  { 1: 1.02, 2: 1.02, 3: 1.01, 4: 1.00, 5: 0.99, 6: 0.98, 7: 0.98, 8: 0.99, 9: 1.00, 10: 1.01, 11: 0.99, 12: 1.00 },
+  monsoon:   { 1: 1.04, 2: 1.03, 3: 1.01, 4: 0.98, 5: 0.95, 6: 0.96, 7: 0.96, 8: 0.97, 9: 0.98, 10: 1.05, 11: 1.05, 12: 1.03 }
+};
+export function climateCountry(raw) {
+  const c = String(raw || '').toLowerCase();
+  if (c === 'eg' || c === 'egy') return 'egy';
+  return CLIMATE[c] ? c : null;
+}
+export function climateProfile(country) {
+  const c = climateCountry(country);
+  return c ? { country: c, ...CLIMATE[c], basis: CLIMATE_BASIS } : null;
+}
+/* Era trends, normalised so 2026 reads 1.00 (Egypt's settled numbers
+   do not move) and clamped so no era is absurd. */
+export function climateTrend(kind, year) {
+  const y = Number(year) || 2026;
+  if (kind === 'cold') return Math.min(1.15, Math.max(0.80, 1.15 - (y - 1960) * (0.15 / 66)));
+  if (kind === 'heat' || kind === 'wet') return Math.min(1.12, Math.max(0.75, 0.75 + (y - 1960) * (0.25 / 66)));
+  return 1;
+}
+/* Adaptation: the same event costs more street trade in 1960 (no
+   cooling, worse drainage, no warning on a phone) than in 2026, and
+   a little less again later. 1.00 in 2026. */
+export function climateImpactMult(year) {
+  const y = Number(year) || 2026;
+  return Math.min(1.25, Math.max(0.85, 1.25 - (y - 1960) * (0.25 / 66)));
+}
+const shiftMonths = (months, southern) => southern
+  ? months.map(m => ((m + 5) % 12) + 1) : [...months];
+/* The hazards a country can have, with local months/labels and the
+   era's frequency and impact applied. One owner: the shop's sky, the
+   home's flood season, the body's bad month and the trip's disruption
+   all read this list, so they can never disagree about when monsoon
+   season is. */
+export function climateHazards(country, year) {
+  const c = climateCountry(country);
+  if (!c) return [];
+  const prof = CLIMATE[c];
+  return prof.hazards.map(id => {
+    /* Egypt's three rows stay the live WEATHER table above, so a
+       caller that stills that table stills the sky. */
+    const legacy = WEATHER.find(w => w.id === id);
+    const base = legacy ? { ...HAZARDS[id], months: legacy.months, chance: legacy.chance, factor: legacy.factor } : HAZARDS[id];
+    const over = (prof.over || {})[id] || {};
+    const months = over.months || shiftMonths(base.months, prof.southern);
+    const chance = Math.min(0.6, (over.chance ?? base.chance) * climateTrend(base.trend, year));
+    const rawFactor = over.factor ?? base.factor;
+    const factor = Math.round((1 - (1 - rawFactor) * climateImpactMult(year)) * 10000) / 10000;
+    return { id, label: over.label || base.label, months, chance: Math.round(chance * 10000) / 10000,
+      factor, trend: base.trend, health: base.health, basis: CLIMATE_BASIS };
+  });
+}
+export function hazardMonths(country, ids) {
+  const out = new Set();
+  for (const h of climateHazards(country, 2026)) if (ids.includes(h.id)) for (const m of h.months) out.add(m);
+  return [...out].sort((a, b) => a - b);
+}
+
 const daysInMonth = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
-/* The twelve factors of one calendar year, normalised so their mean is exactly 1.00: the average month does not drift. */
-export function seasonVector(year) {
+/* The twelve factors of one calendar year, normalised so their mean is exactly 1.00: the average month does not drift.
+   Weak16-D: the shape is the country's own (southern summer is
+   December-February; Ramadan moves a shop only where the country's
+   month is Ramadan's), and the default stays Egypt so every existing
+   caller reads the table it always read. */
+export function seasonVector(year, country = 'egy') {
   const y = Number(year);
   if (!y) return new Array(12).fill(1);
+  const c = climateCountry(country);
+  if (!c) return new Array(12).fill(1);
+  const prof = CLIMATE[c];
+  const shape = prof.shape === 'hot' ? SEASON.base : SHAPE_BASE[prof.shape];
   const ramadan = ramadanDaysByMonth(y);
   const eid = eidDate(y);
   const raw = [];
@@ -54,20 +198,28 @@ export function seasonVector(year) {
     const days = daysInMonth(y, m);
     const fasting = Math.min(days, Number(ramadan[m - 1]) || 0);
     const festive = eid && eid.month === m ? Math.max(0, days - eid.day + 1) : 0;
-    const base = Number(SEASON.base[m]) || 1;
-    raw.push(base * (1 - SEASON.ramadanDip * fasting / days) * (1 + SEASON.eidLift * festive / days));
+    const shapeMonth = prof.southern ? ((m + 5) % 12) + 1 : m;
+    const base = Number(shape[shapeMonth]) || 1;
+    raw.push(base * (1 - SEASON.ramadanDip * prof.ramadan * fasting / days)
+      * (1 + SEASON.eidLift * prof.ramadan * festive / days));
   }
   const mean = raw.reduce((a, x) => a + x, 0) / 12 || 1;
   const out = raw.map(x => Math.round((x / mean) * 1e6) / 1e6);
   return out;
 }
 /* What to call the season in a month, in the fewest words that name it. */
-export function seasonName(year, month) {
+export function seasonName(year, month, country = 'egy') {
   const y = Number(year), m = Number(month);
-  if ((ramadanDaysByMonth(y)[m - 1] || 0) >= 8) return 'Ramadan';
+  const c = climateCountry(country) || 'egy';
+  const prof = CLIMATE[c];
+  if (prof.ramadan >= 0.5 && (ramadanDaysByMonth(y)[m - 1] || 0) >= 8) return 'Ramadan';
   const eid = eidDate(y);
-  if (eid && eid.month === m) return 'Eid';
-  if (m === 7 || m === 8) return 'Summer';
+  if (prof.ramadan >= 0.5 && eid && eid.month === m) return 'Eid';
+  if (prof.shape === 'monsoon' && [6, 7, 8, 9].includes(m)) return 'Monsoon';
+  const summer = prof.southern ? [12, 1, 2] : [7, 8];
+  if (summer.includes(m)) return 'Summer';
+  const winter = prof.southern ? [6, 7, 8] : [12, 1, 2];
+  if ((prof.shape === 'cold' || prof.shape === 'temperate') && winter.includes(m)) return 'Winter';
   return 'Season';
 }
 /* A stable 0-1 roll for the month's weather, from the life's seed, the business and the month. Never touches S.rngState,
@@ -75,32 +227,50 @@ export function seasonName(year, month) {
 export function weatherRoll(S, biz) {
   return rollOf(`sky:${S?.seed ?? 0}:${biz?.id ?? ''}:${monthKey(S)}`);
 }
-/* The month's weather cause, or null. One at most, and only in its own season. */
+/* The month's weather cause, or null. One at most, and only in its own season.
+   Weak16-D: the country's own hazards, in their own months. One roll
+   walks the candidates' chances in order, so Egypt (one candidate a
+   month) reads the same roll it always read. */
 export function weatherFor(S, biz) {
   const m = Number(S?.month);
-  const table = WEATHER.find(w => w.months.includes(m));
-  if (!table) return null;
-  return weatherRoll(S, biz) < table.chance ? { id: table.id, label: table.label, factor: table.factor } : null;
+  const country = climateCountry(biz?.country || S?.country) || 'egy';
+  const candidates = climateHazards(country, S?.year).filter(h => h.months.includes(m));
+  if (!candidates.length) return null;
+  let roll = weatherRoll(S, biz);
+  for (const h of candidates) {
+    if (roll < h.chance) return { id: h.id, label: h.label, factor: h.factor, health: h.health, basis: CLIMATE_BASIS };
+    roll -= h.chance;
+  }
+  return null;
+}
+/* The same sky read for the person, not the shop: one deterministic
+   hazard for this life and month, or null. `salt` keeps the body's
+   month, a trip's month and a commute's month from being the same
+   draw wearing three labels. */
+export function climateMonth(S, salt = 'life') {
+  if (!climateCountry(S?.country)) return null;
+  return weatherFor(S, { id: `climate:${salt}`, country: S.country });
 }
 /* THE MONTH'S CAUSES. Returns the causes that are actually on this month and the one multiplier they add up to, with the
    cap applied. `offId` switches one cause off, which is how the screen line for it is priced: the same month, replayed
    with that cause removed, and the difference measured. */
 export function varianceFor(S, biz, offIds = null) {
   const off = Array.isArray(offIds) ? offIds : (offIds ? [offIds] : []);
-  const country = String(biz?.country || S?.country || '').toUpperCase();
+  const country = climateCountry(biz?.country || S?.country);
   const year = Number(S?.year), month = Number(S?.month);
-  /* Only Egypt has a table. A shop anywhere else gets no cause rather than a Cairo season, because no other country's
-     year has been sized and a guess would be a number with nothing behind it. */
-  if (!['EG', 'EGY'].includes(country) || !year || !(month >= 1 && month <= 12)) return { causes: [], mult: 1, country };
+  /* Weak16-D: every known country has its own shape and sky now. An
+     unknown country code (an old save shape) still gets no cause
+     rather than somebody else's season. */
+  if (!country || !year || !(month >= 1 && month <= 12)) return { causes: [], mult: 1, country: country || String(biz?.country || S?.country || '').toUpperCase() };
   const causes = [];
-  if (!off.includes('season')) causes.push({ id: 'season', label: seasonName(year, month), factor: seasonVector(year)[month - 1] });
+  if (!off.includes('season')) causes.push({ id: 'season', label: seasonName(year, month, country), factor: seasonVector(year, country)[month - 1] });
   /* one cause out at a time: the season by its own id, and the weather by its own id (or 'weather' for either) */
   let sky = weatherFor(S, biz);
   if (sky && (off.includes('weather') || off.includes(sky.id))) sky = null;
   if (sky) causes.push(sky);
   const raw = causes.reduce((a, c) => a * c.factor, 1);
   const mult = Math.min(VARIANCE_CAP.high, Math.max(VARIANCE_CAP.low, raw));
-  return { causes, mult: Math.round(mult * 10000) / 10000, capped: Math.abs(mult - raw) > 1e-9, country };
+  return { causes, mult: Math.round(mult * 10000) / 10000, capped: Math.abs(mult - raw) > 1e-9, country, basis: CLIMATE_BASIS };
 }
 
 /* ============================================================================

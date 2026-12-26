@@ -33,6 +33,7 @@ import { eraLocalCost, eraUsdCost, eraSalary, convertCurrency } from '../data/ec
 /* Medical and dental care is a service, so it follows local wages, not the basket of goods. Event prices are written as US-dollar amounts at US prices; this scales one by how this country's market pays compared with the USA's (the USA is unchanged). GAME DESIGN, not a real-world price level. */
 const eraHealthCost = (usd, country, year) => usdMonthlyPayToLocal(country, year, usd);
 import { rememberDeed } from '../systems/soulEngine.js';
+import { utilityExtraQuote, deferUtilityBill } from '../systems/utilityBills.js';
 import { noteSocialContact } from '../systems/socialEnergy.js';
 /* v2.11 W3 — the "real business plan" choice below CREATES a real
    business via Worker 1's createBusiness in businessEngine.js
@@ -117,38 +118,36 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 18, "wealth": ["poor", "middle"]},
+    /* Weak16-C: a bill needs a home of your own to bill; the extra is
+       priced off this country's own utilities basket (modelled), and
+       the part you do not pay becomes arrears, not air. */
+    gates: {"minAge": 18, "wealth": ["poor", "middle"], "hasHome": true},
     build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
-      const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
-      const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
-      const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
-      const childName = ctx.child ? ctx.child.firstName : 'your child';
-      const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(300, S.country, S.year);
-      const B = eraUsdCost(150, S.country, S.year);
+      /* Modelled ceiling: a spike extra never passes a 400-dollar month. */
+      const A = Math.min(utilityExtraQuote(S, 'spike'), eraUsdCost(400, S.country, S.year));
+      const B = Math.ceil(A / 2);
       return {
         key: 'ev_money_electricity_spike',
         category: 'money',
         title: "The Electricity Bill Doubles",
-        text: `The electricity bill arrives and it is ${formatMoney(A, S.country)}, nearly double last month. The meter man shrugs: the air conditioning ran all summer, and the tariff went up again in ${S.year}.`,
+        text: `The electricity bill arrives ${formatMoney(A, S.country)} over an ordinary month (modelled on your usual utilities), nearly double. The meter reader shrugs: heating and cooling ran hard, and the tariff went up again in ${S.year}.`,
         choices: [
           {
-            label: "Pay it in full and cut back on the air conditioning",
+            label: `Pay the extra ${formatMoney(A, S.country)} in full`,
             effect: (st) => {
-              walletMove(st, -A, 'Pay it in full and cut back on the air conditioning', 'money');
+              walletMove(st, -A, 'Electricity bill extra paid in full', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You paid the ${formatMoney(A, S.country)} electricity bill in full and started switching the air conditioning off at night.`, 'money');
+              recordJournal(st, `You paid the ${formatMoney(A, S.country)} electricity extra in full and started switching things off at night.`, 'money');
             },
           },
           {
-            label: "Pay half now and ask for a payment plan",
+            label: `Pay ${formatMoney(B, S.country)} now, plan for the rest`,
             effect: (st) => {
-              walletMove(st, -B, 'Pay half now and ask for a payment plan', 'money');
+              walletMove(st, -B, 'Electricity bill extra, first half', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
               adjustCreditScore(st, -5);
-              recordJournal(st, `You paid half the electricity bill and arranged to pay the rest over the next two months.`, 'money');
+              recordJournal(st, `You paid half the electricity extra and put the rest on a payment plan.`, 'money');
+              deferUtilityBill(st, A - B, 'electricity bill');
             },
           },
           {
@@ -156,7 +155,13 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+7));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (-2));
-              recordJournal(st, `You spent a morning queuing at the electricity office. Nobody could explain the bill.`, 'money');
+              if (chance(st, 0.5)) {
+                walletMove(st, -B, 'Corrected electricity bill extra', 'money');
+                recordJournal(st, `The office found a meter error and halved the extra. You paid the corrected ${formatMoney(B, S.country)}.`, 'money');
+              } else {
+                recordJournal(st, `You spent a morning queuing at the electricity office. Nobody could explain the bill, and it stands in full.`, 'money');
+                deferUtilityBill(st, A, 'electricity bill');
+              }
             },
           },
         ],
@@ -919,45 +924,44 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 2,
-    gates: {"minAge": 20, "wealth": ["poor", "middle"]},
+    /* Weak16-C: cooling bills belong to hot countries in their hot
+       months (southern summer for Australia and Brazil), to a home of
+       your own, and to the air-conditioning era. */
+    gates: {"minAge": 20, "wealth": ["poor", "middle"], "hasHome": true, "minYear": 1985,
+      "countries": ["egy", "sau", "uae", "usa", "aus", "ita", "sgp", "bra", "ind", "tur"],
+      "months": [6, 7, 8, 9], "monthsSouth": [12, 1, 2, 3]},
     build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
-      const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
-      const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
-      const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
-      const childName = ctx.child ? ctx.child.firstName : 'your child';
-      const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(350, S.country, S.year);
+      const A = utilityExtraQuote(S, 'cooling');
       return {
         key: 'ev_money_ac_bill',
         category: 'money',
         title: "The Summer Air Conditioning Bill",
-        text: `August is brutal, and the air conditioning has run day and night. The bill is ${formatMoney(A, S.country)}, the biggest of the year. And there are still three hot weeks left.`,
+        text: `The heat is brutal, and the air conditioning has run day and night. The bill is ${formatMoney(A, S.country)} over an ordinary month (modelled on your usual utilities), the biggest of the year, and the hot weeks are not over.`,
         choices: [
           {
-            label: "Pay it and keep cool",
+            label: `Pay the extra ${formatMoney(A, S.country)} and keep cool`,
             effect: (st) => {
-              walletMove(st, -A, 'Pay it and keep cool', 'money');
+              walletMove(st, -A, 'Summer cooling bill extra', 'money');
               st.player.vitals.health = clamp(st.player.vitals.health + (+2));
-              recordJournal(st, `You paid the ${formatMoney(A, S.country)} summer electricity bill and kept the air conditioning on.`, 'money');
+              recordJournal(st, `You paid the ${formatMoney(A, S.country)} summer electricity extra and kept the air conditioning on.`, 'money');
             },
           },
           {
-            label: "Pay it and ration the cooling",
+            label: `Pay the extra ${formatMoney(A, S.country)} and ration the cooling`,
             effect: (st) => {
-              walletMove(st, -A, 'Pay it and ration the cooling', 'money');
+              walletMove(st, -A, 'Summer cooling bill extra', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
               st.player.vitals.health = clamp(st.player.vitals.health + (-1));
               recordJournal(st, `You paid the bill and started switching the air conditioning off for hours at a time.`, 'money');
             },
           },
           {
-            label: "Sleep on the roof like the old days",
+            label: "Sleep on the roof and put the bill on a plan",
             effect: (st) => {
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+2));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You skipped the worst of the bill by sleeping on the roof some nights, the way your grandparents did.`, 'money');
+              recordJournal(st, `You slept on the roof some nights, the way your grandparents did. The metered bill still stands, so it went on a payment plan.`, 'money');
+              deferUtilityBill(st, A, 'summer electricity bill');
             },
           },
         ],
@@ -2319,49 +2323,48 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     category: 'money',
     repeatable: true,
     cooldownYears: 3,
-    gates: {"minAge": 18, "minYear": 2000, "wealth": ["poor", "middle"]},
+    /* Weak16-C: the basket already charges phone/internet monthly;
+       this card is the extra over an ordinary month (modelled half
+       the country's phone/internet basket, capped), and it needs a
+       home of your own to bill. */
+    gates: {"minAge": 18, "minYear": 2000, "wealth": ["poor", "middle"], "hasHome": true},
     build: (S, ctx) => {
-      const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
-      const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
-      const spName = ctx.spouse ? ctx.spouse.firstName : 'your partner';
-      const sibName = ctx.sib ? ctx.sib.firstName : 'your sibling';
-      const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
-      const childName = ctx.child ? ctx.child.firstName : 'your child';
-      const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(60, S.country, S.year);
-      const B = eraUsdCost(30, S.country, S.year);
+      const A = Math.min(
+        Math.round(eraLocalCost(getCountry(S.country).monthlyBasket2026.phoneInternet * 0.5, S.country, S.year)),
+        eraUsdCost(60, S.country, S.year));
+      const B = Math.ceil(A / 2);
       return {
         key: 'ev_money_internet_bill',
         category: 'money',
         title: "The Internet Bill Jumps",
-        text: `The internet provider has raised the monthly bill to ${formatMoney(A, S.country)}, and the connection has been slower all month. The contract still has six months to run.`,
+        text: `The internet provider has raised the bill ${formatMoney(A, S.country)} over an ordinary month (modelled), and the connection has been slower all month. The contract still has six months to run.`,
         choices: [
           {
-            label: "Pay it and complain",
+            label: `Pay the extra ${formatMoney(A, S.country)} and complain`,
             effect: (st) => {
-              walletMove(st, -A, 'Pay it and complain', 'money');
+              walletMove(st, -A, 'Internet bill extra', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+3));
-              recordJournal(st, `You paid the ${formatMoney(A, S.country)} internet bill and filed a complaint about the slow connection.`, 'money');
+              recordJournal(st, `You paid the ${formatMoney(A, S.country)} internet extra and filed a complaint about the slow connection.`, 'money');
             },
           },
           {
-            label: "Downgrade to the cheaper package",
+            label: `Downgrade and pay ${formatMoney(B, S.country)} extra`,
             effect: (st) => {
-              walletMove(st, -B, 'Downgrade to the cheaper package', 'money');
+              walletMove(st, -B, 'Internet downgrade extra', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You downgraded to the cheaper internet package at ${formatMoney(B, S.country)} a month. It is slower, but it works.`, 'money');
+              recordJournal(st, `You downgraded to the cheaper internet package; this month cost ${formatMoney(B, S.country)} over ordinary. It is slower, but it works.`, 'money');
             },
           },
           {
             /* Weak15-C: living on phone data is a smartphone-era answer;
                in 2000 the alternative was the internet café. Same money. */
-            label: S.year < 2012 ? "Cancel and use internet cafés" : "Cancel and use phone data",
+            label: S.year < 2012 ? `Cancel and use internet cafés (${formatMoney(B, S.country)})` : `Cancel and use phone data (${formatMoney(B, S.country)})`,
             effect: (st) => {
               walletMove(st, -B, st.year < 2012 ? 'Cancel and use internet cafés' : 'Cancel and use phone data', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
               recordJournal(st, st.year < 2012
-                ? `You cancelled the home internet and used internet cafés for ${formatMoney(B, S.country)} a month.`
-                : `You cancelled the home internet and lived on phone data for ${formatMoney(B, S.country)} a month.`, 'money');
+                ? `You cancelled the home internet and used internet cafés, ${formatMoney(B, S.country)} over an ordinary month.`
+                : `You cancelled the home internet and lived on phone data, ${formatMoney(B, S.country)} over an ordinary month.`, 'money');
             },
           },
         ],

@@ -159,6 +159,8 @@ import {
   takeChildOut,
   helpChildWithHomework,
   setTryingForBaby,
+  setContraception,
+  setPregnancyCareRoute,
   adoptChild,
   cycleHouseholdSplit
 } from './systems/marriageFamilyEngine.js';
@@ -325,7 +327,7 @@ import {
   applyGermanChancenkarte,
   undergoSurgeryOrFertility,
   takeVacationOrPilgrimage,
-  doDailyActivity,
+  doDailyActivity, joinLeisureSubscription, cancelLeisureSubscription,
   launchCivilLawsuit,
   commitRiskyCrime,
   takeSideOrStudentGig,
@@ -2060,6 +2062,16 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'set-contraception') {
+      handleActionResult(setContraception(S, btn.dataset.spouse, btn.dataset.method));
+      return;
+    }
+
+    if (action === 'pregnancy-care') {
+      handleActionResult(setPregnancyCareRoute(S, btn.dataset.route));
+      return;
+    }
+
     if (action === 'adopt-child') {
       handleActionResult(adoptChild(S));
       return;
@@ -2910,16 +2922,14 @@ if (typeof document !== 'undefined') {
       renderApp();
       return;
     }
+    if (action === 'join-leisure') {
+      handleActionResult(joinLeisureSubscription(S, btn.dataset.kind));
+      return;
+    }
     if (action === 'cancel-leisure') {
-      /* Weak15-D: a recurring membership can be cancelled; the
+      /* Weak15-D/16-B: a recurring membership can be cancelled; the
          charge stops from the next settlement. */
-      const kind = btn.dataset.kind;
-      if (kind && S.leisureMemberships?.[kind]) {
-        delete S.leisureMemberships[kind];
-        showToast(kind === 'gym' ? 'Gym membership cancelled.' : 'Subscription cancelled.');
-      }
-      saveGameToStorage(S);
-      renderApp();
+      handleActionResult(cancelLeisureSubscription(S, btn.dataset.kind));
       return;
     }
 
