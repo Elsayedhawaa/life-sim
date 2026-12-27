@@ -671,7 +671,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_wedding_gift_cash',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['mom', 'dad', 'sib'],"minAge": 20},
+    gates: { requiredPeople: ['mom', 'dad', 'sib'],"minAge": 20, afterEvent: 'ev_family_sib_wedding', afterEventMinTurns: 0, afterEventMaxTurns: 2},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -2122,7 +2122,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_money_wedding_contribution',
     category: 'money',
     repeatable: false,
-    gates: { requiredPeople: ['sib'], "minAge": 26, "relationship": ["married"], "wealth": ["poor", "middle"]},
+    gates: { requiredPeople: ['sib'], "minAge": 26, "relationship": ["married"], "wealth": ["poor", "middle"], afterEvent: 'ev_family_sib_engaged', afterEventMinTurns: 0, afterEventMaxTurns: 18, notAfterEvent: 'ev_family_sib_wedding'},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';

@@ -1838,6 +1838,9 @@ if (typeof document !== 'undefined') {
         ? buildTurnResult(S, before, 'fastforward', res.stepsRun)
         : buildTurnResult(S, before, S.pacing === 'monthly' ? 'month' : 'year');
       if (res.pausedForScene || res.gameOver || res.fault) uiState.activeTab = 'life';
+      /* Weak18-D: a bundle stopped before a deadline says so, naming
+         the person waiting; pressing advance again lets it lapse. */
+      if (res.stopReason === 'deadline') showToast(`Stopped before a deadline ran out: ${res.stopTitle}. Answer it, or press advance again to let it lapse.`);
       /* v2.49 W118 — the year-in-review card: only on a single advance that
          turned the calendar. v375: the year is queued even when that advance
          also opened a scene. The card still never covers a waiting scene (the
@@ -1920,7 +1923,9 @@ if (typeof document !== 'undefined') {
       showToast(res.stepsRun > 0
         ? (res.pausedForScene ? `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}. It stopped at a decision${res.stopTitle ? ': ' + res.stopTitle : ''}.` : `Skipped ${span} ${yearlyRun ? 'year' : 'month'}${span === 1 ? '' : 's'}.`)
         : res.fault ? `Time did not move, and that was a fault. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`
-        : `Skip ahead did not move time. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`);
+        : res.stopReason === 'deadline'
+          ? `Skip ahead stopped before a deadline ran out: ${res.stopTitle}. Answer it, or press again to let it lapse.`
+          : `Skip ahead did not move time. Answer this card first${res.stopTitle ? ': ' + res.stopTitle : ''}.`);
       renderApp();
       /* v364: the story the skip produced used to sit below the fold with
          the page still at the top, so the player saw the HUD and the tab
