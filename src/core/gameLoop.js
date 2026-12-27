@@ -19,10 +19,11 @@ import{restoreStaffQuitScene}from'../systems/businessStaff.js';
 import{restoreRelocationBusinessScene,restoreMonthlyResidencyScene,restoreDeportationScene,restoreMoveHomeScene,restoreGulfOfferScene,restoreSponsorExitScene}from'../systems/visaMigrationEngine.js';
 import{restoreCareerMobilityScene,restoreCareerReviewScene,restoreCareerWarningScene,restorePromotionInterviewScene}from'../systems/careerActions.js';
 import{restoreDiagnosisScene,restoreBurnoutScene,restoreCriticalAdmissionScene}from'../systems/healthDirectorEngine.js';
-import{restoreDebtWarningScene,buildInsolvencyScene}from'../systems/economyEngine.js';
+import{restoreDebtWarningScene,buildInsolvencyScene,debtWarningTarget}from'../systems/economyEngine.js';
 import{restoreCrisisWarningScene,restoreRedundancyScene,restoreJobLossReactionScene}from'../systems/careerConsequences.js';
 import{restoreNpcWeddingScene,restoreFamilyBackingScene,restoreBereavementScene,restoreParentCareSupportScene,restoreGrownChildGiftScene,restoreNpcBirthScene,restoreNpcFamilyTransitionScene,restorePromiseConfrontationScene}from'../systems/soulEngine.js';
-import{restoreHealthcareGraduateScene,restoreRecruitmentScene,restoreMilitaryBoardScene,restoreSeniorRungScene}from'../systems/careerEducationEngine.js';
+import{restoreHealthcareGraduateScene,restoreRecruitmentScene,restoreMilitaryBoardScene,restoreSeniorRungScene,militaryBoardDue}from'../systems/careerEducationEngine.js';
+import{deadlineCapForAdvance,markDeadlineWarned}from'../systems/deadlineGuard.js';
 import{restoreWorldNewsScene}from'../systems/worldEvents.js';
 import{buildWaterDamageScene}from'../systems/homeWaterDamage.js';
 import{tickPeopleAutonomy}from '../systems/peopleAutonomy.js';
@@ -60,7 +61,7 @@ import {
 } from '../systems/careerEducationEngine.js';
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
-import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene,restoreChildrenStanceScene,restoreBabyNamingScene,restoreAdultChildDisagreementScene } from '../systems/marriageFamilyEngine.js';
+import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene,restoreChildrenStanceScene,restoreBabyNamingScene,restoreAdultChildDisagreementScene,restoreNpcProposalScene,restoreWeddingCardScene } from '../systems/marriageFamilyEngine.js';
 import { tickHealthAndMortalityYearly, tickClimateHealth, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses } from '../systems/healthDirectorEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
@@ -127,6 +128,7 @@ export function settleActiveScene(S, promoteAny = false) {
   let changed = false;
   for (let guard = 0; guard < 25; guard++) {
     reconcileFateScenes(S);
+    if (dropStaleNowScenes(S)) changed = true;
     const sc = S.activeScene;
     if (sc && relationshipOrJobSceneStale(S, sc)) {
       S.activeScene = null;
@@ -169,6 +171,11 @@ export function relationshipOrJobSceneStale(S, scene) {
     if (sp) return !sp.alive || !(S.relations?.spouseIds || []).includes(sp.id) || sp.relationshipProgress?.stage === 'separated';
     return !(S.relations?.spouseIds || []).some(id => S.people?.[id]?.alive && S.people[id].relationshipProgress?.stage !== 'separated');
   }
+  /* Weak18-A: a proposal or wedding card about a named person dies with
+     that courtship or engagement — it never acts on the current partner
+     under the old partner's name. */
+  if (/^npc_proposal_/.test(key)) return !restoreNpcProposalScene(S, scene);
+  if (/^wedding_card_/.test(key)) return !restoreWeddingCardScene(S, scene);
   if (/^divorce_plan_/.test(key)) {
     const id = scene.divorcePlan?.spouseId;
     return !!id && !(S.relations?.spouseIds || []).includes(id);
@@ -229,7 +236,70 @@ export function healWaitingScenes(S, promoteHead = true) {
   if (!promoteHead && !S.activeScene) return false;
   return settleActiveScene(S, true);
 }
+
+/* Weak18-D — THE QUEUE MUST MAKE SENSE NOW. A card parked behind an
+   eight-month bundle and a queue could surface a year later asking
+   about a wedding already celebrated (or a couple since parted), a
+   mobilization board the player is no longer liable for, a debt
+   already paid, or job leads for a job since taken. Each snapshot
+   card is revalidated against the record as it stands; a plain card
+   older than eighteen months that is not urgent, recurring or a
+   navigation menu has outlived its situation and expires. Dropping
+   is journalled once per card kind, never silently, and never for a
+   lease renewal, whose own reconcile owns it. */
+export function sceneStaleNow(S, scene) {
+  if (!S || !scene) return false;
+  const now = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
+  const key = String(scene.key || '');
+  if (key.startsWith('lease_renew_') || scene.navigation === true) return false;
+  if (scene.weddingInvite) {
+    const inv = scene.weddingInvite;
+    const person = S.people?.[inv.personId];
+    const partner = S.people?.[inv.partnerId];
+    if (!person?.alive || !partner?.alive) return true;
+    if (S.legal?.weddingReplies?.[inv.personId + '_' + inv.year]) return true;
+    const stillMarried = (person.spouseIds || []).includes(inv.partnerId) || person.spouseId === inv.partnerId;
+    if (!stillMarried) return true;
+    /* The gift decision belongs to the wedding season, not to a queue
+       a year later: six months after the wedding month (an old invite
+       with no month ages from the end of its wedding year). */
+    const weddingAt = Number.isFinite(Number(inv.month))
+      ? (Number(inv.year) || S.year) * 12 + Number(inv.month)
+      : (Number(inv.year) || S.year) * 12 + 12;
+    return now >= weddingAt + 6;
+  }
+  if (scene.militaryBoardSnapshot) {
+    return !militaryBoardDue(S) || Number(scene.militaryBoardSnapshot.year) < S.year;
+  }
+  if (scene.debtWarningSnapshot) {
+    const t = debtWarningTarget(S, scene.debtWarningSnapshot.key || key);
+    return !t || !(t.full > 0);
+  }
+  if (scene.jobOfferSnapshot) {
+    if (S.career?.employed || S.career?.retired) return true;
+    const snapYear = Number(scene.jobOfferSnapshot.year);
+    return Number.isFinite(snapYear) && S.year - snapYear > 1;
+  }
+  const created = Number(scene.createdAbsMonth);
+  if (Number.isFinite(created) && created > 0 && !scene.urgent && !scene.recurring
+      && now - created > 18) return true;
+  return false;
+}
+function dropStaleNowScenes(S) {
+  const before = (S.sceneQueue || []).length;
+  S.sceneQueue = (S.sceneQueue || []).filter(scene => !sceneStaleNow(S, scene));
+  let dropped = before - S.sceneQueue.length;
+  if (S.activeScene && sceneStaleNow(S, S.activeScene)) { S.activeScene = null; dropped += 1; }
+  if (dropped > 0) {
+    recordJournalCapped(S, 'scene_stale_now', [
+      'A waiting decision belonged to a situation that has passed, so it was closed. No choice was made.',
+      'An old card no longer matched your life as it stands, so it was set aside.',
+    ], 'life', 3);
+  }
+  return dropped;
+}
 function discardOutdatedRandomScenes(S) {
+  dropStaleNowScenes(S);
   reconcileFateScenes(S);
   const kept = [];
   for (const scene of (S.sceneQueue || [])) {
@@ -604,7 +674,7 @@ export function loadGameFromStorage() {
         if (!scene.eventId && scene.key === 'settle_choice') return buildSettleScene(parsed);
         if (!scene.eventId && scene.key === 'commute_choice') return parsed.career?.job && !parsed.career.job.commute ? buildCommuteScene(parsed) : null; /* v393: a saved commute question is rebuilt from the life, like the other keyed scenes */
         if (!scene.eventId&&scene.key==='st_upstairs_pipe_leak')return buildWaterDamageScene(parsed);
-        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreSeniorRungScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreEngagementCancellationScene(parsed,scene) || restoreChildrenStanceScene(parsed,scene) || restoreAdultChildDisagreementScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreManagerQuitScene(parsed,scene) || restoreStaffQuitScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreMilitaryBoardScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreBabyNamingScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreMoveHomeScene(parsed,scene) || restoreGulfOfferScene(parsed,scene) || restoreSponsorExitScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruiterOfferScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
+        if (!scene.eventId) return restoreChildhoodScene(parsed,scene) || restoreKeysScene(parsed,scene) || restoreBusinessMoveScene(parsed,scene) || restoreHomeScene(parsed,scene) || restoreJobRecordRepairScene(parsed,scene) || restoreScholarshipEndedScene(parsed,scene) || restoreAgingSignScene(parsed,scene) || restorePromotionInterviewScene(parsed,scene) || restoreSeniorRungScene(parsed,scene) || restoreMajorScene(parsed,scene) || restoreSpouseConversation(parsed,scene) || restoreCourtshipScene(parsed,scene) || restoreEngagementCancellationScene(parsed,scene) || restoreNpcProposalScene(parsed,scene) || restoreWeddingCardScene(parsed,scene) || restoreChildrenStanceScene(parsed,scene) || restoreAdultChildDisagreementScene(parsed,scene) || restoreBusinessFateScene(parsed,scene) || restoreLandlordScene(parsed,scene) || restoreHomeLandlordScene(parsed,scene) || restoreManagerQuitScene(parsed,scene) || restoreStaffQuitScene(parsed,scene) || restoreInformationScene(parsed,scene) || restoreHealthcareGraduateScene(parsed,scene) || restoreMilitaryBoardScene(parsed,scene) || restoreRelocationBusinessScene(parsed,scene) || restoreMonthlyResidencyScene(parsed,scene) || restoreBabyNamingScene(parsed,scene) || restoreDeportationScene(parsed,scene) || restoreMoveHomeScene(parsed,scene) || restoreGulfOfferScene(parsed,scene) || restoreSponsorExitScene(parsed,scene) || restoreDebtWarningScene(parsed,scene) || restoreCareerMobilityScene(parsed,scene) || restoreDiagnosisScene(parsed,scene) || restoreJobLossReactionScene(parsed,scene) || restoreRedundancyScene(parsed,scene) || restorePromiseConfrontationScene(parsed,scene) || restoreNpcFamilyTransitionScene(parsed,scene) || restoreNpcBirthScene(parsed,scene) || restoreGrownChildGiftScene(parsed,scene) || restoreParentCareSupportScene(parsed,scene) || restoreBereavementScene(parsed,scene) || restoreCareerWarningScene(parsed,scene) || restoreCareerReviewScene(parsed,scene) || restoreFamilyBackingScene(parsed,scene) || restoreCriticalAdmissionScene(parsed,scene) || restoreBurnoutScene(parsed,scene) || restoreCrisisWarningScene(parsed,scene) || restoreNpcWeddingScene(parsed,scene) || restoreRecruiterOfferScene(parsed,scene) || restoreRecruitmentScene(parsed,scene) || restoreWorldNewsScene(parsed,scene) || restoreCuratedLifeScene(parsed,scene) || restoreDivorceDecision(parsed,scene) || restoreEducationDecision(parsed, scene) || restoreDriftNoticeScene(parsed, scene) || restorePeopleDecision(parsed, scene) || restoreShopWearScene(parsed, scene) || (scene.choices?.every(choice => typeof choice.effect === 'function') ? scene : null);
         return restoreRandomLifeScene(parsed, scene);
       };
       migrateV245HouseRebase(parsed);
@@ -958,7 +1028,7 @@ function sceneIsSkippableDuringFastForward(scene) {
    queue head), log it, journal it capped, and say so in the result.
    Never silent, never a dead save. */
 export function guardAdvanceResult(S, res) {
-  if (!S || !res || S.gameOver || res.stepsRun > 0 || S.activeScene) return res;
+  if (!S || !res || S.gameOver || res.stepsRun > 0 || S.activeScene || res.stopReason === 'deadline') return res; /* Weak18-D: a bundle stopped before a deadline, even at 0 steps, is the warning working, not a fault */
   let recovery = null;
   if (presentRecruiterOffer(S)) recovery = 'offer';
   else if (healWaitingScenes(S) && S.activeScene) recovery = 'queue';
@@ -1025,11 +1095,18 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
     return guardAdvanceResult(S, { stepsRun: 0, pausedForScene: !!scene, stopReason: 'offer',
       stopTitle: scene ? scene.title : 'Recruiter offer' });
   }
+  /* Weak18-D: the bundle stops the month before the earliest unwarned
+     player deadline it would cross — work, a person's request, a staff
+     or manager ask — and names it. Pressing advance again after that
+     warning runs the bundle and lets it lapse by choice, so a deadline
+     can neither expire unseen inside a bundle nor freeze the clock. */
+  const deadlineGuard = deadlineCapForAdvance(S, maxSteps);
+  const cappedSteps = deadlineGuard.cap;
   let stepsRun = 0;
   let stoppedForOffer = null;
   beginSkipAhead(S);
   try {
-    for (let i = 0; i < maxSteps; i++) {
+    for (let i = 0; i < cappedSteps; i++) {
       while (S.activeScene && sceneIsSkippableDuringFastForward(S.activeScene)) {
         const r = resolveActiveSceneChoice(S, 0);
         if (!r.ok) break;
@@ -1057,10 +1134,21 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
       S.activeScene = S.sceneQueue.shift(); settleActiveScene(S, true);
     }
   }
+  const stoppedForDeadline = deadlineGuard.deadline && stepsRun >= cappedSteps && !S.gameOver && !stoppedForOffer && !S.activeScene
+    ? deadlineGuard.deadline : null;
+  for (const w of deadlineGuard.warnings || []) {
+    recordJournalCapped(S, 'deadline_warn_' + w.id.replace(/[\d]+/g, '#'),
+      [`${w.label.charAt(0).toUpperCase() + w.label.slice(1)} — it will not lapse unseen; answer it in People when you can.`], 'relationship', 2);
+  }
+  if (stoppedForDeadline) {
+    markDeadlineWarned(S, stoppedForDeadline);
+    recordJournalCapped(S, 'deadline_guard_' + stoppedForDeadline.id.replace(/[\d]+/g, '#'),
+      [`Time stopped before a deadline ran out unseen: ${stoppedForDeadline.label}. Answer it, or press advance again and let it lapse.`], 'life', 3);
+  }
   if (stoppedForOffer && !S.gameOver) presentRecruiterOffer(S);
   return guardAdvanceResult(S, { stepsRun, pausedForScene: !!S.activeScene,
-    stopReason: S.gameOver ? 'gameover' : stoppedForOffer ? 'offer' : S.activeScene ? 'scene' : 'cap',
-    stopTitle: stoppedForOffer ? `Recruiter offer from ${stoppedForOffer.employer}` : S.activeScene?.title || null });
+    stopReason: S.gameOver ? 'gameover' : stoppedForOffer ? 'offer' : S.activeScene ? 'scene' : stoppedForDeadline ? 'deadline' : 'cap',
+    stopTitle: stoppedForOffer ? `Recruiter offer from ${stoppedForOffer.employer}` : S.activeScene?.title || stoppedForDeadline?.label || null });
 }
 
 /* QUIET-MONTH AGGREGATION (weak-area slice C, then weak2 slice C). The

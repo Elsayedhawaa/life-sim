@@ -29,6 +29,39 @@ export function parentsSubjectVerb(S, plural, singular) {
   return `${parentsWording(S)} ${bothParentsAlive(S) ? plural : singular}`;
 }
 
+/* Weak18-A: a family introduction is a prospective match at the meeting,
+   not forever. Once the two have actually been seeing each other — the
+   conversion stamp courtshipLife writes, or, on an older save, six months
+   together with real affection on the record — they are partners, and
+   every label reader derives that from this one place. */
+export function prospectiveMatchConverted(S, person) {
+  if (!person || person.metChannel !== 'family_intro') return false;
+  if (Number.isFinite(person.partnerConvertedAt)) return true;
+  const startedAt = person.courtship?.startedAt;
+  if (!Number.isFinite(startedAt) || !S) return false;
+  const months = (S.year * 12 + (S.month || 1)) - startedAt;
+  return months >= 6 && (person.rel?.affection ?? 0) >= 60;
+}
+/* Weak18-A: a partner's father is a father-in-law only once the marriage
+   exists. Before the wedding he is that person's father, however the old
+   record labelled him; after a divorce he is a former in-law, not a
+   current one. One derivation for the People cards, the family tree and
+   the event cast. */
+export function inLawLabelFor(S, person) {
+  if (!person) return 'family';
+  const raw = String(person.relationLabel || '').trim();
+  const poss = /^(.+)'s (Father|Mother)$/.exec(raw);
+  const kinWord = /mother/i.test(raw) ? 'Mother' : 'Father';
+  const spouses = (S?.relations?.spouseIds || []).map(id => S?.people?.[id]).filter(x => x && x.alive);
+  const marriedChild = spouses.find(sp => sp.waliId === person.id || (poss && sp.firstName === poss[1]));
+  if (marriedChild) return `${kinWord}-in-law`;
+  const child = [S?.relations?.partnerId, ...(S?.relations?.spouseIds || [])]
+    .map(id => S?.people?.[id]).find(x => x && (x.waliId === person.id || (poss && x.firstName === poss[1])));
+  if (child) return `${child.firstName}'s ${kinWord.toLowerCase()}`;
+  if (poss) return `${poss[1]}'s ${poss[2].toLowerCase()}`;
+  return raw || 'family';
+}
+
 /* Partner label from status only: wife/husband after marriage, never before. */
 export function partnerLabelFor(S, person) {
   if (!person) return 'partner';
@@ -43,7 +76,7 @@ export function partnerLabelFor(S, person) {
     /* A family introduction is a prospective match until an engagement is
        agreed; calling him her boyfriend (or her his girlfriend) invents a
        dating relationship the salonat path never had. */
-    if (person.metChannel === 'family_intro') return 'prospective match';
+    if (person.metChannel === 'family_intro' && !prospectiveMatchConverted(S, person)) return 'prospective match';
     return person.gender === 'f' ? 'girlfriend' : 'boyfriend';
   }
   return 'partner';

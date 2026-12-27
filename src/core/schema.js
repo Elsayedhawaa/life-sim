@@ -2105,7 +2105,16 @@ export function newCoupleRecord(S, playerId, spouseId, opts = {}) {
          refund for the screening already done. Absent on old saves = unknown. */
       engagementGoldPaidLocal: opts.engagementGoldPaidLocal || 0,
       engagementMedicalPaidLocal: opts.engagementMedicalPaidLocal || 0,
-      engagementGoldReturnedLocal: opts.engagementGoldReturnedLocal || 0
+      engagementGoldReturnedLocal: opts.engagementGoldReturnedLocal || 0,
+      /* Weak18-C: obligations (mahr/qa'ima) convert with the household and
+         moneyCountry says which money they are in now; originalMoney keeps
+         the figures as agreed, in the country they were agreed in, so a
+         contract never re-labels an old amount. The engagement amounts
+         actually paid are history: engagementCountry keeps them in the
+         money they were paid in (shabka EGP stays EGP after a move). */
+      moneyCountry: opts.moneyCountry || opts.country || null,
+      originalMoney: opts.originalMoney || null,
+      engagementCountry: opts.engagementCountry || opts.country || null
     },
     engagementStartedAt: opts.engagementStartedAt || null,
     children: [],
@@ -2172,6 +2181,10 @@ export function syncCoupleToLegacy(S, couple) {
       prenupSigned: !!couple.money.prenupSigned,
       engagementGoldPaidLocal: couple.money.engagementGoldPaidLocal || 0,
       engagementMedicalPaidLocal: couple.money.engagementMedicalPaidLocal || 0,
+      moneyCountry: couple.money.moneyCountry || couple.country || prev.moneyCountry || null,
+      originalMoney: couple.money.originalMoney || prev.originalMoney || null,
+      engagementCountry: couple.money.engagementCountry || couple.country || prev.engagementCountry || null,
+      country: couple.country || prev.country || null,
       engagementStartedAt: couple.engagementStartedAt || prev.engagementStartedAt || null,
       medicalCleared: prev.medicalCleared !== false,
       permitCleared: prev.permitCleared !== false,
@@ -2214,6 +2227,10 @@ export function syncCoupleToLegacy(S, couple) {
     contract.shabkaGrams = couple.money.shabkaGrams || 0;
     contract.qaimaSigned = !!couple.money.qaimaSigned;
     contract.qaimaValueLocal = couple.money.qaimaValueLocal || 0;
+    contract.moneyCountry = couple.money.moneyCountry || contract.moneyCountry || contract.country;
+    contract.originalMoney = couple.money.originalMoney || contract.originalMoney || null;
+    contract.engagementCountry = couple.money.engagementCountry || contract.engagementCountry || contract.country;
+    contract.engagementGoldPaidLocal = couple.money.engagementGoldPaidLocal || 0;
     contract.prenupSigned = !!couple.money.prenupSigned;
     contract.unionType = couple.unionType;
     contract.active = active;
@@ -3715,7 +3732,11 @@ export function queueScene(S, scene, urgent = false) {
     baseId: baseSig,
     urgent: !!urgent,
     createdTurn: S.turn,
-    createdYear: S.year
+    createdYear: S.year,
+    /* Weak18-D: the month the card was written, so the queue can tell
+       a card that still describes now from one parked behind a bundle
+       and a queue until its situation is gone. */
+    createdAbsMonth: (Number(S.year) || 0) * 12 + (Number(S.month) || 0)
   };
 
   if (!S.activeScene) {

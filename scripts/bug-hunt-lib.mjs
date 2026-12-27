@@ -47,6 +47,11 @@ const courtship = await import('../src/systems/courtshipLife.js');
 const soul = await import('../src/systems/soulEngine.js');
 const relProg = await import('../src/systems/relationshipProgression.js');
 const { SCHOLARSHIPS, CLUBS } = await import('../src/data/educationExtras.js');
+const moneySinks = await import('../src/systems/moneySinks.js');
+const progress = await import('../src/systems/progressEngine.js');
+const mortality = await import('../src/systems/mortalityModel.js');
+const childhood = await import('../src/systems/childhoodScenes.js');
+const turnResult = await import('../src/ui/turnResult.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -98,8 +103,14 @@ export const WEAK7_E_EXPECTED_FAILS = [
      the probe both use the rent-included basket in the birth year,
      Egypt unchanged to the pound, and all 8 parents-income probes
      pass at the same bands. Weak16-d British season: leverage-cafe
-     gbr trails 1.089x vs band 0..0.8, repin ruling needed, named. */
-  'leverage-cafe-settled|gbr|2025',
+     gbr trails 1.089x vs band 0..0.8, repin ruling needed, named.
+     Weak18-on-main (2026-12-27, main dc69071a): weak18-d deadline
+     windows move cafe trajectories — gbr leverage passes, sau
+     leverage trails -0.145x borrowed (band 0..0.8) and deu
+     cafe-exit annualises -0.48 (band -0.35..0.65). Named failing
+     probes, bands untouched, repin ruling needed. */
+  'cafe-exit-holding-3yr|deu|2025',
+  'leverage-cafe-settled|sau|2025',
 ];
 
 export const WEALTH = ['poor', 'middle', 'rich', 'ultra_rich'];
@@ -7079,6 +7090,186 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && legacy1 >= legacy0 && legacy1 <= 100 && !childWill.ok,
         value: S.reputation - 55,
         detail: `charity will: reputation 55 -> ${rep1} once, toggling 33/0/99 left it at ${S.reputation} with the share capped at ${S.willPlan.charityPct}%, legacy ${legacy0} -> ${legacy1} (band 0-100), cash moved ${c0 - S.money.cash}; a child cannot notarise` };
+    });
+  }
+
+
+  /* ---- Weak18 slice E expansion: copy that names the record
+     (death disease and kin labels, plain extra-spending words,
+     the goal sentence, stretched only naming businesses that
+     exist, family-home board never dressed as rent, the
+     unexplained cash residue explained, business-launch
+     sentences) and a rich childhood with different offers and
+     expectations. 96 probes: twelve families across the
+     balance eight. Bands are invariants and bounded amounts,
+     not exact pins, so the parallel weak18 slices can move
+     prices inside them. */
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('copy-death-disease-labels', country, 2025, () => {
+      const copd = soul.deathSentence({ firstName: 'Omar', familyName: 'Probe', age: 70, deathCause: 'COPD' }, 'Ex-Ex-Brother-in-law');
+      const alz = soul.deathSentence({ firstName: 'Omar', familyName: 'Probe', age: 80, deathCause: "Alzheimer's Disease" }, "nada's Father");
+      const heart = mortality.diseaseInSentence('Heart Disease');
+      return { pass: copd === 'Omar Probe, your ex-brother-in-law, died at 70 from COPD.'
+          && alz === "Omar Probe, your Nada's father, died at 80 from Alzheimer's disease."
+          && heart === 'heart disease',
+        value: null,
+        detail: `"${copd}" / "${alz}" / disease words "${heart}" (band COPD and Alzheimer's keep capitals, ordinary disease words lower, one ex, possessive name capital and kin lower)` };
+    });
+    probe('copy-relation-labels', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.people.probe_partner = { id: 'probe_partner', firstName: 'Nada', alive: true };
+      S.relations.partnerId = 'probe_partner';
+      const dating = soul.relationLabelText(S, { id: 'probe_dad', relationLabel: "Nada's Father" });
+      S.relations.spouseIds = ['probe_partner'];
+      const married = soul.relationLabelText(S, { id: 'probe_dad', relationLabel: "nada's Father" });
+      const ex = soul.relationLabelText(S, { id: 'probe_ex', relationLabel: 'Ex-Ex-Brother-in-law' });
+      return { pass: dating === "Nada's father" && married === 'Father-in-law' && ex === 'Ex-Brother-in-law',
+        value: null,
+        detail: `dating partner's father "${dating}", after marriage "${married}", twice-divorced in-law "${ex}" (band in-law only once married, never Ex-Ex)` };
+    });
+    probe('lifestyle-creep-quote', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 12 * 20);
+      const basket = balBasket(S);
+      const income = basket * 6;
+      const q = moneySinks.moneySinkQuote(S, { incomeMonthly: income, basketMonthly: basket });
+      const line = q.lines.find(l => l.id === 'lifestyle_creep');
+      const frugal = clone(S); frugal.money.lifestyleMode = 'frugal';
+      const qf = moneySinks.moneySinkQuote(frugal, { incomeMonthly: income, basketMonthly: basket });
+      const lineF = qf.lines.find(l => l.id === 'lifestyle_creep');
+      return { pass: !!line && line.amount > 0 && line.amount <= income * 0.25
+          && !/creep/i.test(line.label) && /spending/i.test(line.label)
+          && (!lineF || lineF.amount < line.amount),
+        value: line ? f2(line.amount / basket) : null,
+        detail: `extra spending on income six baskets: "${line ? line.label : 'no line'}" ${line ? line.amount : 0} (${line ? f2(line.amount / basket) : 0} baskets, band under a quarter of income, plain words, frugal ${lineF ? lineF.amount : 0} creeps less)` };
+    });
+    probe('lifestyle-creep-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 8);
+      S.money.cash = balBasket(S) * 12 * 20; S.money.savings = 0;
+      const c0 = S.money.cash;
+      econ.settleHouseholdMonth(S);
+      const sum = S.money.lastMonthSummary;
+      const line = (sum.moneySinks || []).find(l => l.id === 'lifestyle_creep');
+      const cashMoved = Math.round(S.money.cash - c0);
+      /* The summary net is the settlement rows; cash can also move
+         after them (overdraft charges), so reconcile against the
+         tagged settlement rows, not the whole balance change. */
+      const settledRows = (S.ledger || []).filter(r => r && r.account === 'cash'
+        && r.month === S.month && r.year === S.year && r.settlement === true)
+        .reduce((n, r) => n + (Number(r.delta) || 0), 0);
+      /* The US 401(k) contribution posts after summary.net is struck
+         from the settlement rows, tagged as settlement: rows trail
+         the net by exactly that contribution, named here rather than
+         absorbed into a wider band. */
+      const pensionRow = (S.ledger || []).filter(r => r && r.account === 'cash'
+        && r.month === S.month && r.year === S.year && /401\(k\) contribution/.test(String(r.label || '')))
+        .reduce((n, r) => n + (Number(r.delta) || 0), 0);
+      return { pass: !!line && line.amount > 0 && !/creep/i.test(line.label)
+          && Math.abs(Math.round(settledRows - pensionRow) - Math.round(sum.net)) <= 2,
+        value: line ? f2(line.amount / balBasket(S)) : null,
+        detail: `settled month sink "${line ? line.label : 'no line'}" ${line ? line.amount : 0} (${line ? f2(line.amount / balBasket(S)) : 0} baskets), cash moved ${cashMoved}, settlement rows ${Math.round(settledRows)} less the 401(k) row ${Math.round(pensionRow)} against summary net ${Math.round(sum.net)} (band plain label, column reconciles)` };
+    });
+    probe('goal-completed-sentence', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      S.goals = [{ id: 'g_income', label: 'Earn your own monthly income', done: true, doneYear: 2025, doneAge: 35 }];
+      const desc = progress.achievementDescFor(S, 'goal_completed');
+      return { pass: desc === 'You finished a life goal: earn your own monthly income.',
+        value: null, detail: `"${desc}" (band one plain sentence naming the goal, no Goal Completed wrapper)` };
+    });
+    probe('stretched-job-only', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      hireAtMultiple(S, 4);
+      S.career.job.weeklyHours = 60; S.career.job.workMode = 'normal';
+      S.career.businesses = [];
+      S.player.vitals.stress = 50;
+      const w = biz.applyWorkloadMonth(S);
+      const line = (S.journal[0] || {}).text || '';
+      return { pass: w.stretched && w.businessHours === 0 && S.player.vitals.stress === 55
+          && /at your job/.test(line) && !/business/i.test(line),
+        value: w.totalHours,
+        detail: `60-hour job, no businesses: "${line}" stress 50 -> ${S.player.vitals.stress} (band stretched names the job only)` };
+    });
+    probe('stretched-with-business', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      hireAtMultiple(S, 4);
+      S.career.job.weeklyHours = 40; S.career.job.workMode = 'normal';
+      S.career.businesses = [{ id: 'probe_biz', name: 'Probe Shop', mode: 'part_time', ownerManaged: true, staff: [], manager: null }];
+      S.player.vitals.stress = 50;
+      const w = biz.applyWorkloadMonth(S);
+      const line = (S.journal[0] || {}).text || '';
+      return { pass: w.stretched && w.businessHours === 18 && w.totalHours === 58
+          && /businesses you run yourself/.test(line),
+        value: w.totalHours,
+        detail: `40-hour job plus an 18-hour business: "${line}" (band businesses named only when their hours are in the load)` };
+    });
+    probe('housing-family-board-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      econ.settleHouseholdMonth(S);
+      const sum = S.money.lastMonthSummary;
+      const ledgerLine = (S.ledger || []).find(r => /Monthly housing/.test(String(r.label || '')));
+      const young = clone(S); young.player.age = 20;
+      econ.settleHouseholdMonth(young);
+      const youngHousing = young.money.lastMonthSummary.housing;
+      return { pass: sum.housing > 0
+          && (sum.housingParts || []).every(p => /board paid to your parents/i.test(p.label))
+          && !!ledgerLine && /board paid to your parents/.test(ledgerLine.label)
+          && !/\brent\b/i.test(ledgerLine.label) && youngHousing === 0,
+        value: f2(sum.housing / balBasket(S)),
+        detail: `age 35 in the family home: housing ${sum.housing} (${f2(sum.housing / balBasket(S))} baskets) as "${ledgerLine ? ledgerLine.label : 'no ledger line'}", age 20 housing ${youngHousing} (band board named as board, never rent, nothing charged under 24)` };
+    });
+    probe('other-cash-explained', country, 2025, () => {
+      const S = balAdult(country, 10000);
+      const before = turnResult.snapshotTurn(S);
+      S.money.cash += 777;
+      const r = turnResult.buildTurnResult(S, before, 'month');
+      const line = r.moneyLines.find(l => l.unexplained);
+      const html = turnResult.renderTurnResultCardHtml(S, { turnResult: r });
+      return { pass: !!line && line.delta === 777 && /no named record/.test(line.label)
+          && /no single payment or receipt/.test(html) && /Finance tab/.test(html)
+          && !/Other cash movements/.test(html),
+        value: line ? line.delta : null,
+        detail: `cash moved 777 with no ledger row: line "${line ? line.label : 'none'}" and the card explains it and points at the money record (band residue named and explained, column still adds up)` };
+    });
+    probe('business-launch-copy', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 12 * 30);
+      const r = biz.createBusiness(S, 'cafe', 'Probe Cafe', { mode: 'part_time' });
+      const texts = [r.msg || '', ...(S.journal || []).slice(0, 4).map(j => j.text)];
+      const joined = texts.join(' ');
+      return { pass: r.ok && !/×0\.6|\(\([^)]*\)\)|a month of it\./.test(joined)
+          && /part-time, 18 hours a week/.test(joined),
+        value: null,
+        detail: `launch says "${r.msg}" (band plain sentences, no formula, no bracket inside a bracket, no nonsense tail)` };
+    });
+    probe('rich-childhood-offers', country, 2025, () => {
+      const sceneFor = wc => {
+        const C = createNewLifeState({ country, birthYear: 2022, seed: 5, wealthClass: wc });
+        ensureExtendedState(C); C.player.age = 3; C.year = 2025;
+        return childhood.restoreChildhoodScene(C, { key: 'childhood_nursery' });
+      };
+      const poor = sceneFor('poor'), rich = sceneFor('rich');
+      const poorLabels = (poor?.choices || []).map(c => c.label).join('|');
+      const richLabels = (rich?.choices || []).map(c => c.label).join('|');
+      return { pass: !!poor && !!rich && poor.choices.length === rich.choices.length
+          && poorLabels !== richLabels && /waiting list/.test(richLabels) && /nanny/.test(richLabels)
+          && !/waiting list|nanny/.test(poorLabels),
+        value: rich ? rich.choices.length : null,
+        detail: `nursery at three, poor offers "${poorLabels}" against rich "${richLabels}" (band same number of choices, different offers for a rich start)` };
+    });
+    probe('rich-school-expectation', country, 2025, () => {
+      const sceneFor = wc => {
+        const C = createNewLifeState({ country, birthYear: 2020, seed: 5, wealthClass: wc });
+        ensureExtendedState(C); C.player.age = 5; C.year = 2025;
+        return childhood.buildFirstSchoolScene(C);
+      };
+      const poor = sceneFor('poor'), rich = sceneFor('rich');
+      return { pass: !!rich && /expected to attend/.test(rich.text)
+          && (!poor || !/expected to attend/.test(poor.text))
+          && rich.choices.length >= 2 && rich.choices.length <= 5,
+        value: rich ? rich.choices.length : null,
+        detail: `first school: rich card carries the family expectation with ${rich ? rich.choices.length : 0} choices, poor card ${poor ? 'carries no such expectation' : 'is not offered paid choices it cannot carry'} (band expectation follows the money)` };
     });
   }
 
