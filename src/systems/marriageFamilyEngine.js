@@ -1917,7 +1917,7 @@ export function buildWeddingCardScene(S) {
       } });
   }
   choices.push({ label: 'Choose a venue on the Relationships & Marriage panel',
-    effect: (st) => { st.marriage.weddingCardOfferedFor = { partnerId: partner.id, at: st.year * 12 + st.month }; recordJournal(st, `The wedding venues are on the People tab, under Relationships & Marriage, with every price printed before you choose.`, 'relationship'); } });
+    effect: (st) => { st.marriage.weddingCardOfferedFor = { partnerId: partner.id, at: st.year * 12 + st.month }; recordJournalCapped(st, 'wedding_venues_' + partner.id, [`The wedding venues are on the People tab, under Relationships & Marriage, with every price printed before you choose.`, `You left the venue choice for ${partner.firstName} to the Relationships & Marriage panel, where every price is printed first.`, `The venue list for the wedding with ${partner.firstName} waits on the People tab, prices and all.`], 'relationship'); } });
   choices.push({ label: 'Not yet, keep the engagement going',
     effect: (st) => { st.marriage.weddingCardOfferedFor = { partnerId: partner.id, at: st.year * 12 + st.month }; recordJournal(st, `You and ${partner.firstName} are in no rush. The engagement stands, and the wedding can wait.`, 'relationship'); } });
   return {

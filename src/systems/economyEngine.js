@@ -1922,11 +1922,15 @@ export function bestBankCdRate(S) {
    the world shift. The Finance panel prints this; it used to print the policy rate x 0.6, which no settlement ever paid. */
 export function playerSavingsRate(S) {
   const rates = eraDepositRates(S.country, S.year);
-  return Math.max(0.001, rates.savings * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
+  /* Weak19 integration: instant-access floor is 0.01%, under the
+     certificate floor, so a near-zero-rate country (Japan 2005) keeps
+     a ladder: savings 0.03% at a low-factor bank, certificate 0.1%.
+     One shared 0.1% floor made both pay the same. */
+  return Math.max(0.0001, rates.savings * bankRateFactor(S) + (worldEventEffects(S, S.country).rateShift || 0));
 }
 export function bankEffectiveSavingsRate(S, bank) {
   const rates = eraDepositRates(S.country, S.year);
-  return Math.max(0.001, rates.savings * bankRateFactorFor(S, bank) + (worldEventEffects(S, S.country).rateShift || 0));
+  return Math.max(0.0001, rates.savings * bankRateFactorFor(S, bank) + (worldEventEffects(S, S.country).rateShift || 0));
 }
 
 /* The cause chain behind this month's savings yield, for the Finance tab's
@@ -1935,7 +1939,7 @@ export function savingsRateCauseRows(S) {
   const rates = eraDepositRates(S.country, S.year);
   const wShift = worldEventEffects(S, S.country).rateShift || 0;
   const factor = bankRateFactor(S);
-  const apy = Math.max(0.001, rates.savings * factor + wShift);
+  const apy = Math.max(0.0001, rates.savings * factor + wShift);
   const rows = [];
   rows.push({ label: 'The era', detail: `${S.year}: the savings rate across the country is ${(rates.savings * 100).toFixed(1)}% a year.` });
   rows.push({ label: S.money.bankName || 'Your bank', detail: factor === 1 ? 'Pays the country average. No better, no worse.' : factor > 1 ? `Pays ${Math.round((factor - 1) * 100)}% more than the country average.` : `Pays ${Math.round((1 - factor) * 100)}% less than the country average.` });

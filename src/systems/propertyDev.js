@@ -12,6 +12,8 @@ import { purchase, propertyOwnershipBlock, closingCostsQuote } from '../systems/
 import { companyById, projectBlocker, materialsForProject, payContractMonth, releaseProjectCrew, isConstructionCompany, siteBase, ensureConstruction, creditCompanyContract, accountBalance, companyBookCurrency } from './companyConstruction.js';
 import { settleSupermarketMonth } from './supermarketBusiness.js';
 import { flatBedsFor, flatBathsFor } from './landSpec.js';
+import { propertyMarketFactor, propertyCycle } from './propertyMarketRisk.js';
+export { propertyCycle };
 
 /* v500 — A CITY IS PRINTED AS A NAME. A city id such as "cairo" or "new cairo" is a key; anything a player reads gets its
    capitals, whichever record the word was stored on. */
@@ -21,7 +23,12 @@ export function cityLabel(c) {
 }
 
 export function ensurePropertyDev(S) {
-  if (!S.propertyDev) S.propertyDev = { plots: [], projects: [], units: [] };
+  /* Weak19-E old-save shape: a propertyDev record of the wrong shape (a string, a list that is not a list, a bare entry with no id) crashed the develop tab or rendered undefined/NaN; repair it here, where every reader already comes. Real plots, projects and units always carry an id. */
+  if (!S.propertyDev || typeof S.propertyDev !== 'object' || Array.isArray(S.propertyDev)) S.propertyDev = { plots: [], projects: [], units: [] };
+  for (const key of ['plots', 'projects', 'units']) {
+    if (!Array.isArray(S.propertyDev[key])) S.propertyDev[key] = [];
+    S.propertyDev[key] = S.propertyDev[key].filter(r => r && typeof r === 'object' && r.id);
+  }
   /* records written before this carry the city in lowercase; fix them where they are kept so every screen reads the same */
   for (const list of [S.propertyDev.plots, S.propertyDev.projects, S.propertyDev.units]) {
     for (const r of (list || [])) {
@@ -553,7 +560,13 @@ function scaleUnitMoney(value, u, year, kind = 'rent', S = null) {
   /* v529 — a flat's SALE moves with the price index, the one land, build and sale all use. Only what people are paid
      (rent here, wages elsewhere) moves with the wage index. */
   const f = kind === 'sale' ? priceFactor(country, to) / priceFactor(country, from) : wageFactor(country, to) / wageFactor(country, from);
-  return Math.round(base * f);
+  /* Weak19-C: a sale price also moves with the real housing market
+     between the year it was minted and the year it is read (modelled
+     seeded cycle, propertyMarketRisk). Rent does not: rent follows
+     wages. Quote and charge both read unitSaleNow, so they stay equal
+     in a downturn as well as a boom. Same-year sales are unchanged. */
+  const mkt = kind === 'sale' && S ? propertyMarketFactor(S, country, from, to) : 1;
+  return Math.round(base * f * mkt);
 }
 export function buyPlot(S, { country, era, city, sizeSqm, floors, district = null, perPlotSqm = null, kind = null, payer = null }) {
   ensurePropertyDev(S);
@@ -568,6 +581,11 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
   const market = getMarket(country, era, city);
   if (!market) return { ok: false, msg: 'No sourced prices for ' + (city || country) + ' in ' + era + ', so a plot cannot be priced here.' };
   if (!(sizeSqm > 0) || !(floors > 0)) return { ok: false, msg: 'Give the plot a size and at least one floor.' };
+  /* Weak19-C: the form's own limits are the market's limits. A caller
+     asking for 400 floors or a 5 m2 plot was priced as if planning
+     rules did not exist. */
+  if (sizeSqm < 50 || sizeSqm > 50000) return { ok: false, msg: 'Plots sold here are 50 to 50,000 m².' };
+  if (!Number.isInteger(floors) || floors > 40) return { ok: false, msg: 'Plots here are sold for buildings of 1 to 40 floors.' };
   /* a market whose land, construction and sale price describe different products refuses in words */
   if (market.buildRefused) return { ok: false, msg: market.buildRefused };
   /* no construction figure for this city means no build here: land would be bought against a number that is not
@@ -578,11 +596,16 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
   /* v498: a district buy is priced from the publisher's sheet for that district, one price per plot. A plot with no
      district keeps the market's own land figure, which is the older path. */
   /* a plot bought for a kind of building is refused in words when that kind cannot be put up on it, before any money moves */
+  const cost = district ? plotPriceFor(district, sizeSqm, country, era)?.total : plotPrice(market, sizeSqm);
+  /* Weak19-C: the land figure the blocker and the plot record read is
+     derived from the price actually charged, never from a caller-
+     supplied per-m2 figure. A supplied figure of 1 could walk a villa-
+     priced plot past the margin refusal while paying full price. */
+  const effectivePerPlotSqm = cost != null && sizeSqm > 0 ? Math.round(cost / sizeSqm) : perPlotSqm;
   if (district && kind) {
-    const why = buildKindBlocker(district, kind, floors, country, era, perPlotSqm, city);
+    const why = buildKindBlocker(district, kind, floors, country, era, effectivePerPlotSqm, city);
     if (why) return { ok: false, msg: why };
   }
-  const cost = district ? plotPriceFor(district, sizeSqm, country, era)?.total : plotPrice(market, sizeSqm);
   if (district && cost == null) return { ok: false, msg: 'That district has no sourced land price, so a plot there cannot be priced.' };
   if (cost == null) {
     /* India's only land figure is a Ready Reckoner floor, a government valuation, so it would show a margin that is
@@ -616,7 +639,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
   }
   const plot = {
     id: nextId(S, 'plot'), country, era, city: city ? cityLabel(city) : null, cityId: cityId(city), sizeSqm, floors, district: district || null,
-    landCost: cost, closingCostsNative: closingCost, closingCostsModelled: true, landPerSqm: district ? (perPlotSqm ?? Math.round(cost / sizeSqm)) : landPricePerSqm(market), currency: market.currency,
+    landCost: cost, closingCostsNative: closingCost, closingCostsModelled: true, landPerSqm: district ? effectivePerPlotSqm : landPricePerSqm(market), currency: market.currency,
     boughtYear: S.year, boughtMonth: S.month, ownerCompanyId: payer ? payer.id : null
   };
   S.propertyDev.plots.push(plot);
@@ -766,25 +789,25 @@ export function planUnits(project, market) {
       monthlyRent: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeRentPerSqm : market.shopRentPerSqm) * sizeSqm * floorFactor(x.floor))
         : (unitCommercial ? (() => {
-            const shop = shopRentFor(project.district || project.city || '', project.country || country, project.era || era);
+            const shop = shopRentFor(project.district || project.city || '', project.country || null, project.era || 2026);
             return shop ? Math.round(shop.perSqmMonth * sizeSqm * floorFactor(x.floor)) : null;
           })() : Math.round(market.referenceUnit.rentPerMonth * (sizeSqm / market.referenceUnit.sizeSqm) * floorFactor(x.floor))),
-      shopRentFallback: unitCommercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
-      shopSaleFallback: unitCommercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '', project.country || country, project.era || era) || {}).fallback : false,
+      shopRentFallback: unitCommercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopRentFor(project.district || project.city || '', project.country || null, project.era || 2026) || {}).fallback : false,
+      shopSaleFallback: unitCommercial && !(project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall') ? !!(shopSaleFor(project.district || project.city || '', project.country || null, project.era || 2026) || {}).fallback : false,
       salePrice: (project.buildKind === 'offices' || project.buildKind === 'shops' || project.buildKind === 'mall')
         ? Math.round((project.buildKind === 'offices' ? market.officeSalePerSqm : market.shopSalePerSqm) * sizeSqm * floorFactor(x.floor))
         : (isSuper && x.floor === 1 ? (() => {
             /* v498 — a supermarket floor's sale follows the rent it actually earns, capitalised at the yield the market
                itself implies (the city pair's annual rent over its sale price). Pricing it on the city shop ask while
                crediting the district's higher rent is what printed a sale worth twice what the building cost. */
-            const shop = shopRentFor(project.district || project.city || '', project.country || country, project.era || era);
-            const pair = shopSaleFor(project.city || project.district || '', project.country || country, project.era || era);
+            const shop = shopRentFor(project.district || project.city || '', project.country || null, project.era || 2026);
+            const pair = shopSaleFor(project.city || project.district || '', project.country || null, project.era || 2026);
             const capRate = shop && pair && pair.perSqm > 0 ? (shop.perSqmMonth * 12) / pair.perSqm : null;
             if (!shop || !capRate) return null;
             return Math.round(((shop.perSqmMonth * 12) / capRate) * sizeSqm * floorFactor(x.floor));
           })()
         : (unitCommercial ? (() => {
-            const shop = shopSaleFor(project.district || project.city || '', project.country || country, project.era || era);
+            const shop = shopSaleFor(project.district || project.city || '', project.country || null, project.era || 2026);
             return shop ? Math.round(shop.perSqm * sizeSqm * floorFactor(x.floor)) : null;
           })() : Math.round(((siteFigures(project, market).salePerSqm) ?? market.newBuildPricePerSqm) * sizeSqm * floorFactor(x.floor))))
     };
@@ -904,11 +927,155 @@ export function renameProject(S, projectId, name) {
   return { ok: true, msg: 'Renamed to ' + clean + '.' };
 }
 
-export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = null, builder = null } = {}) {
+
+/* Weak19-C — CONSTRUCTION RISK IS A CHOICE, NOT A SURPRISE TAX.
+   A contractor build used to be a fixed price over fixed months: no
+   permit wait, no delay, no overrun, nothing to decide after tapping
+   Build. Now the player picks a contractor tier before ground breaks
+   (the card quotes every number below, all modelled):
+   - cheap: 6% under the build price, but a delay or an overrun is
+     likelier each month and the finish sells for 3% less;
+   - standard: the quoted price, middling risk;
+   - careful: 7% over, delays and overruns are rare, finish sells
+     for 2% more.
+   Every tier waits for a building permit first (1 month, 2 for a
+   tall block; no instalment is taken while waiting). A delay, when
+   it comes, is the player's choice: pay overtime to hold the date,
+   or accept a month later (off-plan buyers are then owed 1% of what
+   they paid, modelled). Overruns add to the remaining build cost,
+   capped at 15% of the original price in total. Rolls are seeded by
+   project and month on site, so reloading cannot reroll them.
+   Projects started before this (no contractor chosen) keep their old
+   fixed price and months exactly: an old save is never repriced. */
+export const CONTRACTORS = [
+  { id: 'cheap', label: 'Cheap contractor', costMult: 0.94, delayChance: 0.12, overrunChance: 0.10, overrunMin: 0.03, overrunMax: 0.07, qualityMult: 0.97,
+    line: '6% under the build price (modelled). Delays and cost overruns are likelier, and the finish sells for about 3% less.' },
+  { id: 'standard', label: 'Standard contractor', costMult: 1, delayChance: 0.06, overrunChance: 0.05, overrunMin: 0.02, overrunMax: 0.05, qualityMult: 1,
+    line: 'The quoted build price. Some delay and overrun risk (modelled).' },
+  { id: 'careful', label: 'Careful contractor', costMult: 1.07, delayChance: 0.025, overrunChance: 0.02, overrunMin: 0.01, overrunMax: 0.03, qualityMult: 1.02,
+    line: '7% over the build price (modelled). Delays and overruns are rare, and the finish sells for about 2% more.' }
+];
+export function contractorFor(id) { return CONTRACTORS.find(c => c.id === id) || null; }
+export function permitMonthsFor(floors) { return Number(floors) >= 9 ? 2 : 1; }
+export const OVERRUN_CAP_SHARE = 0.15;
+export const OFF_PLAN_CAP_SHARE = 0.6;
+export const PHASED_COST_MULT = 1.03;
+
+function riskRoll(S, p, kind) {
+  return (hash32(String(S.seed) + '|' + String(p.id) + '|' + kind + '|' + (Number(p.riskMonths) || 0)) % 10000) / 10000;
+}
+function offPlanReceipts(p) { return (p.offPlan || []).reduce((n, x) => n + (Number(x.price) || 0), 0); }
+
+/* Who pays a project bill: the company account for a company-owned
+   plot, the player's cash otherwise. One payer rule everywhere. */
+function projectPayer(S, p) {
+  const company = p.ownerPays && p.companyId ? companyById(S, p.companyId) : null;
+  return company ? { company, balance: accountBalance(company) } : { company: null, balance: S.money.cash };
+}
+function projectCharge(S, p, amount, label) {
+  const { company } = projectPayer(S, p);
+  if (company) {
+    const c = ensureConstruction(S, company);
+    c.treasury.balance = accountBalance(company) - amount;
+    c.log = [{ year: S.year, month: S.month, text: `${label}: ${formatMoney(amount, companyBookCurrency(S, company))} from the company account.` }].concat(c.log || []).slice(0, 40);
+  } else walletMove(S, -amount, label, 'housing');
+}
+
+/* A delay has landed and waits for the player's choice. Paying
+   overtime holds the finish date; accepting adds a month and pays
+   off-plan buyers 1% of what they paid for the wait (modelled). */
+export function resolveBuildDelay(S, projectId, choice) {
+  const dev = ensurePropertyDev(S);
+  const p = dev.projects.find(x => x.id === projectId);
+  if (!p || !p.pendingDelay) return { ok: false, msg: 'That build is not waiting on a delay choice.' };
+  if (choice === 'pay') {
+    const cost = Math.round(Number(p.pendingDelay.overtimeCost) || 0);
+    const { company, balance } = projectPayer(S, p);
+    if (balance < cost) return { ok: false, msg: `Overtime costs ${formatMoney(cost, S.country)} and ${company ? 'the ' + company.name + ' account' : 'your cash'} holds ${formatMoney(balance, S.country)}. Accept the delay, or move money in first.` };
+    projectCharge(S, p, cost, `${p.name || 'The build'}: overtime to hold the finish date (modelled)`);
+    p.overtimePaid = Math.round((Number(p.overtimePaid) || 0) + cost);
+    p.pendingDelay = null; p.stalled = null;
+    recordJournal(S, `${p.name || 'The build'} hit a delay (${p.delayReason || 'site trouble'}). You paid ${formatMoney(cost, S.country)} of overtime (modelled) and the finish date holds.`, 'housing');
+    return { ok: true, msg: `Overtime paid: ${formatMoney(cost, S.country)}. The finish date holds.` };
+  }
+  if (choice === 'accept') {
+    const penalty = Math.round(offPlanReceipts(p) * 0.01);
+    p.monthsLeft += 1; p.totalMonths += 1;
+    p.delayMonths = (Number(p.delayMonths) || 0) + 1;
+    p.pendingDelay = null; p.stalled = null;
+    if (penalty > 0) {
+      projectCharge(S, p, penalty, `${p.name || 'The build'}: late payment to off-plan buyers (modelled)`);
+      p.offPlanPenalties = Math.round((Number(p.offPlanPenalties) || 0) + penalty);
+    }
+    recordJournal(S, `${p.name || 'The build'} will finish a month late.${penalty > 0 ? ` Off-plan buyers were paid ${formatMoney(penalty, S.country)} for the wait (modelled).` : ''}`, 'housing');
+    return { ok: true, msg: penalty > 0 ? `A month later. Off-plan buyers paid ${formatMoney(penalty, S.country)} for the wait.` : 'A month later. No off-plan buyers to pay.' };
+  }
+  return { ok: false, msg: 'Choose: pay overtime, or accept the delay.' };
+}
+
+/* Selling a unit before it exists. The buyer takes the wait and the
+   market risk, so the price is under the finished price, and the
+   discount shrinks as the building rises (modelled: 18% under at
+   ground-break to 3% under near handover). At most 60% of the units
+   can go this way, so the developer keeps real skin in the building.
+   One tap sells the next unit at the quoted price; each unit sells
+   once, and a sold unit never lands in the portfolio at handover. */
+export function offPlanQuote(S, p) {
+  if (!p || p.done || p.abandoned) return null;
+  const market = getMarket(p.country, p.era, p.cityId || p.city);
+  if (!market) return null;
+  const soldIdx = new Set((p.offPlan || []).map(x => x.index));
+  const cap = Math.floor((Number(p.unitsPlanned) || 0) * OFF_PLAN_CAP_SHARE);
+  const plan = planUnits(p, market);
+  const nextIndex = plan.findIndex((u, i) => !soldIdx.has(i) && Number(u.salePrice) > 0);
+  const progress = Math.max(0, Math.min(1, (Number(p.paidSoFar) || 0) / Math.max(1, Number(p.buildCostTotal) || 1)));
+  const factor = 0.82 + 0.15 * progress;
+  const planYear = Number(p.era) || Number(p.startYear) || 2026;
+  const finished = nextIndex >= 0 ? unitSaleNow(S, { salePrice: plan[nextIndex].salePrice, moneyYear: planYear, country: p.country }) : 0;
+  return {
+    cap, sold: soldIdx.size, available: Math.max(0, cap - soldIdx.size),
+    nextIndex, unit: nextIndex >= 0 ? plan[nextIndex] : null,
+    finishedPrice: finished, price: Math.round(finished * factor),
+    discountPct: Math.round((1 - factor) * 100), progress,
+    permitPending: (Number(p.permitMonthsLeft) || 0) > 0,
+    receipts: offPlanReceipts(p)
+  };
+}
+export function sellOffPlan(S, projectId) {
+  const dev = ensurePropertyDev(S);
+  const p = dev.projects.find(x => x.id === projectId);
+  if (!p || p.done || p.abandoned) return { ok: false, msg: 'That build is not running.' };
+  if ((Number(p.permitMonthsLeft) || 0) > 0) return { ok: false, msg: 'The building permit is still waiting. Units can be sold off-plan once it is approved.' };
+  if (p.pendingDelay) return { ok: false, msg: 'A delay on this build is waiting for your choice. Settle that before selling more units off-plan.' };
+  const q = offPlanQuote(S, p);
+  if (!q || q.nextIndex < 0) return { ok: false, msg: 'No unit in this building has a sourced sale price, so none can be sold off-plan.' };
+  if (q.available <= 0) return { ok: false, msg: `Off-plan sales stop at ${q.cap} of ${p.unitsPlanned} units (modelled limit), so you keep a real share of the building. The rest sell finished.` };
+  const sale = { index: q.nextIndex, number: q.unit.number, price: q.price, finishedPrice: q.finishedPrice, year: S.year, month: S.month };
+  p.offPlan = (p.offPlan || []).concat([sale]);
+  const { company } = projectPayer(S, p);
+  if (company) {
+    creditCompanyContract(S, company, q.price);
+    recordJournal(S, `${company.name}: unit ${q.unit.number} in ${p.name || 'the build'} sold off-plan for ${formatMoney(q.price, S.country)}, ${q.discountPct}% under the finished price (modelled). The money is in the company account.`, 'housing');
+  } else {
+    moneyEvent(S, q.price, { line: m => `Unit ${q.unit.number} in ${p.name || 'the build'} sold off-plan for ${m}, ${q.discountPct}% under the finished price (modelled).`, label: `Off-plan sale, unit ${q.unit.number}`, category: 'housing' });
+  }
+  return { ok: true, msg: `Unit ${q.unit.number} sold off-plan for ${formatMoney(q.price, S.country)} (${q.discountPct}% under the finished price, modelled).`, sale };
+}
+
+export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = null, builder = null, contractor = null, phase = null } = {}) {
   ensurePropertyDev(S);
   const plot = S.propertyDev.plots.find(p => p.id === plotId);
   if (!plot) return { ok: false, msg: 'Plot not found.' };
-  if (S.propertyDev.projects.some(p => p.plotId === plotId && !p.done)) return { ok: false, msg: 'A build is already running on this plot.' };
+  if (S.propertyDev.projects.some(p => p.plotId === plotId && !p.done && !p.abandoned)) return { ok: false, msg: 'A build is already running on this plot.' };
+  /* Weak19-C: a finished building stands on this plot. Building again
+     on the same land handed over a second set of units for no second
+     land price. Demolishing is a different decision, elsewhere. */
+  if (S.propertyDev.projects.some(p => p.plotId === plotId && p.done)) return { ok: false, msg: 'A finished building already stands on this plot. Buy another plot to build again.' };
+  if (S.propertyDev.projects.some(p => p.plotId === plotId && p.abandoned)) return { ok: false, msg: 'This site was written off. Buy another plot to build again.' };
+  const tier = contractor ? contractorFor(contractor) : null;
+  if (contractor && !tier) return { ok: false, msg: 'Choose one of the listed contractors.' };
+  const staged = phase === 'staged';
+  if (staged && !(Number(plot.floors) >= 3)) return { ok: false, msg: 'Phased handover needs at least 3 floors: the lower floors open first, the rest at the end.' };
   /* v493 — a plot can be built by the player's own construction company. The company's base, crews and gear are
      checked before a penny moves, and a company that cannot take the site says which piece it is missing. */
   const company = builder?.companyId ? companyById(S, builder.companyId) : null;
@@ -933,8 +1100,14 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
   /* a supermarket trades one floor at a time, so its unit is the whole floor plate rather than a 90 m2 retail bay */
   const unitSizeSqm = (kindRow && kindRow.floorPlateUnits) ? Number(plot.sizeSqm) : unitSizeFor(plot.cityId || plot.city, unitType.id, market);
   const buildArea = plot.sizeSqm * plot.floors;
-  const total = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || country, era) ?? buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || country, era)) : buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || country, era);
-  const months = buildMonths(plot.floors);
+  const baseTotal = buildKind ? (buildCostForKind(plot.district, plot.sizeSqm, plot.floors, buildKind, plot.country || S.country, era) ?? buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || S.country, era)) : buildCostTotal(market, plot.sizeSqm, plot.floors, plot.district, plot.country || S.country, era);
+  if (!(baseTotal > 0)) return { ok: false, msg: 'No sourced build cost for this plot, so the build cannot be priced.' };
+  /* the contractor tier and the phasing choice move the quoted price
+     before any money moves, so the card and the charge stay one number */
+  const total = Math.round(baseTotal * (tier ? tier.costMult : 1) * (staged ? PHASED_COST_MULT : 1));
+  const buildOnlyMonths = buildMonths(plot.floors);
+  const permitMonths = tier ? permitMonthsFor(plot.floors) : 0;
+  const months = buildOnlyMonths + permitMonths;
   const upfront = Math.round(total * 0.1);
   /* v527 — THE ACCOUNT THAT OWNS THE PLOT PAYS FOR THE BUILD. A plot the company bought is built with the company's money;
      a plot the player bought as a developer is built with his, paid to his contractor. One rule, said on the card. */
@@ -976,7 +1149,11 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     unitTypeId: unitType.id, unitSizeSqm, buildKind: buildKind || null,
     buildArea, buildCostTotal: total, paidSoFar: upfront, cashOut: upfront, startYear: S.year || plot.era || 2026,
     totalMonths: months, monthsLeft: months, done: false,
-    monthlyInstalment: Math.ceil((total - upfront) / months),
+    monthlyInstalment: Math.ceil((total - upfront) / buildOnlyMonths),
+    contractorId: tier ? tier.id : null, contractorLabel: tier ? tier.label : null,
+    riskModel: tier ? 'weak19c' : null, buildCostBase: baseTotal,
+    permitMonths, permitMonthsLeft: permitMonths, buildOnlyMonths,
+    phase: staged ? 'staged' : 'all', phase1Done: false, offPlan: [], mintedIndices: [],
     sellableArea: Math.round(buildArea * NET_TO_GROSS),
     unitsPlanned: Math.max(1, Math.floor((buildArea * NET_TO_GROSS) / unitSizeSqm))
   };
@@ -998,7 +1175,8 @@ export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = 
     }
   }
   S.propertyDev.projects.push(project);
-  return { ok: true, msg: company ? `Build started with ${company.name}: ${months} months, ${project.unitsPlanned} units.` : `Build started: ${months} months, ${project.unitsPlanned} units.`, project };
+  const riskBit = tier ? ` ${tier.label}: permit first (${permitMonths} month${permitMonths === 1 ? '' : 's'}, no instalment while waiting), then ${buildOnlyMonths} months building${staged ? ', lower floors handed over first (phased, 3% over, modelled)' : ''}. Delay and overrun risk is modelled; a delay will ask you to choose.` : '';
+  return { ok: true, msg: (company ? `Build started with ${company.name}: ${months} months, ${project.unitsPlanned} units.` : `Build started: ${months} months, ${project.unitsPlanned} units.`) + riskBit, project };
 }
 
 /* The year index applied to what a build spends this year, relative to the year it started: the one wageFactor series the
@@ -1129,9 +1307,17 @@ export function reassignBuild(S, p, newCompanyId) {
 export function abandonBuild(S, p) {
   if (!p || p.done || p.abandoned) return { ok: false, msg: 'Nothing to give up on.' };
   p.abandoned = { year: S.year, month: S.month, paid: Math.round(Number(p.paidSoFar) || 0) };
-  p.stalled = null;
-  recordJournal(S, `You wrote off ${p.name || 'the build'}. ${formatMoney(p.abandoned.paid, S.country)} already paid is not recovered.`, 'career');
-  return { ok: true };
+  p.stalled = null; p.pendingDelay = null;
+  /* Weak19-C: off-plan buyers paid for units that will now never
+     exist. Their money goes back before the site is written off;
+     keeping it would be selling the same flat twice. */
+  const refund = offPlanReceipts(p);
+  if (refund > 0) {
+    projectCharge(S, p, refund, `${p.name || 'The build'}: off-plan buyers refunded`);
+    p.offPlanRefunded = refund;
+  }
+  recordJournal(S, `You wrote off ${p.name || 'the build'}. ${formatMoney(p.abandoned.paid, S.country)} already paid is not recovered.${refund > 0 ? ` Off-plan buyers were refunded ${formatMoney(refund, S.country)}.` : ''}`, 'career');
+  return { ok: true, refund };
 }
 export function resumeSuspendedBuilds(S, company) {
   const out = [];
@@ -1167,6 +1353,39 @@ export function companyBuildDueNextMonth(S, companyId) {
   return { due: Math.round(due), lines };
 }
 
+/* Hand over some or all of a project's planned units: the lower
+   floors at a phased handover, the rest at the end. A unit sold
+   off-plan or already handed over never lands twice. The finish
+   quality of the chosen contractor moves the sale price (modelled). */
+function mintProjectUnits(S, dev, p, onlyFloorsUpTo = null) {
+  const market = getMarket(p.country, p.era, p.cityId || p.city);
+  const planYear = Number(p.era) || Number(p.startYear) || 2026;
+  const tier = contractorFor(p.contractorId);
+  const quality = tier ? tier.qualityMult : 1;
+  const soldIdx = new Set((p.offPlan || []).map(x => x.index));
+  p.mintedIndices = Array.isArray(p.mintedIndices) ? p.mintedIndices : [];
+  const minted = new Set(p.mintedIndices);
+  let landed = 0;
+  planUnits(p, market).forEach((u, i) => {
+    if (soldIdx.has(i) || minted.has(i)) return;
+    if (onlyFloorsUpTo != null && u.floor > onlyFloorsUpTo) return;
+    minted.add(i); landed++;
+    dev.units.push({
+      id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
+      projectName: p.name, district: p.district || null, number: u.number, floor: u.floor, beds: u.beds, baths: u.baths, kind: u.kind, corner: u.corner,
+      commercial: u.commercial, sizeSqm: u.sizeSqm,
+      shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
+      monthlyRent: unitRentNow(S, { ...u, moneyYear: planYear }),
+      salePrice: Math.round(unitSaleNow(S, { ...u, moneyYear: planYear }) * quality),
+      rented: false, sold: false,
+      moneyYear: S.year || p.era || 2026
+    });
+  });
+  p.mintedIndices = [...minted];
+  return landed;
+}
+
+const DELAY_REASONS = ['rain stopped work for weeks', 'a site inspection failed and work was redone', 'materials arrived short', 'the crane broke down'];
 /* One month of every build: pay the instalment, then finish and hand over the units. Rented units pay rent. */
 export function advancePropertyDevelopment(S) {
   const dev = ensurePropertyDev(S);
@@ -1201,6 +1420,50 @@ export function advancePropertyDevelopment(S) {
        in the money of the year it finishes. So every instalment, the finance and the fees and papers are charged at the same
        year index the sale uses, and a build that crosses a year boundary pays 2027 money for what it spends in 2027.
        v586: the figures come from nextBuildInstalment, the same helper the company runway divides by. */
+    /* Weak19-C: the permit wait comes first. No instalment is taken
+       while the papers wait; the month still passes. */
+    if ((Number(p.permitMonthsLeft) || 0) > 0) {
+      p.permitMonthsLeft -= 1; p.monthsLeft -= 1; p.stalled = null;
+      if (p.permitMonthsLeft <= 0) recordJournal(S, `Building permit approved for ${p.name || 'the build'}. Work starts next month; units can now be sold off-plan.`, 'housing');
+      continue;
+    }
+    /* A delay waits for the player's choice; the site does not quietly
+       absorb it and no instalment is taken meanwhile. */
+    if (p.pendingDelay) {
+      p.stalled = { month: p.monthsLeft, amountDue: p.pendingDelay.overtimeCost, shortfall: 0, code: 'delay_choice',
+        reason: `Delayed: ${p.delayReason || 'site trouble'}. Pay ${formatMoney(p.pendingDelay.overtimeCost, S.country)} overtime (modelled) to hold the finish date, or accept finishing a month late.` };
+      continue;
+    }
+    /* Delay and overrun rolls for a contractor build, seeded by the
+       month on site so a reload cannot reroll them. */
+    if (p.riskModel && p.monthsLeft > 1) {
+      const tier = contractorFor(p.contractorId) || CONTRACTORS[1];
+      const delayRoll = riskRoll(S, p, 'delay');
+      const overrunRoll = riskRoll(S, p, 'overrun');
+      p.riskMonths = (Number(p.riskMonths) || 0) + 1;
+      if (overrunRoll < tier.overrunChance) {
+        const capLeft = Math.round((Number(p.buildCostBase) || p.buildCostTotal) * OVERRUN_CAP_SHARE) - (Number(p.overrunTotal) || 0);
+        if (capLeft > 0) {
+          const share = tier.overrunMin + (overrunRoll / Math.max(tier.overrunChance, 1e-9)) * (tier.overrunMax - tier.overrunMin);
+          const extra = Math.min(capLeft, Math.round((Number(p.buildCostBase) || p.buildCostTotal) * share));
+          if (extra > 0) {
+            p.buildCostTotal += extra;
+            p.overrunTotal = Math.round((Number(p.overrunTotal) || 0) + extra);
+            p.monthlyInstalment = Math.ceil(Math.max(0, p.buildCostTotal - p.paidSoFar) / Math.max(1, p.monthsLeft));
+            recordJournal(S, `${p.name || 'The build'} ran over: materials and labour cost ${formatMoney(extra, S.country)} more than quoted (modelled overrun, ${formatMoney(p.overrunTotal, S.country)} over so far). The remaining instalments carry it.`, 'housing');
+          }
+        }
+      }
+      if (delayRoll < tier.delayChance) {
+        p.delayReason = DELAY_REASONS[hash32(String(S.seed) + '|' + String(p.id) + '|reason|' + p.riskMonths) % DELAY_REASONS.length];
+        const remaining = Math.max(0, p.buildCostTotal - p.paidSoFar);
+        p.pendingDelay = { overtimeCost: Math.max(1, Math.round(remaining * 0.04)), sinceYear: S.year, sinceMonth: S.month };
+        p.stalled = { month: p.monthsLeft, amountDue: p.pendingDelay.overtimeCost, shortfall: 0, code: 'delay_choice',
+          reason: `Delayed: ${p.delayReason}. Pay ${formatMoney(p.pendingDelay.overtimeCost, S.country)} overtime (modelled) to hold the finish date, or accept finishing a month late.` };
+        recordJournal(S, `${p.name || 'The build'} is delayed: ${p.delayReason}. Your choice: pay overtime, or finish a month late.`, 'housing');
+        continue;
+      }
+    }
     const { draw, drawCash, finDue, finCash, awaitingSoft, index: r } = nextBuildInstalment(S, p);
     if (awaitingSoft) {
       /* the build is paid and handed over once the fees and papers are paid, below */
@@ -1257,6 +1520,16 @@ export function advancePropertyDevelopment(S) {
         continue;
       }
     }
+    /* Weak19-C phased handover: the lower floors open while the top
+       is still building, so they can be let or sold months earlier.
+       The 3% phasing cost was quoted at the start. */
+    if (p.phase === 'staged' && !p.phase1Done && !p.stalled && p.monthsLeft > 0
+        && p.monthsLeft <= Math.ceil((Number(p.buildOnlyMonths) || p.totalMonths) * 0.45)) {
+      p.phase1Done = true;
+      const lowerFloors = Math.ceil((Number(p.floors) || 1) / 2);
+      const landed = mintProjectUnits(S, dev, p, lowerFloors);
+      if (landed > 0) recordJournal(S, `${p.name || 'The build'}: the lower ${lowerFloors} floor${lowerFloors === 1 ? '' : 's'} handed over first (${landed} unit${landed === 1 ? '' : 's'}). The rest is still building.`, 'housing');
+    }
     if (p.monthsLeft <= 0 && p.paidSoFar >= p.buildCostTotal) {
       p.done = true;
       p.doneYear = S.year; p.doneMonth = S.month;
@@ -1267,21 +1540,10 @@ export function advancePropertyDevelopment(S) {
         recordJournal(S, `${p.name || 'The build'} handed over. ${company ? company.name : 'Your company'} finished it with its own crew.`, 'money');
       }
       /* v529 — the plan is priced in the money of the year the plot was planned (p.era, the year the card was read), not the
-         sheet's 2026. Reading it as 2026 money scaled a 2030 plan up a second time. */
-      const planYear = Number(p.era) || Number(p.startYear) || 2026;
-      for (const u of planUnits(p, market)) {
-        dev.units.push({
-          id: nextId(S, 'unit'), projectId: p.id, country: p.country, era: p.era, city: p.city, cityId: p.cityId,
-          projectName: p.name, district: p.district || null, number: u.number, floor: u.floor, beds: u.beds, baths: u.baths, kind: u.kind, corner: u.corner,
-          commercial: u.commercial, sizeSqm: u.sizeSqm,
-          shopRentFallback: u.shopRentFallback || false, shopSaleFallback: u.shopSaleFallback || false,
-          monthlyRent: unitRentNow(S, { ...u, moneyYear: planYear }), salePrice: unitSaleNow(S, { ...u, moneyYear: planYear }),
-          rented: false, sold: false,
-          /* the rent and the sale above were scaled from the sheet's year to the year being played, so they are stored in
-             THIS year's money. Stamping the plot's year on them made every reader scale them a second time. */
-          moneyYear: S.year || p.era || 2026
-        });
-      }
+         sheet's 2026. mintProjectUnits keeps that basis, skips units sold
+         off-plan or handed over in an earlier phase, and stamps the
+         stored figures in THIS year's money so no reader scales twice. */
+      mintProjectUnits(S, dev, p);
       finished.push(p);
     }
   }

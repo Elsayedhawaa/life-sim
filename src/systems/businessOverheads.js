@@ -222,8 +222,14 @@ export function repairsUpkeepLocal(S, biz) {
   const condMult = cond >= 80 ? 1 : cond >= 60 ? 1.25 : cond >= 40 ? 1.6 : 2;
   const premisesCost = Math.max(0, Math.round(Number(biz?.premises?.monthlyRentLocal) || 0));
   /* A shop that owns nothing still repairs something: the floor of the bill is a twelfth of the country's own salary. */
-  const repairBase = Math.max(premisesCost, Math.round(eraSalary(getCountry(country).annualSalaryTiers2026.mid / 12, country, S.year) * 0.12));
-  return Math.round(convertCurrency(repairBase * OVERHEAD.repairsShareOfPremises.rate * condMult, country, book, S.year));
+  /* Weak19-A: monthlyRentLocal is kept in the book currency everywhere
+     else (the rent line charges it as book money), so converting it
+     from the trading country again double-converted a foreign
+     subsidiary: an Egypt-book cafe in the USA paid 1,703,122 a month of
+     repairs on 305,055 of rent. Only the salary floor is local money. */
+  const salaryFloorBook = Math.round(convertCurrency(eraSalary(getCountry(country).annualSalaryTiers2026.mid / 12, country, S.year) * 0.12, country, book, S.year));
+  const repairBase = Math.max(premisesCost, salaryFloorBook);
+  return Math.round(repairBase * OVERHEAD.repairsShareOfPremises.rate * condMult);
 }
 
 /* One function owns the overhead bill: the settlement and the screen both read it, so they cannot disagree.

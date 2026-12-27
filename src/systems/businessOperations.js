@@ -1,5 +1,5 @@
 import { businessBookCurrency, setBookCurrency, getBookCurrency } from '../core/businessRecord.js';
-import{growthStage,internationalQuote,internationalReadiness}from './businessInternational.js';
+import{growthStage,internationalQuote,internationalReadiness,renderInternational}from './businessInternational.js';
 import { supplierOptions, chosenSupplier, inputForItem } from './businessSuppliers.js';
 import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
 import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
@@ -1040,7 +1040,7 @@ export function renderOperationsMenuHtml(S, biz, extras = {}) {
   if(area==='operations')content=flat(renderStockSectionHtml(S,biz))+flat(renderSuppliersSectionHtml(S,biz,extras))+`<details><summary>Place &amp; maintenance</summary>${flat(renderPremisesSectionHtml(S,biz,{premisesHtml:extras.premisesHtml}))}</details>`;
   if(area==='growth')content=`<h4>Invest &amp; expand</h4>    
     <details data-panel="improvements_${escHtml(biz.id)}"><summary>Monthly &amp; yearly improvements</summary><div class="muted">Monthly: review prices, stock, marketing and the team below. Yearly: invest in more capacity or equipment. Results depend on demand and costs, not guaranteed profit.</div>${Object.entries(BUSINESS_IMPROVEMENTS).map(([id,def])=>`<div style="margin:8px 0"><button class="btn btn-sm" data-action="biz-improve" data-biz="${escHtml(biz.id)}" data-kind="${id}" ${biz.improvements?.[id]?.year===S.year||(biz.improvements?.[id]?.level||0)>=3?'disabled':''}>${def.label} · ${fmt(S,improvementQuote(biz,id))}</button><div class="muted">${def.desc} · once/year · ${(biz.improvements?.[id]?.level||0)}/3</div></div>`).join('')}</details>
-${flat(renderMarketingSectionHtml(S,biz,extras))}<details><summary>Branches &amp; locations</summary>${extras.branchesHtml||''}</details>`;
+${flat(renderMarketingSectionHtml(S,biz,extras))}<details><summary>Branches &amp; locations</summary>${extras.branchesHtml||''}</details>${renderInternational(S,biz)}`;
   if(area==='money')content=biz.tech||biz.enterprise?`<h4>Borrowing &amp; exit</h4>${extras.loanHtml||''}${extras.exitsHtml||''}${extras.groupCashHtml||''}<p class="muted">This company's revenue and costs settle through its own reserve, not your personal cash. A month the reserve cannot cover becomes unpaid company bills; it is never taken from your own money without you choosing to fund it. Profit stays in the reserve after investors' and co-owners' shares.</p>`:flat(renderCashSectionHtml(S,biz,extras));
   return `<div class="biz-ops-menu biz-area-${area}">${content}</div>`;
 }
@@ -1109,7 +1109,7 @@ export function renderPricingSectionHtml(S, biz) {
     <summary>Product prices</summary>
     <div class="muted" style="margin:4px 0;">How many you can serve ${cat.monthlyUnits} units/mo, shared across products. Price changes affect demand. <span title="Estimates, not market quotes. Direct cost is allocated rather than individually tracked per product. Price range 70–130% of usual." aria-label="Model information">ⓘ</span></div>
     ${rows}
-    <details data-panel="newproduct_${escHtml(biz.id)}"><summary>Launch a new product/service</summary><div class="muted">${fmt(S,productLaunchCost(biz))} development cost. Needs average team skill 55. One/year. +6% how much you can sell, +4% other costs. Demand is shared, not guaranteed.</div>${productLaunchOptions(biz).map(p=>`<button class="btn btn-sm" data-action="biz-product-launch" data-biz="${escHtml(biz.id)}" data-product="${p.id}" ${biz.lastProductYear===S.year?'disabled':''}>Launch ${escHtml(p.label)}</button>`).join('')||'<div class="muted">All planned products launched.</div>'}</details>
+    <details data-panel="newproduct_${escHtml(biz.id)}"><summary>Launch a new product/service</summary><div class="muted">${fmt(S,productLaunchCost(biz))} development cost. Needs average team skill 55. One a year. A bigger line sells more and costs more to run. Demand is shared, not guaranteed.</div>${productLaunchOptions(biz).map(p=>`<button class="btn btn-sm" data-action="biz-product-launch" data-biz="${escHtml(biz.id)}" data-product="${p.id}" ${biz.lastProductYear===S.year?'disabled':''}>Launch ${escHtml(p.label)} · +${Math.round(p.demandShare*100)}% sell, +${Math.round(p.costShare*100)}% running costs</button>`).join('')||'<div class="muted">All planned products launched.</div>'}</details>
   </details>`;
 }
 

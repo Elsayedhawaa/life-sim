@@ -105,7 +105,8 @@ export function ensureConstruction(S, b) {
      company was recorded at rung 0 while it paid for a yard, so it opened unable to put a crew on site and its staff cap
      was 2 against a six-person roster. The rung follows the unit it actually rents, and only while the record has none. */
   if (b.enterprise && !Number(b.enterprise.office) && /yard|workshop/i.test(String(b.premises?.unitId || '') + ' ' + String(b.premises?.label || ''))) b.enterprise.office = 1;
-  if (!b.construction) {
+  /* Weak19-E old-save shape: a construction record that is not an object (or a treasury/crew list of the wrong shape) crashed the companies tab and the settled month; repair it to the empty record here, where every reader already comes. */
+  if (!b.construction || typeof b.construction !== 'object' || Array.isArray(b.construction)) {
     b.construction = {
       version: 1,
       treasury: { balance: 0, history: [], arrears: 0, arrearsMonths: 0, materialsPaid: 0, opened: null, paidIn: 0, takenOut: 0 },
@@ -121,7 +122,12 @@ export function ensureConstruction(S, b) {
     };
   }
   const c = b.construction;
-  if (!c.treasury) c.treasury = { balance: 0, history: [], arrears: 0, arrearsMonths: 0, materialsPaid: 0, opened: null };
+  if (!c.treasury || typeof c.treasury !== 'object' || Array.isArray(c.treasury)) c.treasury = { balance: 0, history: [], arrears: 0, arrearsMonths: 0, materialsPaid: 0, opened: null };
+  if (!Array.isArray(c.crews)) c.crews = [];
+  if (!Array.isArray(c.tenders)) c.tenders = [];
+  if (!Array.isArray(c.jobs)) c.jobs = [];
+  if (!Array.isArray(c.log)) c.log = [];
+  if (!Array.isArray(c.treasury.history)) c.treasury.history = [];
   /* Older saves have people and crews on the books with nothing written about them.
      Give them the one true line we know (they joined, and this crew was formed) rather than inventing a career. */
   for (const e of (b.staff || [])) {
@@ -347,7 +353,7 @@ export function crewFormBlocker(S, b) {
   const base = siteBase(b);
   const architects = (b.staff || []).filter(e => e && e.role === 'architect').length;
   if (architects < supervisorNeed(c.crews.length + 1)) {
-    return { code: 'supervisor', msg: `A supervising engineer covers ${CREWS_PER_SUPERVISOR} crews. ${c.crews.length + 1} crews need ${supervisorNeed(c.crews.length + 1)} and ${b.name} has ${architects}. Hire a supervising engineer.` };
+    return { code: 'supervisor', msg: `A supervising engineer covers ${CREWS_PER_SUPERVISOR} crews. ${c.crews.length + 1} crew${c.crews.length + 1 === 1 ? '' : 's'} need${c.crews.length + 1 === 1 ? 's' : ''} ${supervisorNeed(c.crews.length + 1)} and ${b.name} has ${architects}. Hire a supervising engineer.` };
   }
   for (const [role, need] of Object.entries(CREW_SPEC)) {
     const have = freeStaff(b, role).length;
@@ -357,7 +363,7 @@ export function crewFormBlocker(S, b) {
   }
   const gear = gearCoverage(b);
   if (gear.crews < c.crews.length + 1) {
-    return { code: 'gear', msg: `Each crew needs a working set of tools and a machine. ${b.name} has ${gear.tools} tools and ${gear.machines} machines, enough for ${gear.crews}. Buy or lease the missing gear under Site.` };
+    return { code: 'gear', msg: `Each crew needs a working set of tools and a machine. ${b.name} has ${gear.tools} tool${gear.tools === 1 ? '' : 's'} and ${gear.machines} machine${gear.machines === 1 ? '' : 's'}, enough for ${gear.crews}. Buy or lease the missing gear under Site.` };
   }
   return null;
 }
@@ -697,7 +703,13 @@ export function bidOdds(S, b, tender, discount = 0) {
   const rep = Number(c.reputation) || 0;
   /* a bigger job is harder to win: the floor area counts against the odds */
   const size = Math.min(0.12, (Number(tender.area) || 0) / 3000);
-  const chance = Math.max(0.05, Math.min(0.9, 0.22 + rep / 400 + crews * 0.06 - size - discount * 2.5));
+  /* Weak19-C: bidding under the asking price RAISES the chance, as the
+     comment above and the tender card always said. The sign was minus,
+     so 10% under showed a worse chance than asking and the cheapest
+     bid was the one most likely to lose. Discount is clamped to the
+     card's own range so no caller can bid a negative price. */
+  const d = Math.max(0, Math.min(0.25, Number(discount) || 0));
+  const chance = Math.max(0.05, Math.min(0.9, 0.22 + rep / 400 + crews * 0.06 - size + d * 2.5));
   return { chance, crews };
 }
 
@@ -731,6 +743,13 @@ export function tenderRequirement(S, b, tender) {
 export function reconcileCrews(S, b, c = null) {
   const cc = c || ensureConstruction(S, b);
   const live = new Set((cc.jobs || []).filter(j => j && !j.done).map(j => j.id));
+  /* Weak19-C: a crew on the company's own development site is on a live
+     project. It was missing here, so bidding for a tender freed that
+     crew and put it on two sites at once; the build then stalled with
+     "no crew on site" through no choice of the player's. */
+  for (const pr of (S.propertyDev && S.propertyDev.projects) || []) {
+    if (pr && !pr.done && !pr.abandoned && pr.companyId === b.id) live.add(pr.id);
+  }
   const devLive = new Set((((S.propertyDev && S.propertyDev.units) || [])).filter(u => u && !u.sold).map(u => 'dev:' + u.id));
   let freed = 0;
   for (const crew of cc.crews || []) {
@@ -752,6 +771,12 @@ export function bidTender(S, b, tenderId, discount = 0) {
   const tender = (c.tenders || []).find(t => t.id === tenderId);
   if (!tender) return { ok: false, msg: 'That tender is no longer open.' };
   if (now > tender.closes) return { ok: false, msg: 'The tender has closed.' };
+  /* Weak19-C: one bid per tender. A won tender could be bid again and
+     won again on the same deterministic roll, farming duplicate jobs;
+     a lost tender could be re-bid at another discount until it won.
+     A real tender takes one sealed bid, win or lose. */
+  if (tender.taken || tender.bidPlaced) return { ok: false, msg: 'You already bid on that tender. One bid per tender; the next board comes next month.' };
+  discount = Math.max(0, Math.min(0.25, Number(discount) || 0));
   const free = (c.crews || []).filter(x => !x.projectId);
   if (!free.length) return { ok: false, msg: `${b.name} has no free crew to put on the job, so it cannot bid.` };
   const requirement = tenderRequirement(S, b, tender);
@@ -759,6 +784,7 @@ export function bidTender(S, b, tenderId, discount = 0) {
   const { chance } = bidOdds(S, b, tender, discount);
   const roll = (hashOf(String(b.id) + ':' + tender.id + ':' + Math.round(discount * 100)) % 10000) / 10000;
   const won = roll < chance;
+  tender.bidPlaced = true;
   const price = Math.round(tender.price * (1 - discount));
   if (!won) {
     logLine(S, b, `Bid ${formatMoney(price, companyBookCurrency(S, b))} for the ${tender.label.toLowerCase()} and lost it. ${Math.round(chance * 100)}% chance at the time.`);
@@ -831,6 +857,11 @@ export function tickJobs(S, b) {
   for (const job of c.jobs) {
     if (job.done) continue;
     settleClaims(S, b, job, now);
+    /* Weak19-C: one month of work per job per month. A second tick in
+       the same month raised a second claim and charged materials
+       again for the same month on site. */
+    if (job.lastTickMonth === now) continue;
+    job.lastTickMonth = now;
     const crew = (c.crews || []).find(x => x.id === job.crewId);
     if (!crew || crew.incomplete) {
       job.stalled = 'No crew on the job.';
@@ -913,9 +944,12 @@ export function companyStatement(S, b) {
   if (h.contractIn > 0) inBits.push(`${money(h.contractIn)} in contract instalments`);
   if (h.materials > 0) outBits.push(`${money(h.materials)} on materials`);
   if (h.wages > 0) outBits.push(`${money(h.wages)} on wages`);
+  if (h.manager > 0) outBits.push(`${money(h.manager)} on the manager`); /* Weak19-E: the manager was in the month's costs but not in the statement, so income less the listed spending did not equal the amount kept. */
   if (h.rent > 0) outBits.push(`${money(h.rent)} on the base`);
   if (h.other > 0) outBits.push(`${money(h.other)} on running costs`);
+  if (h.overheads > 0) outBits.push(`${money(h.overheads)} on power, insurance, repairs and equipment`); /* Weak19-E: overheads are charged in the month's costs beside "other", not inside it, and the statement listed neither them nor the manager nor the investors, so its own numbers did not add up. */
   if (h.tax > 0) outBits.push(`${money(h.tax)} in tax`);
+  if (h.investor > 0) outBits.push(`${money(h.investor)} to the investors`); /* Weak19-E: the investors' share left the account unlisted too, so the statement still did not add up on a company with investors. */
   const join = arr => arr.length < 2 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1];
   const income = inBits.length ? `${join(inBits)} came in` : 'Nothing came in';
   const spend = outBits.length ? `${join(outBits)} went out` : 'nothing went out';
@@ -975,8 +1009,10 @@ export function settleCompanyAccountMonth(S, b, pl) {
     year: S.year, month: S.month,
     revenue: Math.round(Number(pl?.revenue) || 0),
     wages: Math.round(Number(pl?.wages) || 0),
+    manager: Math.round(Number(pl?.manager) || 0),
     rent: Math.round(Number(pl?.rent) || 0),
     other: Math.round(Number(pl?.other) || 0),
+    overheads: Math.round(Number(pl?.overheadsTotal) || 0),
     tax: Math.round(Number(pl?.tax) || 0),
     materials, contractIn, investor, net, balance: t.balance, arrears
   }].concat(t.history || []).slice(0, 24);
