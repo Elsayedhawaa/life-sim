@@ -78,6 +78,34 @@ export function estateTaxLocal(country, taxableAfterCharity, year) {
   return Math.round(tax);
 }
 
+/* Weak21-D: modelled gift lookback. Gifts in the seven years before
+   death are added back to the taxable estate with a taper (full
+   inside three years, then 80/60/40/20%), the shape of the UK
+   potentially-exempt-transfer rule, applied as one modelled rule
+   wherever an estate tax exists here. Gifting everything the month
+   before death no longer dodges the tax whole; gifting early and
+   surviving seven years still works, which is the real decision.
+   Advances to children are totalled per child for the settlement
+   lines to name. Old saves have no gift record and read as none. */
+export function giftLookback(S) {
+  const now = (Number(S?.year) || 0) * 12 + (Number(S?.month) || 1);
+  let taxable = 0; const advances = {};
+  for (const g of S?.money?.giftsGiven || []) {
+    const amount = Math.max(0, Math.round(Number(g?.amount) || 0));
+    if (!amount) continue;
+    const converted = g.country && g.country !== S.country
+      ? Math.round(convertCurrency(amount, g.country, S.country, S.year)) : amount;
+    const monthsAgo = now - ((Number(g.year) || 0) * 12 + (Number(g.month) || 1));
+    if (monthsAgo >= 0 && monthsAgo < 84) {
+      const taper = monthsAgo < 36 ? 1 : monthsAgo < 48 ? 0.8 : monthsAgo < 60 ? 0.6 : monthsAgo < 72 ? 0.4 : 0.2;
+      taxable += Math.round(converted * taper);
+    }
+    if (g.advance && g.personId) advances[g.personId] = (advances[g.personId] || 0) + converted;
+  }
+  return { taxable, advances, basis: 'modelled',
+    words: taxable > 0 ? `Gifts in the last seven years add ${taxable.toLocaleString('en-US')} back to the taxable estate after the modelled taper.` : 'No gifts in the last seven years are added back to the taxable estate (modelled lookback).' };
+}
+
 const isParentRole = (p) => p && (p.role === 'father' || p.role === 'mother');
 const clampPct = (v) => Math.max(0, Math.min(33, Number(v) || 0));
 
@@ -308,7 +336,8 @@ export function estateValue(S, deceasedId) {
     const net = grossAssets - debts;
     const heirs = heirsOf(S, 'player');
     const survivor = heirs?.spouse || null;
-    return { total: net, gross: grossAssets, debts, net, parts, country: d.residenceCountry || S.country,
+    const lookback = giftLookback(S);
+    return { total: net, gross: grossAssets, debts, net, parts, giftsLookback: lookback, country: d.residenceCountry || S.country,
       netWorth: Math.round(computeNetWorthLocal(S)), pensionExcluded: pensionPot,
       insolvent: net <= 0,
       survivorPension: (pensionPot > 0 || monthlyPension > 0) ? {
@@ -561,6 +590,14 @@ export function estateSettlement(S, deceasedId, opts = {}) {
      England and Wales life interest): that capital goes to no line at this
      death, so adding the difference to the largest line would pay it out. */
   const finish = (extra = {}, paidTarget = distributable) => {
+    /* Weak21-D: an advance already in a child's hands is named on
+       their line. It is not deducted from the legal share — a gift
+       in life is not automatically hotchpot under fara'id or a will —
+       but nobody reads the settlement without seeing it. */
+    if (deceasedId === 'player') {
+      const advances = giftLookback(S).advances;
+      for (const l of lines) if (advances[l.id] > 0) l.advanceAlready = advances[l.id];
+    }
     const total = lines.reduce((n, l) => n + l.amount, 0);
     const rounding = paidTarget - total;
     if (rounding !== 0 && lines.length) {

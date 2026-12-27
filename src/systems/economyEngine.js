@@ -349,7 +349,7 @@ export function scaleStoredTurkishLira(S, f) {
     const pension = S.career.market?.pension;
     if (pension) {
       for (const key of ['pot', 'employeeTotal', 'employerTotal', 'growthTotal']) pension[key] = r(pension[key]);
-      if (pension.paidOut) for (const key of ['pot', 'monthlyTopUp', 'remaining']) pension.paidOut[key] = r(pension.paidOut[key]);
+      if (pension.paidOut) for (const key of ['pot', 'monthlyTopUp', 'remaining', 'annuityMonthly', 'annuityBeside', 'lumpTaken']) if (Number.isFinite(pension.paidOut[key])) pension.paidOut[key] = r(pension.paidOut[key]);
       for (const row of pension.history || []) for (const key of ['employee', 'employer', 'growth', 'pot']) if (Number.isFinite(row[key])) row[key] = r(row[key]);
     }
     for (const car of S.cars || []) { if (car.moveDecision === 'store' && car.country !== 'tur') continue; car.valueLocal = r(car.valueLocal); if (car.nativeValue != null) car.nativeValue = car.valueLocal; car.monthlyUpkeep = r(car.monthlyUpkeep); }
@@ -2324,7 +2324,7 @@ function settleHouseholdMonthRows(S) {
     }
   }
 
-  if(S.money.pendingGigPay&&S.year*12+S.month>=S.money.pendingGigPay.dueAbs){const g=S.money.pendingGigPay;S.money.pendingGigPay=null;netDelta+=addIncome(g.amount,`Gig pay, ${g.label} (${g.payer})`);recordJournal(S,`Gig pay landed: ${formatMoney(g.amount,S.country)} for ${g.label}.`,'career');}
+  if(S.money.pendingGigPay&&S.year*12+S.month>=S.money.pendingGigPay.dueAbs){const g=S.money.pendingGigPay;S.money.pendingGigPay=null;netDelta+=addIncome(g.amount,`Gig pay, ${g.label} (${g.payer})`);summary.gigGrossThisMonth=(summary.gigGrossThisMonth||0)+Math.round(g.amount);recordJournal(S,`Gig pay landed: ${formatMoney(g.amount,S.country)} for ${g.label}.`,'career');}
   /* 2. MILITARY CONSCRIPTION STIPEND (Weak16-C: the home board's own
      modelled stipend, era-scaled there and converted if an old save
      has him serving away from home; never a flat 2,500 of whatever
@@ -2649,13 +2649,32 @@ function settleHouseholdMonthRows(S) {
        any wage gross this month so the bands and exemption are not
        restarted. The recorded monthlyPension stays the gross figure
        the card prints; the tax is its own named deduction. */
-    const pensionGross = Math.round(S.career.monthlyPension);
+    let pensionGross = Math.round(S.career.monthlyPension);
     const wageGross = (legallyEmployed && S.career.employed && S.career.job) ? Math.round(Number(S.career.job.monthlyGross) || 0) : 0;
+    /* Weak21-D: part-time work in retirement interacts with the
+       pension instead of stacking free. Gig pay that landed this
+       month joins the wage in the tax stack below, and an
+       early-claimed pension (before statutory age) is reduced by
+       half of earnings over a modelled threshold — the earnings-test
+       shape; at or after statutory age there is no reduction, only
+       tax. The recorded pension does not move; the reduction is this
+       month's, named on the line. */
+    const gigGross = Math.round(Number(summary.gigGrossThisMonth) || 0);
+    let earningsReduction = 0;
+    if (S.career.earlyClaim && S.player.age < (S.career.earlyClaim.retireAge || 0)) {
+      const threshold = Math.round(eraUsdCost(1500, S.country, S.year));
+      const earnings = wageGross + gigGross;
+      if (earnings > threshold) {
+        earningsReduction = Math.min(pensionGross, Math.round((earnings - threshold) / 2));
+        pensionGross -= earningsReduction;
+      }
+    }
     const taxOn = (amt) => amt > 0
       ? computeMonthlyNetPay(amt, S.country, S.year, isPensionCitizen(S), egyptHouseholdFor(S), { profitTax: true }).incomeTax : 0;
-    const pensionTax = Math.max(0, Math.round(taxOn(wageGross + pensionGross) - taxOn(wageGross)));
+    const pensionTax = Math.max(0, Math.round(taxOn(wageGross + gigGross + pensionGross) - taxOn(wageGross + gigGross)));
     netDelta += addIncome(pensionGross - pensionTax,
-      pensionTax > 0 ? `Retirement pension, after ${formatMoney(pensionTax, S.country)} income tax` : 'Retirement pension');
+      (earningsReduction > 0 ? `Retirement pension, reduced ${formatMoney(earningsReduction, S.country)} by part-time earnings before pension age (modelled)` : 'Retirement pension')
+      + (pensionTax > 0 ? `, after ${formatMoney(pensionTax, S.country)} income tax` : ''));
     if (pensionTax > 0) summary.tax += pensionTax;
   }
 
@@ -4863,7 +4882,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   const pension=S.career.market?.pension;
   if(pension){
     for(const key of ['pot','employeeTotal','employerTotal','growthTotal'])pension[key]=Math.max(0,Math.round(convertCurrency(pension[key]||0,fromCountry,toCountry,S.year)));
-    if(pension.paidOut)for(const key of ['pot','monthlyTopUp','remaining'])pension.paidOut[key]=Math.max(0,Math.round(convertCurrency(pension.paidOut[key]||0,fromCountry,toCountry,S.year)));
+    if(pension.paidOut)for(const key of ['pot','monthlyTopUp','remaining','annuityMonthly','annuityBeside','lumpTaken'])if(Number.isFinite(pension.paidOut[key]))pension.paidOut[key]=Math.max(0,Math.round(convertCurrency(pension.paidOut[key]||0,fromCountry,toCountry,S.year)));
     for(const row of pension.history||[])for(const key of ['employee','employer','growth','pot'])if(Number.isFinite(row[key]))row[key]=Math.round(convertCurrency(row[key],fromCountry,toCountry,S.year));
   }
 

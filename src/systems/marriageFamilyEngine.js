@@ -1,4 +1,5 @@
 import {noteSocialContact} from './socialEnergy.js';
+import {parentingGate,applyParentingSession,inheritNewborn} from './childDevelopment.js';
 import {courtshipState,tickCourtship,answerEndingMessage,courtshipAction,courtshipCompatibility} from './courtshipLife.js';
 import{tickSpouseAutonomy,spouseMind}from './spouseAutonomy.js';
 import{ensureTryingBySpouse,tryingWithSpouse,setTryingWithSpouse,clearAllTrying}from './personMind.js';
@@ -20,7 +21,7 @@ import {
 import { getCountry, countryNameInSentence, formatMoney, cashHoldWords } from '../data/countries.js';
 import { eraLocalCost, eraUsdCost, eraSalary, goldPricePerGram, convertCurrency } from '../data/economy.js';
 import { payWeddingHelp, weddingHelpQuote } from './familyFortune.js';
-import { getMarriageProfile } from '../data/visasAndMarriage.js';
+import { getMarriageProfile, childCitizenshipsAtBirth } from '../data/visasAndMarriage.js';
 import { V1_CHILD_NURSERIES, V1_CHILD_ACTIVITIES } from '../data/megaCareerEduMedical.js';
 import { rememberDeed, emitFact, closeMarriageWithoutCouple } from './soulEngine.js';
 import { pickFirstName } from '../data/names.js';
@@ -2224,18 +2225,14 @@ function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null, car
      - USA & Canada grant Jus Soli birthright citizenship automatically!
      - UK/Germany/Australia grant local citizenship if a parent is Citizen or PR!
      - Saudi/UAE/Egypt transmit citizenship primarily by descent (Jus Sanguinis)! */
-  const babyCitizenships = new Set(S.legal.citizenships);
-  if (otherParent && Array.isArray(otherParent.citizenships)) {
-    for (const c of otherParent.citizenships) babyCitizenships.add(c);
-  }
-  if (S.country === 'usa' || S.country === 'can' || S.country === 'bra') {
-    babyCitizenships.add(S.country); // Jus Soli birthright!
-  } else if (
-    ['gbr', 'deu', 'aus', 'fra', 'nld'].includes(S.country) &&
-    (S.legal.citizenships.includes(S.country) || S.legal.residency.kind === 'permanent_resident')
-  ) {
-    babyCitizenships.add(S.country);
-  }
+  /* Weak21-A: one owner decides this (descent, birthright, settled
+     parent, never stateless), the same table naturalisation reads. */
+  const babyCitizenships = new Set(childCitizenshipsAtBirth({
+    birthCountry: S.country,
+    parentCitizenships: S.legal.citizenships,
+    otherParentCitizenships: (otherParent && Array.isArray(otherParent.citizenships)) ? otherParent.citizenships : [],
+    parentResidencyKind: S.legal.residency.kind
+  }));
 
   /* The pregnancy record's babyCount is honoured: twins are two children,
      each with both parents recorded once, never the same name twice. */
@@ -2265,6 +2262,8 @@ function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null, car
       if (!babies.some(b => b.firstName === baby.firstName)) break;
     }
     baby.parentIds = [...new Set(['player', otherParent?.id].filter(Boolean))];
+    /* Weak21-C: the baby resembles the parents on the record. */
+    inheritNewborn(baby, [{ ...S.player, gender: S.player.gender }, otherParent], S.country);
     S.people[baby.id] = baby;
     S.relations.childIds.push(baby.id);
     babies.push(baby);
@@ -2295,7 +2294,7 @@ function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null, car
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 18);
   for (const b of babies) emitFact(S, 'NEW_BABY', { childName: b.fullName });
 
-  const jusSoliNote = (S.country === 'usa' || S.country === 'can') && !S.legal.citizenships.includes(S.country)
+  const jusSoliNote = ['usa', 'can', 'bra'].includes(S.country) && !S.legal.citizenships.includes(S.country)
     ? ` Born in ${cObj.name}, the ${count === 1 ? 'baby' : 'babies'} automatically acquired birthright ${cObj.adjective} citizenship!`
     : '';
 
@@ -2506,6 +2505,10 @@ export function enrollChildInProgram(S, childId, kind, progId) {
 
   if (q.eraLock) return { ok: false, msg: q.eraLock + '.' };
   if (ch.age < 4 || ch.age >= 18) return { ok: false, msg: `Enrichment clubs are for children aged 4–17.` };
+  /* Weak21-C: an older child chooses. A resentful teenager signed up
+     against their will simply does not go, and nothing is charged. */
+  if (ch.age >= 14 && (ch.rel?.resentment || 0) >= 60)
+    return { ok: false, msg: `${ch.firstName} refused ${q.label} outright. At ${ch.age}, a club they will not attend is money thrown away, so nothing was charged.` };
   /* One term of the same club a year, and two clubs a year in all: a
      child's week is not six clubs deep, however the stats stack. */
   const termsThisYear = (ch.clubTerms || []).filter(t => t.year === S.year);
@@ -2547,15 +2550,16 @@ export function playWithChild(S, childId) {
   if (!ch || !ch.alive || !S.relations.childIds.includes(childId)) return { ok: false, msg: 'Child not found.' };
   if(ch.age>=18)return{ok:false,msg:'For adult children, spend time together or go out together.'};
   if(ch.residenceCountry!==S.country)return{ok:false,msg:'Playing together requires being in the same country.'};
+  const gate = parentingGate(S, ch, 'play');
+  if (!gate.ok) return gate;
   const used = childOncePerTurn(S, `child_play_${ch.id}`, ch);
   if (used) return { ok: false, msg: used };
   noteSocialContact(S,ch);
-  ch.vitals.happiness = clamp(ch.vitals.happiness + 6);
-  ch.rel.affection = clamp(ch.rel.affection + 3);
+  const gain = applyParentingSession(S, ch, 'play', { happiness: 6, affection: 3 });
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 3);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
   recordJournal(S, `You spent a proper afternoon playing with ${ch.firstName}, running, laughing, no phone in hand.`, 'family');
-  return { ok: true, msg: `Played with ${ch.firstName} (+6 Happiness)!` };
+  return { ok: true, msg: gain.happiness ? `Played with ${ch.firstName} (+${gain.happiness} Happiness)!` : `Played with ${ch.firstName}. The afternoon was its own reward; nothing measurable moved.` };
 }
 
 /* Teach a child: smarts up — but only if your own smarts are up to it. */
@@ -2568,14 +2572,17 @@ export function teachChild(S, childId) {
   }
   if(ch.age>=18)return{ok:false,msg:'For adult children, spend time together or go out together.'};
   if(ch.residenceCountry!==S.country)return{ok:false,msg:'Teaching at the table requires being in the same country.'};
+  const gate = parentingGate(S, ch, 'teach');
+  if (!gate.ok) return gate;
   const used = childOncePerTurn(S, `child_teach_${ch.id}`, ch);
   if (used) return { ok: false, msg: used };
   noteSocialContact(S,ch);
-  ch.vitals.smarts = clamp(ch.vitals.smarts + 5);
-  ch.rel.affection = clamp(ch.rel.affection + 3);
+  const gain = applyParentingSession(S, ch, 'teach', { smarts: 5, affection: 3 });
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 2);
-  recordJournal(S, `You sat with ${ch.firstName} and taught properly, books, questions, patience (+5 Smarts).`, 'family');
-  return { ok: true, msg: `Taught ${ch.firstName} (+5 Smarts)!` };
+  recordJournal(S, gain.smarts
+    ? `You sat with ${ch.firstName} and taught properly, books, questions, patience (+${gain.smarts} Smarts).`
+    : `You sat with ${ch.firstName} and taught properly. This year has already taken what table teaching can give; the time still counted.`, 'family');
+  return { ok: true, msg: gain.smarts ? `Taught ${ch.firstName} (+${gain.smarts} Smarts)!` : `Taught ${ch.firstName}. No new ground this year, and the record says so plainly.` };
 }
 
 /* Take a child out: costs real money, happiness up. Only from age 4. */
@@ -2586,15 +2593,16 @@ export function takeChildOut(S, childId) {
   if(ch.residenceCountry!==S.country)return{ok:false,msg:'Your child lives abroad. An in-person outing requires being in the same country.'};
   const cost = childOutingCostLocal(S);
   if (S.money.cash < cost) return { ok: false, msg: `A day out with ${ch.firstName} costs ${formatMoney(cost, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  if (ch.age < 18) { const gate = parentingGate(S, ch, 'outing'); if (!gate.ok) return gate; }
   const used=childOncePerTurn(S,`child_outing_${ch.id}`,ch);if(used)return{ok:false,msg:used};
   walletMove(S, -cost, `Day out with ${ch.firstName}`, 'family');
   noteSocialContact(S,ch);
-  ch.vitals.happiness = clamp(ch.vitals.happiness + 8);
-  ch.vitals.health = clamp(ch.vitals.health + 2);
-  ch.rel.affection = clamp(ch.rel.affection + 4);
+  const gain = ch.age < 18
+    ? applyParentingSession(S, ch, 'outing', { happiness: 8, health: 2, affection: 4 })
+    : (() => { ch.vitals.happiness = clamp(ch.vitals.happiness + 8); ch.vitals.health = clamp(ch.vitals.health + 2); ch.rel.affection = clamp(ch.rel.affection + 4); return { happiness: 8 }; })();
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
   recordJournal(S, ch.age>=18?`You went out with ${ch.firstName} (${formatMoney(cost,S.country)}).`:`You took ${ch.firstName} out for the day (${formatMoney(cost, S.country)}).`, 'family');
-  return { ok: true, msg: `A day out with ${ch.firstName} (+8 Happiness)!` };
+  return { ok: true, msg: gain.happiness ? `A day out with ${ch.firstName} (+${gain.happiness} Happiness)!` : `A day out with ${ch.firstName}, paid as quoted. The day was good; no number moved.` };
 }
 
 /* Help with homework: school performance (smarts) up — only while the
@@ -2605,14 +2613,17 @@ export function helpChildWithHomework(S, childId) {
   if (ch.age < 6) return { ok: false, msg: `${ch.firstName} is not in school yet, homework help starts at 6.` };
   if (ch.age >= 18) return { ok: false, msg: `${ch.firstName} has finished school. No homework left to help with.` };
   if(ch.residenceCountry!==S.country)return{ok:false,msg:'Homework at the table requires being in the same country.'};
+  const gate = parentingGate(S, ch, 'homework');
+  if (!gate.ok) return gate;
   const used = childOncePerTurn(S, `child_hw_${ch.id}`, ch);
   if (used) return { ok: false, msg: used };
   noteSocialContact(S,ch);
-  ch.vitals.smarts = clamp(ch.vitals.smarts + 4);
-  ch.rel.affection = clamp(ch.rel.affection + 2);
+  const gain = applyParentingSession(S, ch, 'homework', { smarts: 4, affection: 2 });
   ch.homeworkHelped = (ch.homeworkHelped || 0) + 1;
-  recordJournal(S, `You sat with ${ch.firstName} over the homework until it made sense (+4 Smarts).`, 'family');
-  return { ok: true, msg: `Helped ${ch.firstName} with homework (+4 Smarts)!` };
+  recordJournal(S, gain.smarts
+    ? `You sat with ${ch.firstName} over the homework until it made sense (+${gain.smarts} Smarts).`
+    : `You sat with ${ch.firstName} over the homework until it made sense. The work got done; this year has taken what homework help can add.`, 'family');
+  return { ok: true, msg: gain.smarts ? `Helped ${ch.firstName} with homework (+${gain.smarts} Smarts)!` : `Helped ${ch.firstName} with homework. Done properly, with nothing left to add this year.` };
 }
 
 export function restoreDivorceDecision(S,saved){

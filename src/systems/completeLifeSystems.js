@@ -1,3 +1,4 @@
+import { careFundingQuote } from './retirementMoney.js';
 import { INK_PORTRAIT_ARCHETYPES, inkArchetypeFits } from '../ui/portraits.js';
 import { egyptHouseholdFor } from '../data/economy.js';
 import { hajjSeasonMonth, nextHajjSeason } from '../data/feastDates.js';
@@ -5606,13 +5607,17 @@ export function chooseOldAgeCare(S, kind) {
   if (monthly > 0 && S.money.cash < monthly) return { ok: false, msg: `That care costs ${formatMoney(monthly, S.country)} a month. ${cashHoldWords(S.money.cash, S.country, true)}.` };
   const chosen = kind === 'family' ? q.family : kind === 'home_carer' ? q.homeCarer : q.careHome;
   S.oldAgeCare = { kind, monthly, sinceYear: S.year, sinceMonth: S.month, priceYear: S.year, carerId: kind === 'family' ? q.family.personId : null, capacity: kind === 'family' ? q.family.capacity : null, breakdown: chosen.breakdown, basis: 'modelled' };
+  /* Weak21-D: the funding gap is named when care is chosen, not
+     discovered when the bill lapses: pension after tax against the
+     care price, and how many months liquid money covers the gap. */
+  const funding = careFundingQuote(S, monthly);
   recordJournal(S, kind === 'family'
     ? (monthly > 0
       ? `${q.family.name} helps part of the day (${q.family.capacityReason}); paid visits top it up for ${formatMoney(monthly, S.country)} a month, modelled.`
       : `${q.family.name} now looks in on you every day and helps with meals, medicine and appointments (${q.family.capacityReason}).`)
     : kind === 'home_carer'
     ? `A home carer now comes daily, ${formatMoney(monthly, S.country)} a month (${careBreakdownWords(S, chosen.breakdown)}; modelled), so you can stay in your own home.`
-    : `You moved into a care home, ${formatMoney(monthly, S.country)} a month (${careBreakdownWords(S, chosen.breakdown)}; modelled). The fee replaces your own rent, food and utilities while you live there alone; family still at home keep their own costs.`, 'health');
+    : `You moved into a care home, ${formatMoney(monthly, S.country)} a month (${careBreakdownWords(S, chosen.breakdown)}; modelled). The fee replaces your own rent, food and utilities while you live there alone; family still at home keep their own costs. ${funding.words}`, 'health');
   return { ok: true, msg: 'Care arranged.' };
 }
 export function tickOldAgeCareMonthly(S) {
