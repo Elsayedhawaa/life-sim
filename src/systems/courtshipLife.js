@@ -5,11 +5,30 @@ import {getCountry,formatMoney} from '../data/countries.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from './socialEnergy.js';
 import {recordMemory} from './npcMemory.js';
 import {personMind} from './personMind.js';
+import {prospectiveMatchConverted} from '../core/stateTruth.js';
 
 const now = S => S.year * 12 + S.month;
 export function courtshipState(S,p) {
   // Old saves start here, with no invented history of neglect.
   return p.courtship ||= {startedAt:now(S),lastTimeAt:now(S),deferrals:0,history:[],serial:0};
+}
+/* Weak18-A: the prospective match becomes a partner on the record, once.
+   A family introduction that has run three months with time actually made
+   together (or real affection) is no longer a salonat meeting — the label,
+   the date cost and the event cast all read the stamp. GAME DESIGN
+   (modelled): three months and two evenings, or affection 62, is seeing
+   each other in any of these countries. */
+export function maybeConvertProspectiveMatch(S,p){
+  if(!p||!p.alive||p.metChannel!=='family_intro'||Number.isFinite(p.partnerConvertedAt))return false;
+  if(S.relations.partnerId!==p.id||S.marriage.engagement)return false;
+  const r=courtshipState(S,p);
+  const months=now(S)-(r.startedAt??now(S));
+  const evenings=(r.history||[]).filter(h=>h.kind==='made_time').length;
+  if(months<3||(evenings<2&&(p.rel?.affection??0)<62))return false;
+  p.partnerConvertedAt=now(S);
+  if(p.relationLabel!=='Live-In Partner')p.relationLabel='Romantic Partner';
+  recordJournal(S,`You and ${p.firstName} are seeing each other properly now. The family introduction did its work; what happens next is between the two of you.`,'relationship');
+  return true;
 }
 /* Weak17-A: ONE owner for how well two people fit, read from records the
    game already keeps — both trait sets, faith where it matters to them,
@@ -52,14 +71,14 @@ export function courtshipCompatibility(S,p){
 export function courtshipDateQuote(S,p){
   const abroad=!!(p?.residenceCountry&&p.residenceCountry!==S.country);
   const liveIn=p?.relationLabel==='Live-In Partner';
-  const share=abroad?0:liveIn?0.12:p?.metChannel==='family_intro'?0.18:0.35;
+  const share=abroad?0:liveIn?0.12:(p?.metChannel==='family_intro'&&!prospectiveMatchConverted(S,p))?0.18:0.35;
   const basket=getCountry(S.country).monthlyBasket2026.foodAdult;
   const total=Math.round(eraLocalCost(basket*share,S.country,S.year));
   const partnerSplits=!abroad&&total>0&&(p?.career?.monthlyIncomeNative||0)>0&&(p?.traits?.materialism??50)<55;
   const standard=partnerSplits?Math.ceil(total/2):total;
   const affordable=(S.money?.cash??0)>=standard;
   return{modelled:true,total,playerCost:affordable?standard:0,partnerSplits,lowCost:!affordable&&standard>0,
-    kind:abroad?'call':liveIn?'evening at home':p?.metChannel==='family_intro'?'family visit':'date'};
+    kind:abroad?'call':liveIn?'evening at home':(p?.metChannel==='family_intro'&&!prospectiveMatchConverted(S,p))?'family visit':'date'};
 }
 function active(S,p){return p?.alive&&S.relations.partnerId===p.id&&!S.marriage.engagement;}
 export function courtshipSceneCurrent(S,scene){const d=scene?.courtshipDecision;return !d||!!(active(S,S.people[d.id])&&S.people[d.id].courtship?.pending?.serial===d.serial);}
@@ -129,6 +148,7 @@ export function courtshipAction(S,id,kind,serial=null){
     const gains=quote.lowCost?[2,1]:fit>=65?[6,4]:fit>=45?[5,3]:[3,2];
     p.rel.affection=clamp(p.rel.affection+gains[0]);p.rel.trust=clamp(p.rel.trust+gains[1]);note(S,p,'made_time');
     recordMemory(S,p,'courtship_time','You kept time free to see each other.',{weight:1});
+    maybeConvertProspectiveMatch(S,p);
     const line=quote.kind==='call'?`You had a long call with ${p.firstName}.`
       :quote.lowCost?`Money was tight, so you and ${p.firstName} took a walk instead of a paid date.`
       :`You kept an evening free for ${p.firstName} and paid ${formatMoney(quote.playerCost,S.country)} for the ${quote.kind}${quote.partnerSplits?`; ${p.firstName} split the bill with you`:''}.`;
@@ -157,7 +177,7 @@ export function buildCourtshipScene(S,id,serial){
 }
 export function restoreCourtshipScene(S,saved){const e=saved?.courtshipEnding;if(e)return buildCourtshipEnding(S,e.id,e.at);const d=saved?.courtshipDecision;return d?buildCourtshipScene(S,d.id,d.serial):null;}
 export function tickCourtship(S){
-  const p=S.people[S.relations.partnerId];if(!active(S,p))return;const r=courtshipState(S,p),n=now(S),months=courtshipMonthsApart(S,p);
+  const p=S.people[S.relations.partnerId];if(!active(S,p))return;maybeConvertProspectiveMatch(S,p);const r=courtshipState(S,p),n=now(S),months=courtshipMonthsApart(S,p);
   /* Patience is the partner's, not a timer for everyone: a family-minded
      partner waits longer, an independent one does not, and a partner in
      another country cannot expect evenings together. */
@@ -184,7 +204,7 @@ export function reconnectCourtship(S,id){
   if(p.rel.trust<60||p.rel.affection<60||(p.rel.resentment??0)>=55||(r.deferrals>=2&&now(S)-r.endedAt<36)){
     recordJournal(S,`${p.firstName}: "I do not want to start this again."`,'relationship');note(S,p,'reconnect_declined');return{ok:true,msg:'They do not want to start again.'};
   }
-  p.role='partner';p.relationLabel='Romantic Partner';r.lastTimeAt=now(S);r.warningAt=null;r.pending=null;r.deferrals=0;r.nextAskAt=now(S)+3;
+  p.role='partner';p.relationLabel='Romantic Partner';if(p.metChannel==='family_intro'&&!Number.isFinite(p.partnerConvertedAt))p.partnerConvertedAt=now(S);r.lastTimeAt=now(S);r.warningAt=null;r.pending=null;r.deferrals=0;r.nextAskAt=now(S)+3;
   const c=newCoupleRecord(S,'player',id,{stage:'dating',country:S.country});S.marriage.couples.push(c);syncCoupleToLegacy(S,c);noteSocialContact(S,p);note(S,p,'reconnected');
   recordJournal(S,`${p.firstName} agreed to meet again. You are seeing each other, not engaged.`,'relationship');return{ok:true,msg:'Agreed to meet again'};
 }

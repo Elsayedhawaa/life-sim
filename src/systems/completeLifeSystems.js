@@ -3327,7 +3327,7 @@ export function applyGermanChancenkarte(S) {
 
   const pts = computeChancenkartePoints(S);
   if (pts < 6) {
-    return { ok: false, msg: `Chancenkarte requires >= 6 points (yours: ${pts} pts). Earn a degree, 2+ yrs exp, IELTS C1, or Goethe B2!` };
+    return { ok: false, msg: `Chancenkarte requires >= 6 points (yours: ${pts} pts). Earn a degree, 2+ yrs exp, IELTS C1, or Goethe B2. Language certificates are sat on the Education tab, under Language Certifications (IELTS / Goethe / FSP Medical C1 / TEF).` };
   }
 
   const blockedEur = eraLocalCost(12324, 'deu', S.year); // 1,027 EUR/mo blocked proof
@@ -4802,7 +4802,7 @@ export function evaluateGig(S, kind = 'parttime', idx = 0) {
   }
   if (gig.requiresEnglish) {
     const ok = hasCertifiedEnglish(S);
-    addReq(`English (IELTS ${gig.requiresEnglish})`, ok, ok ? 'Your English is certified (IELTS C1 / Fluent)' : `Needs certified English (IELTS ${gig.requiresEnglish}), school "English (Basic)" is not enough`);
+    addReq(`English (IELTS ${gig.requiresEnglish})`, ok, ok ? 'Your English is certified (IELTS C1 / Fluent)' : `Needs certified English (IELTS ${gig.requiresEnglish}), school "English (Basic)" is not enough. Sit IELTS on the Education tab, under Language Certifications.`);
   }
   if (gig.requiresDegree) {
     const ok = (S.education.degrees || []).includes(gig.requiresDegree);
@@ -5091,7 +5091,7 @@ export function localPostgradQuote(S, tier = 'masters_mba', uniId = null, subjec
   const feeNote = feeSource === 'budget'
     ? `Modelled fee: ${uni.name}'s yearly study budget for ${years} year${years === 1 ? '' : 's'}. It is not a fee ${uni.name} published.`
     : `Modelled minimum fee: study after a first degree costs more than a first degree, so the fee does not go below this.${uni ? ` It is not a fee ${uni.name} published.` : ''}`;
-  return { tier, label, subject, majorId, uniId: uni?.id || null, uniName: uni?.name || null,
+  return { tier, label, subject, majorId, subjectPicked: !!picked, uniId: uni?.id || null, uniName: uni?.name || null,
     sector: uni?.sector || null, isDefault: !!uni && uni.id === defaultUni?.id,
     city: uni ? universityCity(uni) : null, years, totalMonths: years * 12, fee, feeSource, feeNote,
     feeLine: `${label}${uni ? ` at ${uni.name}, ${universityCity(uni)}` : ''} · ${years} year${years === 1 ? '' : 's'} · ${formatMoney(fee, S.country)} upfront (modelled estimate, not a fee quote)` };
@@ -5099,17 +5099,17 @@ export function localPostgradQuote(S, tier = 'masters_mba', uniId = null, subjec
 /* Every local institution the picker can offer for this tier, as quotes:
    the default first, then cheapest first. One quote owner, so a fee on a
    picker card is the fee enrolment charges at that institution. */
-export function localPostgradOptions(S, tier = 'masters_mba') {
+export function localPostgradOptions(S, tier = 'masters_mba', subjectId = null) {
   return getUniversitiesFor(S.country, S.year)
     .filter(u => universityCity(u))
-    .map(u => localPostgradQuote(S, tier, u.id))
+    .map(u => localPostgradQuote(S, tier, u.id, subjectId))
     .sort((a, b) => (b.isDefault - a.isDefault) || (a.fee - b.fee) || a.uniName.localeCompare(b.uniName));
 }
-export function postgradFee(S, tier, uniId = null) { return localPostgradQuote(S, tier, uniId).fee; }
+export function postgradFee(S, tier, uniId = null, subjectId = null) { return localPostgradQuote(S, tier, uniId, subjectId).fee; }
 /* Parents may pay for postgraduate tuition only while the student is still young (30 or under), at home, and their finite family funds cover the fee at the picked institution. */
-export function postgradParentsCanPay(S, tier, uniId = null) {
+export function postgradParentsCanPay(S, tier, uniId = null, subjectId = null) {
   if (!S?.player || S.player.age > 30) return false;
-  return familyCoversTuition(S, postgradFee(S, tier, uniId), S.country);
+  return familyCoversTuition(S, postgradFee(S, tier, uniId, subjectId), S.country);
 }
 /* A won postgraduate (or any-stage) award pays the postgrad fee in full.
    One award, one programme: it is spent on enrolment. */
@@ -5150,7 +5150,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     } else paidBy = scholarshipName(award, S.year);
     S.education.awardedScholarship = null;
   } else if (funding === 'family') {
-    if (!postgradParentsCanPay(S, tier, quote.uniId)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this university fees from their funds.' };
+    if (!postgradParentsCanPay(S, tier, quote.uniId, quote.majorId)) return { ok: false, msg: S.player.age > 30 ? 'Your parents no longer pay for study after age 30.' : 'Your parents cannot cover this university fees from their funds.' };
     if (!chargeLivingParents(S, feeLocal)) return { ok: false, msg: 'Your parents cannot cover this university fees from their funds.' };
     paidBy = 'your parents';
   } else if (funding === 'loan') {
@@ -5174,7 +5174,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
      as first-degree enrolment already did. */
   const moveNote = quote.city && quote.city !== S.city ? ` You moved from ${S.city} to ${quote.city} for university.` : '';
   if (quote.city) S.city = quote.city;
-  recordJournal(S, `Enrolled in ${quote.feeLine}. Fees paid by ${paidBy}.${moveNote}`, 'career');
+  recordJournal(S, `Enrolled in ${quote.feeLine}. Fees paid by ${paidBy}.${moveNote}`, 'education');
   return { ok: true, msg: `Enrolled in ${label}${partialRest ? ` (partial award: half the fee is covered, you pay ${formatMoney(partialRest, S.country)})` : ''}!` };
 }
 

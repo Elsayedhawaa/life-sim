@@ -16,6 +16,7 @@ export function recordJobStart(S, job) {
   }
   const entry = {
     employer: job.employer, title: job.title || null, track: job.track || null,
+    level: job.level != null && Number.isFinite(Number(job.level)) ? Number(job.level) : null,
     startYear: S.year, startMonth: S.month,
     endYear: null, endMonth: null, endReason: null,
   };
@@ -34,6 +35,7 @@ export function recordJobEnd(S, reason, job = S?.career?.job) {
        its start is the job's own startYear where stored, else unknown. */
     open = {
       employer: job.employer, title: job.title || null, track: job.track || null,
+      level: job.level != null && Number.isFinite(Number(job.level)) ? Number(job.level) : null,
       startYear: job.startYear ?? null, startMonth: job.startMonth ?? null,
       endYear: null, endMonth: null, endReason: null,
     };

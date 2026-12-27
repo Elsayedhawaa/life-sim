@@ -1162,7 +1162,19 @@ export function overdraftQuote(S) {
   };
 }
 
-function debtMissedWarning(S,key,title,text){queueScene(S,buildDebtWarningScene(S,{key:key+'_'+S.year+'_'+S.month,title,text}));}
+/* Weak18-D: declining a debt warning is a decision with a record, not
+   a freeze. The acknowledgement is stamped with the month; the same
+   debt does not warn again for six months, so advance after a decline
+   runs the consequence (third miss) instead of stopping on the same
+   card every bundle. A different debt still warns at once. */
+export function debtWarningDeclinedRecently(S, baseKey) {
+  const at = S.money?.debtWarningDeclinedAt?.[String(baseKey).replace(/(_final)?(_\d+_\d+)+$/,'')];
+  return Number.isFinite(Number(at)) && (S.year * 12 + S.month) - Number(at) < 6;
+}
+function debtMissedWarning(S,key,title,text){
+  if (debtWarningDeclinedRecently(S, key)) return;
+  queueScene(S,buildDebtWarningScene(S,{key:key+'_'+S.year+'_'+S.month,title,text}));
+}
 /* Weak9-D: the warning was a one-choice acknowledgement while the
    third miss (repossession, foreclosure, collections, closure) was
    already priced into the text. The genuine decision is paying: the
@@ -1170,7 +1182,7 @@ function debtMissedWarning(S,key,title,text){queueScene(S,buildDebtWarningScene(
    the debt. The debt is re-resolved from the warning key at build,
    lock and effect time, so a restored card judges the record as it
    stands and never charges a debt that is already gone. */
-function debtWarningTarget(S,key){
+export function debtWarningTarget(S,key){
  const m=/^missed_(loan|card|bnpl|biz|inst)_(.+?)(?:_final)?_\d+_\d+$/.exec(String(key||''));
  if(!m)return null;
  const kind=m[1],id=m[2];
@@ -1243,11 +1255,24 @@ export function buildDebtWarningScene(S,q){
    effect:st=>payDebtWarningTarget(st,q.key,which)};
  };
  const arrearsChoice=payChoice('arrears'),fullChoice=payChoice('full');
- return{key:q.key,category:'money',title:q.title,text:q.text,debtWarningSnapshot:q,choices:[
-  {label:'Acknowledge warning · no payment',effect:st=>{st.money.debtWarningAcknowledgments??=[];if(!st.money.debtWarningAcknowledgments.includes(q.key))st.money.debtWarningAcknowledgments.push(q.key);}},
+ /* Weak18-D: pay what you can is a real middle choice when cash covers
+    part of the arrears; declining stamps the month and says plainly
+    what runs next, so the clock moves and the same card does not
+    stop every advance. */
+ const baseKey=q.key.replace(/(_final)?(_\d+_\d+)+$/,'');
+ const cashNow=Math.max(0,Math.round(Number(S.money.cash)||0));
+ const partialHousehold=t?Math.min(cashNow,householdAmount(S,Math.round(t.arrears),t.country)):0;
+ const choices=[
+  {label:'I cannot pay now · let the bank do what it does',effect:st=>{st.money.debtWarningAcknowledgments??=[];if(!st.money.debtWarningAcknowledgments.includes(q.key))st.money.debtWarningAcknowledgments.push(q.key);st.money.debtWarningDeclinedAt??={};st.money.debtWarningDeclinedAt[baseKey]=st.year*12+st.month;recordJournalCapped(st,'debt_warning_declined_'+baseKey,[`You could not pay ${t?t.name:'the debt'} and said so plainly. The bank's next step runs on its own clock now; this warning will not stop you again for six months.`],'money',2);}},
   {label:arrearsChoice.payLabel,available:arrearsChoice.available,lockReason:arrearsChoice.lockReason,effect:arrearsChoice.effect},
   {label:fullChoice.payLabel,available:fullChoice.available,lockReason:fullChoice.lockReason,effect:fullChoice.effect},
- ]};
+ ];
+ if(t&&partialHousehold>0&&partialHousehold<householdAmount(S,Math.round(t.arrears),t.country)){
+  choices.splice(1,0,{label:`Pay what you can now · ${formatMoney(partialHousehold,S.country)}`,
+   available:st=>{const now=debtWarningTarget(st,q.key);return !!now&&now.full>0&&(Number(st.money.cash)||0)>0;},
+   effect:st=>{const now=debtWarningTarget(st,q.key);if(!now)return;const payHousehold=Math.min(Math.max(0,Math.round(Number(st.money.cash)||0)),householdAmount(st,Math.round(now.arrears),now.country));if(!(payHousehold>0))return;const native=Math.min(Math.round(now.full),Math.round(convertCurrency(payHousehold,st.country,now.country,st.year)));if(!(native>0))return;if(now.kind==='biz'){repayBusinessDebt(st,now.rec.id,payHousehold);}else{walletMove(st,-payHousehold,`Paid what you could: ${now.name}`,'debt');const rec=now.rec;if(now.kind==='loan')rec.balance=Math.max(0,Math.round(rec.balance-native));else if(now.kind==='card')rec.balance=Math.max(0,Math.round(rec.balance-native));else if(now.kind==='bnpl'){rec.balanceRemaining=Math.max(0,Math.round(rec.balanceRemaining-native));rec.monthsLeft=rec.balanceRemaining>0?Math.max(1,Math.ceil(rec.balanceRemaining/Math.max(1,rec.monthlyPay||1))):0;}else{rec.nativeInstallmentRemaining=Math.max(0,Math.round(rec.nativeInstallmentRemaining-native));rec.installmentRemaining=Math.round(convertCurrency(rec.nativeInstallmentRemaining,now.country,st.country,st.year));}}recordJournal(st,`You paid what you could on ${now.name}: ${formatMoney(payHousehold,st.country)}. It does not clear the missed payments, and the bank knows the difference, but the balance is smaller.`,'money');}});
+ }
+ return{key:q.key,category:'money',title:q.title,text:q.text,debtWarningSnapshot:q,choices};
 }
 export function restoreDebtWarningScene(S,saved){
  const q=saved?.debtWarningSnapshot||(saved?.key?.startsWith('missed_')?{key:saved.key,title:saved.title,text:saved.text}:null);
@@ -2817,6 +2842,12 @@ function settleHouseholdMonthRows(S) {
        yearly review it always had. */
     const oldRentLine = applyOldRentTenancy(S);
     if (oldRentLine) recordJournal(S, oldRentLine, 'housing');
+    /* Weak18-C: a rent review belongs to the lease it was signed under.
+       After leaving the country the old lease is closed and the new rent
+       is already priced in the new money; indexing it in January as if
+       the old country's year had run on it raised a rent nobody reviewed.
+       A mismatched stamp re-stamps without a rise. */
+    if (S.housing.rentCountry && S.housing.rentCountry !== S.country) { S.housing.rentCountry = S.country; S.housing.rentIndexedYear = S.year; }
     if (!S.housing.oldRent && S.month===1&&S.housing.rentIndexedYear!==S.year){
       const oldRent=S.housing.monthlyRent;
       const ratio=eraLocalCost(10000,S.country,S.year)/eraLocalCost(10000,S.country,S.year-1);
@@ -3323,7 +3354,14 @@ function settleHouseholdMonthRows(S) {
   }
   /* P4 item 4 - the deposit lands in cash here, on its own line, and never as income. The buckets still sum to summary.net. */
   if (summary.depositHeld) for (const d of (summary.depositLines || [])) walletMove(S, Math.round(Number(d.amount) || 0), `${d.label} (${S.month}/${S.year})`, 'tenant_deposit'); /* P4 - its own category: a held deposit is the tenant's money, not housing spending */
-  if (summary.housing) walletMove(S, -summary.housing, `Monthly housing (${S.month}/${S.year})`, 'monthly_settlement');
+  /* Weak18-E: "Monthly housing" beside a family-home card that says
+     board, or nothing, read as a contradiction. The ledger line names
+     what the charge actually is, from the same parts the statement
+     itemises: board to parents is never dressed as rent. */
+  if (summary.housing) {
+    const partNames = [...new Set((summary.housingParts || []).map(p => String(p.label || '').split(/[;(]/)[0].trim().toLowerCase()).filter(Boolean))];
+    walletMove(S, -summary.housing, `Monthly housing${partNames.length ? `: ${partNames.join(', ')}` : ''} (${S.month}/${S.year})`, 'monthly_settlement');
+  }
   if (summary.service) walletMove(S, -summary.service, `Home service charges (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.propTax) walletMove(S, -summary.propTax, `Property tax on homes you own, estimate (${S.month}/${S.year})`, 'monthly_settlement');
   if (summary.propIns) walletMove(S, -summary.propIns, `Insurance on homes you own (${S.month}/${S.year})`, 'monthly_settlement');
@@ -4223,6 +4261,8 @@ export function rentHousingUnit(S, catalogId) {
   recordMoveInPlace(S, item.name, item.city, item.district || districtFromHomeName(item.name, item.city));
   S.housing.monthlyRent = monthlyRent;
   S.housing.rentIndexedYear = S.year;
+  S.housing.rentCountry = S.country;
+  S.housing.landlordEntityId = null; /* a new lease, a new landlord */
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + item.happinessBoost);
   recordJournal(S, `Signed a lease on ${item.name} for ${formatMoney(monthlyRent, S.country)}/month.`, 'milestone');
   return { ok: true, msg: `Moved into ${item.name}!` };
@@ -4684,8 +4724,39 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
   }
 
 
-  for(const couple of S.marriage?.couples||[])for(const key of ['mahrPrompt','mahrPromptPaid','mahrDeferred','mahrDeferredPaid','qaimaValueLocal'])if(Number.isFinite(couple.money?.[key]))couple.money[key]=Math.round(convertCurrency(couple.money[key],fromCountry,toCountry,S.year));
-  for(const contract of S.marriage?.contracts||[])for(const key of ['mahrPrompt','mahrPromptPaid','mahrDeferred','mahrDeferredPaid','qaimaValueLocal'])if(Number.isFinite(contract[key]))contract[key]=Math.round(convertCurrency(contract[key],fromCountry,toCountry,S.year));
+  /* Weak18-C: mahr/qa'ima are live obligations, so their value converts
+     with the household (a wedding/divorce in the new country settles the
+     same value, not the same bare number) — but the figures as agreed are
+     kept in originalMoney, in the money they were agreed in, and
+     moneyCountry stamps the money the live figures are in now. The flat
+     engagement view converts with the couple: it did not, so an Egyptian
+     engagement read its EGP mahr as GBP after a move to the UK, and the
+     wedding quote charged that bare number. Amounts already paid at the
+     engagement (shabka/ring/screening) are history and are NOT converted:
+     engagementCountry keeps them EGP, and a refund converts at refund. */
+  const obligationKeys = ['mahrPrompt','mahrPromptPaid','mahrDeferred','mahrDeferredPaid','qaimaValueLocal'];
+  const convertObligations = (rec, stamp) => {
+    if (!rec) return;
+    const from = rec.moneyCountry || fromCountry;
+    if (from === toCountry) { rec.moneyCountry = toCountry; return; }
+    if (!rec.originalMoney && obligationKeys.some(k => Number(rec[k]) > 0)) {
+      rec.originalMoney = { country: from };
+      for (const k of obligationKeys) rec.originalMoney[k] = Number(rec[k]) || 0;
+    }
+    for (const k of obligationKeys) if (Number.isFinite(rec[k])) rec[k] = Math.round(convertCurrency(rec[k], from, toCountry, S.year));
+    rec.moneyCountry = toCountry;
+    if (stamp) stamp(rec);
+  };
+  for (const couple of S.marriage?.couples || []) {
+    if (couple.money && !couple.money.engagementCountry) couple.money.engagementCountry = couple.country || fromCountry;
+    convertObligations(couple.money);
+  }
+  for (const contract of S.marriage?.contracts || []) convertObligations(contract);
+  if (S.marriage?.engagement) {
+    const eng = S.marriage.engagement;
+    if (!eng.engagementCountry) eng.engagementCountry = eng.country || fromCountry;
+    convertObligations(eng);
+  }
 
   /* Weak9-C: breaking a certificate early on a move pays the break
      penalty a real desk charges — modelled at 2% of principal with

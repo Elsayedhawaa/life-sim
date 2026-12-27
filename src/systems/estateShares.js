@@ -85,7 +85,7 @@ const clampPct = (v) => Math.max(0, Math.min(33, Number(v) || 0));
 export function heirsOf(S, deceasedId) {
   const d = S.people?.[deceasedId] || (deceasedId === 'player' ? S.player : null);
   if (!d) return null;
-  const out = { spouse: null, spouses: [], children: [], parents: [], siblings: [], extended: [] };
+  const out = { spouse: null, spouses: [], children: [], parents: [], siblings: [], extended: [], nextInLine: [] };
   if (deceasedId === 'player') {
     const spouseIdSet = new Set(S.relations?.spouseIds || []);
     for (const c of S.marriage?.couples || []) {
@@ -179,6 +179,31 @@ export function heirsOf(S, deceasedId) {
           throughAlive: viaChild ? !!viaChild.alive : null });
       }
     }
+    /* Weak18-B: the next line after spouse, child, parent and sibling.
+       A nephew or niece on the record (a sibling's child) is a real
+       heir when nobody closer survives; the estate used to strand
+       with "no heir recorded" while they stood in People. Order is
+       grandchildren, then nephews and nieces, then uncles and aunts,
+       then cousins — the order the modelled laws reach them in,
+       simplified to one line the settlement only uses when no
+       spouse, child, parent or sibling is living. */
+    const siblingIdSet = new Set(S.relations?.siblingIds || []);
+    const childIdSetAll = new Set(S.relations?.childIds || []);
+    const nextRank = (person) => {
+      if (!person || person.alive === false || person.absent || person.id === 'player') return null;
+      if (person.role === 'grandchild' || (person.parentIds || []).some(id => childIdSetAll.has(id))) return 0;
+      if (person.role === 'nephew' || person.role === 'niece'
+        || (person.parentIds || []).some(id => siblingIdSet.has(id))) return 1;
+      if (person.role === 'uncle' || person.role === 'aunt') return 2;
+      if (person.role === 'cousin') return 3;
+      return null;
+    };
+    const closeIds = new Set([...out.spouses, ...out.children, ...out.parents, ...out.siblings].map(x => x.id));
+    out.nextInLine = Object.values(S.people || {})
+      .map(person => ({ person, rank: nextRank(person) }))
+      .filter(x => x.rank != null && !closeIds.has(x.person.id))
+      .sort((a, b) => a.rank - b.rank || String(a.person.fullName || a.person.firstName || '').localeCompare(String(b.person.fullName || b.person.firstName || '')))
+      .map(x => x.person);
     return out;
   }
   /* Spouse: the other parent in this household, or a recorded spouse. */
@@ -410,6 +435,73 @@ export function estateLawFor(S, deceasedId) {
   return { ok: true, law: 'will', country, lawLabel: 'the will, or equal family shares where there is no will' };
 }
 
+/* The relation word for a next-in-line heir, from their recorded role. */
+export function nextInLineRelation(person) {
+  const f = (person?.gender || 'm') === 'f';
+  if (person?.role === 'grandchild') return f ? 'granddaughter' : 'grandson';
+  if (person?.role === 'nephew' || person?.role === 'niece') return f ? 'niece' : 'nephew';
+  if (person?.role === 'uncle' || person?.role === 'aunt') return f ? 'aunt' : 'uncle';
+  if (person?.role === 'cousin') return 'cousin';
+  return f ? 'niece' : 'nephew';
+}
+
+/* Why an estate has nobody: truthful about the record. A father who
+   is recorded but deceased is not "not recorded"; the sentence names
+   who is on the record and that they did not survive, so the player
+   is never told their family does not exist. */
+export function noHeirReason(S, deceasedId) {
+  const dead = [];
+  const seen = new Set();
+  const add = (person, relation) => {
+    if (!person || person.id === deceasedId || seen.has(person.id)) return;
+    if (person.alive !== false) return;
+    seen.add(person.id);
+    dead.push(`${person.fullName || person.firstName} (${relation})`);
+  };
+  if (deceasedId === 'player') {
+    for (const id of S.relations?.spouseIds || []) add(S.people?.[id], 'spouse');
+    for (const c of S.marriage?.couples || []) {
+      for (const pid of c?.partners || []) if (pid !== 'player') add(S.people?.[pid], 'spouse');
+    }
+    for (const person of Object.values(S.people || {})) {
+      if (person?.role === 'spouse') add(person, 'spouse');
+      else if (['child', 'son', 'daughter'].includes(person?.role) || (person?.parentIds || []).includes('player')) {
+        add(person, (person.gender || 'm') === 'f' ? 'daughter' : 'son');
+      }
+    }
+    for (const id of S.relations?.childIds || []) {
+      const c = S.people?.[id];
+      add(c, (c?.gender || 'm') === 'f' ? 'daughter' : 'son');
+    }
+    add(S.people?.[S.relations?.fatherId], 'father');
+    add(S.people?.[S.relations?.motherId], 'mother');
+    for (const id of S.relations?.siblingIds || []) {
+      const sb = S.people?.[id];
+      add(sb, (sb?.gender || 'm') === 'f' ? 'sister' : 'brother');
+    }
+    for (const person of Object.values(S.people || {})) {
+      if (person?.role === 'sibling') add(person, (person.gender || 'm') === 'f' ? 'sister' : 'brother');
+      else if (['nephew', 'niece', 'grandchild', 'uncle', 'aunt', 'cousin'].includes(person?.role)) {
+        add(person, nextInLineRelation(person));
+      }
+    }
+  }
+  if (dead.length) {
+    return `No living spouse, child, parent, brother, sister or next-in-line relative survives to inherit. ${dead.join(', ')} ${dead.length === 1 ? 'is' : 'are'} recorded but deceased, so the estate cannot be divided among heirs here.`;
+  }
+  return 'No spouse, child, parent, brother, sister or next-in-line relative is recorded in this save, so the estate cannot be divided among heirs here.';
+}
+
+/* Weak18-on-main reconciliation: main's audit-E escheat sentence stands
+   when nobody is on the record at all; weak18's truthful sentence
+   stands when relatives are recorded but deceased. escheat:true is
+   main's flag and is kept either way. */
+export function escheatReason(S, deceasedId) {
+  const truthful = noHeirReason(S, deceasedId);
+  return truthful.startsWith('No living') ? truthful
+    : 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.';
+}
+
 /* The settlement the will screen, the death card and the hand-over all read.
    opts.pool overrides the money being divided (the hand-over divides what is
    left after the estate charge plan); opts.chargesApplied says that plan has
@@ -493,6 +585,43 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     };
   };
 
+  /* Weak18-B NEXT IN LINE. With no living spouse, child, parent or
+     sibling, the estate goes to the next line on the record —
+     grandchildren, nephews and nieces, uncles and aunts, cousins —
+     instead of stranding as undividable. A named living heir in a
+     will still decides where the law lets a will decide. Fara'id
+     weights a male next-in-line heir twice a female one (the
+     residuary pattern, modelled); the civil and will laws share
+     equally. Only the nearest rank present takes: a grandchild
+     shuts out a nephew, as a child shuts out a brother. */
+  const namedWillHeir = willPlan?.primaryHeirId ? (S.people?.[willPlan.primaryHeirId] || null) : null;
+  const willDecides = (law.law === 'will' || (law.law === 'england_wales' && willPlan?.draftedYear))
+    && namedWillHeir && namedWillHeir.alive && namedWillHeir.id !== deceasedId;
+  /* Weak18-on-main: fara'id keeps main's audit-E classes (brother's son
+     residuary, sister's/daughter's children dhawi al-arham) when the
+     extended ring stands; the weak18 nearest-rank line decides the
+     civil/will laws and the uncle/aunt/cousin ring main had nobody for. */
+  if (!willDecides && !h.spouse && !h.children.length && !h.parents.length && !(h.siblings || []).length
+      && (h.nextInLine || []).length
+      && (law.law !== 'faraid' || !(h.extended || []).length)) {
+    const rankOf = (person) => (person.role === 'grandchild'
+        || (person.parentIds || []).some(id => (S.relations?.childIds || []).includes(id))) ? 0
+      : (person.role === 'nephew' || person.role === 'niece'
+        || (person.parentIds || []).some(id => (S.relations?.siblingIds || []).includes(id))) ? 1
+      : (person.role === 'uncle' || person.role === 'aunt') ? 2 : 3;
+    const nearest = Math.min(...h.nextInLine.map(rankOf));
+    const takers = h.nextInLine.filter(person => rankOf(person) === nearest);
+    const weight = (person) => law.law === 'faraid' && (person.gender || 'm') !== 'f' ? 2 : 1;
+    const units = takers.reduce((n, person) => n + weight(person), 0);
+    for (const person of takers) {
+      const frac = units ? weight(person) / units : 0;
+      lines.push({ id: person.id, name: person.fullName || person.firstName,
+        relation: rankOf(person) === 0 ? ((person.gender || 'm') === 'f' ? 'granddaughter' : 'grandson') : nextInLineRelation(person), fraction: frac,
+        amount: Math.round(distributable * frac), basis: 'next-in-line' });
+    }
+    return finish({ nextInLine: true });
+  }
+
   /* ENGLAND AND WALES. The spouse takes the personal chattels, the fixed net
      sum for the date of death, and half of the residue; the children take the
      other half equally. Parents and siblings take nothing while a child is
@@ -542,7 +671,7 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     const heirs = kids.length ? kids : h.parents.length ? h.parents
       : (h.siblings || []).length ? h.siblings : (h.extended || []);
     if (!heirs.length) {
-      return { ok: false, reason: 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
+      return { ok: false, reason: escheatReason(S, deceasedId), estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
     }
     pushEqual(heirs, (person) => kids.length ? ((person.gender || 'm') === 'f' ? 'daughter' : 'son')
       : person.kin ? extendedRelation(person)
@@ -562,7 +691,7 @@ export function estateSettlement(S, deceasedId, opts = {}) {
     const takers = kids.length ? kids : h.parents.length ? h.parents
       : (h.siblings || []).length ? h.siblings : (h.extended || []);
     if (!takers.length && !h.spouse) {
-      return { ok: false, reason: 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
+      return { ok: false, reason: escheatReason(S, deceasedId), estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
     }
     const each = takers.length ? Math.floor(rest / takers.length) : 0;
     for (const person of takers) {
@@ -637,7 +766,7 @@ export function estateSettlement(S, deceasedId, opts = {}) {
       pushEqual(h.extended, extendedRelation, { byWill: true });
       return finish();
     }
-    return { ok: false, reason: 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.', estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
+    return { ok: false, reason: escheatReason(S, deceasedId), estate, pool, charityPct, charity, distributable, lines, mahr, widowTotal: 0, escheat: true };
   }
 
   /* v653, v654 - THE FIXED SHARES, THE RESIDUARY AND THE RETURN, READ FROM LAW 77 OF 1943.
@@ -806,13 +935,14 @@ export function estateSettlement(S, deceasedId, opts = {}) {
         for (const l of spouseLines) { l.returned = rest / spouseLines.length; l.fraction += rest / spouseLines.length; }
         returned = true; spouseReturned = true;
       } else {
-        const reason = 'No heir is recorded in this save — no living spouse, child, parent, brother or sister, nephew, niece or grandchild — so with no will the estate passes to the state.';
+        const reason = hasChildren ? 'The save records no living children to take the residue.'
+          : escheatReason(S, deceasedId);
         return { ok: false, reason, estate, pool, charityPct, charity, distributable, lines: [], primaryHeirName: null, escheat: true };
       }
     }
   }
   for (const l of lines) l.amount = Math.round(distributable * l.fraction);
-  return finish({ awl, returned, spouseReturned, sibsBlockedBy: sibs.length && sibsBlockedBy ? sibsBlockedBy : null, siblingsAlive: sibs.length });
+  return finish({ awl, returned, spouseReturned, sibsBlockedBy: sibs.length && sibsBlockedBy ? sibsBlockedBy : null, siblingsAlive: sibs.length, nextInLine: lines.some(l => ['nephew', 'niece', 'grandson', 'granddaughter'].includes(l.relation) && ['dhawi_al_arham', 'residue'].includes(l.basis)) || undefined });
 }
 
 /* THE SENTENCE UNDER THE FARA'ID SPLIT, FROM THE SPLIT. It reads the lines the
@@ -876,12 +1006,17 @@ export function faraidSentence(st) {
   const grandkids = [...by('grandson'), ...by('granddaughter')];
   if (lines.some(l => l.basis === 'dhawi_al_arham')) {
     const who = [...nephews, ...nieces, ...grandkids].map(l => l.relation);
-    const named = [...new Set(who)].join(' and ');
-    parts.push(`${spouse ? 'the rest' : 'all'} to the ${named}${who.length > 1 ? 's' : ''} as dhawi al-arham, the nearest blood left, because no fixed-share or residuary heir survives`);
+    const named = [...new Set(who)].map(r => who.filter(x => x === r).length > 1 ? r + 's' : r).join(' and ');
+    parts.push(`${spouse ? 'the rest' : 'all'} to the ${named} as dhawi al-arham, the nearest blood left, because no fixed-share or residuary heir survives`);
   } else if (nephews.length && nephews.every(l => l.basis === 'residue')) {
     parts.push(`the rest to the ${nephews.length === 1 ? 'nephew' : 'nephews equally'}, a brother's son standing as residuary heir after the brothers`);
   } else if (grandkids.length && grandkids.every(l => l.basis === 'residue')) {
     parts.push('the rest to the grandchildren at 2:1, standing in their father\'s place');
+  }
+  const nextLine = lines.filter(l => l.basis === 'next-in-line');
+  if (nextLine.length) {
+    const who = [...new Set(nextLine.map(l => l.relation + 's'))].join(' and ');
+    parts.push(`all of it to the ${who}, as the next in line, because no spouse, child, parent, brother or sister survives${nextLine.length > 1 && nextLine.some(l => ['nephew', 'grandson', 'uncle'].includes(l.relation)) && nextLine.some(l => ['niece', 'granddaughter', 'aunt'].includes(l.relation)) ? ', a male heir taking twice a female heir' : ''}`);
   }
   if (st.sibsBlockedBy) parts.push(`the brothers and sisters take nothing while ${st.sibsBlockedBy === 'son' ? 'a son' : st.sibsBlockedBy === 'grandson' ? 'a grandson' : 'the father'} is alive`);
   if (st.spouseReturned && spouse) parts.push(`and the rest comes back to ${spouse.relation === 'wife' ? 'her' : 'him'} because there is no other heir`);

@@ -133,6 +133,20 @@ export function chargeFamilyEducation(S,amount){
  if(left>.01&&educationFamilyPayers(S).length){const r=familyReserve(S);const have=reserveIn(S,r.local);const d=Math.min(left,have);r.local=Math.max(0,r.local-(have>0?r.local*(d/have):0));r.drawn=true;left-=d;}
  return left<=.01;
 }
+/* Weak18-C: reserved family money that comes back goes back to the family,
+   in each payer's own money — never into the player's cash, where a
+   withdrawn application would turn his parents' savings into his. */
+export function refundFamilyEducation(S,amount,fromCountry=S.country){
+ if(!(amount>0))return 0;
+ const payers=educationFamilyPayers(S);
+ if(!payers.length)return 0;
+ const each=amount/payers.length;
+ for(const p of payers){
+  const country=p.residenceCountry||S.country;
+  p.career.savingsLocal=Math.max(0,Math.round((Number(p.career.savingsLocal)||0)+convertCurrency(each,fromCountry,country,S.year)));
+ }
+ return amount;
+}
 /* One fee record for every education charge, whoever pays: family- and
    scholarship-paid fees never touch the player's cash, but they are
    still money spent on his education and belong on the statement. */
@@ -461,6 +475,7 @@ export function tickChildSchooling(S){
     .slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))||String(a.id).localeCompare(String(b.id)));
   const school=schools[0]||getSchoolsFor(country,S.year).filter(fits)[0]||null;
   const lapsed=!!ch.schoolEnrollment;
+  const prevStage=ch.schooling?.stage, prevStatus=ch.schooling?.status;
   const plainName=st.stage==='primary'?'the local primary school':st.stage==='middle'?'the local middle school':'the local secondary school';
   ch.schooling={status:'free_local',checkedYear:S.year,checkedFor:schoolYearStart,
     schoolName:school?school.name:plainName,systemLabel:'Free local school',
@@ -468,7 +483,10 @@ export function tickChildSchooling(S){
     examLabel:ch.age>=16?'Final school exams':'School exams'};
   ch.schoolExamStanding=Math.max(20,(ch.schoolExamStanding??70)-(lapsed?8:3));
   if(ch.vitals)ch.vitals.smarts=Math.max(0,(ch.vitals.smarts||50)-(lapsed?2:1));
-  recordJournal(S,lapsed
+  /* Weak18-on-main: the free-local slip re-checks every school year;
+     a child already in free local school at the same stage did not
+     start primary school again each September. */
+  if(lapsed||prevStage!==st.stage||prevStatus!=='free_local')recordJournal(S,lapsed
     ?`${ch.firstName}'s paid school place was not renewed, so they moved to ${ch.schooling.schoolName} for ${st.label}. Their exam standing slipped.`
     :`${ch.firstName} started ${st.label} at ${ch.schooling.schoolName}.`,'family');
  }

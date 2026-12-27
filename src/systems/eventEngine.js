@@ -88,6 +88,7 @@ import { universityCity } from '../data/institutions.js';
 import { findPeopleWithMemory, recordMemory, getMemories } from '../systems/npcMemory.js';
 import { rememberChoice } from '../systems/personMind.js';
 import { recordJournal } from '../core/schema.js';
+import { inLawLabelFor, prospectiveMatchConverted } from '../core/stateTruth.js';
 
 export const ALL_RANDOM_LIFE_EVENTS = [...EVENTS_HARD_LIFE,...EVENTS_WORKPLACE_HARD,...EVENTS_EMPLOYMENT_DISPUTE,...EVENTS_EVERYDAY_FAMILY, ...EVENTS_MONEY_HEALTH_CAREER, ...BUSINESS_EVENTS, ...EVENTS_MEMORY, ...EVENTS_LIVED_LIFE, ...EVENTS_MAJOR_FOLLOWUPS, ...EVENTS_CONSEQUENCES, ...EVENTS_CONSEQUENCE_CHAINS];
 
@@ -541,6 +542,9 @@ export function eventGatePasses(ev, S, { ignoreHistory = false } = {}) {
         elapsedMonths = (S.year - firedYear) * 12 + (S.month - firedMonth);
       }
       if (elapsedMonths < (g.afterEventMinTurns || 0)) return false;
+      /* Weak18-A: a follow-up about a dated occasion (a sibling's wedding
+         day and its gift) expires instead of arriving years late. */
+      if (Number.isFinite(g.afterEventMaxTurns) && elapsedMonths > g.afterEventMaxTurns) return false;
     }
   }
 
@@ -795,12 +799,17 @@ export function sceneContradictions(S, scene, ev = null) {
      scene; "your grandmother/aunt" needs her own record. */
   if (/\byour (aunt|grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !hasKinRole('aunt') && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('extended kin named, none in state');
   if (/\btheir (grandmother|grandfather|grandma|grandpa)\b/i.test(said) && !alive(S.relations?.motherId) && !alive(S.relations?.fatherId) && !hasKinRole('grandmother') && !hasKinRole('grandfather')) out.push('grandparent named, no parent in state');
-  if (/\byour (mother-in-law|father-in-law|in-laws)\b/i.test(said) && !(S.relations?.inLawIds || []).some((id) => S.people?.[id]?.alive && S.people[id].role === 'in_law')) out.push('in-law named, none in state');
+  if (/\byour (mother-in-law|father-in-law|in-laws)\b/i.test(said) && !((S.relations?.spouseIds || []).some((id) => S.people?.[id]?.alive) && (S.relations?.inLawIds || []).some((id) => S.people?.[id]?.alive && S.people[id].role === 'in_law'))) out.push('in-law named, not married');
   if (/(clear bill of health|everything looks fine|all clear)/i.test(said) && (S.medical?.conditions || []).length) out.push('clear bill named, condition on record');
   if (/\byour glasses\b|need glasses|worn glasses/i.test(said) && S.medical?.eyesight?.laserYear && S.medical.eyesight.needsGlasses === false && (S.player?.age ?? 0) < 50) out.push('glasses named, laser on record');
   if (/\byour hearing aid\b/i.test(said) && !(S.medical?.conditions || []).some((c) => c && c.id === 'hearing_loss')) out.push('hearing aid named, none on record');
   if (/\bfirst grey hair\b/i.test(said) && S.player?.appearance?.greyHair) out.push('first grey hair named, grey already on record');
   if (/\byour (job|employer|workplace|office|manager)\b/i.test(said) && !(S.career?.employed && S.career?.job) && !S.career?.business) out.push('job named, not employed');
+  /* Weak18-D: distant job news does not land on a retired life. A
+     headhunter, recruiter or interview card for a pensioner with no
+     job is a card about somebody else's decade. */
+  if ((S.career?.retired || (S.player?.age ?? 0) >= 70) && !(S.career?.employed && S.career?.job)
+      && /\b(headhunter|recruiter|job offer|job interview|new job|job leads?)\b/i.test(said)) out.push('job news named, retired life');
   return out;
 }
 
@@ -1017,14 +1026,14 @@ const CAST_LABEL = {
   spouse: (p, S) => {
     if ((S?.relations?.spouseIds || []).includes(p.id)) return p.gender === 'f' ? 'your wife' : 'your husband';
     if (S?.marriage?.engagement?.partnerId === p.id) return p.gender === 'f' ? 'your fiancée' : 'your fiancé';
-    if (p.metChannel === 'family_intro') return 'your prospective match';
+    if (p.metChannel === 'family_intro' && !prospectiveMatchConverted(S, p)) return 'your prospective match';
     return p.gender === 'f' ? 'your girlfriend' : p.gender === 'm' ? 'your boyfriend' : 'your partner';
   },
   child: (p) => (p.gender === 'f' ? 'your daughter' : p.gender === 'm' ? 'your son' : 'your child'),
   youngChild: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
   teen: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
   adultChild: (p) => (p.gender === 'f' ? 'your daughter' : 'your son'),
-  friend: () => 'your friend', boss: () => 'your boss', inLaw: () => 'your father-in-law',
+  friend: () => 'your friend', boss: () => 'your boss', inLaw: (p, S) => { const label = inLawLabelFor(S, p); return /-in-law$/i.test(label) ? `your ${label.toLowerCase()}` : label; },
 };
 export function scenePeopleLabels(scene, ctx, S = null) {
   const text = `${scene?.title || ''} ${scene?.text || ''}`;
