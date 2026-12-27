@@ -91,6 +91,7 @@ import {
   repairCar,
   setAutoInsuranceTier
 } from './systems/economyEngine.js';
+import { setTransportMode } from './systems/transportMobility.js'; /* weak20-B */
 import {
   enrollInUniversity,
   chooseSchool,
@@ -343,6 +344,7 @@ import {
   playWithPet,
   trainPet,
   takePetToVet,
+  rehomePet,
   toggleInsurancePolicy,
   setEstateWillPlan,
   renovateProperty,
@@ -356,6 +358,7 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
+import { startApprenticeship } from './systems/tradesPostgrad.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS, sellOffPlan, resolveBuildDelay } from './systems/propertyDev.js';
 import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket, launchOnline, takeOnlineDown, setAdsLevel, addScoLane, growFloor, buildNewFloor } from './systems/supermarketBusiness.js';
 import { repairGearLot, replaceGearLot } from './systems/supermarketGear.js';
@@ -1515,6 +1518,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'pet-rehome') {
+      handleActionResult(rehomePet(S, btn.dataset.id));
+      return;
+    }
+
     if (action === 'toggle-hard-life') {
       toggleHardLifeEvents(S); /* v414: writes the save, so the choice survives a reload */
       renderApp();
@@ -1812,6 +1820,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'enroll-postgrad') {
       handleActionResult(enrollPostgraduateProgram(S, btn.dataset.tier || 'masters_mba', btn.dataset.funding || 'cash', btn.dataset.uid || null, btn.dataset.subject || null));
+      return;
+    }
+
+    if (action === 'start-apprenticeship') {
+      handleActionResult(startApprenticeship(S, btn.dataset.trade || ''));
       return;
     }
 
@@ -3140,6 +3153,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'renew-car-registration') {
       handleActionResult(renewCarRegistration(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'set-transport-mode') { /* weak20-B */
+      handleActionResult(setTransportMode(S, btn.dataset.mode));
       return;
     }
 

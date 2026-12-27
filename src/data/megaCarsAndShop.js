@@ -1587,6 +1587,11 @@ export function carInsuranceLaw(countryId, year) {
    ministry); the default is the Oct 2025 global average of ~$1.25/L
    (globalpetrolprices data). Era-scaled by CPI at charge time — oil prices
    do not track CPI in reality; disclosed simplification. */
+/* Weak20-B: every one of the 18 countries has its own modelled pump
+   anchor; ten of them used to share the 1.25 default, which priced
+   Singapore petrol like Brazil's. Modelled late-2025 shapes, not a
+   published series: Gulf and Egypt cheap, Singapore, the
+   Netherlands, Switzerland and Italy dear. */
 export const FUEL_PRICE_USD_2026_PER_LITRE = {
   egy: 0.40,
   usa: 0.85,
@@ -1595,7 +1600,17 @@ export const FUEL_PRICE_USD_2026_PER_LITRE = {
   fra: 1.80,
   sau: 0.62,
   uae: 0.73,
-  tur: 1.10
+  tur: 1.10,
+  can: 1.35,
+  aus: 1.15,
+  nld: 2.15,
+  jpn: 1.05,
+  ita: 1.95,
+  sgp: 2.30,
+  bra: 1.05,
+  ind: 1.15,
+  che: 2.05,
+  swe: 1.75
 };
 export const FUEL_PRICE_USD_2026_DEFAULT = 1.25;
 export function fuelPriceUsd2026PerLitre(countryId) {

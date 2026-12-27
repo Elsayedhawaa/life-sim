@@ -3186,6 +3186,10 @@ function ensureExtendedStateInner(S, opts) {
     if (!car.title) car.title = { country: car.country || S.country, owner: 'player',
       registeredYear: car.boughtYear || S.year, registrationTaxPaidLocal: 0, grandfathered: true };
     if (!car.registration) car.registration = { totalPaid: 0, renewals: 0, paidYear: S.year };
+    /* Weak20-E: a string car ledger threw in the settled month
+       when it wrote the month count onto the string. */
+    if (!car.ledger || typeof car.ledger !== 'object' || Array.isArray(car.ledger))
+      car.ledger = { price: 0, country: car.country || S.country, fuel: 0, upkeep: 0, months: 0 };
   }
   /* v493: every owned car carries the plate it was registered with and the country it was registered in. Cars from
      saves written before the plate existed are filed once here, from the car's own id, so the plate stays the same
@@ -3275,6 +3279,16 @@ function ensureExtendedStateInner(S, opts) {
     || !S.postgrad.active.label
     || !Number.isFinite(Number(S.postgrad.active.monthsLeft))
     || !Number.isFinite(Number(S.postgrad.active.totalMonths)))) S.postgrad.active = null;
+  /* Weak20-C: postgrad dismissal history/cooldown and the trades
+     record start empty on old saves; nothing is invented for a life
+     that never trained. A malformed trades record restores the shell. */
+  if (!Array.isArray(S.postgrad.history)) S.postgrad.history = [];
+  if (!S.postgrad.dismissedAt || typeof S.postgrad.dismissedAt !== 'object' || Array.isArray(S.postgrad.dismissedAt)) S.postgrad.dismissedAt = {};
+  if (!S.trades || typeof S.trades !== 'object' || Array.isArray(S.trades)) S.trades = { active: null, completed: [], history: [] };
+  if (!Array.isArray(S.trades.completed)) S.trades.completed = [];
+  if (!Array.isArray(S.trades.history)) S.trades.history = [];
+  if (S.trades.active && (typeof S.trades.active !== 'object' || !S.trades.active.tradeId
+    || !Number.isFinite(Number(S.trades.active.totalMonths)))) S.trades.active = null;
   /* Weak17-on-main: a string creator record ('tech') is no channel;
      the sponsor-pause settlement writes onto the record and threw
      on the string shape weak16-e sweeps. */
@@ -3352,8 +3366,21 @@ function ensureExtendedStateInner(S, opts) {
     for (const b of S.career.businesses) {
       if (!b.id) b.id = nextId(S, 'biz');
       if (!b.name) b.name = 'Unnamed business';
+      /* Weak20-E: a string decision-effects record threw in the
+         settled month before the decision normaliser ran. */
+      if (!Array.isArray(b.decisionEffects)) b.decisionEffects = [];
+      b.decisionEffects = b.decisionEffects.filter(e => e && typeof e === 'object');
     }
   }
+  /* Weak20-E: a string crash record threw wherever the driver
+     loading was read (finance and cars tabs, settled month),
+     and a string old-age care record threw in the care tick
+     when it wrote the price year onto the string. A crash list
+     is a list; care with no kind is no arrangement. */
+  if (!Array.isArray(S.carCrashes)) S.carCrashes = [];
+  S.carCrashes = S.carCrashes.filter(c => c && typeof c === 'object');
+  if (S.oldAgeCare && (typeof S.oldAgeCare !== 'object' || Array.isArray(S.oldAgeCare) || !S.oldAgeCare.kind))
+    S.oldAgeCare = null;
   if (Array.isArray(S.housing?.staff)) {
     S.housing.staff = S.housing.staff.filter(st => st && typeof st === 'object');
     for (const st of S.housing.staff) {
