@@ -152,7 +152,14 @@ export function syncWorld(S) {
     /* v3 S4b — the landlord slot follows S.housing.landlordEntityId, so when
        one landlord dies and the heir inherits (homeLandlord.js), the roster
        link moves to the heir. The first landlord still gets the home-key id. */
-    const id = S.housing.landlordEntityId || `person:landlord:${homeKey}`;
+    let id = S.housing.landlordEntityId || `person:landlord:${homeKey}`;
+    /* Weak18-C: a landlord from the country just left does not let the new
+       home. A fresh landlord for this home/country takes the slot; the old
+       entity keeps its history and loses the link below. */
+    if (world.entities[id]?.country && world.entities[id].country !== S.country) {
+      id = `person:landlord:${S.country}:${homeKey}`;
+      S.housing.landlordEntityId = id;
+    }
     if (!world.entities[id]) {
       const gender = hash01(id + ':g') < 0.45 ? 'f' : 'm';
       const rng = salt => () => hash01(id + ':' + salt);

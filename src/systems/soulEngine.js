@@ -14,7 +14,7 @@ import{personMind,canContactPerson}from './personMind.js';
 import { rand, randInt, pick, chance, clamp, hashSeed } from '../core/rng.js';
 import { estateSettlement, estateValue, heirsOf, estateTaxLocal } from './estateShares.js';
 import { createPerson, nextId, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, getCoupleForSpouse, closeCouple, closePartnerOnDeath, MONTH_NAMES } from '../core/schema.js';
-import { childActionGate } from '../core/stateTruth.js';
+import { childActionGate, inLawLabelFor } from '../core/stateTruth.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords, COUNTRY_IDS } from '../data/countries.js';
 import { getMarriageProfile, VISA_FREE_EDGES, TOURIST_VISA_COVERS, GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { SHOP_MEGA_CATALOG, shopAvailableIn } from '../data/megaCarsAndShop.js';
@@ -287,7 +287,11 @@ export function spawnUniversityPeer(S, uniName, majorLabel) {
    display text is derived, from whether he holds that job now, so an old save and a new one come out the same way and a person
    met after he leaves never reads as a current colleague. */
 export function relationLabelText(S, person) {
-  let raw = String((person && person.relationLabel) || '').trim(); if(/^Ex-Friend's (Husband|Wife)$/.test(raw)) raw='Acquaintance'; else if(/^Friend's (Husband|Wife)$/.test(raw)) raw='Friend of the family';
+  let raw = String((person && person.relationLabel) || '').trim();
+  /* Weak18-E: a second divorce prefixed a label that already carried
+     it, so the record read "Ex-Ex-Brother-in-law". One ex is the fact. */
+  raw = raw.replace(/^(?:Ex-)+/i, 'Ex-');
+  if(/^Ex-Friend's (Husband|Wife)$/.test(raw)) raw='Acquaintance'; else if(/^Friend's (Husband|Wife)$/.test(raw)) raw='Friend of the family';
   /* Husband/wife is a marriage fact, not a dating label: a partner whose
      record is not married (to the player, or to anyone on their own
      record) reads as Partner however an old save labelled them. */
@@ -316,11 +320,23 @@ export function relationLabelText(S, person) {
   }
   if (person?.role === 'ex_spouse' || (person?.maritalStatus === 'divorced' && /^(Wife|Husband|Spouse)$/.test(raw))) raw = 'Former spouse';
   else if (person?.role === 'ex_partner') raw = 'Former partner';
-  const poss = /^(.+)'s (Father|Mother)$/.exec(raw);
-  if (poss) {
-    const kinOf = [...(S?.relations?.spouseIds || []), S?.relations?.partnerId].filter(Boolean)
-      .map(id => S?.people?.[id]).find(x => x && x.firstName === poss[1]);
-    raw = kinOf ? `${poss[2]}-in-law` : `${poss[1]}'s ${poss[2].toLowerCase()}`;
+  const poss = /^(.+)'s (Father|Mother|father|mother)$/.exec(raw);
+  const storedInLaw = /^(Father|Mother)-in-law$/i.exec(raw);
+  if (poss || storedInLaw) {
+    /* Weak18-E: only a spouse makes a father-in-law. A dating partner's
+       father is still "Nada's father" — her name capital, the kin word
+       lower case, never "nada's Father" and not yet an in-law. A stored
+       "Father-in-law" from before the wedding demotes the same way,
+       through the partner whose wali he is. */
+    const kin = (poss ? poss[2] : storedInLaw[1]).toLowerCase();
+    const name = poss ? poss[1].charAt(0).toUpperCase() + poss[1].slice(1) : null;
+    const childOf = ids => (ids || []).filter(Boolean).map(id => S?.people?.[id])
+      .find(x => x && (x.waliId === person?.id || (name && x.firstName === name)));
+    const spouseKin = childOf(S?.relations?.spouseIds);
+    const partnerKin = childOf([S?.relations?.partnerId]);
+    raw = spouseKin ? `${kin.charAt(0).toUpperCase() + kin.slice(1)}-in-law`
+      : partnerKin ? `${partnerKin.firstName}'s ${kin}`
+      : name ? `${name}'s ${kin}` : raw;
   }
   const m = /^(Senior colleague|Colleague|Manager)\s+at\s+(.+)$/i.exec(raw);
   if (!m) return raw;
@@ -844,7 +860,7 @@ function marryNpcPartner(S, person, partner, { polygamy = false, place = null, m
       : `Your ${kin} ${person.firstName} married ${partner.fullName} in ${weddingPlace}.${movedAbroadTo ? ` ${person.firstName} is moving to ${countryNameInSentence(movedAbroadTo)} to build their life together.` : ''}`,
     'relationship'
   );
-  queueScene(S, buildNpcWeddingScene(S, { personId: person.id, partnerId: partner.id, place: weddingPlace, giftCost: npcWeddingGiftCost(S), country: S.country, year: S.year, kin, polygamy }));
+  queueScene(S, buildNpcWeddingScene(S, { personId: person.id, partnerId: partner.id, place: weddingPlace, giftCost: npcWeddingGiftCost(S), country: S.country, year: S.year, month: S.month, kin, polygamy })); /* Weak18-D: the wedding month rides the invite so the queue can age the card */
   if (polygamy && firstWifeId && firstWifeId !== partner.id) {
     const firstWife = S.people[firstWifeId];
     if (firstWife && firstWife.alive) {
@@ -1080,8 +1096,8 @@ function npcDivorce(S, person) {
   spouse.maritalStatus = spouse.spouseIds.length ? 'married' : 'divorced';
   person.spouseBond = person.spouseIds.length ? person.spouseBond : null;
   spouse.spouseBond = spouse.spouseIds.length ? spouse.spouseBond : null;
-  if (spouse.role === 'in-law') spouse.relationLabel = `Ex-${spouse.relationLabel}`;
-  if (person.role === 'in-law') person.relationLabel = `Ex-${person.relationLabel}`;
+  if (spouse.role === 'in-law' && !/^Ex-/i.test(String(spouse.relationLabel || ''))) spouse.relationLabel = `Ex-${spouse.relationLabel}`;
+  if (person.role === 'in-law' && !/^Ex-/i.test(String(person.relationLabel || ''))) person.relationLabel = `Ex-${person.relationLabel}`;
   /* The partner record ends with the marriage, on both sides, so no later
      gate reads a divorced couple as partnered. A husband still married to
      another wife keeps that record (setNpcPartnerStage would overwrite
@@ -1651,13 +1667,26 @@ export function npcDeathCause(S, person) {
 export function deathSentence(person, roleLabel) {
   const recordName = [person?.firstName, person?.familyName].filter(Boolean).join(' ').trim();
   const name = recordName || String(person?.fullName || 'Someone close').trim();
-  const label = String(roleLabel || '').trim().replace(/^your\s+/i, '');
-  /* "Recruiter, Acme" reads "recruiter at Acme"; "Your mother" reads "mother" */
-  const words = label ? label.replace(/^([^,]+), (.+)$/, '$1 at $2') : '';
-  const who = words ? `${name}, your ${words[0].toLowerCase()}${words.slice(1)},` : name;
+  const label = String(roleLabel || '').trim().replace(/^your\s+/i, '').replace(/^(?:Ex-)+/i, 'Ex-');
+  /* "Recruiter, Acme" reads "recruiter at Acme"; "Your mother" reads
+     "mother". Weak18-E: lower-casing only the first letter read "your
+     nada's Father" and "your ex-Brother-in-law". Kin and title words go
+     lower case through the whole label; a person's name in a possessive
+     ("Nada's father") and an employer's name keep their capitals. */
+  const TITLE_WORDS = new Set(['ex','brother','sister','father','mother','son','daughter','husband','wife','spouse','partner','friend','colleague','manager','senior','former','university','peer','uncle','aunt','cousin','nephew','niece','grandson','granddaughter','grandfather','grandmother','acquaintance','family','neighbour','neighbor','boss','mentor','teacher','student','recruiter','in','law','live','stepfather','stepmother','stepson','stepdaughter']);
+  const labelInSentence = s => s.split(/\s+/).map((w, i) => {
+    if (/^[A-Za-z][a-z]+'s$/.test(w)) return w.charAt(0).toUpperCase() + w.slice(1); /* Nada's, even from a lower-case record */
+    if (i > 0 && w === 'at') return w;
+    return w.split('-').map(part => TITLE_WORDS.has(part.toLowerCase()) ? part.toLowerCase() : (i === 0 ? part.toLowerCase() : part)).join('-');
+  }).join(' ');
+  const words = label ? labelInSentence(label.replace(/^([^,]+), (.+)$/, '$1 at $2')) : '';
+  const who = words ? `${name}, your ${words},` : name;
   const age = Number(person?.age);
   const at = Number.isFinite(age) && age >= 1 ? ` at ${Math.round(age)}` : '';
-  const cause = person?.deathCause ? ` from ${String(person.deathCause).toLowerCase()}` : '';
+  /* COPD stays COPD and Alzheimer's keeps its name in the cause too. */
+  const causeText = String(person?.deathCause || '').trim().split(/\s+/)
+    .map(w => /^[A-Z]{2,}$/.test(w) || /^[A-Z][a-z]+'s$/.test(w) ? w : w.toLowerCase()).join(' ');
+  const cause = causeText ? ` from ${causeText}` : '';
   return cause ? `${who} died${at}${cause}.` : `${who} died${at}. The cause is not known.`;
 }
 

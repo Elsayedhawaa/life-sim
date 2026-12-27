@@ -6,6 +6,7 @@ import {personMind,rememberChoice} from './personMind.js';
 import {rememberDeed} from './soulEngine.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact,monthsSinceContact,quietSpan} from './socialEnergy.js';
 import {npcVoiceClause} from './npcReaction.js';
+import {REQUEST_WINDOW_MONTHS} from './deadlineGuard.js';
 export const PEOPLE_REQUESTS={call:'Called to catch up.',help:'Could you help me with something? It would take some of your time.',money:'Could you lend a hand with my bills?',illness:'I am unwell. Can you check in?',fallout:'I need to clear the air with you.'};
 
 /* Weak13-B: the ask card is the person speaking (text only, never audio),
@@ -120,7 +121,7 @@ export function tickPeopleAutonomy(S){
      invisible and expired unseen. Clear any old one with no penalty. */
   if(p.role==='boss'){if(m.pending)m.pending=null;continue;}
   if(p.role==='spouse'||S.relations.spouseIds.includes(p.id)||p.age<4)continue;
-  if(m.pending){const expiresAt=m.pending.expiresAt??(m.pending.at+3);if(now>=expiresAt){const kind=m.pending.kind;const waited=now-m.pending.at;p.rel.affection=clamp(p.rel.affection-3);rememberChoice(S,p,kind,'unanswered');m.pending=null;m.lastDecision=now+6;recordJournalCapped(S,`people_request_closed_${p.firstName}` /* by printed name: two people can share it */,[`${p.firstName}'s request waited ${waited>=12?'a year':waited===3?'three months':waited+' month'+(waited===1?'':'s')} without an answer, so it closed unsettled. They will not ask again for a year.`],'relationship',3); /* capped at three per person: the card still shows each closure, the journal does not repeat it for decades */}continue;}
+  if(m.pending){const expiresAt=m.pending.expiresAt??(m.pending.at+REQUEST_WINDOW_MONTHS.people);if(now>=expiresAt){const kind=m.pending.kind;const waited=now-m.pending.at;p.rel.affection=clamp(p.rel.affection-3);rememberChoice(S,p,kind,'unanswered');m.pending=null;m.lastDecision=now+6;recordJournalCapped(S,`people_request_closed_${p.id}`,[`${p.firstName}'s request waited ${waited>=12?'a year':waited+' month'+(waited===1?'':'s')} without an answer, so it closed unsettled. They will not ask again for a year.`],'relationship',2); /* Weak18-D: capped at two per person by id, and the advance stops before the expiry once, so a closure is a choice the player made, not bundle spam */}continue;}
   if(m.noContactUntil&&now<m.noContactUntil)continue;
   if(m.lastDecision!=null&&now-m.lastDecision<6)continue;
   const roll=hashSeed(`${S.seed}|${p.id}|people|${now}`);
@@ -155,17 +156,19 @@ export function tickPeopleAutonomy(S){
    if(need){const amountPlayer=Math.round(convertCurrency(need.amountLocal,need.country,S.country,S.year));if(playerCanSpare(S,amountPlayer))choices.push('money');else need=null;}
    kind=choices[Math.floor(roll/12)%choices.length];}
   const amount=kind==='money'&&need?need.amountLocal:0;
-  /* Childhood turns are yearly: a three-month request made in one yearly
+  /* Childhood turns are yearly: a short request made in one yearly
      turn expired unseen at the next. A child's request waits until the
-     next yearly turn has passed; an adult's waits three months. */
-  const waitMonths=(S.player?.age??18)<18?13:3;
+     next yearly turn has passed. Weak18-D: an adult's waits nine months
+     and the advance bundle stops before it lapses once, because three
+     months inside an eight-month bundle was a guaranteed unseen expiry. */
+  const waitMonths=(S.player?.age??18)<18?REQUEST_WINDOW_MONTHS.peopleChild:REQUEST_WINDOW_MONTHS.people;
   m.pending={kind,at:now,expiresAt:now+waitMonths,amount,country:kind==='money'?need.country:S.country};m.goal=kind;m.lastDecision=now;slots--;
  }
 }
 export function peopleRequestAmount(S,p){const req=p.mind?.pending;return req?.amount&&req.country?Math.round(convertCurrency(req.amount,req.country,S.country,S.year)):0;}
 export function answerPeopleDecision(S,id,accept){
  const p=S.people[id];if(!p?.alive||p.role==='spouse')return{ok:false,msg:'Person unavailable.'};const m=personMind(S,p),req=m.pending;if(!req)return{ok:false,msg:'No request waiting.'};
- if(S.year*12+S.month>=(req.expiresAt??(req.at+3))){m.pending=null;return{ok:false,msg:`That request from ${p.firstName} is no longer waiting. It closed ${req.expiresAt&&req.expiresAt-req.at>3?'without an answer':'after three months without an answer'}.`};}
+ if(S.year*12+S.month>=(req.expiresAt??(req.at+REQUEST_WINDOW_MONTHS.people))){m.pending=null;return{ok:false,msg:`That request from ${p.firstName} is no longer waiting. It closed without an answer.`};}
  const kind=req.kind,abroad=p.residenceCountry&&p.residenceCountry!==S.country;
  if(accept){const amount=peopleRequestAmount(S,p),energy=kind==='call'?1:2;if(kind==='money'&&!amount)return{ok:false,msg:'The request holds no country, so the amount cannot be paid honestly.'};if(S.money.cash<amount)return{ok:false,msg:'Not enough cash.'};const e=checkSocialEnergy(S,energy);if(!e.ok)return e;spendSocialEnergy(S,energy);
  if(amount){walletMove(S,-amount,`Help for ${p.firstName}`,'family');

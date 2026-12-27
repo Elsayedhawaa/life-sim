@@ -249,7 +249,7 @@ export function moveInTogetherCohabitation(S) {
   if (!prof.cohabitationAllowedNow) {
     return { ok: false, msg: `Unmarried cohabitation is not legally/socially permitted in ${countryNameInSentence(S.country)} in ${S.year}. Propose formal engagement instead.` };
   }
-  if (S.housing.mode === 'parents') {
+  if (!maritalHomeStanding(S).ok) {
     return { ok: false, msg: 'Rent or buy your own home on the Real Estate tab before moving in together.' };
   }
   if (partner.relationLabel === 'Live-In Partner') {
@@ -281,6 +281,32 @@ export function moveInTogetherCohabitation(S) {
    you can see is fairer than a gate you discover by failing it — the
    record states the fact, nothing praises or scolds. */
 export const MARRIAGE_INTEGRITY_BAR = 28;
+
+/* Weak18-A: ONE owner for "an independent marital home". Living in the
+   family home that was put in your name is independent — the old check
+   read only housing.mode, so a gifted family flat with a stale 'parents'
+   mode blocked the wedding while the readiness list counted the same
+   deed as steady. A let-out investment flat is not a marital home: the
+   property must be in this country, not rented to someone else, and hold
+   a home unit (owner-occupied, vacant, or the home on record), never a
+   shop alone. */
+export function maritalHomeStanding(S) {
+  const mode = S.housing?.mode;
+  if (mode === 'rent' || mode === 'rented' || mode === 'owned' || mode === 'employer_provided') {
+    return { ok: true, from: mode, name: S.housing.currentHomeName || null };
+  }
+  const home = (S.housing?.properties || []).find(prop => {
+    if (!prop || (prop.country || S.country) !== S.country) return false;
+    if (prop.rentedOut && !prop.ownerOccupied && prop.id !== S.housing.currentHomeId) return false;
+    if (Array.isArray(prop.units) && prop.units.length) {
+      return prop.units.some(u => u && u.kind !== 'shop'
+        && (u.ownerOccupied || !u.rentedOut || u.id === S.housing.currentHomeUnitId));
+    }
+    return prop.kind !== 'shop';
+  });
+  if (home) return { ok: true, from: 'family_home', name: home.name || S.housing.currentHomeName || null };
+  return { ok: false, from: mode || 'parents', name: null };
+}
 
 export function marriageSteadyStanding(S) {
   /* Six-lives: an owned Agami home with no country stamped (legacy
@@ -457,6 +483,14 @@ export function closeStalePartnerThread(S) {
    cooldown. Arranged paths keep their own shorter road. */
 export function proposalGate(S, partner) {
   if (!partner || !partner.alive) return { ok: false, reason: 'Meet a partner first.' };
+  if (partner.role === 'ex_partner' || partner.role === 'ex_spouse') {
+    return { ok: false, reason: `${partner.firstName} is a former partner. There is no proposal to make.` };
+  }
+  if (partner.maritalStatus === 'married'
+    && ((partner.spouseIds || []).some(id => id !== 'player' && S.people[id]?.alive)
+      || (partner.spouseId && partner.spouseId !== 'player'))) {
+    return { ok: false, reason: `${partner.firstName} is married to someone else. There is no proposal to make.` };
+  }
   const nowAbs = S.year * 12 + (S.month || 1);
   const couple = getCoupleForSpouse(S, partner.id);
   let datingSince = partner.courtship?.startedAt ?? (couple?.stage === 'dating' && couple.stageSince ? couple.stageSince.year * 12 + couple.stageSince.month : null);
@@ -479,13 +513,58 @@ export function proposalGate(S, partner) {
   return { ok: true, monthsDating, needMonths, reason: '' };
 }
 
+/* Weak18-A: a proposal stopped by a fixable obstacle (no steady work yet,
+   military papers, the screening cash) is not a closed thread. The
+   obstacle is recorded on the partner, the courtship stays open, and when
+   the obstacle is gone the marriage question is offered again — the old
+   card set a flat six-month cooldown whatever the refusal was, so getting
+   the job a month later changed nothing the player could see. */
+export function proposalObstacleCleared(S, partner) {
+  const ob = partner?.proposalObstacle;
+  if (!ob) return false;
+  if (ob.kind === 'steady') return marriageSteadyStanding(S).ok;
+  if (ob.kind === 'military') return marriageMilitaryStanding(S).ok;
+  if (ob.kind === 'integrity') return marriageIntegrityStanding(S).ok;
+  if (ob.kind === 'cash') return S.money.cash >= engagementQuote(S, ob.tier || 'standard').upfrontPlayerCost;
+  return false;
+}
+function recordProposalObstacle(S, partner, kind, extra = {}) {
+  partner.proposalObstacle = { kind, at: S.year * 12 + (S.month || 1), ...extra };
+  return { obstacle: kind };
+}
+
 /* Propose Formal Engagement — Enforces Country Customs, Wali Vetting, Medical Screening & Mixed-Marriage Permits! */
 export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) {
+  /* Weak18-on-main: the married-elsewhere / former-partner refusal is
+     read before main's stale-thread close, so the engine refuses in
+     the same sentence proposalGate locks the button with; a dead
+     partner keeps main's truthful stale sentence below. */
+  const recordedPartner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
+  if (recordedPartner?.alive) {
+    const gate = proposalGate(S, recordedPartner);
+    if (!gate.ok && /married to someone else|former partner/.test(gate.reason || '')) {
+      const wasEx = recordedPartner.role === 'ex_partner' || recordedPartner.role === 'ex_spouse';
+      closeStalePartnerThread(S); /* the thread still closes once, as main audit item 3 pinned */
+      return { ok: false, msg: gate.reason.replace('There is no proposal to make.', wasEx ? 'Meet again properly first, if they are willing.' : 'There is no proposal to make.') };
+    }
+  }
   const stale = closeStalePartnerThread(S);
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
   if (!partner || !partner.alive) return { ok: false, msg: stale
     ? (stale.alive ? `${stale.firstName} has moved on. That proposal is no longer open; meet someone new when you are ready.` : `${stale.firstName} has died. That proposal is closed.`)
     : 'Meet a partner first.' };
+  /* Weak18-A: never propose to someone married to somebody else, or to a
+     former partner a stale record still points at. A dead partner is
+     already refused above; these two were not. */
+  const marriedElsewhere = partner.maritalStatus === 'married'
+    && ((partner.spouseIds || []).some(id => id !== 'player' && S.people[id]?.alive)
+      || (partner.spouseId && partner.spouseId !== 'player'));
+  if (marriedElsewhere) {
+    return { ok: false, msg: `${partner.firstName} is married to someone else. There is no proposal to make.` };
+  }
+  if (partner.role === 'ex_partner' || partner.role === 'ex_spouse') {
+    return { ok: false, msg: `${partner.firstName} is a former partner. Meet again properly first, if they are willing.` };
+  }
   /* Already engaged (or married) to this same person: proposing again
      charged the shabka and the medical fee a second time and presented
      the gold twice. A new partner on the polygamy path has no such
@@ -528,7 +607,8 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     if (!integrityStanding.ok && wali.traits.traditionalism >= 60) {
       return {
         ok: false,
-        msg: `${wali.firstName} hesitated after asking around the neighbourhood about your reputation. Build community Integrity & Reputation first.`
+        msg: `${wali.firstName} hesitated after asking around the neighbourhood about your reputation. Build community Integrity & Reputation first.`,
+        ...recordProposalObstacle(S, partner, 'integrity')
       };
     }
     const steadyStanding = marriageSteadyStanding(S);
@@ -536,14 +616,16 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     if (!steadyStanding.ok) {
       return {
         ok: false,
-        msg: `${wali.firstName} (${partner.firstName}'s father) refused Al-Fatiha: "Stabilize your job, enterprise, or home deed before asking for my daughter’s hand."`
+        msg: `${wali.firstName} (${partner.firstName}'s father) refused Al-Fatiha: "Stabilize your job, enterprise, or home deed before asking for my daughter’s hand."`,
+        ...recordProposalObstacle(S, partner, 'steady')
       };
     }
     const militaryStanding = marriageMilitaryStanding(S);
     if (militaryStanding.relevant && !militaryStanding.ok) {
       return {
         ok: false,
-        msg: `${wali.firstName} insisted you clarify or finish your military service certificate first.`
+        msg: `${wali.firstName} insisted you clarify or finish your military service certificate first.`,
+        ...recordProposalObstacle(S, partner, 'military')
       };
     }
     if (S.country === 'egy' && !signQaima && wali.traits.traditionalism >= (highStanding ? 78 : 52)) {
@@ -622,7 +704,8 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   if (S.money.cash < upfrontPlayerCost) {
     return {
       ok: false,
-      msg: `Need ${formatMoney(upfrontPlayerCost, S.country)} in cash for ${prof.hasShabkaGold ? `${shabkaGrams}g 21K gold Shabka` : 'engagement ring'}${medicalFee ? ' + premarital medical screening' : ''}.`
+      msg: `Need ${formatMoney(upfrontPlayerCost, S.country)} in cash for ${prof.hasShabkaGold ? `${shabkaGrams}g 21K gold Shabka` : 'engagement ring'}${medicalFee ? ' + premarital medical screening' : ''}.`,
+      ...recordProposalObstacle(S, partner, 'cash', { tier: tierKey })
     };
   }
 
@@ -665,6 +748,9 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
   couple.money.engagementRingReceivedLocal = quote.ringReceivedLocal||0;
   couple.money.engagementMedicalPaidLocal = medicalFee;
   couple.money.engagementGoldReturnedLocal = 0;
+  couple.money.moneyCountry = S.country;
+  couple.money.engagementCountry = S.country;
+  couple.money.originalMoney = null;
   couple.engagementStartedAt = { year: S.year, month: S.month };
   couple.money.regime = prof.propertyRegime || null;
   if (wali && !S.relations.inLawIds.includes(wali.id)) S.relations.inLawIds.push(wali.id);
@@ -711,6 +797,7 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     `Officially engaged to ${partner.fullName}! ${terms.join(' ')}${medicalNote}`,
     'milestone'
   );
+  partner.proposalObstacle = null;
   return { ok: true, msg: `Engaged to ${partner.fullName}! ${terms.join(' ')}` };
 }
 
@@ -816,7 +903,7 @@ export function engagementConsentStanding(S) {
      parents years in is the strain. Where cohabitation is recognised, the
      same address is ordinary life and counts for nothing. */
   const homeExpected = !!(prof.hasMahr && !prof.cohabitationAllowedNow);
-  if (S.housing.mode === 'parents' && homeExpected) {
+  if (!maritalHomeStanding(S).ok && homeExpected) {
     add('housing', months >= 12 ? 2 : 1, 'there is still no independent marital home');
     if ((traits.traditionalism ?? 50) >= 70) add('expectations', 1, `${partner.firstName}'s family expects the home settled before the contract`);
   }
@@ -938,18 +1025,27 @@ function cancelEngagementConsent(S, standing) {
   if (partner.waliId) S.relations.inLawIds = (S.relations.inLawIds || []).filter(id => id !== partner.waliId);
   /* No stale card may marry them, charge them, or pay help for them later. */
   const stale = (scene) => scene && (scene.courtshipDecision?.id === partner.id
+    || scene.weddingCard?.partnerId === partner.id
+    || scene.npcProposal?.partnerId === partner.id
     || (scene.key === 'family_wedding' && S.familyFortune?.weddingOffer?.partnerId === partner.id));
   S.sceneQueue = (S.sceneQueue || []).filter(scene => !stale(scene));
   if (stale(S.activeScene)) S.activeScene = null;
   if (S.familyFortune?.weddingOffer?.partnerId === partner.id) S.familyFortune.weddingOffer = null;
   if (S.familyFortune?.weddingPledge?.partnerId === partner.id) S.familyFortune.weddingPledge = null;
 
+  /* Weak18-C: the shabka was paid in the money of the country it was
+     presented in, and that record does not convert on a move. The refund
+     converts once, here: 120,000 EGP of shabka returned in London is its
+     GBP value, never 120,000 GBP. The returned total stays in the
+     original money, beside the paid total it is subtracted from. */
   const goldPaid = Math.max(0, Math.round(couple?.money?.engagementGoldPaidLocal || 0));
   const alreadyReturned = Math.max(0, Math.round(couple?.money?.engagementGoldReturnedLocal || 0));
-  const refund = Math.max(0, goldPaid - alreadyReturned);
+  const refundOriginal = Math.max(0, goldPaid - alreadyReturned);
+  const paidCountry = couple?.money?.engagementCountry || couple?.country || S.country;
+  const refund = refundOriginal > 0 ? Math.round(convertCurrency(refundOriginal, paidCountry, S.country, S.year)) : 0;
   if (refund > 0) {
     walletMove(S, refund, `Engagement ${(couple?.money?.shabkaGrams || 0) > 0 ? 'Shabka' : 'ring'} returned by ${partner.firstName}`, 'family');
-    if (couple) couple.money.engagementGoldReturnedLocal = alreadyReturned + refund;
+    if (couple) couple.money.engagementGoldReturnedLocal = alreadyReturned + refundOriginal;
   }
   const contractBits = [];
   if ((couple?.money?.mahrPrompt || 0) > 0 || (couple?.money?.mahrDeferred || 0) > 0) contractBits.push('no Mahr was charged');
@@ -957,7 +1053,7 @@ function cancelEngagementConsent(S, standing) {
   const moneyLine = [
     'No wedding was charged',
     ...contractBits,
-    refund > 0 ? `the ${formatMoney(refund, S.country)} paid for the engagement gold/ring was returned` : ''
+    refund > 0 ? `the ${formatMoney(refund, S.country)}${paidCountry !== S.country ? ` (${formatMoney(refundOriginal, paidCountry)} as paid)` : ''} paid for the engagement gold/ring was returned` : ''
   ].filter(Boolean).join('; ') + '.';
 
   rememberDeed(S, partner, 'breakup', `Called off the wedding: ${strongest?.line || 'consent withdrawn'}.`, { weight: 3 });
@@ -1395,7 +1491,7 @@ export function weddingCostQuote(S, venueId = null) {
   const venue = prof.venues2026.find(v => v.id === venueId) || prof.venues2026[0];
   const venueCost = eraLocalCost(venue.cost, S.country, S.year);
   const mahrPromptDue = S.player.gender === 'm' ? (eng.mahrPrompt || 0) : 0;
-  const rawFurnishNeed = (S.housing.mode !== 'parents' && prof.hasQaimaList)
+  const rawFurnishNeed = (maritalHomeStanding(S).ok && prof.hasQaimaList)
     ? Math.round(eraLocalCost(cObj.monthlyBasket2026.rentStandard * 2.5, S.country, S.year) * (1 - (prof.gehazBrideSharePct || 0.3)))
     : 0;
   /* Causal Gehaz Chain: rooms already furnished on your 3D Home Blueprint reduce remaining setup cost! */
@@ -1461,7 +1557,7 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
   const cObj = getCountry(S.country);
 
   /* Marital Housing Requirement in Egypt, Saudi & UAE! */
-  if (['egy', 'sau', 'uae'].includes(S.country) && S.housing.mode === 'parents') {
+  if (['egy', 'sau', 'uae'].includes(S.country) && !maritalHomeStanding(S).ok) {
     return {
       ok: false,
       msg: `Independent marital housing is required before the wedding in ${cObj.name}, rent or buy an independent home on the Real Estate tab first!`
@@ -1513,6 +1609,14 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
 
   partner.role = 'spouse';
   partner.relationLabel = partner.gender === 'f' ? 'Wife' : 'Husband';
+  /* Weak18-A: only now is her father a father-in-law, and the record says
+     so from the wedding, not from the introduction. */
+  const waliNow = partner.waliId ? S.people[partner.waliId] : null;
+  if (waliNow) {
+    waliNow.relationLabel = 'Father-in-law';
+    if (!S.relations.inLawIds.includes(waliNow.id)) S.relations.inLawIds.push(waliNow.id);
+  }
+  if (S.marriage.weddingCardOfferedFor?.partnerId === partner.id) S.marriage.weddingCardOfferedFor = null;
   partner.residenceCountry = S.country;
   partner.city = S.city;
 
@@ -1684,6 +1788,156 @@ export function restoreChildrenStanceScene(S, saved) {
    Nothing is forced, children stay on their own consent systems, and
    country marriage law and polygamy rules are untouched (an additional
    spouse remains player-initiated through the existing path). */
+/* Weak18-A: the next step, in one sentence, from the record — the
+   marriage panel prints it at the top and the wedding card repeats it, so
+   a player who got engaged is never left hunting for where the wedding
+   lives. */
+export function marriageNextStep(S) {
+  if (!S || S.player.age < 18) return null;
+  const partner = S.relations?.partnerId ? S.people?.[S.relations.partnerId] : null;
+  const spouses = (S.relations?.spouseIds || []).map(id => S.people?.[id]).filter(x => x && x.alive);
+  const eng = S.marriage?.engagement;
+  if (eng) {
+    const fiance = S.people?.[eng.partnerId];
+    if (!fiance || !fiance.alive) return null;
+    const couple = getCoupleForSpouse(S, fiance.id);
+    const since = couple?.engagementStartedAt || (couple?.stage === 'engaged' ? couple.stageSince : null);
+    const months = since ? S.year * 12 + S.month - (since.year * 12 + since.month) : 99;
+    if (months < 2) return `Next step: you and ${fiance.firstName} are engaged. Wedding venues open after two months of engagement, on this panel.`;
+    if (['egy', 'sau', 'uae'].includes(S.country) && !maritalHomeStanding(S).ok) {
+      return `Next step: an independent home comes before the wedding. Rent or buy one on the Real Estate tab, then choose a venue on this panel.`;
+    }
+    const quote = weddingCostQuote(S);
+    const cheapest = quote ? Math.min(...quote.venues.map(v => Math.max(0, v.netCashNeeded))) : 0;
+    if (cheapest > S.money.cash) {
+      return `Next step: the cheapest wedding here needs ${formatMoney(cheapest, S.country)} in cash after gifts, and you hold ${formatMoney(S.money.cash, S.country)}. Save the difference, then choose a venue on this panel.`;
+    }
+    return `Next step: choose a wedding venue on this panel and marry ${fiance.firstName}. The cheapest needs ${formatMoney(cheapest, S.country)} in cash after gifts.`;
+  }
+  if (partner && partner.alive) {
+    if (partner.proposalObstacle && !proposalObstacleCleared(S, partner)) {
+      const what = { steady: 'steady work, a business, or a home in your name', military: 'your military service certificate settled', integrity: 'a better name in the neighbourhood', cash: 'the engagement money in cash' }[partner.proposalObstacle.kind] || 'that settled';
+      return `Next step: the proposal to ${partner.firstName} waits on ${what}. The courtship stays open, and the question comes back when that is settled.`;
+    }
+    if (partner.proposalObstacle && proposalObstacleCleared(S, partner)) {
+      return `Next step: what stopped the proposal to ${partner.firstName} is settled. You can propose on this panel now.`;
+    }
+    const gate = proposalGate(S, partner);
+    if (!gate.ok) return `Next step: ${gate.reason}`;
+    return `Next step: you can propose to ${partner.firstName} on this panel, or keep seeing each other.`;
+  }
+  if (spouses.length) return null;
+  return 'Next step: meet someone through friends, a family introduction, or a dating app where the era has them. Meeting is not a promise.';
+}
+
+function npcProposalSceneCurrent(S, partnerId) {
+  const partner = S.people?.[partnerId];
+  return !!(partner && partner.alive && S.relations.partnerId === partnerId
+    && !S.marriage?.engagement
+    && !(S.relations.spouseIds || []).some(id => S.people?.[id]?.alive)
+    && partner.role !== 'ex_partner' && partner.role !== 'ex_spouse'
+    && !(partner.maritalStatus === 'married'
+      && ((partner.spouseIds || []).some(id => id !== 'player' && S.people[id]?.alive)
+        || (partner.spouseId && partner.spouseId !== 'player'))));
+}
+
+/* Weak18-A: the proposal card is about one named person. Its choices
+   re-check that person is still the partner, alive and unmarried, before
+   acting — a stale card used to propose to whoever the current partner
+   happened to be, under the old partner's name. */
+export function buildNpcProposalScene(S, partnerId, { reoffer = false } = {}) {
+  if (!npcProposalSceneCurrent(S, partnerId)) return null;
+  const partner = S.people[partnerId];
+  const now = S.year * 12 + S.month;
+  const startedAt = partner.courtship?.startedAt;
+  const monthsTogether = startedAt != null ? now - startedAt : 0;
+  const obstacleWord = { steady: 'the steady work that was asked for is there now', military: 'your military papers are settled now', integrity: 'your name in the neighbourhood stands better now', cash: 'the engagement money is in hand now' }[partner.proposalObstacle?.kind];
+  return {
+    key: `npc_proposal_${partner.id}_${now}`,
+    baseId: 'npc_proposal_talk',
+    recurring: true,
+    npcProposal: { partnerId: partner.id, reoffer: !!reoffer },
+    category: 'family',
+    speakerId: partner.id,
+    title: `${partner.firstName} raises marriage`,
+    text: reoffer
+      ? `${partner.fullName} comes back to the question that was put off: ${obstacleWord || 'what stopped it is settled now'}. ${partner.gender === 'f' ? 'She' : 'He'} is ready to marry if you are. The answer is yours.`
+      : `${partner.fullName} says the two of you have been together ${monthsTogether} months and asks plainly where this is going. ${partner.gender === 'f' ? 'She' : 'He'} is ready to marry if you are. The answer is yours.`,
+    choices: [
+      { label: `Propose to ${partner.firstName} now`, effect: (st) => {
+          if (!npcProposalSceneCurrent(st, partnerId)) { recordJournal(st, `That marriage question was about ${partner.firstName}, and it no longer applies. No proposal was made.`, 'relationship'); return; }
+          const r = proposeEngagement(st);
+          if (r.ok) { st.marriage.npcOpportunityCooldownUntil = st.year * 12 + st.month + 6; recordJournal(st, r.msg, 'relationship'); }
+          else if (r.obstacle) recordJournal(st, `The proposal could not go ahead yet: ${r.msg} The courtship stays open, and the question will come back when that is settled.`, 'relationship');
+          else { st.marriage.npcOpportunityCooldownUntil = st.year * 12 + st.month + 6; recordJournal(st, `The proposal could not go ahead: ${r.msg}`, 'relationship'); }
+        } },
+      { label: 'Not yet, keep dating', effect: (st) => {
+          if (!npcProposalSceneCurrent(st, partnerId)) return;
+          st.marriage.npcOpportunityCooldownUntil = st.year * 12 + st.month + 6;
+          recordJournalCapped(st, `npc_not_ready_${partner.id}`, [`You told ${partner.firstName} you are not ready to marry yet. You keep seeing each other.`], 'relationship', 3);
+        } },
+      { label: 'End the relationship', effect: (st) => {
+          if (!npcProposalSceneCurrent(st, partnerId)) return;
+          st.marriage.npcOpportunityCooldownUntil = st.year * 12 + st.month + 6;
+          courtshipAction(st, partner.id, 'end');
+        } }
+    ]
+  };
+}
+export function restoreNpcProposalScene(S, saved) {
+  const d = saved?.npcProposal;
+  return d ? buildNpcProposalScene(S, d.partnerId, { reoffer: d.reoffer }) : null;
+}
+
+/* Weak18-A: engagement leads to a wedding card. Before, getting engaged
+   changed a panel the player had to find again; nothing offered the
+   wedding, named what it waits on, or pointed at the venues. The card
+   offers the cheapest venue at its quoted cash, the panel for every
+   venue, or waiting — and it is about the fiancé(e) on the record, so a
+   stale card after a breakup or a death marries nobody. */
+export function buildWeddingCardScene(S) {
+  const eng = S.marriage?.engagement;
+  const partner = eng ? S.people?.[eng.partnerId] : null;
+  if (!eng || !partner || !partner.alive) return null;
+  const now = S.year * 12 + S.month;
+  const couple = getCoupleForSpouse(S, partner.id);
+  const since = couple?.engagementStartedAt || (couple?.stage === 'engaged' ? couple.stageSince : null);
+  const months = since ? now - (since.year * 12 + since.month) : 99;
+  const homeNeeded = ['egy', 'sau', 'uae'].includes(S.country) && !maritalHomeStanding(S).ok;
+  const quote = weddingCostQuote(S);
+  const cheapest = quote ? [...quote.venues].sort((a, b) => a.netCashNeeded - b.netCashNeeded)[0] : null;
+  const ready = months >= 2 && !homeNeeded && cheapest && S.money.cash >= Math.max(0, cheapest.netCashNeeded);
+  const choices = [];
+  if (ready) {
+    choices.push({ label: `Hold the wedding at ${cheapest.label} · ${formatMoney(Math.max(0, cheapest.netCashNeeded), S.country)} in cash after gifts`,
+      effect: (st) => {
+        if (st.marriage?.engagement?.partnerId !== partner.id || !st.people?.[partner.id]?.alive) { recordJournal(st, `That wedding card was about ${partner.firstName}, and it no longer applies. No wedding was held.`, 'relationship'); return; }
+        const r = celebrateWedding(st, cheapest.id);
+        recordJournal(st, r.ok ? r.msg : `The wedding could not go ahead: ${r.msg}`, 'relationship');
+      } });
+  }
+  choices.push({ label: 'Choose a venue on the Relationships & Marriage panel',
+    effect: (st) => { st.marriage.weddingCardOfferedFor = { partnerId: partner.id, at: st.year * 12 + st.month }; recordJournal(st, `The wedding venues are on the People tab, under Relationships & Marriage, with every price printed before you choose.`, 'relationship'); } });
+  choices.push({ label: 'Not yet, keep the engagement going',
+    effect: (st) => { st.marriage.weddingCardOfferedFor = { partnerId: partner.id, at: st.year * 12 + st.month }; recordJournal(st, `You and ${partner.firstName} are in no rush. The engagement stands, and the wedding can wait.`, 'relationship'); } });
+  return {
+    key: `wedding_card_${partner.id}_${now}`,
+    baseId: 'wedding_card',
+    recurring: true,
+    weddingCard: { partnerId: partner.id },
+    category: 'family',
+    speakerId: partner.id,
+    title: `The wedding with ${partner.firstName}`,
+    text: `${marriageNextStep(S) || `You and ${partner.firstName} are engaged.`} Nothing is charged until you choose a venue.`,
+    choices
+  };
+}
+export function restoreWeddingCardScene(S, saved) {
+  const d = saved?.weddingCard;
+  if (!d || S.marriage?.engagement?.partnerId !== d.partnerId) return null;
+  return buildWeddingCardScene(S);
+}
+
 export function maybeNpcRelationshipOpportunity(S) {
   if (!S || S.player.age < 18 || S.activeScene) return false;
   const now = S.year * 12 + S.month;
@@ -1694,12 +1948,38 @@ export function maybeNpcRelationshipOpportunity(S) {
     const scene = buildChildrenStanceScene(S, stancePartner.id);
     if (scene) return queueScene(S, scene, true);
   }
-  if (now < (S.marriage.npcOpportunityCooldownUntil || 0)) return false;
   const livingSpouses = (S.relations.spouseIds || []).map(id => S.people[id]).filter(p => p && p.alive);
   const partner = S.relations.partnerId ? S.people[S.relations.partnerId] : null;
   const setCooldown = (months) => { S.marriage.npcOpportunityCooldownUntil = now + months; };
 
-  if (S.marriage.engagement) return false; /* already engaged: raising marriage again only journals a failed proposal, monthly */
+  /* Engaged: offer the wedding card once the engagement is two months
+     old, and again six months after a "not yet" — never monthly. */
+  if (S.marriage.engagement) {
+    const engPartner = S.people?.[S.marriage.engagement.partnerId];
+    if (!engPartner || !engPartner.alive) return false;
+    const couple = getCoupleForSpouse(S, engPartner.id);
+    const since = couple?.engagementStartedAt || (couple?.stage === 'engaged' ? couple.stageSince : null);
+    const months = since ? now - (since.year * 12 + since.month) : 99;
+    if (months < 2) return false;
+    const offered = S.marriage.weddingCardOfferedFor;
+    if (offered && offered.partnerId === engPartner.id && now - offered.at < 6) return false;
+    const scene = buildWeddingCardScene(S);
+    if (!scene) return false;
+    const queued = queueScene(S, scene, true);
+    if (queued) S.marriage.weddingCardOfferedFor = { partnerId: engPartner.id, at: now };
+    return queued;
+  }
+
+  /* An obstacle that is gone re-offers the question at once: no chance
+     roll and no leftover cooldown stands between the job and the ask. */
+  if (partner && partner.alive && livingSpouses.length === 0
+      && partner.proposalObstacle && proposalObstacleCleared(S, partner)
+      && proposalGate(S, partner).ok) {
+    const scene = buildNpcProposalScene(S, partner.id, { reoffer: true });
+    return scene ? queueScene(S, scene, true) : false;
+  }
+
+  if (now < (S.marriage.npcOpportunityCooldownUntil || 0)) return false;
   if (!partner && livingSpouses.length === 0) {
     if (!chance(S, 0.08)) return false;
     const family = chance(S, 0.5);
@@ -1727,28 +2007,16 @@ export function maybeNpcRelationshipOpportunity(S) {
     const affection = partner.rel?.affection ?? 0;
     if (monthsTogether < 12 || affection < 70) return false;
     if (!chance(S, 0.15)) return false;
-    return queueScene(S, {
-      key: `npc_proposal_${partner.id}_${now}`,
-      baseId: 'npc_proposal_talk',
-      recurring: true,
-      category: 'family',
-      speakerId: partner.id,
-      title: `${partner.firstName} raises marriage`,
-      text: `${partner.fullName} says the two of you have been together ${monthsTogether} months and asks plainly where this is going. ${partner.gender === 'f' ? 'She' : 'He'} is ready to marry if you are. The answer is yours.`,
-      choices: [
-        { label: `Propose to ${partner.firstName} now`, effect: (st) => { setCooldown(6); const r = proposeEngagement(st); recordJournal(st, r.ok ? r.msg : `The proposal could not go ahead: ${r.msg}`, 'relationship'); } },
-        { label: 'Not yet, keep dating', effect: () => { setCooldown(6); recordJournalCapped(S, `npc_not_ready_${partner.id}`, [`You told ${partner.firstName} you are not ready to marry yet. You keep seeing each other.`], 'relationship', 3); } },
-        { label: 'End the relationship', effect: (st) => { setCooldown(6); courtshipAction(st, partner.id, 'end'); } }
-      ]
-    });
+    const scene = buildNpcProposalScene(S, partner.id);
+    return scene ? queueScene(S, scene) : false;
   }
   return false;
 }
 
 /* Monthly Pregnancy, Birth (with Jus Soli vs Jus Sanguinis Citizenship Logic!) & Marital Health */
 export function tickMarriageAndFamilyMonthly(S) {
-  maybeNpcRelationshipOpportunity(S);
   tickEngagementConsent(S);
+  maybeNpcRelationshipOpportunity(S);
   tickCourtship(S);
   tickSpouseAutonomy(S);
   tickChildSchooling(S);
@@ -1782,9 +2050,9 @@ export function tickMarriageAndFamilyMonthly(S) {
       const checkupCost = pregnancyCareQuote(S).checkup;
       if (pregNow.careRoute !== 'public' && S.money.cash >= checkupCost && checkupCost > 0) {
         walletMove(S, -checkupCost, `Pregnancy checkup, month ${monthOfPregnancy}`, 'medical');
-        recordJournal(S, `${motherName} went for the month ${monthOfPregnancy} pregnancy checkup (${formatMoney(checkupCost, S.country)}). The baby is growing as expected.`, 'health');
+        recordJournalCapped(S, `preg_checkup_${pregNow.motherId}`, [`${motherName} went for the month ${monthOfPregnancy} pregnancy checkup (${formatMoney(checkupCost, S.country)}). The baby is growing as expected.`], 'health', 2);
       } else {
-        recordJournal(S, `${motherName} went to the public clinic for the month ${monthOfPregnancy} pregnancy checkup. The baby is growing as expected.`, 'health');
+        recordJournalCapped(S, `preg_checkup_${pregNow.motherId}`, [`${motherName} went to the public clinic for the month ${monthOfPregnancy} pregnancy checkup. The baby is growing as expected.`], 'health', 2);
       }
       if (monthOfPregnancy === 4) {
         const parent = [S.relations.motherId, S.relations.fatherId].map(id => S.people[id]).find(x => x && x.alive);

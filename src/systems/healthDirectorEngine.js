@@ -98,7 +98,7 @@ export function syncChronicCarePlans(S) {
     if (!cond || !cond.chronic || isSeriousCondition(cond.id)) continue;
     if (cond.carePlanStartsPeriod != null && period >= cond.carePlanStartsPeriod) {
       startChronicCarePlan(S, cond, cond.carePlanRoute || 'public');
-      recordJournalCapped(S, 'careplan_started_' + String(cond.label || cond.id).toLowerCase(), [`Your ${String(cond.label || cond.id).toLowerCase()} care plan has started after the public wait. It is managed now, with a review due ${medicalPeriodLabel(cond.carePlanUntilPeriod)}.`], 'health', 3);
+      recordJournalCapped(S, 'careplan_started_' + String(cond.label || cond.id).toLowerCase().replace(/\d+/g,'#'), [`Your ${String(cond.label || cond.id).toLowerCase()} care plan has started after the public wait. It is managed now, with a review due ${medicalPeriodLabel(cond.carePlanUntilPeriod)}.`], 'health', 3);
       changed++;
       continue;
     }
@@ -1892,6 +1892,13 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
   collectDeedCallbacks(S, addOnce);
   if(restoreBaseId)return restoreBuilder?restoreBuilder():null;
 
+  /* Weak18-B: the 60+ will card is a milestone, not a lottery ticket.
+     It used to sit in the random candidate pool, so a 60-year-old
+     with no drafted will could wait years while lesser cards won
+     the draw. When it is due, it is the card. */
+  const willBuilder = candidates.find(b => b.baseId === 'st_sixty_estate_reflection');
+  if (willBuilder) return willBuilder();
+
   /* v2.5: the same roll also draws from the new random-events pool.
      Weighted by pool size, so the total pop-up rate does not change —
      the roll already happened, this only chooses which pool it comes
@@ -1989,13 +1996,13 @@ export function buildDiagnosisScene(S,snapshot){
  if(serious){const r=runDiseaseTreatment(st,c.id,care);if(r.ok)record(st);return;}
  { /* Weak17-on-main: the completed-care line is capped per condition
       like the care-plan lines; the ledger label always records. */
-   st.journalCaps ??= {}; const capKey='care_completed_'+String(c.label||c.id).toLowerCase();
+   st.journalCaps ??= {}; const capKey='care_completed_'+String(c.label||c.id).toLowerCase().replace(/\d+/g,'#');
    if ((st.journalCaps[capKey]||0) >= 3) walletMove(st,-q.costs[care],'Treatment: '+c.label+' at '+q.hospitals[care],'medical');
    else { st.journalCaps[capKey]=(st.journalCaps[capKey]||0)+1;
      moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'}); }
  }c.lastTreatmentPeriod=st.year*12+st.month;
- if(c.chronic&&care==='public'&&st.player.age>=18){/* Weak17-C: public chronic care is cheaper and waits; private starts now. Modelled wait, named on the card. */const wait=publicCareWaitMonths(st);c.managed=false;c.treatmentStatus='untreated';c.carePlanRoute='public';c.carePlanStartsPeriod=st.year*12+st.month+wait;recordJournalCapped(st,'careplan_wait_'+String(c.label||c.id).toLowerCase(),['You are on the public list for '+c.label.toLowerCase()+' care. The plan starts in '+wait+' month'+(wait===1?'':'s')+'; until then it is unmanaged.'],'health',3);}
- else if(c.chronic){c.treatmentStatus='treated';const until=startChronicCarePlan(st,c,care);recordJournalCapped(st,'careplan_treatment_'+String(c.label||c.id).toLowerCase(),['Treatment for '+c.label.toLowerCase()+' has started. It is managed under a care plan with a review due '+medicalPeriodLabel(until)+'; let the review lapse and it is unmanaged again.'],'health',3);}
+ if(c.chronic&&care==='public'&&st.player.age>=18){/* Weak17-C: public chronic care is cheaper and waits; private starts now. Modelled wait, named on the card. */const wait=publicCareWaitMonths(st);c.managed=false;c.treatmentStatus='untreated';c.carePlanRoute='public';c.carePlanStartsPeriod=st.year*12+st.month+wait;recordJournalCapped(st,'careplan_wait_'+String(c.label||c.id).toLowerCase().replace(/\d+/g,'#'),['You are on the public list for '+c.label.toLowerCase()+' care. The plan starts in '+wait+' month'+(wait===1?'':'s')+'; until then it is unmanaged.'],'health',3);}
+ else if(c.chronic){c.treatmentStatus='treated';const until=startChronicCarePlan(st,c,care);recordJournalCapped(st,'careplan_treatment_'+String(c.label||c.id).toLowerCase().replace(/\d+/g,'#'),['Treatment for '+c.label.toLowerCase()+' has started. It is managed under a care plan with a review due '+medicalPeriodLabel(until)+'; let the review lapse and it is unmanaged again.'],'health',3);}
  else if(care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
  record(st);}}));
  /* Weak-A repetition cap: the same condition can onset more than three

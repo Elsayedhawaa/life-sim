@@ -1,5 +1,5 @@
 import {clamp,hashSeed} from '../core/rng.js';
-import {recordJournal,walletMove,queueScene,MONTH_NAMES} from '../core/schema.js';
+import {recordJournal,recordJournalCapped,walletMove,queueScene,MONTH_NAMES} from '../core/schema.js';
 import {eraSalary,eraLocalCost} from '../data/economy.js';
 import {getCountry,formatMoney} from '../data/countries.js';
 import {personMind,rememberChoice,tryingWithSpouse,setTryingWithSpouse} from './personMind.js';
@@ -79,7 +79,7 @@ export function tickSpouseUntoldSpending(S){
   walletMove(S,-cost,`${sp.firstName} bought ${thing}`, 'family');
   sp.untoldSpendingAt=now;
   sp.untoldSpending=[...(sp.untoldSpending||[]),{year:S.year,month:S.month,thing,costLocal:cost}];
-  recordJournal(S,`You saw it in the ledger: ${sp.firstName} bought ${thing} for ${formatMoney(cost,S.country)} without asking first.`,'family');
+  recordJournalCapped(S,`spouse_untold_${sp.id}_${thing}`,[`You saw it in the ledger: ${sp.firstName} bought ${thing} for ${formatMoney(cost,S.country)} without asking first.`],'family',2); /* Weak18-on-main journal cap: same untold purchase line at most twice per spouse and thing */
  }
 }
 export function tickSpouseAutonomy(S){
@@ -87,7 +87,7 @@ export function tickSpouseAutonomy(S){
  const now=S.year*12+S.month;
  for(const id of S.relations.spouseIds||[]){const sp=S.people[id];if(!sp?.alive){if(sp?.mind?.pending)sp.mind.pending=null;continue;}const m=personMind(S,sp),r=sp.relationshipProgress??={stage:'together'};
  if(m.pending?.kind==='boundary'&&m.pending.reason==='distance'&&monthsSinceContact(S,sp)<3){m.pending=null;continue;}
- if(m.pending){if(now-m.pending.at>=3){const kind=m.pending.kind;sp.rel.trust=clamp(sp.rel.trust-4);rememberChoice(S,sp,kind,'unanswered');m.pending=null;m.lastDecision=now+6;recordJournal(S,`${sp.firstName} waited three months for an answer about ${kind.replaceAll('_',' ')}, so it closed unsettled. It will not come up again for a year.`,'family');}continue;}
+ if(m.pending){if(now-m.pending.at>=3){const kind=m.pending.kind;sp.rel.trust=clamp(sp.rel.trust-4);rememberChoice(S,sp,kind,'unanswered');m.pending=null;m.lastDecision=now+6;recordJournalCapped(S,`spouse_waited_${sp.id}_${kind}`,[`${sp.firstName} waited three months for an answer about ${kind.replaceAll('_',' ')}, so it closed unsettled. It will not come up again for a year.`],'family',2);}continue;}
  if(m.lastDecision!=null&&now-m.lastDecision<6)continue;
  const hash=hashSeed(`${S.seed}|${sp.id}|spouse|${now}`);
  // Spread initiative over time rather than asking every spouse on one date.
@@ -161,7 +161,7 @@ export function answerSpouseDecision(S,id,accept){
  if(accept&&kind==='reconcile')sp.rel.resentment=clamp((sp.rel.resentment||0)-12);
  rememberChoice(S,sp,kind,accept?'agreed':'declined');m.pending=null;
  const said={career:'sharing the bills now that work has started',kids:'trying for a child',no_kids:'not having a child',budget:'cutting household spending',move:'moving into the other home',spending:'the purchase for the house',boundary:'making time to talk',reconcile:'trying again'}[kind]||kind.replaceAll('_',' ');
- recordJournal(S,accept?`You agreed with ${sp.firstName} about ${said}.`:`You did not agree with ${sp.firstName} about ${said}.`,'family');
+ recordJournalCapped(S,`spouse_answer_${sp.id}_${kind}_${accept?'yes':'no'}`,[accept?`You agreed with ${sp.firstName} about ${said}.`:`You did not agree with ${sp.firstName} about ${said}.`],'family',2);
  return{ok:true,msg:accept?`Agreed with ${sp.firstName} about ${said}.`:`Not agreed. ${sp.firstName} heard the no.`};
 }
 
@@ -178,7 +178,7 @@ export function buildSpouseConversation(S,id,at){
  return{key:`spouse_talk_${id}_${at}`,baseId:`spouse_talk_${id}_${at}`,spouseConversation:{id,at},category:'relationship',title:`${p.firstName} Wants to Talk · ${MONTH_NAMES[at%12===0?11:at%12-1].slice(0,3)} ${Math.floor((at-1)/12)}`,text:trust?trustLines[variant]:timeLines[variant],choices:[
  {label:'Make time to talk',available:()=>checkSocialEnergy(S,3).ok,effect:st=>{if(spouseConversationCurrent(st,snapshot))answerSpouseDecision(st,id,true);}},
  {label:'Not this month',effect:st=>{if(spouseConversationCurrent(st,snapshot))answerSpouseDecision(st,id,false);}},
- {label:'Talk tonight, briefly, and set a longer time',available:()=>checkSocialEnergy(S,1).ok,effect:st=>{if(!spouseConversationCurrent(st,snapshot))return;const sp=st.people[id];spendSocialEnergy(st,1);noteSocialContact(st,sp);sp.rel.affection=clamp(sp.rel.affection+2);sp.rel.trust=clamp(sp.rel.trust+1);rememberChoice(st,sp,'boundary','talked briefly');personMind(st,sp).pending=null;recordJournal(st,`You talked with ${sp.firstName} tonight, briefly and honestly, and set a longer time to finish the conversation. It was not the whole talk; it was a start.`,'family');}}
+ {label:'Talk tonight, briefly, and set a longer time',available:()=>checkSocialEnergy(S,1).ok,effect:st=>{if(!spouseConversationCurrent(st,snapshot))return;const sp=st.people[id];spendSocialEnergy(st,1);noteSocialContact(st,sp);sp.rel.affection=clamp(sp.rel.affection+2);sp.rel.trust=clamp(sp.rel.trust+1);rememberChoice(st,sp,'boundary','talked briefly');personMind(st,sp).pending=null;recordJournalCapped(st,'spouse_talk_brief_'+id,[`You talked with ${sp.firstName} tonight, briefly and honestly, and set a longer time to finish the conversation. It was not the whole talk; it was a start.`],'family',2);}}
  ]};
 }
 export function restoreSpouseConversation(S,saved){const d=saved?.spouseConversation;return d?buildSpouseConversation(S,d.id,d.at):null;}

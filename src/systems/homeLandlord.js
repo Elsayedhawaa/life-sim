@@ -50,6 +50,13 @@ export function tickHomeLandlord(S) {
   const world = ensureWorld(S);
   const e = world.entities[homeLandlordId(S)];
   if (!e || e.alive === false) return;
+  /* Weak18-C: the landlord belongs to the home and country they let.
+     Leaving the country ends that lease; the old landlord must not review
+     the new country's rent, die into an heir scene for a flat abroad, or
+     chase a moving-out deadline from the old home. The entity stays in
+     the world with its history; only its power over this rent ends. */
+  if (e.country && e.country !== S.country) return;
+  if (S.housing.rentCountry && S.housing.rentCountry !== S.country) return;
 
   /* 1. The yearly rent review: at most one rise a year, inside the
      country's rent regime, always named and explained. */
@@ -154,5 +161,6 @@ export function restoreHomeLandlordScene(S, saved) {
   const dead = world.entities[saved.baseId.slice(SCENE_BASE.length)] || null;
   const heir = world.entities[homeLandlordId(S)];
   if (!dead || !heir || heir.alive === false) return null;
+  if (S.housing?.mode !== 'rent' || (heir.country && heir.country !== S.country)) return null;
   return { ...saved, ...buildHeirScene(S, dead, heir) };
 }

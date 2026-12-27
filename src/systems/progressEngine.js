@@ -192,7 +192,7 @@ export function achievementDescFor(S, id) {
       /* opening pass: the line named no goal. It now names the most recent one that counts. */
       const done = (S?.goals || []).filter(g => g && g.done && goalCountsForMilestone(g)).sort((a, b) => (a.doneYear || 0) - (b.doneYear || 0));
       const g = done[done.length - 1];
-      if (g && g.label) return `Finished your goal: ${g.label}.`;
+      if (g && g.label) return `You finished a life goal: ${String(g.label).charAt(0).toLowerCase() + String(g.label).slice(1)}.`;
     }
     if (id === 'helped_family' && c && c !== 'egy') {
       const local = Math.round(convertCurrency(500_000, 'egy', c, S?.year));
@@ -458,7 +458,12 @@ function grant(S, progress, id) {
     if (!today) return true; /* a past or unknown event is earned without a journal line in this year */
   }
   try {
-    recordJournal(S, `Big moment, ${def.label}: ${achievementDescFor(S, id)}`, 'milestone');
+    /* Weak18-E: the goal line is already a whole sentence naming the
+       goal; wrapping it read "Big moment, Goal Completed: Finished
+       your goal: Earn your own monthly income." */
+    recordJournal(S, id === 'goal_completed'
+      ? achievementDescFor(S, id)
+      : `Big moment, ${def.label}: ${achievementDescFor(S, id)}`, 'milestone');
   } catch (_) {}
   return true;
 }

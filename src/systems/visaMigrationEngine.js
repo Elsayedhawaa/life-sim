@@ -7,7 +7,7 @@ import {closeCollectionsDebt} from './collectionsDebt.js';
 import {endTenancy, clearLivedInMarks, homeSaleQuote, coOwnerSaleSplit, handDepositToNewOwner} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
-import {chargeFamilyEducation,settleLoanOnWithdrawal} from './educationFunding.js';
+import {chargeFamilyEducation,refundFamilyEducation,settleLoanOnWithdrawal} from './educationFunding.js';
 import {narrativeLoanQuote,enrolmentKey,postgradKey} from './narrativeLoans.js';
 import {nextId} from '../core/schema.js';
 /* ============================================================================
@@ -192,6 +192,17 @@ export function pendingApplicationsView(S) {
     /* Weak11-C: no date on the record reads as null, never NaN months. */
     monthsLeft: Number.isFinite(a.readyMonth) ? Math.max(0, a.readyMonth - visaMonthIndex(S)) : null,
     weeks: a.weeks || null, interview: !!a.interview,
+    /* Weak18-C: reserved money is visible money. The view carries the
+       amount, the money it was reserved in, who funded it and what it is
+       for, so the waiting card can print a reserved line instead of the
+       cash simply being gone. */
+    reservedPlayer: Number(a.reservedPlayer) || 0,
+    reservedCountry: a.reservedCountry || a.fromCountry || null,
+    funding: a.funding || a.study?.funding || null,
+    studyUniName: a.study?.uniName || null,
+    studyMajorLabel: a.study?.majorLabel || null,
+    studyCity: a.study?.city || null,
+    studyOriginCity: a.study?.originCity || null,
   }));
 }
 export function visaApplicationBlock(S, key, label) {
@@ -214,18 +225,47 @@ export function lodgeWaitingApplication(S, app) { return lodgeVisaApplication(S,
 /* Withdrawing a waiting application closes it at once; the lodged fee is
    the embassy's, as the application card said, and no refusal cooldown is
    recorded for a withdrawal the player chose. */
+/* Weak18-C: reserved study money is not a fee. It was taken out of cash
+   (or the family's savings) to wait for a decision, and every ending that
+   is not the move itself gives it back to whoever funded it, converted
+   once if the household has since moved. A loan-funded reservation comes
+   back to cash and the loan it came from stays owed, named in the line. */
+export function refundReservedStudyMoney(S, app, why = 'the application did not go ahead') {
+  const reserved = Number(app?.reservedPlayer) || 0;
+  if (!(reserved > 0)) return 0;
+  const from = app.reservedCountry || app.fromCountry || S.country;
+  const funding = app.funding || app.study?.funding || 'self';
+  if (funding === 'parents') {
+    refundFamilyEducation(S, reserved, from);
+    recordJournal(S, `The reserved ${formatMoney(reserved, from)} went back to your family's savings: ${why}.`, 'education');
+    return reserved;
+  }
+  const back = Math.round(convertCurrency(reserved, from, S.country, S.year));
+  walletMove(S, back, 'Study abroad reservation refunded', 'education');
+  recordJournal(S, `The reserved ${formatMoney(reserved, from)} came back${from !== S.country ? ` as ${formatMoney(back, S.country)}` : ''}: ${why}.${funding === 'loan' ? ' The student loan it came from is still owed.' : ''}`, 'education');
+  return back;
+}
 export function withdrawVisaApplication(S, key) {
   const apps = visaApps(S);
   const idx = apps.findIndex(a => a.key === key);
   if (idx < 0) return { ok: false, msg: 'That application is no longer waiting, so there is nothing to withdraw.' };
   const [app] = apps.splice(idx, 1);
   const label = app.label || 'visa';
+  const reserved = Number(app.reservedPlayer) || 0;
+  const refunded = refundReservedStudyMoney(S, app, 'you withdrew the application before a decision');
   /* Weak11-C: a withdrawal is an outcome too. Without this record the
      application vanished from the decisions list and only the journal
      knew it had ever been open. */
-  recordVisaDecision(S, app, 'withdrawn', 'you withdrew it before a decision, and the fee was not returned');
-  recordJournal(S, `Withdrew the ${label} application before a decision. The fee already paid is not returned.`, 'visa');
-  return { ok: true, msg: `Withdrew the ${label} application. The fee already paid is not returned.` };
+  const reason = reserved > 0
+    ? 'you withdrew it before a decision, and the reserved money was refunded'
+    : 'you withdrew it before a decision, and the fee was not returned';
+  recordVisaDecision(S, app, 'withdrawn', reason);
+  recordJournal(S, reserved > 0
+    ? `Withdrew the ${label} application before a decision. The reserved money was refunded; no fee was kept.`
+    : `Withdrew the ${label} application before a decision. The fee already paid is not returned.`, 'visa');
+  return { ok: true, refunded, msg: reserved > 0
+    ? `Withdrew the ${label} application. The reserved ${formatMoney(reserved, app.reservedCountry || S.country)} was refunded.`
+    : `Withdrew the ${label} application. The fee already paid is not returned.` };
 }
 function lodgeVisaApplication(S, app) {
   const interview = app.interviewChance != null ? chance(S, app.interviewChance) : false;
@@ -458,6 +498,12 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
     S.legal.blockedAccount=null;
   }
   closePlayerLease(S);
+  /* Weak18-C: leaving ends the old lease's landlord, rent review and
+     moving-out deadline. None of them follow the household abroad. */
+  S.housing.landlordEntityId = null;
+  S.housing.movingOutByMonth = null;
+  S.housing.movingOutReminded = false;
+  S.housing.oldRent = null;
   convertFinancesOnCountryMove(S, oldCountry, destCountry);
 
   S.country = destCountry;
@@ -507,6 +553,9 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
     S.housing.currentHomeName = studentShare ? 'Shared Bedspace / Room' : `${S.city} Starter Apartment`;
     S.housing.monthlyRent = studentShare ? eraLocalCost(destObj.monthlyBasket2026.rentModest * 0.55, destCountry, S.year) : rentModest;
   }
+  S.housing.rentCountry = destCountry;
+  S.housing.rentIndexedYear = S.year;
+  S.lastHomeRentReviewYear = S.year;
 
   /* The permit being left is kept on the record, not overwritten and
      forgotten: what it was, who sponsored it, and how long it ran. */
@@ -574,6 +623,14 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
         }
         continue;
       }
+      /* Weak18-C: a moving spouse's own savings are household money in
+         the country they were saved in. They convert on the move (and
+         back on a return), so 1,000,000 EGP saved in Cairo is not
+         1,000,000 GBP in London, and the monthly settlement's spouse
+         contribution is taken from savings in the same money it pays in. */
+      if (sp.career && Number(sp.career.savingsLocal) > 0) {
+        sp.career.savingsLocal = Math.round(convertCurrency(sp.career.savingsLocal, oldCountry, destCountry, S.year));
+      }
       sp.residenceCountry = destCountry;
       sp.city = S.city;
       anyFamilyMoved = true;
@@ -605,6 +662,9 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
         anyFamilyStayed = true;
         if (familyPlan.evaluated) recordJournal(S, `${ch.firstName} stayed in ${countryNameInSentence(oldCountry)} with family. The goodbye was its own conversation, not a line in a move.`, 'family');
       } else {
+        if (ch.career && Number(ch.career.savingsLocal) > 0) {
+          ch.career.savingsLocal = Math.round(convertCurrency(ch.career.savingsLocal, oldCountry, destCountry, S.year));
+        }
         ch.residenceCountry = destCountry;
         ch.city = S.city;
         anyFamilyMoved = true;
@@ -934,7 +994,7 @@ export function overseasScholarshipLock(S,dest,level='bachelor'){
   if(!['graduated_high','completed'].includes(S.education.stage))return 'Finish school first: the award reads your secondary marks.';
   if(level!=='bachelor'&&!S.education.degrees.length)return 'A first degree is required for this level.';
   if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))return 'A master’s qualification is required for a doctorate award.';
-  if(!abroadLanguageReady(S))return 'You need an English certificate on your record for this award.';
+  if(!abroadLanguageReady(S))return 'You need an English certificate on your record for this award. Sit IELTS on the Education tab, under Language Certifications (IELTS / Goethe / FSP Medical C1 / TEF); it opens at 17.';
   const marks=S.education.highSchoolScore??0, smarts=Math.round(S.player.vitals.smarts||0);
   if(marks<85||smarts<75)return `Award requires 85+ secondary marks (yours ${marks}) and 75+ smarts (yours ${smarts}).`;
   if(S.education.studyAwards?.[studyAwardKey(S,dest,level)])return 'Already reviewed this country/level award this year.';
@@ -959,13 +1019,19 @@ function finishStudyAbroad(S,q){
     recordJournal(S,'Completed a previously funded study move from an older save. Its original deposit is credited for 6 months; new international budgets apply to new applications only.','education');return;
   }
   if(q.blockedDest>0)S.legal.blockedAccount={kind:'Study living-cost money held aside',country:q.dest,balanceLocal:q.blockedDest,balanceInPlayerLocal:q.blockedDest,monthlyReleaseLocal:Math.round(q.blockedDest/12)};
+  /* Weak18-C: origin city truth. Relocation lands the player in the
+     destination capital first, so enrolling from there journalled a move
+     "from London to Hull" for a student who flew from Alexandria. The
+     university city is set before enrolment, and the city/country the
+     application was made from rides on the record. */
+  S.city=q.city || getCountry(q.dest).cities[0];
   if(q.level==='bachelor'){
     const uni=getUniversitiesFor(q.dest,S.year).find(u=>u.id===q.uniId);
     enrollInUniversity(S,uni,q.majorId,q.scholarshipPct);
-    Object.assign(S.education.university,{annualTuition:q.annualDest,fundingSource:q.funding==='parents'?'family':q.funding,international:true,prepaidMonths:12,elapsedMonths:0,familyMonthsRemaining:12,scholarshipPct:q.scholarshipPct});
+    Object.assign(S.education.university,{annualTuition:q.annualDest,fundingSource:q.funding==='parents'?'family':q.funding,international:true,prepaidMonths:12,elapsedMonths:0,familyMonthsRemaining:12,scholarshipPct:q.scholarshipPct,city:q.city||S.city,originCity:q.originCity||null,originCountry:q.originCountry||null});
   }else{
     S.postgrad??={active:null,completed:[]};
-    S.postgrad.active={tier:q.level==='phd'?'fellowship_phd':'masters_mba',label:`${q.level==='phd'?'PhD':"Master's"} in ${q.majorLabel} · ${q.uniName}`,monthsLeft:q.years*12,totalMonths:q.years*12,feePaid:q.tuitionDest,country:q.dest,international:true,uniId:q.uniId,majorId:q.majorId};
+    S.postgrad.active={tier:q.level==='phd'?'fellowship_phd':'masters_mba',label:`${q.level==='phd'?'PhD':"Master's"} in ${q.majorLabel} · ${q.uniName}`,monthsLeft:q.years*12,totalMonths:q.years*12,feePaid:q.tuitionDest,country:q.dest,international:true,uniId:q.uniId,uniName:q.uniName,city:q.city||S.city,majorId:q.majorId,originCity:q.originCity||null,originCountry:q.originCountry||null};
   }
   /* Weak17-B: the study-abroad loan's deferral binds to the course
      that actually starts, not to any later enrolment. */
@@ -975,8 +1041,7 @@ function finishStudyAbroad(S,q){
       if(q.level==='bachelor'&&S.education.university){loan.deferredFor=enrolmentKey(S.education.university);loan.loanStartElapsed=0;}
       else if(S.postgrad?.active){S.postgrad.active.startedMonth=S.year*12+S.month;loan.deferredPostgradFor=postgradKey(S.postgrad.active);loan.deferredPostgrad=true;}}
   }
-  S.city=q.city || getCountry(q.dest).cities[0]; /* city truth: never keep the old country's city */
-  recordJournal(S,`Started overseas ${q.level} study at ${q.uniName}${q.city?` in ${q.city}`:''}. International university fees funded via ${q.funding}${q.blockedDest>0?'; living-cost money held aside is released monthly':'; living costs are yours to cover'}. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
+  recordJournal(S,`Started overseas ${q.level} study in ${q.majorLabel} at ${q.uniName}${q.city?` in ${q.city}`:''}${q.originCity?`, having come from ${q.originCity}`:''}. International university fees funded via ${q.funding}${q.blockedDest>0?'; living-cost money held aside is released monthly':'; living costs are yours to cover'}. ${q.citizen?'Destination citizenship retained; no student visa required.':'Student residence is temporary, not permanent residency.'}`,'education');
 }
 /* Study abroad waits like every other route: the university issues its
    confirmation first (UK: CAS; Germany: admission + Sperrkonto proof;
@@ -1013,21 +1078,21 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
     finishStudyAbroad(S,after);
     return {ok:true,msg:`Moved to ${countryNameInSentence(destCountry)} for ${q.level} study. University fees paid ${q.level==='bachelor'?'for 12 months':'for the full course'}; living costs continue monthly.`};
   }
-  const app=lodgeVisaApplication(S,{key:'study_abroad',kind:'study',label:`Study abroad: ${q.uni.name}`,destCountry,study:after,reservedPlayer:q.totalPlayer,funding:q.funding,interviewChance:destCountry==='usa'?0.6:0.2});
-  recordJournal(S,`Applied to study at ${q.uni.name}${q.city?` in ${q.city}`:''}. The university issues its ${studyConfirmationName(destCountry)} first, then the ${q.visaName} is decided. A decision is due in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). Fees are reserved, not spent, until then.`,'education');
-  return {ok:true,pending:true,msg:`Application sent to ${q.uni.name}. ${studyConfirmationName(destCountry)} first, then the student visa decision in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). You stay here until it lands.`};
+  const app=lodgeVisaApplication(S,{key:'study_abroad',kind:'study',label:`Study abroad: ${q.uni.name}`,destCountry,study:after,reservedPlayer:q.totalPlayer,reservedCountry:S.country,funding:q.funding,interviewChance:destCountry==='usa'?0.6:0.2});
+  recordJournal(S,`Applied to study ${q.majorLabel} at ${q.uni.name}${q.city?` in ${q.city}`:''}. The university issues its ${studyConfirmationName(destCountry)} first, then the ${q.visaName} is decided. A decision is due in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). ${formatMoney(q.totalPlayer,S.country)} is reserved, not spent, until then; it is refunded if the move does not go ahead.`,'education');
+  return {ok:true,pending:true,reservedPlayer:q.totalPlayer,msg:`Application sent to ${q.uni.name} for ${q.majorLabel}. ${formatMoney(q.totalPlayer,S.country)} reserved. ${studyConfirmationName(destCountry)} first, then the student visa decision in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). You stay here until it lands.`};
 }
 function decideStudyAbroad(S,app){
   const q=app.study;
   const border=checkCanCrossBorder(S);
   const banWords=entryBanWords(S,q.dest);
   if(banWords){
-    if(app.reservedPlayer>0)walletMove(S,app.reservedPlayer,'Study abroad reservation refunded: entry ban','education');
+    refundReservedStudyMoney(S,app,'entry ban');
     recordVisaDecision(S, app, 'refused', banWords); recordJournal(S,`Your study move to ${q.uniName} could not go ahead. ${banWords} The reserved money is refunded.`,'education');
     return;
   }
   if(!border.ok||S.country===q.dest){
-    if(app.reservedPlayer>0)walletMove(S,app.reservedPlayer,'Study abroad reservation refunded: the move could not go ahead','education');
+    refundReservedStudyMoney(S,app,'the move could not go ahead');
     recordVisaDecision(S, app, 'refused', border.ok ? 'you already live there' : border.reason); recordJournal(S,`Your study move to ${q.uniName} could not go ahead (${border.ok?'you already live there':border.reason}). The reserved money is refunded.`,'education');
     return;
   }
@@ -1073,16 +1138,16 @@ export function gulfChannelLock(S, destCountry, channelId) {
   const ch = GULF_ENTRY_CHANNELS.find(c => c.id === channelId);
   if (!ch) return 'Channel not found.';
   if (ch.reqDegree && S.education.degrees.length === 0) {
-    return `${gulfChannelLabel(ch, S.year)} requires a university degree. You have none yet.`;
+    return `${gulfChannelLabel(ch, S.year)} requires a university degree. You have none yet. A degree is earned on the Education tab; the direct and agency channels below do not ask for one.`;
   }
   if (ch.reqExpatContact && !gulfWastaContact(S, destCountry)) {
     return `${gulfChannelLabel(ch, S.year)} needs a friend or relative already living in ${getCountry(destCountry).name} who can put your name in. You know nobody there yet.`;
   }
   if (ch.reqEmployed && !S.career.employed) {
-    return `${gulfChannelLabel(ch, S.year)} requires active employment. You have no job right now.`;
+    return `${gulfChannelLabel(ch, S.year)} requires active employment. You have no job right now. Take a job on the Career tab first, or use a channel that does not transfer you from an employer.`;
   }
   if ((S.career.yearsExperience || 0) < (ch.minExpYears || 0)) {
-    return `Requires at least ${ch.minExpYears} year${ch.minExpYears === 1 ? '' : 's'} of work experience. You have ${(S.career.yearsExperience || 0) ? `${S.career.yearsExperience} year${S.career.yearsExperience === 1 ? '' : 's'}` : 'none yet'}.`;
+    return `Requires at least ${ch.minExpYears} year${ch.minExpYears === 1 ? '' : 's'} of work experience. You have ${(S.career.yearsExperience || 0) ? `${S.career.yearsExperience} year${S.career.yearsExperience === 1 ? '' : 's'}` : 'none yet'}. Years in a job on the Career tab build it; channels asking for fewer years are on this page.`;
   }
   /* A doctor needs the destination licence before any fee is taken,
      named as it was called in this year. The UAE accepts a UK or US

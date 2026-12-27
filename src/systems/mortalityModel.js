@@ -779,6 +779,17 @@ export function annualDeathProbBreakdown(S) {
   return { baseline, accident, ranked, criticalExcess, baselineResidual, total: 1 - survive };
 }
 
+/* Weak18-E: a disease name in a sentence keeps what English keeps:
+   COPD and CKD stay capitals, Alzheimer's keeps its name, and only
+   the ordinary words go lower case ("heart disease"). Lower-casing
+   the whole label read "died of copd" and "of alzheimer's disease". */
+export function diseaseInSentence(label) {
+  return String(label || '').trim().split(/\s+/).map(w =>
+    /^[A-Z]{2,}$/.test(w) ? w
+    : /^[A-Z][a-z]+'s$/.test(w) ? w
+    : w.toLowerCase()).join(' ');
+}
+
 export function rollMortality(S) {
   const age = S.player.age;
   if (age < 20 || S.gameOver) return null;
@@ -795,7 +806,7 @@ export function rollMortality(S) {
     if (excess > 0 && mortChance(S, excess, 'disease', `${cond.id}:${cond.sinceYear ?? ''}`)) {
       const cause = cond.id === 'heart_attack' ? 'of a heart attack'
         : cond.id === 'stroke_recovery' ? 'of a stroke'
-        : `of ${cond.label.toLowerCase()}`;
+        : `of ${diseaseInSentence(cond.label)}`;
       return { died: true, cause };
     }
   }
@@ -806,7 +817,7 @@ export function rollMortality(S) {
     const real = ranked.filter(x => x.p >= 0.01);
     if (real.length) {
       const c = real[0].cond;
-      return { died: true, cause: `of ${c.label.toLowerCase()} after years of failing health` };
+      return { died: true, cause: `of ${diseaseInSentence(c.label)} after years of failing health` };
     }
     return { died: true, cause: 'of organ failure after years of failing health' };
   }
@@ -817,7 +828,7 @@ export function rollMortality(S) {
     const real = ranked.filter(x => x.p >= 0.01);
     if (real.length) {
       const c = real[0].cond;
-      return { died: true, cause: `of ${c.label.toLowerCase()}` };
+      return { died: true, cause: `of ${diseaseInSentence(c.label)}` };
     }
     return { died: true, cause: age >= 75 ? 'peacefully of old age' : 'of a sudden illness' };
   }
@@ -1067,6 +1078,54 @@ const AGING_SIGNS = [
           recordJournal(st, `You nod along to conversations you only half heard, and hope nobody asks your opinion.`, 'health');
         }
       }
+    ])
+  }
+  ,
+  /* Weak18-D: old age is a life, not only a list of symptoms. Three
+     decision cards for the retired years — how the days are spent,
+     what the house asks of the body, and what is written down for
+     whoever comes after. Each choice moves a real field; none invents
+     family the record does not hold. */
+  {
+    id: 'aging_retired_days', title: 'How the Days Go Now',
+    minAge: 62,
+    prob: (S) => (S.career?.retired ? 0.16 : 0),
+    text: (S) => `The week has no shape unless you give it one. The pension arrives, the days pass, and people ask what you do with yourself now, as if the answer should be short.`,
+    choices: () => ([
+      { label: 'Volunteer two mornings a week, somewhere that needs hands',
+        effect: (st) => { st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4); st.player.vitals.health = clamp(st.player.vitals.health + 1); recordJournal(st, `You started volunteering two mornings a week. The days have edges again, and people expect you.`, 'life'); } },
+      { label: 'Mentor someone younger in the work you used to do',
+        effect: (st) => { st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); st.skills.charisma = clamp((st.skills?.charisma ?? 50) + 2); recordJournal(st, `You took a younger worker under your wing. Half of what you know was never written down, and now some of it is.`, 'life'); } },
+      { label: 'Guard the quiet. Walks, tea, no obligations',
+        effect: (st) => { st.player.vitals.stress = clamp(st.player.vitals.stress - 4); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2); recordJournal(st, `You guarded the quiet of retirement: walks, tea, and no obligations you did not choose.`, 'life'); } },
+    ])
+  },
+  {
+    id: 'aging_house_help', title: 'The House Asks More Than It Did',
+    minAge: 74,
+    prob: () => 0.12,
+    text: (S) => `Cleaning, carrying, reaching the high shelf: the house asks the same as it always did, and the body answers slower. Nothing has gone wrong. That is exactly when these decisions are cheapest to make.`,
+    choices: () => ([
+      { label: 'Get regular help in, before it is forced on you',
+        effect: (st) => { st.player.vitals.health = clamp(st.player.vitals.health + 2); st.player.vitals.stress = clamp(st.player.vitals.stress - 3); recordJournal(st, `You arranged regular help in the house while it was still your choice to make. The place runs easier now.`, 'life'); } },
+      { label: 'Rearrange the house around the body you have now',
+        effect: (st) => { st.player.vitals.health = clamp(st.player.vitals.health + 1); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 2); recordJournal(st, `You moved what you use every day within easy reach and let the high shelves go. The house fits you again.`, 'life'); } },
+      { label: 'Manage as you are. You have managed this long',
+        effect: (st) => { st.player.vitals.health = clamp(st.player.vitals.health - 1); recordJournalCapped(st, 'aging_house_manage', [`You decided to manage the house as you are. Some days that is pride, and some days it is just tiredness.`], 'life', 2); } },
+    ])
+  },
+  {
+    id: 'aging_letters', title: 'What Is Written Down',
+    minAge: 78,
+    prob: () => 0.12,
+    text: (S) => `There are things only you know: where papers are, who a photograph shows, why a name in the family carries the weight it does. Written down, they survive you. Unwritten, they are a puzzle for whoever clears the drawers.`,
+    choices: () => ([
+      { label: 'Write it down: papers, photographs, names and stories',
+        effect: (st) => { st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); st.player.vitals.stress = clamp(st.player.vitals.stress - 2); recordJournal(st, `You wrote down where things are and who the photographs show, with the stories attached. The drawers will not be a puzzle.`, 'life'); } },
+      { label: 'Tell it to someone who will remember, while you can',
+        effect: (st) => { st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4); recordJournal(st, `You told the family stories to someone who listened properly. They live in two memories now, not one.`, 'life'); } },
+      { label: 'Leave it. Some things end with a person',
+        effect: (st) => { st.player.vitals.stress = clamp(st.player.vitals.stress + 2); recordJournalCapped(st, 'aging_letters_left', [`You left the unwritten things unwritten. Some of it, you decided, ends with you.`], 'life', 2); } },
     ])
   }
 ];

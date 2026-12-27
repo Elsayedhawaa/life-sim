@@ -168,7 +168,7 @@ export function moneySinkQuote(S, opts = {}) {
   const modeScale = { frugal: 0.35, comfortable: 1, generous: 0.7, lavish: 0.4 }[S.money?.lifestyleMode] ?? 1;
   const incomeCreep = Math.min(income * 0.25, Math.max(0, income - basket * 2) * 0.06);
   const wealthCreep = wealthYears > 10 ? liquid * 0.0015 : 0;
-  add('lifestyle_creep', 'Lifestyle creep beyond your chosen standard',
+  add('lifestyle_creep', 'Extra spending as your income grew',
     Math.max(incomeCreep, wealthCreep) * modeScale,
     'subscriptions, eating out, gifts and upgrades that come with the income');
 

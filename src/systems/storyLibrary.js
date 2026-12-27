@@ -907,33 +907,61 @@ export function collectExtendedLifeScenes(S, addOnce) {
   }
 
   if (age >= 60 && !S.willPlan?.draftedYear) {
+    /* Weak18-B: the card fires at 60+ with or without close family,
+       and its words follow the record. With no living spouse, child,
+       parent or sibling it must not promise to "tell the family" or
+       name "an executor the family trusts": it names the next in
+       line who would actually inherit, or says plainly that nobody
+       close survives and the will is what stops the estate going
+       where the law sends an heirless estate. */
+    const living = (ids) => (ids || []).map(id => S.people?.[id]).filter(x => x && x.alive);
+    const closeFamily = [
+      ...living(S.relations?.spouseIds), ...living(S.relations?.childIds),
+      ...living([S.relations?.fatherId, S.relations?.motherId]),
+      ...living(S.relations?.siblingIds)
+    ];
+    const nextInLine = Object.values(S.people || {}).filter(x => x && x.alive
+      && ['nephew', 'niece', 'grandchild', 'uncle', 'aunt', 'cousin'].includes(x.role));
+    const nextNames = nextInLine.slice(0, 2).map(x => x.fullName || x.firstName).join(' and ');
+    const hasClose = closeFamily.length > 0;
     addOnce('st_sixty_estate_reflection', () => ({
       key: 'st_sixty_estate_reflection',
       category: 'milestone',
       title: 'Will, deeds, and accounts',
-      text: `At ${age}, your deeds, accounts, and will decide what your family faces later. Sorting them now is unglamorous and useful.`,
+      text: hasClose
+        ? `At ${age}, your deeds, accounts, and will decide what your family faces later. Sorting them now is unglamorous and useful.`
+        : nextInLine.length
+          ? `At ${age}, no spouse, child, parent, brother or sister survives you. Your deeds, accounts, and will decide what ${nextNames}, your next in line, faces later. Sorting them now is unglamorous and useful.`
+          : `At ${age}, no close family survives you and no next-in-line relative is on your record. Your deeds, accounts, and will decide where everything goes. Sorting them now is unglamorous and useful.`,
       choices: [
         {
-          label: 'Leave 10% of the estate to charity and tell the family now',
+          label: hasClose ? 'Leave 10% of the estate to charity and tell the family now'
+            : 'Leave 10% of the estate to charity and record it in the will',
           effect: (st) => {
             st.willPlan.charityPct = 10;
             st.willPlan.draftedYear = st.year;
             st.reputation = clamp(st.reputation + 3);
             st.player.vitals.happiness = clamp(st.player.vitals.happiness + 4);
             st.player.vitals.stress = clamp(st.player.vitals.stress - 14);
-            recordJournal(st, `You put 10% of the estate to charity in the will and told the family while you could answer questions.`, 'milestone');
+            recordJournal(st, hasClose
+              ? `You put 10% of the estate to charity in the will and told the family while you could answer questions.`
+              : `You put 10% of the estate to charity in the will, recorded plainly so nobody has to guess.`, 'milestone');
           }
         },
         {
-          label: `Consolidate all assets cleanly for ${(()=>{const al=(ids)=>(ids||[]).some(id=>S.people?.[id]?.alive);const sp=al(S.relations?.spouseIds),ch=al(S.relations?.childIds);return sp&&ch?'your spouse and children':sp?'your spouse':ch?'your children':'your heirs';})()}`,
+          label: `Consolidate all assets cleanly for ${(()=>{const al=(ids)=>(ids||[]).some(id=>S.people?.[id]?.alive);const sp=al(S.relations?.spouseIds),ch=al(S.relations?.childIds);return sp&&ch?'your spouse and children':sp?'your spouse':ch?'your children':hasClose?'your heirs':nextInLine.length?`${nextNames}, your next in line`:'whoever the law sends it to';})()}`,
           effect: (st) => {
             st.willPlan.charityPct = 0;
             st.willPlan.draftedYear = st.year;
             st.player.vitals.stress = clamp(st.player.vitals.stress - 10);
-            recordJournal(st, `You organised the deeds and accounts so your heirs are not left guessing.`, 'milestone');
+            recordJournal(st, hasClose || nextInLine.length
+              ? `You organised the deeds and accounts so your heirs are not left guessing.`
+              : `You organised the deeds and accounts so the estate can be settled without guessing.`, 'milestone');
           }
         },
-        { label: 'Draft the will with a lawyer and name an executor the family trusts', effect: (st) => { const fee = eraLocalCost(cObj.monthlyBasket2026.rentModest * 0.5, st.country, st.year); if (st.money.cash >= fee) walletMove(st, -fee, 'Lawyer to draft the will', 'money'); st.willPlan.draftedYear = st.year; st.reputation = clamp(st.reputation + 2); st.player.vitals.stress = clamp(st.player.vitals.stress - 12); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); recordJournal(st, `You drafted the will with a lawyer and named an executor the family trusts, so nobody has to guess later.`, 'milestone'); } },
+        { label: hasClose ? 'Draft the will with a lawyer and name an executor the family trusts'
+            : 'Draft the will with a lawyer and name an executor you trust',
+          effect: (st) => { const fee = eraLocalCost(cObj.monthlyBasket2026.rentModest * 0.5, st.country, st.year); if (st.money.cash >= fee) walletMove(st, -fee, 'Lawyer to draft the will', 'money'); st.willPlan.draftedYear = st.year; st.reputation = clamp(st.reputation + 2); st.player.vitals.stress = clamp(st.player.vitals.stress - 12); st.player.vitals.happiness = clamp(st.player.vitals.happiness + 3); recordJournal(st, hasClose ? `You drafted the will with a lawyer and named an executor the family trusts, so nobody has to guess later.` : `You drafted the will with a lawyer and named an executor you trust, so nobody has to guess later.`, 'milestone'); } },
       ]
     }));
   }
@@ -1033,11 +1061,13 @@ function chapterBeats(S, id) {
   }
   if (id === 'first_steps') {
     if (S.education?.university) done(`Studying ${S.education.university.majorLabel || 'at university'}`);
+    else if (S.postgrad?.active) done(`Studying ${S.postgrad.active.label || 'after your first degree'}`);
     else if (hasDegree) done('Finished your degree');
     else if (score != null) done(`Left school with ${score}%`);
     else open('Finish your education');
     if (employed) done(`Working${S.career.job?.title ? ` as ${S.career.job.title}` : ''}`);
     else if (hasBusiness) done('Running your own business');
+    else if (S.education?.university || S.postgrad?.active) open('Finish your course');
     else open(hasWorkHistory(S)||(S.player?.age||0)>=30?'Find your next job':'Find your first job');
     if((Number(S.money?.savings)||0)>0)done('Savings of your own recorded');else open('Build savings of your own');
     return beats;
@@ -1107,14 +1137,17 @@ export function getCurrentChapter(S) {
   const employed = !!(S.career?.employed || S.career?.job || S.career?.business);
   const workedBefore=hasWorkHistory(S);
   const retired = !!S.career?.retired;
-  const inUniversity = !!S.education?.university;
+  /* Weak18-C: a postgraduate student is a student. Only the first-degree
+     record counted, so a master's student with work behind them read as
+     "Building a Life: you are earning, saving..." while studying. */
+  const inUniversity = !!S.education?.university || !!S.postgrad?.active;
   const finishedSchool = S.education?.highSchoolScore != null || (S.education?.degrees || []).length > 0 || ['graduated_high', 'university', 'completed'].includes(S.education?.stage);
 
   let id;
   if (retired || age >= 65) id = 'twilight';
   else if (age < 6) id = 'childhood';
   else if (age < 18 && !finishedSchool) id = 'school';
-  else if (age >= 50 && youngKids === 0) id = 'long_middle';
+  else if (age >= 50 && youngKids === 0 && !inUniversity) id = 'long_middle';
   else if (age >= 40 && finishedSchool && !inUniversity) id = married || livingKids > 0 ? 'family' : 'building';
   else if (married || livingKids > 0) id = 'family';
   else if ((employed||workedBefore) && finishedSchool && !inUniversity) id = 'building';
@@ -1132,7 +1165,10 @@ export function getCurrentChapter(S) {
   const where = knownCities.includes(S.city) ? S.city : (cObj?.name || '');
   const place = [where, S.year].filter(v => v !== undefined && v !== null && v !== '').join(', ')
     + (Number.isFinite(Number(S.player?.age)) ? `. You are ${Number(S.player.age)}.` : '.');
-  return { id, name: def.name, place, meaning: id==='building'&&!employed?'You have work behind you and are between jobs now. Your experience remains while you choose what comes next.':id==='long_middle'&&kids===0?'The big building years are behind you. This stretch is for the life and health you built, and for deciding what comes next.':def.meaning, beats: chapterBeats(S, id) };
+  const studentMeaning = inUniversity && id !== 'twilight'
+    ? `You are a student${S.postgrad?.active ? ` (${S.postgrad.active.label})` : S.education?.university ? ` (${S.education.university.majorLabel || 'at university'})` : ''}. Study is the work of this stretch; earning comes after the course.`
+    : null;
+  return { id, name: def.name, place, meaning: studentMeaning || (id==='building'&&!employed?'You have work behind you and are between jobs now. Your experience remains while you choose what comes next.':id==='long_middle'&&kids===0?'The big building years are behind you. This stretch is for the life and health you built, and for deciding what comes next.':def.meaning), beats: chapterBeats(S, id) };
 }
 
 /* Mark a chapter change as an event. The first time a chapter is seen it is

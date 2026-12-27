@@ -37,7 +37,9 @@ export function studyAbroadQuote(S,dest,opts={}){
  const major=MAJORS.find(m=>m.id===majorId),pipe=STUDY_ABROAD_PIPELINES[dest];
  let reason='';
  if(!annualUsd[dest]||!uni)reason='Choose an available destination university.';
- else if(!ABROAD_LEVELS.some(x=>x.id===level)||!ABROAD_SUBJECTS.includes(majorId)||!uniSupportsMajor(uni.name,majorId))reason='Choose a supported subject at this university.';
+ else if((S.legal?.pendingVisaApplications||[]).some(a=>a&&a.key==='study_abroad'))reason='Your study abroad application is already being decided and its fees are reserved. Wait for that decision, or withdraw it above, before applying again.';
+ else if(!ABROAD_LEVELS.some(x=>x.id===level)||!ABROAD_SUBJECTS.includes(majorId))reason='Choose a supported subject for study abroad.';
+ else if(!uniSupportsMajor(uni.name,majorId))reason=`${major?majorLabelFor(major,S.year):majorId} is not taught at ${uni.name}. Choose a different subject, or a university that teaches it.`;
  else if(!['self','parents','scholarship','loan'].includes(funding))reason='Choose a funding route.';
  else if(funding==='loan'&&(S.money.loans||[]).some(l=>l.narrativeKind==='student'))reason='You already have a student loan; a second one is not offered.';
  else if(S.player.age<18||!['graduated_high','completed'].includes(S.education.stage))reason='Finish secondary school before studying abroad.';
@@ -56,7 +58,7 @@ export function studyAbroadQuote(S,dest,opts={}){
  else if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))reason="Complete a master's degree before PhD study.";
  else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already have this qualification.';
  else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already have a first degree in this subject.';
- else if(!abroadLanguageReady(S))reason='These courses are taught in English. You need an English certificate on your record, or fluent English, first.';
+ else if(!abroadLanguageReady(S))reason='These courses are taught in English. You need an English certificate on your record, or fluent English, first. Sit IELTS on the Education tab, under Language Certifications (IELTS / Goethe / FSP Medical C1 / TEF); it opens at 17.';
  else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below what this course asks for.';
  const MASTERS_YEARS={gbr:1,nld:1,sgp:1,uae:1}; /* modelled durations: UK taught master's is 12 months, not 24 */
  const years=level==='bachelor'?(degreeProgramFor(dest,majorId,uni,S.year)?.years||3):level==='masters'?(MASTERS_YEARS[dest]||2):3;
@@ -85,5 +87,5 @@ export function studyAbroadQuote(S,dest,opts={}){
  /* Parents must cover the whole degree plus first-year living proof, not year one alone; the loan route is modelled 6% deferred. */
  const requiredPlayer=Math.max(totalPlayer,proofPlayer+(funding==='parents'&&level==='bachelor'?annualPlayer*(years-1):0));
  if(!reason&&available<requiredPlayer)reason=funding==='parents'?'Your family fund and your parents\' estimated savings do not cover the whole degree plus the first-year living buffer.':'Cash, savings and any student loan do not cover the upfront cost plus first-year living buffer.';
- return {ok:!reason,reason,dest,uni,city,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?majorLabelFor(major,S.year):majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,requiredPlayer,loanPrincipalPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
+ return {ok:!reason,reason,dest,uni,city,originCountry:S.country,originCity:S.city||null,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?majorLabelFor(major,S.year):majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,requiredPlayer,loanPrincipalPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
 }
