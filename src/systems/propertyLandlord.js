@@ -2990,15 +2990,35 @@ export function fixDamage(S, propId, damageId, mode) {
     const adapt = mode === 'adapt' && (d.key === 'flood' || d.key === 'storm');
     const charge = adapt ? Math.round(d.costLocal * 1.25) : d.costLocal;
     const relief = d.reliefPaidLocal ? 0 : Math.min(Math.max(0, Number(d.reliefLocal) || 0), charge);
-    if ((Number(S.money?.cash) || 0) < charge - relief) {
-      return { ok: false, msg: `A proper fix costs ${formatMoney(charge, S.country)}${relief > 0 ? `, relief covers ${formatMoney(relief, S.country)} of it` : ''}, not enough cash.` };
+    /* Weak20-A: the repair demanded the whole bill in cash and the
+       insurer's share came back after, so an insured owner without
+       the full bill in hand could not use the cover they paid for.
+       The claim, relief and deposit are known before any money
+       moves: they are credited first and the cash gate is the
+       player's own share. Ledger lines keep their names and amounts;
+       only the order and the gate change. */
+    const claimFirst = insuranceClaimFor(S, prop, d);
+    const depositFirst = d.tenantCaused && L.deposit.held
+      ? Math.min(d.costLocal, Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0))) : 0;
+    const ownShare = charge - claimFirst - relief - depositFirst;
+    if ((Number(S.money?.cash) || 0) < ownShare) {
+      return { ok: false, msg: `A proper fix costs ${formatMoney(charge, S.country)}${claimFirst > 0 ? `, insurance pays ${formatMoney(claimFirst, S.country)} of it first` : ''}${relief > 0 ? `, relief covers ${formatMoney(relief, S.country)}` : ''}, so your share is ${formatMoney(ownShare, S.country)}, not enough cash.` };
     }
-    walletMove(S, -charge, adapt ? `Repair and ${d.key} protection: ${d.label} at ${prop.name}` : `Repair: ${d.label} at ${prop.name}`, 'housing');
+    if (claimFirst > 0) {
+      walletMove(S, claimFirst, `Insurance paid toward repair: ${d.label} at ${prop.name}`, 'housing');
+      const ins = normalizePropertyInsurance(S, prop);
+      const b = insuranceClaimBreakdown(S, prop, d);
+      ins.claims.push({ year: S.year, month: S.month, label: d.label, costLocal: d.costLocal,
+        paidLocal: claimFirst, excessLocal: b.excessLocal, yourShareLocal: b.yourShareLocal,
+        sharePct: b.sharePct, cover: b.cover });
+      recordJournal(S, `Insurance claim paid: your ${b.coverLabel.toLowerCase()} on ${prop.name} paid ${formatMoney(claimFirst, S.country)} of the ${formatMoney(d.costLocal, S.country)} repair (${b.sharePct}% after the first ${formatMoney(b.excessLocal, S.country)} you pay yourself, the excess). Your share was ${formatMoney(b.yourShareLocal, S.country)}.`, 'housing');
+    }
     if (relief > 0) {
       walletMove(S, relief, `Disaster relief toward repair: ${d.label} at ${prop.name}`, 'housing');
       d.reliefPaidLocal = relief;
       recordJournal(S, `Relief paid ${formatMoney(relief, S.country)} toward the ${d.label.toLowerCase()} repair at ${prop.name} (modelled).`, 'housing');
     }
+    walletMove(S, -charge, adapt ? `Repair and ${d.key} protection: ${d.label} at ${prop.name}` : `Repair: ${d.label} at ${prop.name}`, 'housing');
     if (adapt) {
       prop.climateProtection = { ...(prop.climateProtection || {}), [d.key]: true };
     }
@@ -3007,24 +3027,12 @@ export function fixDamage(S, propId, damageId, mode) {
        and the tenant later got the whole deposit back. The deposit
        held pays first; only the rest is the owner's money, and the
        deposit left to return falls by what it paid. */
-    const depositPaid = d.tenantCaused && L.deposit.held
-      ? Math.min(d.costLocal, Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0))) : 0;
+    const depositPaid = depositFirst;
     if (depositPaid > 0) {
       L.deposit.amountLocal -= depositPaid;
       d.depositPaidLocal = depositPaid;
     }
-    /* Batch13: the policy pays its share of a proper fix back at once,
-       on its own ledger line and on the home's insurance record. */
-    const claim = insuranceClaimFor(S, prop, d);
-    if (claim > 0) {
-      walletMove(S, claim, `Insurance paid toward repair: ${d.label} at ${prop.name}`, 'housing');
-      const ins = normalizePropertyInsurance(S, prop);
-      const b = insuranceClaimBreakdown(S, prop, d);
-      ins.claims.push({ year: S.year, month: S.month, label: d.label, costLocal: d.costLocal,
-        paidLocal: claim, excessLocal: b.excessLocal, yourShareLocal: b.yourShareLocal,
-        sharePct: b.sharePct, cover: b.cover });
-      recordJournal(S, `Insurance claim paid: your ${b.coverLabel.toLowerCase()} on ${prop.name} paid ${formatMoney(claim, S.country)} of the ${formatMoney(d.costLocal, S.country)} repair (${b.sharePct}% after the first ${formatMoney(b.excessLocal, S.country)} you pay yourself, the excess). Your share was ${formatMoney(b.yourShareLocal, S.country)}.`, 'housing');
-    }
+    const claim = claimFirst;
     d.status = 'fixed';
     prop.conditionPct = clamp((prop.conditionPct ?? 100) + (adapt ? 4 : 2), 0, 100);
     if (t) t.relationship = clamp(t.relationship + 3);
@@ -3040,16 +3048,16 @@ export function fixDamage(S, propId, damageId, mode) {
   if (mode === 'cheap') {
     const cheapCost = Math.round(d.costLocal * 0.4);
     const reliefCheap = d.reliefPaidLocal ? 0 : Math.min(Math.max(0, Number(d.reliefLocal) || 0), cheapCost);
-    if ((Number(S.money?.cash) || 0) < cheapCost - reliefCheap) {
+    const depositPaidCheap = d.tenantCaused && L.deposit.held
+      ? Math.min(cheapCost, Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0))) : 0;
+    if ((Number(S.money?.cash) || 0) < cheapCost - reliefCheap - depositPaidCheap) {
       return { ok: false, msg: `Even a cheap fix costs ${formatMoney(cheapCost, S.country)}, not enough cash.` };
     }
-    walletMove(S, -cheapCost, `Cheap repair: ${d.label} at ${prop.name}`, 'housing');
     if (reliefCheap > 0) {
       walletMove(S, reliefCheap, `Disaster relief toward repair: ${d.label} at ${prop.name}`, 'housing');
       d.reliefPaidLocal = reliefCheap;
     }
-    const depositPaidCheap = d.tenantCaused && L.deposit.held
-      ? Math.min(cheapCost, Math.max(0, Math.round(Number(L.deposit.amountLocal) || 0))) : 0;
+    walletMove(S, -cheapCost, `Cheap repair: ${d.label} at ${prop.name}`, 'housing');
     if (depositPaidCheap > 0) {
       L.deposit.amountLocal -= depositPaidCheap;
       d.depositPaidLocal = depositPaidCheap;

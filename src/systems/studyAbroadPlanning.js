@@ -9,6 +9,7 @@ import {uniSupportsMajor,tansikCutoffFor} from './careerEducationEngine.js';
 import {familyEducationFunds} from './educationFunding.js';
 import {hasFortune,fortuneEducationRoom} from './familyFortune.js';
 import {countryNameInSentence} from '../data/countries.js';
+import {postgradCooldownLine} from './tradesPostgrad.js';
 export const ABROAD_LEVELS=[{id:'bachelor',label:'Bachelor'},{id:'masters',label:"Master's"},{id:'phd',label:'PhD'}];
 export const ABROAD_SUBJECTS=['cs','engineering','business','psychology','law','media','architecture','education'];
 // USD-equivalent illustrative international tuition budgets, not fee quotes.
@@ -57,6 +58,7 @@ export function studyAbroadQuote(S,dest,opts={}){
  else if(level!=='bachelor'&&!S.education.degrees.length)reason="Complete a bachelor's degree first.";
  else if(level==='phd'&&!S.postgrad?.completed?.some(p=>p.tier==='masters_mba'))reason="Complete a master's degree before PhD study.";
  else if(level!=='bachelor'&&S.postgrad?.completed?.some(p=>p.tier===(level==='phd'?'fellowship_phd':'masters_mba')))reason='You already have this qualification.';
+ else if(level!=='bachelor'&&postgradCooldownLine(S,level==='phd'?'fellowship_phd':'masters_mba'))reason=postgradCooldownLine(S,level==='phd'?'fellowship_phd':'masters_mba');
  else if(level==='bachelor'&&S.education.degrees.includes(majorId))reason='You already have a first degree in this subject.';
  else if(!abroadLanguageReady(S))reason='These courses are taught in English. You need an English certificate on your record, or fluent English, first. Sit IELTS on the Education tab, under Language Certifications (IELTS / Goethe / FSP Medical C1 / TEF); it opens at 17.';
  else if(level==='bachelor'&&(S.education.highSchoolScore??0)<tansikCutoffFor(dest,uni,majorId,S.year).cutoff)reason='Your secondary score is below what this course asks for.';

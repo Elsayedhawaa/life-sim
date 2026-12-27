@@ -28,6 +28,7 @@ import {settleChildSupportMonth} from './divorceModel.js';
 import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses,settleMusicLessons } from './educationFunding.js';
 import { studentLoanDeferred } from './narrativeLoans.js';
 import { SUBSCRIPTION_KINDS } from './leisureLife.js';
+import { lifePolicy, settleDisabilityBenefit } from './insuranceCompletion.js';
 /* Weak17-D: reputation decay, sponsor pause and the council
    allowance read the one civic owner. */
 import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue } from './civicLife.js';
@@ -93,6 +94,7 @@ import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
 import { moneySinkQuote, applyMoneySinkEffects } from './moneySinks.js';
 import { evictionLawFor } from '../data/propertyLandlordData.js';
 import { taxiMonthly } from './commute.js';
+import { registrationRenewalQuote, registrationLapsedYears, parkingMonthlyQuote, transportPassActive, transportPassMonthly } from './transportMobility.js'; /* weak20-B */
 import { carUsable } from './carBreakdowns.js';
 import { isInJail } from './jail.js';
 import { tickUtilityArrearsMonthly } from './utilityBills.js';
@@ -138,12 +140,22 @@ export function livingBasketParts(S, mode) {
        does not — that month you are back on buses. */
   const jailed = isInJail(S);
   const homeless = ['homeless', 'street', 'none'].includes(String(S.housing?.mode || ''));
-  const ownFood = jailed ? 0 : 1;
+  /* Weak20-D: a care-home fee is full board (room, meals, nursing,
+     utilities). The resident still paid their own food, utilities
+     and full transport on top of it. Their own shares leave the
+     basket, like prison; family still at home keep theirs. */
+  const inCareHome = S.oldAgeCare?.kind === 'care_home';
+  const ownFood = (jailed || inCareHome) ? 0 : 1;
   const food2026 = parentsFree ? 0
     : cObj.monthlyBasket2026.foodAdult * (adults - 1 + ownFood)
       + cObj.monthlyBasket2026.foodChild * childEq;
   const utilScale = 1 + 0.25 * (adults - 1) + 0.1 * childEq;
-  const util2026 = (parentsFree || homeless || (jailed && adults === 1 && childEq === 0)) ? 0
+  const util2026 = (parentsFree || homeless || (jailed && adults === 1 && childEq === 0)
+      || (inCareHome && adults === 1 && childEq === 0)) ? 0
+    : inCareHome
+      /* The home the family still lives in keeps its base bill,
+         without the resident's extra-adult share. */
+      ? cObj.monthlyBasket2026.utilities * (1 + 0.25 * Math.max(0, adults - 2) + 0.1 * childEq)
     : (S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5
       : cObj.monthlyBasket2026.utilities * utilScale);
   const commuteMode = S.career?.employed ? S.career?.job?.commute?.mode : null;
@@ -159,7 +171,15 @@ export function livingBasketParts(S, mode) {
       ? (cObj.monthlyBasket2026.transport * 2.5
           * (S.career?.job?.employmentFraction === 0.45 ? 0.45 : 1)) / mult
     : usableCarHere ? 0
-    : cObj.monthlyBasket2026.transport * transScale * (commuteMode === 'walk' ? 0.4 : 1);
+    /* Weak20-B: the monthly pass replaces the basket's transport part
+       and is charged whole in the settlement at the quoted figure
+       (transportPassMonthly), so quote and charge are one number and
+       the season shape never moves it. Walking months still pay it. */
+    : transportPassActive(S) && !jailed ? 0
+    : cObj.monthlyBasket2026.transport * transScale * (commuteMode === 'walk' ? 0.4 : 1)
+      /* Modelled: a care-home resident still goes out, but does not
+         run a household's transport. Alone, 40% remains. */
+      * (inCareHome ? (adults === 1 ? 0.4 : 0.85) : 1);
   const phoneEraShare = S.year < 1970 ? 0.25 : S.year < 1980 ? 0.35
     : S.year < 1990 ? 0.45 : S.year < 1995 ? 0.55 : S.year < 2000 ? 0.7
     : S.year < 2005 ? 0.85 : S.year < 2010 ? 0.95 : 1;
@@ -181,7 +201,7 @@ export function livingBasketParts(S, mode) {
   const schoolAgeChildren = (S.relations?.childIds || [])
     .map(id => S.people?.[id])
     .filter(ch => ch && ch.alive && ch.age >= 4 && ch.age <= 17 && ch.residenceCountry === S.country).length;
-  return { flat, food: rawFood * scale, utilities: rawUtil * scale, transport: rawTrans * scale, phone: rawPhone * scale, schoolAgeChildren, parentsFree };
+  return { flat, food: rawFood * scale, utilities: rawUtil * scale, transport: rawTrans * scale, phone: rawPhone * scale, schoolAgeChildren, parentsFree, inCareHome };
 }
 
 /* The year's shape over those parts, with every cause named. The lines always add up to
@@ -588,6 +608,10 @@ export function monthlyCarFuelCost(S, car) {
      modelled), and a household's second car is driven about half as
      much as its first instead of each car doing a full 12,000 km. */
   if (!carUsable(S, car) || isInJail(S)) return 0;
+  /* Weak20-B: a car kept in another country burns no fuel here. It
+     used to bill a full month at home pump prices while it sat
+     abroad; its upkeep still bills, converted, as before. */
+  if (car.country && car.country !== S.country) return 0;
   const row = carCatalogRow(car);
   const driven = (S.cars || []).filter(c => !isStoredCar(c));
   const isSecond = driven.indexOf(car) > 0;
@@ -1645,6 +1669,20 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     }, () => { S.insurance.healthPaidThroughIdx = S.year * 12 + S.month; });
     summary.living += paid; d -= paid;
   }
+  /* Weak20-A: life cover bills like every other policy — the locked
+     premium the quote printed, one grace month, then it lapses and
+     no payout stands. Past 80 the cover has ended and stops billing. */
+  const lifePol = lifePolicy(S);
+  if (lifePol && S.player.age <= 80) {
+    const paid = premiumStep('life', 'life insurance', lifePol.monthlyPremium, () => {
+      S.insurance.life = null;
+    }, () => { lifePol.paidThroughIdx = S.year * 12 + S.month;
+      lifePol.premiumsPaid = (Number(lifePol.premiumsPaid) || 0) + lifePol.monthlyPremium; });
+    summary.living += paid; d -= paid;
+  } else if (lifePol && S.player.age > 80 && !lifePol.endedNoted) {
+    lifePol.endedNoted = true;
+    recordJournal(S, 'Your life cover (modelled) has ended at 80, as the policy said. No premium is charged from here and no payout stands.', 'money');
+  }
   /* Batch13: once the player owns a home, home cover is per home
      (prop.insurance, charged in the settlement below) and this old
      flat line stops, so the same cover is never paid for twice. It
@@ -1711,6 +1749,46 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       : lic.valid ? `your licence expired in ${lic.expiresYear}. Renew it on the Cars screen`
       : 'you hold no driving licence. Pass the test on the Cars screen';
     recordJournalCapped(S, 'licence_fine', [`Traffic checkpoint: fined ${formatMoney(fine, S.country)} — ${why}.`], 'money', 3);
+  }
+  /* Weak20-B: registration lapsed two years or more on a car driven
+     here risks the same checkpoint, at most one fine a year, twice
+     the renewal figure. The roll is a hash of seed, car and month —
+     no draw from the life's random stream, so no other outcome
+     shifts — at the same modelled 4% a month as the licence fine.
+     Egypt's renewal figure is its sourced receipt where it can be
+     worked out; where it cannot, the fine falls back to the licence
+     fine's modelled anchor rather than a guessed receipt. */
+  if (drivenHere && !(S.housing?.staff || []).some(x => x.roleKey === 'driver')) {
+    for (const car of (S.cars || [])) {
+      if (car.moveDecision === 'store' || (car.country || S.country) !== S.country) continue;
+      if (registrationLapsedYears(S, car) < 2) continue;
+      if (car.registration?.lapseNoticeYear !== S.year) {
+        car.registration = car.registration || { totalPaid: 0, renewals: 0 };
+        car.registration.lapseNoticeYear = S.year;
+        const q = registrationRenewalQuote(S, car);
+        recordJournal(S, `The registration on your ${car.name} lapsed after ${Math.max(Number(car.registration.paidYear) || 0, Number(car.boughtYear) || 0)}. Renew it on the Cars screen${q ? ` for ${formatMoney(q.fee, S.country)} (modelled figure)` : ''}; driving on it risks a checkpoint fine of twice the renewal.`, 'money');
+      }
+      if (S.lastRegistrationFineYear === S.year) continue;
+      const key = `${S.seed}|regfine|${car.id}|${S.year}|${S.month}`;
+      let h = 2166136261;
+      for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;
+      if ((h % 1000) / 1000 >= 0.04) continue;
+      S.lastRegistrationFineYear = S.year;
+      const q = registrationRenewalQuote(S, car);
+      let renewalFee = q?.fee;
+      if (!renewalFee && S.country === 'egy') {
+        const ccRow = engineCcForCar(car);
+        if (ccRow) {
+          const shown = renewalLinesInEra(registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year }), priceFactor(S.country, S.year));
+          renewalFee = shown.total;
+        }
+      }
+      const fine = Math.max(1, Math.round(2 * (renewalFee || eraUsdCost(150, S.country, S.year))));
+      d -= fine;
+      summary.autoIns += fine;
+      recordJournalCapped(S, 'registration_fine', [`Traffic checkpoint: fined ${formatMoney(fine, S.country)} — the registration on your ${car.name} has lapsed. Renew it on the Cars screen.`], 'money', 3);
+      break;
+    }
   }
   if (insLaw.mandatory && drivenHere && getAutoInsuranceTier(S) === 'none' && S.lastUninsuredFineYear !== S.year && chance(S, 0.04)) {
     S.lastUninsuredFineYear = S.year;
@@ -2613,6 +2691,14 @@ function settleHouseholdMonthRows(S) {
     }
   }
 
+  /* 4c. DISABILITY BENEFIT (Weak20-A) — modelled country gates, one
+     waiting month, episode cap and earnings offset in the owner;
+     never beside unemployment benefit. */
+  {
+    const payable = settleDisabilityBenefit(S);
+    if (payable > 0) netDelta += addIncome(payable, 'Disability benefit (modelled)');
+  }
+
   /* 5. PARENTAL UNIVERSITY POCKET ALLOWANCE (Strictly ages out at 23 or graduation!) */
   if (S.money.parentalAllowanceActive) {
     if (S.player.age >= 23 || (!S.education.university && S.education.stage !== 'graduated_high')) {
@@ -2840,7 +2926,19 @@ function settleHouseholdMonthRows(S) {
   }
 
   /* 10. HOUSING RENT */
-  if (S.housing.mode === 'rent' && S.housing.monthlyRent > 0) {
+  /* Weak20-D: a care-home resident living alone no longer pays rent
+     on the empty home as well as the full-board fee. If a spouse,
+     adult child or minor children still live there, the rent stands:
+     it is their home. The lease record itself is kept, so leaving
+     care resumes it rather than inventing a new tenancy. */
+  const careHomeSolo = S.oldAgeCare?.kind === 'care_home'
+    && coResidentSpouses.length === 0
+    && residentAdultChildren(S).length === 0
+    && childFoodEquivalent(S) === 0;
+  if (careHomeSolo && S.housing.mode === 'rent' && S.housing.monthlyRent > 0) {
+    summary.rentDue = 0;
+    summary.careHomeRentReplaced = Math.round(Number(S.housing.monthlyRent) || 0);
+  } else if (S.housing.mode === 'rent' && S.housing.monthlyRent > 0) {
     /* v670 - THE FROZEN TENANCY COMES FIRST. An Egyptian contract that began before the 1996 law does not move with
        prices: it is frozen until Law 164 of 2025 re-bases it, and then it rises 15% a year. Everything else keeps the
        yearly review it always had. */
@@ -2872,7 +2970,7 @@ function settleHouseholdMonthRows(S) {
 
   /* GAME DESIGN: adult board is paid to a living parent; once both are dead nobody is owed it. */
   const parentAliveForBoard=!!(S.people[S.relations.fatherId]?.alive||S.people[S.relations.motherId]?.alive);
-  if(S.housing.mode==='parents'&&S.player.age>=24&&parentAliveForBoard){
+  if(S.housing.mode==='parents'&&S.player.age>=24&&parentAliveForBoard&&S.oldAgeCare?.kind!=='care_home'){
     const board=eraLocalCost(cObj.monthlyBasket2026.rentModest*.35,S.country,S.year);
     netDelta-=board;addHousingPart(summary, 'Board paid to your parents', board);
     S.housing.familyBoardMonthly=board;
@@ -2968,6 +3066,19 @@ function settleHouseholdMonthRows(S) {
      before it still charges, as it always did. */
   if (S.career?.employed && S.career?.job?.commute?.mode === 'taxi')
     S.money._taxiCommuteChargedAt = S.year * 12 + S.month;
+  /* Weak20-B: the transport pass, charged whole at the quoted figure
+     while it replaces the basket's transport part. It pauses while a
+     usable car is kept here or the commute is by taxi (those already
+     replace the transport part), and in jail, where the basket
+     charges no transport either. */
+  if (transportPassActive(S) && !isInJail(S)
+      && !(S.career?.employed && S.career?.job?.commute?.mode === 'taxi')
+      && !(S.cars || []).some(car => car.moveDecision !== 'store'
+        && (!car.country || car.country === S.country) && carUsable(S, car))) {
+    const pass = transportPassMonthly(S);
+    monthlyLiving += pass;
+    summary.transportPass = pass;
+  }
   /* Recurring leisure memberships: charged monthly after the joining
      month already paid for, at the catalogue figure the join quote
      printed. Weak16-B: every catalogue kind, and a gym month keeps
@@ -3023,9 +3134,19 @@ function settleHouseholdMonthRows(S) {
     }
   }
 
+  let carsHereIndex = 0;
   for (const car of S.cars) {
     if (car.moveDecision === 'store') continue; /* stored abroad: no upkeep and no fuel while it sits there */
     if (car.ledger) car.ledger.months += 1;
+    /* Weak20-B: parking where the life lives, city-scaled, home
+       spaces first (parkingMonthlyQuote — the garage card prints the
+       same figure). A gifted or inherited car parks at the same
+       price as a bought one; family-covered upkeep does not cover
+       the space it sits in. */
+    if ((car.country || S.country) === S.country) {
+      const parking = parkingMonthlyQuote(S, car, carsHereIndex++);
+      if (parking > 0) { monthlyLiving += parking; if (car.ledger) car.ledger.parking = (car.ledger.parking || 0) + parking; }
+    }
     { const up = carMonthlyUpkeepLocal(S, car); if (!(car.familyCoversUpkeep && familyPaysCarUpkeep(S, up))) { monthlyLiving += up; if (car.ledger) car.ledger.upkeep += up; } } /* family-covered upkeep comes out of the fund, never from nowhere */
     /* v326 — fuel from the car's own mpg (monthlyCarFuelCost). Billed
        through its own bucket (not monthlyLiving) so the recap shows it
@@ -4596,7 +4717,26 @@ export function renewCarRegistration(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
   if (Number(car.registration?.paidYear) === Number(S.year)) return { ok: false, msg: `Registration on the ${car.name} is already paid for ${S.year}. Nothing was charged again.` };
-  if ((car.country || S.country) !== 'egy') return { ok: false, msg: 'Registration charges are only sourced for Egypt.' };
+  /* Weak20-B: every country renews. Egypt keeps the sourced receipt
+     below; the other seventeen pay the modelled anchor
+     (registrationRenewalQuote), labelled modelled in the message,
+     the journal and on the card — the same figure in all three. A
+     car kept in another country renews in that country's money,
+     converted once at the charge. */
+  if ((car.country || S.country) !== 'egy') {
+    const q = registrationRenewalQuote(S, car);
+    if (!q) return { ok: false, msg: `No registration figure for the ${car.name} in ${getCountry(car.country || S.country).name}, so nothing was charged.` };
+    const feePlayer = Math.max(1, Math.round(convertCurrency(q.fee, q.country, S.country, S.year)));
+    const cashHere = Number(S.money?.cash) || 0;
+    if (cashHere < feePlayer) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(feePlayer, S.country)} (modelled figure) and you have ${formatMoney(cashHere, S.country)} in cash.` };
+    walletMove(S, -feePlayer, `Registration renewal, ${car.name}`, 'lifestyle');
+    car.registration = car.registration || { totalPaid: 0, renewals: 0 };
+    car.registration.totalPaid = Math.round((car.registration.totalPaid || 0) + feePlayer);
+    car.registration.renewals = (car.registration.renewals || 0) + 1;
+    car.registration.paidYear = S.year;
+    recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(feePlayer, S.country)} for ${S.year} (modelled figure for ${getCountry(q.country).name}, not a published fee). It falls due again in ${S.year + 1}.`, 'money');
+    return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(feePlayer, S.country)} for ${S.year} (modelled figure). Next due ${S.year + 1}.` };
+  }
   const ccRow = engineCcForCar(car);
   if (!ccRow) return { ok: false, msg: `No Egyptian engine figure for the ${car.name}, so the registration charge cannot be worked out.` };
   const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });

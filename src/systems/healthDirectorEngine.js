@@ -36,6 +36,7 @@ import {
   onsetWeight
 } from './mortalityModel.js';
 import { adjustCreditScore } from './creditScoreScale.js';
+import { healthCoverShareFor, settleLifeInsuranceAtDeath } from './insuranceCompletion.js';
 import { climateMonth } from '../data/seasonCalendar.js';
 
 /* ============================================================================
@@ -495,8 +496,16 @@ export function diagnosticFeeLocal(S, kind, item) {
   const egp = (kind === 'test' ? item?.costEGP : item?.monthlyEGP) || 450;
   const fee2026 = Math.max(kind === 'test' ? 8 : 5,
     Math.round(convertCurrency(egp / 50, 'usa', S.country, 2026)));
-  return Math.max(1, Math.round(fee2026
+  const list = Math.max(1, Math.round(fee2026
     * priceFactor(S.country, S.year) * liraDenominationFactor(S.country, S.year)));
+  /* Weak20-A: a diagnostic test charged full list beside a policy
+     that discounted the checkup that ordered it. Tests now read the
+     same cover shares as treatment (private 75%, employer 45%,
+     waiting month applies); prescription courses keep their fee.
+     This function is the one owner the list and the charge read. */
+  if (kind !== 'test') return list;
+  const cover = healthCoverShareFor(S, 'diagnostic', staffTreatmentEligible(S));
+  return Math.max(1, Math.round(list * (1 - cover.share)));
 }
 
 export function runDiagnosticTestOrMed(S, kind, id) {
@@ -828,6 +837,7 @@ export function triggerPlayerDeath(S, causeText = 'peacefully of natural causes'
   for (const outcome of describeBusinessDeathOutcome(S)) {
     recordJournal(S, outcome.text, 'milestone');
   }
+  settleLifeInsuranceAtDeath(S); /* Weak20-A: stamped before the estate freezes, so the record prints the payout */
   buildPlayerEstateRecord(S); /* frozen: the death page and the hand-over read this one record */
 }
 
@@ -984,7 +994,13 @@ export function continueAsChild(S, childId) {
   const settlementLines = settlement.ok ? settlement.cashLines : [];
   const perChildCashShare = (settlementLines.find(l => l.id === childId) || { amount: 0 }).amount;
   const netWorth = grossEstate;
-  const childCashInDest = Math.round(convertCurrency(perChildCashShare, S.country, child.residenceCountry, S.year));
+  /* Weak20-A: a life payout naming the continuing child arrives with
+     their estate share; naming anyone else it is credited to that
+     person below. With no living beneficiary it already fell into
+     the estate cash pool on the record, so it is never paid twice. */
+  const lifePay = S.lifeInsurancePayout;
+  const childLifeShare = lifePay?.beneficiaryId === childId ? lifePay.amount : 0;
+  const childCashInDest = Math.round(convertCurrency(perChildCashShare + childLifeShare, S.country, child.residenceCountry, S.year));
 
   const nextGenHistory = [
     ...(S.dynastyHistory || []),
@@ -1248,6 +1264,17 @@ export function continueAsChild(S, childId) {
   /* Each heir's own line, credited once. The continuing child's share arrives
      as inheritedCash on the new life; everyone else is credited in their own
      currency, by the share the settlement gave them and by no other rule. */
+  if (lifePay?.beneficiaryId && lifePay.beneficiaryId !== childId) {
+    const ben = nextS.people[remap(lifePay.beneficiaryId)];
+    if (ben) {
+      ben.career ??= {};
+      ben.career.savingsLocal = (ben.career.savingsLocal || 0)
+        + convertCurrency(lifePay.amount, S.country, ben.residenceCountry || nextS.country, S.year);
+      recordJournal(nextS, `Life insurance (modelled) paid ${formatMoney(lifePay.amount, S.country)} to ${lifePay.beneficiaryName}, the named beneficiary, outside the estate shares.`, 'money');
+    }
+  }
+  if (childLifeShare > 0)
+    recordJournal(nextS, `Life insurance (modelled) paid ${formatMoney(childLifeShare, S.country)} to you as the named beneficiary, outside the estate shares.`, 'money');
   for (const line of settlementLines) {
     if (!line || line.id === childId) continue;
     const owner = nextS.people[remap(line.id)];

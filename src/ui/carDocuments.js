@@ -2,7 +2,8 @@ import { EGY_LICENCE_RENEWAL, egyLicenceScheduleFor, egyLicenceCounterTotal } fr
 /* v493: the driving licence and the vehicle registration, drawn in the same document language as the passport.
    The plate is stored on the car when it is first registered and travels with the car: it is not regenerated on
    every render, and a car sold on keeps the plate it was issued. */
-import { getCountry } from '../data/countries.js';
+import { getCountry, formatMoney } from '../data/countries.js';
+import { registrationRenewalQuote, registrationLapsedYears, parkingMonthlyQuote } from '../systems/transportMobility.js'; /* weak20-B */
 import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
 import { registrationRenewalFor, renewalLinesInEra, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
 import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
@@ -130,7 +131,10 @@ export function renderRepairsHtml(S, car) {
 }
 
 export function canRenewRegistration(S, car) {
-  if ((car.country || S.country) !== 'egy') return false;
+  /* Weak20-B: outside Egypt the modelled renewal is always quotable;
+     already paid this year, the button goes away. */
+  if ((car.country || S.country) !== 'egy')
+    return Number(car.registration?.paidYear) !== Number(S.year) && !!registrationRenewalQuote(S, car);
   const ccRow = engineCcForCar(car);
   if (!ccRow) return false;
   const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
@@ -138,7 +142,31 @@ export function canRenewRegistration(S, car) {
 }
 
 export function renderRegistrationCostsHtml(S, car) {
-  if ((car.country || S.country) !== 'egy') return '';
+  /* Weak20-B: the modelled renewal card for the other seventeen
+     countries. The figure is registrationRenewalQuote, the same
+     function the charge reads, and it is labelled modelled on the
+     card, in the journal and in the result message. */
+  if ((car.country || S.country) !== 'egy') {
+    const q = registrationRenewalQuote(S, car);
+    if (!q) return '';
+    const paidYear = Number(car.registration && car.registration.paidYear) || null;
+    const covered = Math.max(paidYear || 0, Number(car.boughtYear) || 0);
+    const lapsed = registrationLapsedYears(S, car);
+    const here = (S.cars || []).filter(c => c.moveDecision !== 'store' && (c.country || S.country) === S.country);
+    const parking = parkingMonthlyQuote(S, car, Math.max(0, here.indexOf(car)));
+    return `
+    <div style="${CARD};margin-bottom:8px;padding:10px 12px">
+      <div style="font-size:0.75rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:6px">REGISTRATION RENEWAL - ${esc(getCountry(q.country).name.toUpperCase())} ${esc(String(S.year))}</div>
+      <div style="${FIELD}">Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}` : covered ? `, covered to ${esc(String(covered))} by the registration paid at the sale` : ''}${lapsed >= 2 ? `. It has lapsed: driving on it risks a checkpoint fine of twice the renewal` : ''}.</div>
+      <div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal (modelled figure)<strong class="figs" style="float:right">${esc(formatMoney(q.fee, q.country))}</strong></div>
+      <div style="${FIELD};margin-top:6px">Parking where you live: ${parking > 0 ? `${esc(formatMoney(parking, S.country))} a month (modelled, scaled to where you live)` : 'covered by parking at home, or the car is kept elsewhere'}.</div>
+      ${whyPanel([
+        'This is a modelled figure for this country, not a published fee: Egypt is the one country here with a sourced registration receipt.',
+        'Bigger classes pay more and an electric car pays less in the model; a car over fifteen years old pays the classic rate.',
+        'One grace year follows the covered year. From the second lapsed year a checkpoint can fine twice the renewal, at most once a year.',
+      ])}
+    </div>`;
+  }
   const ccRow = engineCcForCar(car);
   const wrap = (inner) => `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
