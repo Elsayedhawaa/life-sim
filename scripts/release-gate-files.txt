@@ -504,3 +504,8 @@ weak20-b-transport.test.js
 weak20-c-trades-postgrad.test.js
 weak20-d-eldercare-pets.test.js
 weak20-e-probes-ui.test.js
+weak21-a-citizenship.test.js
+weak21-b-company-operating.test.js
+weak21-c-parenting.test.js
+weak21-d-retirement.test.js
+weak21-e-probes-ui.test.js

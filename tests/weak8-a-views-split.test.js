@@ -77,11 +77,11 @@ const block = leafLines.slice(25, 25 + 447).map(l => {
   return m && PRIVATE.includes(m[1]) ? l.slice('export '.length) : l;
 });
 assert.equal(sha(block.join('\n')),
-  '0a6582e314b2135173614dfcfff9b7bee0710a2e88bbe11f79bdadc8a85e9224',
+  'd0141e54c4ce7a5b4f23f940401c078cb7f0ae0e9c754fe7da9213e1323cd845' /* weak21-on-main repin: retirement card early-claim lines inside moved block */,
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8521 /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+assert.equal(viewsLines.length, 8518 /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
   'views.js is 8,495 lines plus the trailing newline (base 9,102; main 8,595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,489 lines integrated');
 
@@ -222,19 +222,19 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 342 /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '342 src files (338 on main + weak20 insurance/transport/trades/homeWording)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 345 /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '345 src files (342 on weak20 + weak21 childDevelopment/retirementMoney/propertyWording)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [121, 2] /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
-  'non-trivial SCC sizes are 121 + 2 (weak20 modules joined)');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [123, 2] /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+  'non-trivial SCC sizes are 123 + 2 (weak21 childDevelopment/retirementMoney joined)');
 assert.deepEqual([...adj.get('src/ui/jobCards.js')].sort(),
   ['src/core/listPhrase.js', 'src/data/countries.js', 'src/data/economy.js',
    'src/data/gigEra.js', 'src/data/institutions.js', /* weak15-c gig era leaf */ 'src/systems/careerActions.js',
    'src/systems/careerConsequences.js',
    'src/systems/careerEducationEngine.js', 'src/systems/causeChains.js',
-   'src/systems/moneyTruth.js', 'src/ui/jobIcons.js',
+   'src/systems/moneyTruth.js', 'src/systems/retirementMoney.js', 'src/ui/jobIcons.js', /* weak21-on-main: retirement decisions import */
    'src/ui/viewHelpers.js'],
   'jobCards.js imports only modules views.js already imported');
 assert.ok(adj.get('src/ui/views.js').has('src/ui/jobCards.js'),

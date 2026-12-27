@@ -164,6 +164,7 @@ function setup(country = 'uae', seed = 4242) {
   s.homeCountry = 'egy';
   s.legal.citizenships = ['egy'];
   s.legal.passports = [{ country: 'egy', issuedYear: 2020, expiresYear: 2030 }];
+  s.education.languages = ['Arabic', 'German (B2)']; s.career.employed = true; s.career.job = { title: 'Clerk', monthlyGross: 3000 }; /* weak21 citizenship gates */
   s.legal.residency = {
     kind: 'gulf_iqama', permitName: 'Work Permit', sponsorName: 'Acme',
     sponsorArchetype: 'fair', expiresYear: 2027, expiresMonth: 6,
@@ -174,6 +175,7 @@ function setup(country = 'uae', seed = 4242) {
 /* ---- sponsor record: ask for the yes in writing, early ---- */
 {
   const s = setup('sau');
+  s.education.languages = ['Arabic', 'German (B2)']; s.career.employed = true; s.career.job = { title: 'Clerk', monthlyGross: 3000 }; /* weak21 citizenship gates */
   s.legal.residency = {
     kind: 'gulf_iqama', permitName: 'Saudi Iqama', sponsorName: 'Acme',
     sponsorArchetype: 'fair', expiresYear: 2026, expiresMonth: 12,
@@ -196,6 +198,7 @@ function setup(country = 'uae', seed = 4242) {
   /* A paper sponsor who will not promise it: the no is kept, the
      permit still runs, and nothing ends early. */
   const s = setup('sau', 2);
+  s.education.languages = ['Arabic', 'German (B2)']; s.career.employed = true; s.career.job = { title: 'Clerk', monthlyGross: 3000 }; /* weak21 citizenship gates */
   s.legal.residency = {
     kind: 'gulf_iqama', permitName: 'Saudi Iqama', sponsorName: 'Acme',
     sponsorArchetype: 'ghost', expiresYear: 2026, expiresMonth: 12,
@@ -214,6 +217,7 @@ function setup(country = 'uae', seed = 4242) {
      again, even for a paper sponsor. */
   const s = setup('sau');
   s.career.employed = true;
+  s.education.languages = ['Arabic', 'German (B2)']; s.career.employed = true; s.career.job = { title: 'Clerk', monthlyGross: 3000 }; /* weak21 citizenship gates */
   s.legal.residency = {
     kind: 'gulf_iqama', permitName: 'Saudi Iqama', sponsorName: 'Acme',
     sponsorArchetype: 'ghost', expiresYear: 2026, expiresMonth: 6,
@@ -273,18 +277,18 @@ function setup(country = 'uae', seed = 4242) {
   const scene = buildMonthlyResidencyScene(s,
     { type: 'citizenship', country: 'deu', year: 2026, fee: 1000, countedMonths: 72, studentMonths: 0 });
   assert.equal(scene.choices.length, 3, 'the citizenship card has three choices');
-  assert.equal(scene.choices[2].label, 'Take a preparation course first · 500 EUR',
+  assert.equal(scene.choices[2].label, 'Take a preparation course first · 460 EUR' /* weak21-on-main: citizenship fee 920, course half */,
     'the third choice is the preparation course at half the fee, appended last');
   const cash = s.money.cash;
   const stress = s.player.vitals.stress;
   scene.choices[2].effect(s);
-  assert.equal(cash - s.money.cash, 500, 'the course fee leaves the cash');
+  assert.equal(cash - s.money.cash, 460, 'the course fee leaves the cash');
   assert.equal(s.player.vitals.stress - stress, 2, 'the course costs two stress');
   assert.deepEqual(s.legal.citizenshipTestPrep,
-    { country: 'deu', year: 2026, month: 6, fee: 500 },
+    { country: 'deu', year: 2026, month: 6, fee: 460 },
     'the preparation is on the legal record with its date and fee');
   assert.equal(s.journal[0].text,
-    'You paid 500 EUR for a German citizenship test preparation course and put the application off to next year. The preparation counts if you apply within two years.',
+    'You paid 460 EUR for a German citizenship test preparation course and put the application off to next year. The preparation counts if you apply within two years.',
     'the course journals one whole true sentence');
   /* Next year the course is still counted, so it cannot be bought
      again, and applying consumes it at the decision. */
@@ -300,7 +304,7 @@ function setup(country = 'uae', seed = 4242) {
   s.month = 9;
   processPendingVisaApplications(s);
   assert.equal(s.legal.citizenshipTestPrep, undefined, 'the preparation is consumed at the test decision');
-  console.log('citizenship: course at 500 EUR recorded, locked while counted, consumed at the decision');
+  console.log('citizenship: course at 460 EUR recorded, locked while counted, consumed at the decision');
 }
 
 /* ---- senior rung: apply, course first, or stay ---- */
