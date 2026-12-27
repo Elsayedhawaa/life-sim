@@ -76,7 +76,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2130, `2010 balance probes (1890 base + 120 weak15-e), got ${probes.length}`);
+assert.equal(probes.length, 2250 /* weak17-on-main repin: 2130 -> 2250, +120 weak17-e dating/university/mental-health/fame-civic probes, measured runBalanceProbes on candidate */, `2250 balance probes (1890 base + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = ['leverage-cafe-settled|gbr|2025']; /* weak16-d British season, repin ruling needed */ /* weak12-15 integration: the 25 overdraft/rent-arrears stack reds are fixed and the deu manager band is repinned with cause in bug-hunt-lib, so no probe fails */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
@@ -109,8 +109,8 @@ assert.equal(sha(leafLines.slice(11, 11 + 71).join('\n')),
   'b316e69882c926c979fcd8efd1de97a19aa9be13e78ca1a760670e808d0c810e',
   'moved block text is byte-identical to base views.js lines 5460-5530');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8490 /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */, /* weak15-on-main repin: stale stack pin 8527 -> 8540, wc -l 8539 measured on candidate (main 8595, ledger-history split and weak15 views edits -56 net) */
-  'views.js is 8489 lines plus the trailing newline (main 8595, block 71 out, stub 2 in, weak15 views edits +13 net)');
+assert.equal(viewsLines.length, 8496 /* weak17-on-main repin: 8490 -> 8496, wc -l 8495 measured, weak17 views edits +6 net */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */, /* weak15-on-main repin: stale stack pin 8527 -> 8540, wc -l 8539 measured on candidate (main 8595, ledger-history split and weak15 views edits -56 net) */
+  'views.js is 8495 lines plus the trailing newline (main 8595, block 71 out, stub 2 in, weak15 views edits +13 net)');
 assert.ok(leaf.renderLedgerHistoryHtml({ country: 'egy', money: { cash: 5, savings: 0 }, ledger: [] }, {})
   .includes('Money moves'), 'leaf renders the money-moves fold');
 assert.equal(leaf.renderBlockedAccountHtml({ country: 'egy', legal: {} }), '',
@@ -303,7 +303,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1140, `1140 renders swept, got ${renders}`);
-assert.equal(buttons, 50244, `50244 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 50472 /* weak17-on-main repin: 50244 -> 50472 measured, +228 weak17 rendered controls in this sweep */, `50472 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1014, `1014 inputs inspected, got ${inputs}`);
 
 

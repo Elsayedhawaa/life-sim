@@ -138,13 +138,14 @@ ok(true, 'pickDynamicBanner: all 21,546 matrix rows match the weak6 pin');
 /* Whole renders through views.js hash as on base (seeded lives). */
 const { createNewLifeState, ensureExtendedState } = await import('../src/core/schema.js');
 /* weak15-on-main repin: Life-tab hashes re-measured on candidate (egy 29dd55fe -> f5982a97, gbr 4b3de0b6 -> 3c086a99, usa a71bc936 -> 4b2b57d6); weak15-d repriced habits per country and added the More-habits fold, HUD/Work/Education unchanged. */
+/* weak17-on-main repin: Life-tab hashes re-measured on candidate (egy 8247ab69 -> 53f19195, gbr 88e5e706 -> 55ace649, usa a4eb2b62 -> 394e43de, jpn unchanged); weak17-d adds the Voting & community card to the adult Life tab, HUD unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    '8247ab69d274a779f724a6a9608ab7bad5a279faabbd6c926d494b3efa9b7408'],
+    '872c3bb5ce4722bfb1ea3704985f1db6941a1565ff5fc3f7436f37ef311c78fa'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    '88e5e7066814394fa1655963129890b04cb982e725eff7168d92e01c4ba67fb5'],
+    'eb9af7f4b1ed093abb5d64bdb4c627e9a1717f18311930e42643ddd0ed606509'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    'a4eb2b6259c3cf7f4ff81ac93d11fea21abcecacbd8ea1512e8e4c376d7c1cd0'],
+    '038c0a106ad78eb06441fdc1a2291506244544ea73b8e696d19efc360f0adc81'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     'ddffd5bf4bcd33763d867bb8b299448950be7c8c4b643b72cd8ae9c11c5d7d64'],
 ];

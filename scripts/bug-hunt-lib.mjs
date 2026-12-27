@@ -32,7 +32,7 @@ const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote } = await import('../src/data/childSupportTables.js');
 const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
-const { ALL_VACATIONS, V1_MED_TESTS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES, V1_FERTILITY_TREATMENTS, LANGUAGE_EXAMS } = await import('../src/data/megaCareerEduMedical.js');
+const { ALL_VACATIONS, V1_MED_TESTS, V1_MED_MEDICATIONS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES, V1_FERTILITY_TREATMENTS, LANGUAGE_EXAMS } = await import('../src/data/megaCareerEduMedical.js');
 const profLicences = await import('../src/systems/professionalLicences.js');
 const seasonCal = await import('../src/data/seasonCalendar.js');
 const landlord = await import('../src/systems/propertyLandlord.js');
@@ -43,6 +43,10 @@ const custodyCosts = await import('../src/systems/custodyCosts.js');
 const recv = await import('../src/systems/personalReceivables.js');
 const commute = await import('../src/systems/commute.js');
 const civil = await import('../src/systems/civilClaims.js');
+const courtship = await import('../src/systems/courtshipLife.js');
+const soul = await import('../src/systems/soulEngine.js');
+const relProg = await import('../src/systems/relationshipProgression.js');
+const { SCHOLARSHIPS, CLUBS } = await import('../src/data/educationExtras.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -6671,6 +6675,410 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && v.causes.length >= 1 && vOff.mult >= v.mult,
         value: v.mult,
         detail: `season factors average ${f2(mean)} exact, each 0.8-1.2; July shop multiplier ${v.mult} from ${v.causes.map(x => `${x.label} ${x.factor}`).join(' + ') || 'season only'} inside the ${seasonCal.VARIANCE_CAP.low}-${seasonCal.VARIANCE_CAP.high} cap, weather switched off ${vOff.mult}; sky ${sky ? `${sky.label} ${sky.factor}` : 'clear'} (own-country modelled climate, weak16-d)` };
+    });
+  }
+
+  /* ---- Weak17 slice E expansion: dating, university,
+     mental-health and fame/civic money paths the 2130 did not
+     reach. 120 probes: fifteen families across the balance
+     eight. Bands are invariants, settled quote=charge and
+     no-printer bounds, not exact-value pins, so the parallel
+     weak17 slices can move prices inside them. Settled clones
+     where a month must pass; repeat and insufficient refusals
+     free. Two genuine defects are probed at the correct band
+     and named expected-fails in the weak17-e test, not bent:
+     a live-in partner's pay never reaches the settled month
+     although moving in promises shared bills, and loan-funded
+     enrolment where no student-loan product exists enrols
+     free with no loan and no tuition. */
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    const near = (a, b) => Math.abs(a - b) < 1.51;
+    const datingIn = cash => {
+      const S = balAdult(country, cash);
+      hireAtMultiple(S, 4);
+      fam.introducePartnerProspect(S);
+      return { S, pid: S.relations.partnerId, p: S.people[S.relations.partnerId] };
+    };
+    const studentIn = cash => {
+      const S = balanceAdult(country, 2025);
+      S.player.age = 19;
+      S.education.stage = 'completed';
+      S.education.highSchoolScore = 100;
+      S.education.academicSkill = 100;
+      S.money.cash = cash; S.money.savings = 0;
+      const unis = getUniversitiesFor(country, 2025, S.player.gender)
+        .map(u => ({ u, b: annualUniversityBudget(S, u) }))
+        .sort((a, b) => a.b - b.b);
+      return { S, unis };
+    };
+    const enrolCheapest = (S, unis, funding) => {
+      for (const { u } of unis) {
+        const C = clone(S);
+        const r = career.applyToUniversity(C, u.id, 'business', funding);
+        if (r.ok) return { C, r, u };
+      }
+      return { C: null, r: { ok: false }, u: null };
+    };
+
+    /* Dating: meeting someone is free, a second introduction
+       while seeing them is refused free, and a child cannot
+       start a courtship at all. */
+    probe('dating-introduce-free', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const c0 = S.money.cash;
+      const intro = fam.introducePartnerProspect(S);
+      const p = S.people[S.relations.partnerId];
+      const again = fam.introducePartnerProspect(S);
+      const kid = clone(S);
+      kid.player.age = 16; kid.relations.partnerId = null;
+      const childIntro = fam.introducePartnerProspect(kid);
+      return { pass: intro.ok && p && p.age >= 18 && S.money.cash === c0
+          && !again.ok && !childIntro.ok && kid.relations.partnerId === null,
+        value: p ? p.age : null,
+        detail: `met ${p ? p.fullName : 'nobody'} (age ${p ? p.age : '?'}) for ${c0 - S.money.cash}; a second introduction while seeing them and a courtship at 16 both refused free (band meeting is free, adults only)` };
+    });
+    /* Dating: making time is free and bounded, the same month
+       again is refused, and a gift charges its quoted cash
+       amount exact with repeat and one-unit-short refused. */
+    probe('dating-time-gift-quote', country, 2025, () => {
+      const { S, pid, p } = datingIn(balBasket(balanceAdult(country, 2025)) * 100);
+      const aff0 = p.rel.affection;
+      const c0 = S.money.cash;
+      const dateQuote = courtship.courtshipDateQuote(S, p).playerCost;
+      const time = courtship.courtshipAction(S, pid, 'time');
+      const timeCharged = c0 - S.money.cash;
+      const affGain = p.rel.affection - aff0;
+      const timeAgain = courtship.courtshipAction(S, pid, 'time');
+      const q = soul.cashGiftAmountLocal(S);
+      const c1 = S.money.cash;
+      const gift = soul.interactWithPerson(S, pid, 'gift');
+      const charged = c1 - S.money.cash;
+      const giftAgain = soul.interactWithPerson(S, pid, 'gift');
+      const P = clone(S);
+      P.cooldowns = {};
+      P.money.cash = q - 1;
+      const poor = soul.interactWithPerson(P, pid, 'gift');
+      return { pass: time.ok && timeCharged === dateQuote && affGain > 0 && affGain <= 15
+          && !timeAgain.ok && q > 0 && gift.ok && charged === q
+          && !giftAgain.ok && !poor.ok && P.money.cash === q - 1,
+        value: f2(q / balBasket(S)),
+        detail: `made time at the modelled date quote ${dateQuote} charged ${timeCharged} exact, affection +${affGain} (band 1-15), again the same month refused; gift quoted ${q} (${f2(q / balBasket(S))} baskets) charged ${charged} exact, repeat and one unit short refused free` };
+    });
+    /* Dating: a hosted meal charges a real but bounded price,
+       talking is free, and repeating the talk the same month
+       earns almost nothing, then nothing. */
+    probe('dating-meal-talk-quote', country, 2025, () => {
+      const { S, pid, p } = datingIn(balBasket(balanceAdult(country, 2025)) * 100);
+      const aff0 = p.rel.affection;
+      const talk = soul.interactWithPerson(S, pid, 'talk_visit');
+      const aff1 = p.rel.affection;
+      const talkAgain = soul.interactWithPerson(S, pid, 'talk_visit');
+      const aff2 = p.rel.affection;
+      const talkThird = soul.interactWithPerson(S, pid, 'talk_visit');
+      const aff3 = p.rel.affection;
+      const c0 = S.money.cash;
+      const meal = soul.interactWithPerson(S, pid, 'family_meal');
+      const charged = c0 - S.money.cash;
+      const mealAgain = soul.interactWithPerson(S, pid, 'family_meal');
+      const mealAgainCharged = c0 - charged - S.money.cash;
+      return { pass: talk.ok && aff1 > aff0 && aff1 - aff0 <= 15
+          && aff2 - aff1 <= 2 && aff3 === aff2
+          && meal.ok && charged > 0 && charged <= balBasket(S) * 0.5
+          && mealAgainCharged <= charged,
+        value: f2(charged / balBasket(S)),
+        detail: `talk free, affection +${aff1 - aff0} then +${aff2 - aff1} then +${aff3 - aff2} the same month (band diminishing to nothing, no affection farm); hosted meal charged ${charged} (${f2(charged / balBasket(S))} baskets, band under half a basket), repeat charged ${mealAgainCharged}` };
+    });
+    /* Dating: moving in together promises shared bills, so
+       the settled month must improve by some of the partner's
+       pay and never more than all of it; where cohabitation
+       is not permitted the refusal is free and the month is
+       unchanged. */
+    probe('dating-cohabitation-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      hireAtMultiple(S, 4);
+      const unit = [...getHousingFor(country, 2025)].sort((a, b) => a.price2026 - b.price2026)[0];
+      S.money.cash = unit.price2026 * 3; S.money.savings = 0;
+      econ.buyProperty(S, unit.id, country, false, false);
+      econ.moveIntoOwnedProperty(S, S.housing.properties[S.housing.properties.length - 1].id);
+      fam.introducePartnerProspect(S);
+      const p = S.people[S.relations.partnerId];
+      const partnerPay = Math.round(balBasket(S) * 2);
+      p.career = { ...(p.career || {}), monthlyIncomeNative: partnerPay };
+      S.money.cash = balBasket(S) * 100; S.money.savings = 0;
+      const A = clone(S);
+      const c0 = S.money.cash;
+      const coh = fam.moveInTogetherCohabitation(S);
+      const moveCharged = c0 - S.money.cash;
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(S);
+      const diff = S.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+      return { pass: moveCharged === 0 && (coh.ok
+          ? (diff > 0 && diff <= partnerPay)
+          : diff === 0),
+        value: f2(diff / partnerPay),
+        detail: coh.ok
+          ? `moved in free, partner earns ${partnerPay}/mo (two baskets) under a shared split; settled month improved ${diff} against the not-moved-in clone (band some of the partner's pay, never more than all of it)`
+          : `cohabitation refused here (${coh.msg}); settled month moved ${diff} against the clone (band refusal is free and changes nothing)` };
+    });
+
+    /* University: self-funded tuition settles as the quoted
+       monthly figure inside living costs, twelve months make
+       the annual figure, enrolling twice and starting short
+       of the first year are refused free. */
+    probe('university-tuition-settled', country, 2025, () => {
+      const { S, unis } = studentIn(balBasket(balanceAdult(country, 2025)) * 200);
+      hireAtMultiple(S, 4);
+      const { C, r, u } = enrolCheapest(S, unis, 'self');
+      if (!C) return { pass: false, value: null, detail: 'no cheapest university enrolment succeeded' };
+      const annual = C.education.university.annualTuition;
+      const monthly = eduFund.monthlyUniversityTuition(C);
+      const A = clone(S);
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(C);
+      const livingDiff = C.money.lastMonthSummary.living - A.money.lastMonthSummary.living;
+      const again = career.applyToUniversity(C, u.id, 'business', 'self');
+      const P = clone(S);
+      P.money.cash = Math.max(0, annual - 1);
+      const poor = annual > 0 ? enrolCheapest(P, unis, 'self') : { r: { ok: false } };
+      return { pass: r.ok && near(livingDiff, monthly)
+          && Math.abs(monthly * 12 - annual) <= 12
+          && !again.ok && (annual === 0 || !poor.r.ok),
+        value: f2(annual / (balBasket(S) * 12)),
+        detail: `${u.name} quoted ${annual}/yr (${f2(annual / (balBasket(S) * 12))} basket-years); settled living rose ${livingDiff} against the not-enrolled clone = monthly tuition ${monthly} exact, twelve months make the year; enrolling twice${annual > 0 ? ' and starting one unit short of the first year' : ' refused; tuition here is free'} refused free` };
+    });
+    /* University: loan funding either is refused where no
+       student-loan product exists, or books a loan for the
+       whole degree with payments deferred while studying.
+       Enrolling with neither loan nor tuition is a free
+       degree and fails. */
+    probe('university-loan-settled', country, 2025, () => {
+      const { S, unis } = studentIn(0);
+      const { C, r, u } = enrolCheapest(S, unis, 'loan');
+      if (!C) return { pass: true, value: 0,
+        detail: 'loan-funded enrolment refused everywhere here (no student-loan product), nothing charged' };
+      const annual = C.education.university.annualTuition;
+      const years = C.education.university.totalYears;
+      const loan = (C.money.loans || []).find(l => l.narrativeKind === 'student');
+      const monthly = eduFund.monthlyUniversityTuition(C);
+      const cashBefore = C.money.cash;
+      econ.settleHouseholdMonth(C);
+      const debtLine = C.money.lastMonthSummary.debt || 0;
+      return { pass: r.ok && monthly === 0 && cashBefore === 0
+          && (annual === 0 || (loan && near(loan.balance, annual * years) && debtLine === 0)),
+        value: loan ? f2(loan.balance / Math.max(1, annual * years)) : 0,
+        detail: annual === 0
+          ? `${u.name} charges no tuition, so loan funding books no loan and settles ${monthly}/mo`
+          : loan
+            ? `${u.name} loan-funded: loan balance ${loan.balance} = ${annual}/yr over ${years} years exact, monthly tuition ${monthly}, settled debt line ${debtLine} while studying (deferred)`
+            : `${u.name} loan-funded enrolment succeeded with annual tuition ${annual} but no student loan was booked and monthly tuition is ${monthly}: a free degree where no loan product exists` };
+    });
+    /* University: applying for a scholarship moves no cash
+       win or lose, the win chance is a real chance, a second
+       application the same year is refused, and a win records
+       coverage paid to the institution, never cash. */
+    probe('university-scholarship-quote', country, 2025, () => {
+      const { S } = studentIn(12345);
+      const elig = SCHOLARSHIPS.filter(s => !career.scholarshipLockReason(S, s));
+      if (!elig.length) return { pass: false, value: null, detail: 'no scholarship open to a top-score applicant here' };
+      const sch = elig[0];
+      const chance = career.scholarshipWinChance(S, sch);
+      const r = career.applyScholarship(S, sch.id);
+      const again = career.applyScholarship(S, sch.id);
+      const awarded = S.education.awardedScholarship;
+      return { pass: chance > 0.01 && chance <= 0.9 && S.money.cash === 12345
+          && !again.ok && (r.ok ? !!awarded : !awarded)
+          && S.education.scholarships.length === 1,
+        value: f2(chance),
+        detail: `${sch.id}: win chance ${f2(chance)} (band a real chance, never certain), application ${r.ok ? 'won, coverage recorded for the institution' : 'turned down'} with cash unchanged at ${S.money.cash}; second application the same year refused free` };
+    });
+    /* University: clubs and study effort are bounded and
+       cannot be farmed by toggling: two university clubs at
+       a time, repeats refused, switching routine moves no
+       vitals on the click. */
+    probe('university-club-effort', country, 2025, () => {
+      const { S, unis } = studentIn(balBasket(balanceAdult(country, 2025)) * 200);
+      const { C, r } = enrolCheapest(S, unis, 'self');
+      if (!C) return { pass: false, value: null, detail: 'no enrolment for the club probe' };
+      const uniClubs = CLUBS.filter(c => c.level === 'university');
+      const joins = uniClubs.slice(0, 3).map(c => career.joinClub(C, c.id));
+      const repeat = career.joinClub(C, uniClubs[0].id);
+      const smarts0 = C.player.vitals.smarts, stress0 = C.player.vitals.stress;
+      const hard = career.setStudyEffort(C, 'hard');
+      const coast = career.setStudyEffort(C, 'coasting');
+      const hardAgain = career.setStudyEffort(C, 'hard');
+      return { pass: r.ok && joins[0].ok && joins[1].ok && !joins[2].ok
+          && !repeat.ok && C.education.clubs.length === 2
+          && hard.ok && coast.ok && hardAgain.ok
+          && C.player.vitals.smarts === smarts0 && C.player.vitals.stress === stress0,
+        value: C.education.clubs.length,
+        detail: `joined two university clubs, the third and a repeat refused (two at a time); toggling study effort hard/coasting/hard moved smarts ${C.player.vitals.smarts - smarts0} and stress ${C.player.vitals.stress - stress0} on the click (band no vital farm)` };
+    });
+
+    /* Mental health: burnout talking help charges a bounded
+       fee exact against its label, eases without curing, the
+       free choice is free, and one unit short cannot buy it. */
+    probe('mental-burnout-help-quote', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      hireAtMultiple(S, 4);
+      S.player.vitals.stress = 95; S.player.vitals.happiness = 20;
+      const scene = health.buildBurnoutScene(S, { stageId: 'burnout_stage_1', stageTitle: 'Burnout' });
+      const c0 = S.money.cash;
+      scene.choices[1].effect(S);
+      const charged = c0 - S.money.cash;
+      const stressDrop = 95 - S.player.vitals.stress;
+      const happyGain = S.player.vitals.happiness - 20;
+      const F = clone(S);
+      F.player.vitals.stress = 95; F.player.vitals.happiness = 20;
+      const freeScene = health.buildBurnoutScene(F, { stageId: 'burnout_stage_1', stageTitle: 'Burnout' });
+      const fc0 = F.money.cash;
+      freeScene.choices[0].effect(F);
+      const P = clone(S);
+      P.money.cash = charged - 1; P.player.vitals.stress = 95;
+      const poorScene = health.buildBurnoutScene(P, { stageId: 'burnout_stage_1', stageTitle: 'Burnout' });
+      const poorAvail = poorScene.choices[1].available();
+      poorScene.choices[1].effect(P);
+      return { pass: charged > 0 && charged <= balBasket(S) * 2
+          && stressDrop > 0 && stressDrop <= 30 && happyGain >= 0 && happyGain <= 16
+          && (S.health?.counselingSessions || []).length >= 1
+          && F.money.cash === fc0 && 95 - F.player.vitals.stress <= 25
+          && !poorAvail && P.money.cash === charged - 1,
+        value: f2(charged / balBasket(S)),
+        detail: `talking help charged ${charged} (${f2(charged / balBasket(S))} baskets, band under two), stress -${stressDrop} and happiness +${happyGain} (eases, does not cure), session recorded; the free choice cost ${fc0 - F.money.cash}; one unit short cannot buy it` };
+    });
+    /* Mental health: couple talking help charges a bounded
+       fee, trust gains diminish, the same month again and
+       one unit short are refused free. */
+    probe('mental-couple-counsel-quote', country, 2025, () => {
+      const S = marriedIn(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      S.month = 1; S.year = 2025;
+      S.money.cash = balBasket(S) * 100;
+      const spId = S.relations.spouseIds[0];
+      const sp = S.people[spId];
+      const trust0 = sp.rel.trust;
+      const c0 = S.money.cash;
+      const r = relProg.relationshipAction(S, spId, 'counsel');
+      const charged = c0 - S.money.cash;
+      const trustGain = sp.rel.trust - trust0;
+      const again = relProg.relationshipAction(S, spId, 'counsel');
+      const P = clone(S);
+      P.people[spId].relationshipProgress.lastCounsel = null;
+      P.money.cash = charged - 1;
+      const poor = relProg.relationshipAction(P, spId, 'counsel');
+      return { pass: r.ok && charged > 0 && charged <= balBasket(S)
+          && trustGain >= 0 && trustGain <= 6
+          && !again.ok && !poor.ok && P.money.cash === charged - 1,
+        value: f2(charged / balBasket(S)),
+        detail: `couple talking help charged ${charged} (${f2(charged / balBasket(S))} baskets, band under one), trust +${trustGain} (band at most 6); again the same month and one unit short refused free` };
+    });
+    /* Mental health: a prescription for a recorded
+       depression charges its quoted fee exact, marks the
+       condition managed, and refuses a repeat the same month
+       and a fill with no matching condition. */
+    probe('mental-prescription-quote', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      S.medical.conditions = [{ id: 'depression', label: 'Depression', severity: 'moderate',
+        chronic: true, sinceYear: 2024, managed: false, treatmentStatus: 'untreated' }];
+      const med = V1_MED_MEDICATIONS.find(m => (m.treats || []).includes('depression'));
+      const q = health.diagnosticFeeLocal(S, 'med', med);
+      const c0 = S.money.cash;
+      const r = health.runDiagnosticTestOrMed(S, 'med', med.id);
+      const charged = c0 - S.money.cash;
+      const again = health.runDiagnosticTestOrMed(S, 'med', med.id);
+      const N = clone(S);
+      N.medical.conditions = []; N.medical.servicePeriods = {};
+      const nc0 = N.money.cash;
+      const noCond = health.runDiagnosticTestOrMed(N, 'med', med.id);
+      return { pass: q > 0 && r.ok && charged === q
+          && S.medical.conditions[0].managed === true
+          && !again.ok && !noCond.ok && N.money.cash === nc0,
+        value: f2(q / balBasket(S)),
+        detail: `${med.label} quoted ${q} (${f2(q / balBasket(S))} baskets) charged ${charged} exact, depression now managed; repeat the same month and a fill with no matching condition refused free` };
+    });
+    /* Mental health: meditation and volunteering are free,
+       bounded and once a month, and a settled month with an
+       unmanaged depression invents no charge beyond a basket
+       and never pays the player. */
+    probe('mental-daily-settled', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      hireAtMultiple(S, 4);
+      S.player.vitals.stress = 80; S.player.vitals.happiness = 50;
+      const c0 = S.money.cash;
+      const med = cls.doDailyActivity(S, 'meditate');
+      const medAgain = cls.doDailyActivity(S, 'meditate');
+      const vol = cls.doDailyActivity(S, 'volunteer');
+      const volAgain = cls.doDailyActivity(S, 'volunteer');
+      const A = clone(S);
+      const B = clone(S);
+      B.medical.conditions = [{ id: 'depression', label: 'Depression', severity: 'moderate',
+        chronic: true, sinceYear: 2024, managed: false, treatmentStatus: 'untreated',
+        annualHealthHit: 2, annualHappinessHit: 6, deathRiskPerYear: 0 }];
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const diff = B.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+      return { pass: med.ok && vol.ok && !medAgain.ok && !volAgain.ok
+          && S.money.cash === c0 && S.player.vitals.stress < 80
+          && S.player.vitals.happiness <= 65
+          && diff <= 0 && diff >= -balBasket(S),
+        value: f2(diff / balBasket(S)),
+        detail: `meditation and volunteering free (cash moved ${c0 - S.money.cash}), stress 80 -> ${S.player.vitals.stress}, happiness 50 -> ${S.player.vitals.happiness}, repeats the same month refused; settled month with unmanaged depression moved ${diff} against the clone (band no invented charge beyond a basket, never a payment)` };
+    });
+
+    /* Fame: a silent channel decays in settlement, its
+       counted income for a loan is nothing after three quiet
+       months, and the settled month never gains from silence. */
+    probe('fame-creator-silent-settled', country, 2025, () => {
+      const A = balanceAdult(country, 2025);
+      hireAtMultiple(A, 4);
+      A.money.cash = balBasket(A) * 100; A.money.savings = 0;
+      const inc = Math.max(1, Math.round(balBasket(A) * 0.5));
+      A.creatorChannel = { niche: 'Tech, Career & Finance Breakdown Channel',
+        nicheId: 'tech_finance', followers: 50000, monthlyIncomeLocal: inc,
+        posts: 12, lastPostMonthIndex: A.year * 12 + A.month };
+      const B = clone(A);
+      B.creatorChannel.lastPostMonthIndex -= 6;
+      const countedSilent = econ.creatorIncomeCountedLocal(B);
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const diff = B.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+      return { pass: B.creatorChannel.followers < 50000
+          && B.creatorChannel.followers >= 25000
+          && countedSilent === 0 && diff <= 0 && diff >= -inc,
+        value: f2(B.creatorChannel.followers / 50000),
+        detail: `six quiet months: followers 50000 -> ${B.creatorChannel.followers} in settlement (band decays, not wiped out), loan-counted income ${countedSilent}, settled net moved ${diff} against the posting clone (band silence never pays)` };
+    });
+    /* Fame: sponsorship target is capped and stepped: no
+       income under a thousand followers, rising with the
+       audience, and a million followers cannot print more
+       than six entry wages. */
+    probe('fame-creator-target-cap', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const t = f => econ.creatorIncomeTargetLocal(S, f);
+      const rows = [0, 999, 1000, 10000, 100000, 1000000].map(t);
+      return { pass: rows[0] === 0 && rows[1] === 0 && rows[2] > 0
+          && rows[3] > rows[2] && rows[4] > rows[3]
+          && rows[5] <= rows[4] * 12 && rows[5] <= balBasket(S) * 30,
+        value: f2(rows[5] / balBasket(S)),
+        detail: `sponsorship target by followers 0/999/1k/10k/100k/1m: ${rows.join('/')} (${f2(rows[5] / balBasket(S))} baskets at a million, band capped, nothing under a thousand)` };
+    });
+    /* Civic: a charity will lifts reputation and legacy once,
+       toggling the share cannot farm either, the share caps
+       at a third, no cash moves, and a child cannot notarise. */
+    probe('civic-will-reputation', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      S.reputation = 55;
+      const legacy0 = health.computeLiveLegacyScore(S);
+      const c0 = S.money.cash;
+      const first = cls.setEstateWillPlan(S, 10);
+      const rep1 = S.reputation;
+      cls.setEstateWillPlan(S, 33);
+      cls.setEstateWillPlan(S, 0);
+      cls.setEstateWillPlan(S, 99);
+      const legacy1 = health.computeLiveLegacyScore(S);
+      const kid = clone(S);
+      kid.player.age = 10; kid.willPlan = { charityPct: 0, draftedYear: null };
+      const childWill = cls.setEstateWillPlan(kid, 33);
+      return { pass: first.ok && rep1 > 55 && rep1 <= 61 && S.reputation === rep1
+          && S.willPlan.charityPct === 33 && S.money.cash === c0
+          && legacy1 >= legacy0 && legacy1 <= 100 && !childWill.ok,
+        value: S.reputation - 55,
+        detail: `charity will: reputation 55 -> ${rep1} once, toggling 33/0/99 left it at ${S.reputation} with the share capped at ${S.willPlan.charityPct}%, legacy ${legacy0} -> ${legacy1} (band 0-100), cash moved ${c0 - S.money.cash}; a child cannot notarise` };
     });
   }
 

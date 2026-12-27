@@ -327,7 +327,7 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
 /* ---- balance probes: counts and the residual figures ---- */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 2130, `2130 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+  assert.equal(probes.length, 2250 /* weak17-on-main repin: 2130 -> 2250, +120 weak17-e dating/university/mental-health/fame-civic probes, measured runBalanceProbes on candidate */, `2250 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
   const failing = probes.filter((p) => !p.pass).map((p) => `${p.name}|${p.country}|${p.year}`).sort();
   assert.deepEqual(failing, ['leverage-cafe-settled|gbr|2025'], `only leverage gbr fails, named for repin ruling; failing: ${JSON.stringify(failing)}`);
   const count = (name) => probes.filter((p) => p.name === name).length;

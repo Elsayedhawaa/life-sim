@@ -92,9 +92,10 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
     ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
   }
   /* Keyed draws changed which uniform this life gets, so the seeded
-     exam score moved 78 to 74; pin the exact new score. */
-  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 74/100'),
-    'school file head carries stage and exam score 74');
+     exam score moved 78 to 74; weak17 dating/health choices move the
+     same seeded trajectory to 79. Pin the exact score. */
+  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 79/100'),
+    'school file head carries stage and exam score 79');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');
   ok(txt.includes('School reviews') && txt.includes('IELTS Academic'),

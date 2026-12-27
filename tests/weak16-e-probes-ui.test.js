@@ -84,7 +84,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2130, `2130 balance probes (2010 base + 120 weak16-e), got ${probes.length}`);
+assert.equal(probes.length, 2250 /* weak17-on-main repin: 2130 -> 2250, +120 weak17-e dating/university/mental-health/fame-civic probes, measured runBalanceProbes on candidate */, `2250 balance probes (2010 base + 120 weak16-e + 120 weak17-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   'leverage-cafe-settled|gbr|2025', /* weak16-d British season: borrowed cafe trails 1.089x vs band 0..0.8, repin ruling needed, not absorbed; the 24 overdraft/rent-arrears stack reds declared here originally are fixed on live main (weak15-on-main), measured 2026-12-26 */
@@ -123,7 +123,7 @@ assert.equal(sha(leafLines.slice(12, 12 + 87).join('\n')),
   'ca210a06e9859bcd0bf8339fbf4bc82b63db65d8d77d43908c9b248a65dab844',
   'moved block text is byte-identical to base views.js lines 8106-8192');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8490 /* weak16-on-main repin: 8477 -> 8490 measured */,
+assert.equal(viewsLines.length, 8496 /* weak17-on-main repin: 8490 -> 8496, wc -l 8495 measured, weak17 views edits +6 net */ /* weak16-on-main repin: 8477 -> 8490 measured */,
   'views.js line count integrated (base 8526, block 87 out, stub 3 in, weak16-a/b/c/d UI +34)');
 assert.equal(leaf.eraArtFor(2020, 'egy'), 'era_modern_city_ink.jpg', 'modern era art');
 assert.equal(leaf.sceneBodyOpensOnName('Ibrahim, your friend from school'), true,
@@ -334,7 +334,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1200, `1200 renders swept, got ${renders}`);
-assert.equal(buttons, 76977, `76977 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 77011 /* weak17-on-main repin: 76977 -> 77011 measured, +34 weak17 rendered controls in this sweep */, `77011 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 929, `929 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

@@ -484,3 +484,8 @@ weak16-b-hobbies-sports-media.test.js
 weak16-c-military-utilities.test.js
 weak16-d-weather-seasons-disasters.test.js
 weak16-e-probes-ui.test.js
+weak17-a-dating-romance.test.js
+weak17-b-university-student.test.js
+weak17-c-mental-health.test.js
+weak17-d-fame-civic.test.js
+weak17-e-probes-ui.test.js

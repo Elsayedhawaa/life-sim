@@ -159,7 +159,7 @@ const askPreview = (s, kind) => actionPreviews(s).ask.find(a => a.kind === kind)
   assert.equal(joinClub(s, 'football').msg, 'Joined Football Team!');
   assert.equal(joinClub(s, 'music').msg, 'Joined Music Club!');
   assert.equal(joinClub(s, 'debate').msg,
-    'You are already in two school clubs. Two at a time is the limit (modelled): each club takes real evenings.');
+    'You are already in two school clubs. Two at a time is the limit: each club takes real evenings.');
   assert.deepEqual(s.education.clubs, ['football', 'music']);
   /* The cap is per level: university clubs are a separate two. */
   s.player.age = 19; s.education.stage = 'university';

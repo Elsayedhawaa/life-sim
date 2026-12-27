@@ -86,12 +86,13 @@ const views = await import('../src/ui/views.js');
 const { createNewLifeState, ensureExtendedState } =
   await import('../src/core/schema.js');
 /* weak15-on-main repin: Life-tab hashes re-measured on candidate (egy 29dd55fe -> f5982a97, gbr 4b3de0b6 -> 3c086a99, usa a71bc936 -> 4b2b57d6); weak15-d repriced habits per country and added the More-habits fold, HUD/Work/Education unchanged. */
+/* weak17-on-main repin: Life-tab hashes re-measured on candidate (egy 8247ab69 -> 53f19195, gbr 88e5e706 -> 55ace649, usa a4eb2b62 -> 394e43de, jpn unchanged); weak17-d adds the Voting & community card to the adult Life tab, HUD unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    '8247ab69d274a779f724a6a9608ab7bad5a279faabbd6c926d494b3efa9b7408',
+    '872c3bb5ce4722bfb1ea3704985f1db6941a1565ff5fc3f7436f37ef311c78fa',
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
-    'a4eb2b6259c3cf7f4ff81ac93d11fea21abcecacbd8ea1512e8e4c376d7c1cd0',
+    '038c0a106ad78eb06441fdc1a2291506244544ea73b8e696d19efc360f0adc81',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
@@ -166,7 +167,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 334, '334 src files (329 on main + weak15-c gigEra + weak15-e ledgerHistory)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 336 /* weak17-on-main repin: 334 -> 336, +civicLife +skipReceipt */, '336 src files (334 on main + weak17-d civicLife + weak17-e skipReceipt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

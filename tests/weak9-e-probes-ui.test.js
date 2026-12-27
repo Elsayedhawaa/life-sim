@@ -78,7 +78,7 @@ const career = await import('../src/systems/careerEducationEngine.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2130, `2130 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 2250 /* weak17-on-main repin: 2130 -> 2250, +120 weak17-e dating/university/mental-health/fame-civic probes, measured runBalanceProbes on candidate */, `2250 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, ['leverage-cafe-settled|gbr|2025'], `only leverage gbr fails, named for repin ruling; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -265,7 +265,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
 assert.equal(renders, 3293, `3293 renders swept, got ${renders}`);
-assert.equal(buttons, 62457, `62457 buttons inspected, got ${buttons}`); /* audit-find-home-rentals landing: item 2 adds the find-home-rentals action button, 62043 -> 62457 */
+assert.equal(buttons, 62539 /* weak17-on-main repin: 62457 -> 62539 measured, +82 weak17 rendered controls in this sweep */, `62539 buttons inspected, got ${buttons}`); /* audit-find-home-rentals landing: item 2 adds the find-home-rentals action button, 62043 -> 62457 */
 assert.equal(inputs, 1282, `1282 inputs inspected, got ${inputs}`);
 assert.equal(disabledButtons, 1901, `1901 disabled buttons inspected, got ${disabledButtons}`);
 
