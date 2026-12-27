@@ -223,8 +223,8 @@ assert.equal(nontrivial.find(c => c.includes('src/ui/viewHelpers.js')), undefine
   'viewHelpers.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 118,
-  'largest import SCC is 118 files (weak16 leisureLife/utilityBills joined the 117 base)');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 121,
+  'largest import SCC is 121 files (weak20 insuranceCompletion/transportMobility/tradesPostgrad joined the 118 base)');
 assert.deepEqual([...adj.get('src/ui/viewHelpers.js')].sort(),
   ['src/data/countries.js', 'src/data/institutions.js',
    'src/systems/economyEngine.js', 'src/ui/countryArt.js',

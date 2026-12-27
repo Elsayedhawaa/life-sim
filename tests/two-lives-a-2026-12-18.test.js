@@ -174,7 +174,7 @@ const fresh = (country = 'deu', opts = {}) => {
   S.drivingLicence = { valid: true, issuedYear: 2015, expiresYear: 2025, country: 'deu' };
   const renewal = cls.drivingLicenceFee(S);
   assert.equal(renewal.fee, 352, 'renewal is a fifth of the first bundle, not the bundle again');
-  assert.equal(cls.drivingLicenceNextStep(S), 'Next step: renew the licence. It costs 352 EUR and puts the expiry ten years out.');
+  assert.equal(cls.drivingLicenceNextStep(S), 'Next step: renew the licence. It costs 352 EUR and puts the expiry 15 years out.');
   const html = strip(views.renderLifestyleTabHtml(S, { lifeSub: 'cars' }));
   assert.ok(html.includes('Your licence expired in 2025. You cannot legally drive your own car until you renew it. Renewal is a counter fee, not the first licence bundle again.'),
     'the Cars screen states the expiry consequence whole');

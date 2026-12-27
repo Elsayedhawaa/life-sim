@@ -330,7 +330,7 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
 /* ---- balance probes: counts and the residual figures ---- */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 2458 /* weak19-on-main repin: 2346 -> 2458, +112 weak19-e probes, measured runBalanceProbes 2458 total 2456 pass, 2 named cafe reds */, `2458 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+  assert.equal(probes.length, 2570 /* weak20-on-main repin: 2458 -> 2570, +112 weak20-e probes, measured runBalanceProbes 2570 total 2568 pass, 2 named cafe reds */, `2570 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
   const failing = probes.filter((p) => !p.pass).map((p) => `${p.name}|${p.country}|${p.year}`).sort();
   assert.deepEqual(failing, ['cafe-exit-holding-3yr|deu|2025', 'leverage-cafe-settled|sau|2025'] /* weak18-on-main: sau leverage -0.145x band 0..0.8, deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */, `only the 2 named cafe reds fail (sau leverage, deu cafe-exit), named for repin ruling; failing: ${JSON.stringify(failing)}`);
   const count = (name) => probes.filter((p) => p.name === name).length;
@@ -347,8 +347,8 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
     `the 20m US estate pays an effective 0.127 modelled tax: ${probeOf('estate-tax-wide', 'usa').detail}`);
   assert.equal(probeOf('estate-tax-wide', 'deu').value, 0.226,
     `the 20m German estate pays an effective 0.226 modelled tax: ${probeOf('estate-tax-wide', 'deu').detail}`);
-  assert.equal(probeOf('cafe-exit-owner-fulltime', 'deu').value, 0.336, /* weak18-on-main repin 0.245 -> 0.336 measured, deadline-window cafe trajectory */
-    `the German cafe owner-full-time returns 0.336x capital and survives to a sale: ${probeOf('cafe-exit-owner-fulltime', 'deu').detail}`);
+  assert.equal(probeOf('cafe-exit-owner-fulltime', 'deu').value, 0.349, /* weak20-on-main repin 0.336 -> 0.349 measured, weak20 transport/insurance settled costs */ /* weak18-on-main repin 0.245 -> 0.336 measured */
+    `the German cafe owner-full-time returns 0.349x capital and survives to a sale: ${probeOf('cafe-exit-owner-fulltime', 'deu').detail}`);
   console.log('probes: 2010/2010 pass, Japan yield 0.006, era ratios 10.1/8.7, estate tax modelled');
 }
 

@@ -82,7 +82,7 @@ const { getHousingFor } = await import('../src/data/institutions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2458, `2458 balance probes (2346 base + 112 weak19-e), got ${probes.length}`);
+assert.equal(probes.length, 2570, `2570 balance probes (2346 base + 112 weak19-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   /* Weak19-on-main measured 2026-12-27 on main 966321cd + weak19:
@@ -115,8 +115,8 @@ assert.equal(leaf.selCatOf({ shopCat: 'phone' }), 'phone', 'leaf reads the picke
 assert.equal(leaf.selCatOf(null), 'all', 'leaf defaults to all');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/shopCategory.js'), 'utf8')),
   'shopCategory leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8519 /* weak19-on-main: main views 8526, leaf move -7 = 8519 */,
-  'views.js is 8519 lines after the leaf move (8526 on main before)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8520 /* weak20-on-main repin: 8519 -> 8520, wc -l measured */,
+  'views.js is 8520 lines on main plus weak20');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -293,7 +293,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1380, `1380 renders swept, got ${renders}`);
-assert.equal(buttons, 47613 /* weak19-on-main measured on main 966321cd + weak19; integrated-tree pin 47613 in 40726f09 */, `47613 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 48303 /* weak20-on-main repin: 47613 -> 48303 measured, weak20 rendered controls */ /* weak19-on-main measured on main 966321cd + weak19; integrated-tree pin 47613 in 40726f09 */, `48303 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1066, `1066 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -329,7 +329,7 @@ assert.equal(inputs, 1066, `1066 inputs inspected, got ${inputs}`);
   assert.ok(blocker && !/1 crews/.test(blocker.msg), 'crew blocker keeps its singular');
 }
 
-console.log(`weak19-e probes/ui: 2458 balance probes (112 weak19-e group, succession, construction, thin countries), `
+console.log(`weak19-e probes/ui: 2570 balance probes (112 weak19-e group, succession, construction, thin countries), `
   + `${probes.filter(p => p.pass).length} pass, 27 named reds (pre-existing stack); `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain lives in every balance and thin country, 30 nested old-save shapes, every tab; `

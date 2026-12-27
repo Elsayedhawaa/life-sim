@@ -79,7 +79,7 @@ function uniquePanels(h, label) {
      weak12-14 money changes, so the guard reads the head's shape -
      parents' standing, trust state and loan sizes on the closed
      fold - not one trajectory's facts. */
-  ok(/Parents' money Rich · (both parents deceased · estate settled|parents hold about [\d.]+[KM]? EGP) · trust fund paid out in full/.test(bvis)
+  ok(/Parents' money Rich · (both parents deceased( · estate settled)?|parents hold about [\d.]+[KM]? EGP) · trust fund (paid out in full|[\d,]+ EGP set aside)/.test(bvis)
     && /Personal loans \(3 sizes\) [\d.]+% a year · paid back over 36 months/.test(bvis),
     'fold heads carry the fact: parents, trust state, loan sizes');
   ok(btxt.includes('Recent gifts and help') && /Large .*personal loan/.test(btxt),

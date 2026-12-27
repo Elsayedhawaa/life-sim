@@ -179,13 +179,13 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 338 /* weak19-on-main repin: 337 -> 338, +shopCategory */, '338 src files (334 on main + weak17-d civicLife + weak17-e skipReceipt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 342 /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '342 src files (338 on main + weak20 insurance/transport/trades/homeWording)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
   undefined, 'megaCareerEduMedical.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [118, 2],
-  'non-trivial SCC sizes are 118 + 2 (weak16 modules joined)');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [121, 2] /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+  'non-trivial SCC sizes are 121 + 2 (weak20 modules joined)');
 assert.deepEqual([...adj.get('src/data/v1CareerTracks.js')], [],
   'leaf has no outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),

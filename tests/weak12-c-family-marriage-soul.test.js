@@ -59,7 +59,7 @@ const kid = (s, wife, age = 8) => {
   assert.equal((s.money.loans || []).some(l => l.purpose === 'divorce_cost'), false, 'no collections loan beside a solvent buyout');
 }
 
-/* Dead former spouse: support ends both ways, arrears stay, custody full-time. */
+/* Dead former spouse: support ends both ways, arrears owed are paid to the estate (weak20-d), custody full-time. */
 {
   const s = life(); s.career.job = { monthlyGross: 10000 };
   const [wife] = marry(s); const child = kid(s, wife);
@@ -70,9 +70,9 @@ const kid = (s, wife, age = 8) => {
   wife.alive = false;
   const exSavings = wife.career.savingsLocal || 0;
   const pay = settleChildSupportMonth(s, 100000);
-  assert.deepEqual(pay, { outgoing: 0, incoming: 0 }, 'no support paid to a dead former spouse');
-  assert.equal(wife.career.savingsLocal || 0, exSavings, 'dead savings record untouched');
-  assert.equal(o.arrears, 500, 'arrears already owed stay on the record');
+  assert.deepEqual(pay, { outgoing: 500, incoming: 0 }, 'no monthly support to a dead former spouse; the 500 arrears owed go to her estate (weak20-d)');
+  assert.equal(wife.career.savingsLocal || 0, exSavings + 500, 'arrears land in the estate savings record');
+  assert.equal(o.arrears, 0, 'arrears cleared by the estate payment');
   assert.equal(o.active, false);
   assert.equal(childFoodEquivalent(s), 0.8, 'child eats here full time once the other parent has died (0.8 age share, weak15-d)');
   const journals = s.journal.filter(j => j.text.includes('Child support with')).length;

@@ -424,7 +424,7 @@ for (const country of COUNTRY_IDS)
 
 assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${problems.slice(0, 20).join('\n')}`);
 assert.equal(renders, 3067, `3067 renders swept, got ${renders}`);
-assert.equal(buttons, 98154 /* weak19-on-main repin: 96240 -> 98154 measured, weak19 rendered controls */ /* weak17-on-main repin: 95809 -> 96240 measured, +431 weak17 rendered controls */, `98154 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 93165 -> 93988 measured (+823 weak15 rendered controls; stale stack pin was 93987, main's find-home-rentals button is the +1) */
+assert.equal(buttons, 99194 /* weak20-on-main repin: 98154 -> 99194 measured, weak20 rendered controls */ /* weak19-on-main repin: 96240 -> 98154 measured, weak19 rendered controls */ /* weak17-on-main repin: 95809 -> 96240 measured, +431 weak17 rendered controls */, `99194 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 93165 -> 93988 measured (+823 weak15 rendered controls; stale stack pin was 93987, main's find-home-rentals button is the +1) */
 
 /* ---- named regressions ---- */
 /* The minimal old save: shells seeded, marriage read from the spouse

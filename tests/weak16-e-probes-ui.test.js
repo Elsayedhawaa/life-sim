@@ -84,7 +84,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2458 /* weak19-on-main repin: 2346 -> 2458, +112 weak19-e probes, measured runBalanceProbes 2458 total 2456 pass, 2 named cafe reds */, `2458 balance probes (2010 base + 120 weak16-e + 120 weak17-e), got ${probes.length}`);
+assert.equal(probes.length, 2570 /* weak20-on-main repin: 2458 -> 2570, +112 weak20-e probes, measured runBalanceProbes 2570 total 2568 pass, 2 named cafe reds */, `2570 balance probes (2010 base + 120 weak16-e + 120 weak17-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   'cafe-exit-holding-3yr|deu|2025', /* weak18-on-main: deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */
@@ -124,7 +124,7 @@ assert.equal(sha(leafLines.slice(12, 12 + 87).join('\n')),
   'ca210a06e9859bcd0bf8339fbf4bc82b63db65d8d77d43908c9b248a65dab844',
   'moved block text is byte-identical to base views.js lines 8106-8192');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8520 /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8477 -> 8490 measured */,
+assert.equal(viewsLines.length, 8521 /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8477 -> 8490 measured */,
   'views.js line count integrated (base 8526, block 87 out, stub 3 in, weak16-a/b/c/d UI +34)');
 assert.equal(leaf.eraArtFor(2020, 'egy'), 'era_modern_city_ink.jpg', 'modern era art');
 assert.equal(leaf.sceneBodyOpensOnName('Ibrahim, your friend from school'), true,
@@ -186,8 +186,8 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [118, 2],
-  'SCC sizes 118 + 2 integrated (weak16-b/c leaves join cycle)');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [121, 2] /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+  'SCC sizes 121 + 2 integrated (weak16-b/c leaves join cycle)');
 assert.equal(nontrivial.find(c => c.includes('src/ui/newLifeArt.js')), undefined,
   'newLifeArt.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
@@ -335,7 +335,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1200, `1200 renders swept, got ${renders}`);
-assert.equal(buttons, 77431 /* weak19-on-main repin: 77011 -> 77431 measured, +420 weak19 rendered controls */ /* weak17-on-main repin: 76977 -> 77011 measured, +34 weak17 rendered controls in this sweep */, `77431 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 78031 /* weak20-on-main repin: 77431 -> 78031 measured, weak20 rendered controls */ /* weak19-on-main repin: 77011 -> 77431 measured, +420 weak19 rendered controls */ /* weak17-on-main repin: 76977 -> 77011 measured, +34 weak17 rendered controls in this sweep */, `78031 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 929, `929 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

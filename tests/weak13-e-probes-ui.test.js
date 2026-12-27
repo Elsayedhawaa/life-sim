@@ -88,7 +88,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2458 /* weak19-on-main repin: 2346 -> 2458, +112 weak19-e probes, measured runBalanceProbes 2458 total 2456 pass, 2 named cafe reds */, `2458 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured */
+assert.equal(probes.length, 2570 /* weak20-on-main repin: 2458 -> 2570, +112 weak20-e probes, measured runBalanceProbes 2570 total 2568 pass, 2 named cafe reds */, `2570 balance probes (1554 through weak11-e + 112 weak12-e + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured */
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* The 25 overdraft/rent-arrears stack reds are cured: explicit-zero car upkeep is a recorded zero again (weak14 landability), so no probe is expected to fail. */
 const EXPECTED_FAILS = ['cafe-exit-holding-3yr|deu|2025', 'leverage-cafe-settled|sau|2025'] /* weak18-on-main: sau leverage -0.145x band 0..0.8, deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */; /* weak16-d British season, repin ruling needed */
@@ -123,7 +123,7 @@ assert.equal(sha(leafLines.slice(6, 6 + 20).join('\n')),
   'dc442414b92259bfc82df0e0690332967a4d307b4efedb2e78a44d6d183b385d',
   'moved block text is byte-identical to base views.js lines 1657-1676');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8520 /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+assert.equal(viewsLines.length, 8521 /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
   'views.js is 8495 lines integrated plus the trailing newline (main 8595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 assert.equal(leaf.portraitWallCloseness({ rel: { affection: 80, trust: 60, respect: 40, chemistry: 20 } }), 50);
 assert.equal(leaf.portraitWallBondLabel(75), 'very close');
@@ -186,8 +186,8 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [118, 2],
-  'SCC sizes 118 + 2 on this stacked base');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [121, 2] /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+  'SCC sizes 121 + 2 on this stacked base');
 assert.equal(nontrivial.find(c => c.includes('src/ui/portraitWall.js')), undefined,
   'portraitWall.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
@@ -301,7 +301,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1140, `1140 renders swept, got ${renders}`);
-assert.equal(buttons, 69071 /* weak19-on-main repin: 68650 -> 69071 measured, weak19 rendered controls */ /* weak17-on-main repin: 68428 -> 68650 measured, +222 weak17 rendered controls in this sweep */, `69071 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 69641 /* weak20-on-main repin: 69071 -> 69641 measured, weak20 rendered controls */ /* weak19-on-main repin: 68650 -> 69071 measured, weak19 rendered controls */ /* weak17-on-main repin: 68428 -> 68650 measured, +222 weak17 rendered controls in this sweep */, `69641 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 936, `936 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

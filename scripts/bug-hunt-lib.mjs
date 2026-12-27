@@ -58,6 +58,8 @@ const { inputAction } = await import('../src/systems/companyInputUI.js');
 const { branchAction } = await import('../src/systems/companyBranches.js');
 const legacy = await import('../src/systems/businessLegacy.js');
 const construction = await import('../src/systems/companyConstruction.js');
+const carBreakdowns = await import('../src/systems/carBreakdowns.js');
+const carResale = await import('../src/systems/carResale.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -6288,7 +6290,7 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const S = marriedIn(country, balBasket(balanceAdult(country, 2025)) * 1000);
       S.month = 1; S.year = 2025;
       const ft = V1_FERTILITY_TREATMENTS.find(f => f.id === 'ivf_cycle');
-      const q = cls.fertilityCostLocal(S, ft);
+      const q = cls.fertilityQuote(S, ft).cost; /* Weak20-A covered quote */
       const c0 = S.money.cash;
       const done = cls.undergoSurgeryOrFertility(S, 'ivf', 'ivf_cycle');
       const charged = c0 - S.money.cash;
@@ -6303,9 +6305,9 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       return { pass: q > 0 && done.ok && charged === q
           && !again.ok && c1 - S.money.cash === 0
           && !poor.ok && P.money.cash === q - 1
-          && ratio >= 2 && ratio <= 20,
+          && ratio >= 1.2 && ratio <= 20,
         value: f2(ratio),
-        detail: `IVF cycle quoted ${q} (${f2(ratio)} baskets, band 2-20) charged ${charged} exact, outcome ${S.marriage.pregnancy ? 'expecting' : 'no pregnancy this cycle'}; second cycle the same month and one unit short refused free` };
+        detail: `IVF cycle quoted ${q} (${f2(ratio)} baskets, band 1.2-20 covered) charged ${charged} exact, outcome ${S.marriage.pregnancy ? 'expecting' : 'no pregnancy this cycle'}; second cycle the same month and one unit short refused free` };
     });
     /* Childcare: the quoted nursery bill is the settled
        month's own ledger row and living-cost rise, a
@@ -7630,6 +7632,335 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && S.money.lastMonthSummary.housing >= S.housing.monthlyRent,
         value: f2(S.housing.monthlyRent / basket),
         detail: `1965 board ${jobs1965} jobs against ${jobs2025} in 2025, era schools and universities a smaller real list; renting ${home.name} charges ${Math.round(charged)}, twice the recorded rent ${Math.round(S.housing.monthlyRent)} (first month and deposit), signing the same lease again is refused, and the settled month carries the rent (band era gates hold in a thin country, quote is charge)` };
+    });
+  }
+
+  /* ---- Weak20 slice E expansion: insurance (tier ladder,
+     held-month billing, health/home held cover, driver
+     loadings), transport (commute modes and fare, car running
+     costs and the stored car, resale by age, breakdown and
+     repair), trades (big client, retainer, dead-stock
+     clearance, fleet vehicle) and eldercare (care home and
+     home carer settled, family carer). 112 probes: fourteen
+     families across the balance eight. Settled clones where
+     money settles; bands are identities and bounded amounts,
+     not exact pins, so the parallel weak20 slices can move
+     prices inside them.
+     Residuals verified and fixed with these probes: a big
+     client / retainer / exclusive contract promised +30% of
+     takings a month for 6 months at no delivery cost for a 5%
+     fee (36x the fee, guaranteed, renewing free) — serving
+     them now costs 23% of takings a month; and the dead-stock
+     clearance cost 0 for a guaranteed gain every 6 months —
+     writing the stock down now costs 5% of a month's takings
+     up front, named on the card. */
+  const carFixture = (country, age = 35) => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+    S.player.age = age;
+    S.education.stage = 'completed';
+    S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country, testsTaken: 1 };
+    econ.setAutoInsuranceTier(S, 'tp');
+    econ.buyModestCarOutright(S);
+    return S;
+  };
+  const tradeFixture = (country, type) => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 10000);
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs', 'engineering', 'vocational'];
+    const r = biz.createBusiness(S, type, 'Probe Trade', { mode: 'full_time' });
+    return { S, r, b: r.biz };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('insurance-tier-ladder-settled', country, 2025, () => {
+      const S = carFixture(country);
+      const tiers = ['none', 'tp', 'tp_fire', 'compreh', 'compreh_pl']
+        .map(t => econ.monthlyAutoInsurancePremium(S, t));
+      const A = clone(S);
+      econ.setAutoInsuranceTier(A, 'compreh');
+      const quote = econ.monthlyAutoInsurancePremium(A);
+      econ.settleHouseholdMonth(A);
+      const settled = A.money.lastMonthSummary.autoIns;
+      return { pass: tiers[0] === 0 && tiers[1] > 0 && tiers[1] < tiers[2]
+          && tiers[2] < tiers[3] && tiers[3] < tiers[4]
+          && tiers[4] <= tiers[1] * 3 && settled === quote,
+        value: f2(tiers[4] / tiers[1]),
+        detail: `car cover ladder none/tp/tp+fire/comprehensive/comprehensive+ ${tiers.join('/')} a month (band rising, top at most 3x third-party); settled comprehensive month bills ${settled} = the quoted premium ${quote} exact` };
+    });
+    probe('insurance-held-month-settled', country, 2025, () => {
+      const S = carFixture(country);
+      econ.setAutoInsuranceTier(S, 'none');
+      S.month = 2;
+      const compreh = econ.monthlyAutoInsurancePremium(S, 'compreh');
+      const tp = econ.monthlyAutoInsurancePremium(S, 'tp');
+      const c0 = S.money.cash;
+      econ.setAutoInsuranceTier(S, 'compreh');
+      econ.setAutoInsuranceTier(S, 'tp');
+      const dropCharge = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      econ.setAutoInsuranceTier(S, 'tp');
+      const repeatCharge = c1 - S.money.cash;
+      econ.settleHouseholdMonth(S);
+      const settled = S.money.lastMonthSummary.autoIns;
+      return { pass: dropCharge === compreh - tp && settled === tp
+          && dropCharge + settled === compreh && repeatCharge === 0,
+        value: dropCharge,
+        detail: `comprehensive taken and dropped to third-party inside one month: the drop charges ${dropCharge} = comprehensive ${compreh} less third-party ${tp}, the settled month bills ${settled}, together the held month's ${compreh} exact and never twice; dropping again charges ${repeatCharge}` };
+    });
+    probe('insurance-health-home-held', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const healthPrem = Math.round(cls.insurancePremiumLocal(S, 'health'));
+      const homePrem = Math.round(cls.insurancePremiumLocal(S, 'home'));
+      const onH = cls.toggleInsurancePolicy(S, 'health');
+      const onHome = cls.toggleInsurancePolicy(S, 'home');
+      const c0 = S.money.cash;
+      const offH = cls.toggleInsurancePolicy(S, 'health');
+      const offHome = cls.toggleInsurancePolicy(S, 'home');
+      const heldCharge = c0 - S.money.cash;
+      const A = clone(S);
+      cls.toggleInsurancePolicy(A, 'health');
+      const B = clone(S);
+      settleMonths(A, 12); settleMonths(B, 12);
+      const yearExtra = B.money.cash - A.money.cash;
+      return { pass: onH.ok && onHome.ok && offH.ok && offHome.ok
+          && healthPrem > 0 && homePrem > 0
+          && heldCharge === healthPrem + homePrem
+          && yearExtra >= healthPrem * 12 * 0.9 && yearExtra <= healthPrem * 12 * 1.05,
+        value: f2(yearExtra / (healthPrem * 12)),
+        detail: `health cover ${healthPrem}/mo and home cover ${homePrem}/mo taken and cancelled inside one month charge the held month ${heldCharge} exact, so the month of cover is never free; held a settled year, health cover costs ${Math.round(yearExtra)} against twelve premiums ${healthPrem * 12} (band 0.9-1.05x)` };
+    });
+    probe('insurance-driver-loading', country, 2025, () => {
+      const S = carFixture(country);
+      const base = econ.monthlyAutoInsurancePremium(S);
+      const young = carFixture(country, 20);
+      const youngPrem = econ.monthlyAutoInsurancePremium(young);
+      const claim = clone(S);
+      claim.carCrashes = [{ year: 2025, month: 1, insured: true }];
+      const claimPrem = econ.monthlyAutoInsurancePremium(claim);
+      const A = clone(young);
+      econ.settleHouseholdMonth(A);
+      return { pass: econ.autoInsuranceDriverFactor(young) === 1.9
+          && econ.autoInsuranceDriverFactor(claim) === 1.25
+          && youngPrem > base * 1.2 && youngPrem <= base * 2
+          && claimPrem >= base && claimPrem <= base * 1.3
+          && A.money.lastMonthSummary.autoIns === youngPrem,
+        value: f2(youngPrem / base),
+        detail: `same car, same third-party cover: age 35 premium ${base}/mo, age 20 ${youngPrem} (${f2(youngPrem / base)}x, band 1.2-2; the modelled minimum premium floors the ratio where it binds), after a recent insured claim ${claimPrem} (band 1-1.3x); the young driver's settled month bills the quoted ${youngPrem} exact` };
+    });
+    probe('transport-commute-modes-settled', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      S.career.employed = true;
+      S.career.job = { id: 'probe-job', employer: 'Probe', commute: { mode: 'bus', minutesEach: 55, since: 2025 } };
+      S.housing.settlement = 'village';
+      const modes = commute.commuteModes(S);
+      const busMin = commute.commuteMinutes(S, 'bus');
+      const taxiMin = commute.commuteMinutes(S, 'taxi');
+      const T = clone(S);
+      T.career.job.commute = { mode: 'taxi', minutesEach: taxiMin, since: 2025 };
+      const fare = commute.taxiMonthly(T);
+      const a0 = S.money.cash, b0 = T.money.cash;
+      commute.tickCommute(S); commute.tickCommute(T);
+      const diff = (b0 - T.money.cash) - (a0 - S.money.cash);
+      const part = clone(T);
+      part.career.job.employmentFraction = 0.45;
+      const partFare = commute.taxiMonthly(part);
+      return { pass: modes.join(',') === 'bus,taxi' && busMin > taxiMin
+          && fare > 0 && diff === fare
+          && partFare >= fare * 0.4 && partFare <= fare * 0.5,
+        value: f2(fare / balBasket(S)),
+        detail: `village with no car: ways to work are ${modes.join(' and ')} (no walk, no car offered), bus ${busMin} minutes each way against taxi ${taxiMin}; the taxi month charges ${diff} more than the bus clone = the quoted fare ${fare} exact (${f2(fare / balBasket(S))} baskets), and a part-time contract rides for ${partFare} (band 0.4-0.5x the fare)` };
+    });
+    probe('transport-car-running-settled', country, 2025, () => {
+      const S = carFixture(country);
+      const fuelQ = econ.monthlyCarFuelCost(S);
+      const premQ = econ.monthlyAutoInsurancePremium(S);
+      const A = clone(S);
+      econ.settleHouseholdMonth(A);
+      const ST = clone(S);
+      ST.cars[0].moveDecision = 'store';
+      const storedPrem = econ.monthlyAutoInsurancePremium(ST);
+      econ.settleHouseholdMonth(ST);
+      return { pass: fuelQ > 0 && premQ > 0
+          && A.money.lastMonthSummary.carFuel === fuelQ
+          && A.money.lastMonthSummary.autoIns === premQ
+          && storedPrem === 0
+          && ST.money.lastMonthSummary.carFuel === 0
+          && ST.money.lastMonthSummary.autoIns === 0,
+        value: f2((fuelQ + premQ) / balBasket(S)),
+        detail: `settled month with the car bills fuel ${A.money.lastMonthSummary.carFuel} = quote ${fuelQ} and insurance ${A.money.lastMonthSummary.autoIns} = premium ${premQ} exact; the same car stored abroad bills fuel ${ST.money.lastMonthSummary.carFuel} and insurance ${ST.money.lastMonthSummary.autoIns} (band a stored car costs nothing to run)` };
+    });
+    probe('transport-car-resale-age', country, 2025, () => {
+      const S = carFixture(country);
+      const car = S.cars[0];
+      const price = car.ledger.price;
+      const fresh = carResale.carResaleLocal(S, car).value;
+      const old = clone(S);
+      old.cars[0].boughtYear = 2015; old.cars[0].manufYear = 2015;
+      old.cars[0].condition = 50;
+      const aged = carResale.carResaleLocal(old, old.cars[0]).value;
+      const c0 = old.money.cash;
+      const sold = econ.sellVehicle(old, old.cars[0].id);
+      const gain = old.money.cash - c0;
+      const again = econ.sellVehicle(old, car.id);
+      return { pass: fresh > 0 && fresh <= price && aged > 0 && aged < fresh
+          && aged >= price * 0.1 && sold.ok && gain === aged && !again.ok,
+        value: f2(aged / price),
+        detail: `${car.name} bought for ${price}: resale this year ${fresh} (band at most the price, no flip), ten years older at half condition ${aged} (${f2(aged / price)} of the price, band 0.1-1 and under the fresh figure); selling pays the quoted ${aged} exact and a second sale is refused` };
+    });
+    probe('transport-breakdown-repair', country, 2025, () => {
+      const S = carFixture(country);
+      const car = S.cars[0];
+      const freshChance = carBreakdowns.breakdownChance(S, car);
+      const freshRepair = carBreakdowns.repairCost(S, car);
+      const old = clone(S);
+      old.cars[0].condition = 50;
+      const oldChance = carBreakdowns.breakdownChance(old, old.cars[0]);
+      const oldRepair = carBreakdowns.repairCost(old, old.cars[0]);
+      const scene = carBreakdowns.buildBreakdownScene(old, old.cars[0].id);
+      const c0 = old.money.cash;
+      scene.choices[0].effect(old);
+      const charged = c0 - old.money.cash;
+      return { pass: freshChance >= 0.002 && freshChance <= 0.01
+          && oldChance > freshChance && oldChance <= 0.05
+          && freshRepair > 0 && oldRepair > freshRepair
+          && oldRepair <= balBasket(S) * 8
+          && charged === oldRepair && old.cars[0].condition === 60,
+        value: f2(oldRepair / balBasket(S)),
+        detail: `breakdown chance a month ${f2(freshChance * 100)}% at full condition against ${f2(oldChance * 100)}% at half condition (band rising, at most 5%); proper repair quoted ${oldRepair} (${f2(oldRepair / balBasket(S))} baskets) against ${freshRepair} fresh, and the repair choice charges the quoted ${oldRepair} exact and lifts condition to ${old.cars[0].condition}` };
+    });
+    probe('trades-big-client-ev', country, 2025, () => {
+      const { S, r, b } = tradeFixture(country, 'consulting');
+      if (!r.ok) return { pass: false, value: null, detail: `consulting launch refused: ${r.msg}` };
+      const d = bizDecisions.decisionsForBusiness(S, b).find(x => x.id === 'svc_big_client');
+      const c0 = S.money.cash;
+      const ap = bizDecisions.applyDecision(S, b, 'svc_big_client', {});
+      const charged = c0 - S.money.cash;
+      const slice = (b.decisionEffects || []).find(e => e.decisionId === 'svc_big_client');
+      const rev = b.monthlyRev;
+      const ev = slice ? 6 * (slice.monthlyRevenue - slice.monthlyCost) - charged
+        - 0.3 * 2 * Math.abs(ap.promisedNumbers.leaveRevenue) : 0;
+      const c1 = S.money.cash;
+      const again = bizDecisions.applyDecision(S, b, 'svc_big_client', {});
+      return { pass: d && ap.ok && charged === d.cost && slice
+          && slice.monthlyCost >= rev * 0.18 && slice.monthlyCost < slice.monthlyRevenue
+          && ev > rev * 0.05 && ev <= rev * 0.45
+          && !again.ok && S.money.cash === c1,
+        value: f2(ev / rev),
+        detail: `big client: fee quoted ${d.cost} charged ${charged} exact; the term promises +${slice?.monthlyRevenue} takings and ${slice?.monthlyCost} extra work a month for 6 months on takings of ${rev}, so the expected gain after the fee and the 30% leaving risk is ${Math.round(ev)} (${f2(ev / rev)} of a month's takings, band 0.05-0.45 — worth doing, not 36x the fee guaranteed); a second big client is refused free while one is held` };
+    });
+    probe('trades-retainer-ev', country, 2025, () => {
+      const { S, r, b } = tradeFixture(country, 'software_studio');
+      if (!r.ok) return { pass: false, value: null, detail: `software studio launch refused: ${r.msg}` };
+      const d = bizDecisions.decisionsForBusiness(S, b).find(x => x.id === 'consult_win_retainer');
+      const c0 = S.money.cash;
+      const ap = bizDecisions.applyDecision(S, b, 'consult_win_retainer', {});
+      const charged = c0 - S.money.cash;
+      const slice = (b.decisionEffects || []).find(e => e.decisionId === 'consult_win_retainer');
+      const rev = b.monthlyRev;
+      const ev = slice ? 6 * (slice.monthlyRevenue - slice.monthlyCost) - charged
+        - 0.3 * 2 * Math.abs(ap.promisedNumbers.leaveRevenue) : 0;
+      const poor = tradeFixture(country, 'software_studio');
+      const poorQuote = bizDecisions.decisionsForBusiness(poor.S, poor.b)
+        .find(x => x.id === 'consult_win_retainer');
+      poor.S.money.cash = poorQuote.cost - 1;
+      const poorRes = bizDecisions.applyDecision(poor.S, poor.b, 'consult_win_retainer', {});
+      return { pass: d && ap.ok && charged === d.cost && slice
+          && slice.monthlyCost >= rev * 0.18 && slice.monthlyCost < slice.monthlyRevenue
+          && ev > rev * 0.05 && ev <= rev * 0.45
+          && !poorRes.ok && poor.S.money.cash === poorQuote.cost - 1,
+        value: f2(ev / rev),
+        detail: `retainer client: fee quoted ${d.cost} charged ${charged} exact; +${slice?.monthlyRevenue} takings and ${slice?.monthlyCost} extra work a month for 6 months on takings of ${rev}, expected gain after fee and leaving risk ${Math.round(ev)} (${f2(ev / rev)} of a month's takings, band 0.05-0.45); one unit short of the fee is refused free` };
+    });
+    probe('trades-dead-stock-clearance', country, 2025, () => {
+      const { S, r, b } = tradeFixture(country, 'retail_shop');
+      if (!r.ok) return { pass: false, value: null, detail: `retail launch refused: ${r.msg}` };
+      const d = bizDecisions.decisionsForBusiness(S, b).find(x => x.id === 'retail_sell_dead_stock');
+      const c0 = S.money.cash;
+      const ap = bizDecisions.applyDecision(S, b, 'retail_sell_dead_stock', {});
+      const charged = c0 - S.money.cash;
+      const promisedGain = ap.promisedNumbers
+        ? ap.promisedNumbers.revenueDelta - 3 * ap.promisedNumbers.costDelta : 0;
+      const net = promisedGain - charged;
+      const c1 = S.money.cash;
+      const again = bizDecisions.applyDecision(S, b, 'retail_sell_dead_stock', {});
+      const poor = tradeFixture(country, 'retail_shop');
+      const poorQuote = bizDecisions.decisionsForBusiness(poor.S, poor.b)
+        .find(x => x.id === 'retail_sell_dead_stock');
+      poor.S.money.cash = poorQuote.cost - 1;
+      const poorRes = bizDecisions.applyDecision(poor.S, poor.b, 'retail_sell_dead_stock', {});
+      return { pass: d && d.cost > 0 && ap.ok && charged === d.cost
+          && ap.promisedNumbers.upfrontCost === charged
+          && net <= b.monthlyRev * 0.5
+          && !again.ok && S.money.cash === c1
+          && !poorRes.ok && poor.S.money.cash === poorQuote.cost - 1,
+        value: f2(net / b.monthlyRev),
+        detail: `dead-stock clearance: writing the stock down quoted ${d.cost} charged ${charged} exact (band never free); promised gain ${promisedGain} over the clearance and three months of freed storage, net ${net} (${f2(net / b.monthlyRev)} of a month's takings ${b.monthlyRev}, band at most 0.5); repeat while running and one unit short are both refused free` };
+    });
+    probe('trades-fleet-vehicle', country, 2025, () => {
+      const { S, r, b } = tradeFixture(country, 'logistics');
+      if (!r.ok) return { pass: false, value: null, detail: `logistics launch refused: ${r.msg}` };
+      const d = bizDecisions.decisionsForBusiness(S, b).find(x => x.id === 'prop_buy_vehicle');
+      const c0 = S.money.cash, cap0 = b.capitalInvested;
+      const ap = bizDecisions.applyDecision(S, b, 'prop_buy_vehicle', {});
+      const charged = c0 - S.money.cash;
+      const slice = (b.decisionEffects || []).find(e => e.decisionId === 'prop_buy_vehicle');
+      const yearNet = slice ? 12 * (slice.monthlyRevenue - slice.monthlyCost) : 0;
+      const c1 = S.money.cash;
+      const again = bizDecisions.applyDecision(S, b, 'prop_buy_vehicle', {});
+      return { pass: d && ap.ok && charged === d.cost && charged > 0
+          && b.capitalInvested - cap0 === charged && slice
+          && yearNet > 0 && yearNet <= charged * 0.6
+          && !again.ok && S.money.cash === c1,
+        value: f2(yearNet / charged),
+        detail: `buying a fleet vehicle: quoted ${d.cost} charged ${charged} exact and the business's capital rises by the same ${charged}, so the vehicle is owned, not conjured; a year of its work nets ${yearNet} (${f2(yearNet / charged)} of the price, band 0-0.6, no one-year payback printer); a second purchase while one is paying off is refused free` };
+    });
+    probe('eldercare-care-home-settled', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      S.player.age = 82;
+      const q = cls.oldAgeCareQuote(S);
+      const chosen = cls.chooseOldAgeCare(S, 'care_home');
+      const c0 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const homeCharged = c0 - S.money.cash;
+      const switched = cls.chooseOldAgeCare(S, 'home_carer');
+      const c1 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const carerCharged = c1 - S.money.cash;
+      const ended = cls.chooseOldAgeCare(S, 'none');
+      const c2 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const afterEnd = c2 - S.money.cash;
+      const again = cls.chooseOldAgeCare(S, 'none');
+      const poor = clone(S);
+      poor.money.cash = q.careHome.monthly - 1;
+      const poorRes = cls.chooseOldAgeCare(poor, 'care_home');
+      return { pass: q.eligible && chosen.ok && homeCharged === q.careHome.monthly
+          && q.careHome.monthly > q.homeCarer.monthly && switched.ok
+          && carerCharged === q.homeCarer.monthly && ended.ok && afterEnd === 0
+          && !again.ok && !poorRes.ok && poor.money.cash === q.careHome.monthly - 1,
+        value: f2(q.careHome.monthly / balBasket(S)),
+        detail: `at 82 the care home quoted ${q.careHome.monthly}/mo (${f2(q.careHome.monthly / balBasket(S))} baskets) charges ${homeCharged} exact; switching to a home carer charges the quoted ${q.homeCarer.monthly} exact; ending care stops the bill and ending it again is refused; one unit short of the care home is refused free` };
+    });
+    probe('eldercare-family-carer', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      S.player.age = 82;
+      S.people.probe_kid = { id: 'probe_kid', firstName: 'Kid', fullName: 'Kid Probe',
+        age: 50, alive: true, residenceCountry: country, rel: { affection: 80, trust: 80 } };
+      S.relations.childIds = ['probe_kid'];
+      const q = cls.oldAgeCareQuote(S);
+      const chosen = cls.chooseOldAgeCare(S, 'family');
+      const c0 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const charged = c0 - S.money.cash;
+      S.people.probe_kid.residenceCountry = country === 'egy' ? 'usa' : 'egy';
+      cls.tickOldAgeCareMonthly(S);
+      const young = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      young.player.age = 45; young.player.vitals.health = 90;
+      const youngRes = cls.chooseOldAgeCare(young, 'care_home');
+      return { pass: q.family && q.family.monthly === 0 && chosen.ok && charged === 0
+          && S.oldAgeCare === null && !youngRes.ok,
+        value: q.homeCarer.monthly,
+        detail: `family care from an adult child in the country is quoted free and charges ${charged}; when the carer moves abroad the daily care ends instead of running free for ever (paid care would be ${q.homeCarer.monthly}/mo); a healthy 45-year-old is refused a care home (${youngRes.msg})` };
     });
   }
 
