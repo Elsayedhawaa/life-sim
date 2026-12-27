@@ -75,13 +75,17 @@ function uniquePanels(h, label) {
   ok(visibleWords(banks) < 250 && visibleWords(cashflow) < 320 && visibleWords(cards) < 90,
     `finance opens short: banks ${visibleWords(banks)}, cashflow ${visibleWords(cashflow)}, cards ${visibleWords(cards)}`);
   const bvis = strip(visibleHtml(banks)), btxt = strip(banks);
-  /* Weak14: the seeded life's parents and loan rate moved with the
-     weak12-14 money changes, so the guard reads the head's shape -
-     parents' standing, trust state and loan sizes on the closed
-     fold - not one trajectory's facts. */
-  ok(/Parents' money Rich · (both parents deceased( · estate settled)?|parents hold about [\d.]+[KM]? EGP) · trust fund (paid out in full|[\d,]+ EGP set aside)/.test(bvis)
+  /* Exact head shape for this seeded life on weak20: both parents
+     deceased with no estate-settled phrase on the head, and the
+     trust fund paid out in full. No alternation: a regression to
+     either other shape must fail here. */
+  ok(bvis.includes("Parents' money Rich · both parents deceased · trust fund paid out in full")
     && /Personal loans \(3 sizes\) [\d.]+% a year · paid back over 36 months/.test(bvis),
     'fold heads carry the fact: parents, trust state, loan sizes');
+  ok(btxt.includes('Your parents held (the family cash fund, before the estate is settled) 0 EGP'),
+    'inside the fold, the unsettled estate is named exactly');
+  ok(btxt.includes('Your trust fund has paid out in full.'),
+    'inside the fold, the paid-out trust is named exactly');
   ok(btxt.includes('Recent gifts and help') && /Large .*personal loan/.test(btxt),
     'gift history and loan cards still inside the folds');
   ok(/Family net worth \(the company, the cash fund and the rest of the estate\) [\d,]+ EGP/.test(btxt)
