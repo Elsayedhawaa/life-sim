@@ -20,6 +20,7 @@ import{isTrimRow,variantsForBase}from'../data/carVariants.js';
 import{egyPriceFor,egyPriceForYear,egyPriceEgp,egyPriceLabel,EGY_CURRENT_LIST_YEAR}from'../data/egyCarListPrices.js';
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
+import { parkingMonthlyQuote, transportPassActive, transportPassMonthly, transportRideMonthly } from '../systems/transportMobility.js'; /* weak20-B */
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
 import{renderCompliance}from'../systems/companyCompliance.js';
@@ -52,6 +53,8 @@ import{shopCategoryIcon}from './shopVisuals.js';
 /* The shop-category wording lives in shopCategory.js; imported back by identity. */
 import { shopCategoryLabel, selCatOf } from './shopCategory.js';
 export { shopCategoryLabel };
+/* The home-place wording lives in homeWording.js; imported back by identity. */
+import { homeNameFor, settlementPhrase } from './homeWording.js';
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
 import{peopleRequestAmount,peopleRequestLine}from '../systems/peopleAutonomy.js';
@@ -230,7 +233,7 @@ import { renderBusinessWillSection, renderWillHeirSection } from '../systems/bus
 import { isSeriousCondition, treatmentOptions, oddsInWords, treatmentQuoteLine } from '../systems/mortalityModel.js';
 const monthNameOf = (m) => MONTH_NAMES[(Number(m) || 1) - 1] || '';
 import {
-  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, fertilityQuote, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
+  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, fertilityQuote, lifeInsuranceQuote, lifePolicy, LIFE_TIERS, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
   activityCostLocal,
   computeZakatDueLocal, zakatBasisLine,
   evaluateGig,
@@ -240,7 +243,7 @@ import {
   drivingBanReason,
   petStats,
   petFeedCostLocal,
-  petVetCostLocal,
+  petVetCostLocal, petRehomeQuote,
   petUpkeepLocal,
   wishlistPriceLocal,
   petAdoptionBoost,
@@ -261,6 +264,7 @@ import {
   renovationCost,
   householdStaffQuote, HOUSEHOLD_STAFF_ROLES, householdStaffForHome
 } from '../systems/completeLifeSystems.js';
+import { TRADES, apprenticeshipQuote, apprenticeshipLock, ensureTrades, postgradCooldownLine } from '../systems/tradesPostgrad.js';
 import { icon } from './icons.js';
 /* v2.15 W4 — the world & markets panel on the Finance tab. */
 import { renderWorldMarketPanelHtml } from './worldEvents.js';
@@ -2426,7 +2430,7 @@ function renderChildrenReadinessHtml(S) {
   const fertRaw = S.medical?.fertilityScore;
   const fert = fertRaw != null ? Math.round(Number(fertRaw)) : null;
   const ivf = (V1_FERTILITY_TREATMENTS || []).find(f => f.id === 'ivf_cycle');
-  const ivfCost = ivf ? fertilityCostLocal(S, ivf) : 0;
+  const ivfCost = ivf ? fertilityQuote(S, ivf).cost : 0; /* Weak20-A: after the modelled cover share, as charged */
   const rows = [];
 
   rows.push({
@@ -3230,7 +3234,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
       </div>
     </div>
 
-    ${S.postgrad?.active?`<div class="card"><h3>Study after your first degree</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">University fees paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))} (modelled)`:''}. No money to live on.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research qualification, +9 smarts and a 42% pay bonus':'master’s qualification, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
+    ${S.postgrad?.active?`<div class="card"><h3>Study after your first degree</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">University fees paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))} (modelled)`:''}. No money to live on.</p><p class="muted">Standing ${S.postgrad.active.standing ?? Math.round(edu.academicSkill ?? 55)}% (reviewed yearly; under 40% warns, then repeats a year, then ends the place). Research milestones passed: ${(S.postgrad.active.milestones || []).length ? esc(S.postgrad.active.milestones.join(', ')) : 'none yet'}.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research qualification, +9 smarts and a 42% pay bonus':'master’s qualification, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
     ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money${S.player.age<30?`, ${esc(parentsWording(S, { possessive: true }))} savings,`:''} or a university fees award.</p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
     ${edu.university?`<div class="card"><h3>Current degree</h3><p>${esc(edu.university.majorLabel)} at ${esc(edu.university.name)}</p><p>Year ${edu.university.yearInProgram} of ${edu.university.totalYears} · ${edu.university.elapsedMonths??((edu.university.yearInProgram-1)*12)} / ${edu.university.totalYears*12} months</p><details><summary>Leave this degree</summary><p>All progress is lost. Paid university fees are not refunded. Applying again starts from year one.</p><button class="btn" data-action="education-withdraw-confirm">Yes, leave this degree</button></details></div>`:''}
     ${edu.university||edu.degrees.length>0?`<details class="card edu-section"><summary>Education history</summary><p>${esc(edu.schoolName||'Secondary school')} · Secondary complete${edu.highSchoolScore!=null?` · Score ${edu.highSchoolScore}/100`:``}</p>${(edu.history||[]).map(h=>`<p>${esc(h.majorLabel)} at ${esc(h.name)} · Left in ${h.year}</p>`).join('')}${(S.postgrad?.completed||[]).map(p=>`<p>${esc(p.label)} · ${p.year}</p>`).join('')}</details>`:hasResult ? `
@@ -3538,6 +3542,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
   };
   const pgDone = tr => !!S.postgrad?.completed?.some(p => p.tier === tr);
   const pgOpen = tr => !S.postgrad?.active && !edu.university && !pgDone(tr)
+    && !postgradCooldownLine(S, tr)
     && (tr === 'masters_mba' || pgDone('masters_mba'));
   const pgPicker = tr => {
     if (!pgOpen(tr)) return '';
@@ -3551,6 +3556,19 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
       <p class="muted">${esc(sel.feeNote)}</p>
     </details>`;
   };
+  /* Weak20-C: apprenticeships are a real route beside university —
+     one quote owner for fee, wage by year and certificate, and the
+     button is disabled with the engine's own lock reason. */
+  ensureTrades(S);
+  const tradeActive = S.trades.active;
+  const tradesHtml = S.player.age >= 16 ? `
+    <div class="card">
+      <div class="section-head"><h3>Apprenticeships &amp; trade certificates</h3>
+      <span class="hud-pill">${tradeActive ? `${tradeActive.elapsedMonths} / ${tradeActive.totalMonths} months` : `${S.trades.completed.length} held`}</span></div>
+      ${tradeActive ? `<p>${esc(tradeActive.label)} training · ${esc(tradeActive.routeName)} · standing ${tradeActive.standing}% · wage ${esc(formatMoney(S.career.job?.monthlyGross || tradeActive.wageByYear[Math.min(Math.floor(tradeActive.elapsedMonths / 12), tradeActive.wageByYear.length - 1)], S.country))} a month. Milestones passed: ${tradeActive.milestones.length ? esc(tradeActive.milestones.join(', ')) : 'none yet'}. Standing under 40% warns, then repeats a year at the resit fee, then ends the place with no certificate.</p>`
+      : `<p class="muted">Paid training with an employer and a final exam. The wage rises each year; the certificate opens master-technician posts. Fees and wages are modelled estimates.</p>
+      ${TRADES.filter(t => S.year >= t.availableFrom).map(t => { const q = apprenticeshipQuote(S, t.id); const lock = apprenticeshipLock(S, t.id); const held = S.trades.completed.some(c => c.tradeId === t.id); return `<div class="item-row"><div class="item-row-main"><strong>${esc(q.label)}</strong><span>${esc(q.feeLine)}</span></div>${held ? `<span class="hud-pill">✓ ${esc(q.certLabel)}</span>` : `<button class="btn btn-sm" data-action="start-apprenticeship" data-trade="${esc(t.id)}" ${lock || S.money.cash < q.fee ? 'disabled' : ''}>Start · ${esc(formatMoney(q.fee, S.country))}</button>${lock ? lockReason(lock) : S.money.cash < q.fee ? lockReason('Not enough cash for the apprenticeship fee', `Need ${esc(formatMoney(q.fee - S.money.cash, S.country))} more`) : ''}`}</div>`; }).join('')}`}
+    </div>` : '';
 
   return `
     <div class="card card-elevated">
@@ -3599,11 +3617,12 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
           ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
           `}
           ${(!S.postgrad?.active&&!S.education.university&&postgradScholarshipAward(S))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm btn-primary" data-action="enroll-postgrad" data-tier="${tr}" data-funding="scholarship" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">${esc(postgradScholarshipAward(S).name)} pays: ${tr==='masters_mba'?'master’s':'doctorate'}</button>`).join(''):''}
-          <p class="muted">University fees are paid once, by you or ${esc(parentsWording(S))}. Completing gives a pay bonus.</p>
+          <p class="muted">University fees are paid once, by you or ${esc(parentsWording(S))}. Completing gives a pay bonus.</p>${pgOpen('masters_mba') ? `<p class="muted">Master’s: ${esc(pgQuote('masters_mba').standingLine)}</p>` : ''}${pgOpen('fellowship_phd') ? `<p class="muted">Doctorate: ${esc(pgQuote('fellowship_phd').standingLine)}</p>` : ''}${['masters_mba','fellowship_phd'].map(tr => postgradCooldownLine(S, tr)).filter(Boolean).map(line => `<p class="muted">${esc(line)}</p>`).join('')}
         </div>
       ` : ''}
     </div>
 
+    ${tradesHtml}
     ${S.player.age >= 17 ? `
       <div class="card">
         <div class="section-head">
@@ -5795,11 +5814,12 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         <summary><span>Insurance Policies &amp; Estate Will${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? ' / Wasiyyah' : ''}</span>
           <span class="hud-pill">${S.willPlan?.draftedYear ? `Will Notarized (${S.willPlan.charityPct}% ${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? 'Sadaqah' : 'Charity'})` : 'Set by law Default'}</span>
         </summary>
-        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, specialist treatment or an operation for a recorded condition (cosmetic work excluded), from the month after it starts: the first month is a waiting month, so cover bought after a diagnosis does not pay for that bill. The premium rises with age after 40, modelled. Home cover pays its share of a proper repair when something breaks.</div>
+        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, diagnostic test, specialist treatment or an operation for a recorded condition (cosmetic work excluded), and a modelled 40% of a fertility cycle, from the month after it starts: the first month is a waiting month, so cover bought after a diagnosis does not pay for that bill. The premium rises with age after 40, modelled. Home cover pays its share of a proper repair first, so you only need your own share in cash. Life cover (modelled) pays your beneficiary outside the estate; the first three months return premiums only, an unmanaged serious condition is declined, and cover runs to 80. A serious illness that stops you working opens a modelled disability benefit after one waiting month, where the country has one.</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
           <button class="btn btn-sm ${S.insurance?.health ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
             ${S.insurance?.health ? '✓ Private Health Insurance' : '+ Private Health Insurance'} (${esc(formatMoney(healthInsurancePremiumLocal(S), S.country))}/mo)
           </button>
+          ${Object.keys(LIFE_TIERS).map(tier => { const q = lifeInsuranceQuote(S, tier); const held = lifePolicy(S)?.tier === tier; return `<button class="btn btn-sm ${held ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="life_${tier}">${held ? '✓ ' : '+ '}${esc(q.label)}: ${esc(formatMoney(held ? lifePolicy(S).sumAssured : q.sumAssured, S.country))} to your beneficiary (${esc(formatMoney(held ? lifePolicy(S).monthlyPremium : q.monthlyPremium, S.country))}/mo, modelled)</button>`; }).join('')}
           ${(() => { /* v325 — per-tier car cover with the real per-country
              legality table; premium quoted live from the household's actual
              cars (tier rate x current value x class risk). */ const _tier = getAutoInsuranceTier(S); const _law = carInsuranceLaw(S.country, S.year); const _prem = monthlyAutoInsurancePremium(S); return `
@@ -6120,39 +6140,10 @@ ${/* v404 CREDIT CARD CARDS (mine, disclosed): the apply rows become cards. Figu
   `;
 }
 
-/* v704 THE PLACE AND THE CITY AGREE. A life is born in its country's first city
-   (S.city) and its settlement size comes from the seed (schema), so a Cairo life
-   can hold 'village'. The card used to say "You live in a village." under a Cairo
-   header, which reads as the game not knowing where the player is. The sentence
-   now names the settlement and the city together, which is what the two records
-   together mean: a village near Cairo. */
-/* v721 THE HOME'S NAME READS FROM THE RECORD. "(After Eviction)" was carried inside the free-text
-   name, so a life that had never been evicted could still read "Family Home (After Eviction)".
-   The suffix is added only when the record says an eviction happened, and taken off when it
-   does not. */
 /* v223: a circle button states its monthly share and the pot it pays, from the engine's own quote (gamiyaQuote). */
 function gamiyaButtonFigures(S, tier, slot) {
   const q = gamiyaQuote(S, tier, slot);
   return `${formatMoney(q.monthly, S.country)}/mo, pot ${formatMoney(q.pot, S.country)} in month ${q.slotMonth}`;
-}
-function homeNameFor(S) {
-  const raw = String(S.housing?.currentHomeName || 'Family Home').replace(/\s*\(After Eviction\)\s*$/i, '');
-  return (Number(S.housing?.evictionCount) || 0) > 0 && S.housing?.mode === 'parents' ? `${raw} (After Forcing out)` : raw;
-}
-function settlementPhrase(S) {
-  const city = String(S.city || '').trim();
-  /* The home you actually moved into outranks the settlement you were
-     born into: Agami is not the centre of Alexandria. Old saves carry
-     no district, so the home's own name supplies it. */
-  if (['owned', 'rent'].includes(S.housing?.mode) && city) {
-    const named = String(S.housing?.currentHomeName || '').match(/^(.+?)\s+(Apartment|Flat|House|Villa|Studio|Penthouse|Townhouse|Duplex|Chalet|Mansion)$/i);
-    const district = S.housing?.currentDistrict || (named && named[1].trim().split(/\s+/).length <= 2 ? named[1].trim() : null);
-    if (district && district.toLowerCase() !== city.toLowerCase()) return `${district}, ${city}`;
-  }
-  const kind = S.housing?.settlement || 'suburb';
-  const alone = { city_centre: 'the city centre', suburb: 'a suburb', small_town: 'a small town', village: 'a village' }[kind] || 'a suburb';
-  if (!city) return alone;
-  return { city_centre: `the centre of ${city}`, suburb: `a suburb of ${city}`, small_town: `a small town near ${city}`, village: `a village near ${city}` }[kind] || `a suburb of ${city}`;
 }
 function renderMarketsAndGoldSubtabHtml(S, cObj) {
   const goldG = goldPricePerGram(S.country, S.year, 21);
@@ -6427,18 +6418,24 @@ export function renderGettingAroundHtml(S) {
      work — a taxi fare, a walker's other trips, or buses — not the
      raw country basket the bill never charges as printed. */
   const noCar = Math.round(livingBasketParts({ ...S, cars: [] }, S.money?.lifestyleMode || 'comfortable').transport);
+  /* Weak20-B: with the pass held, the basket's transport part is the
+     pass itself, charged whole in the settlement. */
+  const passHeld = transportPassActive(S);
+  const noCarShown = passHeld ? transportPassMonthly(S) : noCar;
   const cars = (S.cars || []).filter(c => c.moveDecision !== 'store'); /* a stored car abroad is not driven here and costs no upkeep */
   const ink = 'color:#141413', sub = 'color:#524C43';
   const row = (l, v, nowrap = true) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><span style="${sub}">${l}</span><strong class="figs" style="${ink};${nowrap ? 'white-space:nowrap' : 'white-space:normal;text-align:right'}">${v}</strong></div>`;
-  let left = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">WITHOUT A CAR · ${unit}</div><div style="padding:4px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="${sub}">Buses, trains, taxis</div><strong class="figs" style="${ink};font-size:0.82rem">${num(noCar)} a month</strong></div><div style="font-size:0.78rem;${sub};margin-top:6px">What your living basket charges for getting around at your standard, adjusted to ${S.year}.</div></div>`;
+  let left = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">WITHOUT A CAR · ${unit}</div><div style="padding:4px 0;border-bottom:1px dotted rgba(20,20,19,0.18)"><div style="${sub}">Buses, trains, taxis</div><strong class="figs" style="${ink};font-size:0.82rem">${num(noCarShown)} a month</strong></div><div style="font-size:0.78rem;${sub};margin-top:6px">${passHeld ? 'Your monthly pass, charged whole every month you hold it, walking months included. It pauses while you keep a usable car here.' : `What your living basket charges for getting around at your standard, adjusted to ${S.year}.`}</div></div>`;
   let right;
   if (cars.length) {
     const fuel = cars.reduce((t, c) => t + monthlyCarFuelCost(S, c), 0);
     const upkeep = cars.reduce((t, c) => t + carMonthlyUpkeepLocal(S, c), 0);
     const ins = monthlyAutoInsurancePremium(S);
+    const hereCars = cars.filter(c => (c.country || S.country) === S.country);
+    const parking = hereCars.reduce((t, c, i) => t + parkingMonthlyQuote(S, c, i), 0); /* weak20-B */
     const dep = cars.reduce((t, c) => t + carValueInPlayerMoney(S, c) * carDepreciationPct(c) / 100, 0); /* Weak15-D: a stored car abroad is not this column's car */
-    const total = fuel + upkeep + ins;
-    right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Running costs', num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${num(dep)} in value a year, not counted above.</div></div>`;
+    const total = fuel + upkeep + ins + parking; /* weak20-B: parking is a running cost */
+    right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">YOUR ${cars.length > 1 ? 'CARS' : 'CAR'} · ${unit}</div>${row('Fuel', num(fuel))}${row('Running costs', num(upkeep))}${row('Insurance', ins > 0 ? num(ins) : 'none taken', ins <= 0)}${row('Parking', parking > 0 ? num(parking) : 'at home', parking <= 0)}${row('Monthly total', num(total))}<div style="font-size:0.78rem;${sub};margin-top:6px">It loses about ${num(dep)} in value a year, not counted above.</div></div>`;
   } else {
     right = `<div style="flex:1 1 130px;min-width:0"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">WITH A CAR</div><div style="font-size:0.82rem;${sub};padding-top:4px">You do not own one. Once you buy one, its fuel, running cost and insurance show here next to the cost of going without.</div></div>`;
   }
@@ -6451,7 +6448,10 @@ export function renderGettingAroundHtml(S) {
   if (busMin != null && carMin != null && busMin > carMin) { const hrs = Math.round((busMin - carMin) * 2 * 21 / 60); gives.push(`Where you live, a car saves about ${busMin - carMin} minute${busMin - carMin === 1 ? '' : 's'} each way against the bus, around ${hrs} hour${hrs === 1 ? '' : 's'} a month on a working month of 21 days.`); }
   if (where === 'village') gives.push('A village has little city work. A car, with a valid licence, opens desk jobs in cities: finance, accounting, law, consulting, media, software and other tech and online work. Without one they are out of reach.');
   const givesHtml = `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">WHAT A CAR GIVES YOU</div>${gives.length ? gives.map(g => `<div style="font-size:0.82rem;${ink};padding-top:4px">${esc(g)}</div>`).join('') : `<div style="font-size:0.82rem;${sub};padding-top:4px">Where you live, a car does not save you time or open more jobs. What it gives you is the freedom to go where you like.</div>`}</div>`;
-  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden"><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(settlementPhrase(S))}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${givesHtml}</div>`;
+  /* Weak20-B: the pass against pay-per-ride, both figures quoted
+     from the one owner the settlement charges. */
+  const passHtml = S.player.age >= 16 ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(20,20,19,0.18)"><div style="font-size:0.75rem;font-weight:800;letter-spacing:0.06em;${sub}">BUS AND TRAIN: PASS OR PER RIDE</div><div style="font-size:0.82rem;${ink};padding-top:4px">${passHeld ? `You hold the monthly pass at ${esc(formatMoney(transportPassMonthly(S), S.country))} a month (modelled figure), charged whole even in a walking month.` : `Paying per ride costs about ${esc(formatMoney(transportRideMonthly(S), S.country))} a month for one adult. The monthly pass is ${esc(formatMoney(transportPassMonthly(S), S.country))} (modelled figure), charged whole every month you hold it.`}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn btn-sm ${passHeld ? 'btn-navy' : ''}" data-action="set-transport-mode" data-mode="pass" ${passHeld ? 'disabled' : ''}>Monthly pass · ${esc(formatMoney(transportPassMonthly(S), S.country))}/mo</button><button class="btn btn-sm ${!passHeld ? 'btn-navy' : ''}" data-action="set-transport-mode" data-mode="ride" ${!passHeld ? 'disabled' : ''}>Pay per ride</button></div></div>` : '';
+  return `<div class="getting-around" style="border:1.5px solid rgba(20,20,19,0.28);border-radius:14px;background:#FCF9F2;${ink};padding:12px 14px;margin-bottom:12px;box-sizing:border-box;max-width:100%;overflow:hidden"><div style="font-size:0.78rem;${sub};margin-bottom:8px">You live in ${esc(settlementPhrase(S))}.</div><div style="display:flex;gap:16px;flex-wrap:wrap">${left}${right}</div>${passHtml}${givesHtml}</div>`;
 }
 
 /* v399 CAR INSURANCE CARD. Every figure is the engine's own: the tier table
@@ -6583,16 +6583,16 @@ export function renderGarageHtml(S) {
                 /* v494: the running total now carries registration money as well as fuel, running cost and repairs, and says what
                    it leaves out. Insurance is charged on the household, not on one car, so it is named as excluded. */
                 const regPaid = Math.round(Number(c.registration && c.registration.totalPaid) || 0);
-                const running = Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0) + regPaid);
+                const running = Math.round(c.ledger.fuel + c.ledger.upkeep + (c.ledger.repairs || 0) + (c.ledger.parking || 0) + regPaid); /* weak20-B: parking counts */
                 const regWord = regPaid > 0 ? `, including ${esc(formatMoney(regPaid, S.country))} of registration` : ', with no registration renewal paid yet';
-                return `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Running total ${esc(formatMoney(running, S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.` : 'No running costs yet.'}</span>${c.ledger.months > 0 ? `<details class="grg-why"><summary>What the running total counts</summary><span class="grg-facts">Fuel, running costs, repairs and registration${regWord}. Insurance is charged on the household, not on this car.</span></details>` : ''}`;
+                return `<span class="grg-facts">Paid ${esc(formatMoney(c.ledger.price, S.country))}. ${c.ledger.months > 0 ? `Running total ${esc(formatMoney(running, S.country))} over ${c.ledger.months} month${c.ledger.months === 1 ? '' : 's'}.` : 'No running costs yet.'}</span>${c.ledger.months > 0 ? `<details class="grg-why"><summary>What the running total counts</summary><span class="grg-facts">Fuel, running costs, repairs, parking and registration${regWord}. Insurance is charged on the household, not on this car.</span></details>` : ''}`;
               })() : ''}
               ${line ? `<span class="grg-line">${esc(line)}</span>` : ''}
               ${renderVehicleRegistrationHtml(S, c)}
               ${renderRegistrationCostsHtml(S, c)}
               ${renderRunningCostsHtml(S, c)}
               ${renderRepairsHtml(S, c)}
-              <span class="grg-actions">${(c.country || S.country) === 'egy' && canRenewRegistration(S, c) ? `<button class="btn btn-sm" data-action="renew-car-registration" data-id="${c.id}">Renew registration</button>` : ''}<button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
+              <span class="grg-actions">${canRenewRegistration(S, c) ? `<button class="btn btn-sm" data-action="renew-car-registration" data-id="${c.id}">Renew registration</button>` : ''}<button class="btn btn-sm" data-action="sell-car" data-id="${c.id}">Sell</button></span>
             </figcaption>
           </figure>`;
         }).join('')}
@@ -6651,7 +6651,7 @@ export function renderPetCornerHtml(S) {
         ${pets.map(pt => {
           const st = petStats(pt);
           const feedCost = petFeedCostLocal(S, pt);
-          const vetCost = petVetCostLocal(S, pt);
+          const vetCost = petVetCostLocal(S, pt); const rehomeFee = petRehomeQuote(S, pt).fee;
           const line = journalLineFor(pt);
           
           return `
@@ -6673,7 +6673,7 @@ export function renderPetCornerHtml(S) {
                   ? `<span class="hud-pill">${esc(pt.name)} is in perfect health. No vet visit needed</span>`
                   : S.money.cash < vetCost
                   ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))}. ${esc(cashHoldWords(S.money.cash, S.country, true))}</span>`
-                  : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))})</button>`}
+                  : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))})</button>`} ${S.money.cash < rehomeFee ? `<span class="hud-pill">Surrendering ${esc(pt.name)} to the shelter costs ${esc(formatMoney(rehomeFee, S.country))}, ${esc(cashHoldWords(S.money.cash, S.country))}</span>` : `<button class="btn btn-sm" data-action="pet-rehome" data-id="${pt.id}">Rehome via shelter (${esc(formatMoney(rehomeFee, S.country))} fee, modelled)</button>`}
               </span>
             </figcaption>
           </figure>`;
@@ -7013,7 +7013,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
           ? `<span class="muted mono ui-note-xs">✓ Valid to ${S.drivingLicence.expiresYear}</span>`
           : licForeign ? `<span class="muted mono ui-note-xs">${esc(getCountry(licenceCountryOf(S)).name)} licence to ${S.drivingLicence.expiresYear} — not valid here, convert it</span><button class="btn btn-sm btn-primary" data-action="get-licence">Convert licence · ${esc(formatMoney(drivingLicenceFee(S).fee, S.country))}</button>`
           : (() => {
-            const { fee, renewal } = drivingLicenceFee(S);
+            const { fee, renewal, retest } = drivingLicenceFee(S);
             /* Batch12: the button carries the engine's own gates. A child
                was offered a licence the tap then refused; empty pockets
                likewise. Locked, with the figure, in plain words. */
@@ -7023,7 +7023,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
               : S.money.cash < fee
                 ? lockReason('Not enough cash for the licence', `Need ${esc(formatMoney(Math.round(fee - S.money.cash), S.country))} more`)
                 : '';
-            return `<button class="btn btn-sm btn-primary" data-action="get-licence" ${lock ? 'disabled' : ''}>${renewal ? 'Renew licence' : 'First licence'} · ${esc(formatMoney(fee, S.country))}</button>${lock}`;
+            return `<button class="btn btn-sm btn-primary" data-action="get-licence" ${lock ? 'disabled' : ''}>${retest ? 'Retake licence test' : renewal ? 'Renew licence' : 'First licence'} · ${esc(formatMoney(fee, S.country))}</button>${lock}`;
           })()}
       </div>
       ${!licValid && !drivingLicenceFee(S).renewal ? '<p class="muted" style="margin:0 0 10px;font-size:0.8rem">Covers forms, medical, tax and insurance.</p>' : ''}
@@ -7624,7 +7624,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
         ${S.medical.lastCheckupPeriod===S.year*12+S.month?lockReason('Checkup already done this month','The next one opens next month'):''}
       </div>
 
-      ${(() => { const q = oldAgeCareQuote(S); if (!q.eligible && !S.oldAgeCare) return ''; const cur = S.oldAgeCare; return `<div class="card" style="margin:8px 0"><strong>Care in old age</strong><div class="muted ui-note-xs">${cur ? `Now: ${cur.kind==='family'?'family care':cur.kind==='home_carer'?'a home carer comes daily':'you live in a care home'}${cur.monthly?`, ${esc(formatMoney(cur.monthly,S.country))} a month`:''}.` : 'No care arranged. Choose who helps with meals, medicine and appointments.'}</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${q.family?`<button class="btn btn-sm" data-action="old-age-care" data-kind="family" ${cur?.kind==='family'?'disabled':''}>Family care, ${esc(q.family.name)} helps daily · free</button>`:''}<button class="btn btn-sm" data-action="old-age-care" data-kind="home_carer" ${cur?.kind==='home_carer'?'disabled':''}>Home carer · ${esc(formatMoney(q.homeCarer.monthly,S.country))}/mo</button><button class="btn btn-sm" data-action="old-age-care" data-kind="care_home" ${cur?.kind==='care_home'?'disabled':''}>Care home · ${esc(formatMoney(q.careHome.monthly,S.country))}/mo</button>${cur?`<button class="btn btn-sm" data-action="old-age-care" data-kind="none">End care arrangement</button>`:''}</div></div>`; })()}
+      ${(() => { const q = oldAgeCareQuote(S); if (!q.eligible && !S.oldAgeCare) return ''; const cur = S.oldAgeCare; return `<div class="card" style="margin:8px 0"><strong>Care in old age</strong><div class="muted ui-note-xs">${cur ? `Now: ${cur.kind==='family'?'family care':cur.kind==='home_carer'?'a home carer comes daily':'you live in a care home'}${cur.monthly?`, ${esc(formatMoney(cur.monthly,S.country))} a month`:''}.` : 'No care arranged. Choose who helps with meals, medicine and appointments.'}</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${q.family?`<button class="btn btn-sm" data-action="old-age-care" data-kind="family" ${cur?.kind==='family'?'disabled':''}>Family care, ${esc(q.family.name)} ${q.family.capacity==='part'?'helps part of the day, paid visits top up':'helps daily'} · ${q.family.monthly?esc(formatMoney(q.family.monthly,S.country))+'/mo':'free'}</button>`:q.familyBlocked?`<span class="hud-pill">${esc(q.familyBlocked.name)} cannot give daily care: ${esc(q.familyBlocked.reason)}</span>`:''}<button class="btn btn-sm" data-action="old-age-care" data-kind="home_carer" ${cur?.kind==='home_carer'?'disabled':''}>Home carer · ${esc(formatMoney(q.homeCarer.monthly,S.country))}/mo</button><button class="btn btn-sm" data-action="old-age-care" data-kind="care_home" ${cur?.kind==='care_home'?'disabled':''}>Care home · ${esc(formatMoney(q.careHome.monthly,S.country))}/mo</button>${cur?`<button class="btn btn-sm" data-action="old-age-care" data-kind="none">End care arrangement</button>`:''}</div><div class="muted ui-note-xs">Modelled from local standard rent, not a sourced care price. Home carer: ${q.homeCarer.breakdown.map(p=>`${esc(p.label)} ${esc(formatMoney(p.amount,S.country))}`).join(', ')}. Care home: ${q.careHome.breakdown.map(p=>`${esc(p.label)} ${esc(formatMoney(p.amount,S.country))}`).join(', ')}; the fee replaces your own rent, food and utilities while you live there alone.</div></div>`; })()}
       ${(S.medical.pendingResults||[]).map(r=>`<div class="muted ui-note-xs ui-mb-2">Awaiting result: <strong>${esc(r.label || 'Test not named')}</strong>, ${/^(ct_|mri_)/.test(r.id||'') || /\b(CT|MRI|scan)\b/i.test(r.label) ? 'scan done' : 'sample taken'} ${esc(medicalPeriodLabel(r.takenPeriod))}, result expected <strong>${esc(medicalPeriodLabel(r.duePeriod))}</strong>. Nothing to do until it lands; booking it again would only pay twice.</div>`).join('')}
       <details><summary>Tests (${V1_MED_TESTS.length}) and medicines for your illness (${medsShown.length}) <span title="Estimated effects, not medical advice." aria-label="Information">ⓘ</span></summary>
       <div class="ui-cluster">
@@ -7665,7 +7665,8 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
             || (S.marriage.pregnancy?'Already expecting. No further cycle is needed':'')
             || (maternalAge>=46?'Own-egg cycles are covered only below age 46':'')
             || (recoveryLeft>0?`Still recovering from the last birth. A cycle can start again in ${recoveryLeft} month${recoveryLeft===1?'':'s'}`:'');
-          return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${!lock && S.money.cash>=fertilityCostLocal(S,ft) && ivfPartner ? '':'disabled'}>${esc(ft.label)}${eraLock?'':` · ${esc(formatMoney(fertilityCostLocal(S,ft),S.country))}`}</button>${lock?lockReason(lock):!ivfPartner ? '' : S.money.cash<fertilityCostLocal(S,ft)?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fertilityCostLocal(S,ft)-S.money.cash,S.country)} more`):""}${eraLock?'':`<div class="muted">${ft.successPct>0?`Modelled ${Math.round(fertilityQuote(S,ft,maternalAge).successChance*100)}% conception chance per cycle at the mother's age; no guarantee.`:'Assessment only, no conception attempt. Once in 12 months.'}</div>`}</div>`;}).join('')}
+          const fq = fertilityQuote(S, ft, maternalAge);
+          return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${!lock && S.money.cash>=fq.cost && ivfPartner ? '':'disabled'}>${esc(ft.label)}${eraLock?'':` · ${esc(formatMoney(fq.cost,S.country))}${fq.coverPays>0?` after ${esc(fq.coverLabel)} pays ${esc(formatMoney(fq.coverPays,S.country))} (modelled share)`:''}`}</button>${lock?lockReason(lock):!ivfPartner ? '' : S.money.cash<fq.cost?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fq.cost-S.money.cash,S.country)} more`):""}${eraLock?'':`<div class="muted">${ft.successPct>0?`Modelled ${Math.round(fq.successChance*100)}% conception chance per cycle at the mother's age; no guarantee.`:'Assessment only, no conception attempt. Once in 12 months.'}</div>`}</div>`;}).join('')}
       </div>
       ${(() => {
         /* c21: one row per operation. The catalogue carries second names for the same operation at another price, and two later ones; those are not shown. */
