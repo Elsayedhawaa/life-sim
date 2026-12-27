@@ -44,7 +44,7 @@ const count = (h, s) => h.split(s).length - 1;
   const wali = createPerson(S, { firstName: 'Karim', gender: 'm', role: 'in_law', birthYear: 1965 });
   wali.relationLabel = "Mohamed's Father";
   S.people[wali.id] = wali;
-  assert.equal(relationLabelText(S, wali), 'Father-in-law');
+  assert.equal(relationLabelText(S, wali), "Mohamed's father"); /* weak18-A/E: father-in-law only after the wedding, not at engagement */
   const other = createPerson(S, { firstName: 'Hana', gender: 'f', role: 'mother', birthYear: 1960 });
   other.relationLabel = 'Mother';
   S.people[other.id] = other;

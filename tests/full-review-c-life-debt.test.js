@@ -140,6 +140,9 @@ function adult(seed = 31) {
   S.career.job = { employer: 'Nile Bank', title: 'Analyst', track: 'finance', level: 2, monthlyGross: 30000, performance: 95, monthsInRole: 12, monthsAtFirm: 24, performanceHistory: [95, 95], workMode: 'normal' };
   S.career.currentWork = { id: 'w1', title: 'Quarterly report', status: 'open', monthsLeft: 0, deadlineMonths: 1, overdue: false, skillId: 'analysis', trackId: 'finance', employer: 'Nile Bank' };
   beginSkipAhead(S);
+  /* Weak18-D: only work assigned inside the bundle is auto-worked;
+     pre-existing open work is the player's to choose on. */
+  S.career.currentWork.assignedAbsMonth = S.year * 12 + S.month + 1;
   try { maybeAssignCareerWork(S); } finally { endSkipAhead(S); }
   assert.equal(S.career.lastWork.status, 'done');
   assert.equal(S.career.lastWork.outcome, 'done-while-skipping');

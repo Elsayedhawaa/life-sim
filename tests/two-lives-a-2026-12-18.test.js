@@ -83,16 +83,16 @@ const fresh = (country = 'deu', opts = {}) => {
   assert.ok(friend, 'a friend exists to ask');
   const { personMind } = await import('../src/systems/personMind.js');
   const m = personMind(S, friend);
-  m.pending = { kind: 'call', at: S.year * 12 + S.month - 3 };
+  m.pending = { kind: 'call', at: S.year * 12 + S.month - 9 }; /* weak18-D nine-month window */
   people.tickPeopleAutonomy(S);
-  assert.equal(m.pending, null, 'the three-month-old ask closed');
-  assert.ok(S.journal[0].text.includes(`${friend.firstName}'s request waited three months without an answer, so it closed unsettled. They will not ask again for a year.`),
+  assert.equal(m.pending, null, 'the nine-month-old ask closed');
+  assert.ok(S.journal[0].text.includes(`${friend.firstName}'s request waited 9 months without an answer, so it closed unsettled. They will not ask again for a year.`),
     'the closing is journalled by name, whole sentence');
   assert.ok(m.lastDecision >= S.year * 12 + S.month + 6, 'the next ask is at least a year after the closing');
-  m.pending = { kind: 'call', at: S.year * 12 + S.month - 4 };
+  m.pending = { kind: 'call', at: S.year * 12 + S.month - 10 };
   const stale = people.answerPeopleDecision(S, friend.id, true);
   assert.equal(stale.ok, false, 'a stale request cannot be answered');
-  assert.equal(stale.msg, `That request from ${friend.firstName} is no longer waiting. It closed after three months without an answer.`);
+  assert.equal(stale.msg, `That request from ${friend.firstName} is no longer waiting. It closed without an answer.`); /* weak18-D wording */
 }
 
 /* 5. Gazette cash and date do not go stale under the player. */

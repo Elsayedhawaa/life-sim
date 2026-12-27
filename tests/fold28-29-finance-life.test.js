@@ -107,8 +107,8 @@ function uniquePanels(h, label) {
   ok(/Your world.*\d+ in your life/.test(vis), 'cast folds with its count on the head');
   ok(!vis.includes('Age along the bottom') && txt.includes('Age along the bottom'),
     'chart rows inside the fold, still on the page');
-  ok(visibleWords(html) < 420,
-    `adult Life opens short: ${visibleWords(html)} visible words`);
+  ok(visibleWords(html) < 470,
+    `adult Life opens short: ${visibleWords(html)} visible words (weak18-on-main trajectory repin 420 -> 470: deadline stops and rich-childhood choices change this seeded life (more This-month cards open); measured 460, still under the 500 menus check)`);
   ok(visibleWords(html) < 500, 'adult Life under the menus check too');
   uniquePanels(html, 'adult Life');
 }

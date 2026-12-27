@@ -100,7 +100,7 @@ function staffed(morale, requestKind) {
   const { S2, b } = staffed(60, null);
   const emp = b.staff[0];
   emp.askRecorded = 1;            /* the first ask already has its record */
-  emp.lastRequest = S2.year * 12 + S2.month - 7;  /* six months since the last ask: a new one is due */
+  emp.lastRequest = S2.year * 12 + S2.month - 13;  /* weak18-D: twelve months since the last ask: a new one is due */
   emp.waitingLoggedYear = undefined;             /* p4d's gate is open */
   b.staff = [];                   /* but they are no longer on this business's roster */
   emp.peopleTick = null;
@@ -117,7 +117,7 @@ function staffed(morale, requestKind) {
   const { S2, b } = staffed(60, null);
   const emp = b.staff[0];
   emp.askRecorded = 1;
-  emp.lastRequest = S2.year * 12 + S2.month - 7;
+  emp.lastRequest = S2.year * 12 + S2.month - 13; /* weak18-D twelve-month repeat */
   emp.waitingLoggedYear = undefined;
   const handedOver = { ...emp };            /* a fresh record, same person, still on the roster */
   assert.notEqual(handedOver, emp, 'the copy is a different object, which is the whole point');
@@ -131,7 +131,7 @@ function staffed(morale, requestKind) {
   const { S2, b } = staffed(60, null);
   const record = b.staff[0];
   record.askRecorded = 1;
-  record.lastRequest = S2.year * 12 + S2.month - 7;
+  record.lastRequest = S2.year * 12 + S2.month - 13; /* weak18-D twelve-month repeat */
   record.waitingLoggedYear = undefined;
   b.staff = [];                                   /* the manager sits in b.manager, not on the roster array */
   b.manager = { personId: record.personId, employee: record, wage: 900 };

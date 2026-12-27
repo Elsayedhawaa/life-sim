@@ -42,6 +42,10 @@ function add(S, opts, rel) {
   const spouse = add(S, { firstName: 'Sara', age: 33, role: 'spouse' }, 'spouseIds');
   const inLaw = add(S, { firstName: 'Omar', age: 62, role: 'in_law', relationLabel: "Sara's Father" }, 'inLawIds');
   S.marriage = { ...(S.marriage || {}), status: 'married' };
+  /* Weak18-A gift window: wedding contribution opens after the sibling's
+     engagement and closes at their wedding. */
+  S.eventOutcomes = { ev_family_sib_engaged: { choiceIndex: 0, year: 2026, month: 1, participants: { sib: sib.id } } };
+  S.eventFiredTurns = { ev_family_sib_engaged: { turn: 1, year: 2026, month: 1 } };
   assert.equal(resolveEventCtx(S).inLaw?.id, inLaw.id, 'inLaw resolves to the spouse father record');
   const cases = [
     ['ev_family_aunt_visits', 'Mona'], ['ev_family_cousin_job_referral', 'Karim'],
@@ -57,6 +61,9 @@ function add(S, opts, rel) {
     assert.deepEqual(sceneContradictions(S, sc, ev), [], `${id} no contradictions`);
   }
   // Wedding gift: dad gives, at the sibling's wedding, mom still gets half.
+  /* Weak18-A: the gift opens in the two months after the sibling's wedding. */
+  S.eventOutcomes.ev_family_sib_wedding = { choiceIndex: 0, year: 2026, month: 3, participants: { sib: sib.id } };
+  S.eventFiredTurns.ev_family_sib_wedding = { turn: 2, year: 2026, month: 3 };
   const ev = byId('ev_money_wedding_gift_cash');
   assert.equal(eventGatePasses(ev, S), true, 'wedding gift opens with mom/dad/sib');
   const sc = ev.build(S, resolveEventCtx(S, ev));
