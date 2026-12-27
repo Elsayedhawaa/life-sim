@@ -224,10 +224,12 @@ export function heirDisplayName(S, personId) {
   return p ? (p.fullName || p.firstName || 'Unnamed') : null;
 }
 
-/* Name the heir for ONE business (from the business card). Also sets the
-   will's primary heir, so the business card and the will can never
-   disagree: one heir, named in one place, honoured everywhere. Naming an
-   heir drafts the will if none is drafted yet. */
+/* Name the heir for ONE business (from the business card). Weak19-B:
+   this used to also overwrite the will's primary heir, so naming the
+   bakery for a son silently flipped the whole estate (in will-law
+   countries) away from the daughter named for the cafe. A business
+   heir is for that business. The primary heir is set only when none
+   is named yet, and the message says which happened. */
 export function setBusinessHeir(S, biz, personId) {
   ensureExtendedState(S);
   if ((S.player?.age ?? 0) < 18) return { ok: false, msg: 'A will is for an adult. Naming an heir opens at 18.' };
@@ -247,14 +249,19 @@ export function setBusinessHeir(S, biz, personId) {
   }
   biz.heirId = personId;
   if (!S.willPlan) S.willPlan = { charityPct: 0, primaryHeirId: null, draftedYear: null };
-  S.willPlan.primaryHeirId = personId;
+  const primaryBefore = S.willPlan.primaryHeirId;
+  const primaryKept = primaryBefore && primaryBefore !== personId && S.people[primaryBefore]?.alive;
+  if (!primaryKept) S.willPlan.primaryHeirId = personId;
   if (!S.willPlan.draftedYear) S.willPlan.draftedYear = S.year;
+  const primaryName = primaryKept ? (S.people[primaryBefore].fullName || S.people[primaryBefore].firstName) : null;
   recordJournal(
     S,
-    `Named ${name} (${match.relation}) as heir to ${biz.name} in your will${match.adult ? '' : ', held in trust until they turn 18'}.`,
+    `Named ${name} (${match.relation}) as heir to ${biz.name} in your will${match.adult ? '' : ', held in trust until they turn 18'}.${primaryKept ? ` ${primaryName} stays the primary heir for the rest of the estate.` : ''}`,
     'milestone'
   );
-  return { ok: true, msg: `${name} will inherit ${biz.name}.` };
+  return { ok: true, msg: primaryKept
+    ? `${name} will inherit ${biz.name}. ${primaryName} stays your primary heir.`
+    : `${name} will inherit ${biz.name}.` };
 }
 
 /* Name the will's primary heir (from the will screen). Businesses that
@@ -300,6 +307,30 @@ export function setWillPrimaryHeir(S, personId) {
     'milestone'
   );
   return { ok: true, msg: `${name} is now your primary heir. ${primaryHeirEffectText(S, name)}` };
+}
+
+/* Weak19-B succession choice the other way: once an heir was named
+   there was no way back. Clearing a business heir means that business
+   is sold into the estate at death; clearing the primary heir means
+   the law's own shares decide again. Both journalled, both reversible
+   by naming someone again. */
+export function clearBusinessHeir(S, biz) {
+  ensureExtendedState(S);
+  if (!biz) return { ok: false, msg: 'No business found.' };
+  if (!biz.heirId) return { ok: true, msg: `${biz.name} already has no named heir. It will be sold into your estate.` };
+  const was = heirDisplayName(S, biz.heirId);
+  biz.heirId = null;
+  recordJournal(S, `Removed ${was || 'the named heir'} as heir to ${biz.name}. If nobody is named when you die, ${biz.name} is sold and the money joins your estate.`, 'milestone');
+  return { ok: true, msg: `${biz.name} has no named heir now. It will be sold into your estate unless you name someone.` };
+}
+
+export function clearWillPrimaryHeir(S) {
+  ensureExtendedState(S);
+  const was = S.willPlan?.primaryHeirId ? heirDisplayName(S, S.willPlan.primaryHeirId) : null;
+  if (!was) return { ok: true, msg: 'No primary heir is named. The law decides the shares.' };
+  S.willPlan.primaryHeirId = null;
+  recordJournal(S, `Removed ${was} as primary heir. The shares are decided by law again, and a business with no heir of its own is sold into the estate.`, 'milestone');
+  return { ok: true, msg: `${was} is no longer your primary heir. The law decides the shares.` };
 }
 
 /* ------------------------------------------------------------------ */
@@ -694,7 +725,7 @@ export function renderBusinessWillSection(S, biz) {
     <div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px">
       <div class="muted" style="margin-bottom:6px"><strong>Will &amp; heir:</strong> ${heirLine}</div>${biz.estateTrust?'<p class="muted">Held in trust until age 18: the business waits. No free trustee, no child work.</p>':''}
       ${renderTrustPlan(S,biz)}<div style="display:flex;flex-wrap:wrap;gap:6px">
-        ${buttons}
+        ${buttons}${biz.heirId ? `<button class="btn btn-sm" data-action="biz-clear-heir" data-biz="${esc(biz.id)}">No heir: sell ${esc(biz.name)} into my estate</button>` : ''}
       </div>${estateRulesHtml()}
     </div>`;
 }
@@ -769,7 +800,7 @@ export function renderWillHeirSection(S, extraHtml = '') {
     <div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px">
       <div class="muted" style="margin-bottom:6px">${heirLine}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
-        ${buttons}
+        ${buttons}${primary && primary.alive ? `<button class="btn btn-sm" data-action="will-clear-heir">No primary heir: let the law decide</button>` : ''}
       </div>${extraHtml}${estateRulesHtml()}
     </div>`;
 }

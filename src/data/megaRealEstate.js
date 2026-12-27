@@ -3,8 +3,8 @@ import {LOCAL_PROPERTY_STYLES} from './localPropertyStyles.js';
 import { eraLocalHouseCost, convertCurrency } from './economy.js';
 import { landFor } from './propertyMarket.js';
 import { EXTRA_DEVELOPERS_E } from './countryDepth.js';
-import { EXTRA_COMPOUNDS_W3, EXTRA_DISTRICTS_W3, EXTRA_DEVELOPERS_W3, DISTRICT_REPRICE_W3, districtRentPpm } from './realEstateParity.js';
-import { EXTRA_LAND_PLOTS_W4, LAND_EXP_REWRITE_W4, LAND_REPRICE_W4, landRangeW4 } from './landParity.js';
+import { EXTRA_COMPOUNDS_W3, EXTRA_DISTRICTS_W3, EXTRA_DEVELOPERS_W3, DISTRICT_REPRICE_W3, districtRentPpm, EXTRA_COMPOUNDS_W19, EXTRA_DISTRICTS_W19, EXTRA_DEVELOPERS_W19 } from './realEstateParity.js';
+import { EXTRA_LAND_PLOTS_W4, LAND_EXP_REWRITE_W4, LAND_REPRICE_W4, landRangeW4, EXTRA_LAND_PLOTS_W19 } from './landParity.js';
 import { EXTRA_LAND_PLOTS_W5 } from './landEraW5.js';
 /* ============================================================================
    World Life Complete Edition — 100% v1 Real Estate + 50% Web Expansion
@@ -11066,6 +11066,27 @@ for (const plot of EXTRA_LAND_PLOTS_W4) {
    catalogue, so landPlotsOnMarket (the list) and purchaseLandPlot
    (the charge) read the same launchYear era gate. */
 for (const plot of EXTRA_LAND_PLOTS_W5) {
+  if (!LAND_PLOTS.some(x => x.id === plot.id || (x.country === plot.country && x.name === plot.name && x.city === plot.city))) {
+    LAND_PLOTS.push(plot);
+  }
+}
+
+/* Weak19 slice D: thin-country compounds, districts, developers and land
+   plots join the same catalogues every reader already uses. A row whose
+   id or name+city already stands is not pushed again. */
+for (const c of EXTRA_COMPOUNDS_W19) {
+  const rows = (COMPOUNDS_BY_COUNTRY[c.country] ||= []);
+  if (!rows.some(x => x.id === c.id || (x.name === c.name && x.city === c.city))) rows.push(c);
+}
+for (const d of EXTRA_DISTRICTS_W19) {
+  const rows = (NEIGHBORHOODS_BY_COUNTRY[d.country] ||= []);
+  if (!rows.some(x => x.id === d.id || (x.name === d.name && x.city === d.city))) rows.push(d);
+}
+for (const d of EXTRA_DEVELOPERS_W19) {
+  const rows = (DEVELOPERS[d.country] ||= []);
+  if (!rows.some(x => x.name === d.name)) rows.push(d);
+}
+for (const plot of EXTRA_LAND_PLOTS_W19) {
   if (!LAND_PLOTS.some(x => x.id === plot.id || (x.country === plot.country && x.name === plot.name && x.city === plot.city))) {
     LAND_PLOTS.push(plot);
   }

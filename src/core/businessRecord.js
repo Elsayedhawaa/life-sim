@@ -30,7 +30,7 @@ export function playerFamilyStakes(S) {
   const out = [];
   for (const owner of Object.values(S?.people || {})) {
     if (!owner || owner.id === 'player') continue;
-    for (const biz of owner.ownedBusinesses || []) {
+    for (const biz of (Array.isArray(owner.ownedBusinesses) ? owner.ownedBusinesses : [])) {
       if (!biz || biz.dead) continue;
       for (const [source, list] of [['family', biz.familyCoOwners], ['divorce', biz.divorceCoOwners]]) {
         const entry = (list || []).find(c => c.personId === 'player' && (Number(c.equityPercent) || 0) > 0);

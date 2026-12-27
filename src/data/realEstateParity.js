@@ -480,3 +480,209 @@ for (const [country, pack] of Object.entries(PACK)) {
     EXTRA_DEVELOPERS_W3.push(row);
   }
 }
+
+/* --- Weak19 slice D (2026-12-22): thin-country real-estate parity.
+   Weak3 lifted every non-Egypt country to 24 places / 24 housing /
+   10 developers, but Egypt still stood at 104 places (84 compounds +
+   20 districts) / 66 housing / 22 developers, and the seven thinnest
+   catalogues (ind/sgp/bra/aus/nld/jpn/swe) sat exactly on that floor:
+   11-12 compounds, 12-13 districts, 24 housing rows, 10 developers.
+   This pack adds, per thin country, 6 real compounds/projects, 6 real
+   districts (each with its housing row priced from the district ppm, so
+   the listing quote is the charged price for the same area) and 4 real
+   developers: 36-37 places, 30 housing rows, 14 developers. Egypt is
+   not grown. Every price is a MODELLED 2026 range in local money
+   (ppmRange2026, charged at its midpoint ppm2026); launchYear is the
+   era gate — old districts from 1960, new quarters only from the year
+   they were launched. A developer founding year is given only where it
+   is well established; otherwise the row is undated and era-gated. */
+export const EXTRA_COMPOUNDS_W19 = [];
+export const EXTRA_DISTRICTS_W19 = [];
+export const EXTRA_DEVELOPERS_W19 = [];
+export const EXTRA_HOUSING_W19 = [];
+
+/* compounds: [name, developer, city, launchYear, ppm2026 modelled midpoint]
+   districts: [name, city, launchYear, ppm2026 modelled midpoint, tier]
+   developers: [name, city, founded?] */
+const PACK_W19 = {
+  ind: {
+    compounds: [
+      ['DLF Cyber City', 'DLF', 'Gurgaon', 2003, 280000],
+      ['Hiranandani Estate', 'Hiranandani Group', 'Thane', 1990, 180000],
+      ['Lodha Palava', 'Lodha Group', 'Dombivli', 2010, 120000],
+      ['Embassy Manyata Business Park', 'Embassy Group', 'Bengaluru', 2005, 220000],
+      ['Sobha Dream Acres', 'Sobha Limited', 'Bengaluru', 2015, 140000],
+      ['My Home Avatar', 'My Home Group', 'Hyderabad', 2019, 160000],
+    ],
+    districts: [
+      ['Salt Lake', 'Kolkata', 1970, 140000, 'standard'],
+      ['New Town', 'Kolkata', 1999, 120000, 'standard'],
+      ['Hinjewadi', 'Pune', 1998, 130000, 'standard'],
+      ['Gachibowli', 'Hyderabad', 2000, 160000, 'standard'],
+      ['Dwarka', 'Delhi NCR', 1990, 180000, 'standard'],
+      ['Electronic City', 'Bengaluru', 1978, 110000, 'modest'],
+    ],
+    developers: [['Puravankara', 'Bengaluru', 1975], ['Mahindra Lifespaces', 'Mumbai', 1994],
+      ['Tata Realty and Infrastructure', 'Mumbai', 2007], ['Kolte-Patil Developers', 'Pune', 1991]],
+  },
+  sgp: {
+    compounds: [
+      ['Tengah', 'Housing & Development Board', 'Singapore', 2018, 16000],
+      ['Bidadari', 'Housing & Development Board', 'Singapore', 2015, 19000],
+      ['Punggol Digital District', 'JTC Corporation', 'Singapore', 2018, 17000],
+      ['Jurong Lake District', 'Urban Redevelopment Authority', 'Singapore', 2014, 18000],
+      ['Greater Southern Waterfront', 'Urban Redevelopment Authority', 'Singapore', 2019, 26000],
+      ['one-north', 'JTC Corporation', 'Singapore', 2001, 22000],
+    ],
+    districts: [
+      ['Punggol', 'Singapore', 1998, 15000, 'standard'],
+      ['Sengkang', 'Singapore', 1997, 14500, 'standard'],
+      ['Yishun', 'Singapore', 1984, 14000, 'modest'],
+      ['Jurong West', 'Singapore', 1982, 13500, 'modest'],
+      ['Tampines', 'Singapore', 1978, 15000, 'standard'],
+      ['Bukit Batok', 'Singapore', 1985, 13800, 'modest'],
+    ],
+    developers: [['Housing & Development Board', 'Singapore', 1960], ['JTC Corporation', 'Singapore', 1968],
+      ['Bukit Sembawang Estates', 'Singapore'], ['Allgreen Properties', 'Singapore']],
+  },
+  bra: {
+    compounds: [
+      ['Fazenda Boa Vista', 'JHSF', 'Porto Feliz', 2011, 20000],
+      ['Cidade Matarazzo', 'Groupe Allard', 'São Paulo', 2021, 24000],
+      ['Tamboré', 'Tamboré Urbanismo', 'Barueri', 1985, 15000],
+      ['Quinta da Baroneza', 'Quinta da Baroneza', 'Bragança Paulista', 1999, 18000],
+      ['Parque Global', 'Benx Incorporadora', 'São Paulo', 2020, 21000],
+      ['Parque Una', 'Idealiza Cidades', 'Pelotas', 2012, 8000],
+    ],
+    districts: [
+      ['Vila Nova Conceição', 'São Paulo', 1960, 20000, 'upscale'],
+      ['Higienópolis', 'São Paulo', 1960, 16000, 'upscale'],
+      ['Lagoa', 'Rio de Janeiro', 1960, 19000, 'upscale'],
+      ['Recreio dos Bandeirantes', 'Rio de Janeiro', 1980, 11000, 'standard'],
+      ['Cabral', 'Curitiba', 1960, 10000, 'standard'],
+      ['Belvedere', 'Belo Horizonte', 1990, 11000, 'upscale'],
+    ],
+    developers: [['Benx Incorporadora', 'São Paulo'], ['Idealiza Cidades', 'Pelotas'],
+      ['Moura Dubeux', 'Fortaleza', 1983], ['Plano&Plano', 'São Paulo', 1997]],
+  },
+  aus: {
+    compounds: [
+      ['Darling Square', 'Lendlease', 'Sydney', 2015, 20000],
+      ['Victoria Harbour', 'Lendlease', 'Melbourne', 2005, 15000],
+      ['Yarrabilba', 'Lendlease', 'Logan', 2011, 7000],
+      ['Aura', 'Stockland', 'Sunshine Coast', 2015, 8000],
+      ['Alkimos Beach', 'Lendlease', 'Perth', 2013, 7000],
+      ['Lightsview', 'Peet', 'Adelaide', 2011, 7500],
+    ],
+    districts: [
+      ['St Kilda', 'Melbourne', 1960, 14000, 'standard'],
+      ['Manly', 'Sydney', 1960, 18000, 'upscale'],
+      ['Paddington', 'Sydney', 1960, 19000, 'upscale'],
+      ['Cottesloe', 'Perth', 1960, 15000, 'upscale'],
+      ['Northbridge', 'Perth', 1960, 9500, 'standard'],
+      ['Glenelg', 'Adelaide', 1960, 9000, 'standard'],
+    ],
+    developers: [['Satterley', 'Perth', 1980], ['AVID Property Group', 'Sydney', 2016],
+      ['Dennis Family Corporation', 'Melbourne', 1960], ['Metricon', 'Melbourne', 1976]],
+  },
+  nld: {
+    compounds: [
+      ['Sluisbuurt', 'Gemeente Amsterdam', 'Amsterdam', 2022, 9000],
+      ['Haven-Stad', 'Gemeente Amsterdam', 'Amsterdam', 2020, 8500],
+      ['Rotterdam Central District', 'Gemeente Rotterdam', 'Rotterdam', 2014, 7000],
+      ['Cartesius', 'Gemeente Utrecht', 'Utrecht', 2021, 7500],
+      ['Strijp-S', 'Gemeente Eindhoven', 'Eindhoven', 2006, 6000],
+      ['Spoorzone Delft', 'Gemeente Delft', 'Delft', 2015, 6500],
+    ],
+    districts: [
+      ['Oud-Zuid', 'Amsterdam', 1960, 11000, 'upscale'],
+      ['De Baarsjes', 'Amsterdam', 1960, 8000, 'standard'],
+      ['Bergpolder', 'Rotterdam', 1960, 5500, 'standard'],
+      ['Lunetten', 'Utrecht', 1977, 6000, 'standard'],
+      ['Meerhoven', 'Eindhoven', 1997, 5500, 'standard'],
+      ['Scheveningen', 'The Hague', 1960, 7500, 'standard'],
+    ],
+    developers: [['MRP', 'Amsterdam'], ['Blauwhoed', 'Rotterdam'],
+      ['Amvest', 'Amsterdam'], ['ERA Contour', 'Zoetermeer']],
+  },
+  jpn: {
+    compounds: [
+      ['Shibuya Scramble Square', 'Tokyu Land', 'Tokyo', 2019, 2200000],
+      ['Tokyo Midtown', 'Mitsui Fudosan', 'Tokyo', 2007, 2100000],
+      ['Osaka Station City', 'West Japan Railway Company', 'Osaka', 2011, 1500000],
+      ['Yokohama Landmark Tower', 'Mitsubishi Estate', 'Yokohama', 1993, 1400000],
+      ['Kyoto Station Building', 'West Japan Railway Company', 'Kyoto', 1997, 1100000],
+      ['Fukuoka Daimyo Garden City', 'Sekisui House', 'Fukuoka', 2023, 1000000],
+    ],
+    districts: [
+      ['Jiyugaoka', 'Tokyo', 1960, 1100000, 'upscale'],
+      ['Ikebukuro', 'Tokyo', 1960, 850000, 'standard'],
+      ['Shinsaibashi', 'Osaka', 1960, 900000, 'upscale'],
+      ['Kawaramachi', 'Kyoto', 1960, 800000, 'standard'],
+      ['Tenjin', 'Fukuoka', 1960, 700000, 'standard'],
+      ['Sannomiya', 'Kobe', 1960, 650000, 'standard'],
+    ],
+    developers: [['West Japan Railway Company', 'Osaka', 1987], ['Tokyu Corporation', 'Tokyo', 1922],
+      ['Hankyu Hanshin Properties', 'Osaka'], ['Asahi Kasei Homes', 'Tokyo']],
+  },
+  swe: {
+    compounds: [
+      ['Barkarbystaden', 'Järfälla kommun', 'Järfälla', 2014, 65000],
+      ['Vega', 'Haninge kommun', 'Haninge', 2018, 55000],
+      ['Masthuggskajen', 'Älvstranden Utveckling', 'Gothenburg', 2019, 85000],
+      ['Varvsstaden', 'Peab', 'Malmö', 2012, 70000],
+      ['Rosendal', 'Uppsala kommun', 'Uppsala', 2016, 60000],
+      ['Tomtebo strand', 'Umeå kommun', 'Umeå', 2020, 45000],
+    ],
+    districts: [
+      ['Hammarbyhöjden', 'Stockholm', 1960, 70000, 'standard'],
+      ['Linné', 'Gothenburg', 1960, 80000, 'standard'],
+      ['Davidshall', 'Malmö', 1960, 60000, 'standard'],
+      ['Flogsta', 'Uppsala', 1970, 45000, 'modest'],
+      ['Mariehem', 'Umeå', 1960, 40000, 'modest'],
+      ['Hägersten', 'Stockholm', 1960, 65000, 'standard'],
+    ],
+    developers: [['Älvstranden Utveckling', 'Gothenburg'], ['Stena Fastigheter', 'Gothenburg'],
+      ['Einar Mattsson', 'Stockholm', 1935], ['Ikano Bostad', 'Stockholm']],
+  },
+};
+
+for (const [country, pack] of Object.entries(PACK_W19)) {
+  for (const [name, developer, city, launchYear, ppm] of pack.compounds) {
+    EXTRA_COMPOUNDS_W19.push({
+      id: `${country}_w19_${slug(name)}`, rawId: `w19_${slug(name)}`, name, developer, city,
+      ppm2026: ppm, ppmRange2026: range(ppm), rentalYieldPct: YIELD[country],
+      compoundFeePerM2: Math.round(ppm * 0.0004 * 10) / 10, launchYear,
+      delivery: 'ready', Coastal: false, amenities: ['security', 'parks', 'clubhouse'],
+      tag: `${city} homes by ${developer}. Price modelled.`, program: 'ready',
+      modelled: true, priceBasis: 'modelled', country,
+    });
+  }
+  for (const [name, city, launchYear, ppm, tier] of pack.districts) {
+    EXTRA_DISTRICTS_W19.push({
+      id: `nbh_${country}_w19_${slug(name)}`, name, city, ppm2026: ppm, ppmRange2026: range(ppm),
+      rentPpm2026: districtRentPpm(country, ppm), tier, launchYear,
+      modelled: true, priceBasis: 'modelled', country,
+    });
+    const home = TIER_HOME[tier];
+    const price2026 = Math.round(ppm * home.areaM2);
+    const monthlyRent2026 = Math.round(price2026 * YIELD[country] / 12);
+    EXTRA_HOUSING_W19.push({
+      id: `w19_hous_${country}_${slug(name)}`, name: `${name} apartment`, country, city,
+      kind: 'apartment', areaM2: home.areaM2, rooms: home.rooms, tier, price2026,
+      monthlyRent2026, monthlyService2026: Math.round(monthlyRent2026 * 0.05),
+      offPlanAvailable: false, downPaymentPct: 0.2, installmentYears: 20, launchYear,
+      prestige: home.prestige, happinessBoost: home.happinessBoost,
+      modelled: true, priceBasis: 'modelled',
+    });
+  }
+  for (const [name, city, founded] of pack.developers) {
+    const row = {
+      id: `${country}-w19-${slug(name)}`, name, country, city, reputation: 4, listed: false,
+      projects: EXTRA_COMPOUNDS_W19.filter(c => c.country === country && c.developer === name).map(c => c.rawId),
+      modelled: true,
+      ...(founded ? { founded } : { eraFrom: 1990 }),
+    };
+    EXTRA_DEVELOPERS_W19.push(row);
+  }
+}

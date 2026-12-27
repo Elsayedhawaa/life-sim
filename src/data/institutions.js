@@ -4,7 +4,7 @@
    ========================================================================== */
 
 import { EXTRA_HOSPITALS_E, EXTRA_SCHOOLS_E, EXTRA_HOUSING_E } from './countryDepth.js';
-import { EXTRA_HOUSING_W3 } from './realEstateParity.js';
+import { EXTRA_HOUSING_W3, EXTRA_HOUSING_W19 } from './realEstateParity.js';
 
 export const MAJORS = [
   { id: "medicine", label: "Medicine & Surgery (MBBS)", years: 6, minExam: 91, rigor: 9, tracks: ["medicine"] },
@@ -11675,6 +11675,141 @@ const EXTRA_UNIVERSITIES_D = [
 for (const u of EXTRA_UNIVERSITIES_D) {
   const list = (UNIVERSITIES[u.country] ||= []);
   if (!list.some(x => x.id === u.id)) {
+    const { city, ...row } = u;
+    list.push({ ...row, modelled: true,
+      feeBasis: 'Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate.' });
+    UNIVERSITY_CITY[u.id] = city;
+  }
+}
+
+/* Weak19 slice D: thin-country district housing rows, priced from their
+   district row so a listing and its area never disagree; name+city
+   duplicates are skipped. */
+for (const h of EXTRA_HOUSING_W19) {
+  const list = (HOUSING_CATALOG[h.country] ||= []);
+  if (!list.some(x => x.id === h.id || (x.name === h.name && (x.city || '') === (h.city || '')))) list.push(h);
+}
+
+/* Weak19 slice D (2026-12-22): thin-country banks and universities.
+   Measured before this pack (egy first for scale): egy 14 banks / 18
+   universities stood over ind 7/7, sgp 6/7, bra 7/7, aus 7/9, nld 5/5,
+   jpn 6/8, swe 6/8 — and the era distribution was worse than the
+   counts: Japan had NO bank before 2001 (every row was a modern merged
+   name gated by its merger year), India had one bank before 1985, and
+   the Netherlands two before 1991. This pack adds four real banks and
+   two to five real universities per thin country, and gives the merged
+   banks their era names, so a 1960s player banks at Mitsubishi Bank,
+   Sumitomo Bank, Fuji Bank, the postal savings counter, Amro Bank or
+   the Nederlandsche Middenstandsbank — the names those counters traded
+   under — instead of at no bank at all. Founding years are the real
+   founding or predecessor years; savings rates and tuition are
+   MODELLED local figures anchored to each country's existing rows
+   (modelled:true; the university feeBasis says so on the card, and the
+   budget the card quotes is the figure enrolment charges). */
+const EXTRA_BANKS_W19 = {
+  ind: [
+    { id: 'w19_pnb', name: 'Punjab National Bank', shortName: 'PNB', founded: 1894, reputation: 4, savingsRate: 0.027, type: 'state' },
+    { id: 'w19_bob', name: 'Bank of Baroda', shortName: 'BoB', founded: 1908, reputation: 4, savingsRate: 0.027, type: 'state' },
+    { id: 'w19_canara', name: 'Canara Bank', shortName: 'Canara', founded: 1906, reputation: 4, savingsRate: 0.027, type: 'state' },
+    { id: 'w19_union_bank_india', name: 'Union Bank of India', shortName: 'Union Bank', founded: 1919, reputation: 4, savingsRate: 0.027, type: 'state' },
+  ],
+  sgp: [
+    { id: 'w19_maybank_sgp', name: 'Maybank Singapore', shortName: 'Maybank', founded: 1960, reputation: 4, savingsRate: 0.0005, type: 'international' },
+    { id: 'w19_boc_sgp', name: 'Bank of China Singapore', shortName: 'BOC', founded: 1936, reputation: 4, savingsRate: 0.0005, type: 'international' },
+    { id: 'w19_hong_leong_finance', name: 'Hong Leong Finance', shortName: 'HLF', founded: 1961, reputation: 3, savingsRate: 0.0008, type: 'commercial' },
+    { id: 'w19_cimb_sgp', name: 'CIMB Bank Singapore', shortName: 'CIMB', founded: 2009, reputation: 4, savingsRate: 0.001, type: 'international' },
+  ],
+  bra: [
+    { id: 'w19_safra', name: 'Banco Safra', shortName: 'Safra', founded: 1955, reputation: 4, savingsRate: 0.06, type: 'commercial' },
+    { id: 'w19_bnb', name: 'Banco do Nordeste', shortName: 'BNB', founded: 1952, reputation: 4, savingsRate: 0.06, type: 'state' },
+    { id: 'w19_btg', name: 'BTG Pactual', shortName: 'BTG', founded: 1983, reputation: 5, savingsRate: 0.065, type: 'wealth' },
+    { id: 'w19_bv', name: 'Banco Votorantim', shortName: 'BV', founded: 1988, reputation: 4, savingsRate: 0.06, type: 'commercial' },
+  ],
+  aus: [
+    { id: 'w19_bendigo', name: 'Bendigo Bank', shortName: 'Bendigo', founded: 1858, reputation: 4, savingsRate: 0.015, type: 'commercial' },
+    { id: 'w19_boq', name: 'Bank of Queensland', shortName: 'BOQ', founded: 1874, reputation: 4, savingsRate: 0.015, type: 'commercial' },
+    { id: 'w19_suncorp', name: 'Suncorp Bank', shortName: 'Suncorp', founded: 1902, reputation: 4, savingsRate: 0.015, type: 'commercial' },
+    { id: 'w19_me_bank', name: 'ME Bank', shortName: 'ME', founded: 1994, reputation: 3, savingsRate: 0.02, type: 'commercial' },
+  ],
+  nld: [
+    { id: 'w19_triodos', name: 'Triodos Bank', shortName: 'Triodos', founded: 1980, reputation: 4, savingsRate: 0.012, type: 'commercial' },
+    { id: 'w19_asn', name: 'ASN Bank', shortName: 'ASN', founded: 1960, reputation: 4, savingsRate: 0.015, type: 'commercial' },
+    { id: 'w19_van_lanschot', name: 'Van Lanschot Kempen', shortName: 'Van Lanschot', founded: 1737, reputation: 5, savingsRate: 0.01, type: 'wealth' },
+    { id: 'w19_knab', name: 'Knab', shortName: 'Knab', founded: 2012, reputation: 3, savingsRate: 0.02, type: 'neobank' },
+  ],
+  jpn: [
+    { id: 'w19_resona', name: 'Resona Bank', shortName: 'Resona', founded: 1918, reputation: 4, savingsRate: 0.00001, type: 'commercial' },
+    { id: 'w19_shinsei', name: 'Shinsei Bank', shortName: 'Shinsei', founded: 1952, reputation: 4, savingsRate: 0.00001, type: 'commercial' },
+    { id: 'w19_seven_bank', name: 'Seven Bank', shortName: 'Seven Bank', founded: 2001, reputation: 3, savingsRate: 0.00001, type: 'commercial' },
+    { id: 'w19_sony_bank', name: 'Sony Bank', shortName: 'Sony Bank', founded: 2001, reputation: 3, savingsRate: 0.0001, type: 'neobank' },
+  ],
+  swe: [
+    { id: 'w19_avanza', name: 'Avanza Bank', shortName: 'Avanza', founded: 1999, reputation: 4, savingsRate: 0.012, type: 'wealth' },
+    { id: 'w19_nordnet', name: 'Nordnet', shortName: 'Nordnet', founded: 1996, reputation: 4, savingsRate: 0.012, type: 'wealth' },
+    { id: 'w19_ica_banken', name: 'ICA Banken', shortName: 'ICA Banken', founded: 2001, reputation: 3, savingsRate: 0.012, type: 'commercial' },
+    { id: 'w19_marginalen', name: 'Marginalen Bank', shortName: 'Marginalen', founded: 2010, reputation: 3, savingsRate: 0.018, type: 'commercial' },
+  ],
+};
+for (const [country, rows] of Object.entries(EXTRA_BANKS_W19)) {
+  const list = (BANKS[country] ||= []);
+  for (const b of rows) {
+    if (!list.some(x => x.id === b.id || x.name === b.name)) list.push({ ...b, modelled: true });
+  }
+}
+/* Era names for merged/renamed banks: [fromYear, name, shortName], newest
+   first. The row's founding year moves to its predecessor's, so the bank
+   stands in every era under the name it traded under that year. */
+const BANK_ERA_W19 = {
+  mufg: { founded: 1919, names: [[2018, 'MUFG Bank', 'MUFG'], [2006, 'Bank of Tokyo-Mitsubishi UFJ', 'BTMU'], [1996, 'Bank of Tokyo-Mitsubishi', 'BTM'], [1919, 'Mitsubishi Bank', 'Mitsubishi']] },
+  smbc: { founded: 1895, names: [[2001, 'SMBC', 'SMBC'], [1895, 'Sumitomo Bank', 'Sumitomo']] },
+  mizuho: { founded: 1880, names: [[2002, 'Mizuho Bank', 'Mizuho'], [1948, 'Fuji Bank', 'Fuji'], [1880, 'Yasuda Bank', 'Yasuda']] },
+  jp_post: { founded: 1875, names: [[2007, 'Japan Post Bank', 'JP Bank'], [1875, 'Postal Savings', 'Postal Savings']] },
+  w19_resona: { founded: 1918, names: [[2001, 'Resona Bank', 'Resona'], [1918, 'Osaka Nomura Bank', 'Nomura Bank']] },
+  w19_shinsei: { founded: 1952, names: [[2000, 'Shinsei Bank', 'Shinsei'], [1952, 'Long-Term Credit Bank of Japan', 'LTCB']] },
+  axis: { founded: 1993, names: [[2007, 'Axis Bank', 'Axis'], [1993, 'UTI Bank', 'UTI']] },
+  kotak: { founded: 1985, names: [[2003, 'Kotak Mahindra Bank', 'Kotak'], [1985, 'Kotak Mahindra Finance', 'Kotak']] },
+  ing_nl: { founded: 1927, names: [[1991, 'ING Bank', 'ING'], [1927, 'Nederlandsche Middenstandsbank', 'NMB']] },
+  abn_amro: { founded: 1964, names: [[1991, 'ABN AMRO', 'ABN AMRO'], [1964, 'Amro Bank', 'Amro']] },
+  nordea_se: { founded: 1986, names: [[2001, 'Nordea', 'Nordea'], [1997, 'MeritaNordbanken', 'MeritaNordbanken'], [1986, 'Nordbanken', 'Nordbanken']] },
+  swedbank: { founded: 1820, names: [[2006, 'Swedbank', 'Swedbank'], [1997, 'FöreningsSparbanken', 'FöreningsSparbanken'], [1820, 'Sparbanken', 'Sparbanken']] },
+  itau: { founded: 1945, names: [[2008, 'Itaú Unibanco', 'Itaú'], [1945, 'Banco Itaú', 'Itaú']] },
+  westpac: { founded: 1817, names: [[1982, 'Westpac', 'Westpac'], [1817, 'Bank of New South Wales', 'BNSW']] },
+  dbs: { founded: 1968, names: [[2003, 'DBS Bank', 'DBS'], [1968, 'Development Bank of Singapore', 'DBS']] },
+};
+for (const rows of Object.values(BANKS)) {
+  for (const b of rows) {
+    const era = BANK_ERA_W19[b.id];
+    if (era) { b.founded = era.founded; BANK_ERA_NAMES[b.id] = era.names; }
+  }
+}
+
+const EXTRA_UNIVERSITIES_W19 = [
+  { id: 'w19-uni-jadavpur', name: 'Jadavpur University', country: 'ind', city: 'Kolkata', sector: 'public', annualTuition2026: 25000, cutoff: 74, prestige: 8, founded: 1955 },
+  { id: 'w19-uni-osmania', name: 'Osmania University', country: 'ind', city: 'Hyderabad', sector: 'public', annualTuition2026: 30000, cutoff: 70, prestige: 7, founded: 1918 },
+  { id: 'w19-uni-vit', name: 'VIT Vellore', country: 'ind', city: 'Vellore', sector: 'private', annualTuition2026: 180000, cutoff: 68, prestige: 7, founded: 1984 },
+  { id: 'w19-uni-lasalle', name: 'LASALLE College of the Arts', country: 'sgp', city: 'Singapore', sector: 'private', annualTuition2026: 20000, cutoff: 62, prestige: 6, founded: 1984 },
+  { id: 'w19-uni-nafa', name: 'Nanyang Academy of Fine Arts', country: 'sgp', city: 'Singapore', sector: 'private', annualTuition2026: 18000, cutoff: 60, prestige: 6, founded: 1938 },
+  { id: 'w19-uni-nie', name: 'National Institute of Education', country: 'sgp', city: 'Singapore', sector: 'public', annualTuition2026: 10000, cutoff: 65, prestige: 6, founded: 1950 },
+  { id: 'w19-uni-ufpr', name: 'Federal University of Paraná', country: 'bra', city: 'Curitiba', sector: 'public', annualTuition2026: 0, cutoff: 76, prestige: 8, founded: 1912 },
+  { id: 'w19-uni-unb', name: 'University of Brasília', country: 'bra', city: 'Brasília', sector: 'public', annualTuition2026: 0, cutoff: 78, prestige: 8, founded: 1962 },
+  { id: 'w19-uni-mackenzie', name: 'Mackenzie Presbyterian University', country: 'bra', city: 'São Paulo', sector: 'private', annualTuition2026: 36000, cutoff: 70, prestige: 7, founded: 1870 },
+  { id: 'w19-uni-uwa', name: 'University of Western Australia', country: 'aus', city: 'Perth', sector: 'public', annualTuition2026: 11000, cutoff: 80, prestige: 9, founded: 1911 },
+  { id: 'w19-uni-qut', name: 'Queensland University of Technology', country: 'aus', city: 'Brisbane', sector: 'public', annualTuition2026: 10000, cutoff: 72, prestige: 7, founded: 1989 },
+  { id: 'w19-uni-erasmus', name: 'Erasmus University Rotterdam', country: 'nld', city: 'Rotterdam', sector: 'public', annualTuition2026: 2694, cutoff: 76, prestige: 8, founded: 1913 },
+  { id: 'w19-uni-tue', name: 'TU Eindhoven', country: 'nld', city: 'Eindhoven', sector: 'public', annualTuition2026: 2694, cutoff: 74, prestige: 8, founded: 1956 },
+  { id: 'w19-uni-groningen', name: 'University of Groningen', country: 'nld', city: 'Groningen', sector: 'public', annualTuition2026: 2694, cutoff: 72, prestige: 8, founded: 1614 },
+  { id: 'w19-uni-maastricht', name: 'Maastricht University', country: 'nld', city: 'Maastricht', sector: 'public', annualTuition2026: 2694, cutoff: 70, prestige: 7, founded: 1976 },
+  { id: 'w19-uni-radboud', name: 'Radboud University', country: 'nld', city: 'Nijmegen', sector: 'public', annualTuition2026: 2694, cutoff: 71, prestige: 7, founded: 1923 },
+  { id: 'w19-uni-hokkaido', name: 'Hokkaido University', country: 'jpn', city: 'Sapporo', sector: 'public', annualTuition2026: 535800, cutoff: 78, prestige: 8, founded: 1876 },
+  { id: 'w19-uni-kyushu', name: 'Kyushu University', country: 'jpn', city: 'Fukuoka', sector: 'public', annualTuition2026: 535800, cutoff: 78, prestige: 8, founded: 1911 },
+  { id: 'w19-uni-sophia', name: 'Sophia University', country: 'jpn', city: 'Tokyo', sector: 'private', annualTuition2026: 1100000, cutoff: 76, prestige: 7, founded: 1913 },
+  { id: 'w19-uni-linkoping', name: 'Linköping University', country: 'swe', city: 'Linköping', sector: 'public', annualTuition2026: 0, cutoff: 70, prestige: 7, founded: 1975 },
+  { id: 'w19-uni-orebro', name: 'Örebro University', country: 'swe', city: 'Örebro', sector: 'public', annualTuition2026: 0, cutoff: 64, prestige: 6, founded: 1999 },
+  { id: 'w19-uni-sse', name: 'Stockholm School of Economics', country: 'swe', city: 'Stockholm', sector: 'independent', annualTuition2026: 0, cutoff: 82, prestige: 8, founded: 1909 },
+];
+for (const u of EXTRA_UNIVERSITIES_W19) {
+  const list = (UNIVERSITIES[u.country] ||= []);
+  if (!list.some(x => x.id === u.id || x.name === u.name)) {
     const { city, ...row } = u;
     list.push({ ...row, modelled: true,
       feeBasis: 'Estimated budget for a local first-degree, not an institutional fee quote. Fees vary by course and residency; living costs are separate.' });

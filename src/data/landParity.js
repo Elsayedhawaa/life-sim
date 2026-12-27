@@ -232,3 +232,70 @@ for (const [country, rows] of Object.entries(PACK)) {
 }
 
 export function landRangeW4(ppm) { return range(ppm); }
+
+/* --- Weak19 slice D (2026-12-22): thin-country land parity.
+   Weak4/5 left the seven thinnest catalogues (ind/sgp/bra/aus/nld/jpn/
+   swe) at 16 plots each against Egypt's 45 and the USA's 35. This pack
+   adds 8 real-district plots per thin country (16 -> 24), priced as
+   MODELLED 2026 ranges in local money at roughly a tenth to a fifth of
+   the district's built rate, under the era-c1 ceiling. launchYear is
+   the era gate: old districts from 1960, new quarters only from the
+   year they were launched. No added row carries a district key, so the
+   listing quote, the cash charged and the deed's stored value are one
+   figure. Egypt and the USA are not grown. */
+const PACK_W19 = {
+  ind: [
+    ['Hinjewadi', 'Pune', 1998, 17500, 'residential'], ['Gachibowli', 'Hyderabad', 2000, 22000, 'residential'],
+    ['Dwarka', 'Delhi NCR', 1990, 30000, 'residential'], ['Electronic City', 'Bengaluru', 1978, 16000, 'residential'],
+    ['New Town', 'Kolkata', 1999, 14000, 'residential'], ['Powai', 'Mumbai', 1960, 45000, 'apartment_block'],
+    ['Hauz Khas', 'Delhi NCR', 1960, 42000, 'villa'], ['Indiranagar', 'Bengaluru', 1960, 35000, 'villa'],
+  ],
+  sgp: [
+    ['Punggol', 'Singapore', 1998, 2200, 'apartment_block'], ['Sengkang', 'Singapore', 1997, 2100, 'apartment_block'],
+    ['Yishun', 'Singapore', 1984, 2000, 'apartment_block'], ['Jurong West', 'Singapore', 1982, 1900, 'apartment_block'],
+    ['Bukit Batok', 'Singapore', 1985, 1950, 'apartment_block'], ['Clementi', 'Singapore', 1975, 2600, 'apartment_block'],
+    ['Queenstown', 'Singapore', 1960, 3200, 'apartment_block'], ['Katong', 'Singapore', 1960, 3800, 'villa'],
+  ],
+  bra: [
+    ['Vila Nova Conceição', 'São Paulo', 1960, 3200, 'villa'], ['Higienópolis', 'São Paulo', 1960, 2600, 'apartment_block'],
+    ['Lagoa', 'Rio de Janeiro', 1960, 3000, 'villa'], ['Recreio dos Bandeirantes', 'Rio de Janeiro', 1980, 1700, 'residential'],
+    ['Cabral', 'Curitiba', 1960, 1500, 'residential'], ['Belvedere', 'Belo Horizonte', 1990, 1600, 'villa'],
+    ['Pinheiros', 'São Paulo', 1960, 2800, 'apartment_block'], ['Vila Madalena', 'São Paulo', 1960, 2400, 'villa'],
+  ],
+  aus: [
+    ['St Kilda', 'Melbourne', 1960, 2200, 'apartment_block'], ['Manly', 'Sydney', 1960, 3000, 'villa'],
+    ['Paddington', 'Sydney', 1960, 3200, 'villa'], ['Cottesloe', 'Perth', 1960, 2400, 'villa'],
+    ['Unley', 'Adelaide', 1960, 1300, 'residential'], ['Glebe', 'Sydney', 1960, 2600, 'residential'],
+    ['Carlton', 'Melbourne', 1960, 2350, 'apartment_block'], ['West End', 'Brisbane', 1960, 1800, 'residential'],
+  ],
+  nld: [
+    ['Oud-Zuid', 'Amsterdam', 1960, 1700, 'apartment_block'], ['De Baarsjes', 'Amsterdam', 1960, 1200, 'residential'],
+    ['Bergpolder', 'Rotterdam', 1960, 800, 'residential'], ['Lunetten', 'Utrecht', 1977, 900, 'residential'],
+    ['Meerhoven', 'Eindhoven', 1997, 850, 'residential'], ['Scheveningen', 'The Hague', 1960, 1100, 'residential'],
+    ['Jordaan', 'Amsterdam', 1960, 1600, 'apartment_block'], ['De Pijp', 'Amsterdam', 1960, 1500, 'apartment_block'],
+  ],
+  jpn: [
+    ['Jiyugaoka', 'Tokyo', 1960, 180000, 'villa'], ['Ikebukuro', 'Tokyo', 1960, 140000, 'apartment_block'],
+    ['Shinsaibashi', 'Osaka', 1960, 150000, 'apartment_block'], ['Kawaramachi', 'Kyoto', 1960, 130000, 'residential'],
+    ['Tenjin', 'Fukuoka', 1960, 110000, 'apartment_block'], ['Sannomiya', 'Kobe', 1960, 100000, 'apartment_block'],
+    ['Shimokitazawa', 'Tokyo', 1960, 160000, 'residential'], ['Nakameguro', 'Tokyo', 1960, 170000, 'residential'],
+  ],
+  swe: [
+    ['Hammarbyhöjden', 'Stockholm', 1960, 11000, 'apartment_block'], ['Linné', 'Gothenburg', 1960, 12000, 'apartment_block'],
+    ['Davidshall', 'Malmö', 1960, 9000, 'apartment_block'], ['Flogsta', 'Uppsala', 1970, 6000, 'apartment_block'],
+    ['Mariehem', 'Umeå', 1960, 5500, 'residential'], ['Kungsholmen', 'Stockholm', 1960, 14000, 'apartment_block'],
+    ['Vasastan', 'Stockholm', 1960, 15000, 'apartment_block'], ['Hägersten', 'Stockholm', 1960, 10000, 'residential'],
+  ],
+};
+export const EXTRA_LAND_PLOTS_W19 = [];
+for (const [country, rows] of Object.entries(PACK_W19)) {
+  for (const [district, city, launchYear, ppm, zoning] of rows) {
+    const [lo, hi] = AREAS[zoning];
+    EXTRA_LAND_PLOTS_W19.push({
+      id: `land_${country}_w19_${slug(district)}`, name: `${district} Plot`, country, city,
+      ppm2026: ppm, ppmRange2026: range(ppm),
+      minArea: lo, maxArea: hi,
+      zoning, launchYear, modelled: true, priceBasis: 'modelled',
+    });
+  }
+}

@@ -118,6 +118,10 @@ export function businessCostLines(pl) {
   const named = (Number(pl?.goods) || 0) + ohTotal + (Number(pl?.cloud) || 0) + (Number(pl?.fixed) || 0);
   /* the decisions he runs carry their own monthly cost; it sits inside other, and it is named before anything is left over */
   push('decisions', 'Services you run, fixed each month', pl?.decisionCost || 0);
+  /* Weak19-A: standing upgrades/new lines carry their running-cost share
+     as its own named line; inside other it was absorbed by the residual
+     floor and the saving never reached the month. */
+  push('standing', Number(pl?.standingCostDelta) < 0 ? 'Upgraded equipment saving' : 'Upgrades and new lines, running costs', pl?.standingCostDelta || 0);
   push('safety', 'Robbery loss', pl?.safetyCost || 0, 'taken, after what security stopped');
   /* v797 - A COST LINE CANNOT BE NEGATIVE. This row was left to go negative when the payroll, the rent and the overheads came to
      more than the month's own cost figure, and the shortfall was named in a note instead of absorbed (v771's ruling). A negative

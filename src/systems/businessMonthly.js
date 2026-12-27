@@ -14,6 +14,8 @@ import{tradeGrossMarginV840}from'../data/ventureCatalog.js';
 import{OVERHEAD,businessOverheads}from './businessOverheads.js';
 import{worldEventEffects}from './worldEvents.js';
 import{settlesFromCatalog,catalogItemIds,shelfValueLocal,shelfAddStock,shelfUnitCost,counterRolesFor}from './businessCatalog.js';
+import{improvementLevers}from './businessImprovements.js';
+import{productLevers}from './businessProducts.js';
 /* ============================================================================
    v2.14 — ONE monthly P&L for a business, with everything folded in.
    computeBusinessMonth (businessEngine.js) stays the BASE P&L — it must
@@ -220,8 +222,16 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      unmanaged cost nothing and saved the wage, which is why no manager could ever pay for himself. It now cuts the
      people on the street, where this shop's trade is actually decided. */
   const unmanagedMult = businessIsManaged(S, biz) ? 1 : unmanagedRevenueMult(biz);
+  /* Weak19-A - A PAID UPGRADE IS A STANDING LEVER, NOT A WRITTEN FIELD.
+     Sell-more levels and launched products used to write monthlyRev,
+     which a catalogue shop's month overwrites: measured identical
+     settled takings after paying 22,266-206,250. Their demand share
+     rides the door here; legacy shops keep the monthlyRev write their
+     month reads, so they never get the lift twice. The running-cost
+     share lands on other costs below, named on the month. */
+  const standingLevers = (() => { const a = improvementLevers(biz), b = productLevers(biz); return { demandShare: a.demandShare + b.demandShare, costShare: a.costShare + b.costShare }; })();
   const chainLevers = catalogueBiz
-    ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) + (Number(me.footfallShare) || 0) }
+    ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) + (Number(me.footfallShare) || 0) + standingLevers.demandShare, serviceShare: standingLevers.demandShare }
     : leversPre;
   /* v614 - the cause the screen line is priced against has to reach the engine, or the replay is the month it is meant to
      be compared with and every line comes back zero. */
@@ -719,6 +729,16 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      his people are worth instead of adding ten percentages that are each priced on a different base. */
   const _staffAdd = Number(pl.staffRevenueAdd) || 0, _staffCost = Number(pl.staffCostAdd) || 0;
   if (_staffAdd > 0 && pl.revenue > 0) pl.staffRevenueShare = _staffAdd / pl.revenue;
+  /* Weak19-A: the standing running-cost share (sell-more and product
+     lines cost more to run, upgraded equipment costs less) on the
+     month's other costs, once, named. A recorded-total month already
+     carries the monthlyCost write inside its total, so it is skipped
+     there rather than charged twice. */
+  pl.standingCostDelta = 0;
+  if (standingLevers.costShare && pl.recordedTotalWins !== true) {
+    const base = Math.max(0, (Number(pl.other) || 0) - (Number(pl.decisionCost) || 0) - (Number(pl.safetyCost) || 0) - (Number(pl.monthEffectCostInOther) || 0));
+    pl.standingCostDelta = Math.round(base * standingLevers.costShare);
+  }
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
   /* v813 - AND THE SAME FLOOR ON THE TOTAL THE MONTH BOOKS, so no assembly of lines can put the month below the money it pays. */
   if (pl.recordedTotalWins === true) {

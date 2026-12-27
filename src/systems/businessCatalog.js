@@ -723,6 +723,10 @@ export function catalogMonth(biz, rawRevenueLocal, localOf, ownerHoursPerWeek = 
     const capUnits = (rotaMinutes / STAFF_MINUTES_PER_MONTH) * itemsPerPerson(capLoad, biz.typeId);
     serviceUnits = Math.min(Number.isFinite(serviceUnits) ? serviceUnits : Infinity, Math.max(1, capUnits));
   }
+  /* Weak19-A: a paid sell-more upgrade or launched line is room to serve
+     more, so it lifts what the rota can hand over. On the door alone it
+     settled nothing for a salon or gym already at its service cap. */
+  if (Number.isFinite(serviceUnits) && Number(levers.serviceShare) > 0) serviceUnits *= 1 + Number(levers.serviceShare);
   const chain = frontage
     ? demandChain({ year: Number(ctx.year) || biz.foundedYear || 2026, country: ctx.country || biz.country }, biz, { quality: Math.max(0, Math.min(100, (Number(biz.repeatRate) || 0) * 100)), condition: Number(biz.premises?.conditionPct ?? 90), skill, priceRatio, serviceUnits, demandMult, anchorUnitsCap, anchorFootfallDay, footfallBand: band || null, conversionBase: tradeConversion, recipeFactor: biz.recipeDemandV657 ? recipeFactorOf(biz, items) : 1, footfallShare: levers.footfallShare || 0, ticketShare: levers.ticketShare || 0, conversionShare: levers.conversionShare || 0, rivalShare: levers.rivalShare || 0, rampShare: levers.rampShare, minutesPerItem: bindLoad || SERVICE.minutesPerPoint })
 

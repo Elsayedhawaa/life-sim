@@ -934,3 +934,156 @@ EXTRA_DEVELOPERS_E.push(
   ...dev('bra', [['Gafisa', 'São Paulo'], ['Tenda', 'São Paulo'], ['Direcional', 'Belo Horizonte']]),
   ...dev('ind', [['Brigade Group', 'Bengaluru', 1986], ['Lodha Group', 'Mumbai'], ['Oberoi Realty', 'Mumbai']]),
 );
+
+/* --- Weak19 slice D (2026-12-22): thin-country parity/era, third pass.
+   Catalogue mentions still ran egy/usa/sau far ahead of ind/sgp/bra/aus/
+   nld/jpn/swe, and the distribution showed why: schools 12-13 against
+   Egypt's 15 (3 of them generic placeholders in ind/sgp/bra/aus/jpn/nld),
+   hospitals 9-11 against 9 but with 2 generic rows in the slice-B five,
+   and employer pools whose missing industries (architecture in ind/bra,
+   oil_gas in sgp/aus/jpn/swe, both in aus/jpn) left whole tracks with no
+   local firm at all. This pack lifts the seven thin countries to 15
+   schools and 12 hospitals and adds six dated real employers each, in
+   the industries each pool lacked or held only once, so every one of the
+   seven reaches 22 industries. Egypt is not grown. A founding year is
+   written only where it is well established; undated rows keep the
+   eraFrom 1990 gate (schools/hospitals) or stay off pre-1990 boards
+   (employers). Tuition, quality and cost multipliers are MODELLED in
+   local currency, anchored to each country's existing rows. --- */
+const TUITION_W19 = {
+  ind: { private: 180000, international: 900000 },
+  sgp: { private: 15000, international: 45000 },
+  bra: { private: 60000, international: 120000 },
+  aus: { private: 35000, international: 45000 },
+  nld: { private: 9000, international: 20000 },
+  jpn: { private: 1200000, international: 2500000 },
+  swe: { private: 30000, international: 180000 },
+};
+const slugW19 = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const schoolW19 = (country, rows) => rows.map(([name, city, tier, founded]) => ({
+  id: `w19_sch_${country}_${slugW19(name)}`,
+  name, country, city, tier,
+  annualTuition2026: tier === 'state' ? 0 : TUITION_W19[country][tier],
+  academicBoost: tier === 'international' ? 1.15 : tier === 'private' ? 1.08 : 1,
+  modelled: true, ...(founded ? { founded } : { eraFrom: 1990 }),
+}));
+EXTRA_SCHOOLS_E.push(
+  ...schoolW19('ind', [
+    ["The Bishop's School", 'Pune', 'private', 1864],
+    ['Hyderabad Public School', 'Hyderabad', 'private', 1923],
+    ['American School of Bombay', 'Mumbai', 'international', 1981],
+  ]),
+  ...schoolW19('sgp', [
+    ['Victoria School', 'Singapore', 'state', 1876],
+    ["Raffles Girls' School", 'Singapore', 'state', 1844],
+    ['German European School Singapore', 'Singapore', 'international', 1971],
+  ]),
+  ...schoolW19('bra', [
+    ['Colégio São Luís', 'São Paulo', 'private', 1867],
+    ['Colégio Santa Cruz', 'São Paulo', 'private', 1952],
+    ['Colégio Estadual do Paraná', 'Curitiba', 'state', 1846],
+  ]),
+  ...schoolW19('aus', [
+    ['Scotch College', 'Melbourne', 'private', 1851],
+    ['Brisbane Grammar School', 'Brisbane', 'private', 1868],
+    ['James Ruse Agricultural High School', 'Sydney', 'state', 1959],
+  ]),
+  ...schoolW19('nld', [
+    ['Gymnasium Haganum', 'The Hague', 'state', 1838],
+    ['International School of The Hague', 'The Hague', 'international'],
+  ]),
+  ...schoolW19('jpn', [
+    ['Azabu High School', 'Tokyo', 'private', 1895],
+    ['Nada High School', 'Kobe', 'private', 1927],
+    ['Osaka Prefectural Tennoji High School', 'Osaka', 'state', 1896],
+  ]),
+  ...schoolW19('swe', [
+    ['Katedralskolan', 'Lund', 'state', 1085],
+    ['Franska Skolan', 'Stockholm', 'private', 1862],
+  ]),
+);
+const HOSPITAL_MODEL_W19 = {
+  ind: { public: { quality: 72, costMult: 0.3 }, private: { quality: 88, costMult: 1.2 } },
+  sgp: { public: { quality: 92, costMult: 0.45 }, private: { quality: 94, costMult: 1.3 } },
+  bra: { public: { quality: 74, costMult: 0.35 }, private: { quality: 90, costMult: 1.2 } },
+  aus: { public: { quality: 88, costMult: 0.4 }, private: { quality: 90, costMult: 1.1 } },
+  nld: { public: { quality: 90, costMult: 0.4 }, private: { quality: 88, costMult: 1.1 } },
+  jpn: { public: { quality: 90, costMult: 0.4 }, private: { quality: 91, costMult: 1.1 } },
+  swe: { public: { quality: 91, costMult: 0.35 }, private: { quality: 89, costMult: 1.1 } },
+};
+const hospW19 = (country, rows) => rows.map(([name, city, founded, sector = 'public']) => ({
+  id: `w19_hosp_${country}_${slugW19(name + ' ' + city)}`,
+  name, country, city, sector, ...HOSPITAL_MODEL_W19[country][sector], modelled: true,
+  ...(founded ? { founded } : { eraFrom: 1990 }),
+}));
+EXTRA_HOSPITALS_E.push(
+  ...hospW19('ind', [
+    ['Tata Memorial Hospital', 'Mumbai', 1941],
+    ['Christian Medical College Vellore', 'Vellore', 1900, 'private'],
+  ]),
+  ...hospW19('sgp', [
+    ["KK Women's and Children's Hospital", 'Singapore', 1858],
+    ['Institute of Mental Health', 'Singapore', 1841],
+    ['Thomson Medical Centre', 'Singapore', 1979, 'private'],
+  ]),
+  ...hospW19('bra', [
+    ['Hospital Alemão Oswaldo Cruz', 'São Paulo', 1897, 'private'],
+    ["Hospital Copa D'Or", 'Rio de Janeiro', 1996, 'private'],
+  ]),
+  ...hospW19('aus', [
+    ["Royal Children's Hospital", 'Melbourne', 1870],
+    ["St Vincent's Hospital Melbourne", 'Melbourne', 1893],
+  ]),
+  ...hospW19('nld', [
+    ['Radboudumc', 'Nijmegen', 1956],
+    ['UMC Groningen', 'Groningen'],
+  ]),
+  ...hospW19('jpn', [
+    ['Keio University Hospital', 'Tokyo', 1920, 'private'],
+  ]),
+  ...hospW19('swe', [
+    ['Ersta sjukhus', 'Stockholm', 1851, 'private'],
+    ['Universitetssjukhuset Örebro', 'Örebro'],
+  ]),
+);
+/* Employers: the industries each thin pool never had, plus a second dated
+   firm where an industry stood at one row. No name repeats a pool row. */
+EXTRA_COMPANIES_E.push(
+  ...co('ind', 'architecture', [['Hafeez Contractor', 1982], ['Morphogenesis', 1996]]),
+  ...co('ind', 'tech', [['Zoho Corporation', 1996]]),
+  ...co('ind', 'manufacturing', [['Bharat Heavy Electricals', 1964]]),
+  ...co('ind', 'engineering', [['Shapoorji Pallonji', 1865]]),
+  ...co('ind', 'media', [['The Hindu', 1878]]),
+  ...co('sgp', 'oil_gas', [['Singapore Petroleum Company', 1969]]),
+  ...co('sgp', 'aviation', [['Scoot', 2011]]),
+  ...co('sgp', 'government', [['Housing & Development Board', 1960]]),
+  ...co('sgp', 'universities', [['Nanyang Technological University', 1981]]),
+  ...co('sgp', 'logistics', [['YCH Group', 1955]]),
+  ...co('sgp', 'media', [['Channel NewsAsia', 1999]]),
+  ...co('bra', 'architecture', [['Andrade Morettin Arquitetos'], ['Triptyque Architecture', 2000]]),
+  ...co('bra', 'engineering', [['Queiroz Galvão', 1953]]),
+  ...co('bra', 'logistics', [['Tegma', 1969]]),
+  ...co('bra', 'media', [['O Globo', 1925]]),
+  ...co('bra', 'fmcg', [['JBS', 1953]]),
+  ...co('aus', 'architecture', [['BVN Architecture', 1926], ['Woods Bagot', 1869]]),
+  ...co('aus', 'oil_gas', [['Woodside Energy', 1954], ['Santos', 1954]]),
+  ...co('aus', 'engineering', [['John Holland', 1949]]),
+  ...co('aus', 'media', [['The Sydney Morning Herald', 1831]]),
+  ...co('nld', 'architecture', [['Mecanoo', 1984]]),
+  ...co('nld', 'aviation', [['Transavia', 1965]]),
+  ...co('nld', 'hotels', [['Conservatorium Hotel', 2011]]),
+  ...co('nld', 'schools', [['International School of Amsterdam']]),
+  ...co('nld', 'pharma', [['Organon', 1923]]),
+  ...co('nld', 'oil_gas', [['Gasunie', 1963]]),
+  ...co('jpn', 'architecture', [['Nikken Sekkei', 1900], ['Tadao Ando Architect & Associates', 1969]]),
+  ...co('jpn', 'oil_gas', [['ENEOS', 1888], ['Idemitsu Kosan', 1911]]),
+  ...co('jpn', 'engineering', [['Shimizu Corporation', 1804]]),
+  ...co('jpn', 'tech', [['Fujitsu', 1935]]),
+  ...co('swe', 'oil_gas', [['Preem', 1996]]),
+  ...co('swe', 'aviation', [['Amapola Flyg', 2004]]),
+  ...co('swe', 'government', [['Migrationsverket', 2000]]),
+  ...co('swe', 'schools', [['Franska Skolan', 1862]]),
+  ...co('swe', 'media', [['Dagens Nyheter', 1864]]),
+  ...co('swe', 'logistics', [['Green Cargo', 2001]]),
+);
