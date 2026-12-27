@@ -489,3 +489,8 @@ weak17-b-university-student.test.js
 weak17-c-mental-health.test.js
 weak17-d-fame-civic.test.js
 weak17-e-probes-ui.test.js
+weak18-a-marriage-wedding.test.js
+weak18-b-estate-career.test.js
+weak18-c-currency-study.test.js
+weak18-d-work-queue.test.js
+weak18-e-probes-ui.test.js

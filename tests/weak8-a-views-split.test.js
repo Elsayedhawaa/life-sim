@@ -81,7 +81,7 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8496 /* weak17-on-main repin: 8490 -> 8496, wc -l 8495 measured, weak17 views edits +6 net */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+assert.equal(viewsLines.length, 8527 /* weak18-on-main repin: 8496 -> 8527, wc -l 8526 measured, weak18 views edits +31 net */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
   'views.js is 8,495 lines plus the trailing newline (base 9,102; main 8,595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,489 lines integrated');
 
@@ -135,7 +135,7 @@ const RENDERS = [
     'b951b404f17706c7cad1354b1cb706d1347cf7f8e59f7813d33f9e3def60a205'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     'ddffd5bf4bcd33763d867bb8b299448950be7c8c4b643b72cd8ae9c11c5d7d64',
-    '2b077534cca59d84af3ecfbae38c3ce154a063840c1ee22ed27d072a6d098930',
+    'b9ec89ed1804e4447e8514366cec265b34512a2971075d02c19ae6bdfb7e0954' /* weak18-on-main repin: jpn/15 Work tab gains weak18-C IELTS signpost sentence twice */,
     '5d8b1375849773461cd9914a7d41840161a5f449f63b23ee4b9dcbdca8f7fbbf' /* weak14 declaration: weak12-14 UI copy moved jpn/15 Education render */],
 ];
 for (const [country, age, hudHash, lifeHash, workHash, eduHash] of RENDERS) {
@@ -221,7 +221,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 336 /* weak17-on-main repin: 334 -> 336, +civicLife +skipReceipt */, '336 src files (334 on main + weak17-d civicLife + weak17-e skipReceipt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 337 /* weak18-on-main repin: 336 -> 337, +deadlineGuard */, '337 src files (334 on main + weak17-d civicLife + weak17-e skipReceipt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,

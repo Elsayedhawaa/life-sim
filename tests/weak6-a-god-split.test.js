@@ -167,7 +167,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 336 /* weak17-on-main repin: 334 -> 336, +civicLife +skipReceipt */, '336 src files (334 on main + weak17-d civicLife + weak17-e skipReceipt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 337 /* weak18-on-main repin: 336 -> 337, +deadlineGuard */, '337 src files (334 on main + weak17-d civicLife + weak17-e skipReceipt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

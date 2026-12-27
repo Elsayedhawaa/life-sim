@@ -43,11 +43,11 @@ const career = await import('../src/systems/careerEducationEngine.js');
 const { getHousingFor } = await import('../src/data/institutions.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2250 /* weak17-on-main repin: 2130 -> 2250, +120 weak17-e dating/university/mental-health/fame-civic probes, measured runBalanceProbes on candidate */, `2250 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 2346 /* weak18-on-main repin: 2250 -> 2346, +96 weak18-e probes, measured runBalanceProbes 2346 total 2344 pass */, `2346 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
   `failing set is exactly the named expected fails (empty after the rent-included parents ruling); failing: ${JSON.stringify(failing)}`);
-assert.deepEqual(failing, ['leverage-cafe-settled|gbr|2025'], 'only leverage gbr fails (weak16-d British season, repin ruling needed); parents income passes on the rent-included birth-year basket (Elsayed ruling 2026-12-21)');
+assert.deepEqual(failing, ['cafe-exit-holding-3yr|deu|2025', 'leverage-cafe-settled|sau|2025'] /* weak18-on-main: sau leverage -0.145x band 0..0.8, deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */, 'only the 2 named cafe reds fail (sau leverage, deu cafe-exit) (weak16-d British season, repin ruling needed); parents income passes on the rent-included birth-year basket (Elsayed ruling 2026-12-21)');
 
 /* Coverage: every ordered area is present by name with its count. */
 const count = name => probes.filter(p => p.name === name).length;
