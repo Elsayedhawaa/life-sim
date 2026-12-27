@@ -37,7 +37,7 @@ const cls = await import('../src/systems/completeLifeSystems.js');
 const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2346 /* weak18-on-main repin: 2250 -> 2346, +96 weak18-e probes, measured runBalanceProbes 2346 total 2344 pass */, `2346 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 2458 /* weak19-on-main repin: 2346 -> 2458, +112 weak19-e probes, measured runBalanceProbes 2458 total 2456 pass, 2 named cafe reds */, `2458 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
   `only the named weak7-e pre-integration residual fails (slice-A bands, not bent); failing: ${JSON.stringify(failing)}`);

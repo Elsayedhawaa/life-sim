@@ -22,9 +22,9 @@ const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
 const BEFORE = { egy: 33, usa: 23, sau: 8, can: 7, gbr: 7, uae: 7, aus: 4, bra: 4, che: 4, deu: 4, fra: 4, ind: 4, ita: 4, jpn: 4, nld: 4, sgp: 4, swe: 4, tur: 4 };
 /* Weak5 slice C repin: +12 pre-1975 plots each for egy/usa (measured
    behaviour change, tests/weak5-c-land-era.test.js), so egy 45, usa 35. */
-const AFTER = { egy: 45, usa: 35, sau: 16, can: 16, gbr: 16, uae: 16, aus: 16, bra: 16, che: 16, deu: 16, fra: 16, ind: 16, ita: 16, jpn: 16, nld: 16, sgp: 16, swe: 16, tur: 16 };
+const AFTER = { egy: 45, usa: 35, sau: 16, can: 16, gbr: 16, uae: 16, aus: 24, bra: 24, che: 16, deu: 16, fra: 16, ind: 24, ita: 16, jpn: 24, nld: 24, sgp: 24, swe: 24, tur: 16 };
 assert.deepEqual(Object.keys(AFTER).sort(), Object.keys(COUNTRIES).sort(), 'all 18 countries measured');
-assert.equal(LAND_PLOTS.length, 336, '336 plots in total');
+assert.equal(LAND_PLOTS.length, 392, '392 plots in total (336 + 7 thin countries x8 weak19)');
 for (const [c, want] of Object.entries(AFTER)) {
   const rows = LAND_PLOTS.filter(l => l.country === c);
   assert.equal(rows.length, want, `${c} plot count`);
@@ -57,7 +57,7 @@ assert.equal(parity.EXTRA_LAND_PLOTS_W4.length, 179, '179 plots added');
 assert.equal(Object.keys(parity.LAND_EXP_REWRITE_W4).length, 56, '56 templated rows rewritten');
 assert.equal(Object.keys(parity.LAND_REPRICE_W4).length, 31, '31 flat/anachronism rows fixed');
 const touched = LAND_PLOTS.filter(l => l.modelled);
-assert.equal(touched.length, 278, '278 rows carry the modelled label');
+assert.equal(touched.length, 334, '334 rows carry the modelled label (278 + 56 weak19 thin plots)');
 for (const l of touched) {
   assert.equal(l.priceBasis, 'modelled', `${l.id} price basis modelled`);
   assert.ok(l.ppm2026 >= l.ppmRange2026[0] && l.ppm2026 <= l.ppmRange2026[1],

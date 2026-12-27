@@ -30,7 +30,7 @@ const { renderRealEstateTabHtml } = await import('../src/ui/views.js');
 assert.equal(EXTRA_LAND_PLOTS_W5.length, 24, '24 plots added');
 assert.equal(EXTRA_LAND_PLOTS_W5.filter(l => l.country === 'egy').length, 12, '12 Egypt plots added');
 assert.equal(EXTRA_LAND_PLOTS_W5.filter(l => l.country === 'usa').length, 12, '12 USA plots added');
-assert.equal(LAND_PLOTS.length, 336, '336 plots in total');
+assert.equal(LAND_PLOTS.length, 392, '392 plots in total weak19 thin parity');
 const counts = (c, years) => years.map(y => landPlotsOnMarket(c, y).length);
 assert.equal(LAND_PLOTS.filter(l => l.country === 'egy').length, 45, 'egy 45 plots in total');
 assert.equal(LAND_PLOTS.filter(l => l.country === 'usa').length, 35, 'usa 35 plots in total');

@@ -47,7 +47,7 @@ const THIN = ['ind', 'sgp', 'aus', 'bra', 'jpn'];
       named-tier boost, and reads as a local school, not a country. */
 for (const c of THIN) {
   const schools = inst.getSchoolsFor(c, 2026);
-  assert.equal(schools.length, 12, `${c} schools stay 12`);
+  assert.equal(schools.length, 15 /* weak19-on-main: thin-country parity lifts schools 12 -> 15 */, `${c} schools stay 15`);
   for (const tier of ['private', 'international']) {
     const local = schools.find(s => s.id === `${c}_${tier === 'private' ? 'priv' : 'intl'}_sch`);
     assert.ok(local, `${c} ${tier} local row`);
@@ -67,7 +67,7 @@ for (const c of THIN) {
 /* 2. Universities: counts, era gates, ordinary affordable route, and
       quote = charge (the budget quoted is the budget enrolment uses). */
 {
-  const counts = { ind: 7, sgp: 7, aus: 9, bra: 7, jpn: 8 };
+  const counts = { ind: 10, sgp: 10, aus: 11, bra: 10, jpn: 11 }; /* weak19-on-main thin-country parity */
   for (const c of THIN) assert.equal(inst.getUniversitiesFor(c, 2026).length, counts[c], `${c} universities`);
   assert.ok(!inst.getUniversitiesFor('sgp', 2008).some(u => u.id === 'd-uni-sutd'), 'SUTD not offered before 2009');
   assert.ok(inst.getUniversitiesFor('sgp', 2009).some(u => u.id === 'd-uni-sutd'), 'SUTD offered from 2009');
@@ -158,7 +158,7 @@ for (const c of THIN) {
 /* 5. Housing generic rows read tier + city; district rows unchanged. */
 for (const c of THIN) {
   const rows = inst.getHousingFor(c, 2026);
-  assert.equal(rows.length, 24, `${c} housing stays 24`);
+  assert.equal(rows.length, 30 /* weak19-on-main thin-country parity housing 24 -> 30 */, `${c} housing stays 30`);
   assert.ok(!rows.some(h => /^(India|Singapore|Australia|Brazil|Japan) (Modest|Standard|Upscale)/.test(h.name)),
     `${c} no country-named home`);
   assert.ok(rows.some(h => /^(Modest|Standard) apartment, /.test(h.name)), `${c} generic row names its city`);

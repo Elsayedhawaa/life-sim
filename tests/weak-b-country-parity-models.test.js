@@ -26,7 +26,7 @@ const FIVE = ['ind', 'bra', 'aus', 'sgp', 'jpn'];
 for (const c of FIVE) {
   const schools = inst.SCHOOLS[c];
   const hospitals = inst.HOSPITALS[c];
-  assert.equal(schools.length, 12, `${c} schools 5 -> 12 (egy 15)`);
+  assert.equal(schools.length, 15, `${c} schools 12 -> 15 weak19 thin parity (egy 15)`);
   assert.ok(hospitals.length >= 9, `${c} hospitals ${hospitals.length} >= 9 (egy 9)`);
   const dup = a => a.filter((x, i) => a.indexOf(x) !== i);
   assert.deepEqual(dup(schools.map(s => s.name + '|' + s.city)), [], `${c} no duplicate school`);
@@ -180,4 +180,4 @@ function life(country = 'egy', age = 30, year = 2026) {
   assert.equal(Math.round(promo.base), Math.round(sum), 'printed parts sum to the record score');
 }
 
-console.log('weak-b country parity + models OK: 5 countries at 12 schools/9-11 hospitals/47-52 employers, 11 named venues, mortality excess-only, happiness causes sum, promotion evidence printed');
+console.log('weak-b country parity + models OK: 5 countries at 15 schools/9-11 hospitals/47-52 employers, 11 named venues, mortality excess-only, happiness causes sum, promotion evidence printed');

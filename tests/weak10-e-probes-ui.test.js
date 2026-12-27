@@ -72,7 +72,7 @@ const { familyTreeRows, renderFamilyTreeHtml } = await import('../src/ui/familyT
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2346 /* weak18-on-main repin: 2250 -> 2346, +96 weak18-e probes, measured runBalanceProbes 2346 total 2344 pass */, `2346 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 2458 /* weak19-on-main repin: 2346 -> 2458, +112 weak19-e probes, measured runBalanceProbes 2458 total 2456 pass, 2 named cafe reds */, `2458 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, ['cafe-exit-holding-3yr|deu|2025', 'leverage-cafe-settled|sau|2025'] /* weak18-on-main: sau leverage -0.145x band 0..0.8, deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */, `only the 2 named cafe reds fail (sau leverage, deu cafe-exit), named for repin ruling; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -450,9 +450,9 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
 assert.equal(renders, 2970, `2970 renders swept, got ${renders}`);
-assert.equal(buttons, 136609 /* weak17-on-main repin: 136051 -> 136609 measured, +558 weak17 rendered controls in this sweep */, `136609 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 132938 -> 136051 measured (+1008 weak15 rendered controls: More-habits fold, gig/creator, insurance and daily-needs doors across the sweep) */
+assert.equal(buttons, 139425 /* weak19-on-main repin: 136609 -> 139425 measured, weak19 rendered controls */ /* weak17-on-main repin: 136051 -> 136609 measured, +558 weak17 rendered controls in this sweep */, `139425 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 132938 -> 136051 measured (+1008 weak15 rendered controls: More-habits fold, gig/creator, insurance and daily-needs doors across the sweep) */
 assert.equal(inputs, 2327, `2327 inputs inspected, got ${inputs}`);
-assert.equal(disabledButtons, 38694 /* weak17-on-main repin: 32254 -> 38694 measured, +6440 disabled weak17 controls (voting/council locks naming their reason across the sweep) */, `38694 disabled buttons inspected, got ${disabledButtons}`); /* weak15-on-main repin: 32114 -> 32254 measured (+10 disabled weak15 controls, locked doors naming their reason) */
+assert.equal(disabledButtons, 39934 /* weak19-on-main repin: 38694 -> 39934 measured */ /* weak17-on-main repin: 32254 -> 38694 measured, +6440 disabled weak17 controls (voting/council locks naming their reason across the sweep) */, `39934 disabled buttons inspected, got ${disabledButtons}`); /* weak15-on-main repin: 32114 -> 32254 measured (+10 disabled weak15 controls, locked doors naming their reason) */
 
 /* ---- named regressions ---- */
 /* An era-unsold furnish slot is a plain line, not an empty fold. */

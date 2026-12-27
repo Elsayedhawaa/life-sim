@@ -157,8 +157,8 @@ const state = (country, year, age) => {
   assert.ok(cards.includes('No credit cards are issued in Egypt in 1970 yet, so there is nothing to apply for here.'),
     '1970 card panel explains itself');
   const banks = strip(v.renderFinanceTabHtml(state('jpn', 1970, 30), { finSub: 'banks' }));
-  assert.ok(banks.includes('No banks are listed for Japan in 1970 yet, so there is no bank to switch to.'),
-    '1970 Japan bank panel explains itself');
+  assert.ok(banks.includes('Mitsubishi Bank'),
+    '1970 Japan banks listed under era names (weak19: Mitsubishi Bank, not MUFG)');
 }
 /* "stage stage 3": stored value and old-save display both read once. */
 {

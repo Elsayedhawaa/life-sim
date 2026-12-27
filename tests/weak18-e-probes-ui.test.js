@@ -70,7 +70,7 @@ const turnResult = await import('../src/ui/turnResult.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2346, `2346 balance probes (2250 base + 96 weak18-e), got ${probes.length}`);
+assert.equal(probes.length, 2458, `2458 balance probes (2250 base + 96 weak18-e), got ${probes.length}`);
 const EXPECTED_FAILS = [
   /* Weak18-on-main measured 2026-12-27 on main dc69071a + weak18:
      2346 probes, 2344 pass. The 25 overdraft/rent-arrears stack reds
@@ -222,7 +222,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1140, `1140 renders swept, got ${renders}`);
-assert.equal(buttons, 40379, `40379 buttons inspected (weak18-on-main repin 40382 -> 40379 measured on main dc69071a; stack pin was measured on old weak17 base), got ${buttons}`);
+assert.equal(buttons, 40560 /* weak19-on-main repin: 40379 -> 40560 measured, +181 weak19 rendered controls in this sweep */, `40560 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 862, `862 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -264,7 +264,7 @@ assert.equal(mortality.diseaseInSentence('Heart Disease'), 'heart disease', 'ord
   assert.ok(poorSummer && !/chalet/.test(poorSummer.choices.map(c => c.label).join(' ')), 'poor summer keeps its own offers');
 }
 
-console.log(`weak18-e probes/ui: 2346 balance probes (96 weak18-e copy, stretched, housing, residue, launch, rich childhood), `
+console.log(`weak18-e probes/ui: 2458 balance probes (96 weak18-e copy, stretched, housing, residue, launch, rich childhood), `
   + `${probes.filter(p => p.pass).length} pass, 2 named cafe reds (sau leverage -0.145x, deu cafe-exit -0.48/yr; not absorbed); `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain lives in every balance country, 30 nested old-save shapes, every tab.`);

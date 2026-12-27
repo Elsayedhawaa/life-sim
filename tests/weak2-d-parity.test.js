@@ -26,9 +26,9 @@ const AFTER = {
   sau: [15, 10, 29, 40, 25, 11, 11], uae: [14, 10, 28, 40, 27, 11, 12],
   gbr: [14, 11, 31, 46, 25, 11, 10], usa: [15, 11, 43, 51, 23, 11, 12],
   deu: [15, 10, 24, 40, 23, 11, 10], can: [14, 10, 24, 40, 22, 11, 10],
-  nld: [13, 10, 24, 49, 22, 11, 10], fra: [14, 11, 24, 40, 22, 11, 10],
+  nld: [15, 12, 30, 55, 22, 11, 14] /* weak19 thin parity */, fra: [14, 11, 24, 40, 22, 11, 10],
   ita: [13, 10, 24, 43, 22, 11, 10], che: [13, 10, 24, 74, 23, 11, 10],
-  swe: [13, 10, 24, 76, 21, 11, 10], tur: [13, 11, 24, 74, 21, 11, 10],
+  swe: [15, 12, 30, 82, 22, 11, 14] /* weak19 thin parity */, tur: [13, 11, 24, 74, 21, 11, 10],
 };
 const TARGETS = Object.keys(AFTER);
 const poolOf = c => [...mega.EXTRA_REAL_COMPANIES, ...depth.EXTRA_COMPANIES_E].filter(x => x.country === c);
@@ -67,11 +67,11 @@ for (const c of TARGETS) {
 assert.deepEqual([inst.SCHOOLS.egy.length, inst.HOSPITALS.egy.length, inst.HOUSING_CATALOG.egy.length,
   poolOf('egy').length, getMarriageProfile('egy').venues2026.length], [15, 9, 66, 40, 3], 'egy unchanged');
 for (const c of ['ind', 'bra', 'aus', 'sgp', 'jpn']) {
-  assert.equal(inst.SCHOOLS[c].length, 12, `${c} slice-B schools unchanged`);
+  assert.equal(inst.SCHOOLS[c].length, 15, `${c} schools 12 -> 15 weak19 thin parity`);
   assert.equal(getMarriageProfile(c).venues2026.length, 11, `${c} slice-B venues unchanged`);
   /* Their housing was the thinnest left at 7 and developers at 3. */
-  assert.equal(inst.HOUSING_CATALOG[c].length, 24, `${c} housing 7 -> 15 -> 24 (weak3-b)`);
-  assert.equal(realEstate.DEVELOPERS[c].length, 10, `${c} developers 3 -> 6 -> 10 (weak3-b)`);
+  assert.equal(inst.HOUSING_CATALOG[c].length, 30, `${c} housing 24 -> 30 weak19 thin parity`);
+  assert.equal(realEstate.DEVELOPERS[c].length, 14, `${c} developers 10 -> 14 weak19 thin parity`);
 }
 
 /* Every added row is labelled modelled, priced in local money, and

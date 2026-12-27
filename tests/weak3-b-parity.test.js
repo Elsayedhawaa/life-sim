@@ -27,10 +27,10 @@ const places = c => [...(COMPOUNDS_BY_COUNTRY[c] || []), ...(NEIGHBORHOODS_BY_CO
 /* Exact after-counts: [places, housing, developers]. */
 const AFTER = {
   egy: [104, 66, 22], sau: [26, 29, 11], uae: [36, 28, 12], gbr: [26, 31, 10],
-  usa: [57, 43, 12], deu: [24, 24, 10], can: [24, 24, 10], aus: [24, 24, 10],
-  nld: [24, 24, 10], fra: [24, 24, 10], jpn: [24, 24, 10], ita: [24, 24, 10],
-  sgp: [24, 24, 10], bra: [24, 24, 10], ind: [24, 24, 10], che: [24, 24, 10],
-  swe: [24, 24, 10], tur: [24, 24, 10],
+  usa: [57, 43, 12], deu: [24, 24, 10], can: [24, 24, 10], aus: [36, 30, 14] /* weak19 thin parity */,
+  nld: [36, 30, 14] /* weak19 thin parity */, fra: [24, 24, 10], jpn: [36, 30, 14] /* weak19 thin parity */, ita: [24, 24, 10],
+  sgp: [36, 30, 14] /* weak19 thin parity */, bra: [36, 30, 14] /* weak19 thin parity */, ind: [36, 30, 14] /* weak19 thin parity */, che: [24, 24, 10],
+  swe: [36, 30, 14] /* weak19 thin parity */, tur: [24, 24, 10],
 };
 assert.deepEqual(Object.keys(AFTER).sort(), Object.keys(COUNTRIES).sort(), 'all 18 countries measured');
 for (const [c, want] of Object.entries(AFTER)) {

@@ -22,7 +22,7 @@ const fam = await import('../src/systems/marriageFamilyEngine.js');
 const health = await import('../src/systems/healthDirectorEngine.js');
 const debt = await import('../src/systems/recordedDebtPayments.js');
 const companyEstate = await import('../src/systems/companyEstate.js');
-const { getHousingFor, getUniversitiesFor, getHospitalsFor, getSchoolsFor } = await import('../src/data/institutions.js');
+const { getHousingFor, getUniversitiesFor, getHospitalsFor, getSchoolsFor, getBanksFor } = await import('../src/data/institutions.js');
 const { annualUniversityBudget } = await import('../src/data/universityCosts.js');
 const eduFund = await import('../src/systems/educationFunding.js');
 const bizLoans = await import('../src/systems/businessLoans.js');
@@ -52,6 +52,12 @@ const progress = await import('../src/systems/progressEngine.js');
 const mortality = await import('../src/systems/mortalityModel.js');
 const childhood = await import('../src/systems/childhoodScenes.js');
 const turnResult = await import('../src/ui/turnResult.js');
+const { companyAction } = await import('../src/systems/companyLifecycle.js');
+const { catalogAction } = await import('../src/systems/companyCatalog.js');
+const { inputAction } = await import('../src/systems/companyInputUI.js');
+const { branchAction } = await import('../src/systems/companyBranches.js');
+const legacy = await import('../src/systems/businessLegacy.js');
+const construction = await import('../src/systems/companyConstruction.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -7270,6 +7276,360 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && rich.choices.length >= 2 && rich.choices.length <= 5,
         value: rich ? rich.choices.length : null,
         detail: `first school: rich card carries the family expectation with ${rich ? rich.choices.length : 0} choices, poor card ${poor ? 'carries no such expectation' : 'is not offered paid choices it cannot carry'} (band expectation follows the money)` };
+    });
+  }
+
+  /* ---- Weak19 slice E expansion: company group (separate site
+     books), succession (heirs, transfer on death, estate
+     charges), construction (company account, crew and gear,
+     tenders) and the thin countries (che/swe/tur/sgp/nld/ita/
+     aus/can), with the residual printers named: a split/merge
+     cycle, a no-heir sale and a gear flip must create nothing,
+     and every repeat must refuse free. 112 probes: twelve
+     families across the balance eight, two across the thin
+     eight. Settled clones where money settles; bands are
+     identities and bounded amounts, not exact pins, so the
+     parallel weak19 slices can move prices inside them.
+     Genuine defects fixed with these probes: a site with no
+     manager sold a full month (companyCatalog handed the item
+     ledger the staff-minutes capacity while catalogCapacity
+     read 0); bidding under asking lowered the win chance
+     (bidOdds subtracted the discount its own comment and the
+     5%/10% under buttons say raises it); the construction
+     statement left the manager, the overheads and the
+     investors out of the listed spending, so income less
+     spending did not equal the amount kept; the
+     crew blocker read "1 crews need"; site-book buttons read
+     "Transfer25%" / "pay10%" with no space. */
+  const groupFixture = (country, splitIt = true) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * 1000);
+    const b = biz.createBusiness(S, 'enterprise_food', 'Probe Group', { mode: 'full_time' }).biz;
+    companyAction(S, b, 'niche', '0');
+    b.enterprise.stage = 'trading';
+    b.enterprise.reserve = Math.round(basket * 24);
+    catalogAction(S, b, 'enable'); inputAction(S, b, 'enable');
+    b.growth = { locations: [{ name: 'Second Site', monthly: Math.round(basket * 0.5) }], history: [], used: [], equipment: 0 };
+    const wage = Math.round(basket * 0.8);
+    b.staff = [
+      { id: 'a', name: 'A One', role: 'barista', skill: 90, wageLocal: wage, morale: 80 },
+      { id: 'm', name: 'M Two', role: 'manager', skill: 90, wageLocal: wage * 2, morale: 80 },
+    ];
+    for (const k of Object.keys(b.inputs.inputs)) { b.inputs.inputs[k].quantity = 1000; b.inputs.inputs[k].value = Math.round(basket); }
+    if (!splitIt) return { S, basket, b, site: null };
+    branchAction(S, b, 'split', 0);
+    const site = b.growth.locations[0].site;
+    branchAction(S, b, 'staff', 0, 'a'); branchAction(S, b, 'staff', 0, 'm');
+    branchAction(S, b, 'manager', 0, 'm');
+    site.staff.push(
+      { id: 'cashier', name: 'Cash Three', role: 'cashier', skill: 90, wageLocal: wage, morale: 80 },
+      { id: 'chef', name: 'Chef Four', role: 'chef', skill: 90, wageLocal: wage, morale: 80 });
+    b.staff.push(
+      { id: 'mcash', name: 'Main Cash', role: 'cashier', skill: 90, wageLocal: wage, morale: 80 },
+      { id: 'mchef', name: 'Main Chef', role: 'chef', skill: 90, wageLocal: wage, morale: 80 },
+      { id: 'mbar', name: 'Main Bar', role: 'barista', skill: 90, wageLocal: wage, morale: 80 });
+    for (const k of Object.keys(b.inputs.inputs)) branchAction(S, b, 'input', 0, k);
+    branchAction(S, b, 'fund', 0);
+    return { S, basket, b, site };
+  };
+  const kinFixture = country => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * 1000);
+    const b = biz.createBusiness(S, 'cafe', 'Probe Cafe', { mode: 'part_time' }).biz;
+    const person = (id, age, role, extra = {}) => ({ id, firstName: id, familyName: 'Probe',
+      fullName: `${id} Probe`, age, alive: true, gender: 'f', role,
+      rel: { affection: 60, trust: 60 }, ...extra });
+    S.people = {
+      sp: person('sp', 34, 'spouse'),
+      kid_adult: person('kid_adult', 20, 'child', { parentIds: ['player'] }),
+      kid_minor: person('kid_minor', 10, 'child', { parentIds: ['player'] }),
+      dad: person('dad', 70, 'father'), mum: person('mum', 68, 'mother'),
+      sib: person('sib', 30, 'sibling'), niece: person('niece', 25, 'niece'),
+      dead_kid: person('dead_kid', 22, 'child', { parentIds: ['player'], alive: false }),
+    };
+    S.relations = { ...S.relations, spouseIds: ['sp'], partnerId: null,
+      childIds: ['kid_adult', 'kid_minor'], siblingIds: ['sib'],
+      fatherId: 'dad', motherId: 'mum', exSpouseIds: [] };
+    return { S, basket, b };
+  };
+  const buildersFixture = country => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * 2000);
+    const b = biz.createBusiness(S, 'enterprise_construction', 'Probe Builders', { mode: 'full_time' }).biz;
+    companyAction(S, b, 'niche', '0');
+    b.enterprise.stage = 'trading';
+    construction.ensureConstruction(S, b);
+    construction.moveIntoCompany(S, b, Math.round(basket * 120));
+    return { S, basket, b };
+  };
+  const crewFixture = country => {
+    const { S, basket, b } = buildersFixture(country);
+    const hires = ['architect', 'technician', 'worker', 'worker', 'worker']
+      .map(role => construction.hireSiteStaff(S, b, role));
+    const gear = ['tools', 'machine'].map(type => construction.buySiteGear(S, b, type, 'standard', false));
+    const crew = construction.formCrew(S, b);
+    return { S, basket, b, hires, gear, crew };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('group-split-conservation', country, 2025, () => {
+      const { S, b } = groupFixture(country, false);
+      const cash0 = S.money.cash, reserve0 = b.enterprise.reserve;
+      const staff0 = b.staff.map(e => e.id).join(',');
+      const inputs0 = Object.values(b.inputs.inputs).reduce((n, i) => n + i.quantity, 0);
+      const r = branchAction(S, b, 'split', 0);
+      const site = b.growth.locations[0].site;
+      const again = branchAction(S, b, 'split', 0);
+      return { pass: r.ok && !again.ok && S.money.cash === cash0
+          && b.enterprise.reserve === reserve0 && b.staff.map(e => e.id).join(',') === staff0
+          && Object.values(b.inputs.inputs).reduce((n, i) => n + i.quantity, 0) === inputs0
+          && site.enterprise.reserve === 0 && site.staff.length === 0 && !site.manager
+          && Object.values(site.inputs.inputs).every(i => i.quantity === 0 && i.value === 0),
+        value: null,
+        detail: `split opens empty site books: parent reserve ${reserve0}, staff ${staff0} and ${inputs0} input units untouched, site reserve/staff/inputs 0, repeat refused "${again.msg}", household cash unmoved (band nothing copied, nothing created)` };
+    });
+    probe('group-settled-ledger', country, 2025, () => {
+      const { S } = groupFixture(country);
+      const A = clone(S); A.month = 2;
+      econ.settleHouseholdMonth(A);
+      const ab = A.career.businesses[0], pl = ab.lastPL;
+      const rows = (A.ledger || []).filter(r => r.month === 2
+        && /Business costs|Money taken in by the business|Company reserve used/.test(String(r.label || '')))
+        .reduce((n, r) => n + (Number(r.delta) || 0), 0);
+      const identity = pl.net + (pl.fundingUsed || 0) - (pl.investorDistribution || 0);
+      return { pass: pl.siteGroup && pl.sites.length === 1 && pl.sites[0].revenue > 0
+          && pl.revenue === pl.mainSite.revenue + pl.sites[0].revenue
+          && pl.costs === pl.mainSite.costs + pl.sites[0].costs
+          && pl.rent === pl.mainSite.rent + pl.sites[0].rent
+          && Math.abs(rows - identity) <= 2,
+        value: f2(pl.revenue / balBasket(A)),
+        detail: `settled group month: sales ${Math.round(pl.revenue)} = main ${Math.round(pl.mainSite.revenue)} + site ${Math.round(pl.sites[0].revenue)}, costs and rent sum the same way, business ledger rows ${Math.round(rows)} against net plus reserve used less investor share ${Math.round(identity)} (band one group statement, ledgered once)` };
+    });
+    probe('group-no-manager-settled', country, 2025, () => {
+      const { S, b } = groupFixture(country);
+      branchAction(S, b, 'manager', 0);
+      S.month = 2;
+      econ.settleHouseholdMonth(S);
+      const pl = b.lastPL, site = pl.sites[0];
+      return { pass: site.revenue === 0 && site.costs >= site.rent && site.rent > 0
+          && pl.mainSite.revenue > 0 && pl.revenue === pl.mainSite.revenue,
+        value: Math.round(site.costs),
+        detail: `manager returned to the site team, settled month: site sales ${site.revenue}, site costs ${Math.round(site.costs)} with rent ${Math.round(site.rent)} still running, main site sales ${Math.round(pl.mainSite.revenue)} (band no manager means no new sales, rent and wages still run)` };
+    });
+    probe('group-merge-printer', country, 2025, () => {
+      const { S, b, site } = groupFixture(country);
+      const cash0 = S.money.cash;
+      const reserve0 = b.enterprise.reserve + site.enterprise.reserve;
+      const people0 = b.staff.length + site.staff.length + (site.manager ? 1 : 0);
+      const inputs0 = [b, site].reduce((n, x) => n
+        + Object.values(x.inputs.inputs).reduce((m, i) => m + i.quantity, 0), 0);
+      const r = branchAction(S, b, 'merge', 0);
+      const again = branchAction(S, b, 'merge', 0);
+      const inputs1 = Object.values(b.inputs.inputs).reduce((n, i) => n + i.quantity, 0);
+      return { pass: r.ok && !again.ok && S.money.cash === cash0
+          && b.enterprise.reserve === reserve0 && b.staff.length === people0
+          && inputs1 === inputs0 && !b.growth.locations[0].site,
+        value: null,
+        detail: `split, fund, transfer, merge: reserve ${reserve0} -> ${b.enterprise.reserve}, people ${people0} -> ${b.staff.length}, input units ${inputs0} -> ${inputs1}, household cash unmoved, repeat merge refused (band the cycle creates nothing)` };
+    });
+    probe('succession-heir-order', country, 2025, () => {
+      const { S, b } = kinFixture(country);
+      const heirs = legacy.listEligibleHeirs(S).map(h => h.person.id);
+      const cash0 = S.money.cash;
+      const set = legacy.setBusinessHeir(S, b, 'kid_adult');
+      const repeat = legacy.setBusinessHeir(S, b, 'kid_adult');
+      const invalid = legacy.setBusinessHeir(S, b, 'nobody');
+      const dead = legacy.setBusinessHeir(S, b, 'dead_kid');
+      return { pass: heirs.join(',') === 'sp,kid_adult,dad,mum,sib,niece,kid_minor'
+          && set.ok && repeat.ok && !invalid.ok && !dead.ok
+          && b.heirId === 'kid_adult' && S.money.cash === cash0,
+        value: heirs.length,
+        detail: `heirs offered ${heirs.join(' > ')} (spouse, adult child, parents, sibling, niece, minor child last; the dead child nowhere), naming one is free and repeatable, a stranger and the dead are refused with the heir unchanged (band order is the record, refusal moves nothing)` };
+    });
+    probe('succession-named-transfer', country, 2025, () => {
+      const { S, b } = kinFixture(country);
+      legacy.setBusinessHeir(S, b, 'kid_adult');
+      const cash0 = S.money.cash;
+      const out = legacy.transferBusinessesOnDeath(S, 'kid_adult');
+      const cash1 = S.money.cash;
+      const again = legacy.transferBusinessesOnDeath(S, 'kid_adult');
+      return { pass: out.inherited.length === 1 && out.soldToEstate.length === 0
+          && cash1 === cash0 && S.money.cash === cash0
+          && again.inherited.length === 0 && again.soldToEstate.length === 0
+          && S.career.businesses.length === 0,
+        value: null,
+        detail: `named adult heir: 1 business inherited, 0 sold, estate cash unmoved by the transfer, a second transfer hands over nothing and pays nothing (band the business passes once, never also sold)` };
+    });
+    probe('succession-no-heir-sale', country, 2025, () => {
+      const { S } = kinFixture(country);
+      S.people = {};
+      S.relations = { ...S.relations, spouseIds: [], partnerId: null, childIds: [],
+        siblingIds: [], fatherId: null, motherId: null };
+      if (S.willPlan) S.willPlan.primaryHeirId = null;
+      const valuation = legacy.computeBusinessValuation(S.career.businesses[0]);
+      const cash0 = S.money.cash;
+      const out = legacy.transferBusinessesOnDeath(S, null);
+      const paid = S.money.cash - cash0;
+      const cash1 = S.money.cash;
+      legacy.transferBusinessesOnDeath(S, null);
+      return { pass: out.soldToEstate.length === 1 && out.inherited.length === 0
+          && Math.abs(paid - valuation) <= 2 && valuation > 0
+          && S.money.cash === cash1 && S.career.businesses.length === 0,
+        value: f2(paid / balBasket(S)),
+        detail: `no living heir: the cafe is sold to the estate for ${Math.round(paid)} (${f2(paid / balBasket(S))} baskets) against its valuation ${Math.round(valuation)}, and a second transfer pays 0 (band sold once at the shown valuation, never twice)` };
+    });
+    probe('succession-estate-charges', country, 2025, () => {
+      const { S, basket } = kinFixture(country);
+      S.willPlan = { ...(S.willPlan || {}), charityPct: 90 };
+      const plan = companyEstate.estateChargePlan(S, Math.round(basket * 100),
+        [{ biz: S.career.businesses[0], heirName: 'kid_adult Probe' }]);
+      const namedCharge = plan.named.reduce((n, x) => n + x.charge, 0);
+      const settled = clone(S);
+      settled.willPlan = { ...(settled.willPlan || {}), charityPct: 10 };
+      const e = estate.estateSettlement(settled, 'player');
+      const lineSum = (e.lines || []).reduce((n, l) => n + (l.amount || 0), 0);
+      return { pass: plan.charity <= Math.round(plan.gross / 3) + 1
+          && plan.charges === plan.charity + plan.tax
+          && namedCharge + plan.cashCharge === plan.charges
+          && plan.cashPool >= 0 && e.ok
+          && Math.abs(lineSum - e.distributable) <= 2
+          && Math.abs(e.charity - e.pool * 0.1) <= Math.max(2, e.pool * 0.01),
+        value: f2(plan.charges / basket),
+        detail: `charity willed at 90% is held to a third: gross ${plan.gross}, charity ${plan.charity}, tax ${plan.tax} (${estate.estateTaxLabel(country)}), company share ${namedCharge} plus cash share ${plan.cashCharge} equals the charge; settled estate lines ${Math.round(lineSum)} equal the distributable ${Math.round(e.distributable)} after 10% charity (band charges split once, shares sum to the pool)` };
+    });
+    probe('construction-account-settled', country, 2025, () => {
+      const { S, basket, b } = buildersFixture(country);
+      const cash0 = S.money.cash, account0 = construction.accountBalance(b);
+      const over = construction.moveOutOfCompany(S, b, account0 * 2);
+      const out = construction.moveOutOfCompany(S, b, Math.round(basket * 10));
+      const cashAfterOut = S.money.cash, accountAfterOut = construction.accountBalance(b);
+      S.month = 2;
+      econ.settleHouseholdMonth(S);
+      const st = construction.companyStatement(S, b);
+      const listed = st.revenue + st.contractIn - st.materials - st.wages
+        - (st.manager || 0) - st.rent - st.other - (st.overheads || 0) - st.tax - (st.investor || 0);
+      return { pass: !over.ok && out.ok
+          && Math.round(cashAfterOut - cash0) === Math.round(basket * 10)
+          && account0 - accountAfterOut === Math.round(basket * 10)
+          && st && Math.abs(listed - st.kept) <= 2
+          && Math.abs(st.opening + st.kept - st.build - st.left - st.closesAt) <= 2
+          && st.closesAt === construction.accountBalance(b),
+        value: f2(st.kept / basket),
+        detail: `company account is its own book: taking out more than it holds is refused free, taking out 10 baskets moves cash and account by the same 10 baskets; settled statement income less listed spending (manager, overheads and investors included) ${Math.round(listed)} equals kept ${Math.round(st.kept)}, and opening plus kept less build and later moves closes on the account ${st.closesAt} (band quote is charge, statement adds up)` };
+    });
+    probe('construction-crew-gear', country, 2025, () => {
+      const { S, b } = buildersFixture(country);
+      const account0 = construction.accountBalance(b);
+      const hires = ['architect', 'technician', 'worker', 'worker', 'worker']
+        .map(role => construction.hireSiteStaff(S, b, role));
+      const onboarding = account0 - construction.accountBalance(b);
+      const wageSum = b.staff.reduce((n, e) => n + e.wageLocal, 0);
+      const blocked = construction.formCrew(S, b);
+      const quotes = ['tools', 'machine'].map(type => construction.siteGearQuote(S, b, type, 'standard', false));
+      const account1 = construction.accountBalance(b);
+      const buys = ['tools', 'machine'].map(type => construction.buySiteGear(S, b, type, 'standard', false));
+      const gearCharged = account1 - construction.accountBalance(b);
+      const crew = construction.formCrew(S, b);
+      const disband = construction.disbandCrew(S, b, crew.crew?.id);
+      const again = construction.disbandCrew(S, b, crew.crew?.id);
+      return { pass: hires.every(r => r.ok) && Math.abs(onboarding - wageSum) <= 2
+          && !blocked.ok && blocked.code === 'gear' && !/1 crews/.test(blocked.msg)
+          && buys.every(r => r.ok)
+          && gearCharged === quotes.reduce((n, q) => n + q.cost + q.monthly, 0)
+          && crew.ok && disband.ok && !again.ok && b.staff.length === 5,
+        value: f2(gearCharged / balBasket(S)),
+        detail: `five hires cost one month's wage each from the company account (${Math.round(onboarding)} against wages ${Math.round(wageSum)}), forming a crew without gear is refused naming the gear, tools and machine charge the quoted ${gearCharged}, the crew forms and breaks up returning its people, repeat break-up refused (band quote is charge, blockers name the missing piece in plain words)` };
+    });
+    probe('construction-tender-odds-bid', country, 2025, () => {
+      const { S, b, hires, gear, crew } = crewFixture(country);
+      const tenders = construction.rollTenders(S, b);
+      const t = tenders[0];
+      const odds = [0, 0.05, 0.1].map(d => construction.bidOdds(S, b, t, d).chance);
+      const req = construction.tenderRequirement(S, b, t);
+      const cash0 = S.money.cash, account0 = construction.accountBalance(b);
+      const bid = construction.bidTender(S, b, t.id, 0.1);
+      const jobs = b.construction.jobs.length;
+      const repeat = construction.bidTender(S, b, t.id, 0.1);
+      return { pass: hires.every(r => r.ok) && gear.every(r => r.ok) && crew.ok
+          && odds[0] < odds[1] && odds[1] < odds[2] && odds[2] <= 0.9
+          && req.met && bid.ok && S.money.cash === cash0
+          && construction.accountBalance(b) === account0
+          && (bid.won ? jobs === 1 && b.construction.jobs[0].price === Math.round(t.price * 0.9) : jobs === 0)
+          && b.construction.jobs.length === jobs && (!repeat.ok || !repeat.won),
+        value: Math.round(odds[2] * 100),
+        detail: `tender ${t.label} at ${t.price}: chance at asking ${Math.round(odds[0] * 100)}%, 5% under ${Math.round(odds[1] * 100)}%, 10% under ${Math.round(odds[2] * 100)}% (band cheaper bid wins more often); the bid ${bid.won ? `won at 10% under, job price ${b.construction.jobs[0]?.price}` : 'lost and booked no job'}, charged neither household nor company account, and bidding again books no second job` };
+    });
+    probe('construction-gear-flip', country, 2025, () => {
+      const { S, b } = buildersFixture(country);
+      const q = construction.siteGearQuote(S, b, 'machine', 'standard', false);
+      const account0 = construction.accountBalance(b), cash0 = S.money.cash;
+      const buy = construction.buySiteGear(S, b, 'machine', 'standard', false);
+      const lot = b.equipment.lots[b.equipment.lots.length - 1];
+      const account1 = construction.accountBalance(b);
+      const sell = construction.sellGearLot(S, b, lot.id);
+      const proceeds = construction.accountBalance(b) - account1;
+      const repeat = construction.sellGearLot(S, b, lot.id);
+      return { pass: buy.ok && sell.ok && !repeat.ok
+          && account0 - account1 === q.cost + q.monthly
+          && proceeds > 0 && proceeds <= (q.cost + q.monthly) * 0.65
+          && S.money.cash === cash0,
+        value: f2(proceeds / (q.cost + q.monthly)),
+        detail: `machine bought for the quoted ${q.cost + q.monthly} from the company account and sold back at once for ${proceeds} (${f2(proceeds / (q.cost + q.monthly))} of the price, band at most 0.65), repeat sale refused, household cash never touched (band no gear flip printer)` };
+    });
+  }
+  for (const country of ['che', 'swe', 'tur', 'sgp', 'nld', 'ita', 'aus', 'can']) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('thin-catalogue-settled', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const basket = balBasket(S);
+      S.money.cash = basket * 100; S.money.savings = 0;
+      const counts = {
+        schools: getSchoolsFor(country, 2025).length,
+        universities: getUniversitiesFor(country, 2025).length,
+        hospitals: getHospitalsFor(country, 2025).length,
+        housing: getHousingFor(country, 2025).length,
+        banks: getBanksFor(country, 2025).length,
+      };
+      const jobs = career.listAvailableJobs(S);
+      const employers = new Set(jobs.map(j => j.employer)).size;
+      hireAtMultiple(S, 4);
+      let finite = true;
+      for (let m = 1; m <= 12; m++) {
+        S.month = m; econ.settleHouseholdMonth(S);
+        if (!Number.isFinite(S.money.cash) || !Number.isFinite(S.money.lastMonthSummary.net)) finite = false;
+      }
+      return { pass: counts.schools >= 12 && counts.universities >= 5
+          && counts.hospitals >= 9 && counts.housing >= 24 && counts.banks >= 5
+          && jobs.length >= 50 && employers >= 25 && !!S.career.job && finite,
+        value: employers,
+        detail: `thin country depth: ${counts.schools} schools, ${counts.universities} universities, ${counts.hospitals} hospitals, ${counts.housing} homes, ${counts.banks} banks, ${jobs.length} jobs from ${employers} employers; a hired year settles 12 months with finite cash and statements (band no shell catalogue, modelled prices still settle)` };
+    });
+    probe('thin-era-rent-quote', country, 2025, () => {
+      const S = balanceAdult(country, 2025);
+      const basket = balBasket(S);
+      S.money.cash = basket * 100; S.money.savings = 0;
+      const era = balanceAdult(country, 1965);
+      const jobs2025 = career.listAvailableJobs(S).length;
+      const jobs1965 = career.listAvailableJobs(era).length;
+      const home = getHousingFor(country, 2025)[0];
+      const cash0 = S.money.cash;
+      const rent = econ.rentHousingUnit(S, home.id);
+      const charged = cash0 - S.money.cash;
+      const cash1 = S.money.cash;
+      const repeat = econ.rentHousingUnit(S, home.id);
+      const repeatCash = S.money.cash;
+      S.month = 2; econ.settleHouseholdMonth(S);
+      return { pass: jobs1965 > 0 && jobs1965 < jobs2025
+          && getSchoolsFor(country, 1965).length >= 1
+          && getSchoolsFor(country, 1965).length <= getSchoolsFor(country, 2025).length
+          && getUniversitiesFor(country, 1965).length >= 1
+          && getUniversitiesFor(country, 1965).length <= getUniversitiesFor(country, 2025).length
+          && rent.ok && S.housing.monthlyRent > 0
+          && Math.abs(charged - 2 * S.housing.monthlyRent) <= 2
+          && !repeat.ok && repeatCash === cash1
+          && S.money.lastMonthSummary.housing >= S.housing.monthlyRent,
+        value: f2(S.housing.monthlyRent / basket),
+        detail: `1965 board ${jobs1965} jobs against ${jobs2025} in 2025, era schools and universities a smaller real list; renting ${home.name} charges ${Math.round(charged)}, twice the recorded rent ${Math.round(S.housing.monthlyRent)} (first month and deposit), signing the same lease again is refused, and the settled month carries the rent (band era gates hold in a thin country, quote is charge)` };
     });
   }
 

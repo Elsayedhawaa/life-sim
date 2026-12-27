@@ -83,7 +83,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2346 /* weak18-on-main repin: 2250 -> 2346, +96 weak18-e probes, measured runBalanceProbes 2346 total 2344 pass */, `2346 balance probes (1770 base + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`);
+assert.equal(probes.length, 2458 /* weak19-on-main repin: 2346 -> 2458, +112 weak19-e probes, measured runBalanceProbes 2458 total 2456 pass, 2 named cafe reds */, `2458 balance probes (1770 base + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* The 25 overdraft/rent-arrears stack reds are cured: an explicit
    zero car-upkeep figure is a recorded zero again (only inherited
@@ -120,7 +120,7 @@ assert.equal(sha(leafLines.slice(10, 10 + 124).join('\n')),
   '322a70108a87f3fb896c51d74c40ef124fb047967f2359451fd28dc611ea8e54',
   'moved block text is byte-identical to base views.js lines 5260-5383');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8527 /* weak18-on-main repin: 8496 -> 8527, wc -l 8526 measured, weak18 views edits +31 net */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+assert.equal(viewsLines.length, 8520 /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
   'views.js is 8495 lines integrated plus the trailing newline (main 8595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 assert.deepEqual(leaf.financeBuckets([
   { year: 2025, month: 1, delta: 100 }, { year: 2025, month: 1, delta: -40 },
@@ -321,7 +321,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1860, `1860 renders swept, got ${renders}`);
-assert.equal(buttons, 89289 /* weak17-on-main repin: 88973 -> 89289 measured, +316 weak17 rendered controls in this sweep */, `89289 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 90626 /* weak19-on-main repin: 89289 -> 90626 measured, weak19 rendered controls */ /* weak17-on-main repin: 88973 -> 89289 measured, +316 weak17 rendered controls in this sweep */, `90626 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1166, `1166 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

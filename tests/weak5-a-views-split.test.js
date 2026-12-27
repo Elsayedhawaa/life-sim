@@ -147,7 +147,7 @@ const RENDERS = [
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
     '038c0a106ad78eb06441fdc1a2291506244544ea73b8e696d19efc360f0adc81'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    'ddffd5bf4bcd33763d867bb8b299448950be7c8c4b643b72cd8ae9c11c5d7d64'],
+    'c23b0eb972f4aa0506a253640f670ee9ef35fd74339912de92a4b8c7eb08d65f' /* weak19 jpn thin parity render */],
 ];
 for (const [country, age, hudHash, lifeHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });

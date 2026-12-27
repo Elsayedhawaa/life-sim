@@ -144,7 +144,9 @@ import {
 } from './systems/visaMigrationEngine.js';
 import {
   setBusinessHeir,
-  setWillPrimaryHeir
+  setWillPrimaryHeir,
+  clearBusinessHeir,
+  clearWillPrimaryHeir
 } from './systems/businessLegacy.js';
 import {
   introducePartnerProspect,
@@ -354,7 +356,7 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
-import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS } from './systems/propertyDev.js';
+import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS, sellOffPlan, resolveBuildDelay } from './systems/propertyDev.js';
 import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket, launchOnline, takeOnlineDown, setAdsLevel, addScoLane, growFloor, buildNewFloor } from './systems/supermarketBusiness.js';
 import { repairGearLot, replaceGearLot } from './systems/supermarketGear.js';
 import {
@@ -1553,6 +1555,17 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'biz-clear-heir') {
+      const biz = findBusiness(S, btn.dataset.biz);
+      handleActionResult(biz ? clearBusinessHeir(S, biz) : { ok: false, msg: 'That business is no longer yours.' });
+      return;
+    }
+
+    if (action === 'will-clear-heir') {
+      handleActionResult(clearWillPrimaryHeir(S));
+      return;
+    }
+
     /* v2.14 — manager, decisions, buying, branches, exits, cash. */
     if (action === 'biz-hire-manager') {
       const biz = findBusiness(S, btn.dataset.biz);
@@ -2617,7 +2630,17 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'dev-start') {
-      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', buildKind: 'apartments' }));
+      const contractor = document.getElementById('dev-contractor')?.value || 'standard';
+      const phase = document.getElementById('dev-phase')?.value || 'all';
+      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', buildKind: 'apartments', contractor, phase }));
+      return;
+    }
+    if (action === 'dev-offplan') {
+      handleActionResult(sellOffPlan(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'dev-delay-pay' || action === 'dev-delay-accept') {
+      handleActionResult(resolveBuildDelay(S, btn.dataset.id, action === 'dev-delay-pay' ? 'pay' : 'accept'));
       return;
     }
     /* v659 view - a closed builder's site: hand it to another property company of his, or write it off after a second tap. */
@@ -3127,6 +3150,7 @@ if (typeof document !== 'undefined') {
 
     if(action==='biz-product-launch'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(launchBusinessProduct(S,biz,btn.dataset.product));return;}
     if(action==='biz-improve'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(improveBusiness(S,biz,btn.dataset.kind));return;}
+    if(action==='biz-international'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(openInternationalBusiness(S,biz,btn.dataset.dest));return;}
     if(action==='biz-benefit'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);const emp=biz?.staff?.find(e=>e.id===btn.dataset.staff);handleActionResult(toggleEmployeeBenefit(S,biz,emp,btn.dataset.benefit));return;}
     if(action==='biz-staff-action'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);const emp=biz?.staff?.find(e=>e.id===btn.dataset.staff);handleActionResult(manageEmployee(S,biz,emp,btn.dataset.kind));return;}
     if(action==='biz-staff-request'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);const emp=biz?.staff?.find(e=>e.id===btn.dataset.staff);handleActionResult(answerEmployeeRequest(S,biz,emp,btn.dataset.accept==='yes'));return;}
@@ -3153,6 +3177,8 @@ if (typeof document !== 'undefined') {
     if(action==='company-marital-agreement'){const b=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(companyAgreementAction(S,b,btn.dataset.couple,btn.dataset.rule));return;}
     if(action==='divorce-share-negotiate'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(negotiateDivorceShares(S,biz,btn.dataset.person,Number(btn.dataset.pct),btn.dataset.offer,btn.dataset.mode,Number(btn.dataset.amount)));return;}
     if(action==='divorce-share-buyout'){const biz=(S.career.businesses||[]).find(b=>b.id===btn.dataset.biz);handleActionResult(buyoutDivorceShares(S,biz,btn.dataset.person,Number(btn.dataset.amount)));return;}
+    if(action==='company-competition'){handleActionResult(competitionAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind));return;}
+    if(action==='company-compliance'){handleActionResult(complianceAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind));return;}
     if(action==='company-contract'){handleActionResult(contractAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind,btn.dataset.item,btn.dataset.scale));return;}
     if(action==='company-hiring'){handleActionResult(hiringAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind,btn.dataset.item,btn.dataset.value));return;}
     if(action==='company-receivable'){handleActionResult(receivablesAction(S,(S.career.businesses||[]).find(x=>x.id===btn.dataset.biz),btn.dataset.kind,btn.dataset.value));return;}
