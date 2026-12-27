@@ -44,7 +44,7 @@ import{answerEmployeeRequest,manageEmployee}from './systems/businessPeople.js';
 import{answerPeopleDecision}from './systems/peopleAutonomy.js';
 import{answerSpouseDecision}from './systems/spouseAutonomy.js';
 import{relationshipAction}from './systems/relationshipProgression.js';
-import{enrollChildCourse,enrollChildSchoolYear,joinSchoolWaitingList,leaveSchoolWaitingList}from './systems/educationFunding.js';
+import{enrollChildCourse,enrollChildSchoolYear,joinSchoolWaitingList,leaveSchoolWaitingList,settleLoanOnWithdrawal}from './systems/educationFunding.js';
 import{requestSupportReview}from './systems/divorceModel.js';
 import {buyRuralCabin} from './systems/economyEngine.js';
 import { buyParentsHomeGift } from './systems/parentHousing.js';
@@ -334,7 +334,7 @@ import {
   joinGamiyaCircle,
   registerProfessionalSyndicate,
   enrollPostgraduateProgram,
-  growCreatorOrExpertChannel,
+  growCreatorOrExpertChannel, castVote, runLocalCampaign,
   adoptCompanionPet,
   chooseOldAgeCare,
   feedPet,
@@ -1807,6 +1807,16 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'cast-vote') {
+      handleActionResult(castVote(S, btn.dataset.priority || 'economy'));
+      return;
+    }
+
+    if (action === 'run-campaign') {
+      handleActionResult(runLocalCampaign(S));
+      return;
+    }
+
     /* ---- TURN ADVANCEMENT & SCENES ---- */
     if (action === 'advance-one') {
       /* Six-lives D: choosing to advance closes any queued year review
@@ -2182,6 +2192,7 @@ if (typeof document !== 'undefined') {
 
     if(action==='education-withdraw-confirm'){
       const u=S.education.university;if(!u)return;
+      settleLoanOnWithdrawal(S,u);
       S.education.history=S.education.history||[];S.education.history.push({kind:'withdrawn',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';if(u.international&&S.legal.residency.kind==='student_visa')transitionResidency(S,'grace_period',{permitName:'Study withdrawn · 60-day grace period',graceMonthsLeft:2});handleActionResult({ok:true,msg:'You left the degree. Prior university fees are not refunded.'});return;
     }
     if (action === 'apply-university') {

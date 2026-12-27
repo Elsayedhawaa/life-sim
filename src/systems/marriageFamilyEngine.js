@@ -1,5 +1,5 @@
 import {noteSocialContact} from './socialEnergy.js';
-import {courtshipState,tickCourtship,answerEndingMessage} from './courtshipLife.js';
+import {courtshipState,tickCourtship,answerEndingMessage,courtshipAction,courtshipCompatibility} from './courtshipLife.js';
 import{tickSpouseAutonomy,spouseMind}from './spouseAutonomy.js';
 import{ensureTryingBySpouse,tryingWithSpouse,setTryingWithSpouse,clearAllTrying}from './personMind.js';
 import{fileFamilyCase,tickRelationshipProgression}from './relationshipProgression.js';
@@ -78,6 +78,31 @@ export function partnerJobTitles(year) {
 
 export function introducePartnerProspect(S, channel = 'social') {
   if (S.player.age < 18) return { ok: false, msg: 'Wait until adulthood (18+) for serious courtship.' };
+  /* Weak17-A: the channel is a real choice with era norms, not a label
+     any string can wear. Dating apps are a 2010s door (modelled from
+     2012); before that, people met through friends, work and family. */
+  if (!['social', 'family_intro', 'app'].includes(channel)) {
+    return { ok: false, msg: 'Meet through friends, a family introduction, or a dating app.' };
+  }
+  if (channel === 'app' && S.year < 2012) {
+    return { ok: false, msg: `There are no dating apps in ${S.year}. Meet through friends, work or family.` };
+  }
+  /* Ending a courtship and meeting someone new the same month, over and
+     over, was a reroll button for chemistry and income. A courtship that
+     ended by choice, by neglect, by a declined introduction or by a
+     called-off wedding needs two months before the next introduction.
+     A partner who died is grief, not a reroll, and is not capped here. */
+  const nowAbs = S.year * 12 + S.month;
+  const recentEnd = Object.values(S.people || {})
+    .filter(x => x && x.courtship && Number.isFinite(x.courtship.endedAt)
+      && ['player_ended', 'stopped_waiting', 'declined_introduction'].includes(x.courtship.endedReason)
+      || (x && x.courtship && Number.isFinite(x.courtship.endedAt)
+        && String(x.courtship.endedReason || '').startsWith('consent_withdrawn')))
+    .sort((a, b) => b.courtship.endedAt - a.courtship.endedAt)[0];
+  if (recentEnd && nowAbs - recentEnd.courtship.endedAt < 2) {
+    const left = 2 - (nowAbs - recentEnd.courtship.endedAt);
+    return { ok: false, msg: `Your last courtship ended recently. Give it ${left} more month${left === 1 ? '' : 's'} before meeting someone new.` };
+  }
 
   const prof = marriageProfileForPlayer(S);
   const alreadyMarriedCount = (S.relations.spouseIds || []).filter(id => S.people[id]?.alive).length; /* a dead spouse on a legacy list is widowhood, not a marriage */
@@ -99,11 +124,16 @@ export function introducePartnerProspect(S, channel = 'social') {
     : (S.country !== S.homeCountry && chance(S, 0.55) ? S.country : S.homeCountry);
 
   const pCountryObj = getCountry(partnerCountry);
-  const partnerAge = Math.max(18, S.player.age + (S.player.gender === 'm' ? randInt(S, -4, 1) : randInt(S, -1, 5)));
+  const partnerAge = Math.min(90, Math.max(18, S.player.age + (S.player.gender === 'm' ? randInt(S, -4, 1) : randInt(S, -1, 5))));
   const used = Object.values(S.people).map(p => p.firstName);
 
   const basePay = eraSalary(pCountryObj.annualSalaryTiers2026.entry / 12, S.country, S.year);
-  const partnerWorks = chance(S, partnerCountry === 'sau' && S.year < 2017 ? 0.32 : 0.72);
+  /* Work follows the partner's own age and era: a partner in their
+     late seventies is retired, not drawing a salary, and the Saudi
+     pre-2017 figure was about women's work, not men's. */
+  const partnerWorks = chance(S, partnerAge >= 75 ? 0
+    : partnerAge >= 65 ? 0.1
+    : partnerCountry === 'sau' && targetGender === 'f' && S.year < 2017 ? 0.32 : 0.72);
 
   const partner = createPerson(S, {
     gender: targetGender,
@@ -119,8 +149,9 @@ export function introducePartnerProspect(S, channel = 'social') {
     residenceCountry: S.country,
     city: S.city,
     excludeNames: used,
-    traits: channel === 'family_intro' ? { traditionalism: randInt(S, 62, 92) } : undefined,
-    jobTitle: partnerWorks ? saneJobTitleForAge(pick(S, partnerJobTitles(S.year)), partnerAge, partnerJobTitles(S.year).filter(t => jobFitsAge(t, partnerAge))) : (partnerAge < 22 ? 'Student' : 'Graduate'),
+    traits: channel === 'family_intro' ? { traditionalism: randInt(S, 62, 92) }
+      : channel === 'app' ? { traditionalism: randInt(S, 18, 62) } : undefined,
+    jobTitle: partnerWorks ? saneJobTitleForAge(pick(S, partnerJobTitles(S.year)), partnerAge, partnerJobTitles(S.year).filter(t => jobFitsAge(t, partnerAge))) : (partnerAge < 22 ? 'Student' : partnerAge >= 65 ? 'Retired' : 'Graduate'),
     monthlyIncomeNative: partnerWorks ? Math.round(basePay * (0.9 + rand(S) * 0.7)) : 0,
     savingsLocal: Math.round(basePay * randInt(S, 2, 10)),
     affection: channel === 'family_intro' ? 58 : 70,
@@ -129,7 +160,33 @@ export function introducePartnerProspect(S, channel = 'social') {
     chemistry: randInt(S, 55, 94)
   });
 
+  /* The starting record is read from how the two of them actually fit
+     (courtshipCompatibility), not a flat affection for everyone and a
+     chemistry roll that never went below 55. The chemistry draw stays
+     as the spark on top of the fit. */
+  const fit = courtshipCompatibility(S, partner);
+  partner.rel.chemistry = clamp(Math.round(fit.score * 0.65 + partner.rel.chemistry * 0.35));
+  partner.rel.affection = clamp(Math.round((channel === 'family_intro' ? 38 : channel === 'app' ? 36 : 40) + fit.score * 0.28));
+  partner.rel.trust = clamp(Math.round(40 + fit.score * 0.25));
+  partner.rel.respect = clamp(Math.round(50 + fit.score * 0.18));
+  partner.metChannel = channel;
   S.people[partner.id] = partner;
+  /* The other person can say no. A very poor fit, or a traditional
+     family introduction where the player's name is badly damaged, ends
+     at the meeting: no couple record, no wali, nobody is owed a second
+     meeting, and the two-month introduction cap stops an instant reroll. */
+  const integrity = S.values?.integrity ?? 60;
+  if (fit.score < 35 || (channel === 'family_intro' && integrity < 20 && (partner.traits?.traditionalism ?? 0) >= 65)) {
+    partner.role = 'friend';
+    partner.relationLabel = 'Acquaintance';
+    const rec = courtshipState(S, partner);
+    rec.endedAt = nowAbs; rec.endedReason = 'declined_introduction';
+    rec.history.push({ kind: 'declined_introduction', at: nowAbs });
+    recordJournal(S, channel === 'family_intro'
+      ? `The family introduction to ${partner.fullName} did not go further. ${partner.gender === 'f' ? 'She' : 'He'} was polite, and clear that it was not a match.`
+      : `You met ${partner.fullName}, and ${partner.gender === 'f' ? 'she' : 'he'} was clear there was no spark. It ended at the first meeting.`, 'relationship');
+    return { ok: false, declined: true, partner, msg: `${partner.firstName} did not want to take it further.` };
+  }
   S.relations.partnerId = partner.id;
   // ONE couple record, opened at "dating" — the union type is derived now
   // from the country's own profile (see deriveUnionType) and re-confirmed
@@ -145,17 +202,23 @@ export function introducePartnerProspect(S, channel = 'social') {
   /* A wali exists where the custom has one, not for a London partner. */
   const guardianCustom = ['egy', 'sau', 'uae'].includes(S.country)
     || ['egy', 'sau', 'uae'].includes(partnerCountry);
-  const wali = guardianCustom ? createPerson(S, {
+  const waliAge = guardianCustom ? partner.age + randInt(S, 26, 35) : 0; /* drawn only where a wali was drawn before, so other lives keep their random stream */
+  /* A father of 106 holding a ministry post is not a guardian, he is a
+     data error. Past 85 there is no living father to create; the
+     proposal then stands on the couple's own record. */
+  const wali = guardianCustom && waliAge <= 85 ? createPerson(S, {
     gender: 'm',
     familyName: partner.familyName,
-    age: partner.age + randInt(S, 26, 35),
+    age: waliAge,
     role: 'in_law',
     relationLabel: `${partner.firstName}'s Father`,
     nationality: partnerCountry,
     residenceCountry: partnerCountry === S.country ? S.country : partnerCountry,
     city: partnerCountry === S.country ? S.city : pCountryObj.cities[0],
     excludeNames: [...used, partner.firstName],
-    jobTitle: pick(S, ['Retired Civil Engineer', 'Senior Merchant', 'Ministry Advisor', 'Hospital Consultant', 'School Director']),
+    jobTitle: pick(S, waliAge >= 65
+      ? ['Retired Civil Engineer', 'Retired Merchant', 'Retired Ministry Official', 'Retired Hospital Consultant', 'Retired School Director']
+      : ['Civil Engineer', 'Senior Merchant', 'Ministry Advisor', 'Hospital Consultant', 'School Director']),
     affection: 52,
     respect: S.career.employed ? 64 : 42,
     trust: 55
@@ -166,12 +229,14 @@ export function introducePartnerProspect(S, channel = 'social') {
     if (!S.relations.inLawIds.includes(wali.id)) S.relations.inLawIds.push(wali.id);
   }
 
-  const introText = channel === 'family_intro'
+  const introText = (channel === 'family_intro'
     ? `Through family introductions, you met ${partner.fullName} (age ${partner.age}, ${partner.career.title.toLowerCase()})${wali ? ` alongside ${partner.gender === 'f' ? 'her' : 'his'} father ${wali.fullName}` : ''}.`
-    : `You hit it off with ${partner.fullName} (age ${partner.age}, ${partner.career.title.toLowerCase()}, ${partner.traitTags.join(' · ')}) in ${S.city}.`;
+    : channel === 'app'
+    ? `You matched with ${partner.fullName} (age ${partner.age}, ${partner.career.title.toLowerCase()}) on a dating app and met in ${S.city}.`
+    : `You hit it off with ${partner.fullName} (age ${partner.age}, ${partner.career.title.toLowerCase()}, ${partner.traitTags.join(' · ')}) in ${S.city}.`)
+    + (fit.reasons.length ? ` ${fit.reasons[0]}` : '');
 
-  partner.metChannel = channel;
-  courtshipState(S, partner);
+  courtshipState(S, partner).compatibilityAtMeet = fit.score;
   recordJournal(S, introText, 'relationship');
   return { ok: true, msg: `Met ${partner.fullName}!`, partner };
 }
@@ -186,6 +251,20 @@ export function moveInTogetherCohabitation(S) {
   }
   if (S.housing.mode === 'parents') {
     return { ok: false, msg: 'Rent or buy your own home on the Real Estate tab before moving in together.' };
+  }
+  if (partner.relationLabel === 'Live-In Partner') {
+    return { ok: false, msg: `You and ${partner.firstName} already live together.` };
+  }
+  /* Moving in is the partner's choice too, and it is not a first-month
+     decision. An old save with no courtship start is not read as day
+     one; the consent figures still apply. */
+  const monthsDating = Number.isFinite(partner.courtship?.startedAt)
+    ? S.year * 12 + S.month - partner.courtship.startedAt : null;
+  if (monthsDating != null && monthsDating < 3) {
+    return { ok: false, msg: `You have only been seeing ${partner.firstName} for ${monthsDating} month${monthsDating === 1 ? '' : 's'}. Give it at least 3 months before moving in together.` };
+  }
+  if ((partner.rel?.affection ?? 0) < 55 || (partner.rel?.trust ?? 0) < 50) {
+    return { ok: false, msg: `${partner.firstName} is not ready to move in together. Spend time together first.` };
   }
 
   partner.relationLabel = 'Live-In Partner';
@@ -498,7 +577,10 @@ export function proposeEngagement(S, tierChoice = 'standard', signQaima = true) 
     if (!gate.ok) return { ok: false, msg: gate.reason };
     const affection = partner.rel?.affection ?? 55;
     const trust = partner.rel?.trust ?? 55;
-    const consentProb = affection >= 68 && trust >= 58 ? 0.97 : affection >= 62 ? 0.85 : affection >= 55 ? 0.6 : 0.3;
+    const fitScore = courtshipCompatibility(S, partner).score;
+    const consentProb = Math.min(0.98, Math.max(0.05,
+      (affection >= 68 && trust >= 58 ? 0.97 : affection >= 62 ? 0.85 : affection >= 55 ? 0.6 : 0.3)
+      + (fitScore >= 75 ? 0.02 : fitScore < 40 ? -0.25 : 0)));
     if (!chance(S, consentProb)) {
       partner.proposalCooldownUntil = nowAbs + 3;
       if (partner.rel) partner.rel.affection = clamp(partner.rel.affection - 3);
@@ -1656,7 +1738,7 @@ export function maybeNpcRelationshipOpportunity(S) {
       choices: [
         { label: `Propose to ${partner.firstName} now`, effect: (st) => { setCooldown(6); const r = proposeEngagement(st); recordJournal(st, r.ok ? r.msg : `The proposal could not go ahead: ${r.msg}`, 'relationship'); } },
         { label: 'Not yet, keep dating', effect: () => { setCooldown(6); recordJournalCapped(S, `npc_not_ready_${partner.id}`, [`You told ${partner.firstName} you are not ready to marry yet. You keep seeing each other.`], 'relationship', 3); } },
-        { label: 'End the relationship', effect: (st) => { setCooldown(6); if (st.relations.partnerId === partner.id) st.relations.partnerId = null; recordJournal(st, `You ended things with ${partner.fullName} rather than marry.`, 'relationship'); } }
+        { label: 'End the relationship', effect: (st) => { setCooldown(6); courtshipAction(st, partner.id, 'end'); } }
       ]
     });
   }

@@ -11,7 +11,7 @@ import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal, familyTrustRecord, fortuneInPlayerMoney } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
-import {courtshipMonthsApart} from '../systems/courtshipLife.js';
+import {courtshipMonthsApart,courtshipDateQuote,courtshipCompatibility} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,cardMinimumDue,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote,carMonthlyUpkeepLocal}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote,carValueInPlayerMoney}from'../systems/carResale.js';
@@ -70,6 +70,7 @@ import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {ABROAD_LEVELS,ABROAD_SUBJECTS,abroadUniversities,studyAbroadQuote} from '../systems/studyAbroadPlanning.js';
 import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget,outdoorAreaSummary} from '../data/propertyAreas.js';
 import {familyCoversUniversity,childSchoolQuote,childCourseQuote,CHILD_DEGREES,childDegreeAvailable} from '../systems/educationFunding.js';
+import {studentLoanOpen} from '../systems/narrativeLoans.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
 import {degreeProgramFor,programsForCountry} from '../data/degreePrograms.js';
 import {universitySectorLabel, canonicalUniversityName, majorLabelFor} from '../data/institutions.js';
@@ -185,7 +186,7 @@ import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks
 import { securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
-import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, diagnosticFeeLocal, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost } from '../systems/healthDirectorEngine.js';
+import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, diagnosticFeeLocal, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, careerRankPct, noteAmbitionOutcome, LIFE_CHAPTERS } from '../systems/storyLibrary.js';
@@ -226,7 +227,7 @@ import { driftGapMonths, quietSpan } from '../systems/socialEnergy.js';
 import { licenceValidIn, licenceCountryOf, happinessRestingFor, happinessFloorFor } from '../systems/economyEngine.js';
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney } from '../systems/recordCountry.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
-import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, ALL_ACTIVITIES, activityLabelFor, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, crimeBlock, crimeRiskFor, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote, oldAgeCareQuote } from '../systems/completeLifeSystems.js';
+import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, ALL_ACTIVITIES, activityLabelFor, voteBlock, VOTE_PRIORITIES, campaignQuote, creatorPostBlock, sponsorsPaused, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, crimeBlock, crimeRiskFor, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote, oldAgeCareQuote } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft } from '../systems/jail.js';
 import { SUBSCRIPTION_KINDS, subscriptionQuote, SKILL_LABEL, hobbyLevelWord, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, EXAM_LANGUAGE_CODE, PHYSICAL_ACTIVITIES } from '../systems/leisureLife.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions, bathroomOptions, BUILD_ROUTES, BUILD_FAILURES, ELEVATOR_MODELS, ELEVATOR_CAPACITIES, ELEVATOR_FINISHES, ELEVATOR_ROUTES, FIRE_SAFETY, LOBBY_TYPES, PENTHOUSE_TYPES, elevatorModel, elevatorAgeYears, elevatorEndOfLife, maxElevatorsFor, DOORS, doorsForType, finishesForType, contractorsForType, liftsRequiredFor, fireSafetyRequired, lobbySizesForType, specRowVisible, stylesForType, serviceVisible, ELEVATOR_CAPACITY_TIERS, specUnitAreaM2, farCap } from '../systems/landSpec.js';
@@ -745,6 +746,31 @@ function renderChapterShelfHtml(S, chapter) {
   `;
 }
 
+/* Weak17-D: voting, council and standing on the Life tab. The locks
+   and the campaign quote are the owner's (civicLife, through
+   completeLifeSystems) — the same words and figure the press
+   enforces. Modelled cycle, ages and costs are said on the card. */
+function renderCivicCardHtml(S) {
+  if (S.gameOver || (S.player.age < 16 && !S.civic?.office && !(S.civic?.votes || []).length)) return '';
+  const vBlock = voteBlock(S);
+  const q = campaignQuote(S);
+  const office = S.civic?.office;
+  const votes = (S.civic?.votes || []).length;
+  return `
+    <details class="card tap-section" data-panel="life-voting">
+      <summary><span>${icon('life', 17)} Voting &amp; community</span><span class="hud-pill mono">Reputation ${Math.round(S.reputation ?? 55)}/100</span></summary>
+      <p class="muted ui-mb-2">Standing fades toward ordinary without new deeds, and a scandal costs it at once; sponsors pause below 35. Elections here run on a four-year cycle, voting ages follow this country's shape in ${S.year}, and national elections are for citizens.</p>
+      ${office ? `<p class="muted ui-mb-2">You sit on the local council in ${esc(office.city || S.city)}: ${esc(formatMoney(office.allowanceLocal, office.country))}/month until the term ends.</p>` : ''}
+      ${votes ? `<p class="muted ui-mb-2">Votes cast so far: ${votes}.</p>` : ''}
+      <div class="ui-cluster">
+        ${VOTE_PRIORITIES.map(p => `<button type="button" class="btn btn-sm" data-action="cast-vote" data-priority="${p.id}" ${vBlock ? 'disabled' : ''}>Vote: ${esc(p.label)}${vBlock ? lockReason(vBlock, '') : ''}</button>`).join('')}
+      </div>
+      <div class="ui-cluster" style="margin-top:8px">
+        <button type="button" class="btn btn-sm" data-action="run-campaign" ${q.ok ? '' : 'disabled'}>Stand for local council · ${esc(formatMoney(q.costLocal, S.country))} campaign · about ${Math.round(q.winChance * 100)} in 100 to win · seat pays ${esc(formatMoney(q.allowanceLocal, S.country))}/month${q.lock ? lockReason(q.lock, '') : ''}</button>
+      </div>
+    </details>`;
+}
+
 function renderLifeTabInnerHtml(S, uiState = {}) {
   ensureExtendedState(S);
   const cObj = getCountry(S.country);
@@ -1188,7 +1214,7 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
       <p class="muted ui-note-xs">Read from your recorded history only. What happened, not a judgement of your life.</p>
     </details>`;
   })() : '';
-  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
+  return `${dashboardHtml}${bannerHtml}${topHtml}${chapterHtml}${storyHtml}${castHtml}${numbersHtml}${routineHtml}${renderCivicCardHtml(S)}${glanceHtml}${reflectionHtml}${renderGoalsCardHtml(S)}${renderProgressPanelHtml(S)}${renderStakesDashboardHtml(S)}${trajectoryHtml}${S.gameOver ? '' : renderChapterShelfHtml(S, chapter)}${journalHtml}`;
 }
 
 /* v2.13 Worker 1 — Progress panel. Shows the level, the XP progress to
@@ -2161,14 +2187,15 @@ function renderMarriageSubtabHtml(S) {
           <button class="btn" data-action="meet-partner" data-channel="family_intro">${['egy', 'sau', 'uae'].includes(S.country)
             ? (spouses.length > 0 ? 'Meet a second wife, traditional family / Salonat match' : 'Traditional Family / Salonat Match')
             : 'Meet through a family introduction'}</button>
+          ${S.year >= 2012 ? `<button class="btn" data-action="meet-partner" data-channel="app">${spouses.length > 0 ? 'Meet a second wife on a dating app' : 'Meet on a dating app'}</button>` : ''}
         </div>
       ` : ''}
 
       ${(partner && !S.marriage.engagement) ? `
         <div style="background:var(--bg-canvas);padding:12px;border-radius:8px;margin-top:8px">
-          <p class="muted">${(() => { const m = Number(courtshipMonthsApart(S,partner)) || 0; return m === 0 ? 'Last time together: this month' : `Last time together: ${m} month${m === 1 ? '' : 's'} ago`; })()}</p>
+          <p class="muted">${(() => { const m = Number(courtshipMonthsApart(S,partner)) || 0; return m === 0 ? 'Last time together: this month' : `Last time together: ${m} month${m === 1 ? '' : 's'} ago`; })()} · Compatibility ${courtshipCompatibility(S, partner).score}/100 (modelled)${courtshipCompatibility(S, partner).reasons.length ? ` · ${esc(courtshipCompatibility(S, partner).reasons[0])}` : ''}</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-            <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="time">Make Time</button>
+            <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="time">${(() => { const q = courtshipDateQuote(S, partner); return q.playerCost > 0 ? `Make Time · date ${esc(formatMoney(q.playerCost, S.country))}${q.partnerSplits ? ' (split bill)' : ''}` : q.lowCost ? 'Make Time · a walk, no cost' : 'Make Time'; })()}</button>
             <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="later">${S.career.employed&&S.career.job?'Work First · performance +2, stress +3':'Not Ready Yet'}</button>
             <button class="btn btn-sm" data-action="courtship-action" data-id="${partner.id}" data-kind="end">End dating</button>
           </div>
@@ -2961,7 +2988,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
      list, only a labelled projection that moves with skill and effort. */
   const hasResult = hasExamResult(S);
   /* NO EXAM, NO SCORE. A flat 65 or a skill-derived number stood in for a result the player had never been given. */
-  const score = hasResult && edu.highSchoolScore != null ? Number(edu.highSchoolScore) : null;
+  const score = edu.degrees.length ? Math.round(edu.academicSkill || 0) : (hasResult && edu.highSchoolScore != null ? Number(edu.highSchoolScore) : null);
   const projection = examProjection(S);
   const schools = getSchoolsFor(S.country, S.year, S.player.gender);
   const tracks = tracksOpenIn(S.country, S.year);
@@ -3123,10 +3150,11 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
       const eligible = supported && !already && scoreOk && courseAff.status!=='cannot';
       const fee=annualUniversityBudget(S,u,m.id);
       const gate=canApply&&supported&&!already&&scoreOk;
-      const familyOk=age<30&&familyCoversUniversity(S,fee,S.country,{years:m.years});const loanOk=age>=18&&!(S.money.loans||[]).some(l=>l.narrativeKind==='student');
-      const scholarshipOk=courseAff.short==='scholarship pays it in full';
+      const familyOk=age<30&&familyCoversUniversity(S,fee,S.country,{years:m.years});const loanOk=age>=18&&studentLoanOpen(S)&&!(S.money.loans||[]).some(l=>l.narrativeKind==='student');
+      const scholarshipOk=courseAff.short.startsWith('scholarship pays');
+      const schPct=scholarshipOk?(edu.awardedScholarship?.coverage==='partial'?.5:1):0;
       const fundsButton=(kind,label,ok,why)=>`<button class="btn btn-sm ${ok&&gate?'btn-primary':''}" data-action="apply-university" data-uid="${u.id}" data-major="${m.id}" data-funding="${kind}" ${ok&&gate?'':'disabled'}>${esc(label)}</button>${!ok?`<small class="edu-funding-reason">${esc(why)}</small>`:''}`;
-      return `<div class="edu-programme"><div class="edu-programme-top"><strong>${esc(m.label)}</strong><span>${m.years} yrs</span></div><div class="edu-programme-meta">${esc(m.level)} · Entry index ${bar}/100 · ${esc(chanceLine)}</div><div class="edu-programme-price">${esc(formatMoney(fee,S.country))}<small> / year</small></div><div class="edu-funding">${esc(supported?courseAff.short:"Requires an earlier degree")}</div>${fee<=0?fundsButton('self','Enrol · no university fees',true,''):fundsButton('family','Ask parents to pay',familyOk,age>=30?'At your age this is your own bill.':'Your parents do not have enough estimated savings for the whole degree after an emergency buffer.')+fundsButton('self','Pay university fees myself',S.money.cash>=fee,'Needs a first-year cash buffer. Charged monthly.')+fundsButton('scholarship','Use awarded scholarship',scholarshipOk,'Apply under Scholarships first.')+fundsButton('loan',`Student loan (estimated): ${formatMoney(fee*m.years,S.country)} at 6%, deferred while studying`,loanOk,'One student loan at a time.')}<div class="edu-programme-meta">${!supported?'First degree required.':already?'Degree already held.':score<bar?'Your score is below the entry index.':''}</div>${!canApply ? lockReason(pendingStudyApplication(S) ? `Waiting on ${pendingStudyName(S)}` : age < 18 ? 'Applications open at 18' : edu.university ? `Already enrolled at ${edu.university.name}` : 'Finish secondary school first', pendingStudyApplication(S) ? 'Local enrolment opens once that decision lands' : age < 18 ? `You are ${age}` : edu.university ? 'Finish or leave your current degree first' : 'You need a secondary-school result first') : ''}</div>`;
+      return `<div class="edu-programme"><div class="edu-programme-top"><strong>${esc(m.label)}</strong><span>${m.years} yrs</span></div><div class="edu-programme-meta">${esc(m.level)} · Entry index ${bar}/100 · ${esc(chanceLine)}</div><div class="edu-programme-price">${esc(formatMoney(fee,S.country))}<small> / year</small></div><div class="edu-funding">${esc(supported?courseAff.short:"Requires an earlier degree")}</div>${fee<=0?fundsButton('self','Enrol · no university fees',true,''):fundsButton('family','Ask parents to pay',familyOk,age>=30?'At your age this is your own bill.':'Your parents do not have enough estimated savings for the whole degree after an emergency buffer.')+fundsButton('self','Pay university fees myself',S.money.cash>=fee,'Needs a first-year cash buffer. Charged monthly.')+fundsButton('scholarship','Use awarded scholarship',scholarshipOk,'Apply under Scholarships first.')+fundsButton('loan',`Student loan (estimated): ${formatMoney(Math.round(fee*m.years*(1-schPct)),S.country)} at 6%, payments and interest wait while enrolled`,loanOk,studentLoanOpen(S)?'One student loan at a time.':`No student-loan product in ${getCountry(S.country).name} in ${S.year}.`)}<div class="edu-programme-meta">${!supported?'First degree required.':already?'Degree already held.':score<bar?'Your score is below the entry index.':''}</div>${!canApply ? lockReason(pendingStudyApplication(S) ? `Waiting on ${pendingStudyName(S)}` : age < 18 ? 'Applications open at 18' : edu.university ? `Already enrolled at ${edu.university.name}` : 'Finish secondary school first', pendingStudyApplication(S) ? 'Local enrolment opens once that decision lands' : age < 18 ? `You are ${age}` : edu.university ? 'Finish or leave your current degree first' : 'You need a secondary-school result first') : ''}</div>`;
     }).join('');
     return `
       <article class="edu-university">
@@ -3870,12 +3898,10 @@ function renderSideGigsSubtabHtml(S, uiState = {}) {
           <h3>Creator channel</h3>
           <span class="hud-pill mono">${(S.creatorChannel?.followers || 0).toLocaleString()} Followers${S.creatorChannel?.monthlyIncomeLocal > 0 ? ` · ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country, true)}/mo` : ''}</span>
         </div>
-        <p class="muted ui-mb-2">Publish a post each month and sponsorship money comes in as the audience grows, priced where your audience lives. A silent channel loses followers and sponsors, changing subject loses most of the audience, and health videos need a health degree.</p>
+        <p class="muted ui-mb-2">Publish a post each month and sponsorship money comes in as the audience grows, priced where your audience lives. A silent channel loses followers and sponsors, changing subject loses most of the audience, health videos need a health degree, and sponsors pause while your reputation is below 35.</p>
+        ${sponsorsPaused(S) && (S.creatorChannel?.followers || 0) >= 1000 ? '<p class="muted ui-mb-2">Sponsors are paused: your reputation is below 35. The endorsement money returns when your name recovers.</p>' : ''}
         <div class="ui-cluster">
-          <button class="btn btn-sm btn-primary" data-action="grow-creator" data-niche="tech_finance">Tech and money videos</button>
-          <button class="btn btn-sm" data-action="grow-creator" data-niche="medical_edu">Health videos</button>
-          <button class="btn btn-sm" data-action="grow-creator" data-niche="architecture_re">Houses and interiors</button>
-          <button class="btn btn-sm" data-action="grow-creator" data-niche="lifestyle_food">Food and travel videos</button>
+          ${[['tech_finance', 'Tech and money videos'], ['medical_edu', 'Health videos'], ['architecture_re', 'Houses and interiors'], ['lifestyle_food', 'Food and travel videos']].map(([niche, label]) => { const b = creatorPostBlock(S, niche); const short = niche === 'medical_edu' && b.startsWith('Health videos') ? 'Needs a health degree.' : b; return `<button class="btn btn-sm${niche === 'tech_finance' ? ' btn-primary' : ''}" data-action="grow-creator" data-niche="${niche}" ${b ? 'disabled' : ''}>${label}${b ? lockReason(short, '') : ''}</button>`; }).join('')}
         </div>
       </div>
     ` : ''}
@@ -7484,6 +7510,7 @@ const medBottleArt = (sev) => `<svg class="mcb-art" viewBox="0 0 48 64" aria-hid
 </svg>`;
 
 export function renderMedicineCabinetHtml(S) {
+  syncChronicCarePlans(S); /* a lapsed plan reads unmanaged here, not Managed for ever */
   const conds = Array.isArray(S?.medical?.conditions) ? S.medical.conditions : [];
   if (!conds.length) return '';
   const items = conds.map(cd => {
@@ -7494,7 +7521,10 @@ export function renderMedicineCabinetHtml(S) {
       : cd.treatmentStatus === 'partial' ? 'Partly controlled, needs another round'
       : cd.treatmentStatus === 'failed' ? 'Treatment did not work. Try another course'
       : 'Untreated';
-    const meta = [cd.stage ? `stage ${esc(String(cd.stage).replace(/^stage\s+/i, ''))}` : '', cd.sinceYear ? `since ${esc(String(cd.sinceYear))}` : 'start year not recorded'].filter(Boolean).join(' · ');
+    const meta = [cd.stage ? `stage ${esc(String(cd.stage).replace(/^stage\s+/i, ''))}` : '', cd.sinceYear ? `since ${esc(String(cd.sinceYear))}` : 'start year not recorded',
+      !serious && cd.carePlanStartsPeriod != null && cd.carePlanStartsPeriod > S.year * 12 + S.month ? `on the public list, care plan starts ${medicalPeriodLabel(cd.carePlanStartsPeriod)}` : '',
+      !serious && cd.managed && cd.chronic && cd.carePlanUntilPeriod ? `care plan review due ${medicalPeriodLabel(cd.carePlanUntilPeriod)}` : '',
+      !serious && !cd.managed && cd.referralPeriod != null && cd.chronic ? 'specialist referral recorded' : ''].filter(Boolean).join(' · ');
     let treatment = '';
     if (serious) {
       const courseLock = cd.treatmentStatus === 'treated' ? 'Condition controlled, ongoing care continues.' : cd.lastTreatmentPeriod === S.year * 12 + S.month ? 'You already took a course this month. Look again next month.' : '';
@@ -8074,33 +8104,9 @@ function renderGlobalMigrationSubtabHtml(S,uiState={}) {
   `;
 }
 
-/* v364 — the skip receipt strip above the dock buttons. Every word here is a
-   recorded fact handed over by the fast-forward handler (src/main.js): the
-   span in the unit the run used, why it stopped, and a pacing change. It
-   never claims anything about what happened inside the skip; the Gazette
-   card is that account. */
-export function skipReceiptText(r) {
-  if (!r) return null;
-  /* Nothing moved: only explain when a card really blocked the skip. A
-     zero span with any other stop reason gets no receipt, and the strip
-     never claims a card was in the way when the run says otherwise. */
-  if (!(r.span > 0)) return (r.stop === 'scene' || r.stopTitle)
-    ? { span: 'Skip ahead did not move time', stop: r.stopTitle ? `answer this card first: ${r.stopTitle}` : 'answer the card first', pacing: '' }
-    : null;
-  const n = r.span;
-  const spanTxt = `${n} ${r.unit || 'month'}${n === 1 ? '' : 's'}`;
-  const stopTxt = r.stop === 'scene'
-    ? (r.stopTitle ? `stopped at a decision: ${r.stopTitle}` : 'stopped at a decision')
-    : r.stop === 'gameover'
-      ? 'the life ended'
-      : r.stop === 'child'
-        ? 'childhood runs a year per step'
-        : 'no decision came up';
-  const pacingTxt = r.pacingAfter !== r.pacingBefore
-    ? `Pacing now ${r.pacingAfter === 'yearly' ? 'yearly' : 'monthly'}`
-    : '';
-  return { span: `Skipped ${spanTxt}`, stop: stopTxt, pacing: pacingTxt };
-}
+/* The skip-receipt wording lives in skipReceipt.js; imported back by identity. */
+import { skipReceiptText } from './skipReceipt.js';
+export { skipReceiptText };
 
 export function renderBottomDockHtml(S, activeTab = 'life', uiState = null) {
   if (S.gameOver) return '';

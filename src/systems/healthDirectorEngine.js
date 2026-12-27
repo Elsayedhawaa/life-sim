@@ -45,6 +45,87 @@ import { climateMonth } from '../data/seasonCalendar.js';
 /* Batch18: one owner for the visit price, so the Medical button can print
    it and lock when cash is short instead of refusing after the tap. The
    formula is the v670 one below, moved unchanged. */
+/* Weak17-C: a chronic condition is managed under a care plan with a
+   review date, not managed for ever by one cheap visit. Before this,
+   one public checkup (15 EGP in Egypt, free on the NHS) put severe
+   depression under a plan for life: no therapy course, no medication,
+   no review, no relapse, and a childhood diagnosis stayed parent-
+   managed into old age. Now the plan runs a modelled span (severe
+   conditions reviewed in 6 months, the rest in 12 — modelled review
+   intervals, not sourced clinical guidance), a checkup or a filled
+   prescription renews it, and letting it lapse un-manages the
+   condition so its yearly weight returns until care resumes: relapse
+   by neglect, never a bare random roll. A severe mental condition
+   cannot be managed by a general checkup at all; the visit records a
+   referral and the treatment course or medication does the work.
+   Public treatment of a chronic condition starts after a modelled
+   wait (1-3 months by how much the public system carries); private
+   starts at once. Old saves: a managed chronic condition with no
+   review date gets one from today, never an instant lapse. A minor's
+   plan is the parents' and ends at 18. Serious conditions keep their
+   own treatment course and are not touched here. */
+export const MENTAL_CONDITION_IDS = new Set(['anxiety', 'depression', 'severe_depression', 'panic_disorder', 'bipolar']);
+export function conditionCategory(cond) {
+  return cond?.category || MEDICAL_CONDITIONS.find(c => c.id === cond?.id)?.category || null;
+}
+export function carePlanMonths(cond) {
+  return (cond?.severity || MEDICAL_CONDITIONS.find(c => c.id === cond?.id)?.severity) === 'severe' ? 6 : 12;
+}
+export function publicCareWaitMonths(S) {
+  const cov = getCountry(S.country)?.healthcare?.publicCoveragePct || 0;
+  return cov >= 0.8 ? 3 : cov >= 0.5 ? 2 : 1; /* modelled waiting list */
+}
+const carePeriodOf = S => (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+export function startChronicCarePlan(S, cond, route = 'checkup') {
+  const period = carePeriodOf(S);
+  cond.managed = true;
+  if (!cond.treatmentStatus || cond.treatmentStatus === 'untreated') cond.treatmentStatus = 'managed';
+  cond.lastTreatmentPeriod = period;
+  cond.carePlanRoute = route;
+  delete cond.carePlanStartsPeriod;
+  delete cond.carePlanLapsedPeriod;
+  cond.carePlanUntilPeriod = (S.player?.age ?? 18) < 18
+    ? period + Math.max(1, (18 - S.player.age) * 12)
+    : period + carePlanMonths(cond);
+  return cond.carePlanUntilPeriod;
+}
+export function syncChronicCarePlans(S) {
+  const conds = S?.medical?.conditions;
+  if (!Array.isArray(conds)) return 0;
+  const period = carePeriodOf(S);
+  let changed = 0;
+  for (const cond of conds) {
+    if (!cond || !cond.chronic || isSeriousCondition(cond.id)) continue;
+    if (cond.carePlanStartsPeriod != null && period >= cond.carePlanStartsPeriod) {
+      startChronicCarePlan(S, cond, cond.carePlanRoute || 'public');
+      recordJournalCapped(S, 'careplan_started_' + String(cond.label || cond.id).toLowerCase(), [`Your ${String(cond.label || cond.id).toLowerCase()} care plan has started after the public wait. It is managed now, with a review due ${medicalPeriodLabel(cond.carePlanUntilPeriod)}.`], 'health', 3);
+      changed++;
+      continue;
+    }
+    if (!cond.managed || cond.managedByPrescriptionId) continue;
+    if (cond.carePlanUntilPeriod == null) { /* old save: review date from today */
+      cond.carePlanUntilPeriod = (S.player?.age ?? 18) < 18
+        ? period + Math.max(1, (18 - S.player.age) * 12)
+        : period + carePlanMonths(cond);
+      continue;
+    }
+    if (period > cond.carePlanUntilPeriod) {
+      cond.managed = false;
+      cond.treatmentStatus = 'untreated';
+      cond.carePlanLapsedPeriod = period;
+      delete cond.carePlanUntilPeriod;
+      { const name = String(cond.label || cond.id).toLowerCase();
+        recordJournalCapped(S, 'careplan_lapsed_' + name, [
+          `Your ${name} care plan lapsed without a review, so it is unmanaged again and its weight is back. A checkup, a filled prescription or a treatment course starts care again.`,
+          `The review for your ${name} care plan never happened, so the plan has lapsed and the condition is unmanaged again. A checkup, a filled prescription or a treatment course starts care again.`,
+          `Your ${name} care plan ran past its review date and lapsed; it is unmanaged again until a checkup, a filled prescription or a treatment course starts care again.`,
+        ], 'health', 3); }
+      changed++;
+    }
+  }
+  return changed;
+}
+
 export function hospitalVisitCost(S, sector = 'public') {
   if (S.player.age < 18) return 0;
   /* NHS care in the UK is free at the point of use for a resident; a US
@@ -79,6 +160,7 @@ export function hospitalVisitCost(S, sector = 'public') {
 
 export function visitHospitalCheckup(S, sector = 'public') {
   if(!['public','private'].includes(sector))return {ok:false,msg:'Care type unavailable.'};
+  syncChronicCarePlans(S);
   const period=S.year*12+S.month;
   if(S.medical.lastCheckupPeriod===period)return {ok:false,msg:'You already had a checkup this month.'};
   const cObj = getCountry(S.country);
@@ -104,9 +186,15 @@ export function visitHospitalCheckup(S, sector = 'public') {
     walletMove(S, -cost, `Medical consultation at ${hospLabel}`, 'medical');
   }
 
-  const heal = sector === 'private' ? 11 : 7;
+  /* Weak17-C: a monthly checkup was +11 health and -5 stress every
+     month for a consultation fee, a vitals farm. The full lift needs
+     a quarter since the last visit; a sooner visit still helps a
+     little. Modelled spacing. */
+  const gapMonths = S.medical.lastCheckupPeriod != null ? period - S.medical.lastCheckupPeriod : 99;
+  const spaced = gapMonths >= 3;
+  const heal = spaced ? (sector === 'private' ? 11 : 7) : 2;
   S.player.vitals.health = clamp(S.player.vitals.health + heal);
-  S.player.vitals.stress = clamp(S.player.vitals.stress - 5);
+  S.player.vitals.stress = clamp(S.player.vitals.stress - (spaced ? 5 : 2));
 
   /* A checkup is also the early-detection record: regular checkups find a
      serious disease at an earlier stage (mortalityModel.assignStage). */
@@ -124,6 +212,8 @@ export function visitHospitalCheckup(S, sector = 'public') {
   let curedLabel = null;
   let managedLabel = null;
   let alreadyManagedLabel = null;
+  let referralLabel = null;
+  let reviewUntil = null;
   /* A fracture heals in months. One still on the record a year later is
      healed history, not a condition to manage for decades or offer
      repair on. */
@@ -131,15 +221,29 @@ export function visitHospitalCheckup(S, sector = 'public') {
   if (S.medical.conditions.length > 0) {
     /* Hypertension is exactly what a checkup measures: it is reviewed
        and put under a plan here, never passed over for a lesser row. */
+    const severeMental = c => c.chronic && conditionCategory(c) === 'mental'
+      && (c.severity || MEDICAL_CONDITIONS.find(x => x.id === c.id)?.severity) === 'severe';
     const cond = S.medical.conditions.find(c => c.id === 'hypertension' && !c.managed)
+      || S.medical.conditions.find(c => !isSeriousCondition(c.id) && !c.managed && !severeMental(c))
       || S.medical.conditions.find(c => !isSeriousCondition(c.id) && !c.managed)
       || S.medical.conditions.find(c => c.id === 'hypertension')
       || S.medical.conditions.find(c => !isSeriousCondition(c.id)) || null;
-    if (cond && cond.managed) alreadyManagedLabel = cond.label;
+    if (cond && cond.managed) {
+      alreadyManagedLabel = cond.label;
+      /* The visit is the review: it extends the plan, it does not sell
+         a second treatment. */
+      if (cond.chronic && !cond.managedByPrescriptionId) reviewUntil = startChronicCarePlan(S, cond, 'checkup-review');
+    }
+    else if (cond && cond.chronic && conditionCategory(cond) === 'mental'
+        && (cond.severity || MEDICAL_CONDITIONS.find(c => c.id === cond.id)?.severity) === 'severe' && !isMinor) {
+      /* Weak17-C: a general checkup does not manage severe depression
+         or bipolar disorder. It records the referral; therapy,
+         medication or the treatment course does the managing. */
+      cond.referralPeriod = period;
+      referralLabel = cond.label;
+    }
     else if (cond && (cond.chronic || cond.id === 'hypertension')) {
-      cond.managed = true;
-      cond.treatmentStatus = 'managed';
-      cond.lastTreatmentPeriod = period;
+      reviewUntil = startChronicCarePlan(S, cond, 'checkup');
       managedLabel = cond.label;
     } else if (cond && chance(S, sector === 'private' ? 0.85 : 0.62)) {
       curedLabel = cond.label;
@@ -157,16 +261,19 @@ export function visitHospitalCheckup(S, sector = 'public') {
     S,
     curedLabel
       ? `Treated at ${hosp.name}, fully recovered from ${curedLabel}!`
-      : managedLabel
-        ? `Seen at ${hosp.name}: ${managedLabel} is now under a treatment plan and managed, not cured. It stays on your record.`
+      : referralLabel
+        ? `Seen at ${hosp.name}: ${referralLabel.toLowerCase()} needs specialist care, so the doctor recorded a referral instead of a general plan. It stays unmanaged until therapy, medication or a treatment course starts.`
+        : managedLabel
+        ? `Seen at ${hosp.name}: ${managedLabel} is now under a treatment plan and managed, not cured. It stays on your record, with a review due ${medicalPeriodLabel(reviewUntil)}; let the review lapse and it is unmanaged again.`
         : alreadyManagedLabel
-          ? `Checkup at ${hosp.name}. ${alreadyManagedLabel} is already managed; no second treatment was started or charged.`
+          ? `Checkup at ${hosp.name}. ${alreadyManagedLabel} is already managed; no second treatment was started or charged.${reviewUntil ? ` The visit counts as its review, next due ${medicalPeriodLabel(reviewUntil)}.` : ''}`
           : `Visited ${hosp.name} for a checkup and treatment plan (+${heal} health).`,
     'health'
   );
   return { ok: true, msg: curedLabel ? `Cured ${curedLabel}!`
-    : managedLabel ? `${managedLabel} is now managed under a treatment plan from ${hosp.name}.`
-    : alreadyManagedLabel ? `Checkup done. ${alreadyManagedLabel} is already managed.`
+    : referralLabel ? `${referralLabel} needs specialist care; a referral is recorded, and it is not managed by this visit.`
+    : managedLabel ? `${managedLabel} is now managed under a treatment plan from ${hosp.name}, review due ${medicalPeriodLabel(reviewUntil)}.`
+    : alreadyManagedLabel ? `Checkup done. ${alreadyManagedLabel} is already managed.${reviewUntil ? ` Review extended to ${medicalPeriodLabel(reviewUntil)}.` : ''}`
     : `Checkup completed at ${hosp.name}.` };
 }
 
@@ -298,6 +405,7 @@ export function syncPrescriptionLapses(S) {
    records (the same repair the turn would make) but never journals a lapse
    the turn has not written. */
 export function prescriptionDeskRows(S) {
+  syncChronicCarePlans(S);
   const records = ensurePrescriptionRecords(S);
   const period = rxPeriodOf(S);
   const latest = new Map();
@@ -329,6 +437,19 @@ export const MED_TEST_FIRST_YEAR = {
   hba1c: 1978, echo: 1975, ct_chest: 1975, ct_brain: 1975, ct_abdomen: 1975,
   mri_brain: 1983, h_pylori: 1985, dexa: 1987
 };
+/* Weak17-C: medicines had no era gate at all, so a 1970 patient could
+   fill Zoloft (1992) or Januvia (2006). Modelled first years in
+   ordinary clinics, by the drug's introduction; old generics
+   (levothyroxine, vitamins) carry no gate. */
+export const MED_FIRST_YEAR = {
+  cataflam: 1973, augmentin: 1981, zitromax: 1991, concor: 1986,
+  co_diovan: 1996, crestor: 2003, atorvastatin: 1997, plavix: 1998,
+  januvia: 2006, lantus: 2000, novorapid: 1999, zoloft: 1992,
+  prozac: 1988, xanax: 1981, depakene: 1967, baraclude: 2005,
+  nexium: 2001, ventolin: 1969, tamoxifen: 1978, imatinib: 2001,
+  clomid: 1967, timoptic: 1978, derovate: 1973, cabg: 1968,
+  angioplasty: 1977
+};
 export const MED_TEST_MIN_AGE = {
   semen_analysis: 18, hsg: 18, laparoscopy: 18, colonoscopy: 18,
   endoscopy: 18, stress: 18, bone_marrow: 18
@@ -338,7 +459,7 @@ export const MED_TEST_MIN_AGE = {
    this player yet (age floor, sex-specific) keeps its price or its
    Free under 18 label beside the lock reason. */
 export function diagnosticEraLock(S, item) {
-  const firstYear = item && MED_TEST_FIRST_YEAR[item.id];
+  const firstYear = item && (MED_TEST_FIRST_YEAR[item.id] ?? MED_FIRST_YEAR[item.id]);
   return firstYear && S.year < firstYear
     ? `Not in ${S.year}: ${item.label} reaches clinics from ${firstYear}` : '';
 }
@@ -432,11 +553,22 @@ export function runDiagnosticTestOrMed(S, kind, id) {
     /* Keep the history bounded; the latest record per medicine (the one the
        desk reads) is never the one dropped. */
     while(records.length>36){const drop=records.findIndex(r=>r!==record&&prescriptionStatusAt(r,period)==='lapsed');if(drop<0)break;records.splice(drop,1);}
+    /* Weak17-C: every fill was +5 health, every month, per medicine,
+       so two antidepressants for one condition paid twice. The lift
+       belongs to a condition coming under management, not to the
+       refill; a refill of a plan-managed condition extends its
+       review instead. */
+    let newlyManaged=false;
     for(const c of matches){
-      if(!c.managed){c.managed=true;c.managedByPrescriptionId=record.id;}
+      if(!c.managed){c.managed=true;c.managedByPrescriptionId=record.id;
+        /* alternating two medicines as each course lapses must not
+           re-pay the lift monthly: once per condition per 6 months */
+        if(c.lastRxLiftPeriod==null||period-c.lastRxLiftPeriod>=6){newlyManaged=true;c.lastRxLiftPeriod=period;}
+        delete c.carePlanStartsPeriod;delete c.carePlanLapsedPeriod;}
+      else if(c.chronic&&!c.managedByPrescriptionId&&c.carePlanUntilPeriod!=null)c.carePlanUntilPeriod=Math.max(c.carePlanUntilPeriod,period+2);
       c.lastPrescriptionPeriod=period;
     }
-    S.player.vitals.health=clamp(S.player.vitals.health+5);
+    if(newlyManaged)S.player.vitals.health=clamp(S.player.vitals.health+5);
     recordJournal(S,`Filled one course of ${item.label} prescription for ${matches.map(c=>c.label||c.id).join(', ')}. It covers ${rxPeriodLabel(period)}; refill due ${rxPeriodLabel(period+1)}. No automatic refill.`,'health');
   }
   return {ok:true,msg:kind==='test'?'Screening done, no treatment effect.':'Prescription course filled for matching conditions.'};
@@ -481,6 +613,7 @@ export function tickClimateHealth(S) {
 
 export function tickHealthAndMortalityYearly(S) {
   deliverPendingMedicalResults(S);
+  syncChronicCarePlans(S); /* lapsed plans un-manage before the yearly weight reads managed */
   const age = S.player.age;
   const cObj = getCountry(S.country);
 
@@ -506,7 +639,7 @@ export function tickHealthAndMortalityYearly(S) {
     if (age >= 18) {
       const overdue = S.medical.conditions.find(c => c && (c.chronic || isSeriousCondition(c.id))
         && !c.managed && c.treatmentStatus !== 'treated' && c.sinceYear != null
-        && (S.year - c.sinceYear) >= 3
+        && ((S.year - c.sinceYear) >= 3 || c.carePlanLapsedPeriod != null)
         && (c.lastFollowUpYear == null || (S.year - c.lastFollowUpYear) >= 3));
       if (overdue) {
         const key = 'diagnosis_' + overdue.id + '_' + overdue.sinceYear;
@@ -614,7 +747,7 @@ export function tickHealthAndMortalityYearly(S) {
 
       /* Invariant D11: Minors NEVER receive adult cash/card/loan billing cards! Parents handle childhood care! */
       if (age < 18) {
-        entry.managed = true;
+        startChronicCarePlan(S, entry, 'parents'); /* the parents' plan ends at 18, not for life */
         recordJournal(S, `Diagnosed with ${picked.label.toLowerCase()}, your parents took you to the clinic and are handling your care.`, 'health');
       } else {
         queueScene(S,buildDiagnosisScene(S,{conditionId:entry.id,sinceYear:entry.sinceYear,year:S.year,country:S.country}));
@@ -1838,10 +1971,12 @@ export function buildCriticalAdmissionScene(S,snapshot){
 export function restoreCriticalAdmissionScene(S,saved){return saved?.criticalAdmissionSnapshot?buildCriticalAdmissionScene(S,saved.criticalAdmissionSnapshot):null;}
 
 export function buildDiagnosisScene(S,snapshot){
+ syncChronicCarePlans(S);
  const q={...snapshot},entry=S.medical.conditions.find(c=>c.id===q.conditionId&&c.sinceYear===q.sinceYear),picked=MEDICAL_CONDITIONS.find(c=>c.id===q.conditionId);
  if(!entry||!picked||S.country!==q.country)return null;
  normalizeConditions(S);
  if(conditionTreated(entry))return null; /* treated on the record: no second treatment card, no second charge */
+ if(entry.carePlanStartsPeriod!=null&&entry.carePlanStartsPeriod>S.year*12+S.month)return null; /* already on the public list: no second charge for the same plan */
  const hospitals=getHospitalsFor(S.country,S.year,S.city),pub=hospitals.find(h=>h.sector==='public')||hospitals[0]||{name:'Public hospital'},priv=hospitals.find(h=>h.sector==='private')||hospitals.at(-1)||{name:'Private hospital'},serious=isSeriousCondition(entry.id);
  q.costs??={private:treatmentCostLocal(S,entry,'private'),public:treatmentCostLocal(S,entry,'public')};q.hospitals??={private:hospitalNameWithPlace(priv,S.city)||priv.name,public:hospitalNameWithPlace(pub,S.city)||pub.name};
  const key='diagnosis_'+q.conditionId+'_'+q.sinceYear;
@@ -1852,14 +1987,22 @@ export function buildDiagnosisScene(S,snapshot){
  if(minor)q.costs={private:0,public:0};
  const choices=['private','public'].map(care=>({label:minor?((care==='private'?'Private':'Public')+' treatment · covered by ' + parentsWording(S) + ', no bill for you'):((care==='private'?'Private':'Public')+' treatment · '+treatmentQuoteLine(S,entry,care,n=>formatMoney(n,q.country))),available:st=>{const c=current(st);return !!c&&!answered(st)&&!conditionTreated(c)&&c.lastTreatmentPeriod!==st.year*12+st.month&&(care==='public'||st.money.cash>=q.costs[care])&&treatmentCostLocal(st,c,care)===q.costs[care];},lockReason:st=>{const c=current(st);if(!c||answered(st)||conditionTreated(c))return 'This treatment is no longer open on this card. The Medical tab carries the current record.';if(c.lastTreatmentPeriod===st.year*12+st.month)return 'A course is already recorded this month. Look again next month.';if(treatmentCostLocal(st,c,care)!==q.costs[care])return 'Your cover changed since this card was priced, so its figure is stale. Use the Medical tab, where the price is current.';return 'Not enough cash for private treatment. Public treatment is not turned away for cash.';},effect:st=>{const c=current(st);if(!c||answered(st)||conditionTreated(c)||c.lastTreatmentPeriod===st.year*12+st.month||(care!=='public'&&st.money.cash<q.costs[care])||treatmentCostLocal(st,c,care)!==q.costs[care])return;
  if(serious){const r=runDiseaseTreatment(st,c.id,care);if(r.ok)record(st);return;}
- moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'});c.lastTreatmentPeriod=st.year*12+st.month;
- if(c.chronic||care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
+ { /* Weak17-on-main: the completed-care line is capped per condition
+      like the care-plan lines; the ledger label always records. */
+   st.journalCaps ??= {}; const capKey='care_completed_'+String(c.label||c.id).toLowerCase();
+   if ((st.journalCaps[capKey]||0) >= 3) walletMove(st,-q.costs[care],'Treatment: '+c.label+' at '+q.hospitals[care],'medical');
+   else { st.journalCaps[capKey]=(st.journalCaps[capKey]||0)+1;
+     moneyEvent(st,-q.costs[care],{line:m=>'Completed '+care+' care for '+c.label+': '+m+'.',label:'Treatment: '+c.label+' at '+q.hospitals[care],category:'medical',journalCategory:'health'}); }
+ }c.lastTreatmentPeriod=st.year*12+st.month;
+ if(c.chronic&&care==='public'&&st.player.age>=18){/* Weak17-C: public chronic care is cheaper and waits; private starts now. Modelled wait, named on the card. */const wait=publicCareWaitMonths(st);c.managed=false;c.treatmentStatus='untreated';c.carePlanRoute='public';c.carePlanStartsPeriod=st.year*12+st.month+wait;recordJournalCapped(st,'careplan_wait_'+String(c.label||c.id).toLowerCase(),['You are on the public list for '+c.label.toLowerCase()+' care. The plan starts in '+wait+' month'+(wait===1?'':'s')+'; until then it is unmanaged.'],'health',3);}
+ else if(c.chronic){c.treatmentStatus='treated';const until=startChronicCarePlan(st,c,care);recordJournalCapped(st,'careplan_treatment_'+String(c.label||c.id).toLowerCase(),['Treatment for '+c.label.toLowerCase()+' has started. It is managed under a care plan with a review due '+medicalPeriodLabel(until)+'; let the review lapse and it is unmanaged again.'],'health',3);}
+ else if(care==='public'){c.managed=true;c.treatmentStatus='treated';}else{st.medical.conditions=st.medical.conditions.filter(x=>x!==c);st.player.vitals.health=clamp(st.player.vitals.health+8);}
  record(st);}}));
  /* Weak-A repetition cap: the same condition can onset more than three
    times in a long life; the journal says it at most three times, in
    rotating words, instead of the identical line every onset. */
  choices.push({label:'Leave it for now',effect:st=>{if(answered(st))return;record(st);const cond=picked.label.toLowerCase();recordJournalCapped(st,'diagnosis_left_'+q.conditionId,['You left the '+cond+' untreated for now. It stays on your medical record.','You decided against treating the '+cond+' this time. It stays on your medical record.','The '+cond+' went untreated again, by your choice. It stays on your medical record.'],'health',3);}});
- return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:minor?('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+String(entry.stage).replace(/^stage\s+/i,'')+')':'')+'. Treatment is covered for you; no hospital bill is yours to pay while you are under 18.'):(q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+String(entry.stage).replace(/^stage\s+/i,'')+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.')),choices};
+ return{key:'med_onset_'+entry.id+'_'+q.year,baseId:'Medical What the doctor found: '+picked.label,category:'health',title:'What the doctor found: '+picked.label,diagnosisSnapshot:q,text:minor?('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+String(entry.stage).replace(/^stage\s+/i,'')+')':'')+'. Treatment is covered for you; no hospital bill is yours to pay while you are under 18.'):(q.text||('The doctor found '+picked.label.toLowerCase()+(entry.stage?' (stage '+String(entry.stage).replace(/^stage\s+/i,'')+')':'')+'. Pay for treatment now, or leave it and use the Medical tab later. Your family and your university do not pay for this.'+(entry.chronic?' Chronic care is a plan with a review date, not a one-time cure: private starts at once, public starts after a wait of '+publicCareWaitMonths(S)+' month'+(publicCareWaitMonths(S)===1?'':'s')+', and a lapsed review leaves it unmanaged again.':''))),choices};
 }
 export function restoreDiagnosisScene(S,saved){
  if(saved?.diagnosisSnapshot)return buildDiagnosisScene(S,saved.diagnosisSnapshot);
