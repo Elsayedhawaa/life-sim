@@ -499,3 +499,8 @@ weak19-b-second-generation.test.js
 weak19-c-construction-risk.test.js
 weak19-d-thin-country-parity.test.js
 weak19-e-probes-ui.test.js
+weak20-a-insurance.test.js
+weak20-b-transport.test.js
+weak20-c-trades-postgrad.test.js
+weak20-d-eldercare-pets.test.js
+weak20-e-probes-ui.test.js
