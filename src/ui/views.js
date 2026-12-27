@@ -55,6 +55,9 @@ import { shopCategoryLabel, selCatOf } from './shopCategory.js';
 export { shopCategoryLabel };
 /* The home-place wording lives in homeWording.js; imported back by identity. */
 import { homeNameFor, settlementPhrase } from './homeWording.js';
+/* The property wording lives in propertyWording.js; imported back by identity. */
+import { programWord, canonicalDeveloperName, zoningWord, finishWord } from './propertyWording.js';
+export { canonicalDeveloperName };
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
 import{peopleRequestAmount,peopleRequestLine}from '../systems/peopleAutonomy.js';
@@ -181,7 +184,7 @@ import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, jobE
 import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote, familyGoalChildrenStanding, maritalHomeStanding, marriageNextStep } from '../systems/marriageFamilyEngine.js';
 import { securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
-import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
+import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, diagnosticFeeLocal, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -2552,6 +2555,16 @@ function renderChildrenSubtabHtml(S) {
                 })()}`:''}
               ${childCourseQuote(S,ch.id)?(()=>{const q=childCourseQuote(S,ch.id);return `<p>Course tuition: ${esc(formatMoney(q.monthly,q.country))}/mo · 48 months <span class="muted">${esc(MODELLED_MARK)}</span></p>${ch.parentFundedCourse?`<p class="muted ui-note-sm">Degree on record: ${esc(ch.parentFundedCourse.degree||q.degree)}${ch.parentFundedCourse.university?' at '+esc(ch.parentFundedCourse.university):''}.</p>`:`<label class="muted ui-note-sm">Degree for ${esc(ch.firstName)} <select data-child-degree="${ch.id}">${CHILD_DEGREES.filter(d=>childDegreeAvailable(S,d)).map(d=>`<option value="${esc(d)}" ${d===q.degree?'selected':''}>${esc(d)}</option>`).join('')}</select></label><p class="muted ui-note-sm">Quoted for ${esc(q.degree)}${q.university?' at '+esc(q.university):''}; the degree chosen here is the degree recorded.</p>`}<button class="btn btn-sm" data-action="child-course" data-cid="${ch.id}" ${ch.parentFundedCourse?'disabled':''}>${ch.parentFundedCourse?(ch.parentFundedCourse.completed?'Course completed':ch.parentFundedCourse.paused?'Course paused, insufficient funds':ch.parentFundedCourse.monthsRemaining+' months remaining'):'Enroll and fund child course'}</button>`;})():''}
               <div class="muted">Smarts: <strong>${Math.round(ch.vitals.smarts)}%</strong> · Health: <strong>${Math.round(ch.vitals.health)}%</strong> · Happiness: <strong>${Math.round(ch.vitals.happiness)}%</strong></div>
+              ${/* Weak21-C: the development record, visible: exam standing
+                    feeds the first job offer, part-time work is the
+                    teenager's own, sessions are this year's time. */
+                (() => { const d = ch.development || {}; const bits = [];
+                  if (ch.age >= 6 && ch.age < 18 && Number.isFinite(Number(ch.schoolExamStanding))) bits.push(`Exam standing ${Math.round(ch.schoolExamStanding)}%`);
+                  if (d.partTimeJob) bits.push(`Part-time ${esc(d.partTimeJob.kind)} · ${esc(formatMoney(d.partTimeJob.monthly, d.partTimeJob.country || S.country))}/month modelled`);
+                  const sess = d.sessionsByYear?.[String(S.year)]?.total || 0;
+                  if (ch.age < 18 && sess) bits.push(`${sess} session${sess === 1 ? '' : 's'} with you this year`);
+                  if (d.homeLanguages?.length) bits.push(`Home language${d.homeLanguages.length > 1 ? 's' : ''}: ${esc(d.homeLanguages.join(' and '))}`);
+                  return bits.length ? `<div class="muted ui-note-sm">${bits.join(' · ')}.</div>` : ''; })()}
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
                 ${ch.age >= 1 && ch.age <= 5 ? nurseries.map(n => { const q = childProgramQuote(S, ch.id, 'nursery', n.id); return `
                   <button class="btn btn-sm" data-action="child-program" data-cid="${ch.id}" data-kind="nursery" data-pid="${n.id}" ${ch.nursery?.year === S.year ? 'disabled' : ''}>
@@ -4794,24 +4807,6 @@ function renderRoomDetailCardHtml(uiState) {
   `;
 }
 
-/* v676k - A PROGRAM PRINTS AS WORDS, NEVER AS ITS CODE (parent ruling, 5 Dec 2026). The card used to print the raw
-   enum: "· [CITIZEN_SUBSIDY]". These are the four programs the engine sells under, in the words a buyer reads. A value
-   that is not listed prints nothing, so a new code can never leak onto the card. */
-function programWord(dev, marketCountry) {
-  switch (String((dev && dev.program) || '')) {
-    case 'offplan': return 'Off-plan';
-    case 'ready': return 'Ready to move in';
-    /* v676m - an eligibility program prints once, beside the disabled button that it explains, never here as well. */
-    default: return '';
-  }
-}
-
-
-export function canonicalDeveloperName(name) {
-  const n = String(name || '').trim();
-  const map = { 'TMG':'Talaat Moustafa Group', 'ORA':'ORA Developers', 'Ora Developers':'ORA Developers', 'SED':'Saudi Egyptian Developers', 'SED / City Edge':'Saudi Egyptian Developers / City Edge', 'ROSHN (PIF)':'ROSHN', 'Retal Urban Dev':'Retal Urban Development', 'NUCA / Private':'NUCA', 'NUCA Ministry of Housing':'NUCA' };
-  return map[n] || n;
-}
 export function visiblePaymentPlans(country, year) {
   const plans = PAYMENT_PLANS.slice(0, 16).filter(p => paymentPlanOnMarket(p, country, year));
   const cash = plans.filter(p => Number(p.years) === 0);
@@ -6922,12 +6917,6 @@ ${renderPetCornerHtml(S)}
 /* c34: the Egyptian price rows were read in late 2026. A year before that has no Egyptian price, and a converted one is not shown. */
 function egyPriceCurrent(S, id) { const r = egyPriceForYear(id, S.year); return !!r && egyPriceEgp(r) != null; }
 
-/* c32: land zoning and finish ids read as plain words, never as raw ids */
-const ZONING_WORDS = { residential_villas: 'villas', resort_chalet: 'holiday chalets', mixed_use: 'homes and shops', residential: 'homes', commercial: 'shops and offices', agricultural: 'farmland', industrial: 'workshops and factories' };
-function zoningWord(z) { const k = String(z || 'residential'); return ZONING_WORDS[k] || k.replace(/_/g, ' '); }
-const FINISH_WORDS = { royal_smart: 'top finish, marble', ultra_super_lux: 'most fancy finish', super_lux: 'very fancy finish', standard: 'full finish', semi_finished: 'half finished', core_shell: 'bare walls, no finish' };
-function finishWord(f) { const k = String(f || 'standard'); return FINISH_WORDS[k] || k.replace(/_/g, ' '); }
-
 export function renderCarShowroomSubtabHtml(S, uiState) {
   /* v494: Egypt is the one showroom checked against the distributor lineups, so a model absent from every Egyptian lineup
      is not offered there. Rows the check could not settle stay, and no other country's list is touched. */
@@ -7876,15 +7865,23 @@ function renderWorldTabInnerHtml(S, uiState = {}) {
         <div class="muted" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)">
           Years living here legally in ${esc(countryNameInSentence(S.country))}: <strong class="figs">${Math.floor(legalMonthsCounted(S).counted / 12)} year${Math.floor(legalMonthsCounted(S).counted / 12) === 1 ? '' : 's'} (${legalMonthsCounted(S).counted} counted month${legalMonthsCounted(S).counted === 1 ? '' : 's'}${legalMonthsCounted(S).student ? `; ${legalMonthsCounted(S).student} student months count half` : ''})</strong>.
           ${rulesHere?.prYears
-            ? `You can stay for good after ${rulesHere.prYears} year${rulesHere.prYears === 1 ? '' : 's'} · Citizenship after ${rulesHere.citizenshipYears} year${rulesHere.citizenshipYears === 1 ? '' : 's'}.`
+            ? `You can stay for good after ${rulesHere.prYears} year${rulesHere.prYears === 1 ? '' : 's'}${rulesHere.citizenshipNaturalization ? ` · Citizenship after ${rulesHere.citizenshipYears} year${rulesHere.citizenshipYears === 1 ? '' : 's'}` : ''}.`
             : `Gulf law: a work Iqama, or a golden visa you pay for yourself (living here for years does not make you a citizen).`}
         </div>
         ${(() => { const ce = citizenshipEligibility(S); const fl = familyRouteLock(S); const sp = spouseHereForFamilyRoute(S);
           return `<div class="ui-cluster ui-cluster-loose" style="margin-top:10px">
-            ${ce.ok ? `<button class="btn btn-sm btn-primary" data-action="apply-citizenship" ${S.money.cash >= ce.fee ? '' : 'disabled'}>Apply for ${esc(getCountry(S.country).adjective)} citizenship · ${esc(formatMoney(ce.fee, S.country))}</button>${S.money.cash >= ce.fee ? '' : lockReason('Not enough cash for the naturalisation fee', `Need ${esc(formatMoney(Math.round(ce.fee - S.money.cash), S.country))} more`)}` : (ce.countedMonths >= ce.citizenshipYears * 12 ? `<span class="muted">${esc(ce.reason)}</span>` : '')}
+            ${ce.ok ? `<button class="btn btn-sm btn-primary" data-action="apply-citizenship" ${S.money.cash >= ce.fee ? '' : 'disabled'}>Apply for ${esc(getCountry(S.country).adjective)} citizenship · ${esc(formatMoney(ce.fee, S.country))}</button>${S.money.cash >= ce.fee ? '' : lockReason('Not enough cash for the naturalisation fee', `Need ${esc(formatMoney(Math.round(ce.fee - S.money.cash), S.country))} more`)}` : (ce.countedMonths >= ce.citizenshipYears * 12 || /No citizenship-by-residence route/.test(ce.reason) ? `<span class="muted">${esc(ce.reason)}</span>` : '')}
             ${sp && !fl ? `<button class="btn btn-sm btn-primary" data-action="apply-family-route">Apply for family / spouse residence through ${esc(sp.firstName)}</button>` : (sp && fl && !/already hold/.test(fl) ? `<span class="muted">Family route through ${esc(sp.firstName)}: ${esc(fl)}</span>` : '')}
           </div>`; })()}
       ` : ''}
+      ${/* Weak21-A: citizenships held, dual rule, tax residence and
+            renouncing, from the one summary the engine owns. */''}
+      <div class="muted" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft);line-height:1.7">
+        ${citizenshipStatusSummary(S).map(line => `<div>${esc(line)}</div>`).join('')}
+      </div>
+      ${(S.legal.citizenships || []).length > 1 ? `<div class="ui-cluster ui-cluster-loose" style="margin-top:8px">
+        ${(S.legal.citizenships || []).map(c => { const q = renounceCitizenshipQuote(S, c); return q.ok ? `<button class="btn btn-sm" data-action="renounce-citizenship" data-country="${c}">Renounce ${esc(getCountry(c).adjective)} citizenship · ${esc(formatMoney(q.fee, S.country))}</button>` : ''; }).join('')}
+      </div>` : ''}
     </div>
 
     ${(() => {
