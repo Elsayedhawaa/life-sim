@@ -44,7 +44,8 @@ export { businessValuation } from '../data/businessValuation.js';
 
 import { rand, clamp } from '../core/rng.js';
 import { canLegallyEarnSalary } from './economyEngine.js';
-import { nextId, recordJournal, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, recordLedgerEntry, queueScene, ensureExtendedState, MONTH_NAMES, branchNameCommaForm, companyStakeWorth } from '../core/schema.js';
+import { REQUEST_WINDOW_MONTHS } from './deadlineGuard.js';
 import { closeCollectionsDebt } from './collectionsDebt.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { convertCurrency, computeMonthlyNetPay, eraSalary, eraUsdCost, eraUsdPrice, REFERENCE_YEAR } from '../data/economy.js';
@@ -1314,8 +1315,8 @@ export function normalizeBusiness(S, biz) {
   } else {
     biz.ownerAbroad = false;
   }
-  /* v557 - A REQUEST LAPSES AFTER TWO MONTHS. His managers still carry asks from August 1995, August 1996 and February
-     1996. A request is about the month it was made in; after two months it lapses with nothing paid and no loyalty lost. */
+  /* v557, Weak18-D window - A REQUEST LAPSES AFTER NINE MONTHS. His managers still carry asks from August 1995, August 1996 and February
+     1996. A request is about the month it was made in; after the window it lapses with nothing paid and no loyalty lost. */
   if (Array.isArray(biz.managerAsks) && biz.managerAsks.length && Number.isFinite(Number(S.year))) {
     const nowIdx = monthIndex(S.year, S.month);
     const keep = [];
@@ -1324,11 +1325,11 @@ export function normalizeBusiness(S, biz) {
       const made = Number.isFinite(Number(a.createdMonthIndex))
         ? Number(a.createdMonthIndex)
         : (Number(a.createdYear) * 12 + (Number(a.createdMonth) || 1));
-      if (Number.isFinite(made) && nowIdx - made >= 2) lapsed++; else keep.push(a);
+      if (Number.isFinite(made) && nowIdx - made >= REQUEST_WINDOW_MONTHS.manager) lapsed++; else keep.push(a); /* Weak18-D: same nine-month window as businessManager, one owner for the number */
     }
     if (lapsed) {
       biz.managerAsks = keep;
-      recordJournal(S, `${lapsed} old ${lapsed === 1 ? 'request' : 'requests'} at ${biz.name} ${lapsed === 1 ? 'lapsed' : 'lapsed'} unanswered (${biz.manager?.name || 'the manager'} asked months ago and has moved on). Nothing was paid and no loyalty was lost.`, 'career');
+      recordJournalCapped(S, `manager_ask_lapsed_${biz.id}`, [`${lapsed} old ${lapsed === 1 ? 'request' : 'requests'} at ${biz.name} lapsed unanswered (${biz.manager?.name || 'the manager'} asked months ago and has moved on). Nothing was paid and no loyalty was lost.`], 'career', 2);
     }
   }
   if (typeof biz.unmanagedMonths !== 'number') biz.unmanagedMonths = 0;
@@ -1929,7 +1930,12 @@ export function applyWorkloadMonth(S) {
     S.player.vitals.stress = clamp((S.player.vitals.stress || 0) + 5);
     if (!S.career._stretchedNoted) {
       S.career._stretchedNoted = true;
-      recordJournal(S, `You are Stretched, ${w.totalHours} hours a week across your job and your businesses (over 50). Stress rises each month until the load drops.`, 'work');
+      /* Weak18-E: a long job alone is stretched too, and the line must
+         not invent businesses the player does not run. */
+      const load = w.businessHours > 0 && w.jobHours > 0
+        ? 'across your job and the businesses you run yourself'
+        : w.businessHours > 0 ? 'running your businesses yourself' : 'at your job';
+      recordJournal(S, `You are stretched thin: ${w.totalHours} hours a week ${load}, over the 50-hour line. Stress rises each month until the load drops.`, 'work');
     }
   }
   if (S.career.employed && S.career.job && (w.stretched || w.partTimeWithJob)) {
@@ -2704,15 +2710,18 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     walletMove(S, -openingCost, `Opening stock for ${name}`, 'business');
     shelfSetUnits(S, biz, openingPlan.lines);
     biz.shelfSeeded = true;
-    recordJournal(S, `${biz.name}: opening stock bought, ${openingPlan.units} units for ${formatMoney(openingCost, S.country)}, about 32 days of the trade it opens with, a month of it.`, 'money');
+    recordJournal(S, `${biz.name}: opening stock bought, ${openingPlan.units} units for ${formatMoney(openingCost, S.country)}, about a month of the trade it opens with.`, 'money');
   }
   syncBusinessMirror(S);
+  /* Weak18-E: plain sentences, no bracket inside a bracket and no
+     formula. The manager line used to nest "(.../month. None of your
+     hours)" inside the launch sentence's own brackets. */
   const hoursNote = managerOpt
-    ? `run by ${managerOpt.name} (${formatMoney(managerOpt.wage, S.country)}/month. None of your hours)`
+    ? `run by ${managerOpt.name} for ${formatMoney(managerOpt.wage, S.country)} a month, using none of your hours`
     : mode === 'full_time'
-      ? 'full-time, about 40 hours a week'
-      : 'part-time, 18 hours a week (money taken in ×0.6; alongside a job your performance falls)';
-  recordJournal(S, `Registered and opened ${name} (${bp.label}) with ${formatMoney(ev.capitalLocal, S.country)} put in, ${hoursNote}.`, 'milestone');
+      ? 'run by you full-time, about 40 hours a week'
+      : 'run by you part-time, 18 hours a week, so it takes in less money, and alongside a job your work performance falls';
+  recordJournal(S, `Registered and opened ${name}, ${/^[aeiou]/i.test(String(bp.label || 'business')) ? 'an' : 'a'} ${String(bp.label || 'business').toLowerCase()}, with ${formatMoney(ev.capitalLocal, S.country)} put in. It is ${hoursNote}.`, 'milestone');
   /* Launched with no hours left for it (legacy path, no runBy gate):
      say so at once — it will sit unmanaged until a manager is hired
      or hours are freed, and revenue and morale will slip each month. */
@@ -2720,7 +2729,7 @@ export function createBusiness(S, typeId, customName = '', opts = {}) {
     recordJournal(S, `${name} has nobody with hours to run it. You have no free hours left for it. It will sit unmanaged until you hire a manager or free up time, and money taken in and staff morale will slip each month it stays unmanaged.`, 'money');
   }
   if (frontedBy) recordJournal(S, `${biz.name} is registered in ${frontedBy.fullName || frontedBy.firstName}'s name, your status does not allow you to hold a registration, so on paper it is theirs until your papers are fixed. You hold ${Math.round(biz.equityOwned)}% of it, worth about ${aboutMoney(Math.round(companyStakeWorth(S, biz)), S.country)}.`, 'business');
-  const launched = { ok: true, msg: `Launched ${name} (${hoursNote})!`, biz };
+  const launched = { ok: true, msg: `Launched ${name}. It is ${hoursNote}.`, biz };
   /* v857 - THE LAUNCH SAYS WHICH SHELF IT BOUGHT. The card has to print the plan the button buys, and the only place that plan
      exists is here, after the measurement and the caller's own plan have been resolved. Returning it on every launch (not only
      on a dry run) is what lets the card ask the press's own path for the shelf instead of sizing a second one beside it. */

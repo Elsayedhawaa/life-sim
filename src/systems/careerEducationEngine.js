@@ -1586,7 +1586,10 @@ export function tickUniversityAndConscriptionMonthly(S) {
       }
 
       evaluateConscriptionCheck(S);
-      if (S.legal.military.status !== 'active_duty' && !S.activeScene && S.sceneQueue.length === 0) {
+      /* Weak18-B: graduate offers queue behind whatever card is on
+         screen instead of vanishing because a scene was open at
+         the graduation month. queueScene already queues. */
+      if (S.legal.military.status !== 'active_duty') {
         presentGraduateOrJobSearchOffers(S, `Graduate Recruitment, ${gradUniName}`);
       }
     }
@@ -2865,7 +2868,7 @@ export function getLadderForJob(S) {
       reqs.push({ label: `Degree in ${degreeList(track.reqDegrees)}`, met: held, detail: held ? `you hold ${degreeList(degrees, ', ')}` : 'not held yet' });
     }
     if (board) reqs.push({ label: board.label, met: false, detail: board.reason || 'not held yet, sit it on the Education tab' });
-    reqs.push({ label: 'Performance 72% or better', met: (job.performance ?? 0) >= 72, detail: `yours is ${Math.round(job.performance ?? 0)}%` });
+    reqs.push({ label: 'Performance 72% or better', met: Math.round(job.performance ?? 0) >= 72, detail: `yours is ${Math.round(job.performance ?? 0)}%` });
     if (job.track === 'aviation' && r.minExp > 0) {
       reqs.push({ label: `About ${r.minExp * 750} flying hours`, met: trackExp >= r.minExp, detail: `about ${trackExp * 750} so far`, modelled: true });
     }
@@ -2964,6 +2967,62 @@ export function ageGateFor(trackId, level, title) {
   return { ageMax: 70, why: 'This board stops taking applications at 70.' };
 }
 
+/* Weak18-B: dismissed, then hired higher. A poor reference after
+   three warnings used to cost nothing at the next employer: the
+   same month, a dismissed analyst could be hired a grade or two
+   above the seat they were fired from, because no gate read the
+   dismissal record. For two years after a dismissal for cause,
+   with no job held since to rebuild the reference, a HIGHER grade
+   than the one lost is closed; the same grade or lower stays open,
+   and any grade opens once another job has been held or the two
+   years pass. Redundancy is not dismissal and never blocks. */
+export function dismissedJumpBlock(S, jobOffer) {
+  if (!S?.career || S.career.employed || S.career.job) return null;
+  const entries = (S.career.dismissedFrom || []).filter(d => d && d.kind !== 'redundant');
+  let latest = entries.slice().sort((a, b) =>
+    ((Number(b.year) || 0) * 12 + (Number(b.month) || 1)) - ((Number(a.year) || 0) * 12 + (Number(a.month) || 1)))[0] || null;
+  const history = S.career.jobHistory || [];
+  if (!latest) {
+    const ended = history.filter(j => j?.endReason === 'dismissed').slice(-1)[0];
+    if (ended) latest = { employer: ended.employer, year: ended.endYear, month: ended.endMonth,
+      track: ended.track, level: ended.level, title: ended.title };
+  }
+  if (!latest || !Number.isFinite(Number(latest.year))) return null;
+  const dismissedAt = Number(latest.year) * 12 + (Number(latest.month) || 1);
+  const now = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+  if (now < dismissedAt || now - dismissedAt > 24) return null;
+  const heldSince = history.some(j => j && j.startYear != null
+    && (Number(j.startYear) * 12 + (Number(j.startMonth) || 1)) > dismissedAt);
+  if (heldSince) return null;
+  const offerLevel = Number(jobOffer?.level) || 0;
+  const lostLevel = latest.level != null && Number.isFinite(Number(latest.level)) ? Number(latest.level) : null;
+  const reopenYear = Math.floor((dismissedAt + 24 - 1) / 12);
+  if (lostLevel != null && offerLevel > lostLevel) {
+    return `You were dismissed from ${latest.employer}${latest.title ? ` as ${latest.title}` : ''} and your reference says so. No employer hires you into a higher grade than the one you were dismissed from until that reference is rebuilt: take the same grade or lower first, or wait until ${reopenYear + 1}.`;
+  }
+  if (lostLevel == null && offerLevel >= 3) {
+    return `You were dismissed from ${latest.employer} and your reference says so. No employer hires you straight into a senior grade on that reference: take a lower grade first, or wait until ${reopenYear + 1}.`;
+  }
+  return null;
+}
+
+/* Weak18-B: health gate for physical work. Age was gated, a serious
+   active condition only grounded pilots, and a man at 20% health
+   could be hired onto a building site or a fire crew. */
+export function physicalHealthBlock(S, jobOffer) {
+  const t = `${jobOffer?.track || ''} ${jobOffer?.title || ''}`;
+  if (!PHYSICAL.test(t) && !/sport|athlet/i.test(t)) return null;
+  const serious = (S.medical?.conditions || []).find(c => isSeriousCondition(c.id) && !c.managed);
+  const health = Number(S.player?.vitals?.health ?? 100);
+  if (serious) {
+    return `${jobOffer.employer || 'This employer'} cannot hire you for physical work while you are being treated for ${String(serious.label || serious.name || serious.id).replace(/_/g, ' ')}. Get it managed first, then this post opens.`;
+  }
+  if (health < 35) {
+    return `Your health is ${Math.round(health)}%. This is physical work and no employer passes you fit for it today. Recover first, then this post opens.`;
+  }
+  return null;
+}
+
 export function checkJobApplication(S, jobOffer, opts = {}) {
   /* ONE gate: the listing card (jobEligibility/describeJobRequirements) and
      this hire check must not disagree. Everything is re-derived from the
@@ -3041,6 +3100,12 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   const missingBoard = getRequiredForeignBoardForJob(S, jobOffer.track, reqDegrees);
   if (missingBoard) {
     return { ok: false, msg: `This job needs ${missingBoard.label}. ${missingBoard.reason || 'Sit it on the Education tab under Languages & professional licences.'}` };
+  }
+  if (!opts.forRecordRepair) {
+    const jump = dismissedJumpBlock(S, jobOffer);
+    if (jump) return { ok: false, msg: jump };
+    const healthBlock = physicalHealthBlock(S, jobOffer);
+    if (healthBlock) return { ok: false, msg: healthBlock };
   }
   return { ok: true, workAuth };
 }
@@ -3440,6 +3505,12 @@ export function describeJobRequirements(S, job) {
   if (S.legal.military.status === 'active_duty') {
     rows.push({ label: 'Military service', met: false, reason: 'Finish active military service first' });
   }
+  /* Weak18-B: the card says what the hire gate will do — a dismissed
+     jump and a physical-health block are rows, not surprises. */
+  const jump = dismissedJumpBlock(S, job);
+  if (jump) rows.push({ label: 'Reference', met: false, reason: jump });
+  const healthBlock = physicalHealthBlock(S, job);
+  if (healthBlock) rows.push({ label: 'Fitness for physical work', met: false, reason: healthBlock });
   return rows;
 }
 
@@ -3646,7 +3717,13 @@ function recruitFit(S, job) {
   return req.length === 1 ? 2 : 1;
 }
 
-export function presentGraduateOrJobSearchOffers(S, customTitle = null, snapshot=null) {
+export function presentGraduateOrJobSearchOffers(S, customTitle = null, snapshot=null, opts={}) {
+  /* Weak18-D: job leads do not chase a retired life. A pensioner is
+     not sent headhunter cards about distant openings; the board
+     already refuses a retired full-time application, so the card
+     could only ever be noise. */
+  if (S.career?.retired || S.player.age > statutoryRetirementAge(S.country, S.player.gender, S.year)) return snapshot ? null : undefined;
+  const studentPartTime = !!(opts.studentPartTime || snapshot?.studentPartTime);
   const eligible = snapshot?.offers || listAvailableJobs(S)
     .filter(j => j.qualifiedByDegree && !j.missingBoard && checkJobApplication(S,j).ok)
     /* GAME DESIGN: a pilot cadetship is only recruited to graduates whose own degree opens the pilot track (engineering, cs), not offered to every graduate by pay. */
@@ -3663,9 +3740,12 @@ export function presentGraduateOrJobSearchOffers(S, customTitle = null, snapshot
 
   const topOffer = eligible[0];
   const altOffer = snapshot ? eligible[1] : (richTier ? eligible.slice(1).sort((x, y) => y.monthlyGross - x.monthlyGross)[0] || eligible[0] : eligible[Math.min(2, eligible.length - 1)]);
+  /* Weak18-D: a student is offered part-time hours at part-time pay,
+     quoted and hired at the same figure, through the same
+     employmentFraction the student-visa rule already writes. */
   const quotedOffer = (st, offer, auth) => ({
-    gross: auth.partTimeOnly ? Math.round(offer.monthlyGross * 0.45) : offer.monthlyGross,
-    title: auth.partTimeOnly ? `Part-Time ${offer.title}` : offer.title
+    gross: (auth.partTimeOnly || studentPartTime) ? Math.round(offer.monthlyGross * 0.45) : offer.monthlyGross,
+    title: (auth.partTimeOnly || studentPartTime) ? `Part-Time ${offer.title}` : offer.title
   });
   const makeChoice = (offer, steady = false) => {
     const quote = quotedOffer(S, offer, checkJobApplication(S, offer).workAuth);
@@ -3678,7 +3758,7 @@ export function presentGraduateOrJobSearchOffers(S, customTitle = null, snapshot
           return;
         }
         const currentQuote = quotedOffer(st, offer, gate.workAuth);
-        hireIntoJob(st, offer, gate.workAuth, { exactGross: currentQuote.gross });
+        hireIntoJob(st, offer, studentPartTime ? { ...gate.workAuth, partTimeOnly: true } : gate.workAuth, { exactGross: currentQuote.gross });
         st.career.job.performance = steady ? 74 : 72;
         st.career.job.workMode = steady ? 'coast' : 'normal';
       }
@@ -3707,14 +3787,33 @@ export function presentGraduateOrJobSearchOffers(S, customTitle = null, snapshot
     S.career._lastJobOffersYear = S.year;
   }
 
+  /* Weak18-B: the card states the visa truth of taking an offer.
+     A graduate-route holder was shown generic recruiter words with
+     no expiry and no word that a sponsor job is what converts the
+     route; a grace-period holder was not told the clock at all. */
+  const res = S.legal?.residency || {};
+  const expiryWords = res.expiresYear
+    ? ` It runs to ${['January','February','March','April','May','June','July','August','September','October','November','December'][(Number(res.expiresMonth) || 1) - 1]} ${res.expiresYear}.`
+    : '';
+  const visaLine = res.kind === 'post_study_work'
+    ? ` You are on ${res.permitName || 'a post-study work route'}.${expiryWords} Taking a skilled sponsor job is what moves you onto a work visa before it ends; a job below the sponsor salary bar leaves you on this route until it expires.`
+    : res.kind === 'grace_period'
+      ? ` You are in a grace window${res.graceMonthsLeft != null ? ` with about ${res.graceMonthsLeft} month${res.graceMonthsLeft === 1 ? '' : 's'} left` : ''}: taking one of these sponsor jobs restores your work status, and waiting it out does not.`
+      : res.kind === 'work_visa' || res.kind === 'gulf_iqama'
+        ? ` Your permit${res.sponsorName ? ` names ${res.sponsorName}` : ''}.${expiryWords} Taking a job with a different employer moves the sponsor on your permit to that employer.`
+        : res.kind === 'student_visa'
+          ? ' On a student visa these posts are part-time only, at 45% of the listed pay, until you graduate.'
+          : '';
   const offerScene={
-    jobOfferSnapshot:snapshot||{offers:[topOffer,...(altOffer&&altOffer.id!==topOffer.id?[altOffer]:[])],country:S.country,year:S.year},
+    jobOfferSnapshot:snapshot||{offers:[topOffer,...(altOffer&&altOffer.id!==topOffer.id?[altOffer]:[])],country:S.country,year:S.year,studentPartTime},
     key: `job_offers_${S.year}_${S.month}`,
     baseId: `job_offers_${Math.floor(S.player.age / 4)}`,
     maxPerLife: 2,
     category: 'career',
-    title: customTitle || `Headhunter & Network Job Leads`,
-    text: `Recruiters and industry contacts in your city come back with concrete openings matching your background.`,
+    title: customTitle || (studentPartTime ? 'Part-time work while you study' : `Headhunter & Network Job Leads`),
+    text: studentPartTime
+      ? `Work that fits around your lectures has come looking for you: part-time hours at part-time pay, in your city, while the degree stays the main job.`
+      : `Recruiters and industry contacts in your city come back with concrete openings matching your background.${visaLine}`,
     choices
   };
   if(snapshot)return offerScene;
@@ -3773,14 +3872,50 @@ export function tickCareerMonthly(S) {
   }
 
   if (!S.career.employed || !S.career.job) {
-    if (!S.education.university && S.legal.military.status !== 'active_duty' && !S.career.business && !S.career.retired) {
-      S.career.unemployedMonths += 1;
-      if (S.career.unemployedMonths === 8 || (S.career.unemployedMonths > 8 && S.career.unemployedMonths % 36 === 0)) {
-        presentGraduateOrJobSearchOffers(S);
+    /* Weak18-D: the job search comes to the player. A student with no
+       job is offered part-time work after a term, not left to find a
+       tab; a player with no income at all is approached after three
+       months, then yearly, not after eight months and then every
+       three years. Retired and active-duty lives are left alone.
+       Weak18-B visa urgency still comes first inside its window. */
+    if (S.legal.military.status !== 'active_duty' && !S.career.business && !S.career.retired) {
+      if (S.education.university) {
+        S.career.studentJobSearchMonths = (Number(S.career.studentJobSearchMonths) || 0) + 1;
+        if (S.career.studentJobSearchMonths % 6 === 0) {
+          presentGraduateOrJobSearchOffers(S, null, null, { studentPartTime: true });
+        }
+      } else {
+        S.career.unemployedMonths += 1;
+        /* Weak18-B: a visa clock does not wait. A grace window is about
+           two months and a graduate route ends on its expiry date, so
+           sponsor-job offers come inside the window — once per window,
+           named by its expiry — not after the status they were meant
+           to save has lapsed. */
+        const res = S.legal?.residency || {};
+        const expiryAbs = res.expiresYear ? Number(res.expiresYear) * 12 + (Number(res.expiresMonth) || 1) : null;
+        const nowAbs = S.year * 12 + S.month;
+        const visaUrgent = res.kind === 'grace_period'
+          || (res.kind === 'post_study_work' && expiryAbs != null && expiryAbs - nowAbs <= 6)
+          || ((res.kind === 'work_visa' || res.kind === 'gulf_iqama') && !S.legal.citizenships.includes(S.country));
+        const visaKey = visaUrgent ? `${res.kind}_${res.expiresYear || ''}_${res.expiresMonth || ''}_${res.sponsorName || ''}` : null;
+        if (visaUrgent && S.career._visaJobSearchKey !== visaKey) {
+          S.career._visaJobSearchKey = visaKey;
+          presentGraduateOrJobSearchOffers(S, res.kind === 'post_study_work'
+            ? 'Graduate Route Job Search'
+            : res.kind === 'grace_period' ? 'Sponsor Job Search, Grace Window' : 'Work Visa Job Search');
+        } else {
+          const noIncome = !(Number(S.career.monthlyPension) > 0);
+          const firstApproach = noIncome ? 3 : 8;
+          if (S.career.unemployedMonths === firstApproach
+              || (S.career.unemployedMonths > firstApproach && (S.career.unemployedMonths - firstApproach) % 12 === 0)) {
+            presentGraduateOrJobSearchOffers(S);
+          }
+        }
       }
     }
     return;
   }
+  S.career.studentJobSearchMonths = 0;
 
   const job = S.career.job;
   /* v460 TENURE SPLIT (design call, mine, disclosed): monthsInRole is the
@@ -3912,7 +4047,7 @@ export function tickCareerMonthly(S) {
     const onPlan = (job.actionState?.warnings || 0) >= 2;
     const check=job.actionState?.licence||{};
     const overdue=(check.medicalDueYear!=null&&check.medicalDueYear<S.year)||(check.simDueYear!=null&&check.simDueYear<S.year)||licencesForTrackHere(S,track?.reqDegrees||[]).some(l=>(S.credentials.licenses||[]).includes(l.id)&&licenceRenewalLapsed(S,l));
-    const wouldPromote = nextRung && trackExp >= nextRung.minExp && job.performance >= 72 && !payFrozen && !overdue && !onPlan;
+    const wouldPromote = nextRung && trackExp >= nextRung.minExp && Math.round(job.performance) >= 72 && !payFrozen && !overdue && !onPlan;
     if(overdue&&nextRung&&trackExp>=nextRung.minExp){const as=job.actionState||(job.actionState={});const fresh=as.promoPauseSeenYear==null||as.promoPauseSeenYear<S.year-1;as.promoPauseSeenYear=S.year;if(fresh)as.promoPauseSinceYear=S.year;/* v385 - REPEAT CAP (design call, mine): the hold is noted when it starts, then once every 5 years, not every year. */if((fresh||S.year-(as.promoPauseNotedYear??-1e9)>=5)&&(S.career.promoHoldNoteYear??-1e9)+5<=S.year&&(S.career.promoHoldNotes||0)<3/* max 3 lines per life; v385 REPEAT CAP (design call, mine): also across jobs */){S.career.promoHoldNoteYear=S.year;S.career.promoHoldNotes=(S.career.promoHoldNotes||0)+1;as.promoPauseNotedYear=S.year;const held=S.year-(as.promoPauseSinceYear??S.year);recordJournal(S,held>=1?`Promotion still on hold: your licence check has been overdue for ${held} year${held===1?'':'s'} and you have met the bar for the next rung. Nothing moves until you renew it under Train & Licences.`:'Promotion on hold: your licence check is overdue. Renew it under Train & Licences.','career');}}
     /* GAME DESIGN (not a real-world figure): the two senior rungs (level 3 and
        above) are not handed out by a tenure clock. Meeting the bar makes you

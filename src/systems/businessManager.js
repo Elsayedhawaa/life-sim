@@ -50,7 +50,8 @@ import{convertCurrency}from '../data/economy.js';
    ========================================================================== */
 
 import { rand, randInt, clamp } from '../core/rng.js';
-import { nextId, recordJournal, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
+import { nextId, recordJournal, recordJournalCapped, walletMove, queueScene, ensureExtendedState } from '../core/schema.js';
+import { REQUEST_WINDOW_MONTHS } from './deadlineGuard.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { noticeAndSeveranceFor } from '../data/economy.js';
 import { pickFirstName, pickFamilyName, pickFullName } from '../data/names.js';
@@ -120,7 +121,7 @@ export function normalizeManagerState(S, biz) {
   if (!Array.isArray(biz.managerAsks)) biz.managerAsks = [];
   /* v557 - A REQUEST LAPSES. His managers still carry asks from August 1995, August 1996 and February 1996: a bonus, a
      month off and a pay rise, waiting years for an answer nobody can give. A request is about the month it was made in.
-     After two months it lapses and the queue is clean; the manager is not punished for a question that went unanswered
+     After the nine-month window (Weak18-D) it lapses and the queue is clean; the manager is not punished for a question that went unanswered
      while the player was elsewhere. */
   if (biz.managerAsks.length && S && Number.isFinite(Number(S.year))) {
     const nowIdx = monthIndexOfYearMonth(S.year, S.month);
@@ -130,12 +131,12 @@ export function normalizeManagerState(S, biz) {
       const made = Number.isFinite(Number(a.createdMonthIndex))
         ? Number(a.createdMonthIndex)
         : (Number(a.createdYear) * 12 + (Number(a.createdMonth) || 1));
-      if (Number.isFinite(made) && nowIdx - made >= 2) lapsed.push(a); else keep.push(a);
+      if (Number.isFinite(made) && nowIdx - made >= REQUEST_WINDOW_MONTHS.manager) lapsed.push(a); else keep.push(a); /* Weak18-D: two months inside an eight-month advance bundle was a guaranteed unseen lapse; nine months outlives the bundle and the guard stops before it once */
     }
     if (lapsed.length) {
       biz.managerAsks = keep;
       const who = biz.manager?.name || 'The manager';
-      recordJournal(S, `${lapsed.length} old ${lapsed.length === 1 ? 'request' : 'requests'} at ${biz.name} ${lapsed.length === 1 ? 'lapsed' : 'lapsed'} unanswered (${who} asked months ago and has moved on). Nothing was paid and no loyalty was lost.`, 'career');
+      recordJournalCapped(S, `manager_ask_lapsed_${biz.id}`, [`${lapsed.length} old ${lapsed.length === 1 ? 'request' : 'requests'} at ${biz.name} lapsed unanswered (${who} asked months ago and has moved on). Nothing was paid and no loyalty was lost.`], 'career', 2); /* Weak18-D: capped per business, never a line per bundle for decades */
     }
   }
   if (!biz.embezzlement || typeof biz.embezzlement !== 'object') {

@@ -190,6 +190,20 @@ export function listEligibleHeirs(S) {
     if (person && person.alive && (Number(person.age) || 0) >= 18
       && (person.role === 'grandchild' || (person.parentIds || []).some(pid => childIds.has(pid)))) push(person, 'grandchild');
   }
+  /* Weak18-B: next in line can be named too. A living adult nephew,
+     niece, uncle, aunt or cousin was offered no button and told
+     "nobody can inherit" while the estate settlement now reaches
+     them when nobody closer survives. */
+  const siblingIds = new Set(rel.siblingIds || []);
+  for (const person of Object.values(S.people || {})) {
+    if (!person || !person.alive || (Number(person.age) || 0) < 18) continue;
+    if (person.role === 'nephew' || person.role === 'niece'
+      || (person.parentIds || []).some(pid => siblingIds.has(pid))) {
+      push(person, (person.gender || 'm') === 'f' ? 'niece' : 'nephew');
+    } else if (person.role === 'uncle' || person.role === 'aunt') {
+      push(person, (person.gender || 'm') === 'f' ? 'aunt' : 'uncle');
+    } else if (person.role === 'cousin') push(person, 'cousin');
+  }
 
   const adults = out.filter(e => e.adult);
   allChildren.sort((a, b) => (Number(b.age) || 0) - (Number(a.age) || 0));
@@ -222,9 +236,9 @@ export function setBusinessHeir(S, biz, personId) {
   const match = eligible.find(e => e.person.id === personId);
   if (!match) {
     if (eligible.length === 0) {
-      return { ok: false, msg: 'Nobody can inherit. No living spouse, child, parent or sibling. The business will be sold, and the money joins what you leave behind.' };
+      return { ok: false, msg: 'Nobody can inherit. No living spouse, child, parent, sibling or next-in-line relative. The business will be sold, and the money joins what you leave behind.' };
     }
-    return { ok: false, msg: 'That person cannot inherit this business. Choose a living spouse, adult child, parent or adult sibling.' };
+    return { ok: false, msg: 'That person cannot inherit this business. Choose a living spouse, adult child, parent, adult sibling or adult next-in-line relative.' };
   }
   const name = match.person.fullName || match.person.firstName;
   /* Weak14-A: naming the heir already named writes no new journal line. */
@@ -268,9 +282,9 @@ export function setWillPrimaryHeir(S, personId) {
   const match = eligible.find(e => e.person.id === personId);
   if (!match) {
     if (eligible.length === 0) {
-      return { ok: false, msg: 'Nobody can inherit. No living spouse, child, parent or sibling. Without an heir, your businesses will be sold, and the money joins what you leave behind.' };
+      return { ok: false, msg: 'Nobody can inherit. No living spouse, child, parent, sibling or next-in-line relative. Without an heir, your businesses will be sold, and the money joins what you leave behind.' };
     }
-    return { ok: false, msg: 'That person cannot be your heir. Choose a living spouse, adult child, parent or adult sibling.' };
+    return { ok: false, msg: 'That person cannot be your heir. Choose a living spouse, adult child, parent, adult sibling or adult next-in-line relative.' };
   }
   const name = match.person.fullName || match.person.firstName;
   /* Weak14-A: naming the heir already named writes no new journal line. */
@@ -675,7 +689,7 @@ export function renderBusinessWillSection(S, biz) {
       <button class="btn btn-sm ${heir && heir.id === e.person.id ? 'btn-navy' : ''}" data-action="biz-set-heir" data-biz="${esc(biz.id)}" data-person="${esc(e.person.id)}">
         ${heir && heir.id === e.person.id ? '✓ ' : ''}${esc(e.person.fullName || e.person.firstName)} (${esc(e.relation)}${e.adult ? '' : ', under 18, held in trust'})
       </button>`).join('')
-    : `<span class="muted">Nobody can inherit. No living spouse, child, parent or sibling.</span>`;
+    : `<span class="muted">Nobody can inherit. No living spouse, child, parent, sibling or next-in-line relative.</span>`;
   return `
     <div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px">
       <div class="muted" style="margin-bottom:6px"><strong>Will &amp; heir:</strong> ${heirLine}</div>${biz.estateTrust?'<p class="muted">Held in trust until age 18: the business waits. No free trustee, no child work.</p>':''}
@@ -748,7 +762,7 @@ export function renderWillHeirSection(S, extraHtml = '') {
       <button class="btn btn-sm ${primary && primary.id === e.person.id ? 'btn-navy' : ''}" data-action="biz-set-heir" data-person="${esc(e.person.id)}">
         ${primary && primary.id === e.person.id ? '✓ ' : ''}${esc(e.person.fullName || e.person.firstName)} (${esc(e.relation)}${e.adult ? '' : ', under 18, held in trust'})
       </button>`).join('')
-    : `<span class="muted">Nobody can inherit. No living spouse, child, parent or sibling.</span>`;
+    : `<span class="muted">Nobody can inherit. No living spouse, child, parent, sibling or next-in-line relative.</span>`;
   return `
     <div style="border-top:1px dashed var(--line-soft);padding-top:8px;margin-top:8px">
       ${willSharesHtml(S)}</div>

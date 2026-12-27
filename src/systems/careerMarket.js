@@ -1,5 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
-import{eraLocalCost}from '../data/economy.js';
+import{eraLocalCost,statutoryRetirementAge}from '../data/economy.js';
 import{recordUSCoveredEarnings}from './usRetirement.js';
 /* ============================================================================
    World Life 2.0 — v2.15 Worker 2: Career — a market, not a ladder.
@@ -61,6 +61,7 @@ import {
   resignCurrentJob,
   canLegallyWorkInCurrentCountry,
   employerCandidates,
+  checkJobApplication,
   hireIntoJob
 } from './careerEducationEngine.js';
 import { colleaguesOf, bossOf, ensureJobActionState, promotionTenureSkillBonus, recentSteppedUp, recentAchievements, promotionEvidenceParts } from './careerActions.js';
@@ -621,6 +622,11 @@ export function headhunterApproachRate(S, opts = {}) {
 export function headhunterEligible(S) {
   const job = S?.career?.job;
   if (!S.career.employed || !job) return { ok: false, reason: 'You are not employed.' };
+  /* Weak18-D: no headhunter calls a retired or pension-age life about
+     a distant opening. The board would refuse the move anyway. */
+  if (S.career.retired || (S.player?.age ?? 0) > statutoryRetirementAge(S.country, S.player.gender, S.year)) {
+    return { ok: false, reason: 'headhunters do not approach a retired life' };
+  }
   if ((S.player?.age ?? 0) < 18) return { ok: false, reason: 'headhunters do not approach workers under 18' };
   if ((job.performance ?? 0) < 75) return { ok: false, reason: `your performance is ${Math.round(job.performance ?? 0)}%, headhunters call at 75% and above` };
   if ((job.monthsInRole || 0) < 6) return { ok: false, reason: `you have only ${job.monthsInRole || 0} months in this role, headhunters want 6+` };
@@ -649,7 +655,17 @@ function buildHeadhunterOffer(S) {
   if (!employer && sameTrack && sameTrack.employer !== job.employer && !recent.includes(sameTrack.employer) && !getEmployersFor(S.country, job.track).length) employer = sameTrack.employer;
   if (!employer) return null;
   const ladder = getLadderForJob(S);
-  const nextRung = ladder?.next || null;
+  let nextRung = ladder?.next || null;
+  /* Weak18-B: the offer only names a rung the hire gate would let
+     the player take — qualifications, board, experience, age and
+     health included. A rung they cannot take falls back to a
+     same-grade move; a grade they cannot take at all, no call. */
+  if (nextRung && !checkJobApplication(S, { employer, title: nextRung.title,
+      track: job.track, level: nextRung.level, monthlyGross: job.monthlyGross }).ok) {
+    nextRung = null;
+  }
+  if (!nextRung && !checkJobApplication(S, { employer, title: job.title,
+      track: job.track, level: job.level, monthlyGross: job.monthlyGross }).ok) return null;
   const title = nextRung ? nextRung.title : job.title;
   const level = nextRung ? nextRung.level : job.level;
   /* The offer pays for the title it names: your pay times the same rung step a promotion to that title gives, plus the usual 12-30% for changing employer. It was the market pay of your experience rung (not the named title), which could sit several rungs above your job and gave offers of 2-3x your pay.
@@ -786,6 +802,20 @@ export function acceptHeadhunterOffer(S) {
   if (!auth.allowed || auth.partTimeOnly || auth.sponsorSearch) {
     m.offer = null; clearRecruiterOfferScene(S);
     return { ok: false, msg: 'Your permission to work does not cover this move right now. The offer ends.' };
+  }
+  /* Weak18-B: a headhunter offer is not a bypass around the hire
+     gate. The next-rung title used to land with no degree, board,
+     experience, age or health check at all — and the resignation
+     happened before the hire, so a failed move stranded the player
+     unemployed. The one gate runs first, while the old job is
+     still held; a refused offer lapses and nothing is resigned. */
+  const gate = checkJobApplication(S, {
+    employer: offer.employer, title: offer.title, track: offer.track,
+    level: offer.level, monthlyGross: offer.monthlyGross
+  });
+  if (!gate.ok) {
+    m.offer = null;
+    return { ok: false, msg: `${offer.employer} cannot take you on for ${offer.title}: ${gate.msg} The offer lapses; you keep your job at ${job.employer}.` };
   }
   const oldEmployer = job.employer;
   const oldGross = job.monthlyGross;

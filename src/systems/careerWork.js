@@ -29,8 +29,8 @@ import { stateMonthIndex } from '../core/monthIndex.js';
    ========================================================================== */
 
 import { clamp, hashSeed } from '../core/rng.js';
-import { isSkipAhead, noteSkipAutoWork } from '../core/skipAhead.js';
-import { recordJournal, ensureExtendedState } from '../core/schema.js';
+import { isSkipAhead, noteSkipAutoWork, skipStartedAtAbsMonth } from '../core/skipAhead.js';
+import { recordJournal, ensureExtendedState, MONTH_NAMES } from '../core/schema.js';
 import { bossOf, colleaguesOf, ensureJobActionState } from './careerActions.js';
 import { renderPortraitSvg } from '../ui/portraits.js';
 
@@ -260,7 +260,32 @@ export const CAREER_WORK_TEMPLATES = {
   }
 };
 
-/* V1 deep tracks and common aliases onto the twelve templates above. */
+
+/* Weak18-D: a third piece of work per template, data-driven like the
+   first two, so a long job is not the same two months alternating for
+   a decade. Each names a person-shaped stake (a family, a crew, a
+   client) the deadline belongs to; the named boss and colleague on
+   the assignment record are the real people the choices move. */
+export const CAREER_WORK_EXTRA_VARIANTS = {
+  medicine: { title: 'Tell a family their father needs surgery tonight', detail: 'The scans are clear and the family is not ready to hear it. Explain the risk plainly, get consent without rushing them, and book the theatre before the night team thins out.', achievement: 'Got a frightened family through a hard consent talk and into theatre in time' },
+  aviation: { title: 'Divert around a storm with a sick passenger aboard', detail: 'Weather ahead, a passenger unwell behind you, and two airfields that can take you. Pick one, brief the cabin, and land the decision as well as the aircraft.', achievement: 'Diverted safely with a sick passenger and a storm closing in' },
+  teaching: { title: 'Bring one failing pupil back before the report goes home', detail: 'One pupil has stopped handing anything in and the report is due. Find out why, set work they can actually finish, and tell the parents the truth with a way forward.', achievement: 'Brought a failing pupil back before the report went home' },
+  law: { title: 'Settle a neighbour dispute before it reaches a judge', detail: 'Two families, one boundary wall, and letters getting hotter. Get them in a room, price the wall, and write a settlement both can live with.', achievement: 'Settled a boundary dispute before it reached a judge' },
+  software: { title: 'Migrate the billing database without losing a payment', detail: 'The old database is out of support and every payment runs through it. Move it live, prove the totals match, and keep a way back if they do not.', achievement: 'Migrated the billing database live without losing a payment' },
+  data: { title: 'Prove whether the new pricing actually worked', detail: 'Sales rose after the price change and everyone claims the credit. Separate the season from the price, and give the managers a number they can defend.', achievement: 'Proved what the new pricing did and did not do' },
+  engineering: { title: 'Stop a pour the test cubes say is weak', detail: 'The cube results are under strength and the programme says pour anyway. Hold the job, face the client, and get the mix right before concrete hides the evidence.', achievement: 'Stopped a weak pour and held the line with the client' },
+  finance: { title: 'Restructure a family shop loan before it defaults', detail: 'A family shop is two payments from default and the stock is good. Rebuild the repayment around their real season, or call the loan and close them.', achievement: 'Restructured a family shop loan around its real season' },
+  nursing: { title: 'Settle a confused patient who keeps trying to leave', detail: 'An elderly patient is dressed and at the ward door every hour, sure he is late for work he retired from years ago. Keep him safe without tying him down.', achievement: 'Kept a confused patient safe through the night without restraint' },
+  sales: { title: 'Tell a loyal client their price is going up', detail: 'Your oldest client gets the rise first and will hear it from you or from the invoice. Go in person, show the numbers, and keep the account.', achievement: 'Delivered a price rise in person and kept the oldest client' },
+  hospitality: { title: 'Save a conference whose organiser booked the wrong room', detail: 'Two hundred delegates, a room for eighty, and the organiser in tears at reception. Rebuild the day across three rooms before the first speaker starts.', achievement: 'Rebuilt a mis-booked conference day before the first speaker' },
+  trades: { title: 'Make safe a house where the wiring has been bodged for years', detail: 'Every circuit tells a different lie and a family lives in the middle of it. Isolate the danger first, then rewire what the money allows, honestly.', achievement: 'Made a bodged house safe and rewired what mattered first' },
+  media: { title: 'Verify a viral claim before the evening deadline', detail: 'A clip everyone is sharing says the council sold the park. It might be true. Check the land record, the minutes and the seller before you print a word.', achievement: 'Verified a viral claim against the record before deadline' },
+};
+for (const [key, variant] of Object.entries(CAREER_WORK_EXTRA_VARIANTS)) {
+  if (CAREER_WORK_TEMPLATES[key]) CAREER_WORK_TEMPLATES[key].variants.push(variant);
+}
+
+/* V1 deep tracks and common aliases onto the templates above. */
 export const CAREER_WORK_ALIASES = {
   /* v2.24: the v2.21 pilot track was missing here, so pilots drew the
      generic template and an unreadable 'Aviationpilot work' skill label. */
@@ -326,12 +351,23 @@ function genericTemplate(S) {
 /* The four choices, with the trade-off stated first — the same four
    real choices on every piece of work, in the track's own words. */
 export function choicesForWork(work) {
-  return [
-    { id: 'hard', label: work.hardLabel, tradeoff: 'Hard work with a real deadline: your evenings for the month. Do it well and your boss notices; let it slip and your record suffers.' },
-    { id: 'corner', label: work.cornerLabel, tradeoff: 'Quick gain now: you get time back and the job looks done. About a 1-in-3 chance someone checks and finds it, and your boss trusts you less.' },
-    { id: 'help', label: work.helpLabel, tradeoff: 'Costs you time this month and a little of your own work. But the team remembers, and they help you back when you need it.' },
-    { id: 'difficult', label: work.difficultLabel, tradeoff: 'The hardest job going: the most to gain if it goes well, the most to lose if it does not.' }
+  /* Weak18-D: the choices name the people on the record — the boss who
+     set the deadline and the colleague the help choice covers for —
+     and asking that boss for more time is a real fifth choice, once,
+     at a price in respect. An old save with no people on the work
+     record reads in the plain words it always had. */
+  const boss = work.assignedByName || 'your boss';
+  const colleague = work.colleagueName || null;
+  const choices = [
+    { id: 'hard', label: work.hardLabel, tradeoff: `Hard work against ${boss === 'your boss' ? 'the' : `${boss}'s`} deadline: your evenings for the month. Do it well and ${boss} notices; let it slip and your record suffers.` },
+    { id: 'corner', label: work.cornerLabel, tradeoff: `Quick gain now: you get time back and the job looks done. About a 1-in-3 chance someone checks and finds it, and ${boss} trusts you less.` },
+    { id: 'help', label: colleague ? `${work.helpLabel} — for ${colleague}` : work.helpLabel, tradeoff: `Costs you time this month and a little of your own work. But ${colleague || 'the team'} remembers, and help comes back when you need it.` },
+    { id: 'difficult', label: work.difficultLabel, tradeoff: 'The hardest job going: the most to gain if it goes well, the most to lose if it does not.' },
   ];
+  if (!work.extended) {
+    choices.push({ id: 'extend', label: `Ask ${boss} for one more month`, tradeoff: `The deadline moves a month and the pressure eases. ${boss === 'your boss' ? 'Your boss' : boss} marks you as someone who asked: respect slips a little, and it can only be asked once on this piece of work.` });
+  }
+  return choices;
 }
 
 /* ------------------------------------------------------------------ */
@@ -399,6 +435,12 @@ export function assignCareerWork(S) {
     }
   }
   const skillLevel = skillLevelOrInit(S, t.skillId, job.track);
+  /* Weak18-D: the work is set by a person and covers for a person.
+     The boss and the first colleague are the real records the
+     resolution already moves; their names go on the work so the card,
+     the choices and the deadline warning can name them. */
+  const boss = bossOf(S);
+  const colleague = colleaguesOf(S)[0] || null;
   S.career.workSeq += 1;
   const work = {
     id: `cw_${S.year}_${S.month}_${job.track}_${S.career.workSeq}`,
@@ -420,7 +462,14 @@ export function assignCareerWork(S) {
     cornerLabel: t.cornerLabel,
     helpLabel: t.helpLabel,
     status: 'open',
-    outcome: null
+    outcome: null,
+    assignedById: boss?.id || null,
+    assignedByName: boss?.firstName || null,
+    colleagueId: colleague?.id || null,
+    colleagueName: colleague?.firstName || null,
+    assignedAbsMonth: monthIdx(S),
+    deadlineAbsMonth: monthIdx(S) + t.deadlineMonths,
+    extended: false
   };
   work.choices = choicesForWork(work);
   S.career.currentWork = work;
@@ -457,7 +506,15 @@ export function maybeAssignCareerWork(S) {
   if (!Array.isArray(job.performanceHistory)) job.performanceHistory = [];
   job.performanceHistory.push(Math.round(job.performance ?? 65));
   if (job.performanceHistory.length > 12) job.performanceHistory = job.performanceHistory.slice(-12);
-  if (work && work.status === 'open' && isSkipAhead(S)) {
+  /* Weak18-D: only work assigned inside this bundle is auto-worked —
+     the player never saw it. Work that was already open when the
+     bundle started is the player's to choose on: the deadline guard
+     stops the advance before it goes overdue once, and if they press
+     on anyway the deadline ticks and can be missed, on the record. */
+  const skipStart = skipStartedAtAbsMonth(S);
+  const assignedInBundle = work && Number.isFinite(Number(work.assignedAbsMonth))
+    && skipStart != null && Number(work.assignedAbsMonth) > skipStart;
+  if (work && work.status === 'open' && isSkipAhead(S) && assignedInBundle) {
     /* Slice C: Skip Ahead never lets a task deadline pass unseen. The
        piece is worked at the player's recent average, capped at 85 so
        skipping is never better than playing the month: no achievement,
@@ -596,7 +653,8 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
     S.career.currentWork = null;
     return { ok: false, msg: 'That piece of work belonged to your previous job. The new role has its own work.' };
   }
-  const choice = (work.choices || []).find((c) => c.id === choiceId);
+  const choice = (work.choices || []).find((c) => c.id === choiceId)
+    || choicesForWork(work).find((c) => c.id === choiceId);
   if (!choice) return { ok: false, msg: 'That is not one of the choices for this piece of work.' };
   const skill = skillLevelOrInit(S, work.skillId, work.trackId);
   const boss = bossOf(S);
@@ -604,6 +662,21 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
   const owed = S.career.workHelpOwed;
   const owedValid = owed && !owed.used && (S.turn || 0) <= (owed.untilTurn || 0);
   const owedBoost = owedValid ? 0.15 : 0;
+
+  if (choiceId === 'extend') {
+    if (work.extended) return { ok: false, msg: `${bossName} already gave you more time on this piece of work. The deadline stands.` };
+    work.extended = true;
+    work.monthsLeft = Math.max(1, Number(work.monthsLeft) || 0) + 1;
+    work.deadlineMonths = (Number(work.deadlineMonths) || 0) + 1;
+    work.deadlineAbsMonth = monthIdx(S) + work.monthsLeft;
+    work.overdue = false;
+    work.choices = choicesForWork(work);
+    moveBoss(S, { respect: -2 });
+    S.player.vitals.stress = clamp((S.player.vitals.stress ?? 50) - 2, 0, 100);
+    const msg = `You asked ${bossName} for one more month on "${work.title}" and got it. The deadline moves; ${bossName}'s respect slips a little for the asking.`;
+    recordJournal(S, msg, 'career');
+    return { ok: true, msg, extended: true };
+  }
 
   if (choiceId === 'hard') {
     const p = clamp(0.45 + skill / 200 + owedBoost, 0.1, 0.95);
@@ -649,7 +722,9 @@ export function resolveCareerWork(S, choiceId, opts = {}) {
   }
 
   if (choiceId === 'help') {
-    const helped = moveColleagues(S, { affection: 4, trust: 8, respect: 3 });
+    const helpedAll = moveColleagues(S, { affection: 4, trust: 8, respect: 3 });
+    const named = work.colleagueId ? helpedAll.find(c => c.id === work.colleagueId) : null;
+    const helped = named ? [named, ...helpedAll.filter(c => c !== named)] : helpedAll;
     moveParts(S, { perf: -1, quality: -1, teamwork: 4 });
     useSkill(S, work.skillId, 1);
     if (helped.length) {
@@ -786,6 +861,14 @@ export function renderStaffBadgeHtml(S) {
   `;
 }
 
+function deadlineWords(work) {
+  const at = Number(work.deadlineAbsMonth);
+  if (!Number.isFinite(at) || at <= 0) return '';
+  const year = Math.floor((at - 1) / 12);
+  const month = MONTH_NAMES[((at - 1) % 12 + 12) % 12];
+  return month ? `, due ${month} ${year}` : '';
+}
+
 export function renderCareerWorkHtml(S) {
   const job = S?.career?.job;
   if (!S.career?.employed || !job) return '';
@@ -819,10 +902,11 @@ export function renderCareerWorkHtml(S) {
         <div class="item-row"><div class="item-row-main">
           <strong>${esc(work.title)}</strong>
           <span>${esc(work.detail)}</span>
-          <span>Deadline: ${work.overdue ? 'overdue, your boss is waiting on this' : `${work.monthsLeft} month${work.monthsLeft === 1 ? '' : 's'} left`} · Skill: ${esc(skillLabel)} (${skillLevel}%)</span>
+          <span>Deadline: ${work.overdue ? `overdue, ${esc(work.assignedByName || 'your boss')} is waiting on this` : `${work.monthsLeft} month${work.monthsLeft === 1 ? '' : 's'} left${deadlineWords(work)}`} · Skill: ${esc(skillLabel)} (${skillLevel}%)</span>
+          ${work.assignedByName || work.colleagueName ? `<span>${work.assignedByName ? `Set by ${esc(work.assignedByName)}` : ''}${work.assignedByName && work.colleagueName ? ' · ' : ''}${work.colleagueName ? `${esc(work.colleagueName)} is the colleague your help would cover` : ''}</span>` : ''}
         </div></div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
-          ${work.choices.map((c) => `
+          ${choicesForWork(work).map((c) => `
           <button type="button" class="choice-btn" data-action="career-work" data-choice="${esc(c.id)}" style="text-align:left">
             <strong>${esc(c.label)}</strong>
             <span style="display:block;font-size:0.82rem">${esc(c.tradeoff)}</span>

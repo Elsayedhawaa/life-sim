@@ -22,7 +22,15 @@
 import { totalMonthlyIncomeLocal } from './personIncome.js';
 import { getSchoolsFor } from '../data/institutions.js';
 import { formatMoney, aboutMoney } from '../data/countries.js';
-import { recordJournal, queueScene, ensureExtendedState } from '../core/schema.js';
+import { recordJournal, queueScene, ensureExtendedState, wealthClassOf } from '../core/schema.js';
+
+/* Weak18-E: a rich childhood is not the same childhood with more money
+   behind it. The offers differ (a nanny and a nursery with a waiting
+   list, the family chalet, lessons the parents expect) and so do the
+   expectations (the school with the name, the summer course that is
+   not really a question). Poor and middle lives keep their cards
+   exactly as they were. */
+function richStart(S) { return ['rich', 'ultra_rich'].includes(wealthClassOf(S)); }
 import { clamp } from '../core/rng.js';
 import { schoolAnnualFee, familyCanAffordSchool, schoolSystemFor, ensureEduExtras, syncTrackToSchool } from './careerEducationEngine.js';
 import { educationFamilyPayers } from './educationFunding.js';
@@ -152,7 +160,10 @@ export function buildFirstSchoolScene(S) {
     .filter(x => x && x.alive !== false && x.firstName).map(x => x.firstName);
   const who = parents.length ? parents.join(' and ') : 'The family';
   const egy = S.country === 'egy';
-  const text = egy && parents.length > 1
+  const rich = richStart(S);
+  const text = rich
+    ? `School starts in September, and ${who} ${parents.length > 1 ? 'have' : 'has'} already heard which school a child from this family is expected to attend. The fees are not the argument; the name, the languages and the other families are. Where you start sets a lot of what comes after.`
+    : egy && parents.length > 1
     ? `School starts in September, and ${who} have talked about nothing else for weeks. Everyone at work and on the stairs has an opinion, and the opinions do not agree. The little ones are asked to sit and talk to a teacher before they are let in. Where you start sets a lot of what comes after.`
     : egy
     ? `School starts in September, and ${who} ${parents.length > 1 ? 'have' : 'has'} talked about little else for weeks. The fees below are every year, not once. Where you start sets a lot of what comes after.`
@@ -199,10 +210,16 @@ function buildNurseryScene(S) {
     speakerId: caregiver.person ? caregiver.person.id : undefined,
     /* The card sets its first letter as a drop cap, so a body never opens on a
        name: "Aliia" would print a huge A and "liia goes back to work" beside it. */
-    text: working
+    text: richStart(S)
+      ? `Somebody has to have you in the day, and money is not what decides it. There is the nursery with the waiting list, where children from families like yours start, there is a nanny at home, and there is Teta, who says a child raised by staff will not know its own family.`
+      : working
       ? `Somebody has to have you now that ${mother} is back at work. There is a nursery two streets away with a yard and a teacher who sings, and there is Teta\u2019s flat, where the television is always on and nobody ever says no.`
       : `You could stay at home with ${mother}, but the neighbours\u2019 children have started at the nursery two streets away, and Teta says you will be spoiled if you stay in her flat all day.`,
-    choices: [
+    choices: richStart(S) ? [
+      { label: 'The nursery with the waiting list. Songs in two languages, and children your own age.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'smarts', 2); recordJournal(st, 'You started at the nursery everyone had named. The first week you cried at the gate, and by the second you did not want to leave.', 'life'); } },
+      { label: 'Teta\u2019s flat. Her cooking, her stories, and all the sweets you can carry.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days at Teta\u2019s flat. She taught you the names of everyone in the family and fed you twice as much as you needed.', 'life'); } },
+      { label: 'At home with a nanny, and lessons when you are older.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'creativity', 2); recordJournal(st, 'You stayed at home with a nanny and played among the furniture, and made up your own games.', 'life'); } }
+    ] : [
       { label: 'The nursery. A yard, songs, and children your own age.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'smarts', 2); recordJournal(st, 'You started at the nursery. The first week you cried at the gate, and by the second you did not want to leave.', 'life'); } },
       { label: 'Teta\u2019s flat. Her cooking, her stories, and all the sweets you can carry.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days at Teta\u2019s flat. She taught you the names of everyone in the family and fed you twice as much as you needed.', 'life'); } },
       { label: 'Stay at home with the family.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'creativity', 2); recordJournal(st, 'You stayed at home and played among the furniture, and made up your own games.', 'life'); } }
@@ -221,8 +238,15 @@ function buildSummerScene(S) {
     key: 'childhood_summer',
     category: 'life',
     title: 'The long summer',
-    text: `School is out for three months and the heat sits on the city. Half of your friends are going away. ${who} you can choose, within reason, and none of these costs the household anything this year.`,
-    choices: [
+    text: richStart(S)
+      ? `School is out for three months and the heat sits on the city. The family will be at the chalet for most of it, and ${who.toLowerCase()} the summer is already arranged around lessons and people you are expected to know. You can choose how much of it is yours.`
+      : `School is out for three months and the heat sits on the city. Half of your friends are going away. ${who} you can choose, within reason, and none of these costs the household anything this year.`,
+    choices: richStart(S) ? [
+      { label: 'The family chalet by the sea. Cousins, late nights, and the water every afternoon.', effect: st => { bumpVital(st, 'happiness', 5); bumpVital(st, 'health', 2); recordJournal(st, 'You spent the summer at the family chalet. You came back brown, and with a shell you refused to put down.', 'life'); } },
+      { label: 'The club. Swimming and tennis lessons, and the children you will know for years.', effect: st => { bumpSkill(st, 'fitness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at the club. By August you could swim the length of the pool.', 'life'); } },
+      { label: 'Stay in the city with your cousins. Football until the call to prayer.', effect: st => { bumpVital(st, 'happiness', 3); bumpSkill(st, 'charisma', 3); bumpSkill(st, 'fitness', 2); recordJournal(st, 'You spent the summer in the city with your cousins. Nobody knew where you were, and nobody worried.', 'life'); } },
+      { label: 'The summer course your parents expect. Reading, maths, and a language.', effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 3); recordJournal(st, 'You did the summer course your parents expected. You hated it in July, and in September school was easy.', 'life'); } }
+    ] : [
       alex
         ? { label: 'Cairo, at your uncle\u2019s flat. The zoo, the Nile at night, and cousins you hardly know.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'charisma', 2); recordJournal(st, 'You spent the summer at your uncle\u2019s flat in Cairo. The city was louder than you expected, and you loved it.', 'life'); } }
         : { label: 'Alexandria, at your uncle\u2019s flat. The sea every afternoon.', effect: st => { bumpVital(st, 'happiness', 5); bumpVital(st, 'health', 2); recordJournal(st, 'You spent the summer by the sea in Alexandria. You came back brown, and with a shell you refused to put down.', 'life'); } },
@@ -297,11 +321,15 @@ function buildAgeFourScene(S) {
     category: 'life',
     title: egy ? 'Four, and nearly school' : 'Four, and nearly school',
     speakerId: caregiver.person ? caregiver.person.id : undefined,
-    text: egy
+    text: richStart(S)
+      ? `You are four. School is next year, and which school it is has already been discussed as if it were a family decision about the future, because it is. For now there are lessons, the club, and being presented to people who knew your grandparents.`
+      : egy
       ? `You are four. School is next year and the family talks about it the way they talk about weather coming. For now there is the street, the other children, and being sent on small errands you are very proud of.`
       : `You are four. School is next year and the family talks about it the way they talk about weather coming. For now there are small errands you are very proud of, and being trusted further from the door than last year.`,
     choices: [
-      { label: 'Errands and the street. Trusted, and knows it.', effect: st => { bumpSkill(st, 'charisma', 2); bumpSkill(st, 'fitness', 2); bumpVital(st, 'happiness', 3); recordJournal(st, 'You were sent on errands and came back with the right change. The shopkeepers knew your name.', 'life'); } },
+      richStart(S)
+        ? { label: 'The club and other children. Trusted, and knows it.', effect: st => { bumpSkill(st, 'charisma', 2); bumpSkill(st, 'fitness', 2); bumpVital(st, 'happiness', 3); recordJournal(st, 'You spent your days at the club and came home tired and pleased with yourself. The coaches knew your name.', 'life'); } }
+        : { label: 'Errands and the street. Trusted, and knows it.', effect: st => { bumpSkill(st, 'charisma', 2); bumpSkill(st, 'fitness', 2); bumpVital(st, 'happiness', 3); recordJournal(st, 'You were sent on errands and came back with the right change. The shopkeepers knew your name.', 'life'); } },
       { label: 'Letters and numbers at the kitchen table.', effect: st => { bumpVital(st, 'smarts', 4); bumpVital(st, 'stress', 1); recordJournal(st, 'By the time school started you could already read a little, and it showed.', 'life'); } },
       { label: 'Mostly play. School will come soon enough.', effect: st => { bumpVital(st, 'happiness', 4); bumpSkill(st, 'creativity', 2); recordJournal(st, 'Your last year before school was mostly play, and you remember it that way still.', 'life'); } }
     ]
@@ -317,14 +345,78 @@ function buildNurserySceneGeneral(S) {
     category: 'life',
     title: 'Nursery, or home?',
     speakerId: caregiver.person ? caregiver.person.id : undefined,
-    text: working
+    text: richStart(S)
+      ? `Somebody has to have you in the day, and money is not what decides it. There is the nursery with the waiting list, there is a nanny at home, and there is family who say a child raised by staff will not know its own people.`
+      : working
       ? `Somebody has to have you now that ${caregiver.name} is back at work. There is a nursery nearby with a yard and other children, and there is family who would take you gladly.`
       : `You could stay at home with ${caregiver.name}, but children your age nearby have started at nursery, and the family says you will be spoiled if you stay home all day.`,
-    choices: [
+    choices: richStart(S) ? [
+      { label: 'The nursery with the waiting list. Songs, and children your own age.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'smarts', 2); recordJournal(st, 'You started at the nursery everyone had named. The first week you cried at the gate, and by the second you did not want to leave.', 'life'); } },
+      { label: 'Family care. Their cooking, their stories, their rules.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days with family. They taught you the names of everyone and fed you twice as much as you needed.', 'life'); } },
+      { label: 'At home with a nanny, and lessons when you are older.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'creativity', 2); recordJournal(st, 'You stayed at home with a nanny and played among the furniture, and made up your own games.', 'life'); } }
+    ] : [
       { label: 'The nursery. A yard, songs, and children your own age.', effect: st => { bumpSkill(st, 'charisma', 3); bumpVital(st, 'smarts', 2); recordJournal(st, 'You started at nursery. The first week you cried at the gate, and by the second you did not want to leave.', 'life'); } },
       { label: 'Family care. Their cooking, their stories, their rules.', effect: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'health', 1); recordJournal(st, 'You spent your days with family. They taught you the names of everyone and fed you twice as much as you needed.', 'life'); } },
       { label: 'Stay at home with the family.', effect: st => { bumpVital(st, 'happiness', 2); bumpSkill(st, 'creativity', 2); recordJournal(st, 'You stayed at home and played among the furniture, and made up your own games.', 'life'); } }
     ]
+  };
+}
+
+
+/* ---- the school year itself (Weak18-D) -----------------------------------
+   Between the first-school choice at five and the high-school strategy
+   card at fifteen, a school year just happened to the player: fees,
+   a review, no decision. At the start of the primary, middle and
+   pre-exam years the year now asks how it will be spent, in words from
+   the record (the school, the teacher on file, last year's focus).
+   The choice writes the same studyEffort the yearly tick and the
+   review read, plus a schoolYearFocus record, so the year that
+   follows is the year the player chose. */
+export const SCHOOL_YEAR_DECISION_AGES = [7, 10, 13];
+const SCHOOL_YEAR_FOCUSES = [
+  { id: 'hard', effort: 'hard',
+    label: (S) => `Study hard this year. Homework first, every night.`,
+    journal: (S) => `You decided this school year would be a studying year, and the homework came first.`,
+    apply: st => { bumpVital(st, 'stress', 4); bumpVital(st, 'smarts', 2); } },
+  { id: 'balanced', effort: 'normal',
+    label: () => `Keep it balanced. School, friends and sleep, in that order most days.`,
+    journal: () => `You kept the school year balanced: work done, friends kept, sleep defended.`,
+    apply: st => { bumpVital(st, 'happiness', 2); } },
+  { id: 'club', effort: 'normal',
+    label: () => `Join the club or the team and give the afternoons to it.`,
+    journal: () => `Your afternoons went to the club and the team this school year. You came home tired and pleased.`,
+    apply: st => { bumpSkill(st, 'fitness', 4); bumpSkill(st, 'charisma', 3); bumpVital(st, 'happiness', 3); } },
+  { id: 'coast', effort: 'coasting',
+    label: () => `Coast. School will still be there next year.`,
+    journal: () => `You coasted through the school year. The marks noticed, even if you pretended not to.`,
+    apply: st => { bumpVital(st, 'happiness', 4); bumpVital(st, 'stress', -3); } },
+];
+export function buildSchoolYearScene(S) {
+  const edu = ensureEduExtras(S);
+  if (!['primary', 'middle', 'high'].includes(edu.stage)) return null;
+  const age = S.player.age;
+  const teacher = edu.teacher?.name || null;
+  const last = edu.schoolYearFocus;
+  const caregiver = caregiverOf(S);
+  const stageWords = edu.stage === 'primary' ? 'primary school' : edu.stage === 'middle' ? 'the middle years' : 'secondary school';
+  return {
+    key: `school_year_decision_${age}`,
+    baseId: 'school_year_decision',
+    maxPerLife: 3,
+    category: 'life',
+    title: `A new school year at ${edu.schoolName || 'school'}`,
+    speakerId: caregiver.person ? caregiver.person.id : undefined,
+    text: `September again: ${stageWords} at ${edu.schoolName || 'your school'}${teacher ? `, with ${teacher} taking your class` : ''}. ${last ? `Last time you chose ${last.id === 'hard' ? 'the studying year' : last.id === 'club' ? 'the club afternoons' : last.id === 'coast' ? 'to coast' : 'the balanced year'}, and the year remembers it. ` : ''}How this year goes is, within reason, yours to say.`,
+    choices: SCHOOL_YEAR_FOCUSES.map(f => ({
+      label: f.label(S),
+      effect: st => {
+        const e = ensureEduExtras(st);
+        e.studyEffort = f.effort;
+        e.schoolYearFocus = { id: f.id, age: st.player.age, year: st.year };
+        f.apply(st);
+        recordJournal(st, f.journal(st), 'education');
+      },
+    })),
   };
 }
 
@@ -335,7 +427,8 @@ const SCENE_BUILDERS = {
   childhood_age_four: buildAgeFourScene,
   childhood_nursery: (S) => S.country === 'egy' ? buildNurseryScene(S) : buildNurserySceneGeneral(S),
   childhood_summer: buildSummerScene,
-  childhood_game_shop: buildGameShopScene
+  childhood_game_shop: buildGameShopScene,
+  school_year_decision: buildSchoolYearScene
 };
 
 /* Called once from the childhood yearly turn, after the education tick. */
@@ -364,6 +457,17 @@ export function queueChildhoodDecisions(S) {
   if (age === 3) ask('childhood_nursery');
   if (age === 4) ask('childhood_age_four');
   if (age === 5 && edu.stage === 'infancy' && !edu.firstSchoolChosen) ask('first_school_choice');
+  if (SCHOOL_YEAR_DECISION_AGES.includes(age) && ['primary', 'middle', 'high'].includes(edu.stage)) {
+    const key = `school_year_decision_${age}`;
+    if (!asked[key]) {
+      asked[key] = S.year;
+      const sc = buildSchoolYearScene(S);
+      if (sc && queueScene(S, sc)) {
+        const i = S.sceneQueue.findIndex(x => x && x.key === sc.key);
+        if (i > 0) S.sceneQueue.unshift(S.sceneQueue.splice(i, 1)[0]);
+      }
+    }
+  }
   if (egy && age === 8) ask('childhood_summer');
   if (egy && age === 9 && S.year >= 1992 && S.year <= 2012) ask('childhood_game_shop');
 }
@@ -371,6 +475,11 @@ export function queueChildhoodDecisions(S) {
 /* A saved, still-open card is rebuilt from the life, like the other keyed scenes. */
 export function restoreChildhoodScene(S, saved) {
   const key = String(saved?.key || '');
+  if (key.startsWith('school_year_decision')) {
+    if (S.player.age > 17 || !['primary', 'middle', 'high'].includes(S.education?.stage)) return null;
+    const sc = buildSchoolYearScene(S);
+    return sc ? { ...saved, ...sc } : null;
+  }
   const build = SCENE_BUILDERS[key];
   if (!build) return null;
   if (key === 'first_school_choice' && (S.education?.firstSchoolChosen || S.education?.stage !== 'infancy')) return null;

@@ -840,12 +840,28 @@ export function promotionEligibility(S) {
   const trackExp = S.career.trackExperience[job.track] || 0;
   if (trackExp < nextRung.minExp) missing.push(`needs ${nextRung.minExp} years’ experience in this track. You have ${trackExp}`);
   if ((job.monthsInRole || 0) < 6) missing.push(`needs at least 6 months in your current role. You have ${job.monthsInRole || 0}`);
-  if (job.performance < 72) missing.push(`needs performance of 72%, yours is ${Math.round(job.performance)}%`);
+  /* Weak18-B: the gate reads the number the player is shown. A raw
+     71.6 prints as 72% everywhere, so "needs 72%, yours is 72%" and a
+     refusal was the game contradicting itself. Rounded 72 passes. */
+  if (Math.round(job.performance) < 72) missing.push(`needs performance of 72%, yours is ${Math.round(job.performance)}%`);
   const ls = licenceStatus(S);
   if (ls.required && !ls.held) missing.push(`needs ${ls.required.label}, you do not hold it (see Train & Licences)`);
   if (ls.lapsed) missing.push('your licence check is overdue. Renew it under Train & Licences');
   const st = ensureJobActionState(S);
   if (st.warnings >= 2) missing.push('you are on a performance plan after warnings, clear it first');
+  /* Weak18-B: a freeze names its unfreeze date here, where the player
+     decides whether to apply — not only after an interview. A pay
+     freeze blocks promotion exactly as the yearly review already
+     blocked it, and a grade freeze from a lost interview holds for
+     that cycle, so re-applying the same month cannot re-roll it. */
+  const payFrozenUntil = Number(job.payFrozenUntilYear) || 0;
+  if (payFrozenUntil >= S.year) {
+    missing.push(`promotions and raises are frozen through ${payFrozenUntil}. You can apply again in ${payFrozenUntil + 1}`);
+  } else if (st.promotion?.stage === 'frozen' && (Number(st.promotion.frozenUntilYear) || 0) >= S.year
+      && st.promotion.employer === job.employer && st.promotion.track === job.track) {
+    const until = Number(st.promotion.frozenUntilYear);
+    missing.push(`promotions above your grade are frozen through ${until}. They reopen in ${until + 1}, apply again then`);
+  }
   return { nextRung, missing, eligible: missing.length === 0 };
 }
 
@@ -1064,10 +1080,15 @@ function decidePromotion(S, approach) {
   /* A freeze can delay a borderline case; it does not strand a proven
      senior performer for decades. Strong reviews (88+) with five years
      at the firm always get a real decision. */
-  const frozen = !(job.performance >= 88 && yearsAtFirm >= 5) && chance(S, 0.12);
+  const frozen = !(Math.round(job.performance) >= 88 && yearsAtFirm >= 5) && chance(S, 0.12);
   if (frozen) {
-    st.promotion = { rungTitle: rung.title, stage: 'rejected', appliedYear: S.year };
-    recordJournal(S, `Your promotion interview for ${rung.title} went well, but the company froze promotions above your grade this cycle. Nothing about you: there is simply no seat to fill.`, 'career');
+    /* Weak18-B: the freeze carries its unfreeze date on the record
+       and in the journal. "This cycle" with no date, re-rolled on
+       every application, read as a permanent wall. */
+    st.promotion = { rungTitle: rung.title, rungLevel: rung.level, stage: 'frozen',
+      appliedYear: S.year, frozenUntilYear: S.year, unfreezeYear: S.year + 1,
+      employer: job.employer, track: job.track, fromLevel: job.level };
+    recordJournal(S, `Your promotion interview for ${rung.title} went well, but the company froze promotions above your grade through ${S.year}. Nothing about you: there is simply no seat to fill this year. Promotions above your grade reopen in ${S.year + 1}, apply again then.`, 'career');
     return;
   }
   if (score >= 150) {
@@ -1253,7 +1274,11 @@ export function dismissForCause(S) {
   S.career.employed = false;
   S.career.job = null;
   S.career.lastReference = { kind: 'poor', from: boss ? boss.fullName : 'Management', note: 'Dismissed after three warnings.' };
-  (S.career.dismissedFrom ||= []).push({ employer, year: S.year });
+  /* Weak18-B: the dismissal record carries the seat that was lost,
+     so the next application can tell a sideways move from an
+     implausible jump straight into a higher grade. */
+  (S.career.dismissedFrom ||= []).push({ employer, year: S.year, month: S.month,
+    kind: 'dismissed', track: job.track, level: job.level, title: job.title });
   if (severance > 0) {
     walletMove(S, severance, `Leaving pay after being fired, ${employer}`, 'career');
   }
