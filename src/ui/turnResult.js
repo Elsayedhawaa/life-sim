@@ -157,9 +157,9 @@ export function buildTurnResult(S, before, kind, stepsRun = 1) {
      named line, never a quiet difference inside the total. */
   const round2 = v => Math.round(v * 100) / 100;
   const cashResidue = round2(cashDelta - cashLines.reduce((a, l) => a + l.delta, 0));
-  if (cashResidue !== 0) cashLines.push({ label: 'Other cash movements', delta: cashResidue });
+  if (cashResidue !== 0) cashLines.push({ label: 'Cash that moved with no named record this turn', delta: cashResidue, unexplained: true });
   const savingsResidue = round2(savingsDelta - savingsLines.reduce((a, l) => a + l.delta, 0));
-  if (savingsResidue !== 0) savingsLines.push({ label: 'Other savings movements', delta: savingsResidue });
+  if (savingsResidue !== 0) savingsLines.push({ label: 'Savings that moved with no named record this turn', delta: savingsResidue, unexplained: true });
   const moneyLines = cashLines;
 
   /* Vitals: only what actually moved. */
@@ -312,6 +312,11 @@ export function renderTurnResultCardHtml(S, uiState) {
     noteBits.push(`<div class="trc-note text-bad">${cashNow < 0
       ? `Cash shortfall: ${esc(formatMoney(Math.abs(cashNow), rc))}. Being overdrawn lowers your credit score and raises stress each month. Cut costs, earn money or sell assets.`
       : 'No cash left. Paid activities need cash; free activities are still available.'}</div>`);
+  }
+  /* Weak18-E: a residue line says what it is and where the named
+     record lives, instead of "Other cash movements" with no account. */
+  if ([...r.moneyLines, ...savingsLines].some(l => l.unexplained || /no named record|Other (cash|savings) movements/.test(l.label))) {
+    noteBits.push('<div class="trc-note">The line marked as moving with no named record is the part of the balance change no single payment or receipt this turn explains. It is shown so the column adds up to the real change, not hidden inside another line. Every named payment is in your money record on the Finance tab.</div>');
   }
   if (r.moneyLines.some(l => /Monthly (housing|living costs|debt payments|family support)/.test(l.label))) {
     noteBits.push('<span title="Bills already deducted." aria-label="Information">ⓘ</span>');

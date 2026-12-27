@@ -3,7 +3,7 @@
    buttons returned stepsRun 0 with nothing on screen, forever, because
    expiry counted turns that could not move. */
 import assert from 'node:assert/strict';
-import { createNewLifeState, ensureExtendedState } from '../src/core/schema.js';
+import { createNewLifeState, ensureExtendedState, createPerson } from '../src/core/schema.js';
 import { advanceQuietMonths, fastForwardTurns, guardAdvanceResult, healWaitingScenes, resolveActiveSceneChoice } from '../src/core/gameLoop.js';
 import { maybeHeadhunterApproach, declineHeadhunterOffer, presentRecruiterOffer } from '../src/systems/careerMarket.js';
 
@@ -180,6 +180,8 @@ function frozen() {
   const S = frozen();
   S.career.market.offer = null; S.activeScene = null; S.sceneQueue = [];
   S.career.job = { title: 'Accountant', employer: 'Current Firm', track: 'finance', level: 3, monthlyGross: 60000, performance: 85, monthsInRole: 40 };
+  S.education.degrees = ['business']; /* weak18-B: headhunter offer runs the hire gate; an accountant holds the degree */
+  S.career.trackExperience = { finance: 10 }; S.career.yearsExperience = 10;
   const r = maybeHeadhunterApproach(S, { force: true, ignorePerformance: true });
   assert.equal(r.ok, true, 'offer generated: ' + (r.msg || ''));
   assert.equal(S.career.market.offer.expiresTurn - S.turn, 3, 'generator window is three turns');
@@ -210,13 +212,21 @@ function frozen() {
     S.journal.push({ year: y, month: 6, text: 'The school year ended and the report came home.', category: 'school' });
   }
   S.activeScene = null;
+  /* Weak18-D queue now-sense: a wedding invite whose people are not on
+     the record is stale; Wael and his partner are real records here. */
+  const wael = createPerson(S, { firstName: 'Wael', gender: 'm', role: 'sibling', birthYear: 2005 });
+  const waelPartner = createPerson(S, { firstName: 'Dina', gender: 'f', role: 'in_law', birthYear: 2007 });
+  wael.maritalStatus = 'married'; wael.spouseIds = ['p_wael_partner'];
+  waelPartner.maritalStatus = 'married'; waelPartner.spouseIds = ['p_wael'];
+  S.people.p_wael = { ...wael, id: 'p_wael' };
+  S.people.p_wael_partner = { ...waelPartner, id: 'p_wael_partner' };
   S.sceneQueue = [
     card('divorce_plan_2040', 'Planning the split', { createdTurn: 300, createdYear: 2040, divorcePlan: { spouseId: 'p_gone' } }),
     card('commute_choice', 'Getting to Work', { baseId: 'commute_choice', createdTurn: 290, createdYear: 2039 }),
     card('promotion_VP Design / CDO_2038', 'Promotion interview, VP Design / CDO', { baseId: 'promotion_interview', createdTurn: 280, createdYear: 2038 }),
     card('review_2041', 'Your annual review with Mostafa', { baseId: 'annual_review', createdTurn: 315, createdYear: 2041, careerReviewSnapshot: { year: 2041 } }),
     card('npc_birth_p_sister_2039', 'A New Baby in the Family', { baseId: 'npc_birth', createdTurn: 290, createdYear: 2039, birthSnapshot: { parentId: 'p_sister', babyId: 'p_baby', year: 2039 } }),
-    card('npc_wedding_p_wael_2044', 'Wael Is Getting Married', { createdTurn: 340, createdYear: 2043, weddingInvite: { personId: 'p_wael', year: 2044 } }),
+    card('npc_wedding_p_wael_2044', 'Wael Is Getting Married', { createdTurn: 340, createdYear: 2043, weddingInvite: { personId: 'p_wael', partnerId: 'p_wael_partner', year: 2044, month: 6 } }),
     card('npc_ask_hossam', 'Hossam asks how you are', { createdTurn: 340, createdYear: 2043 }),
   ];
   assert.equal(S.sceneQueue.length, 7, 'seven-card backlog');
@@ -262,6 +272,8 @@ function frozen() {
   S.player.age = 44; S.year = 2043; S.month = 9; S.turn = 341; S.pacing = 'monthly';
   S.career.employed = true;
   S.career.job = { title: 'VP Design / CDO', employer: 'Current Firm', track: 'product_design', level: 6, monthlyGross: 280000, performance: 85, monthsInRole: 70, commute: { mode: 'bus', minutesEach: 30, since: 2035 } };
+  S.education.degrees = ['architecture']; /* weak18-B hire gate on headhunter offers */
+  S.career.trackExperience = { product_design: 20 }; S.career.yearsExperience = 20;
   S.career.market = S.career.market || {};
   S.career.market.offer = {
     recruiterName: 'Bosta recruiter', employer: 'Bosta', title: 'VP Design / CDO',
@@ -278,7 +290,7 @@ function frozen() {
 
   let offersSeen = 0;
   const assertNeverSilent = (r, where) => assert.ok(
-    r.stepsRun > 0 || r.pausedForScene || S.activeScene,
+    r.stepsRun > 0 || r.pausedForScene || S.activeScene || (r.stopReason === 'deadline' && r.stopTitle), /* weak18-D deadline stop names its blocker */
     where + ': advance is never a silent zero-step (steps ' + r.stepsRun + ', stop ' + r.stopReason + ')');
   const answerOffer = (labelRe, where) => {
     assert.equal(S.activeScene?.key, 'recruiter_offer', where + ': offer presented on the Timeline where pressed');
@@ -294,11 +306,12 @@ function frozen() {
     for (let i = 0; i < 60 && S.turn < targetTurn; i++) {
       if (S.activeScene?.key === 'recruiter_offer') return 'offer';
       if (S.activeScene) {
+        const waitingTitle = S.activeScene.title;
         let done = false;
-        for (let c = 0; c < (S.activeScene.choices || []).length && !done; c++) {
+        for (let c = 0; c < (S.activeScene?.choices || []).length && !done; c++) {
           done = resolveActiveSceneChoice(S, c).ok === true;
         }
-        assert.ok(done, where + ': waiting card is answerable: ' + S.activeScene.title);
+        assert.ok(done || !S.activeScene, where + ': waiting card is answerable: ' + waitingTitle);
         continue;
       }
       const r = advanceQuietMonths(S);
@@ -382,6 +395,7 @@ function frozen() {
   /* A new offer after that presents its own scene, never the old one. */
   while (S.activeScene) resolveActiveSceneChoice(S, 0);
   S.career.job.track = 'product_design'; /* the real design track, with a live employer pool */
+  S.education.degrees = ['architecture']; S.career.trackExperience = { product_design: 20 }; S.career.yearsExperience = 20; /* weak18-B hire gate */
   S.career.job.performance = 85;
   S.career.job.monthsInRole = Math.max(S.career.job.monthsInRole || 0, 12);
   const gen = maybeHeadhunterApproach(S, { force: true, ignorePerformance: true });

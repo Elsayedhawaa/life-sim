@@ -13,7 +13,7 @@ import { payRecordedDebt } from '../src/systems/recordedDebtPayments.js';
   S.year = 2023; S.month = 6;
   recordJobEnd(S, 'resigned', { employer: 'Vodafone', title: 'Junior Analyst' });
   recordJobStart(S, { employer: 'CIB', title: 'Analyst', track: 'banking' });
-  assert.deepEqual(S.career.jobHistory[0], { employer: 'Vodafone', title: 'Junior Analyst', track: 'analytics', startYear: 2020, startMonth: 3, endYear: 2023, endMonth: 6, endReason: 'resigned' });
+  assert.deepEqual(S.career.jobHistory[0], { employer: 'Vodafone', title: 'Junior Analyst', track: 'analytics', level: null, startYear: 2020, startMonth: 3, endYear: 2023, endMonth: 6, endReason: 'resigned' }); /* weak18-B: level recorded on the deed, null when the job carried none */
   assert.equal(S.career.jobHistory[1].endYear, null, 'current job open');
 }
 

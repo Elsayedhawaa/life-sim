@@ -23,7 +23,7 @@ function marriedExLife() {
   const [S, ex] = marriedExLife();
   const r = mf.proposeEngagement(S, 'standard', true);
   assert.equal(r.ok, false);
-  assert.equal(r.msg, `${ex.firstName} has moved on. That proposal is no longer open; meet someone new when you are ready.`);
+  assert.equal(r.msg, `${ex.firstName} is married to someone else. There is no proposal to make.`); /* weak18-A: engine refuses in proposalGate's sentence; thread still closes once below */
   assert.equal(S.relations.partnerId, null, 'stale partner thread closed');
   assert.equal(ex.role, 'ex_partner');
 }

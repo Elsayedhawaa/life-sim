@@ -170,11 +170,14 @@ for (const c of ['egy', 'usa']) {
     && markets.includes('Risk: Medium') && markets.includes("today's price")
     && !/Yield:|Avg Return|Risk: Moderate|Spot:|Market Value|Cost Basis/.test(markets),
     'markets in plain words: usual gain, pays out, medium risk');
-  const global = strip(renderWorldTabHtml(S, { worldSub: 'global' }));
+  const globalHtml = renderWorldTabHtml(S, { worldSub: 'global' });
+  const global = strip(globalHtml);
+  const globalVis = strip(visibleHtml(globalHtml));
   ok(global.includes('Work abroad with a job offer') && global.includes('stay for good after')
-    && global.includes('Pay now: about') && global.includes('Cash you must have in all: about')
-    && !/sponsorship|salary floor|medical boards|\d+y PR/.test(global),
-    'work abroad in plain words, converted figures read about');
+    && global.includes('Reserved when you apply: about') && global.includes('Cash you must have in all: about')
+    && !/salary floor|medical boards|\d+y PR/.test(global)
+    && !/sponsorship/.test(globalVis),
+    'work abroad in plain words; weak18-C reserved study fees read about, sponsorship not on the open page (kafala fold covered by weak18-c)');
   const money = strip(renderFinanceTabHtml(S, { finSub: 'cashflow' }));
   ok(money.includes('Money coming in each year'),
     'family money coming in reads plain');

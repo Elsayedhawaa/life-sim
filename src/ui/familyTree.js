@@ -30,6 +30,8 @@
  * than being placed by a guess or dropped.
  */
 
+import { inLawLabelFor } from '../core/stateTruth.js';
+
 const esc = s => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
@@ -191,9 +193,9 @@ export function familyTreeRows(S) {
     return !!(poss && spousePartnerIds.some(id => byId(id)?.firstName === poss[1]));
   });
   for (const p of inLawParents.sort(oldestFirst)) {
-    const raw = recordedLabel(p);
-    add('parents', p, /-in-law$/i.test(raw) ? raw
-      : /mother/i.test(raw) ? 'Mother-in-law' : 'Father-in-law');
+    /* Weak18-A: father-in-law only once married to his child; a fiancée's
+       father stands here as her father until the wedding. */
+    add('parents', p, inLawLabelFor(S, p));
   }
 
   /* You and your generation: you first, then spouse, partner, a

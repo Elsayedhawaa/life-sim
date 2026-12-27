@@ -144,9 +144,9 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const S = life('egy', 2026, 40, 5000000);
   const html = renderPeopleTabHtml(S, { peopleSub: 'marriage' });
   const vis = strip(visibleHtml(html));
-  ok(vis.includes('Relationships & Marriage (Egypt) Single Meet through friends Traditional Family / Salonat Match')
-    && !vis.includes('SINGLE') && !vis.includes('Meet someone through'),
-    `single marriage short: ${visibleWords(html)} visible words (was 36)`);
+  ok(vis.includes('Relationships & Marriage (Egypt) Single Next step: meet someone through friends, a family introduction, or a dating app where the era has them. Meeting is not a promise. Meet through friends Traditional Family / Salonat Match')
+    && !vis.includes('SINGLE'),
+    `single marriage with weak18-A next-step signpost: ${visibleWords(html)} visible words (was 36 before the signpost)`);
   const kids = renderPeopleTabHtml(S, { peopleSub: 'children' });
   ok(strip(visibleHtml(kids)).includes('Children No children yet. Before there is a child here')
     && !strip(visibleHtml(kids)).includes('household'),

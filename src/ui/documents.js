@@ -525,10 +525,20 @@ export function renderMarriageContractHtml(S, contract) {
       </div>
       <div class="doc-contract-terms">
         <div><span>Ceremony</span><strong>${esc(contract.venueLabel)}</strong></div>
-        ${contract.shabkaGrams > 0 && isArab ? `<div><span>Gold Shabka</span><strong class="figs">${contract.shabkaGrams}g 21K</strong></div>` : ''}
-        ${contract.mahrPrompt > 0 ? `<div><span>Prompt Mahr (مقدم)</span><strong class="figs">${esc(formatMoney(contract.mahrPrompt, contract.country))}</strong></div>` : ''}
-        ${contract.mahrDeferred > 0 ? `<div><span>Deferred Mahr (مؤخر)</span><strong class="figs">${esc(formatMoney(contract.mahrDeferred, contract.country))}</strong></div>` : ''}
-        ${contract.country === 'egy' ? `<div><span>Qa'ima Inventory (قائمة المنقولات)</span><strong>${contract.qaimaSigned ? `Signed (${esc(formatMoney(contract.qaimaValueLocal, contract.country))})` : 'Waived'}</strong></div>` : ''}
+        ${contract.shabkaGrams > 0 && isArab ? `<div><span>Gold Shabka</span><strong class="figs">${contract.shabkaGrams}g 21K${contract.engagementGoldPaidLocal > 0 ? ` · paid ${esc(formatMoney(contract.engagementGoldPaidLocal, contract.engagementCountry || contract.country))}` : ''}</strong></div>` : ''}
+        ${/* Weak18-C: the contract prints the figures as agreed, in the money
+             they were agreed in. The live obligation converts with the
+             household after a move; printing that converted number under
+             the contract country's currency re-labelled it. When the two
+             differ, both are shown: agreed first, today's equivalent after. */''}
+        ${(() => { const orig = contract.originalMoney; const moneyCountry = contract.moneyCountry || contract.country;
+          const line = (label, key) => { const agreed = orig && orig[key] > 0 ? orig[key] : contract[key]; const agreedCountry = orig && orig[key] > 0 ? orig.country : moneyCountry;
+            if (!(agreed > 0)) return '';
+            const equiv = moneyCountry !== agreedCountry && contract[key] > 0 ? ` · ${esc(formatMoney(contract[key], moneyCountry))} in today's money` : '';
+            return `<div><span>${label}</span><strong class="figs">${esc(formatMoney(agreed, agreedCountry))}${equiv}</strong></div>`; };
+          return line('Prompt Mahr (مقدم)', 'mahrPrompt') + line('Deferred Mahr (مؤخر)', 'mahrDeferred')
+            + (contract.country === 'egy' ? `<div><span>Qa'ima Inventory (قائمة المنقولات)</span><strong>${contract.qaimaSigned ? `Signed (${esc(formatMoney(orig?.qaimaValueLocal > 0 ? orig.qaimaValueLocal : contract.qaimaValueLocal, orig?.qaimaValueLocal > 0 ? orig.country : moneyCountry))})` : 'Waived'}</strong></div>` : '');
+        })()}
         ${!isArab ? `<div><span>Agreement</span><strong>${contract.prenupSigned ? 'Prenup recorded' : 'Shared-asset agreement'}</strong></div>` : ''}
       </div>
     </div>
@@ -742,7 +752,7 @@ export function computeMonthlyStatement(S) {
   const propTax = Math.round(Number(sum.propTax) || 0);
   const propIns = Math.round(Number(sum.propIns) || 0);
   /* Money sinks (upkeep reserve, wealth fees, family help, giving,
-     lifestyle creep, business reserve) each carry their own row, so
+     extra spending as income grew, business reserve) each carry their own row, so
      the carrying cost of wealth never hides in the remainder. */
   const moneySinks = (Array.isArray(sum.moneySinks) ? sum.moneySinks : [])
     .map(l => ({ label: String(l.label || 'Money sink'), amount: Math.round(Number(l.amount) || 0), detail: String(l.detail || '') }));
@@ -989,7 +999,7 @@ export function renderMonthlyStatementHtml(S, st, opts = {}) {
       ${st.payrollDeductions > 0 ? `<div class="doc-slip-row muted-row"><span>Wage bill tax &amp; social insurance: already kept back, NOT charged again</span><span class="figs">${money(st.payrollDeductions)}</span></div>` : ''}
       ${st.businessTax > 0 ? `<div class="doc-slip-row"><span>Business income tax</span><strong class="figs">\u2212${money(st.businessTax)}</strong></div>` : ''}
       ${st.taxNote ? `<div class="muted">Tax and insurance were already accounted for in this saved statement. Advance a month for the separate wage bill and business breakdown.</div>` : ''}
-      <div class="doc-slip-row"><span>Housing (Lease / ${instalmentsWord(st.country)} / Mortgage / Staff)</span><strong class="figs">${st.housing > 0 ? '\u2212' : ''}${money(st.housing)}</strong></div>${(Array.isArray(st.housingLines) ? st.housingLines : []).map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.label)}</span><span class="figs">${l.amount > 0 ? '\u2212' : '+'}${money(Math.abs(l.amount))}</span></div>`).join('')}
+      <div class="doc-slip-row"><span>${/* Weak18-E: board in the family home is not a lease. When the itemised parts are only family board, the row says so; the old lease/mortgage wording contradicted the home card. */ (Array.isArray(st.housingLines) && st.housingLines.length && st.housingLines.every(l => /board paid to your parents/i.test(l.label))) ? 'Housing (board to your family, in the family home)' : `Housing (Lease / ${instalmentsWord(st.country)} / Mortgage / Staff)`}</span><strong class="figs">${st.housing > 0 ? '\u2212' : ''}${money(st.housing)}</strong></div>${(Array.isArray(st.housingLines) ? st.housingLines : []).map(l => `<div class="doc-slip-row counted-row" style="padding-left:14px"><span>${esc(l.label)}</span><span class="figs">${l.amount > 0 ? '\u2212' : '+'}${money(Math.abs(l.amount))}</span></div>`).join('')}
       <div class="doc-slip-row"><span>${hasShape ? 'Your household' : 'Your household: living basket, university fees, insurance &amp; vehicles'}</span><strong class="figs">${hh > 0 ? '\u2212' : ''}${money(hh)}</strong></div>${shapeRows}${bizRows}
       ${st.support > 0 ? `<div class="doc-slip-row"><span>Family Remittances &amp; Expat Dependent Levies</span><strong class="figs">\u2212${money(st.support)}</strong></div>` : ''}
       ${st.debt > 0 ? `<div class="doc-slip-row"><span>Bank Loans &amp; Split instalments</span><strong class="figs">\u2212${money(st.debt)}</strong></div>` : ''}

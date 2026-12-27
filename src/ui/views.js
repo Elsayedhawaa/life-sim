@@ -117,7 +117,7 @@ import {
 } from '../data/institutions.js';
 import { SCHOLARSHIPS, scholarshipName, INTERNSHIPS, CLUBS, clubsOpenIn, SCHOOL_TRACKS, TRACK_SYSTEM_INFO, tracksOpenIn } from '../data/educationExtras.js';
 import {
-  GULF_ENTRY_CHANNELS,
+  GULF_ENTRY_CHANNELS, gulfChannelLabel,
   STUDY_ABROAD_PIPELINES,
   SKILLED_MIGRATION_RULES,
   getMarriageProfile, custodyDefaultFor} from '../data/visasAndMarriage.js';
@@ -182,10 +182,10 @@ import { countryInSentence, generateContextualLine, visitTripCostLocal, giftable
 import { childOutingCostLocal, childSupportActionCost, childProgramQuote, contraceptionFor, contraceptionQuote, CONTRACEPTION_METHODS, pregnancyCareQuote, normalizePregnancyRecord } from '../systems/marriageFamilyEngine.js';
 import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, jobEligibility, employerHealthCover, syncEmployerBenefits, degreeLabel, staffLoanTerms, staffTreatmentEligible, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, trackMinAge, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolBoostWords, schoolGrowthCauseRows, stageSchoolFits, schoolGenderFits, pendingStudyApplication, pendingStudyName } from '../systems/careerEducationEngine.js';
-import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote, familyGoalChildrenStanding } from '../systems/marriageFamilyEngine.js';
+import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote, familyGoalChildrenStanding, maritalHomeStanding, marriageNextStep } from '../systems/marriageFamilyEngine.js';
 import { securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
-import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
+import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, diagnosticFeeLocal, buildLegacySummary, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -2090,7 +2090,7 @@ export function renderFamilyLedgerCardHtml(S) {
 
 function renderMarriageSubtabHtml(S) {
   /* THE WEDDING NEEDS A HOME OF HIS OWN where the engine says so (marriageFamilyEngine celebrateWedding); the panel names it and the venue buttons are off until he has one. */
-  const weddingNeedsHome = ['egy', 'sau', 'uae'].includes(S.country) && S.housing && S.housing.mode === 'parents';
+  const weddingNeedsHome = ['egy', 'sau', 'uae'].includes(S.country) && !maritalHomeStanding(S).ok; /* Weak18-A: the family home in your name counts */
   const engCouple = (S.marriage?.couples || []).find(c => c.stage === 'engaged');
   const engSince = engCouple?.engagementStartedAt || (engCouple?.stage === 'engaged' ? engCouple.stageSince : null);
   const engMonths = engSince ? S.year * 12 + S.month - (engSince.year * 12 + engSince.month) : null;
@@ -2142,6 +2142,7 @@ function renderMarriageSubtabHtml(S) {
         <h2>${icon('ring', 18)} Relationships & Marriage (${esc(getCountry(S.country).name)})</h2>
         <span class="hud-pill">${esc(String(S.marriage.status || '').replace(/_/g, ' ').replace(/^./, ch => ch.toUpperCase()))}</span>
       </div>
+      ${(() => { const step = marriageNextStep(S); return step ? `<div class="muted" style="margin:4px 0 10px;padding:8px 10px;background:var(--bg-canvas);border-radius:8px">${esc(step)}</div>` : ''; })()}
 
       ${/* v2.13 Worker 2, spouse portrait(s): the same deterministic ink
            portrait person cards use (renderPortraitSvg / resolveInkPortraitFile).
@@ -2157,7 +2158,7 @@ function renderMarriageSubtabHtml(S) {
         </div>` : (partner ? `
         <div style="display:flex;gap:10px;align-items:center;background:var(--bg-canvas);padding:10px 12px;border-radius:10px;margin:2px 0 12px">
           ${renderPortraitSvg(partner, 96)}
-          <div><strong>${esc(partner.fullName)}</strong><br><span class="muted">${S.marriage.engagement ? 'Engaged' : 'Seeing'} · Age ${partner.age}${partner.career?.title ? ` · ${esc(workTitleWord(partner.career.title))}` : ''} · ${spouseMind(S, partner).wantsChildren ? 'Wants children' : 'Does not want children'}</span></div>
+          <div><strong>${esc(partner.fullName)}</strong><br><span class="muted">${S.marriage.engagement ? 'Engaged' : partnerLabelFor(S, partner) === 'prospective match' ? 'Prospective match' : 'Seeing'} · Age ${partner.age}${partner.career?.title ? ` · ${esc(workTitleWord(partner.career.title))}` : ''} · ${spouseMind(S, partner).wantsChildren ? 'Wants children' : 'Does not want children'}</span></div>
         </div>` : '')}
 
       ${partner ? (() => { const cs = familyGoalChildrenStanding(S, partner); return cs?.line ? `<p class="muted"><strong>Children:</strong> ${esc(cs.line)}</p>` : ''; })() : ''}
@@ -2245,7 +2246,7 @@ function renderMarriageSubtabHtml(S) {
         p.role==='ex_partner'||p.role==='ex_spouse'||(S.marriage.divorceOrders||[]).some(o=>o.spouseId===p.id)
         ||((p.role==='spouse'||p.role==='partner')&&p.maritalStatus==='divorced')
         ||(S.marriage.couples||[]).some(c=>['divorced','ended','separated'].includes(c.stage)&&(c.partners||[]).includes(p.id))
-        ||p.courtship?.endedReason)).map(p=>{const wasSpouse=p.role==='ex_spouse'||p.maritalStatus==='divorced'||(S.marriage.divorceOrders||[]).some(o=>o.spouseId===p.id)||(S.marriage.couples||[]).some(c=>c.stage==='divorced'&&(c.partners||[]).includes(p.id));const remarried=p.maritalStatus==='married'&&((p.spouseIds||[]).some(id=>id!=='player')||(p.spouseId&&p.spouseId!=='player'));return `<details class="card"><summary>${esc(p.fullName)} · ${wasSpouse?'Former spouse':'Former partner'}${remarried?' · remarried':''}</summary><p class="muted">${wasSpouse?'You were married and are now divorced. The family agreement below holds the settlement.':p.courtship?.endedReason==='stopped_waiting'?'Ended after months without time together.':String(p.courtship?.endedReason||'').startsWith('consent_withdrawn')?'The wedding was called off before it happened.':'You chose to end the courtship.'}${p.courtship?.deferrals?' Plans put off '+p.courtship.deferrals+(p.courtship.deferrals===1?' time.':' times.'):''}</p>${!wasSpouse&&!partner&&!spouses.length&&!S.marriage.engagement?`<button class="btn btn-sm" data-action="courtship-reconnect" data-id="${p.id}">Ask to Meet Again</button>`:''}</details>`;}).join('')}
+        ||p.courtship?.endedReason)).map(p=>{const wasSpouse=p.role==='ex_spouse'||p.maritalStatus==='divorced'||(S.marriage.divorceOrders||[]).some(o=>o.spouseId===p.id)||(S.marriage.couples||[]).some(c=>c.stage==='divorced'&&(c.partners||[]).includes(p.id));const remarried=p.maritalStatus==='married'&&((p.spouseIds||[]).some(id=>id!=='player')||(p.spouseId&&p.spouseId!=='player'));return `<details class="card"><summary>${esc(p.fullName)} · ${wasSpouse?'Former spouse':'Former partner'}${remarried?' · remarried':''}</summary><p class="muted">${wasSpouse?'You were married and are now divorced. The family agreement below holds the settlement.':p.courtship?.endedReason==='stopped_waiting'?'Ended after months without time together.':String(p.courtship?.endedReason||'').startsWith('consent_withdrawn')?'The wedding was called off before it happened.':'You chose to end the courtship.'}${p.courtship?.deferrals?' Plans put off '+p.courtship.deferrals+(p.courtship.deferrals===1?' time.':' times.'):''}</p>${!wasSpouse&&!remarried&&p.alive&&!partner&&!spouses.length&&!S.marriage.engagement?`<button class="btn btn-sm" data-action="courtship-reconnect" data-id="${p.id}">Ask to Meet Again</button>`:''}</details>`;}).join('')}
       ${S.marriage.engagement ? `
         <div style="background:var(--bg-accent-warm);border:1px solid var(--brand-gold);padding:12px;border-radius:8px;margin-top:8px">
           <strong>Engaged to ${esc(S.people[S.marriage.engagement.partnerId]?.fullName || '')}</strong>
@@ -2316,8 +2317,9 @@ function renderMarriageSubtabHtml(S) {
                print a second number, and a Modest engagement is not re-priced as Standard. */
             const money = (x) => esc(formatMoney(x, S.country)).replace(/ /g, '&nbsp;');
             const bits = [];
+            if (eng.shabkaGrams > 0) bits.push(`${eng.shabkaGrams}g of 21K gold shabka${eng.engagementGoldPaidLocal > 0 ? `, paid ${esc(formatMoney(eng.engagementGoldPaidLocal, eng.engagementCountry || eng.country || S.country)).replace(/ /g, '&nbsp;')}` : ''}`);
             if (eng.mahrDeferred > 0) bits.push(`deferred Mahr ${money(eng.mahrDeferred)} is agreed in the contract and comes due only on divorce or death, not today`);
-            if (S.country === 'egy') {
+            if ((eng.country || S.country) === 'egy') {
               /* the recorded figure; only a record that never stored one (hand-built, or from before the field) is re-quoted at its tier */
               const rq = qaimaQuote(S, eng.tier || 'standard', true), qv = eng.qaimaValueLocal > 0 ? eng.qaimaValueLocal : (eng.qaimaSigned === false || !rq.signed ? 0 : rq.value);
               if (qv > 0) bits.push(`the Qa'ima inventory is signed at ${money(qv)}, a list of her household goods, not a payment`);
@@ -3538,7 +3540,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
     return `<details class="tap-section" data-panel="postgrad-subject-${tr}" style="width:100%">
       <summary><span>${tr === 'masters_mba' ? 'Master’s' : 'Doctorate'}: choose subject</span><span class="hud-pill">${esc(sel.subject || 'Your degree subject')}</span></summary>
       <p class="muted">Business is the MBA. Any other subject is a master’s in that subject.</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${MAJORS.filter(m => m.id !== 'vocational').map(m => `<button type="button" class="btn btn-sm" data-action="pick-postgrad-subject" data-tier="${tr}" data-subject="${esc(m.id)}" aria-pressed="${sel.majorId === m.id}">${esc(majorLabelFor(m, S.year))}</button>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${MAJORS.filter(m => m.id !== 'vocational').map(m => `<button type="button" class="btn btn-sm" data-action="pick-postgrad-subject" data-tier="${tr}" data-subject="${esc(m.id)}" aria-pressed="${sel.majorId === m.id}">${esc(majorLabelFor(m, S.year))}${sel.uniName && !uniSupportsMajor(sel.uniName, m.id) ? ' (not at ' + esc(sel.uniName) + ')' : ''}</button>`).join('')}</div>
     </details>`;
   };
   const pgDone = tr => !!S.postgrad?.completed?.some(p => p.tier === tr);
@@ -3546,7 +3548,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
     && (tr === 'masters_mba' || pgDone('masters_mba'));
   const pgPicker = tr => {
     if (!pgOpen(tr)) return '';
-    const opts = localPostgradOptions(S, tr);
+    const opts = localPostgradOptions(S, tr, pgSubjectPick[tr] || null);
     const sel = pgQuote(tr);
     if (opts.length < 2) return `<p class="muted" style="width:100%">${esc(sel.feeNote)}</p>`;
     return `<details class="tap-section" data-panel="postgrad-uni-${tr}" style="width:100%">
@@ -3600,7 +3602,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
             <button class="btn btn-sm" data-action="enroll-postgrad" data-tier="fellowship_phd" data-uid="${esc(pgQuote('fellowship_phd').uniId || '')}" data-subject="${esc(pgQuote('fellowship_phd').majorId || '')}" ${pgDone('fellowship_phd') || S.education.university || !pgDone('masters_mba') || S.money.cash<pgQuote('fellowship_phd').fee ? 'disabled' : ''}>
               ${pgDone('fellowship_phd') ? `✓ Holds ${esc(S.postgrad.completed.find(p => p.tier === 'fellowship_phd').label)}` : esc(pgQuote('fellowship_phd').feeLine)}
             </button>${pgDone('fellowship_phd')?lockReason('Doctorate already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):!pgDone('masters_mba')?lockReason('Complete a master’s first'):S.money.cash<pgQuote('fellowship_phd').fee?lockReason('Not enough cash for the doctorate fees',`Need ${esc(formatMoney(pgQuote('fellowship_phd').fee-S.money.cash,S.country))} more`):''}
-          ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)&&postgradParentsCanPay(S,tr,pgQuote(tr).uniId)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))}</button>`).join(''):''}
+          ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)&&postgradParentsCanPay(S,tr,pgQuote(tr).uniId,pgQuote(tr).majorId)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))}</button>`).join(''):''}
           ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
           `}
           ${(!S.postgrad?.active&&!S.education.university&&postgradScholarshipAward(S))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm btn-primary" data-action="enroll-postgrad" data-tier="${tr}" data-funding="scholarship" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">${esc(postgradScholarshipAward(S).name)} pays: ${tr==='masters_mba'?'master’s':'doctorate'}</button>`).join(''):''}
@@ -7801,16 +7803,23 @@ function renderVisaOutcomesHtml(S) {
   const decisions = S.legal.visaDecisions || [];
   if (!pending.length && !decisions.length) return '';
   const latest = decisions[decisions.length - 1];
+  /* Weak18-C: the header tells the truth about money held. Reserved study
+     fees were invisible here and the withdraw button called them a fee
+     that would not come back; both now name the reserved amount, in the
+     money it was reserved in, and its refund. */
+  const reserved = pending.filter(a => a.reservedPlayer > 0);
+  const reservedWords = reserved.map(a => `${esc(formatMoney(a.reservedPlayer, a.reservedCountry || S.country))} reserved`).join(' · ');
   return `
     <div class="card">
       <div class="section-head">
         <h3>Your visa applications and decisions</h3>
-        <span class="hud-pill">${pending.length ? `${pending.length} waiting · ` : ''}${decisions.length} decision${decisions.length === 1 ? '' : 's'} on record</span>
+        <span class="hud-pill">${pending.length ? `${pending.length} waiting · ` : ''}${reservedWords ? `${reservedWords} · ` : ''}${decisions.length} decision${decisions.length === 1 ? '' : 's'} on record</span>
       </div>
-      ${pending.map(a => `<div class="muted" style="line-height:1.7;margin-bottom:8px"><strong>Waiting:</strong> ${esc(a.label)} — ${a.decisionDate
+      ${pending.map(a => `<div class="muted" style="line-height:1.7;margin-bottom:8px"><strong>Waiting:</strong> ${esc(a.label)}${a.studyMajorLabel ? ` · ${esc(a.studyMajorLabel)}` : ''}${a.studyCity ? ` · ${esc(a.studyCity)}` : ''} — ${a.decisionDate
         ? `decision due ${esc(a.decisionDate)} (${a.monthsLeft === 0 ? 'this month' : `about ${a.monthsLeft} month${a.monthsLeft === 1 ? '' : 's'} left`}${a.interview ? ', interview first' : ''}).`
         : 'no decision date is on the record, so it is decided when time next moves.'} You do not hold it until the decision lands.
-        <button class="btn btn-sm" data-action="withdraw-visa" data-key="${esc(a.key || '')}">Withdraw ${esc(/^application$/i.test(a.label) ? 'Visa application' : /application$/i.test(a.label) ? a.label : a.label + ' application')} (fee not returned)</button></div>`).join('')}
+        ${a.reservedPlayer > 0 ? `<br><strong>Reserved:</strong> ${esc(formatMoney(a.reservedPlayer, a.reservedCountry || S.country))}${a.funding === 'parents' ? ' from your family\'s savings' : a.funding === 'loan' ? ' from your student loan (still owed)' : ' from your money'}, held while the decision is made and refunded if the move does not go ahead.` : ''}
+        <button class="btn btn-sm" data-action="withdraw-visa" data-key="${esc(a.key || '')}">Withdraw ${esc(/^application$/i.test(a.label) ? 'Visa application' : /application$/i.test(a.label) ? a.label : a.label + ' application')} (${a.reservedPlayer > 0 ? 'reserved money refunded' : 'fee not returned'})</button></div>`).join('')}
       ${decisions.length ? `<details class="tap-section" data-panel="visa-decisions"><summary><span>Decisions on your record</span><span class="hud-pill">${decisions.length} decision${decisions.length === 1 ? '' : 's'} · latest: ${esc(visaDecisionLabel(latest))} — ${esc(visaOutcomeWords(latest))}, ${esc(visaDecisionDateWords(latest))} · tap to open</span></summary>
         <div class="muted" style="line-height:1.7">${[...decisions].reverse().map(d => `<div><strong>${esc(visaDecisionLabel(d))}:</strong> ${esc(visaOutcomeWords(d))}${d.reason ? ` — ${esc(d.reason)}` : ''} (${esc(visaDecisionDateWords(d))}).</div>`).join('')}</div>
       </details>` : ''}
@@ -7993,6 +8002,13 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
         </div>
       </div>
       ${!passOk ? `<p class="muted" style="margin:6px 0 10px">Your passport is expired. Renew it in Passports &amp; Legal Status above; the channels below are paused until then.</p>` : ''}
+      ${/* Weak18-C: the kafala route in full, before a fee is taken. The
+           cards showed a fee and a pay multiplier only; what sponsorship
+           means, the wait, the flight, the family pay line and the way
+           out were nowhere on the page. */''}
+      <details class="tap-section" data-panel="gulf-kafala"><summary><span>How kafala works</span><span class="hud-pill">sponsor, family, leaving · tap to open</span></summary>
+      <p class="muted" style="line-height:1.7">How kafala works here: the firm that hires you is also your sponsor, and your ${gulfTarget === 'sau' ? 'Iqama' : 'employment residence visa'} lasts two years, renewable while the job lasts. Pay is tax-free; housing, flights home, medical insurance, hours and leave are in the contract offers you read before accepting, and they differ by sponsor. Bringing your family needs pay of at least ${esc(formatMoney(gulfFamilyThreshold(S, gulfTarget), gulfTarget))}/mo. Applying lodges papers for some weeks; offers then come back for you to accept or refuse, and the flight (${esc(formatMoney(Math.round(convertCurrency(480, 'usa', S.country, S.year)), S.country))} modelled) is paid only when you accept. Leaving the job ends the sponsorship into 60 days to find a new sponsor or leave, with end-of-service money for the years served. Changing employer needs a sponsor transfer, which the current sponsor may refuse. Years here do not make you a citizen.</p>
+      </details>
       <details class="tap-section" data-panel="gulf-visas"><summary><span>See the ${GULF_ENTRY_CHANNELS.length} ways in</span><span class="hud-pill">${gulfTarget === 'sau' ? 'Saudi Arabia' : 'UAE'} · ${gulfOpenCount} of ${GULF_ENTRY_CHANNELS.length} open · tap to open</span></summary>
       ${GULF_ENTRY_CHANNELS.map((ch, chi) => {
         const fee = ch.upfrontFeeUsd2026 > 0 ? formatMoney(Math.round(convertCurrency(ch.upfrontFeeUsd2026, 'usa', S.country, S.year)), S.country) : 'No Fee';
@@ -8001,14 +8017,20 @@ function renderGulfMigrationSubtabHtml(S, uiState) {
 ${/* v405 GULF CARDS (mine, disclosed): kafala channel rows become cards. Fee, salary multiplier and scam risk are the catalog's own;
             the scam warning keeps its ⚠ and percentage verbatim. Chip YOU LIVE HERE when already resident, else OPEN. */''}
           ${examCardHtml({
-            title: ch.label,
-            facts: `→ ${gulfTarget === 'sau' ? 'Riyadh / Jeddah' : 'Dubai / Abu Dhabi'}${ch.scamRisk > 0 ? ` · ⚠ ${Math.round(ch.scamRisk * 100)}% Scam Risk` : ''}`,
+            title: gulfChannelLabel(ch, S.year),
+            facts: `→ ${gulfTarget === 'sau' ? 'Riyadh / Jeddah' : 'Dubai / Abu Dhabi'} · sponsor is your employer${ch.id === 'free_visa' ? ' · paper sponsor: no wage, no housing, no insurance until a real employer takes over' : ''}${ch.scamRisk > 0 ? ` · ⚠ ${Math.round(ch.scamRisk * 100)}% Scam Risk` : ''}`,
             figs: [['UPFRONT', esc(fee)], ['PAY MULT', ch.salaryMult > 0 ? `${ch.salaryMult}×` : 'Freelance Hustle']],
             chip: S.country === gulfTarget ? ['#8A857A', 'YOU LIVE HERE'] : !passOk ? ['#B03A2E', 'PASSPORT EXPIRED'] : lock ? ['#8A5A00', 'LOCKED'] : ['#2F6B4F', 'OPEN'],
             btn: `<button class="btn btn-primary btn-sm" data-action="apply-gulf" data-dest="${gulfTarget}" data-channel="${ch.id}" ${lock ? 'disabled' : ''}>Apply</button>
             ${/* The expired-passport notice above the fold already says it once. */
               lock && !(!passOk && lock.startsWith('Your passport is expired')) ? lockReason(lock) : ''}`,
-            reqs: []
+            reqs: [
+              ...(ch.reqDegree ? [{ met: S.education.degrees.length > 0, text: S.education.degrees.length ? 'University degree held' : 'University degree (Education tab)' }] : []),
+              ...(ch.reqEmployed ? [{ met: !!S.career.employed, text: S.career.employed ? 'In a job now' : 'In a job now (Career tab)' }] : []),
+              ...(ch.reqExpatContact ? [{ met: !lock || !/friend or relative/.test(lock), text: `Friend or relative living in ${gulfTarget === 'sau' ? 'Saudi Arabia' : 'the UAE'}` }] : []),
+              ...(ch.minExpYears ? [{ met: (S.career.yearsExperience || 0) >= ch.minExpYears, text: `${ch.minExpYears} year${ch.minExpYears === 1 ? '' : 's'} of work (you have ${S.career.yearsExperience || 0})` }] : []),
+              { met: passOk, text: passOk ? 'Valid passport' : 'Valid passport (Passports & Legal Status above)' },
+            ]
           })}
         `;
       }).join('')}
@@ -8029,22 +8051,31 @@ function renderStudyAbroadHtml(S,uiState){
  const unis=abroadUniversities(S,dest),uniId=unis.some(u=>u.id===uiState.studyUni)?uiState.studyUni:unis[0]?.id;
  const level=uiState.studyLevel||'bachelor',majorId=uiState.studyMajor||'cs',funding=uiState.studyFunding||'self';
  const q=studyAbroadQuote(S,dest,{uniId,level,majorId,funding});
+ const pending=pendingApplicationsView(S).find(a=>a.key==='study_abroad');
  const field=(title,key,value,options)=>`<label style="display:grid;gap:5px;font-size:.84rem">${title}<select class="filter-select" data-filter="${key}" style="width:100%;max-width:100%">${options.map(o=>`<option value="${esc(o.id)}" ${o.id===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
- return `<div class="card"><h3>Study abroad</h3><p class="muted"><span title="Estimated university fees and permit rules; no guaranteed admission or residency." aria-label="Information">ⓘ</span></p>
+ /* Weak18-C: panel state is the application's state. While a decision is
+    waiting the panel says so, names the reserved money and locks the
+    button with that reason (the quote carries the same lock); the button
+    no longer says "Pay and move" for a route that reserves fees and waits
+    weeks for a visa. The subject picker marks subjects this university
+    does not teach, and the loan funding the quote already supports is
+    offered. */
+ return `<div class="card"><div class="section-head"><h3>Study abroad</h3><span class="hud-pill">${pending?`Application waiting${pending.reservedPlayer>0?` · ${esc(formatMoney(pending.reservedPlayer,pending.reservedCountry||S.country))} reserved`:''}`:q.ok?'Ready':'Not ready'}</span></div><p class="muted"><span title="Estimated university fees and permit rules; no guaranteed admission or residency." aria-label="Information">ⓘ</span></p>
+ ${pending?`<p class="muted"><strong>Waiting:</strong> ${esc(pending.label)}${pending.studyMajorLabel?` · ${esc(pending.studyMajorLabel)}`:''}${pending.studyOriginCity?`, from ${esc(pending.studyOriginCity)}`:''}${pending.decisionDate?` · decision due ${esc(pending.decisionDate)}`:''}.${pending.reservedPlayer>0?` <strong>Reserved:</strong> ${esc(formatMoney(pending.reservedPlayer,pending.reservedCountry||S.country))}, refunded if the move does not go ahead.`:''} Withdraw it in Your visa applications above to apply somewhere else.</p>`:''}
  <div style="display:grid;gap:10px;margin:14px 0">
  ${field('Country','studyDest',dest,COUNTRY_IDS.filter(c=>c!==S.country).map(c=>({id:c,label:getCountry(c).name})))}
  ${field('University','studyUni',uniId,unis.map(u=>({id:u.id,label:u.name})))}
  ${field('Level','studyLevel',level,ABROAD_LEVELS)}
- ${field('Subject','studyMajor',majorId,MAJORS.filter(m=>ABROAD_SUBJECTS.includes(m.id)).map(m=>({id:m.id,label:majorLabelFor(m,S.year)})))}
- ${field('Funding','studyFunding',funding,[{id:'self',label:'My cash + savings'},{id:'parents',label:'My parents’ savings'},{id:'scholarship',label:'Help with university fees given'}])}</div>
- <p><strong>${q.years} year${q.years===1?'':'s'}</strong> · ${esc(formatMoney(q.annualDest,dest))}/year · ${esc(q.feeStatus)}</p><p class="muted">${q.visaRequired?'You need a student permit.':'You are a citizen there: no student visa, and no living-cost money held aside.'} </p>
+ ${field('Subject','studyMajor',majorId,MAJORS.filter(m=>ABROAD_SUBJECTS.includes(m.id)).map(m=>({id:m.id,label:majorLabelFor(m,S.year)+(q.uni&&!uniSupportsMajor(q.uni.name,m.id)?' (not here)':'')})))}
+ ${field('Funding','studyFunding',funding,[{id:'self',label:'My cash + savings'},{id:'parents',label:'My parents’ savings'},{id:'scholarship',label:'Help with university fees given'},{id:'loan',label:'Student loan'}])}</div>
+ <p><strong>${q.years} year${q.years===1?'':'s'}</strong> · ${esc(formatMoney(q.annualDest,dest))}/year · ${esc(q.feeStatus)}</p><p class="muted">${q.visaRequired?`You need a ${esc(q.visaName)}: confirmation first, decision weeks later; stay until it lands.`:'You are a citizen there: no student visa, and no living-cost money held aside.'} </p>
  <p class="muted">${level==='bachelor'?'First year prepaid; later university fees billed monthly or renewed by parents.':'Full course university fees prepaid; no further monthly university fees.'} Living costs billed monthly · No money to live on</p>
- <div style="background:#f7f3e7;padding:12px;border-radius:10px;font-size:.84rem;line-height:1.8">University fees due now: ${esc(formatMoney(q.tuitionDest,dest))}<br>Maintenance money held safely aside: ${esc(formatMoney(q.blockedDest,dest))}${q.blockedDest?' (released over 12 months)':''}<br>Travel and permit budget: ${esc(formatMoney(q.costsDest,dest))}<br><strong>Pay now: about ${esc(aboutMoney(q.totalPlayer,S.country))}</strong><br>Cash you must have in all: about ${esc(aboutMoney(q.requiredPlayer||Math.max(q.totalPlayer,q.proofPlayer),S.country))}${q.loanPrincipalPlayer?`<br>Estimated student loan: ${esc(formatMoney(q.loanPrincipalPlayer,S.country))} at 6%, deferred while studying`:''}<br>Selected source holds: ${esc(formatMoney(q.available,S.country))}</div>
+ <div style="background:#f7f3e7;padding:12px;border-radius:10px;font-size:.84rem;line-height:1.8">University fees due now: ${esc(formatMoney(q.tuitionDest,dest))}<br>Maintenance money held safely aside: ${esc(formatMoney(q.blockedDest,dest))}${q.blockedDest?' (released over 12 months)':''}<br>Travel and permit budget: ${esc(formatMoney(q.costsDest,dest))}<br><strong>${q.visaRequired?'Reserved when you apply':'Pay now'}: about ${esc(aboutMoney(q.totalPlayer,S.country))}</strong>${q.visaRequired?' (refundable until you move)':''}<br>Cash you must have in all: about ${esc(aboutMoney(q.requiredPlayer||Math.max(q.totalPlayer,q.proofPlayer),S.country))}${q.loanPrincipalPlayer?`<br>Estimated student loan: ${esc(formatMoney(q.loanPrincipalPlayer,S.country))} at 6%, deferred while studying`:''}<br>Selected source holds: ${esc(formatMoney(q.available,S.country))}</div>
 
  ${!q.ok?`<p class="text-bad">${esc(q.reason)}</p>`:''}
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="apply-study-abroad" data-dest="${dest}" data-uni="${uniId||''}" data-major="${majorId}" data-level="${level}" data-funding="${funding}" ${q.ok?'':'disabled'}>Pay and move to study</button>${q.ok?'':lockReason(q.reason)}
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="apply-study-abroad" data-dest="${dest}" data-uni="${uniId||''}" data-major="${majorId}" data-level="${level}" data-funding="${funding}" ${q.ok?'':'disabled'}>${pending?'Application already waiting':q.visaRequired?'Reserve fees and apply':'Pay and move to study'}</button>${q.ok?'':lockReason(q.reason)}
  <button class="btn btn-sm" data-action="apply-overseas-scholarship" data-dest="${dest}" data-level="${level}" ${overseasScholarshipLock(S,dest,level)?'disabled':''}>Ask for help with university fees</button>${overseasScholarshipLock(S,dest,level)?lockReason(overseasScholarshipLock(S,dest,level)):''}</div>
- <p>University fees award · Score 85+ · Smarts 75+ · English</p></div>`;
+ <p>Fees · 85+ score · 75+ Smarts · IELTS (Education tab → Language Certifications)</p></div>`;
 }
 
 function renderGlobalMigrationSubtabHtml(S,uiState={}) {
