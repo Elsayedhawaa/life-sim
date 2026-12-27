@@ -25,6 +25,8 @@ const resident = (country, kind, months) => {
   S.legal.citizenships = ['egy'];
   S.legal.residency = { kind, country, permitName: 'Residence permit', sinceYear: 2018, expiresYear: 2030, legalMonths: months, studentMonths: 0 };
   S.legal.passports = [{ country: 'egy', issuedYear: 2023, expiresYear: 2030, renewals: 1 }];
+  S.education.languages = ['Arabic', 'Dutch (B1)', 'Turkish (B1)']; /* weak21: naturalisation language gate, recorded */
+  S.career.employed = true; S.career.job = { title: 'Clerk', monthlyGross: 3000 }; /* weak21: self-support gate */
   return S;
 };
 

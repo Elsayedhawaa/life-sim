@@ -70,7 +70,7 @@ const turnResult = await import('../src/ui/turnResult.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2570, `2570 balance probes (2250 base + 96 weak18-e), got ${probes.length}`);
+assert.equal(probes.length, 2682 /* weak21-on-main repin: 2570 -> 2682, +112 weak21-e probes, measured runBalanceProbes 2682 total 2680 pass, 2 named cafe reds */, `2682 balance probes (2250 base + 96 weak18-e), got ${probes.length}`);
 const EXPECTED_FAILS = [
   /* Weak18-on-main measured 2026-12-27 on main dc69071a + weak18:
      2346 probes, 2344 pass. The 25 overdraft/rent-arrears stack reds

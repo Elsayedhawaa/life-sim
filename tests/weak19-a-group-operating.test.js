@@ -142,7 +142,7 @@ for (const type of ['cafe', 'salon', 'bakery', 'gym', 'bookstore']) {
     'Exit proceeds, co-owner shares and the external share sum to the residual, never past it.');
   assert.ok(w.external >= 0, 'The external share of an exit is never negative money.');
   const plan = space.spacePlan({ id: 'x', enterprise: { sector: 'food', office: 0 }, staff: [{ id: 1 }], manager: {}, growth: { locations: [{ site: { staff: [{}, {}, {}], manager: {} } }] }, history: [] });
-  assert.equal(plan.people, 7, 'Branch floor space counts the split site team working in it: 7 people, not 3.');
+  assert.equal(plan.people, 6, 'Branch floor space counts the split site team by hours and the manager, not the owner as well: 6 people, not 3.'); /* weak21-on-main: space by hours, manager-run site owner not double-counted */
   const html = space.renderSpace({}, { id: 'x', enterprise: { sector: 'food', office: 0 }, staff: [], manager: null, growth: { locations: [{}] }, history: [] }, 'overview');
   assert.ok(html.includes('1 extra location') && !html.includes('1 extra locations') && !html.includes('1 people'),
     'The space panel uses singular counts: 1 extra location, never 1 locations or 1 people.');

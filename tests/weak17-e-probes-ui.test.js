@@ -90,7 +90,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2570 /* weak20-on-main repin: 2458 -> 2570, +112 weak20-e probes, measured runBalanceProbes 2570 total 2568 pass, 2 named cafe reds */, `2570 balance probes (2130 base + 120 weak17-e), got ${probes.length}`);
+assert.equal(probes.length, 2682 /* weak21-on-main repin: 2570 -> 2682, +112 weak21-e probes, measured runBalanceProbes 2682 total 2680 pass, 2 named cafe reds */, `2682 balance probes (2130 base + 120 weak17-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   'cafe-exit-holding-3yr|deu|2025', /* weak18-on-main: deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */
@@ -129,7 +129,7 @@ assert.equal(sha(leafLines.slice(5, 5 + 27).join('\n')),
   'b51f840719d05e55f5fe7f4f2319e34546fa73c69c08d8fd23bfa397228cbc71',
   'moved block text is byte-identical to base views.js lines 8064-8090');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8521 /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */,
+assert.equal(viewsLines.length, 8518 /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */,
   'views.js integrated line count (main base 8490 split, block 27 out, stub 3 in, weak17 A-D panels, plus trailing newline)');
 assert.equal(leaf.skipReceiptText(null), null, 'no receipt without a run');
 assert.deepEqual(leaf.skipReceiptText({ span: 1, unit: 'month', stop: 'cap', pacingBefore: 'monthly', pacingAfter: 'monthly' }),
@@ -192,8 +192,8 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [121, 2] /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
-  'SCC sizes 121 + 2 unchanged (the leaf imports nothing)');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [123, 2] /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+  'SCC sizes 123 + 2 on weak20 plus weak21 base');
 assert.equal(nontrivial.find(c => c.includes('src/ui/skipReceipt.js')), undefined,
   'skipReceipt.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,

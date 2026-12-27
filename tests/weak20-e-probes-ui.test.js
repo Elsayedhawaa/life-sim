@@ -77,7 +77,7 @@ const dec = await import('../src/systems/businessDecisions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2570, `2570 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
+assert.equal(probes.length, 2682 /* weak21-on-main repin: 2570 -> 2682, +112 weak21-e probes, measured runBalanceProbes 2682 total 2680 pass, 2 named cafe reds */, `2682 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   'leverage-cafe-settled|sau|2025',
@@ -108,8 +108,8 @@ assert.equal(leaf.homeNameFor({ housing: { currentHomeName: 'Family Home', evict
   'Family Home (After Forcing out)', 'leaf adds the suffix only from the record');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/homeWording.js'), 'utf8')),
   'homeWording leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8520,
-  'views.js is 8520 lines on main plus weak20 (wc -l measured; integrated tree was 8510)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8517 /* weak21-on-main repin: 8520 -> 8517 measured */,
+  'views.js is 8517 lines on main plus weak20 plus weak21 (wc -l measured; integrated tree was 8510)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');

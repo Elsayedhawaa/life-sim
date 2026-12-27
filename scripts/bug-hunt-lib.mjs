@@ -60,6 +60,9 @@ const legacy = await import('../src/systems/businessLegacy.js');
 const construction = await import('../src/systems/companyConstruction.js');
 const carBreakdowns = await import('../src/systems/carBreakdowns.js');
 const carResale = await import('../src/systems/carResale.js');
+const bizOps = await import('../src/systems/businessOperations.js');
+const careerMarket = await import('../src/systems/careerMarket.js');
+const usRet = await import('../src/systems/usRetirement.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -7961,6 +7964,422 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && S.oldAgeCare === null && !youngRes.ok,
         value: q.homeCarer.monthly,
         detail: `family care from an adult child in the country is quoted free and charges ${charged}; when the carer moves abroad the daily care ends instead of running free for ever (paid care would be ${q.homeCarer.monthly}/mo); a healthy 45-year-old is refused a care home (${youngRes.msg})` };
+    });
+  }
+
+  /* ---- Weak21 slice E expansion: citizenship (eligibility
+     gate, application quote=charge, ceremony grant and dual
+     nationality), company operating (marketing settled,
+     supplier unit cost, rota, premises and price), parenting
+     (nursery settled, club caps, child verbs, support and
+     the education fund) and retirement (drawdown settled,
+     pension top-up allowance, gifting conservation). 112
+     probes: fourteen families across the balance eight.
+     Settled clones where money settles; bands are identities
+     and bounded amounts, not exact pins, so the parallel
+     weak21 slices can move prices inside them. Where a
+     country records no citizenship-by-residence route
+     (Egypt, Saudi Arabia on this tree) the probe judges the
+     refusal, not a grant the game does not offer. */
+  const citFixture = (country, months) => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+    const origin = country === 'egy' ? 'usa' : 'egy';
+    S.legal.citizenships = [origin];
+    S.legal.passports = [{ country: origin, issuedYear: 2023, expiresYear: 2033 }];
+    S.legal.residency = { ...S.legal.residency, kind: 'permanent_resident',
+      legalMonths: months, studentMonths: 0,
+      yearsInCountryLegally: Math.floor(months / 12) };
+    /* Weak21-A truth: the fixture is a qualified resident — recorded
+       language at B1 and a job — so the probe judges the residence
+       gate, not the language/self-support refusals (weak21-a test). */
+    S.education = { ...(S.education || {}),
+      languages: ['Arabic B1', 'English B1', 'German B1', 'Japanese B1', 'Hindi B1', 'Portuguese B1'] };
+    S.career.employed = true;
+    S.career.job = { id: 'probe-job', employer: 'Probe', monthlyGross: balBasket(S) * 4 };
+    return S;
+  };
+  const kidFixture = (S, age, id = 'probe_kid') => {
+    S.people[id] = { id, firstName: 'Kid', familyName: 'Probe', fullName: 'Kid Probe',
+      age, alive: true, gender: 'f', role: 'child', residenceCountry: S.country,
+      nationality: S.country, citizenships: [S.country], city: S.city,
+      parentIds: ['player'], vitals: { health: 70, happiness: 60, smarts: 50, stress: 20 },
+      rel: { affection: 60, trust: 60, respect: 60 } };
+    S.relations.childIds = [id];
+    return S.people[id];
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('citizenship-eligibility-gate', country, 2025, () => {
+      const probeS = citFixture(country, 0);
+      const years = visa.citizenshipEligibility(probeS).citizenshipYears;
+      const at = visa.citizenshipEligibility(citFixture(country, years * 12));
+      const below = visa.citizenshipEligibility(citFixture(country, years * 12 - 1));
+      const studentS = citFixture(country, 0);
+      studentS.legal.residency.studentMonths = years * 24;
+      const student = visa.citizenshipEligibility(studentS);
+      const citizenS = citFixture(country, years * 12);
+      citizenS.legal.citizenships = [country];
+      const citizen = visa.citizenshipEligibility(citizenS);
+      const expiredS = citFixture(country, years * 12);
+      expiredS.legal.passports = [{ country: expiredS.legal.citizenships[0], issuedYear: 2010, expiresYear: 2020 }];
+      const expired = visa.citizenshipEligibility(expiredS);
+      const noRoute = /No citizenship-by-residence route/.test(at.reason);
+      return { pass: at.fee > 0 && at.fee <= balBasket(probeS) * 12
+          && (noRoute ? !at.ok && !below.ok && !student.ok
+            : at.ok && !below.ok && student.ok && student.countedMonths === years * 12
+              && !citizen.ok && !expired.ok),
+        value: f2(at.fee / balBasket(probeS)),
+        detail: noRoute
+          ? `no citizenship-by-residence route is recorded here, so ${years * 12} counted months still refuse (${at.reason}); the quoted fee ${at.fee} (${f2(at.fee / balBasket(probeS))} baskets, band at most 12) is never charged on a route that does not exist`
+          : `${years} counted years opens citizenship and one month short does not (${below.reason}); ${years * 24} student months count half to the same ${student.countedMonths}; already a citizen and an expired passport both refuse; fee ${at.fee} (${f2(at.fee / balBasket(probeS))} baskets, band at most 12, modelled)` };
+    });
+    probe('citizenship-apply-quote-charge', country, 2025, () => {
+      const years = visa.citizenshipEligibility(citFixture(country, 0)).citizenshipYears;
+      const S = citFixture(country, years * 12);
+      const e = visa.citizenshipEligibility(S);
+      const c0 = S.money.cash;
+      const ap = visa.applyCitizenship(S);
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = visa.applyCitizenship(S);
+      const poor = citFixture(country, years * 12);
+      poor.money.cash = e.fee - 1;
+      const poorRes = visa.applyCitizenship(poor);
+      return { pass: e.ok
+          ? ap.ok && charged === e.fee && !again.ok && S.money.cash === c1
+            && !poorRes.ok && poor.money.cash === e.fee - 1
+          : !ap.ok && charged === 0 && !again.ok && !poorRes.ok,
+        value: e.fee,
+        detail: e.ok
+          ? `naturalisation fee quoted ${e.fee} charged ${charged} exact; applying again while the first is processed is refused free (${again.msg}); one unit short of the fee is refused free`
+          : `no route recorded here, so applying is refused free (${ap.msg}) and no fee is taken` };
+    });
+    probe('citizenship-grant-dual', country, 2025, () => {
+      const years = visa.citizenshipEligibility(citFixture(country, 0)).citizenshipYears;
+      const S = citFixture(country, years * 12);
+      const origin = S.legal.citizenships[0];
+      const e = visa.citizenshipEligibility(S);
+      if (!e.ok) return { pass: !visa.applyCitizenship(S).ok && S.legal.citizenships.length === 1,
+        value: 0, detail: `no route recorded here: no ceremony can be booked and the ${origin} citizenship stands alone (${e.reason})` };
+      kidFixture(S, 10);
+      S.people.probe_kid.citizenships = [origin];
+      S.legal.citizenshipCeremony = { country, at: S.year * 12 + S.month };
+      const scene = visa.buildMonthlyResidencyScene(S,
+        { type: 'ceremony', country, year: S.year, month: S.month });
+      const declineS = clone(S);
+      const declineScene = visa.buildMonthlyResidencyScene(declineS,
+        { type: 'ceremony', country, year: S.year, month: S.month });
+      declineScene.choices[2].effect(declineS);
+      scene.choices[0].effect(S);
+      const again = visa.citizenshipEligibility(S);
+      const renounceRoute = (e.mustRenounce || []).includes(origin);
+      return { pass: S.legal.citizenships.includes(country)
+          && (renounceRoute ? !S.legal.citizenships.includes(origin)
+            : S.legal.citizenships.includes(origin))
+          && S.legal.residency.kind === 'citizen'
+          && S.legal.passports.some(p => p.country === country && p.expiresYear > S.year)
+          && S.people.probe_kid.citizenships.includes(country)
+          && !again.ok
+          && !declineS.legal.citizenships.includes(country)
+          && declineS.legal.residency.kind === 'permanent_resident',
+        value: S.legal.citizenships.length,
+        detail: `attending the ceremony grants ${country} citizenship and a passport while the ${origin} citizenship is ${renounceRoute ? 'given up, as this route does not allow dual nationality' : 'kept (dual nationality)'} (2025 rules, modelled), a resident child of 10 gains it too, and eligibility then reads already-a-citizen; declining on the clone grants nothing and leaves permanent residence unchanged` };
+    });
+    probe('company-marketing-settled', country, 2025, () => {
+      const { S, r, b } = tradeFixture(country, 'cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const spends = [];
+      const c0 = S.money.cash;
+      for (let i = 0; i < 3; i++) spends.push(bizOps.spendMarketing(S, b, 'radio'));
+      const charged = c0 - S.money.cash;
+      const poor = clone(S);
+      poor.money.cash = 0;
+      const poorRes = bizOps.spendMarketing(poor, poor.career.businesses[0], 'radio');
+      const base = tradeFixture(country, 'cafe');
+      const A = clone(base.S), B = clone(base.S);
+      const one = bizOps.spendMarketing(B, B.career.businesses[0], 'radio');
+      const gain = settleMonths(B, 2) - settleMonths(A, 2);
+      return { pass: spends.every(x => x.ok)
+          && charged === spends.reduce((n, x) => n + x.promisedNumbers.cost, 0)
+          && spends[1].promisedNumbers.revenueAdd <= spends[0].promisedNumbers.revenueAdd * 0.55
+          && spends[2].promisedNumbers.revenueAdd <= spends[0].promisedNumbers.revenueAdd * 0.3
+          && !poorRes.ok && poor.money.cash === 0
+          && one.ok && gain <= one.promisedNumbers.cost * 1.6
+          && gain >= -one.promisedNumbers.cost * 0.5,
+        value: f2(gain / one.promisedNumbers.cost),
+        detail: `three radio spends in a month charge ${charged} exact in total and promise ${spends.map(x => x.promisedNumbers.revenueAdd).join('/')} more takings (band diminishing to half, then a quarter); no cash is refused free; one spend settled over two months against doing nothing gains ${Math.round(gain)} on a cost of ${one.promisedNumbers.cost} (${f2(gain / one.promisedNumbers.cost)}x, band -0.5..1.6, capacity-bound, no repeat printer)` };
+    });
+    probe('company-supplier-unit-cost', country, 2025, () => {
+      const { S, r, b } = tradeFixture(country, 'consulting');
+      if (!r.ok) return { pass: false, value: null, detail: `consulting launch refused: ${r.msg}` };
+      const sups = bizOps.opsSuppliersFor(b);
+      const cheap = sups.reduce((a, x) => x.priceMult < a.priceMult ? x : a);
+      const dear = sups.reduce((a, x) => x.priceMult > a.priceMult ? x : a);
+      const c0 = S.money.cash;
+      const toCheap = bizOps.chooseSupplier(S, b, cheap.id);
+      const cheapCost = bizOps.opsUnitCost(S, b);
+      const repeat = bizOps.chooseSupplier(S, b, cheap.id);
+      const toDear = bizOps.chooseSupplier(S, b, dear.id);
+      const dearCost = bizOps.opsUnitCost(S, b);
+      const invalid = bizOps.chooseSupplier(S, b, 'no_such_supplier');
+      const cafe = tradeFixture(country, 'cafe');
+      const cafeSwitch = bizOps.chooseSupplier(cafe.S, cafe.b, bizOps.opsSuppliersFor(cafe.b)[0].id);
+      return { pass: toCheap.ok && toDear.ok && cheapCost > 0 && cheapCost < dearCost
+          && cheapCost >= dearCost * 0.6 && cheapCost <= dearCost * 0.9
+          && !repeat.ok && !invalid.ok && S.money.cash === c0
+          && !cafeSwitch.ok,
+        value: f2(cheapCost / dearCost),
+        detail: `switching the consultancy to ${cheap.name} prices a unit at ${cheapCost} against ${dearCost} from ${dear.name} (${f2(cheapCost / dearCost)}x, band 0.6-0.9: cheaper and less reliable, ${Math.round(cheap.reliability * 100)}% of deliveries against ${Math.round(dear.reliability * 100)}%); switching is free, choosing the same supplier again and an unlisted supplier refuse, and a catalogue cafe refuses this stock supplier instead of charging its goods twice` };
+    });
+    probe('company-rota-dayoff-overtime', country, 2025, () => {
+      const { S, r, b } = tradeFixture(country, 'cafe');
+      if (!r.ok || !(b.staff || []).length) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const emp = b.staff[0];
+      const morale0 = emp.morale;
+      const off = bizOps.giveDayOff(S, b, emp.id);
+      const offAgain = bizOps.giveDayOff(S, b, emp.id);
+      const overtimeSame = bizOps.setOvertime(S, b, emp.id);
+      const ghost = bizOps.giveDayOff(S, b, 'nobody');
+      const other = b.staff[1];
+      const overtime = other ? bizOps.setOvertime(S, b, other.id) : { ok: false, msg: 'one person on staff' };
+      return { pass: off.ok && off.lostSales > 0 && off.lostSales <= b.monthlyRev * 0.1
+          && emp.morale === Math.min(100, morale0 + 8)
+          && !offAgain.ok && !overtimeSame.ok && !ghost.ok
+          && (overtime.ok ? overtime.cost > 0 && overtime.revenueAdd > 0 : /turned away|already|day off/.test(overtime.msg)),
+        value: f2(off.lostSales / b.monthlyRev),
+        detail: `a day off for ${emp.name} costs ${off.lostSales} in lost sales (${f2(off.lostSales / b.monthlyRev)} of monthly takings ${b.monthlyRev}, band at most a tenth) and lifts morale by 8; a second day off, overtime on the same person and a stranger all refuse; overtime for a colleague ${overtime.ok ? `costs ${overtime.cost} to win back ${overtime.revenueAdd} of turned-away trade` : `refuses where no trade was turned away (${overtime.msg})`}` };
+    });
+    probe('company-premises-maintain-price', country, 2025, () => {
+      const { S, r, b } = tradeFixture(country, 'cafe');
+      if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
+      const c0 = S.money.cash;
+      const fix = bizOps.maintainPremises(S, b);
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const fixAgain = bizOps.maintainPremises(S, b);
+      const item = bizOps.operationsCatalogue(b).items[0];
+      const up = bizOps.setPrice(S, b, item.id, 'up');
+      const std = bizOps.setPrice(S, b, item.id, 'std');
+      const bad = bizOps.setPrice(S, b, 'no_such_item', 'up');
+      return { pass: fix.ok && charged > 0 && charged <= b.monthlyRev
+          && (b.premises?.conditionPct ?? 100) === 100
+          && !fixAgain.ok && S.money.cash === c1
+          && up.ok && up.promisedNumbers.ratio >= 1.05 && up.promisedNumbers.ratio <= 1.15
+          && std.ok && std.promisedNumbers.ratio === 1 && !bad.ok,
+        value: f2(charged / b.monthlyRev),
+        detail: `repairing the premises charges ${charged} (${f2(charged / b.monthlyRev)} of a month's takings, band at most one month) and restores condition to 100%; repairing again refuses free; raising ${item.label} prices it at ${f2(up.promisedNumbers.ratio)}x the usual and resetting returns it to exactly the usual price, both free; an unlisted item refuses` };
+    });
+    probe('parenting-nursery-settled', country, 2025, () => {
+      const mk = () => {
+        const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+        kidFixture(S, 3);
+        S.career.employed = true;
+        S.career.job = { id: 'probe-job', employer: 'Probe', monthlyGross: balBasket(S) * 4 };
+        return S;
+      };
+      const S = mk();
+      const tiers = ['minimal', 'standard', 'premium', 'luxury', 'organic']
+        .map(t => fam.childProgramQuote(S, 'probe_kid', 'nursery', t).cost);
+      const childcare = econ.childcareMonthlyCost(S).total;
+      const q = fam.childProgramQuote(S, 'probe_kid', 'nursery', 'standard');
+      const A = clone(S), B = clone(S);
+      const c0 = B.money.cash;
+      const en = fam.enrollChildInProgram(B, 'probe_kid', 'nursery', 'standard');
+      const charged = c0 - B.money.cash;
+      const again = fam.enrollChildInProgram(B, 'probe_kid', 'nursery', 'premium');
+      const covered = econ.childcareMonthlyCost(B).total;
+      const saving = settleMonths(B, 12) - settleMonths(A, 12);
+      const poor = mk();
+      poor.money.cash = q.cost - 1;
+      const poorRes = fam.enrollChildInProgram(poor, 'probe_kid', 'nursery', 'standard');
+      const old = mk();
+      old.people.probe_kid.age = 6;
+      const oldRes = fam.enrollChildInProgram(old, 'probe_kid', 'nursery', 'standard');
+      return { pass: tiers.every((x, i) => i === 0 || x > tiers[i - 1])
+          && childcare > 0 && en.ok && charged === q.cost && !again.ok
+          && covered === 0 && saving >= childcare * 12 * 0.9 && saving <= childcare * 12 * 1.1
+          && !poorRes.ok && poor.money.cash === q.cost - 1 && !oldRes.ok,
+        value: f2(saving / (childcare * 12)),
+        detail: `nursery tiers price ${tiers.join('/')} rising; standard quoted ${q.cost} charged ${charged} exact (modelled), a second place the same year refuses, and the monthly childcare bill of ${childcare} stops for the covered child; settled a year against doing nothing the covered clone saves ${Math.round(saving)} (${f2(saving / (childcare * 12))}x twelve childcare bills, band 0.9-1.1, the bill is not charged twice); one unit short and a six-year-old both refuse free` };
+    });
+    probe('parenting-club-caps', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      kidFixture(S, 8);
+      const rows = [];
+      let allOk = true;
+      for (const club of ['coding', 'robotics']) {
+        const q = fam.childProgramQuote(S, 'probe_kid', 'club', club);
+        const c0 = S.money.cash;
+        const res = fam.enrollChildInProgram(S, 'probe_kid', 'club', club);
+        const ok = res.ok && c0 - S.money.cash === q.cost
+          && q.effect.smarts <= 6 && q.effect.happiness <= 8;
+        if (!ok) allOk = false;
+        rows.push(`${q.label} quote ${q.cost}/charged ${c0 - S.money.cash}`);
+      }
+      const c1 = S.money.cash;
+      const third = fam.enrollChildInProgram(S, 'probe_kid', 'club', 'game_dev');
+      const repeat = fam.enrollChildInProgram(S, 'probe_kid', 'club', 'coding');
+      const young = clone(S);
+      young.people.probe_kid.age = 3;
+      young.people.probe_kid.clubTerms = [];
+      const youngRes = fam.enrollChildInProgram(young, 'probe_kid', 'club', 'coding');
+      const era = clone(S);
+      era.year = 1990;
+      era.people.probe_kid.clubTerms = [];
+      const eraRes = fam.enrollChildInProgram(era, 'probe_kid', 'club', 'coding');
+      return { pass: allOk && !third.ok && !repeat.ok && S.money.cash === c1
+          && !youngRes.ok && !eraRes.ok,
+        value: rows.length,
+        detail: `${rows.join('; ')} (modelled, effects capped at smarts +6 and happiness +8 a term); a third club the same year and the same club again both refuse free, so a child's week is not stacked; a three-year-old and coding club in 1990 both refuse (${eraRes.msg})` };
+    });
+    probe('parenting-verbs-once', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      kidFixture(S, 8);
+      S.player.vitals.smarts = 80;
+      const kid = S.people.probe_kid;
+      const play = fam.playWithChild(S, 'probe_kid');
+      const teach = fam.teachChild(S, 'probe_kid');
+      const outingQuote = fam.childOutingCostLocal(S);
+      const c0 = S.money.cash;
+      const outing = fam.takeChildOut(S, 'probe_kid');
+      const charged = c0 - S.money.cash;
+      const homework = fam.helpChildWithHomework(S, 'probe_kid');
+      const repeats = [fam.playWithChild(S, 'probe_kid'), fam.teachChild(S, 'probe_kid'),
+        fam.takeChildOut(S, 'probe_kid'), fam.helpChildWithHomework(S, 'probe_kid')];
+      const abroad = clone(S);
+      abroad.people.probe_kid.residenceCountry = country === 'egy' ? 'usa' : 'egy';
+      abroad.cooldowns = {};
+      const abroadRes = fam.playWithChild(abroad, 'probe_kid');
+      const adultKid = clone(S);
+      adultKid.people.probe_kid.age = 20;
+      adultKid.cooldowns = {};
+      const adultRes = fam.helpChildWithHomework(adultKid, 'probe_kid');
+      return { pass: play.ok && teach.ok && outing.ok && homework.ok
+          && charged === outingQuote && outingQuote > 0
+          && outingQuote <= balBasket(S)
+          && kid.vitals.smarts === 56 && kid.homeworkHelped === 1
+          && repeats.every(x => !x.ok) && S.money.cash === c0 - charged
+          && !abroadRes.ok && !adultRes.ok,
+        value: f2(outingQuote / balBasket(S)),
+        detail: `playing, teaching and homework (smarts 50 to 56, the modelled yearly parenting ceiling) and a day out quoted ${outingQuote} charged ${charged} exact (${f2(outingQuote / balBasket(S))} baskets, band at most one) each land once; all four repeats the same month refuse free, so attention cannot be farmed in a loop; a child abroad and homework for a twenty-year-old both refuse` };
+    });
+    probe('parenting-support-education-fund', country, 2025, () => {
+      const rows = [];
+      let allOk = true;
+      for (const kind of ['visit', 'gift', 'education']) {
+        const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+        kidFixture(S, 10);
+        const cost = fam.childSupportActionCost(S, kind);
+        const c0 = S.money.cash;
+        const res = fam.supportChildAfterSeparation(S, 'probe_kid', kind);
+        const fund = S.people.probe_kid.educationFund?.balance || 0;
+        const ok = res.ok && c0 - S.money.cash === cost
+          && (kind === 'education' ? fund === cost : fund === 0);
+        if (!ok) allOk = false;
+        rows.push(`${kind} quote ${cost}/charged ${c0 - S.money.cash}`);
+      }
+      const abroad = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      kidFixture(abroad, 10);
+      abroad.people.probe_kid.residenceCountry = country === 'egy' ? 'usa' : 'egy';
+      const abroadVisit = fam.supportChildAfterSeparation(abroad, 'probe_kid', 'visit');
+      const abroadGift = fam.supportChildAfterSeparation(abroad, 'probe_kid', 'gift');
+      const poor = balAdult(country, 0);
+      kidFixture(poor, 10);
+      const poorRes = fam.supportChildAfterSeparation(poor, 'probe_kid', 'gift');
+      return { pass: allOk && !abroadVisit.ok && abroadGift.ok && !poorRes.ok && poor.money.cash === 0,
+        value: fam.childSupportActionCost(abroad, 'education'),
+        detail: `${rows.join('; ')}: a visit is free, a gift and education savings charge their quotes exact, and the education money lands in the child's own fund, not back in spendable cash; a visit to a child abroad refuses while a gift still reaches them, and no cash refuses free` };
+    });
+    probe('retirement-drawdown-settled', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const basket = balBasket(S);
+      S.player.age = 70;
+      S.career.yearsExperience = 35;
+      S.career.employed = true;
+      S.career.job = { id: 'probe-job', employer: 'Probe', monthlyGross: basket * 4 };
+      const pen = careerMarket.ensurePension(S);
+      pen.pot = Math.round(basket) * 240;
+      pen.employeeTotal = pen.pot / 2;
+      pen.employerTotal = pen.pot / 2;
+      const retired = career.retireFromCareer(S);
+      const state = S.career.statePensionMonthly || 0;
+      const payout = careerMarket.payOutPensionPot(S);
+      const preview = usRet.retirementIncomePreview(S);
+      const repeat = careerMarket.payOutPensionPot(S);
+      const remaining0 = pen.paidOut.remaining;
+      settleMonths(S, 12);
+      const drawn = remaining0 - pen.paidOut.remaining;
+      const dry = clone(S);
+      dry.career.market.pension.paidOut.remaining = Math.floor(payout.monthlyTopUp / 2);
+      settleMonths(dry, 3);
+      return { pass: retired.ok && payout.monthlyTopUp === Math.round(basket)
+          && preview.private === payout.monthlyTopUp
+          && preview.monthly === preview.state + preview.private
+          && repeat.monthlyTopUp === 0
+          && pen.paidOut.remaining >= remaining0 - payout.monthlyTopUp * 12 && pen.paidOut.remaining <= Math.round(remaining0 * 1.15)
+          && dry.career.market.pension.paidOut.remaining === 0
+          && dry.career.privateDrawdownMonthly === 0,
+        value: f2(state / basket),
+        detail: `retiring at 70 on a pot of ${pen.paidOut.pot} draws ${payout.monthlyTopUp}/mo (the pot over about twenty years, modelled, not income for life) beside a state pension of ${state} (${f2(state / basket)} baskets); the preview is state plus draw exact, paying the pot out again draws nothing, twelve settled months never take more than twelve draws off the pot (growth on the invested balance offsets part, and in a high-rate country can outweigh the draw, modelled), and a nearly dry pot stops drawing instead of printing` };
+    });
+    probe('retirement-topup-allowance', country, 2025, () => {
+      const S = balAdult(country, 0);
+      const basket = Math.round(balBasket(S));
+      S.money.savings = basket * 1000;
+      const pen = careerMarket.ensurePension(S);
+      const amt = basket * 10;
+      const top = careerMarket.topUpPrivatePension(S, amt);
+      const growth = careerMarket.applyPensionGrowth(S);
+      const capS = clone(S);
+      capS.money.savings = 1000000000000;
+      const capRes = careerMarket.topUpPrivatePension(capS, 100000000000);
+      const retiredS = clone(S);
+      retiredS.career.retired = true;
+      const retiredRes = careerMarket.topUpPrivatePension(retiredS, amt);
+      const minorS = clone(S);
+      minorS.player.age = 17;
+      const minorRes = careerMarket.topUpPrivatePension(minorS, amt);
+      const poorS = clone(S);
+      poorS.money.savings = amt - 1;
+      const poorRes = careerMarket.topUpPrivatePension(poorS, amt);
+      return { pass: top.ok && pen.pot === amt + growth
+          && S.money.savings === basket * 1000 - amt
+          && growth > 0 && growth <= amt * 0.02
+          && !capRes.ok && capS.money.savings === 1000000000000
+          && !retiredRes.ok && !minorRes.ok && !poorRes.ok,
+        value: f2(growth / amt),
+        detail: `a one-off top-up moves ${amt} from savings into the pot exact, with no employer match conjured; a month of growth adds ${growth} (${f2(growth / amt)} of the pot, band at most 2% a month, following the country's own deposit rate); a fortune over the modelled annual allowance, topping up while retired, at 17, and one unit short of savings all refuse free` };
+    });
+    probe('retirement-gifting-conservation', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      kidFixture(S, 25);
+      S.people.probe_kid.career = { savingsLocal: 0 };
+      const amt = Math.round(balBasket(S)) * 2;
+      const c0 = S.money.cash;
+      const gift = recv.givePersonalMoney(S, 'probe_kid', amt);
+      const giftCharged = c0 - S.money.cash;
+      const kidAfterGift = S.people.probe_kid.career.savingsLocal;
+      const bad = [recv.givePersonalMoney(S, 'probe_kid', -5),
+        recv.givePersonalMoney(S, 'nobody', amt),
+        recv.givePersonalMoney(S, 'probe_kid', S.money.cash + 1)];
+      const L = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      kidFixture(L, 25);
+      L.people.probe_kid.career = { savingsLocal: 0 };
+      const lc0 = L.money.cash;
+      const lend = recv.lendPersonalMoney(L, 'probe_kid', amt);
+      const lendCharged = lc0 - L.money.cash;
+      const lendAgain = recv.lendPersonalMoney(L, 'probe_kid', amt);
+      L.month = 3;
+      const lc1 = L.money.cash;
+      const settled = recv.settlePersonalReceivable(L, lend.loan.id, 0.5, true);
+      const repaid = L.money.cash - lc1;
+      return { pass: gift.ok && giftCharged === amt && kidAfterGift === amt
+          && bad.every(x => !x.ok) && S.money.cash === c0 - amt
+          && lend.ok && lendCharged === amt && !lendAgain.ok
+          && settled.ok && repaid === Math.ceil(amt / 2)
+          && lend.loan.balance === 0 && lend.loan.status === 'forgiven',
+        value: amt,
+        detail: `a gift of ${amt} leaves cash and lands in the child's savings exact, neither created nor taxed away in the move; a negative gift, a stranger and more than the cash in hand all refuse free; lending ${amt} books one open loan (a second to the same person refuses), half comes back exact and the forgiven half closes the loan at zero instead of paying twice` };
     });
   }
 

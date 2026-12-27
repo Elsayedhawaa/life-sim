@@ -140,8 +140,8 @@ assert.equal(nontrivial.find(c => c.includes('src/data/vacationCatalogue.js')), 
   'vacationCatalogue.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')), undefined,
   'megaCareerEduMedical.js is still outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 121,
-  'largest import SCC is 121 files (weak20 insuranceCompletion/transportMobility/tradesPostgrad joined the 118 base)');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 123 /* weak21-on-main repin: 121 -> 123 measured */,
+  'largest import SCC is 123 files (weak21 childDevelopment/retirementMoney joined the 121 base)');
 assert.equal(adj.get('src/data/vacationCatalogue.js').size, 0,
   'vacationCatalogue.js has zero outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
