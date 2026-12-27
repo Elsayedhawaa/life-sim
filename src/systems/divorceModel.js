@@ -136,8 +136,56 @@ export function settleChildSupportMonth(S,available){
     const ex=S.people[order.spouseId];
     if(ex&&!ex.alive){
       order.active=false;
+      /* Weak20-D: arrears already owed at the death are a claim on
+         the estate, not a line that sits on the record for ever.
+         Modelled settlement: savings first, then the divorce
+         pension, then divorce investments. If the player is the one
+         who owes, the estate collects from what the month can pay,
+         month by month until the arrears clear. Any remainder the
+         estate cannot cover is named, not silently forgiven. */
+      const arrearsLocal=Math.round(convertCurrency(Math.max(0,order.arrears||0),order.country,S.country,S.year));
+      let estateNote='';
+      if(arrearsLocal>0&&order.payer!=='player'&&!order.estateClaimSettledAt){
+        order.estateClaimSettledAt={year:S.year,month:S.month};
+        const exCountry=ex.residenceCountry||S.country;
+        ex.career??={};
+        let left=arrearsLocal;
+        const fromSavings=Math.min(left,Math.round(convertCurrency(Math.max(0,Number(ex.career.savingsLocal)||0),exCountry,S.country,S.year)));
+        if(fromSavings>0){ex.career.savingsLocal=Math.max(0,(Number(ex.career.savingsLocal)||0)-convertCurrency(fromSavings,S.country,exCountry,S.year));left-=fromSavings;}
+        let fromPension=0;
+        if(left>0&&ex.divorcePension?.balance>0){
+          fromPension=Math.min(left,Math.round(convertCurrency(ex.divorcePension.balance,ex.divorcePension.country||S.country,S.country,S.year)));
+          ex.divorcePension.balance=Math.max(0,ex.divorcePension.balance-convertCurrency(fromPension,S.country,ex.divorcePension.country||S.country,S.year));left-=fromPension;
+        }
+        let fromInvestments=0;
+        if(left>0)for(const inv of ex.divorceInvestments||[]){
+          if(left<=0)break;
+          const take=Math.min(left,Math.round(convertCurrency(Math.max(0,Number(inv.value)||0),inv.country||S.country,S.country,S.year)));
+          if(take>0){inv.value=Math.max(0,(Number(inv.value)||0)-convertCurrency(take,S.country,inv.country||S.country,S.year));left-=take;fromInvestments+=take;}
+        }
+        const collected=arrearsLocal-left;
+        incoming+=collected;order.lastPaid=collected;
+        order.arrears=convertCurrency(left,S.country,order.country,S.year);
+        order.estateClaim={collected,remaining:left,fromSavings,fromPension,fromInvestments,year:S.year,month:S.month,basis:'modelled'};
+        estateNote=collected>0
+          ? ` ${formatMoney(collected,S.country)} of the arrears was collected from ${ex.firstName}'s estate (${[fromSavings?`savings ${formatMoney(fromSavings,S.country)}`:null,fromPension?`pension ${formatMoney(fromPension,S.country)}`:null,fromInvestments?`investments ${formatMoney(fromInvestments,S.country)}`:null].filter(Boolean).join(', ')}; modelled settlement)${left>0?`; ${formatMoney(left,S.country)} remains unpaid because the estate could not cover it`:''}.`
+          : ` The ${formatMoney(arrearsLocal,S.country)} arrears could not be collected: ${ex.firstName}'s estate has nothing left to pay it from, so it remains on the record unpaid.`;
+      }else if(arrearsLocal>0&&order.payer==='player'){
+        const paid=Math.min(arrearsLocal,Math.max(0,(Number(available)||0)-outgoing));
+        if(paid>0){
+          outgoing+=paid;order.lastPaid=paid;
+          const left=arrearsLocal-paid;
+          order.arrears=convertCurrency(left,S.country,order.country,S.year);
+          ex.career??={};ex.career.savingsLocal=(Number(ex.career.savingsLocal)||0)+convertCurrency(paid,S.country,ex.residenceCountry||S.country,S.year);
+          order.estateClaim={collected:(order.estateClaim?.collected||0)+paid,remaining:left,year:S.year,month:S.month,basis:'modelled'};
+          estateNote=` ${formatMoney(paid,S.country)} of arrears you owed was paid to ${ex.firstName}'s estate${left>0?`; ${formatMoney(left,S.country)} is still owed to the estate`:', clearing what you owed'}.`;
+        }else if(!order.supportEndedAt){
+          estateNote=` ${formatMoney(arrearsLocal,S.country)} you owed remains a claim of ${ex.firstName}'s estate and will be collected as money allows.`;
+        }
+      }
       if(!order.supportEndedAt){order.supportEndedAt={year:S.year,month:S.month,reason:'other_parent_died'};order.reviewPending=null;
-        recordJournal(S,`Child support with ${ex.firstName} ended when ${ex.gender==='f'?'she':'he'} died. No further monthly support is paid either way${order.arrears>0?`; ${formatMoney(Math.round(convertCurrency(order.arrears,order.country,S.country,S.year)),S.country)} already owed stays on the record`:''}.`,'family');}
+        recordJournal(S,`Child support with ${ex.firstName} ended when ${ex.gender==='f'?'she':'he'} died. No further monthly support is paid either way.${estateNote}`,'family');}
+      else if(estateNote)recordJournal(S,estateNote.trim(),'family');
       continue;
     }
     const alive=order.childIds.filter(id=>{try{return supportEligible(order.country,S.people[id],{year:S.year,month:S.month});}catch{return S.people[id]?.alive&&S.people[id].age<(order.supportAgeLimit??18);}});

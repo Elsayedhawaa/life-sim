@@ -3,6 +3,7 @@ import{varianceFor}from'../data/seasonCalendar.js';
 import{mishapsFor}from'../data/shopMishaps.js';
 import{settleCustomers}from'./companyCustomers.js';
 import{settleCompliance}from'./companyCompliance.js';
+import{settleBusinessInsuranceClaim}from'./insuranceCompletion.js';
 import{settleCompetitionMonth}from'./companyCompetition.js';
 import{applyReceivables}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
@@ -995,7 +996,7 @@ export function computeBusinessMonthFull(S,biz,opts={}){const rngAtEntry=S&&type
   /* v615 - WHAT GOES WRONG INSIDE THE SHOP, decided once per month from its own hash: a person off sick, a bad batch. Their
      inputs ride into the settle with the month's levers, and their lines are priced the same way the weather's are. */
   try{opts={...opts,mishaps:mishapsFor(S,biz,opts.varianceOff,shelfValueLocal(S,biz),counterRolesFor(biz))};}catch(_e3){opts={...opts,mishaps:{causes:[],staffOut:{},batchPoints:0,mishapError:String((_e3&&_e3.message)||_e3)}};}
-  let bizBefore=null;try{const anyCause=(varianceFor(S,biz,opts.varianceOff).causes||[]).length+((opts.mishaps&&opts.mishaps.causes)||[]).length;if(!opts.varianceOff&&!opts.skipVarianceLines&&anyCause>0){try{bizBefore=structuredClone(biz);}catch(_e){bizBefore=JSON.parse(JSON.stringify(biz));}}}catch(_e2){bizBefore=null;}const capitalRestated=keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
+  let bizBefore=null;try{const anyCause=(varianceFor(S,biz,opts.varianceOff).causes||[]).length+((opts.mishaps&&opts.mishaps.causes)||[]).length;if(!opts.varianceOff&&!opts.skipVarianceLines&&anyCause>0){try{bizBefore=structuredClone(biz);}catch(_e){bizBefore=JSON.parse(JSON.stringify(biz));}}}catch(_e2){bizBefore=null;}const capitalRestated=keepCapitalCurrent(S,biz);if(biz?.receivables?.lastMonth===S.year*12+S.month&&biz.lastPL?.receivables)return biz.lastPL;const pl=computeBusinessMonthOperating(S,biz,opts);if(!pl)return pl;settleCompetitionMonth(S,biz,pl);settleCompliance(S,biz,pl);{const claim=settleBusinessInsuranceClaim(S,biz,pl);if(claim){const ti=computeBusinessTax(S,pl.profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country);pl.tax=ti.tax;pl.taxLabel=ti.label;pl.net=pl.profit-pl.tax;}}settleCustomers(S,biz,pl);const out=applyReceivables(S,biz,pl,(Sx,profit)=>computeBusinessTax(Sx,profit,biz.country||S.country,biz.figuresCurrency||biz.country||S.country));
   /* v613 - the year's capital restatement rides on the month it happened in, and on no other: the money block prints it,
      the statement does not, because it is not a profit and loss item. */
   if(out&&capitalRestated)out.capitalRestated=capitalRestated;

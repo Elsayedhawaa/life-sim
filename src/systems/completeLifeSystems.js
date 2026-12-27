@@ -31,12 +31,14 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
 
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote, postgradKey } from './narrativeLoans.js';
+import { tickPostgradMonthly, tickTradesMonthly, postgradCooldownLine } from './tradesPostgrad.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene , propertyDebtPrincipalLocal, privateHealthCoverActive } from '../core/schema.js';
 import { sendToPrison, isInJail } from './jail.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, registerCertificate, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
 import { getCountry, countryNameInSentence, formatMoney, cashHoldWords, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
 import { egyLicenceCounterTotal } from '../data/egyptLicenceRenewal.js';
+import { licenceRuleFor, licenceValidityYears, licenceRetestNeeded } from './transportMobility.js'; /* weak20-B */
 import { eraLocalCost, eraLocalHouseCost, eraBuildCostPerM2, eraSalary, convertCurrency, eraUsdCost, goldPricePerGram, creditCardLimitLocal, inflationRate, vacationEntitlementDays,computeMonthlyNetPay } from '../data/economy.js';
 import { setPropertyValueLocal, addPropertyGrowthNative, propertyValueLocal, scalePropertyValue } from './propertyValue.js';
 import { NAME_POOLS } from '../data/names.js';
@@ -95,6 +97,8 @@ import {
 import { getEmployersFor, getUniversitiesFor, universityCity, MAJORS, majorLabelFor } from '../data/institutions.js';
 import { annualUniversityBudget } from '../data/universityCosts.js';
 import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel, staffTreatmentEligible } from './careerEducationEngine.js';
+import { healthCoverShareFor, lifeInsuranceQuote, lifePolicy, setLifeInsurance, LIFE_TIERS } from './insuranceCompletion.js';
+export { lifeInsuranceQuote, lifePolicy, LIFE_TIERS };
 import { runBusinessOp } from './businessEngine.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { tickHardLife } from '../data/eventsHardLife.js';
@@ -2215,22 +2219,28 @@ export function respecLandBuild(S, ownedLandId, spec) {
    and insurance, costs.B); a renewal in Egypt is the counter total of the schedule in force that year. Every other country, and
    an Egyptian year with no schedule, keeps the bundle in that year's money. The screen prints exactly what the engine takes. */
 export function drivingLicenceFee(S) {
-  const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 } };
+  /* Weak20-B: licenceRuleFor carries che/swe/tur too; the flat 300
+     fallback priced those three licences in pocket change. */
+  const rule = licenceRuleFor(S.country);
   const renewal = !!(S.drivingLicence && S.drivingLicence.issuedYear);
   if (renewal && S.country === 'egy') {
     const total = egyLicenceCounterTotal(S.year);
-    if (total != null) return { fee: Math.round(total), renewal };
+    if (total != null) return { fee: Math.round(total), renewal, retest: false };
   }
   const bundle = Math.round(eraLocalCost(rule.costs.B, S.country, S.year));
+  /* Weak20-B: a licence expired over five years is retested at the
+     full bundle outside Egypt (licenceRetestNeeded); the button and
+     the charge both read this, so the quote is the charge. */
+  const retest = renewal && licenceRetestNeeded(S);
   /* A renewal is a counter fee, not the first licence's whole bundle of
      lessons, tests, medical and issuance again: a fifth of the bundle. */
-  return { fee: renewal ? Math.max(1, Math.round(bundle * 0.2)) : bundle, renewal };
+  return { fee: renewal && !retest ? Math.max(1, Math.round(bundle * 0.2)) : bundle, renewal, retest };
 }
 
 /* Batch12: the minimum licence age has one owner, so the screen locks
    the button with the same figure the engine refuses with. */
 export function drivingLicenceAgeMin(S) {
-  return (CAR_LICENCE_RULES[S.country] || {}).ageMin?.B ?? 18;
+  return licenceRuleFor(S.country).ageMin?.B ?? 18;
 }
 
 /* Four-lives Slice A: women could not hold a Saudi driving licence
@@ -2260,7 +2270,8 @@ export function drivingLicenceNextStep(S) {
   if (S.player.age < ageMin) return `You can take the licence test at ${ageMin}. Until then, do not drive.`;
   const { fee, renewal } = drivingLicenceFee(S);
   const taken = lic.testsTaken || 0;
-  if (renewal) return `Next step: renew the licence. It costs ${formatMoney(fee, S.country)} and puts the expiry ten years out.`;
+  if (renewal && licenceRetestNeeded(S)) return `Next step: your licence expired in ${lic.expiresYear}, over five years ago, so the test is taken again. It costs ${formatMoney(fee, S.country)} a try, and passing puts the expiry ${licenceValidityYears(S.country, S.year)} years out. Do not drive your own car until you pass: a checkpoint fine is the risk.`;
+  if (renewal) return `Next step: renew the licence. It costs ${formatMoney(fee, S.country)} and puts the expiry ${licenceValidityYears(S.country, S.year)} years out.`;
   return taken > 0
     ? `Next step: book the road test again. You have taken it ${taken} time${taken === 1 ? '' : 's'}; each try costs ${formatMoney(fee, S.country)}, and passing issues the licence. Do not drive your own car until you pass: a checkpoint fine is the risk.`
     : `Next step: book the licence test. It costs ${formatMoney(fee, S.country)}; passing the road test issues the licence. Do not drive your own car until you pass: a checkpoint fine is the risk.`;
@@ -2273,7 +2284,7 @@ export function obtainOrRenewDrivingLicence(S) {
      this the function used one hardcoded 160-USD fee, 86% pass and age 18
      for the whole world. Countries without a row fall back to a disclosed
      GAME DESIGN default (300 local-2026 fee, 60% pass, age 18). */
-  const rule = CAR_LICENCE_RULES[S.country] || { costs: { B: 300 }, passBase: 0.6, ageMin: { B: 18 }, gameDefault: true };
+  const rule = licenceRuleFor(S.country); /* weak20-B: che/swe/tur included */
   const ban = drivingBanReason(S);
   if (ban) return { ok: false, msg: ban };
   const ageMin = drivingLicenceAgeMin(S);
@@ -2283,12 +2294,12 @@ export function obtainOrRenewDrivingLicence(S) {
   if (licenceValidIn(S)) return { ok: false, msg: `Your licence is valid until ${S.drivingLicence.expiresYear}.` };
   const converting = !!(S.drivingLicence.valid && S.drivingLicence.expiresYear > S.year
     && licenceCountryOf(S) !== S.country);
-  const { fee, renewal } = drivingLicenceFee(S);
+  const { fee, renewal, retest } = drivingLicenceFee(S);
   if (S.money.cash < fee) return { ok: false, msg: `Need ${formatMoney(fee, S.country)} for traffic department test & licence.` };
 
-  walletMove(S, -fee, converting ? 'Driving licence conversion' : renewal ? 'Driving licence renewal' : 'Driving licence exam & issuance', 'lifestyle');
+  walletMove(S, -fee, converting ? 'Driving licence conversion' : retest ? 'Driving licence retest & issuance' : renewal ? 'Driving licence renewal' : 'Driving licence exam & issuance', 'lifestyle');
   S.drivingLicence.testsTaken = (S.drivingLicence.testsTaken || 0) + 1; /* v392: the licence card shows tests taken, counted from here on */
-  const passChance = converting ? 0.9 : renewal ? 1 : (rule.passBase ?? 0.6);
+  const passChance = converting ? 0.9 : renewal && !retest ? 1 : (rule.passBase ?? 0.6);
   if (!chance(S, passChance)) {
     S.drivingLicence.lastTest = { year: S.year, month: S.month, result: 'failed' };
     const fails = ['You rolled through a stop sign and the examiner ended the test.',
@@ -2304,17 +2315,20 @@ export function obtainOrRenewDrivingLicence(S) {
   }
 
   const fromCountry = converting ? licenceCountryOf(S) : null;
+  /* Weak20-B: validity is the country's own span in this era
+     (licenceValidityYears), not ten years everywhere. */
+  const validity = licenceValidityYears(S.country, S.year, { first: !renewal && !converting });
   S.drivingLicence.valid = true;
   S.drivingLicence.country = S.country;
   S.drivingLicence.issuedYear = S.year;
-  S.drivingLicence.expiresYear = S.year + 10;
+  S.drivingLicence.expiresYear = S.year + validity;
   S.drivingLicence.lastTest = { year: S.year, month: S.month, result: 'passed' };
   recordJournal(S, converting
-    ? `Converted your ${getCountry(fromCountry).name} licence to a ${getCountry(S.country).name} licence, valid through ${S.year + 10}.`
-    : `Passed the road test. Issued a ${getCountry(S.country).name} driving licence, valid through ${S.year + 10}.`, 'life');
+    ? `Converted your ${getCountry(fromCountry).name} licence to a ${getCountry(S.country).name} licence, valid through ${S.year + validity}.`
+    : `Passed the road test. Issued a ${getCountry(S.country).name} driving licence, valid through ${S.year + validity}.`, 'life');
   return { ok: true, msg: converting
-    ? `Licence converted. Valid here through ${S.year + 10}.`
-    : `Driving licence valid through ${S.year + 10}!` };
+    ? `Licence converted. Valid here through ${S.year + validity}.`
+    : `Driving licence valid through ${S.year + validity}!` };
 }
 
 export function showroomCarQuote(S,carId,trimId='base'){
@@ -3435,15 +3449,24 @@ export function fertilityEraLock(S, id) {
    by the engine. IUI joins the era table (modelled 1980: washed-sperm
    IUI as a clinic service, not the older insemination it grew from). */
 export function fertilityQuote(S, ft, maternalAge = null) {
-  const cost = fertilityCostLocal(S, ft);
+  /* Weak20-A: a fertility cycle read no cover at all beside a policy
+     that discounted checkups, treatment and operations. The modelled
+     partial share (private 40%, employer 20%, waiting month applies)
+     is in the quote the button prints and the charge below reads the
+     same quote, so quote = charge. */
+  const full = fertilityCostLocal(S, ft);
+  const cover = healthCoverShareFor(S, 'fertility');
+  const cost = Math.round(full * (1 - cover.share));
+  const coverFields = { full, coverShare: cover.share, coverLabel: cover.label,
+    coverPays: full - cost };
   const base = Number(ft?.successPct) || 0;
-  if (!(base > 0)) return { cost, successChance: 0, modelled: true };
+  if (!(base > 0)) return { cost, ...coverFields, successChance: 0, modelled: true };
   const age = Number.isFinite(maternalAge) ? maternalAge : 30;
   const ageFactor = age < 35 ? 1 : age < 38 ? 0.8 : age < 41 ? 0.6 : age < 43 ? 0.4 : 0.25;
   const score = Number.isFinite(S.medical?.fertilityScore)
     ? Math.max(0, Math.min(100, S.medical.fertilityScore)) : 85;
   const scoreFactor = Math.max(0.5, Math.min(1.15, score / 85));
-  return { cost, modelled: true,
+  return { cost, ...coverFields, modelled: true,
     successChance: Math.max(0, Math.min(0.85, base * ageFactor * scoreFactor)) };
 }
 
@@ -3504,12 +3527,13 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   /* IVF / ICSI Fertility Treatment */
   const ft = V1_FERTILITY_TREATMENTS.find(f => f.id === (id==='ivf'?'ivf_cycle':id));
   if (S.relations.spouseIds.length === 0) return { ok: false, msg: 'Requires a married spouse.' };
-  const cost = fertilityCostLocal(S,ft);
-  if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for IVF/ICSI cycle.` };
+  const quote0 = fertilityQuote(S, ft, maternalAge);
+  const cost = quote0.cost;
+  if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} for IVF/ICSI cycle${quote0.coverPays>0?` after ${quote0.coverLabel} pays ${formatMoney(quote0.coverPays, S.country)} of the ${formatMoney(quote0.full, S.country)} fee (modelled share)`:''}.` };
 
   S.medical.lastFertilityCycleYear=S.year;S.medical.lastFertilityCycleMonth=S.month;
   if(id==='fert_consult')S.medical.lastFertilityConsultAt=S.year*12+S.month;
-  walletMove(S, -cost, `Clinic for help having a baby cycle: ${ft?.label || 'IVF / ICSI'}`, 'medical');
+  walletMove(S, -cost, `Clinic for help having a baby cycle: ${ft?.label || 'IVF / ICSI'}${quote0.coverPays>0?` (${quote0.coverLabel} paid ${formatMoney(quote0.coverPays, S.country)} of ${formatMoney(quote0.full, S.country)}, modelled share)`:''}`, 'medical');
   /* A cycle used to add 28 to the household score for good, so paying for
      treatment permanently raised the chance of a baby at home too. The
      score is the couple's own; the cycle's chance is the cycle's. */
@@ -5091,9 +5115,15 @@ export function localPostgradQuote(S, tier = 'masters_mba', uniId = null, subjec
   const feeNote = feeSource === 'budget'
     ? `Modelled fee: ${uni.name}'s yearly study budget for ${years} year${years === 1 ? '' : 's'}. It is not a fee ${uni.name} published.`
     : `Modelled minimum fee: study after a first degree costs more than a first degree, so the fee does not go below this.${uni ? ` It is not a fee ${uni.name} published.` : ''}`;
+  /* Weak20-C: the extension and corrections fees are quoted before
+     enrolment, so a repeat year never charges an unquoted amount. */
+  const extensionFee = Math.round(fee / years);
+  const correctionsFee = Math.round(extensionFee / 4);
   return { tier, label, subject, majorId, subjectPicked: !!picked, uniId: uni?.id || null, uniName: uni?.name || null,
     sector: uni?.sector || null, isDefault: !!uni && uni.id === defaultUni?.id,
     city: uni ? universityCity(uni) : null, years, totalMonths: years * 12, fee, feeSource, feeNote,
+    extensionFee, correctionsFee,
+    standingLine: `Standing is reviewed every year (modelled): under 40% warns, a second weak year repeats a year at ${formatMoney(extensionFee, S.country)}, a third ends the place with no qualification. Research milestones (proposal, data, draft, ${isDoc ? 'viva' : 'submission'}) must be met; a final standing under 45% needs three months of corrections at ${formatMoney(correctionsFee, S.country)}.`,
     feeLine: `${label}${uni ? ` at ${uni.name}, ${universityCity(uni)}` : ''} · ${years} year${years === 1 ? '' : 's'} · ${formatMoney(fee, S.country)} upfront (modelled estimate, not a fee quote)` };
 }
 /* Every local institution the picker can offer for this tier, as quotes:
@@ -5132,6 +5162,8 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   if(!['masters_mba','fellowship_phd'].includes(tier))return {ok:false,msg:'Unknown after your first degree programme.'};
   const isDoc = tier === 'fellowship_phd';
   if(isDoc&&!S.postgrad.completed.some(p=>p.tier==='masters_mba'))return {ok:false,msg:'Complete the master’s qualification first.'};
+  const cooldown = postgradCooldownLine(S, tier);
+  if (cooldown) return { ok: false, msg: cooldown };
   const quote = localPostgradQuote(S, tier, uniId, subjectId);
   const label = quote.label;
   const totalMonths = quote.totalMonths;
@@ -5168,7 +5200,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   }
   if (funding === 'family') recordEducationFeeCharge(S, { amount: feeLocal, payer: 'family', institution: quote.uniName || label, period: label });
   else if (funding === 'scholarship') recordEducationFeeCharge(S, { amount: feeLocal - partialRest, payer: 'scholarship', institution: quote.uniName || label, period: label });
-  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId, startedMonth: S.year * 12 + S.month };
+  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId, startedMonth: S.year * 12 + S.month, elapsedMonths: 0, standing: Math.max(20, Math.min(97, Math.round(S.education.academicSkill ?? 55))), weakYears: 0, milestones: [], extensionFee: quote.extensionFee, correctionsFee: quote.correctionsFee };
   /* Six-lives Slice A: a Sorbonne student lives in Paris, not Toulouse.
      Postgraduate enrolment moves the player to the university's city,
      as first-degree enrolment already did. */
@@ -5418,6 +5450,10 @@ export function adoptCompanionPet(S, petId, customName = '') {
      pet in their home); the engine now refuses the same way. */
   if (S.player.age < 18) return { ok: false, msg: 'Adopt your own pet from 18. Until then the family decides about a pet in their home.' };
   if (S.pets.length >= 4) return { ok: false, msg: 'Your household already cares for 4 animals.' };
+  /* Weak20-D: a surrendered animal is on the shelter's record. Adopting
+     again at once would turn rehoming into a free swap; the modelled
+     three-month wait is named, and no money ever comes back. */
+  if ((S.petRehomeWaitUntilTurn || 0) > S.turn) return { ok: false, msg: 'You surrendered an animal recently. The shelter asks you to wait three months before adopting again.' };
 
   const cost = Math.round(convertCurrency(spec.usd, 'usa', S.country, S.year));
   if (S.money.cash < cost) return { ok: false, msg: `Need ${formatMoney(cost, S.country)} adoption & vet setup fee.` };
@@ -5483,18 +5519,68 @@ export function saneHomeAfterResidence(S) {
    Family care needs family in the country; a home carer comes to you;
    a care home is full board. Charged monthly, lapses honestly when
    the money runs out, and the record says which you chose. */
+/* Weak20-D: a family carer is a person, not a free flag. Capacity is
+   modelled from the carer's own age and health: full daily care under
+   75 with health at least 50; part care at 75-84 or health 35-49,
+   topped up by paid visits; no daily care at 85+ or health under 35,
+   when the would-be carer needs care themselves. Modelled shares,
+   labelled as modelled wherever the price is printed. */
+export function familyCarerCapacity(person) {
+  const age = Number(person?.age) || 0;
+  const health = Number(person?.vitals?.health ?? person?.health ?? 70);
+  if (!person?.alive || age < 18) return { level: 'none', age, health, reason: 'not an adult who can give daily care' };
+  if (age >= 85 || health < 35) return { level: 'none', age, health, reason: `at ${age} with health ${Math.round(health)}% they need care themselves` };
+  if (age >= 75 || health < 50) return { level: 'part', age, health, reason: `at ${age} with health ${Math.round(health)}% they can help part of the day` };
+  return { level: 'full', age, health, reason: `at ${age} with health ${Math.round(health)}% they can help daily` };
+}
+function careBreakdown(monthly, shares) {
+  let left = monthly;
+  return shares.map(([label, share], i) => {
+    const amount = i === shares.length - 1 ? left : Math.round(monthly * share);
+    left -= amount;
+    return { label, amount };
+  });
+}
 export function oldAgeCareQuote(S) {
   const rent = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year);
-  const family = [...(S.relations.spouseIds || []), ...(S.relations.childIds || []), ...(S.relations.siblingIds || [])]
-    .map(id => S.people?.[id]).find(x => x?.alive && x.age >= 18 && (x.residenceCountry || S.country) === S.country);
+  const homeCarerMonthly = Math.round(rent * 0.8);
+  const careHomeMonthly = Math.round(rent * 1.6);
+  const candidates = [...(S.relations.spouseIds || []), ...(S.relations.childIds || []), ...(S.relations.siblingIds || [])]
+    .map(id => S.people?.[id])
+    .filter(x => x?.alive && x.age >= 18 && (x.residenceCountry || S.country) === S.country)
+    .map(x => ({ person: x, capacity: familyCarerCapacity(x) }));
+  const able = candidates.filter(c => c.capacity.level !== 'none')
+    .sort((a, b) => (a.capacity.level === 'full' ? 0 : 1) - (b.capacity.level === 'full' ? 0 : 1))[0];
+  const blocked = !able && candidates.length ? candidates[0] : null;
+  /* Part capacity is topped up by paid visits at a modelled 40% of the
+     home-carer price; the quote is the charge, month by month. */
+  const topUp = able?.capacity.level === 'part' ? Math.round(homeCarerMonthly * 0.4) : 0;
   return {
     /* Weak14-A: the poor-health route is for an adult. A child with
        health under 40 was offered a care home and a home carer. */
     eligible: S.player.age >= 65 || (S.player.age >= 18 && (S.player.vitals?.health ?? 100) < 40),
-    family: family ? { personId: family.id, name: family.firstName, monthly: 0 } : null,
-    homeCarer: { monthly: Math.round(rent * 0.8) },
-    careHome: { monthly: Math.round(rent * 1.6) }
+    basis: 'modelled',
+    basisLabel: 'Modelled from the local standard rent, not a sourced care price.',
+    family: able ? {
+      personId: able.person.id, name: able.person.firstName, monthly: topUp,
+      capacity: able.capacity.level, capacityReason: able.capacity.reason,
+      breakdown: topUp > 0 ? [{ label: 'Paid visits topping up family care', amount: topUp }] : [],
+      basis: 'modelled'
+    } : null,
+    familyBlocked: blocked ? { personId: blocked.person.id, name: blocked.person.firstName, reason: blocked.capacity.reason } : null,
+    homeCarer: {
+      monthly: homeCarerMonthly, basis: 'modelled',
+      breakdown: careBreakdown(homeCarerMonthly, [['Daily carer visits', 0.7], ['Carer travel', 0.15], ['Agency and cover', 0.15]])
+    },
+    careHome: {
+      monthly: careHomeMonthly, basis: 'modelled',
+      breakdown: careBreakdown(careHomeMonthly, [['Room', 0.45], ['Meals', 0.25], ['Nursing and care', 0.2], ['Utilities and laundry', 0.1]]),
+      replacesHomeBasket: true
+    }
   };
+}
+function careBreakdownWords(S, breakdown) {
+  return (breakdown || []).map(p => `${p.label} ${formatMoney(p.amount, S.country)}`).join(', ');
 }
 export function chooseOldAgeCare(S, kind) {
   const q = oldAgeCareQuote(S);
@@ -5507,8 +5593,10 @@ export function chooseOldAgeCare(S, kind) {
     recordJournal(S, 'You ended your care arrangement and manage on your own again.', 'health');
     return { ok: true, msg: 'Care arrangement ended.' };
   }
-  if (kind === 'family' && !q.family) return { ok: false, msg: 'No adult spouse, child or sibling lives in this country to care for you.' };
-  const monthly = kind === 'family' ? 0 : kind === 'home_carer' ? q.homeCarer.monthly : kind === 'care_home' ? q.careHome.monthly : null;
+  if (kind === 'family' && !q.family) return { ok: false, msg: q.familyBlocked
+    ? `${q.familyBlocked.name} cannot give daily care: ${q.familyBlocked.reason}. Choose a home carer or a care home.`
+    : 'No adult spouse, child or sibling lives in this country to care for you.' };
+  const monthly = kind === 'family' ? q.family.monthly : kind === 'home_carer' ? q.homeCarer.monthly : kind === 'care_home' ? q.careHome.monthly : null;
   if (monthly == null) return { ok: false, msg: 'Choose family care, a home carer, or a care home.' };
   /* Choosing the arrangement already running is not a new arrangement:
      no fresh journal line and the start date stands. */
@@ -5516,12 +5604,15 @@ export function chooseOldAgeCare(S, kind) {
     return { ok: true, msg: 'That care is already arranged.' };
   }
   if (monthly > 0 && S.money.cash < monthly) return { ok: false, msg: `That care costs ${formatMoney(monthly, S.country)} a month. ${cashHoldWords(S.money.cash, S.country, true)}.` };
-  S.oldAgeCare = { kind, monthly, sinceYear: S.year, sinceMonth: S.month, priceYear: S.year, carerId: kind === 'family' ? q.family.personId : null };
+  const chosen = kind === 'family' ? q.family : kind === 'home_carer' ? q.homeCarer : q.careHome;
+  S.oldAgeCare = { kind, monthly, sinceYear: S.year, sinceMonth: S.month, priceYear: S.year, carerId: kind === 'family' ? q.family.personId : null, capacity: kind === 'family' ? q.family.capacity : null, breakdown: chosen.breakdown, basis: 'modelled' };
   recordJournal(S, kind === 'family'
-    ? `${q.family.name} now looks in on you every day and helps with meals, medicine and appointments.`
+    ? (monthly > 0
+      ? `${q.family.name} helps part of the day (${q.family.capacityReason}); paid visits top it up for ${formatMoney(monthly, S.country)} a month, modelled.`
+      : `${q.family.name} now looks in on you every day and helps with meals, medicine and appointments (${q.family.capacityReason}).`)
     : kind === 'home_carer'
-    ? `A home carer now comes daily, ${formatMoney(monthly, S.country)} a month, so you can stay in your own home.`
-    : `You moved into a care home, ${formatMoney(monthly, S.country)} a month for room, meals and nursing.`, 'health');
+    ? `A home carer now comes daily, ${formatMoney(monthly, S.country)} a month (${careBreakdownWords(S, chosen.breakdown)}; modelled), so you can stay in your own home.`
+    : `You moved into a care home, ${formatMoney(monthly, S.country)} a month (${careBreakdownWords(S, chosen.breakdown)}; modelled). The fee replaces your own rent, food and utilities while you live there alone; family still at home keep their own costs.`, 'health');
   return { ok: true, msg: 'Care arranged.' };
 }
 export function tickOldAgeCareMonthly(S) {
@@ -5542,6 +5633,32 @@ export function tickOldAgeCareMonthly(S) {
       recordJournal(S, `${carer.firstName || 'Your family carer'} no longer lives in this country, so the daily family care has ended. Choose a new arrangement on the Medical tab.`, 'health');
       return;
     }
+    /* Weak20-D: capacity is re-read every month. A carer who turns 85
+       or whose health falls under 35 stops being daily care; a carer
+       who slips to part capacity is topped up at the quoted modelled
+       price, and the arrangement lapses if that top-up cannot be paid. */
+    const capacity = familyCarerCapacity(carer);
+    if (capacity.level === 'none') {
+      S.oldAgeCare = null;
+      recordJournal(S, `${carer.firstName || 'Your family carer'} can no longer give daily care (${capacity.reason}), so the family care has ended. Choose a new arrangement on the Medical tab.`, 'health');
+      return;
+    }
+    const q = oldAgeCareQuote(S);
+    const topUp = capacity.level === 'part' ? Math.round(q.homeCarer.monthly * 0.4) : 0;
+    if (topUp > 0 && S.money.cash < topUp) {
+      S.oldAgeCare = null;
+      recordJournal(S, `The paid visits topping up ${carer.firstName || 'family'} care cost ${formatMoney(topUp, S.country)} a month and could not be paid, so the arrangement ended.`, 'health');
+      return;
+    }
+    if (care.capacity !== capacity.level || care.monthly !== topUp) {
+      care.capacity = capacity.level;
+      care.monthly = topUp;
+      care.breakdown = topUp > 0 ? [{ label: 'Paid visits topping up family care', amount: topUp }] : [];
+      recordJournal(S, topUp > 0
+        ? `${carer.firstName || 'Your family carer'} can now help only part of the day (${capacity.reason}); paid visits top it up for ${formatMoney(topUp, S.country)} a month, modelled.`
+        : `${carer.firstName || 'Your family carer'} can give full daily care again (${capacity.reason}), so the paid top-up has ended.`, 'health');
+    }
+    if (topUp > 0) walletMove(S, -topUp, 'Paid visits topping up family care', 'health');
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 1);
     return;
   }
@@ -5558,6 +5675,7 @@ export function tickOldAgeCareMonthly(S) {
     care.priceYear = S.year;
     if (fresh > 0 && fresh !== care.monthly) {
       care.monthly = fresh;
+      care.breakdown = (care.kind === 'care_home' ? q.careHome : q.homeCarer).breakdown;
       recordJournal(S, `The ${care.kind === 'care_home' ? 'care home' : 'home carer'} now costs ${formatMoney(fresh, S.country)} a month.`, 'health');
     }
   }
@@ -5682,6 +5800,32 @@ export function takePetToVet(S, petId) {
   return { ok: true, msg: `Vet visit for ${pt.name} (+20 Health)!` };
 }
 
+/* Weak20-D: rehoming/surrender. There was no way to give an animal
+   up, so upkeep ran until the pet died. The shelter fee is modelled
+   from the animal's upkeep, quoted on the button and charged exactly;
+   no money ever comes back, and adoption waits three months after a
+   surrender, so adopt-surrender cannot farm the adoption lift. */
+export function petRehomeQuote(S, pt) {
+  const fee = Math.max(10, Math.round(eraUsdCost(40 + (pt?.upkeepUsd || 25) * 1.5, S.country, S.year)));
+  return { fee, basis: 'modelled', basisLabel: 'Modelled shelter surrender fee from the animal\'s upkeep, not a sourced price.' };
+}
+export function rehomePet(S, petId) {
+  ensureExtendedState(S);
+  const pt = findPet(S, petId);
+  if (!pt) return { ok: false, msg: 'Pet not found.' };
+  if (S.player.age < 18) return { ok: false, msg: 'The family decides about a pet in their home until you are 18.' };
+  const { fee } = petRehomeQuote(S, pt);
+  if (S.money.cash < fee) return { ok: false, msg: `The shelter surrender fee for ${pt.name} is ${formatMoney(fee, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  walletMove(S, -fee, `Shelter surrender fee for ${pt.name} (${pt.species})`, 'lifestyle');
+  S.pets = (S.pets || []).filter(p => p !== pt);
+  S.petRehomings = [...(S.petRehomings || []), { name: pt.name, species: pt.species, adoptedYear: pt.adoptedYear || null, surrenderedYear: S.year, surrenderedMonth: S.month || null, fee }];
+  S.petRehomeWaitUntilTurn = S.turn + 3;
+  S.player.vitals.happiness = clamp(S.player.vitals.happiness - 4);
+  S.player.vitals.stress = clamp(S.player.vitals.stress + 3);
+  recordJournal(S, `You surrendered ${pt.name} (${pt.species}) to the shelter and paid the ${formatMoney(fee, S.country)} surrender fee, modelled. ${pt.name} will be rehomed; the upkeep stops and no money comes back.`, 'family');
+  return { ok: true, msg: `${pt.name} surrendered to the shelter for rehoming (${formatMoney(fee, S.country)} fee).` };
+}
+
 /* Batch18: one owner for the monthly premium (the settlement's own figures),
    so the Finance button locks with the figure and the engine refuses the
    same way. Turning cover off is always free. */
@@ -5689,11 +5833,20 @@ export function insurancePremiumLocal(S, policyKey) {
   const basket = getCountry(S.country).monthlyBasket2026;
   if (policyKey === 'health') return healthInsurancePremiumLocal(S);
   if (policyKey === 'home') return eraLocalCost(basket.utilities * 0.28, S.country, S.year);
+  if (policyKey === 'life') return lifePolicy(S)?.monthlyPremium || 0;
+  if (policyKey.startsWith('life_')) return lifeInsuranceQuote(S, policyKey.slice(5))?.monthlyPremium || 0;
   return 0;
 }
 export function toggleInsurancePolicy(S, policyKey) {
   ensureExtendedState(S);
   if (S.player.age < 18) return { ok: false, msg: 'Adults 18+ only.' };
+  /* Weak20-A: life cover tiers ride the same toggle door; pressing
+     the held tier again cancels, pressing another tier switches. */
+  if (policyKey === 'life' || policyKey.startsWith('life_')) {
+    const tier = policyKey === 'life' ? 'none' : policyKey.slice(5);
+    if (tier !== 'none' && lifePolicy(S)?.tier === tier) return setLifeInsurance(S, 'none');
+    return setLifeInsurance(S, tier);
+  }
   if (!['health', 'auto', 'home'].includes(policyKey)) return { ok: false, msg: 'Invalid policy.' };
   /* Batch13: an owner chooses cover per home on the Real Estate tab;
      this flat policy is only for a player who owns no home. */
@@ -5764,15 +5917,29 @@ export function setEstateWillPlan(S, charityPct = 0) {
   /* GAME DESIGN (mine, unsourced) v2.27: Wasiyyah/Sadaqah wording only for Muslim
      players in countries whose estate explainer uses Sharia Al-Fara'id. */
   const shariaEstate = ['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim'; /* Turkey divides by civil law */
+  const prevCharityPct = Number(S.willPlan.charityPct) || 0;
   S.willPlan.charityPct = pct;
   S.willPlan.draftedYear = S.year;
   /* Weak17-D: standing follows the bequest, not the paperwork. A
      will naming 0% to charity paid +2, and marking it awarded then
-     would have blocked the real award later. Once only, and only
-     when charity is actually named (modelled +6 at 10%+, else +2). */
-  if(!S.willPlan.reputationAwarded && pct > 0){
-    adjustReputation(S, pct >= 10 ? 6 : 2);
-    S.willPlan.reputationAwarded=true;
+     would have blocked the real award later.
+     Weak20-D: it also follows the bequest DOWN. Naming 10% paid +6
+     and then quietly setting 0% kept the name for a gift that no
+     longer exists. The points actually applied are stored, taken
+     back on the next edit, and the new share's modelled award
+     (+6 at 10%+, +2 above 0%, nothing at 0%) is applied instead, so
+     toggling cannot farm and 0% keeps nothing. An old save that
+     only carries the awarded flag infers its points from the share
+     it replaces. */
+  {
+    const prevPct = prevCharityPct;
+    const held = Number.isFinite(S.willPlan.reputationAwardPoints)
+      ? S.willPlan.reputationAwardPoints
+      : (S.willPlan.reputationAwarded && prevPct > 0 ? (prevPct >= 10 ? 6 : 2) : 0);
+    if (held) adjustReputation(S, -held);
+    const award = pct >= 10 ? 6 : pct > 0 ? 2 : 0;
+    S.willPlan.reputationAwardPoints = award ? adjustReputation(S, award) : 0;
+    S.willPlan.reputationAwarded = pct > 0;
   }
   recordJournal(
     S,
@@ -6502,6 +6669,9 @@ export function tickMegaSystemsMonthly(S) {
   tickOldAgeCareMonthly(S);
   tickRoomItemsMonthly(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
+  /* Weak20-C: an apprenticeship can start at 16, so its monthly tick
+     runs before the adult-only return below. */
+  tickTradesMonthly(S);
   if (S.player.age < 18) return;
 
   /* 1. UAE Nafis top-up now runs inside the ONE monthly settlement
@@ -6532,11 +6702,13 @@ export function tickMegaSystemsMonthly(S) {
      here (D3). The settlement's version also puts the contribution and the
      payout into the monthly summary buckets, which this tick never did. */
 
-  /* 3C. Postgraduate Program Progression, Syndicate Pension & Creator Channel Income */
+  /* 3C. Postgraduate and apprenticeship progression. Weak20-C: neither
+     is elapsed time any more — standing reviews, thesis/training
+     milestones, repeat years and dismissal live in tradesPostgrad.js;
+     the award below runs only when that tick says the programme is
+     ready to award. */
   if (S.postgrad && S.postgrad.active) {
-    S.postgrad.active.monthsLeft -= 1;
-    S.player.vitals.stress = clamp(S.player.vitals.stress + 1);
-    if (S.postgrad.active.monthsLeft <= 0) {
+    if (tickPostgradMonthly(S) === 'ready') {
       const done = S.postgrad.active;
       S.postgrad.active = null;
       S.postgrad.completed.push({ tier: done.tier, label: done.label, year: S.year,country:done.country,uniId:done.uniId,uniName:done.uniName||null,city:done.city||null,majorId:done.majorId||null });

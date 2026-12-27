@@ -51,6 +51,7 @@ import { emitFact, spawnUniversityPeer, spawnWorkplaceCast, rememberDeed } from 
 import { payFreezeSentence } from './moneyTruth.js';
 import { licenceById, licenceLabel, licenceLock, licencePayBoost, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, degreeCountryFor, uaeTier1Exempt, egyptSyndicateFor, practiceLicenceFor, recognitionState, licenceCountsHere } from './professionalLicences.js';
 import { ensureTeacherRecord, writeSchoolReview, closeTeacherRecord, schoolReviewJournalLine } from './schoolReview.js';
+import { tradeQualificationBlock } from './tradesPostgrad.js';
 /* v2.18 W1 (§1) — real work inside the job: one piece of work a month,
    resolved by the player's choice. The ONLY call the engine makes in. */
 import { maybeAssignCareerWork } from './careerWork.js';
@@ -3101,6 +3102,12 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   if (missingBoard) {
     return { ok: false, msg: `This job needs ${missingBoard.label}. ${missingBoard.reason || 'Sit it on the Education tab under Languages & professional licences.'}` };
   }
+  /* Weak20-C: senior trade posts need the certificate (or the long
+     experience route), in the hire gate and on the card alike. */
+  if (!opts.forRecordRepair) {
+    const tradeBlock = tradeQualificationBlock(S, jobOffer);
+    if (tradeBlock) return { ok: false, msg: tradeBlock };
+  }
   if (!opts.forRecordRepair) {
     const jump = dismissedJumpBlock(S, jobOffer);
     if (jump) return { ok: false, msg: jump };
@@ -3474,6 +3481,12 @@ export function describeJobRequirements(S, job) {
         : viaStudy ? `Your current study covers it: you are ${viaStudy.words}.`
         : `Needs ${gate.need}. Study ${degreeList(gate.degrees)} or work a post that writes code first`
     });
+  }
+  const tradeBlock = tradeQualificationBlock(S, job);
+  if (tradeBlock || (job.track === 'trades' && (Number(job.level) || 0) >= 2)
+      || (['renewable_energy', 'ev_technician'].includes(job.track) && (Number(job.level) || 0) >= 1)) {
+    rows.push({ label: 'Trade qualification', met: !tradeBlock,
+      reason: tradeBlock || 'Your trade certificate or track experience covers this post' });
   }
   const trackExp = S.career.trackExperience[job.track] || 0;
   rows.push({

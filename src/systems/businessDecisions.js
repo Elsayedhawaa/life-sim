@@ -1035,11 +1035,17 @@ const DEFS = [
 
   /* ================= SOFTWARE CONSULTANCY (v2.20 I2, W2 §3) ==============
      A consultancy is not a startup: no MVP stages, no funding rounds.
-     It wins retainer clients and hires senior developers. */
+     It wins retainer clients and hires senior developers.
+     Weak20-E: a big client / retainer / exclusive contract used to
+     promise +30% of takings a month for 6 months at no delivery
+     cost for a 5% fee — 36x the fee, guaranteed, and renewing
+     free. Serving them now costs 23% of takings a month (the
+     extra work), so the term nets about 7% a month before the
+     leaving risk, in line with the other decisions. */
   {
     id: 'consult_win_retainer', group: 'tech', label: () => 'Win a client who pays every month',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `One client pays every month for 6 months: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months. At the end, a 30% chance they leave. Losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `One client pays every month for 6 months: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months, and ${fmt(S, pct(rev(S, biz), 0.23))} a month in extra work to serve them. At the end, a 30% chance they leave. Losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
       if (biz.bigClient) return { ok: false, reason: `You already have a monthly client (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'consult_win_retainer', 3);
@@ -1054,11 +1060,11 @@ const DEFS = [
       const termEnd = nowIdx(S) + 6;
       biz.bigClient = { org, contact, termEndMonth: termEnd };
       markUsed(S, biz, 'consult_win_retainer');
-      const eff = addSlice(S, biz, 'consult_win_retainer', `Monthly client, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30) });
+      const eff = addSlice(S, biz, 'consult_win_retainer', `Monthly client, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30), monthlyCost: pct(rev(S, biz), 0.23) });
       eff.kind = 'client'; eff.termEndMonth = termEnd; eff.data = { org, contact, force: opts.force || null };
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}. At the end, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}, ${fmt(S, pct(rev(S, biz), 0.23))} a month in extra work to serve them. At the end, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
       logDecision(S, biz, 'consult_win_retainer', 'Win a monthly client', `Won ${org} (contact ${contact}) as a monthly client at ${biz.name} for ${fmt(S, c)}, ${promised}`);
-      return { ok: true, msg: `${org} now pays ${biz.name} every month. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
+      return { ok: true, msg: `${org} now pays ${biz.name} every month. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: pct(rev(S, biz), 0.23), repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
     }
   },
   {
@@ -1212,15 +1218,19 @@ const DEFS = [
     }
   },
   {
+    /* Weak20-E: the clearance was free money — cost 0 for a
+       guaranteed gain every 6 months. Writing the stock down
+       (or the discounts and waived fees) now costs 5% of a
+       month's takings up front, named on the card. */
     id: 'retail_sell_dead_stock', group: 'retail', label: (S, biz) => biz?.typeId === 'salon' ? 'Clear slow treatments, off-peak discount' : biz?.typeId === 'video_rental' ? 'Late-fee amnesty week' : biz?.typeId === 'cyber_cafe' ? 'Off-peak happy hours' : 'Sell dead stock at a loss',
-    cost: () => 0,
+    cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
     effectText: (S, biz) => biz?.typeId === 'salon'
-      ? `Fill the quiet hours with discounted treatments: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the bookings, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a salon that is never empty.`
+      ? `Fill the quiet hours with discounted treatments, the discounts given costing ${fmt(S, Math.max(500, pct(rev(S, biz), 0.05)))} up front: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the bookings, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a salon that is never empty.`
       : biz?.typeId === 'video_rental'
-        ? `Waive the late fees for a week and bring the tapes home: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the returns and rentals, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a shop that forgives.`
+        ? `Waive the late fees for a week and bring the tapes home, the fees given up costing ${fmt(S, Math.max(500, pct(rev(S, biz), 0.05)))} up front: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the returns and rentals, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a shop that forgives.`
         : biz?.typeId === 'cyber_cafe'
-          ? `Fill the quiet hours with happy-hour prices: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the seats, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a café that is never empty.`
-          : `Clear the shelves that never sell: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the clearance, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in storage and handling costs a month for 3 months. It is a loss on the stock itself. That is the point, it was never going to sell. repeat customers +2% for a clean shop.`,
+          ? `Fill the quiet hours with happy-hour prices, the discounts given costing ${fmt(S, Math.max(500, pct(rev(S, biz), 0.05)))} up front: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the seats, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in costs a month for 3 months. Repeat customers +2% for a café that is never empty.`
+          : `Clear the shelves that never sell, writing the stock down by ${fmt(S, Math.max(500, pct(rev(S, biz), 0.05)))} up front: +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month from the clearance, and ${fmt(S, pct(costBase(S, biz), 0.05))} LESS in storage and handling costs a month for 3 months. It is a loss on the stock itself. That is the point, it was never going to sell. repeat customers +2% for a clean shop.`,
     available: (S, biz) => {
       if (activeEffect(biz, 'retail_sell_dead_stock')) return { ok: false, reason: 'The clearance is still running.' };
       const cd = cooldownLeft(S, biz, 'retail_sell_dead_stock', 6);
@@ -1228,12 +1238,14 @@ const DEFS = [
       return { ok: true };
     },
     apply(S, biz) {
+      const c = this.cost(S, biz);
+      const ch = chargeCost(S, biz, c, this.label(S, biz)); if (!ch.ok) return ch;
       markUsed(S, biz, 'retail_sell_dead_stock');
       addSlice(S, biz, 'retail_sell_dead_stock', 'Dead-stock clearance', { months: 1, monthlyRevenue: pct(rev(S, biz), 0.06), monthlyRepeat: 0.02 });
       addSlice(S, biz, 'retail_sell_dead_stock', 'Freed storage', { months: 3, monthlyRevenue: 0, monthlyCost: -pct(costBase(S, biz), 0.05) });
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month, ${fmt(S, pct(costBase(S, biz), 0.05))} less in costs a month for 3 months, repeat customers +2%.`;
+      const promised = `${fmt(S, c)} written down now, +${fmt(S, pct(rev(S, biz), 0.06))} money taken in next month, ${fmt(S, pct(costBase(S, biz), 0.05))} less in costs a month for 3 months, repeat customers +2%.`;
       logDecision(S, biz, 'retail_sell_dead_stock', this.label(S, biz), `Cleared dead stock at ${biz.name} at a loss, ${promised}`);
-      return { ok: true, msg: `${this.label(S, biz)}, ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.06), costDelta: -pct(costBase(S, biz), 0.05), repeatRateDelta: 0.02, months: 3 } };
+      return { ok: true, msg: `${this.label(S, biz)}, ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.06), costDelta: -pct(costBase(S, biz), 0.05), repeatRateDelta: 0.02, months: 3, upfrontCost: c } };
     }
   },
 
@@ -1384,7 +1396,7 @@ const DEFS = [
   {
     id: 'svc_big_client', group: 'services', label: (S, biz) => biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'Win a clinic supply contract' : biz?.typeId === 'nursery_preschool' ? 'Win a company crèche-places deal' : biz?.typeId === 'pet_grooming' ? 'Win a kennel / breeder contract' : biz?.typeId === 'fashion_atelier' ? 'A boutique orders a collection' : biz?.typeId === 'wedding_planner' ? 'Book a full wedding season' : 'Take on a big client',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `${biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'One clinic signs a 6-month supply contract:' : biz?.typeId === 'nursery_preschool' ? 'One company books crèche places for its staff, a 6-month deal:' : biz?.typeId === 'pet_grooming' ? 'One kennel signs a 6-month grooming contract:' : biz?.typeId === 'fashion_atelier' ? 'One boutique orders a whole collection, a 6-month run:' : biz?.typeId === 'wedding_planner' ? 'One family books a full wedding season, a 6-month run:' : 'One named client, a 6-month term:'} +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months. The risk is real. When the term ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `${biz?.typeId === 'pharmacy' || biz?.typeId === 'community_pharmacy' ? 'One clinic signs a 6-month supply contract:' : biz?.typeId === 'nursery_preschool' ? 'One company books crèche places for its staff, a 6-month deal:' : biz?.typeId === 'pet_grooming' ? 'One kennel signs a 6-month grooming contract:' : biz?.typeId === 'fashion_atelier' ? 'One boutique orders a whole collection, a 6-month run:' : biz?.typeId === 'wedding_planner' ? 'One family books a full wedding season, a 6-month run:' : 'One named client, a 6-month term:'} +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months, and ${fmt(S, pct(rev(S, biz), 0.23))} a month in extra work to serve them. The risk is real. When the term ends there is a 30% chance they leave, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
       if (biz.bigClient) return { ok: false, reason: `You already serve a big client (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'svc_big_client', 3);
@@ -1399,11 +1411,11 @@ const DEFS = [
       const termEnd = nowIdx(S) + 6;
       biz.bigClient = { org, contact, termEndMonth: termEnd };
       markUsed(S, biz, 'svc_big_client');
-      const eff = addSlice(S, biz, 'svc_big_client', `Big client, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30) });
+      const eff = addSlice(S, biz, 'svc_big_client', `Big client, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30), monthlyCost: pct(rev(S, biz), 0.23) });
       eff.kind = 'client'; eff.termEndMonth = termEnd; eff.data = { org, contact, force: opts.force || null };
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}. At the end of the term, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}, ${fmt(S, pct(rev(S, biz), 0.23))} a month in extra work to serve them. At the end of the term, a 30% chance they leave (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
       logDecision(S, biz, 'svc_big_client', this.label(S, biz), `Took on ${org} (contact ${contact}) as a big client at ${biz.name} for ${fmt(S, c)}, ${promised}`);
-      return { ok: true, msg: `${org} is now a big client of ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
+      return { ok: true, msg: `${org} is now a big client of ${biz.name}. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: pct(rev(S, biz), 0.23), repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
     }
   },
 
@@ -1599,7 +1611,7 @@ const DEFS = [
   {
     id: 'agency_exclusive_listings', group: 'property', label: () => 'Win an exclusive listings contract',
     cost: (S, biz) => Math.max(500, pct(rev(S, biz), 0.05)),
-    effectText: (S, biz) => `A developer hands you the exclusive listings for a whole compound, a 6-month contract: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months. When the contract ends there is a 30% chance they move on, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
+    effectText: (S, biz) => `A developer hands you the exclusive listings for a whole compound, a 6-month contract: +${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months, and ${fmt(S, pct(rev(S, biz), 0.23))} a month in extra work to serve them. When the contract ends there is a 30% chance they move on, and losing them costs −${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months and repeat customers −4%.`,
     available: (S, biz) => {
       if (biz.bigClient) return { ok: false, reason: `You already hold an exclusive contract (${biz.bigClient.org}). One at a time.` };
       const cd = cooldownLeft(S, biz, 'agency_exclusive_listings', 3);
@@ -1614,11 +1626,11 @@ const DEFS = [
       const termEnd = nowIdx(S) + 6;
       biz.bigClient = { org, contact, termEndMonth: termEnd };
       markUsed(S, biz, 'agency_exclusive_listings');
-      const eff = addSlice(S, biz, 'agency_exclusive_listings', `Exclusive listings, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30) });
+      const eff = addSlice(S, biz, 'agency_exclusive_listings', `Exclusive listings, ${org}`, { months: 6, monthlyRevenue: pct(rev(S, biz), 0.30), monthlyCost: pct(rev(S, biz), 0.23) });
       eff.kind = 'client'; eff.termEndMonth = termEnd; eff.data = { org, contact, force: opts.force || null };
-      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}. At the end of the contract, a 30% chance they move on (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
+      const promised = `+${fmt(S, pct(rev(S, biz), 0.30))} money taken in a month for 6 months from ${org}, ${fmt(S, pct(rev(S, biz), 0.23))} a month in extra work to serve them. At the end of the contract, a 30% chance they move on (−${fmt(S, pct(rev(S, biz), 0.15))} money taken in a month for 2 months, repeat customers −4%).`;
       logDecision(S, biz, 'agency_exclusive_listings', 'Win an exclusive listings contract', `Won the exclusive listings for ${org} (contact ${contact}) at ${biz.name} for ${fmt(S, c)}, ${promised}`);
-      return { ok: true, msg: `${org} gave ${biz.name} its exclusive listings. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: 0, repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
+      return { ok: true, msg: `${org} gave ${biz.name} its exclusive listings. ${promised}`, promised, promisedNumbers: { revenueDelta: pct(rev(S, biz), 0.30), costDelta: pct(rev(S, biz), 0.23), repeatRateDelta: 0, months: 6, leaveChance: 0.30, leaveRevenue: -pct(rev(S, biz), 0.15) } };
     }
   },
   {
