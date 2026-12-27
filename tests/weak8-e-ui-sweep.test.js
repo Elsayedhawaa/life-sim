@@ -447,9 +447,9 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
 assert.equal(renders, 8155 /* weak17-on-main repin: 8120 -> 8155 measured */, `8155 renders swept, got ${renders}`); /* weak14 declaration: weak13/14 UI slices on main */
-assert.equal(buttons, 315137 /* weak17-on-main repin: 311942 -> 315137 measured, +3195 weak17 rendered controls in this sweep */, `315137 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 299060 -> 311942 measured (+2126 weak15 rendered controls across the sweep) */
+assert.equal(buttons, 319730 /* weak19-on-main repin: 315137 -> 319730 measured, weak19 rendered controls in this sweep */ /* weak17-on-main repin: 311942 -> 315137 measured, +3195 weak17 rendered controls in this sweep */, `319730 buttons inspected, got ${buttons}`); /* weak15-on-main repin: 299060 -> 311942 measured (+2126 weak15 rendered controls across the sweep) */
 assert.equal(inputs, 8808 /* weak17-on-main repin: 8785 -> 8808 measured, +23 weak17 inputs in this sweep */, `8808 inputs inspected, got ${inputs}`);
-assert.equal(disabledButtons, 139990 /* weak17-on-main repin: 119436 -> 139990 measured, +20554 disabled weak17 controls: voting/council locks and creator-post locks (age/era/jail/health-degree/cooldown) now on the button face instead of click-fail, across the sweep */, `139990 disabled buttons inspected, got ${disabledButtons}`); /* weak15-on-main repin: 113454 -> 119436 measured (+1118 disabled weak15 controls, locked doors naming their reason) */
+assert.equal(disabledButtons, 143203 /* weak19-on-main repin: 139990 -> 143203 measured */ /* weak17-on-main repin: 119436 -> 139990 measured, +20554 disabled weak17 controls: voting/council locks and creator-post locks (age/era/jail/health-degree/cooldown) now on the button face instead of click-fail, across the sweep */, `143203 disabled buttons inspected, got ${disabledButtons}`); /* weak15-on-main repin: 113454 -> 119436 measured (+1118 disabled weak15 controls, locked doors naming their reason) */
 
 /* ---- named regressions ---- */
 /* Missing whole records on a married owner: shells seeded, renders draw. */

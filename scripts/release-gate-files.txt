@@ -494,3 +494,8 @@ weak18-b-estate-career.test.js
 weak18-c-currency-study.test.js
 weak18-d-work-queue.test.js
 weak18-e-probes-ui.test.js
+weak19-a-group-operating.test.js
+weak19-b-second-generation.test.js
+weak19-c-construction-risk.test.js
+weak19-d-thin-country-parity.test.js
+weak19-e-probes-ui.test.js

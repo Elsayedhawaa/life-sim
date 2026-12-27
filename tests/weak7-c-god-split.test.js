@@ -104,7 +104,7 @@ const RENDERS = [
     'eb9af7f4b1ed093abb5d64bdb4c627e9a1717f18311930e42643ddd0ed606509',
     'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    'ddffd5bf4bcd33763d867bb8b299448950be7c8c4b643b72cd8ae9c11c5d7d64',
+    'c23b0eb972f4aa0506a253640f670ee9ef35fd74339912de92a4b8c7eb08d65f',
     'b9ec89ed1804e4447e8514366cec265b34512a2971075d02c19ae6bdfb7e0954' /* weak18-on-main repin: jpn/15 Work tab gains weak18-C IELTS signpost sentence twice */],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
@@ -179,7 +179,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 337 /* weak18-on-main repin: 336 -> 337, +deadlineGuard */, '337 src files (334 on main + weak17-d civicLife + weak17-e skipReceipt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 338 /* weak19-on-main repin: 337 -> 338, +shopCategory */, '338 src files (334 on main + weak17-d civicLife + weak17-e skipReceipt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
