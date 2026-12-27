@@ -10,7 +10,7 @@ const monthLabel = due => {
   return `${MONTH_NAMES[m - 1] || ''} ${y}`.trim();
 };
 import { getMarket, constructionFor, landFor, plotChoices, cityForDistrict, cityId } from '../data/propertyMarket.js';
-import { reassignBuild, abandonBuild, projectIndex, nominalProjection, suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn } from '../systems/propertyDev.js';
+import { reassignBuild, abandonBuild, projectIndex, nominalProjection, suspendedLine, handoverLine, marginDerivation, developDistricts, developDistrictQuote, ensurePropertyDev, cityLabel, propertyDevSummary, buildCostTotal, plotPrice, landPricePerSqm, buildMonths, bedLabel, siteMargin, buildKindCost, unitRentNow, unitSaleNow, unitDistrict, unitHeldBy, vacantUnitsIn, CONTRACTORS, offPlanQuote, propertyCycle } from '../systems/propertyDev.js';
 import { propertyCompanies, isConstructionCompany, projectBlocker, siteBase } from '../systems/companyConstruction.js';
 import { supermarketEconomics, supermarketCoverage, supermarketCoverageLine, supermarketRunMonthly } from '../systems/supermarketStaff.js';
 import { SUPERMARKET_TRADING } from '../data/supermarket.js';
@@ -460,6 +460,9 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
      site; when it cannot, the card says which piece is missing instead of showing a button that would refuse. */
   const builders = (propertyCompanies(S) || []).filter(isConstructionCompany);
   const plotList = plots.length ? `<div class="card"><h3>Empty plots (${plots.length})</h3>
+    <p class="muted">Building with a contractor: the permit waits first (1 month, 2 for 9+ floors, no instalment while waiting), then the build runs. A delay asks you to choose: pay overtime, or finish a month late. Cost overruns can add up to 15% in all (modelled).</p>
+    <label class="muted">Contractor <select id="dev-contractor" style="max-width:100%">${CONTRACTORS.map(c => `<option value="${c.id}"${c.id === 'standard' ? ' selected' : ''}>${esc(c.label)} — ${esc(c.line)}</option>`).join('')}</select></label>
+    <label class="muted">Handover <select id="dev-phase" style="max-width:100%"><option value="all" selected>All at the end</option><option value="staged">Lower floors first, then the rest (3% over, modelled; needs 3+ floors)</option></select></label>
     ${plots.map(p => {
       const options = builders.map(b => {
         const blocked = projectBlocker(S, b, p);
@@ -501,6 +504,12 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
           return `<p class="muted">Fees and papers at handover: ${money(S, p.softTotal)} in ${planYear} money${differs ? `, about ${aboutMoney(now, S.country)} at today's prices` : ''}.</p>`;
         })() : ''}
         ${p.companyId ? `<p class="muted">Built by ${esc(p.companyName || 'your company')}${p.crewName ? ` · ${esc(p.crewName)} on site` : ' · no crew on site'}${p.supplierId ? ` · materials from ${esc(p.supplierId === 'bulk' ? 'the bulk yard' : p.supplierId === 'specialist' ? 'the specialist supplier' : "the builders' merchant")}` : ''}</p>` : ''}
+        ${p.contractorLabel ? `<p class="muted">${esc(p.contractorLabel)}${p.phase === 'staged' ? ' · phased handover' : ''}${(Number(p.permitMonthsLeft) || 0) > 0 ? ` · permit waiting (${p.permitMonthsLeft} month${p.permitMonthsLeft === 1 ? '' : 's'})` : ''}${Number(p.overrunTotal) > 0 ? ` · overruns so far ${money(S, p.overrunTotal)} (modelled)` : ''}${Number(p.delayMonths) > 0 ? ` · ${p.delayMonths} month${p.delayMonths === 1 ? '' : 's'} late` : ''}</p>` : ''}
+        ${p.pendingDelay ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
+          <button class="btn btn-sm btn-primary" data-action="dev-delay-pay" data-id="${esc(p.id)}">Pay overtime ${money(S, p.pendingDelay.overtimeCost)} · finish on time</button>
+          <button class="btn btn-sm" data-action="dev-delay-accept" data-id="${esc(p.id)}">Finish a month late${(p.offPlan || []).length ? ' · off-plan buyers paid 1%' : ''}</button>
+        </div>` : ''}
+        ${(() => { const q = offPlanQuote(S, p); if (!q || q.cap <= 0) return ''; return `<p class="muted">Off-plan: ${q.sold} of at most ${q.cap} units sold${q.receipts ? `, ${money(S, q.receipts)} in` : ''}. ${q.permitPending ? 'Sales open once the permit is approved.' : q.available > 0 && !p.pendingDelay ? `Next unit ${esc(String(q.unit.number))} sells for ${money(S, q.price)}, ${q.discountPct}% under its finished price (modelled).` : ''}</p>${q.available > 0 && !q.permitPending && !p.pendingDelay ? `<button class="btn btn-sm" data-action="dev-offplan" data-id="${esc(p.id)}">Sell unit ${esc(String(q.unit.number))} off-plan · ${money(S, q.price)}</button>` : ''}`; })()}
         ${stall}
       </div>`;
     }).join('')}</div>` : '';
@@ -650,7 +659,7 @@ export function renderDevelopSubtabHtml(S, uiState = {}) {
   }).join('');
 
   const unitList = units.length ? `<div><h3>Your buildings (${[...new Set(units.map(u => u.projectName || ''))].length})</h3>
-    <p class="muted">${summary.rented} let, ${money(S, summary.monthlyRent)} a month coming in. Sale prices: asking prices, ${esc(S.year)} money (estimate).</p>
+    <p class="muted">${summary.rented} let, ${money(S, summary.monthlyRent)} a month coming in. Sale prices: asking prices, ${esc(S.year)} money (estimate). ${esc(propertyCycle(S, S.country).line)}</p>
     ${buildingCards}
     
   </div>` : '';

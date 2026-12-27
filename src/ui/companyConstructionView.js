@@ -320,7 +320,7 @@ function tenderCard(S, biz) {
   const c = ensureConstruction(S, biz);
   rollTenders(S, biz); /* the board is dealt for the month, so opening the tab always shows the open work */
   const now = S.year * 12 + S.month;
-  const tenders = (c.tenders || []).filter(t => now <= t.closes && !t.taken);
+  const tenders = (c.tenders || []).filter(t => now <= t.closes && !t.taken && !t.bidPlaced); /* one bid per tender: a bid already placed leaves the board */
   const avgWage = role => {
     const list = (biz.staff || []).filter(e => e.role === role).map(e => Number(e.wageLocal) || 0);
     return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;

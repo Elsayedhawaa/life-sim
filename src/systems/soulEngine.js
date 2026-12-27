@@ -464,7 +464,7 @@ function npcCreatePerson(S, opts = {}) {
   return person;
 }
 
-const NPC_AUTONOMY_ROLES = new Set(['sibling', 'child', 'friend', 'classmate', 'colleague', 'nephew', 'niece', 'grandchild', 'in-law', 'ex_partner']);
+const NPC_AUTONOMY_ROLES = new Set(['sibling', 'child', 'friend', 'classmate', 'colleague', 'nephew', 'niece', 'grandchild', 'great_grandchild', 'great_nephew', 'great_niece', 'in-law', 'ex_partner']);
 const NPC_CAREER_CHANGE_TITLES = ['Teacher', 'Accountant', 'Shop Manager', 'Driver', 'Nurse', 'Sales Representative', 'Project Manager', 'Engineer', 'Operations Coordinator', 'Analyst'];
 
 /* Plain words for who this person is to the player. */
@@ -476,6 +476,11 @@ export function npcKinWord(person) {
   if (person.role === 'nephew') return 'nephew';
   if (person.role === 'niece') return 'niece';
   if (person.role === 'grandchild') return person.gender === 'f' ? 'granddaughter' : 'grandson';
+  if (person.role === 'great_grandchild') return person.gender === 'f' ? 'great-granddaughter' : 'great-grandson';
+  if (person.role === 'nephew') return 'nephew';
+  if (person.role === 'niece') return 'niece';
+  if (person.role === 'great_nephew') return 'great-nephew';
+  if (person.role === 'great_niece') return 'great-niece';
   const lab = String(person.relationLabel || 'friend');
   const poss = lab.match(/^\S+'s (.+)$/);
   if (poss) return `friend's ${poss[1].toLowerCase()}`; /* "Sofia's son" read as "Your sofia's son": say whose kin without lowercasing a name */
@@ -1018,13 +1023,19 @@ export function npcHaveChild(S, mother, father) {
   // Who the baby is to the player: a sibling's child is a niece/nephew,
   // a child's child is a grandchild, an in-law's child follows their
   // spouse (your sibling's wife's baby is still your niece).
-  const anchor = mother.role === 'sibling' || mother.role === 'child' ? mother
-    : (father && (father.role === 'sibling' || father.role === 'child') ? father : null);
+  /* Weak19-B: a grandchild's baby was born a "friend" with no place in
+     the family tree, the estate or the autonomy pass. The anchor now
+     reaches one generation further, both ways. */
+  const anchorRoles = ['sibling', 'child', 'grandchild', 'nephew', 'niece'];
+  const anchor = anchorRoles.includes(mother.role) ? mother
+    : (father && anchorRoles.includes(father.role) ? father : null);
   let role = 'friend';
   let label = `${mother.firstName}'s ${gender === 'f' ? 'Daughter' : 'Son'}`;
   if (anchor) {
     if (anchor.role === 'sibling') { role = gender === 'f' ? 'niece' : 'nephew'; label = gender === 'f' ? 'Niece' : 'Nephew'; }
-    else { role = 'grandchild'; label = gender === 'f' ? 'Granddaughter' : 'Grandson'; }
+    else if (anchor.role === 'child') { role = 'grandchild'; label = gender === 'f' ? 'Granddaughter' : 'Grandson'; }
+    else if (anchor.role === 'grandchild') { role = 'great_grandchild'; label = gender === 'f' ? 'Great-granddaughter' : 'Great-grandson'; }
+    else { role = gender === 'f' ? 'great_niece' : 'great_nephew'; label = gender === 'f' ? 'Great-niece' : 'Great-nephew'; }
   }
   const babyOpts = {
     gender,
@@ -1044,7 +1055,10 @@ export function npcHaveChild(S, mother, father) {
   mother.lastNpcBirthYear = S.year;
   const close = !!anchor;
   const youAre = anchor
-    ? (anchor.role === 'sibling' ? (S.player.gender === 'f' ? 'an aunt' : 'an uncle') : 'a grandparent')
+    ? (anchor.role === 'sibling' ? (S.player.gender === 'f' ? 'an aunt' : 'an uncle')
+      : anchor.role === 'child' ? 'a grandparent'
+      : anchor.role === 'grandchild' ? 'a great-grandparent'
+      : (S.player.gender === 'f' ? 'a great-aunt' : 'a great-uncle'))
     : null;
   recordJournal(
     S,
@@ -1211,7 +1225,7 @@ function npcMaybeMove(S, person) {
 function npcLeaveHome(S, person) {
   const married = person.maritalStatus === 'married';
   const spouse = married ? npcSpouseOf(S, person) : null;
-  const reason = married ? 'marriage' : (person.age >= 22 && npcChance(S, 0.45) ? 'work' : 'university');
+  const reason = married ? 'marriage' : (person.age >= 25 ? 'work' : (person.age >= 22 && npcChance(S, 0.45) ? 'work' : 'university'));
   const cObj = getCountry(person.residenceCountry || S.country);
   const cities = cObj.cities.filter(c => c !== person.city);
   const wasCity = person.city; /* v643 - needed below: the city they came from, so a move that changed nothing is not announced */
@@ -1260,9 +1274,15 @@ export function npcRelocateMoney(S, person, fromCountry, toCountry) {
 
 function npcMaybeLeaveHome(S, person) {
   if (person.leftHome) return;
-  if (person.age < 18 || person.age > 24) return;
-  if (!['sibling', 'child', 'nephew', 'niece', 'grandchild'].includes(person.role)) return;
-  if (!npcChance(S, 0.28)) return;
+  /* Weak19-B: the window ended at 24, so a child who missed seven 28%
+     rolls (about one in ten) lived at home at 40 with no way out but
+     marriage. Leaving gets likelier with age and with a wage of their
+     own; by the early thirties almost everyone who can leave has. */
+  if (person.age < 18 || person.age > 34) return;
+  if (!['sibling', 'child', 'nephew', 'niece', 'grandchild', 'great_grandchild'].includes(person.role)) return;
+  const wage = Number(person.career?.monthlyIncomeNative) || 0;
+  const p = person.age <= 24 ? 0.28 : person.age <= 29 ? (wage > 0 ? 0.45 : 0.22) : (wage > 0 ? 0.6 : 0.3);
+  if (!npcChance(S, p)) return;
   npcLeaveHome(S, person);
 }
 
@@ -1274,7 +1294,7 @@ export function npcJobChange(S, person) {
   if (income <= 0) {
     // Hired after a spell without work. Students are excluded: they get
     // their first job from the existing age-22 rule, not from this.
-    if ((title === 'Seeking Work' || title === 'Unemployed') && npcChance(S, 0.20)) {
+    if ((title === 'Seeking Work' || title === 'Unemployed' || title === 'School Leaver') && npcChance(S, person.jobSearchHelpUntilYear >= S.year ? 0.45 : 0.20)) {
       const fj = person.career.formerJob;
       /* v9xx - GOING BACK TO THE OLD POST IS NOT THE SAME NEWS AS FINDING A NEW ONE, AND THE LINE SAYS WHICH IT IS.
          Both cases wrote "found a new job as ...", so a relative who lost a post and then got the same one back read in
@@ -1315,6 +1335,19 @@ export function npcJobChange(S, person) {
     recordJournal(S, person.career.jobLosses > 1
       ? `Your ${npcKinWord(person)} ${person.firstName} was let go again, this time from ${own} post as ${withArticle(title.toLowerCase())} in ${person.city}. ${he} ${he === 'They' ? 'are' : 'is'} back to looking for work.`
       : `Your ${npcKinWord(person)} ${person.firstName} lost ${own} job as ${withArticle(title.toLowerCase())} in ${person.city}. ${he} ${he === 'They' ? 'are' : 'is'} looking for work again.`, 'career');
+    /* Weak19-B adult-child milestone with a consequence: a grown child
+       losing work is a moment the parent can answer. The support quote
+       is one month of the wage just lost, exact from the record; sending
+       it lands in their savings, practical help raises their rehire
+       chance for a year, and doing nothing while you could afford it
+       is remembered. */
+    if (person.role === 'child') {
+      queueScene(S, buildNpcFamilyTransitionScene(S, {
+        kind: 'jobloss', personId: person.id, year: S.year,
+        amount: income, country: person.residenceCountry || S.country,
+        details: `${own === 'her' ? 'Her' : own === 'his' ? 'His' : 'Their'} wage was ${formatMoney(income, person.residenceCountry)}/mo.`
+      }));
+    }
     return;
   }
   /* Principal is the top of the title ladder: there is no further promotion, so no repeated "promoted to principal" line and no 18% jump each time. */
@@ -1428,7 +1461,11 @@ export function tickNpcAutonomyYearly(S) {
          label once, honestly: no enrollment was ever recorded. */
       const studying = !!person.parentFundedCourse && !person.parentFundedCourse.paused && person.parentFundedCourse.monthsRemaining > 0;
       person.career.title = (studying || person.education?.degree) ? 'University Student' : 'School Leaver';
-    } else if (person.age === 22 && (!person.career.monthlyIncomeNative || ['Unemployed', 'Seeking Work', 'University Student', 'School Leaver'].includes(person.career.title))) {
+    } else if (person.age >= 22 && person.age <= 35 && (!person.career.monthlyIncomeNative || ['Unemployed', 'Seeking Work', 'University Student', 'School Leaver'].includes(person.career.title))
+      && !(person.parentFundedCourse && !person.parentFundedCourse.paused && person.parentFundedCourse.monthsRemaining > 0 && person.age < 26)) {
+      /* Weak19-B: the first job fired at exactly 22 only. A child who was
+         23+ when a save was made, or who was still studying at 22, stayed
+         a jobless "School Leaver" at 40. The door stays open to 35. */
       /* v3.2 (GAME DESIGN, disclosed): the schooling the player actually
          paid for feeds the first job. A completed funded course (the
          degree) moves pay into a graduate band (x1.35) with a graduate
@@ -1450,7 +1487,8 @@ export function tickNpcAutonomyYearly(S) {
         if (intlYears >= 6) { mult *= 1.10; path = 'finished the international schooling you funded'; }
       }
       person.career.monthlyIncomeNative = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
-      person.career.savingsLocal = Math.round(person.career.monthlyIncomeNative * 2);
+      /* Starting work does not wipe savings already there (an inheritance, gifts): the two months' pay is a floor, not a reset. */
+      person.career.savingsLocal = Math.max(Number(person.career.savingsLocal) || 0, Math.round(person.career.monthlyIncomeNative * 2));
       if (person.role === 'child') {
         recordJournal(S, `Your ${person.gender === 'f' ? 'daughter' : 'son'} ${person.firstName} ${path} and started working as ${withArticle(person.career.title.toLowerCase())} (${formatMoney(person.career.monthlyIncomeNative, person.residenceCountry)}/mo).`, 'relationship');
       }
@@ -1833,7 +1871,7 @@ export function handleNpcDeath(S, person) {
      the vitals too, whatever the cause. */
   if (person.vitals) person.vitals.health = 0;
   person.deathYear = S.year; person.deathMonth = S.month;
-  const estateRecord = (ESTATE_ROLES.includes(person.role) || (person.ownedBusinesses || []).some(b => !b.dead))
+  const estateRecord = (ESTATE_ROLES.includes(person.role) || (Array.isArray(person.ownedBusinesses) ? person.ownedBusinesses : []).some(b => !b.dead))
     ? buildEstateRecord(S, person) : null;
   if (estateRecord) {
     person.estateRecord = estateRecord;
@@ -1848,7 +1886,7 @@ export function handleNpcDeath(S, person) {
     /* No pending probate can only mean this estate was already settled
        on an old record; transfer now rather than strand the companies
        on a dead record with no probate left to pay them. */
-    if (!pendingProbate && (estateRecord.companies.length || (person.ownedBusinesses || []).some(b => !b.dead))) {
+    if (!pendingProbate && (estateRecord.companies.length || (Array.isArray(person.ownedBusinesses) ? person.ownedBusinesses : []).some(b => !b.dead))) {
       transferProbateCompanies(S, person, estateRecord);
     }
     /* The fortune hold was display only; it leaves the dead record so it
@@ -2186,13 +2224,26 @@ export function interactWithPerson(S, personId, action, opts = {}) {
 
   if (action === 'ask_for_help') {
     if (S.player.age < 18) return { ok: false, msg: 'Your household already covers your childhood needs.' };
-    if (oncePerTurn(S, `ask_help_${(p.id === S.relations?.fatherId || p.id === S.relations?.motherId) ? 'parents' : p.id}`)) return { ok: false, msg: `You already asked ${p.firstName} for help this month.` };
+    /* Weak19-B farm closed: an adult child could be drained every month
+       for ever (16,500 EGP a month in the probe, no need, no memory).
+       Money help from anyone but a parent is emergency help: one grant
+       per person per year, and a grown child asked by a parent holding
+       more cash than the ask itself says so and keeps their savings. */
+    const isParentAsk = p.id === S.relations?.fatherId || p.id === S.relations?.motherId;
+    if (!isParentAsk && p.lastHelpGrantYear != null) {
+      const monthsSince = (S.year - p.lastHelpGrantYear) * 12 + ((S.month || 1) - (p.lastHelpGrantMonth || 1));
+      if (monthsSince < 12) return { ok: false, msg: `${p.firstName} already helped you with money ${monthsSince <= 0 ? 'this month' : monthsSince === 1 ? 'last month' : monthsSince + ' months ago'}. Asking again so soon would strain it; a year between money asks is the family rule.` };
+    }
+    if (oncePerTurn(S, `ask_help_${isParentAsk ? 'parents' : p.id}`)) return { ok: false, msg: `You already asked ${p.firstName} for help this month.` };
     /* A parent is one half of one household: asking mother or father reads
        the same decision, with the same reason. Never opposite answers. */
     if (p.id === S.relations?.fatherId || p.id === S.relations?.motherId) { spendEnergy(); return askParentsHousehold(S, p, { amountLocal: opts.amountLocal, purpose: opts.purpose, rememberDeed }); }
     if (p.age < 22) return { ok: false, msg: `${p.firstName} is too young to support you financially.` };
     const theirSavingsInPlayerCurr = convertCurrency(p.career.savingsLocal || 0, p.residenceCountry, S.country, S.year);
     const askTarget = eraLocalCost(cObj.monthlyBasket2026.rentStandard * 1.5, S.country, S.year);
+    if (p.role === 'child' && S.money.cash > askTarget) {
+      return { ok: false, msg: `${p.firstName} looked at your cash (${formatMoney(S.money.cash, S.country)}) and said no: you are holding more than the ${formatMoney(askTarget, S.country)} you are asking for. Ask when you actually need it.` };
+    }
 
     if (theirSavingsInPlayerCurr < askTarget * 0.5) {
       return { ok: false, msg: `${p.firstName} genuinely doesn’t have spare savings right now.` };
@@ -2203,6 +2254,7 @@ export function interactWithPerson(S, personId, action, opts = {}) {
       const granted = Math.round(Math.min(askTarget, theirSavingsInPlayerCurr * 0.35));
       p.career.savingsLocal = Math.max(0, p.career.savingsLocal - Math.round(convertCurrency(granted, S.country, p.residenceCountry, S.year)));
       walletMove(S, granted, `Emergency support from ${p.fullName}`, 'family');
+      p.lastHelpGrantYear = S.year; p.lastHelpGrantMonth = S.month || 1;
       p.rel.trust = clamp(p.rel.trust - 4);
       rememberDeed(S, p, 'supported_crisis', `Stepped up and gave you ${formatMoney(granted, S.country)}.`, { affection: 3 });
       recordJournal(S, `${p.fullName} stepped in and helped you with ${formatMoney(granted, S.country)} from their own savings.`, 'relationship');
@@ -3585,17 +3637,20 @@ export function restoreNpcBirthScene(S,saved){return saved?.birthSnapshot?buildN
 
 export function buildNpcFamilyTransitionScene(S,q){
  const p=S.people[q?.personId];if(!p?.alive)return null;
- const moving=q.kind==='leavehome',breakup=q.kind==='breakup';
- const amount=moving?Math.round(convertCurrency(q.amount,q.country,S.country,S.year)):0,key='npc_'+q.kind+'_'+p.id+'_'+q.year;
+ const moving=q.kind==='leavehome',breakup=q.kind==='breakup',jobloss=q.kind==='jobloss';
+ const amount=(moving||jobloss)?Math.round(convertCurrency(q.amount,q.country,S.country,S.year)):0,key='npc_'+q.kind+'_'+p.id+'_'+q.year;
  const answered=st=>!!st.legal.familyTransitionReplies?.[key];
- const after=moving?' after leaving home.':breakup?' after the split.':' after their divorce.';
- const reply=(st,mode)=>{const person=st.people[p.id];if(answered(st)||!person?.alive)return;const sendAmt=moving&&mode==='support'?amount:moving&&mode==='half'?Math.round(amount/2):0;if(sendAmt&&!givePersonalMoney(st,p.id,sendAmt).ok)return;st.legal.familyTransitionReplies??={};st.legal.familyTransitionReplies[key]={year:st.year,personId:p.id,amount:sendAmt,country:st.country,mode};noteSocialContact(st,person);rememberDeed(st,person,mode==='touch'?'contact':'supported_crisis',mode==='touch'?'Stayed in touch.':mode==='practical'?'Helped in practical ways.':'Offered family support.',{affection:mode==='support'?10:mode==='touch'?2:6,trust:mode==='support'?8:mode==='touch'?1:5});recordJournal(st,mode==='practical'?'You helped '+p.firstName+' in practical ways'+after+' No money changed hands; your time did.':mode==='half'?'You sent '+p.firstName+' half the support, '+formatMoney(sendAmt,st.country)+after:(mode==='support'?'Supported ':'Stayed in touch with ')+p.firstName+after,'family');};
+ const after=moving?' after leaving home.':breakup?' after the split.':jobloss?' after losing work.':' after their divorce.';
+ const reply=(st,mode)=>{const person=st.people[p.id];if(answered(st)||!person?.alive)return;const sendAmt=(moving||jobloss)&&mode==='support'?amount:(moving||jobloss)&&mode==='half'?Math.round(amount/2):0;if(sendAmt&&!givePersonalMoney(st,p.id,sendAmt).ok)return;st.legal.familyTransitionReplies??={};st.legal.familyTransitionReplies[key]={year:st.year,personId:p.id,amount:sendAmt,country:st.country,mode};noteSocialContact(st,person);const couldAfford=jobloss&&mode==='touch'&&st.money.cash>=amount;
+   if(jobloss&&mode==='practical')person.jobSearchHelpUntilYear=st.year+1;
+   rememberDeed(st,person,mode==='touch'?'contact':'supported_crisis',couldAfford?'Did not help when work was lost, though the money was there.':mode==='touch'?'Stayed in touch.':mode==='practical'?'Helped in practical ways.':'Offered family support.',couldAfford?{affection:-4,trust:-5,resentment:8}:{affection:mode==='support'?10:mode==='touch'?2:6,trust:mode==='support'?8:mode==='touch'?1:5});recordJournal(st,couldAfford?'You stayed in touch with '+p.firstName+' after the job loss and sent nothing, though '+formatMoney(amount,st.country)+' was in your cash. '+p.firstName+' noticed.':mode==='practical'&&jobloss?'You helped '+p.firstName+' look for work: contacts, applications, a word where it counts. No money changed hands; your time did.':mode==='practical'?'You helped '+p.firstName+' in practical ways'+after+' No money changed hands; your time did.':mode==='half'?'You sent '+p.firstName+' half the support, '+formatMoney(sendAmt,st.country)+after:(mode==='support'?'Supported ':'Stayed in touch with ')+p.firstName+after,'family');};
  const otherFirst=S.people[q.spouseId]?.firstName||(breakup?'their partner':'their spouse');
- const title=moving?p.firstName+' Is Leaving Home':breakup?p.firstName+' and '+otherFirst+' Split Up':p.firstName+' Marriage Ended';
+ const title=moving?p.firstName+' Is Leaving Home':breakup?p.firstName+' and '+otherFirst+' Split Up':jobloss?p.firstName+' Lost '+(p.gender==='f'?'Her':p.gender==='m'?'His':'Their')+' Job':p.firstName+' Marriage Ended';
  const text=moving?(q.dest?p.firstName+' is moving to '+q.dest+' for '+q.reason+'.':p.firstName+' is leaving home for '+q.reason+'.')+' Optional support goes to their actual savings.'
    :breakup?p.firstName+' and '+otherFirst+' split up.'+(q.details?' '+q.details:'')
+   :jobloss?p.firstName+' lost '+(p.gender==='f'?'her':p.gender==='m'?'his':'their')+' job. '+(q.details?q.details+' ':'')+'One month of that wage is '+formatMoney(amount,S.country)+'. Sending it puts exactly that in '+(p.gender==='f'?'her':p.gender==='m'?'his':'their')+' savings. Helping practically raises the chance of new work this year. Sending nothing is also an answer, and it will be remembered as one.'
    :p.firstName+' and '+otherFirst+' divorced.'+(q.details?' '+q.details:'');
- return{key,category:'family',familyTransitionSnapshot:q,title,text,choices:[{label:moving?'Send support · '+formatMoney(amount,S.country):'Offer support',available:()=>!answered(S)&&(!moving||S.money.cash>=amount),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,'support')},{label:'Stay in touch · no payment',effect:st=>reply(st,'touch')},{label:moving?'Send half the support · '+formatMoney(Math.round(amount/2),S.country):'Help in practical ways, no payment',available:()=>!answered(S)&&(!moving||S.money.cash>=Math.round(amount/2)),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,Math.round(amount/2)),effect:st=>reply(st,moving?'half':'practical')}]};
+ return{key,category:'family',familyTransitionSnapshot:q,title,text,choices:[{label:(moving||jobloss)?'Send support · '+formatMoney(amount,S.country):'Offer support',available:()=>!answered(S)&&(!(moving||jobloss)||S.money.cash>=amount),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,amount),effect:st=>reply(st,'support')},{label:jobloss?'Send nothing · stay in touch':'Stay in touch · no payment',effect:st=>reply(st,'touch')},{label:moving?'Send half the support · '+formatMoney(Math.round(amount/2),S.country):jobloss?'Help practically · contacts and applications, no payment':'Help in practical ways, no payment',available:()=>!answered(S)&&(!moving||S.money.cash>=Math.round(amount/2)),lockReason:()=>answered(S)?'You have already answered this.':cashShortReason(S,Math.round(amount/2)),effect:st=>reply(st,moving?'half':'practical')}]};
 }
 export function restoreNpcFamilyTransitionScene(S,saved){return saved?.familyTransitionSnapshot?buildNpcFamilyTransitionScene(S,saved.familyTransitionSnapshot):null;}
 export function buildPromiseConfrontationScene(S,q){

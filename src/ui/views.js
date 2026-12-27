@@ -49,16 +49,9 @@ import{renderTech}from '../systems/techStartup.js';
 import{businessRunway,businessRunwayText}from '../systems/businessGrowth.js';
 import{businessSector,businessIllustration,businessHistoryChart}from './businessVisuals.js';
 import{shopCategoryIcon}from './shopVisuals.js';
-/* v224: ONE LABEL FOR A SHOP CATEGORY. The filter select printed the id upper-cased, the chips printed the raw id and CSS capitalised it,
-   so one category read "TV" in one place and "Tv" in the next. Every place asks here; ids stay lower-case for the data. */
-/* Batch24: a shelf of many things is named in the plural, the same way
-   every time: Phones and Watches beside Furniture and Appliances, never
-   Phone / Watch / Laptop / Tablet / Desktop / TV as if one were sold. */
-const SHOP_CATEGORY_WORDS = { all: 'All', tv: 'TVs', tvs: 'TVs', phone: 'Phones',
-  watch: 'Watches', laptop: 'Laptops', tablet: 'Tablets', desktop: 'Desktops',
-  appliance: 'Appliances' };
-const selCatOf = (uiState) => String((uiState && uiState.shopCat) || 'all');
-export function shopCategoryLabel(id) { const k = String(id ?? ''); return SHOP_CATEGORY_WORDS[k] || (k.charAt(0).toUpperCase() + k.slice(1)); }
+/* The shop-category wording lives in shopCategory.js; imported back by identity. */
+import { shopCategoryLabel, selCatOf } from './shopCategory.js';
+export { shopCategoryLabel };
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
 import{peopleRequestAmount,peopleRequestLine}from '../systems/peopleAutonomy.js';
