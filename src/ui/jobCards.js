@@ -14,8 +14,8 @@
 import { SECOND_LOSS_KIND_WORDS } from '../systems/careerConsequences.js';
 import { aboutMoney, formatMoney, getCountry } from '../data/countries.js';
 import { actionPreviews } from '../systems/careerActions.js';
-import { computeEndOfService, describeJobOffer, employerHealthCover, getJobContract, getLadderForJob, getMergedCareerTracks, hasStaffTravel, jobEligibility, staffLoanTerms } from '../systems/careerEducationEngine.js';
-import { convertCurrency, statutoryRetirementAge } from '../data/economy.js';
+import { computeEndOfService, describeJobOffer, earlyClaimQuote, employerHealthCover, getJobContract, getLadderForJob, getMergedCareerTracks, hasStaffTravel, jobEligibility, staffLoanTerms } from '../systems/careerEducationEngine.js';
+import { convertCurrency, statutoryRetirementAge } from '../data/economy.js'; import { retirementDecisionsHtml } from '../systems/retirementMoney.js';
 import { esc } from './viewHelpers.js';
 import { getHospitalsFor, hospitalNameWithPlace } from '../data/institutions.js';
 import { listPhrase } from '../core/listPhrase.js';
@@ -104,7 +104,7 @@ export function renderJobActionsHtml(S, job) {
     <div class="ui-cluster ui-cluster-loose ui-mt-2">
       <button class="btn btn-sm" data-action="job-resign-notice">Resign (Serve ${sec.noticeMonths}-Month Notice)</button>
       <button class="btn btn-sm" data-action="job-walkout">Walk Out Now (No Notice, Poor Reference)</button>
-      ${S.player.age >= statutoryRetirementAge(S.country, S.player.gender) ? `<button class="btn btn-sm" data-action="retire" ${S.career.retired?'disabled':''}>${S.career.retired?'Already retired':'Retire with Pension'}</button>` : ''}
+      ${S.player.age >= statutoryRetirementAge(S.country, S.player.gender) ? `<button class="btn btn-sm" data-action="retire" ${S.career.retired?'disabled':''}>${S.career.retired?'Already retired':'Retire with Pension'}</button>` : earlyClaimQuote(S).eligible ? `<button class="btn btn-sm" data-action="retire-early">Retire early (pension reduced ${earlyClaimQuote(S).reductionPct}%)</button>` : ''}
     </div>
     ${['sau', 'uae', 'egy'].includes(S.country) && job.monthsInRole >= 24 ? `<div class="muted ui-mt-1">End-of-service pay is paid when your notice ends. A strict sponsor can keep some back; any amount kept back is recorded as a dispute.</div>` : ''}
   `;
@@ -454,19 +454,19 @@ export function renderSecondLossNoteHtml(S) {
     </div>
   `;
 }
-
 /* Six-lives D: retirement is not hidden under Jobs. A founder lives on
    Businesses and a person with no formal work may never open Jobs, so
    the same card stands on every Work sub-tab. It reads employed, not
    the job record: a founder can carry a stale job record while not
    employed, and that record used to hide the card entirely. */
-export function renderRetirementCardHtml(S) {
-  if (S.career.employed || S.player.age < statutoryRetirementAge(S.country, S.player.gender, S.year)) return '';
+export function renderRetirementCardHtml(S) { /* Weak21-D decisions via retirementMoney */
+  const retireAge = statutoryRetirementAge(S.country, S.player.gender, S.year); const early = !S.career.retired && !S.career.employed && S.player.age < retireAge ? earlyClaimQuote(S) : null; /* Weak21-D early claim */
+  if (S.career.employed || (S.player.age < retireAge && !early?.eligible)) return '';
   return `<div class="card"><strong>${S.career.retired?'Retired':'Retirement'}</strong><p>${S.career.retired?(() => { /* v721 THE PENSION LINE PRINTS THE PENSION HE IS PAID. It read retirementIncomePreview,
         which projects from work history and printed 3,600 for a man whose recorded pension is 4,200. The
         recorded monthlyPension is the total; the state part is named in words when it is less than that. */
         const total = Number(S.career.monthlyPension) || 0;
         const statePart = Math.max(0, Math.min(total, Number(S.career.statePensionMonthly) || 0));
         const pot = Math.max(0, total - statePart);
-        return 'Next pension: '+esc(formatMoney(total,S.country))+'/mo before income tax'+(pot>0?`<br><span class="muted">${esc(formatMoney(statePart,S.country))} from the state and ${esc(formatMoney(pot,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired?'<button class="btn" data-action="retire">Retire</button>':''}</div>`;
+        return 'Next pension: '+esc(formatMoney(total,S.country))+'/mo before income tax'+(pot>0?`<br><span class="muted">${esc(formatMoney(statePart,S.country))} from the state and ${esc(formatMoney(pot,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired && !early?.eligible?'<button class="btn" data-action="retire">Retire</button>':''}${retirementDecisionsHtml(S, esc, early)}</div>`;
 }

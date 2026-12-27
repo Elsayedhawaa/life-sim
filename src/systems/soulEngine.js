@@ -32,6 +32,7 @@ import { pruneMemories } from './npcMemory.js';
 import { npcReactionLine, npcMoneyAskMakesSense } from './npcReaction.js';
 import { tickNpcHealthLife } from './npcHealthLife.js';
 import { settleShopUncleEstate } from './familyLoans.js';
+import { ensureDevelopment, inheritNewborn, schoolStandingBand, tickChildDevelopmentYear, supportGainScale, grandchildAccessGate } from './childDevelopment.js';
 
 export function getAllKnownLivingPeople(S) {
   return Object.values(S.people).filter(p => p && p.alive && p.id !== 'player');
@@ -56,7 +57,12 @@ export function rememberDeed(S, person, kind, summary, impact = {}) {
   /* The same deed written twice in one month is one memory, not two
      identical lines crowding the five a person keeps. The caller's
      effect on regard still applies below. */
-  const duplicate = (person.rel.memories || []).some(m => m.kind === kind && m.summary === summary && m.year === S.year && m.month === S.month);
+  /* Weak21-E old-save shape: a relationship record with no memories
+     list (or a string where the list belongs) crashed the first deed
+     remembered for that person — a club enrolment for a child whose
+     record predates memories. The list starts empty instead. */
+  if (!Array.isArray(person.rel.memories)) person.rel.memories = [];
+  const duplicate = person.rel.memories.some(m => m && m.kind === kind && m.summary === summary && m.year === S.year && m.month === S.month);
   if (!duplicate) person.rel.memories.unshift({
     id: nextId(S, 'mem'),
     year: S.year,
@@ -1050,6 +1056,8 @@ export function npcHaveChild(S, mother, father) {
   let baby = npcCreatePerson(S, babyOpts);
   for (let tries = 0; tries < 6 && baby.firstName === mother.firstName; tries++) baby = npcCreatePerson(S, babyOpts); /* a baby is not named exactly like its mother */
   baby.parentIds = [mother.id, father.id];
+  /* Weak21-C: the baby resembles the parents on the record. */
+  inheritNewborn(baby, [mother, father], mother.residenceCountry || S.country);
   baby.leftHome = false;
   S.people[baby.id] = baby;
   mother.lastNpcBirthYear = S.year;
@@ -1274,6 +1282,10 @@ export function npcRelocateMoney(S, person, fromCountry, toCountry) {
 
 function npcMaybeLeaveHome(S, person) {
   if (person.leftHome) return;
+  /* Weak21-C: a grown child who came home after losing work stays
+     until there is a wage to leave on, not bounced out by the roll. */
+  if (person.development?.returnHomeYear != null && S.year - person.development.returnHomeYear < 2
+    && !(Number(person.career?.monthlyIncomeNative) > 0)) return;
   /* Weak19-B: the window ended at 24, so a child who missed seven 28%
      rolls (about one in ten) lived at home at 40 with no way out but
      marriage. Leaving gets likelier with age and with a wage of their
@@ -1331,6 +1343,7 @@ export function npcJobChange(S, person) {
     person.career.monthlyIncomeNative = 0;
     person.career.title = 'Seeking Work';
     person.career.jobLosses = (Number(person.career.jobLosses) || 0) + 1;
+    if (person.role === 'child') ensureDevelopment(person).joblessSinceYear = S.year;
     const he = person.gender === 'f' ? 'She' : person.gender === 'm' ? 'He' : 'They', own = person.gender === 'f' ? 'her' : person.gender === 'm' ? 'his' : 'their';
     recordJournal(S, person.career.jobLosses > 1
       ? `Your ${npcKinWord(person)} ${person.firstName} was let go again, this time from ${own} post as ${withArticle(title.toLowerCase())} in ${person.city}. ${he} ${he === 'They' ? 'are' : 'is'} back to looking for work.`
@@ -1438,6 +1451,29 @@ export function tickNpcAutonomyYearly(S) {
     // (birth-month ageing). This tick only progresses NPC lives.
 
     personMind(S,person);
+    if (person.role === 'child' && person.age >= 22 && person.age <= 35) {
+      const d = ensureDevelopment(person);
+      const wage = Number(person.career?.monthlyIncomeNative) || 0;
+      if (wage > 0) d.joblessSinceYear = null;
+      else if (person.leftHome) {
+        if (d.joblessSinceYear == null) d.joblessSinceYear = S.year;
+        const entry = eraSalary(getCountry(person.residenceCountry || S.country).annualSalaryTiers2026.entry / 12, person.residenceCountry || S.country, S.year);
+        const canReturn = S.year - d.joblessSinceYear >= 1
+          && (Number(person.career?.savingsLocal) || 0) < entry * 2
+          && (person.rel?.affection || 0) >= 40
+          && person.residenceCountry === S.country
+          && !(person.spouseIds || []).some(id => S.people[id]?.alive)
+          && (d.returnHomeYear == null || S.year - d.returnHomeYear >= 3);
+        if (canReturn) {
+          person.leftHome = false;
+          person.householdWith = 'player';
+          d.returnHomeYear = S.year;
+          d.joblessSinceYear = null;
+          person.rel.affection = clamp((person.rel.affection || 0) + 3);
+          recordJournal(S, `${person.firstName} moved back home after a year without work. The room was there, and so were you; the arrangement is understood to last until work does.`, 'family');
+        }
+      }
+    }
     /* Natural NPC age-appropriate schooling & career progression */
     const pCountry = getCountry(person.residenceCountry || S.country);
     const managedEmployment=person.career?.businessEmployeeId&&(S.career.businesses||[]).some(b=>b.id===person.career.businessEmployeeId&&((b.staff||[]).some(e=>e.personId===person.id)||b.manager?.personId===person.id));
@@ -1486,7 +1522,13 @@ export function tickNpcAutonomyYearly(S) {
         person.career.title = person.vitals.smarts >= 78 ? 'Analyst' : 'Operations Coordinator';
         if (intlYears >= 6) { mult *= 1.10; path = 'finished the international schooling you funded'; }
       }
+      /* Weak21-C: exam standing was written by schooling and read by
+         nobody, so free and paid-local years produced the same first
+         offer. The school record now moves the offer a little. */
+      const band = schoolStandingBand(person);
+      mult *= band.mult;
       person.career.monthlyIncomeNative = Math.round(entryPay * mult); person.career.incomeIndexYear = S.year;
+      if (band.label && person.role === 'child') path += `, and ${band.label} showed in the offer`;
       /* Starting work does not wipe savings already there (an inheritance, gifts): the two months' pay is a floor, not a reset. */
       person.career.savingsLocal = Math.max(Number(person.career.savingsLocal) || 0, Math.round(person.career.monthlyIncomeNative * 2));
       if (person.role === 'child') {
@@ -1580,6 +1622,13 @@ export function tickNpcAutonomyYearly(S) {
         npcJobChange(S, person);
       }
     }
+
+    /* Weak21-C: a living child's year of development, from the record
+       (school, clubs, sessions, siblings, one parent or two), and a
+       grown child who lost work and cannot carry a home of their own
+       can come back to this one. Both read the record; neither rolls
+       a stranger. */
+    if (person.role === 'child') tickChildDevelopmentYear(S, person);
 
     /* Gentle distance drift ONLY when no contact for >2 years while living apart — NO automatic happy-marriage decay! */
     const turnsSinceContact = S.turn - (person.rel.lastContactTurn || 0);
@@ -2124,6 +2173,8 @@ export function interactWithPerson(S, personId, action, opts = {}) {
   const ageGate = childActionGate(S, action === 'ask_for_help' ? 'ask_help' : action === 'financial_support' ? 'send_support' : action);
   if (!ageGate.ok) return { ok: false, msg: ageGate.reason };
   if(!canContactPerson(S,p))return{ok:false,msg:p.firstName+' is not accepting contact.'};
+  /* Weak21-C: a minor grandchild is visited through their parent. */
+  if (action === 'talk_visit') { const gate = grandchildAccessGate(S, p); if (!gate.ok) return gate; }
 
   /* v2.15 W3 — every relationship action costs social energy. Checked up
      front (a refusal in plain words, before anything happens); spent at
@@ -2211,11 +2262,22 @@ export function interactWithPerson(S, personId, action, opts = {}) {
     if (oncePerTurn(S, `support_sent_${p.id}`)) return { ok: false, msg: `You already sent ${p.firstName} support this month.` };
     const supportAmt = supportAmountLocal(S);
     if (S.money.cash < supportAmt) return { ok: false, msg: `Need ${formatMoney(supportAmt, S.country)} in cash.` };
+    /* Weak21-C: a grown child earning well refuses a monthly allowance
+       from a parent. The money is not taken, and the words are theirs. */
+    if (p.role === 'child' && p.age >= 25
+      && (Number(p.career?.monthlyIncomeNative) || 0) >= supportAmt * 3
+      && (Number(p.career?.savingsLocal) || 0) >= supportAmt * 12) {
+      return { ok: false, msg: `${p.firstName} refused the support: they earn their own living now, and a monthly allowance from you would sit wrong. A gift is another matter.` };
+    }
     spendEnergy(); /* v2.15 W3 */
     walletMove(S, -supportAmt, `Financial support sent to ${p.fullName}`, 'family');
     p.career.savingsLocal += Math.round(convertCurrency(supportAmt, S.country, p.residenceCountry, S.year));
+    /* The warmth diminishes within the year: support is help, not a
+       monthly affection purchase (weak21-C). */
+    const scale = supportGainScale(S, p);
     rememberDeed(S, p, 'helped_money', `Supported them with ${formatMoney(supportAmt, S.country)}.`, {
-      affection: 14, respect: 14, trust: 12, resentment: -18, weight: 2
+      affection: Math.round(14 * scale), respect: Math.round(14 * scale),
+      trust: Math.round(12 * scale), resentment: -Math.round(18 * scale), weight: 2
     });
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 5);
     recordJournal(S, `You gave ${formatMoney(supportAmt, S.country)} to support ${p.fullName}.`, 'relationship');

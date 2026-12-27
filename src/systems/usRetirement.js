@@ -5,6 +5,7 @@ import { statutoryMinPensionMonthly } from '../data/economy.js';
    https://www.ssa.gov/benefits/retirement/planner/credits.html */
 import{eraLocalCost,convertCurrency}from'../data/economy.js';
 import{recordJournal}from'../core/schema.js';
+import{settlePaidOutMonth,paidOutPreviewMonthly,tickEquityReleaseMonthly}from'./retirementMoney.js';
 export function recordUSCoveredEarnings(S,gross){
  if(S.country!=='usa'||!(gross>0))return;
  const rec=S.career.usSocialSecurity??={earningsByYear:{},earnings2026:0};
@@ -25,6 +26,7 @@ export function usStatePension(S){
  return{monthly:Math.round(convertCurrency(usd,'usa',S.country,S.year)),credits,eligible:true,claimAge:claim};
 }
 export function settleUSRetirement(S){
+ tickEquityReleaseMonthly(S);
  if(!S.career.retired)return null;
  const us=(S.career.retirementCountry||S.country)==='usa';
  if(us&&!S.career.usRetirementMigrationNoted){S.career.usRetirementMigrationNoted=true;recordJournal(S,'US retirement model: state benefit starts at62with40recorded credits. Missing history is not invented. Private savings use a finite balance. Simplified estimate.','money');}
@@ -46,15 +48,13 @@ export function settleUSRetirement(S){
   }
  }
  const paid=S.career.market?.pension?.paidOut;
- let draw=0;
- if(paid){if(paid.remaining==null){const elapsed=Math.max(0,(S.year-paid.year)*12+(S.month-paid.month));paid.remaining=Math.max(0,(paid.pot||0)-elapsed*(paid.monthlyTopUp||0));}draw=Math.min(paid.remaining,paid.monthlyTopUp||0);paid.remaining-=draw;}
+ const draw=settlePaidOutMonth(S,paid);
  const stateAmount=us?state.monthly:(S.career.statePensionMonthly??Math.max(0,(S.career.monthlyPension||0)-(paid?.monthlyTopUp||0)));
  S.career.monthlyPension=stateAmount+draw;S.career.statePensionMonthly=stateAmount;S.career.privateDrawdownMonthly=draw;return S.career.monthlyPension;
 }
 
 export function retirementIncomePreview(S){
- if((S.career.retirementCountry||S.country)!=='usa'){const p=S.career.market?.pension?.paidOut;const floor=statutoryMinPensionMonthly(S.career.retirementCountry||S.country,S.year);const remaining=p?.remaining??Math.max(0,(p?.pot||0)-Math.max(0,(S.year-(p?.year||S.year))*12+S.month-(p?.month||S.month))*(p?.monthlyTopUp||0));const draw=p?Math.min(remaining,p.monthlyTopUp||0):0;const state=S.career.statePensionMonthly??Math.max(0,(S.career.monthlyPension||0)-(p?.monthlyTopUp||0));return{monthly:state+draw,state,private:draw,pensionFloor:floor};}
- const state=usStatePension(S).monthly,paid=S.career.market?.pension?.paidOut;let draw=0;
- if(paid){const elapsed=Math.max(0,(S.year-paid.year)*12+(S.month-paid.month));const remaining=paid.remaining??Math.max(0,(paid.pot||0)-elapsed*(paid.monthlyTopUp||0));draw=Math.min(remaining,paid.monthlyTopUp||0);}
+ if((S.career.retirementCountry||S.country)!=='usa'){const p=S.career.market?.pension?.paidOut;const floor=statutoryMinPensionMonthly(S.career.retirementCountry||S.country,S.year);const draw=paidOutPreviewMonthly(S,p);const state=S.career.statePensionMonthly??Math.max(0,(S.career.monthlyPension||0)-(p?.monthlyTopUp||0));return{monthly:state+draw,state,private:draw,pensionFloor:floor};}
+ const state=usStatePension(S).monthly,paid=S.career.market?.pension?.paidOut;const draw=paidOutPreviewMonthly(S,paid);
  return{monthly:state+draw,state,private:draw};
 }

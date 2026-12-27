@@ -28,9 +28,12 @@ import {
   GULF_ENTRY_CHANNELS, gulfChannelLabel,
   STUDY_ABROAD_PIPELINES,
   SKILLED_MIGRATION_RULES,
+  NATURALISATION_LAW,
+  childCitizenshipsAtBirth,
   VISA_FREE_EDGES, TOURIST_VISA_COVERS, schengenCoversInYear
 } from '../data/visasAndMarriage.js';
 export { VISA_FREE_EDGES };
+export { childCitizenshipsAtBirth };
 import { convertFinancesOnCountryMove, carImportDutyQuote, carRegistrationQuote } from './economyEngine.js';
 import { propertyValueLocal } from './propertyValue.js';
 import { payShape } from './payShape.js';
@@ -1861,20 +1864,78 @@ function decideFamilyRoute(S, app) {
   recordJournal(S, gulf ? `Dependent Iqama approved through ${sp.fullName || sp.firstName} for three years. It is residence under your spouse, not a work permit of your own, and the years do not convert to permanent residence here.` : `Family / spouse residence approved through ${sp.fullName || sp.firstName} for three years, with the right to work. The months count toward settlement.`, 'visa');
 }
 
+/* Weak21-A: citizenship depth. NATURALISATION_LAW (data) is the one
+   table; citizenshipEligibility below is the one owner the button, the
+   monthly offer and the application all read. Residence years alone
+   used to grant a passport: no language, no income where the route
+   asks for it, no good-character check, and dual nationality kept
+   even where the law modelled here forbids it. */
+export function naturalisationLawFor(country, year = 2026, month = 1) {
+  const law = NATURALISATION_LAW[country] || { dual: 'no_route', language: { name: 'English', points: 35, word: 'A2' }, selfSupport: false, birth: 'descent', modelled: true };
+  /* Germany: dual nationality for new citizens only from July 2024. */
+  const dual = country === 'deu' && (year < 2024 || (year === 2024 && month < 7)) ? 'renounce' : law.dual;
+  return { ...law, dual };
+}
+const LANGUAGE_CODE = { English: 'english', German: 'german', French: 'french', Japanese: 'japanese' };
+/* What the record says about one language, 0-100: lessons, the school
+   and certificate entries, and the language of a citizenship held. */
+export function languagePointsFor(S, name) {
+  let pts = 0;
+  const code = LANGUAGE_CODE[name];
+  const rec = code ? S?.languageLearning?.[code] : null;
+  if (rec && Number.isFinite(Number(rec.points))) pts = Math.max(pts, Number(rec.points));
+  const read = entry => {
+    const s = String(entry || '');
+    if (!new RegExp(`^${name}\\b`, 'i').test(s)) return;
+    if (/native|fluent|c2/i.test(s)) pts = Math.max(pts, 100);
+    else if (/c1/i.test(s)) pts = Math.max(pts, 90);
+    else if (/b2|advanced|ielts\s*[7-9]/i.test(s)) pts = Math.max(pts, 75);
+    else if (/b1|intermediate|ielts\s*5/i.test(s)) pts = Math.max(pts, 55);
+    else if (/a2/i.test(s)) pts = Math.max(pts, 35);
+    else if (/a1|basic|elementary/i.test(s)) pts = Math.max(pts, 15);
+    else pts = Math.max(pts, 100); /* a bare name is the home language */
+  };
+  for (const e of (S?.education?.languages || [])) read(e);
+  for (const c of (S?.credentials?.languageCerts || []))
+    if (!c?.expiresYear || c.expiresYear > (S?.year || 0)) read(c?.lang);
+  for (const c of (S?.legal?.citizenships || []))
+    if (NATURALISATION_LAW[c]?.language?.name === name) pts = Math.max(pts, 100);
+  return Math.min(100, pts);
+}
+function selfSupporting(S) {
+  if ((S.player?.age ?? 0) >= 65) return true; /* a pension years life is not asked for wages (modelled) */
+  if (S.career?.employed && (S.career.job?.monthlyGross || 0) > 0) return true;
+  try { return getBusinesses(S).length > 0; } catch (e) { return false; }
+}
 /* Citizenship eligibility in one place: the monthly offer, the World
    tab button and the application all read it. Permanent residence is
    not a prerequisite where the citizenship threshold is reached first
    (Turkey) or in the same year as settlement (Netherlands, France). */
 export function citizenshipEligibility(S) {
   const rules = SKILLED_MIGRATION_RULES[S.country];
+  const law = naturalisationLawFor(S.country, S.year, S.month);
   const counted = legalMonthsCounted(S).counted;
   const years = rules?.citizenshipYears || 6;
-  const base = { countedMonths: counted, citizenshipYears: years, fee: Math.round(convertCurrency(1000, 'usa', S.country, S.year)) };
-  if (!rules?.citizenshipNaturalization) return { ...base, ok: false, reason: 'No citizenship-by-residence route is recorded here.' };
+  const havePoints = languagePointsFor(S, law.language.name);
+  const mustRenounce = law.dual === 'renounce'
+    ? (S.legal.citizenships || []).filter(c => c !== S.country) : [];
+  const base = { countedMonths: counted, citizenshipYears: years,
+    fee: Math.round(convertCurrency(1000, 'usa', S.country, S.year)),
+    waitWeeks: 8, dual: law.dual, mustRenounce,
+    language: { name: law.language.name, word: law.language.word, needPoints: law.language.points, havePoints },
+    selfSupport: law.selfSupport, modelled: true };
+  if (!rules?.citizenshipNaturalization) return { ...base, ok: false, reason: `No citizenship-by-residence route is recorded here. Years living in ${countryNameInSentence(S.country)} do not become citizenship.` };
   if ((S.legal.citizenships || []).includes(S.country)) return { ...base, ok: false, reason: 'You are already a citizen here.' };
+  if ((S.player?.age ?? 0) < 18) return { ...base, ok: false, reason: `Naturalisation here is for adults. You are ${S.player?.age ?? 0}, so a parent's citizenship is the route that covers a child.` };
   if (!['permanent_resident', 'work_visa', 'post_study_work', 'golden_visa'].includes(S.legal.residency.kind))
     return { ...base, ok: false, reason: 'Citizenship needs a settled work, family, golden or permanent residence permit first.' };
   if (counted < years * 12) return { ...base, ok: false, reason: `Citizenship opens after ${years} counted years here; you have ${Math.floor(counted / 12)} counted year${Math.floor(counted / 12) === 1 ? '' : 's'} (${counted} counted months, student time counts half).` };
+  if (S.legal.criminalRecord || (S.legal.jail?.monthsLeft || 0) > 0)
+    return { ...base, ok: false, reason: `A criminal record bars naturalisation here on good-character grounds. The residence years still count, but no application is taken while the record stands.` };
+  if (havePoints < law.language.points)
+    return { ...base, ok: false, reason: `${getCountry(S.country).adjective} citizenship needs ${law.language.name} at ${law.language.word} level. Your recorded ${law.language.name} is ${havePoints}/100 and the route asks for ${law.language.points}/100, so learn the language first.` };
+  if (law.selfSupport && !selfSupporting(S))
+    return { ...base, ok: false, reason: `${getCountry(S.country).adjective} citizenship asks you to support yourself. You have no job or business income on the record, so the application waits until you do.` };
   if (!hasValidPassport(S)) return { ...base, ok: false, reason: 'Your passport is expired. Renew it on the Passport & World screen first.' };
   if (S.legal.citizenshipCeremony) return { ...base, ok: false, reason: 'Your citizenship ceremony is already booked.' };
   const block = visaApplicationBlock(S, 'citizenship', getCountry(S.country).name);
@@ -1886,11 +1947,72 @@ export function applyCitizenship(S) {
   if (!e.ok) return { ok: false, msg: e.reason };
   if (S.money.cash < e.fee) return { ok: false, msg: `Need ${formatMoney(e.fee, S.country)} for the naturalisation application. ${MODELLED_MARK}` };
   walletMove(S, -e.fee, `Naturalisation application (${getCountry(S.country).name})`, 'visa');
-  const app = lodgeVisaApplication(S, { key: 'citizenship', kind: 'citizenship', label: `${getCountry(S.country).adjective} citizenship`, destCountry: S.country, weeks: 8 });
-  recordJournal(S, `You applied for ${getCountry(S.country).adjective} citizenship and sat the test. The decision takes about two months.`, 'visa');
-  return { ok: true, pending: true, msg: `Application sent. The citizenship decision is due in ${decisionDateWords(app.readyMonth)}.` };
+  const app = lodgeVisaApplication(S, { key: 'citizenship', kind: 'citizenship', label: `${getCountry(S.country).adjective} citizenship`, destCountry: S.country, weeks: e.waitWeeks, chargeLocal: e.fee, mustRenounce: e.mustRenounce });
+  const dualNote = e.mustRenounce.length
+    ? ` ${countryNameInSentence(S.country).replace(/^the /, 'The ')} does not allow dual nationality on this route (modelled): taking the oath means giving up ${e.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.`
+    : ' You keep your other citizenship where you hold one (modelled).';
+  recordJournal(S, `You applied for ${getCountry(S.country).adjective} citizenship and sat the test. The decision takes about two months.${dualNote}`, 'visa');
+  return { ok: true, pending: true, msg: `Application sent. The citizenship decision is due in ${decisionDateWords(app.readyMonth)}.${dualNote}` };
 }
 
+/* Tax residence, modelled: living here most of the year makes you tax
+   resident here; a US citizen is taxed by the USA wherever they live.
+   Days are counted by months present on the record, about 30 a month. */
+export function taxResidenceStatus(S) {
+  const months = S.legal?.monthsPresentThisYear?.year === S.year
+    ? (S.legal.monthsPresentThisYear.months || 0) : 0;
+  const days = months * 30;
+  const here = days >= 183 || (S.legal.citizenships || []).includes(S.country);
+  const usa = (S.legal.citizenships || []).includes('usa') && S.country !== 'usa';
+  const parts = [here
+    ? `You are tax resident in ${countryNameInSentence(S.country)}: about ${days} days here this year on the record, and 183 days is the usual line.`
+    : `You are not yet tax resident in ${countryNameInSentence(S.country)} this year: about ${days} days here on the record, and 183 days is the usual line.`];
+  if (usa) parts.push('As a US citizen you also file US taxes on worldwide income wherever you live (modelled).');
+  return { taxResidentHere: here, daysThisYear: days, usWorldwide: usa, modelled: true, text: parts.join(' ') };
+}
+/* One summary the Passport screen prints: every citizenship held, its
+   passport, the dual rule, tax and the duties that come with it. */
+export function citizenshipStatusSummary(S) {
+  const held = S.legal?.citizenships || [];
+  const lines = held.map(c => {
+    const law = naturalisationLawFor(c, S.year, S.month);
+    const book = (S.legal.passports || []).find(p => p.country === c);
+    const cons = getCountry(c).conscription;
+    const duty = cons?.enabled && cons.citizenOnly && (cons.gender === 'all' || cons.gender === S.player?.gender)
+      && (S.player?.age ?? 0) <= (cons.maxAge || 99)
+      ? ` Military duty can fall on citizens here.` : '';
+    return `${getCountry(c).adjective} citizen. Passport ${book ? `valid to ${book.expiresYear}` : 'not issued'}. ${law.dual === 'renounce' ? 'Dual nationality is not allowed on the naturalisation route here.' : law.dual === 'allowed' ? 'Dual nationality is allowed here.' : 'No citizenship-by-residence route is recorded here.'}${duty}`;
+  });
+  lines.push(taxResidenceStatus(S).text);
+  return lines;
+}
+/* Renouncing is a real act with a fee, and never into statelessness:
+   the last citizenship cannot be given up. Quote is the charge. */
+export function renounceCitizenshipQuote(S, country) {
+  const held = S.legal?.citizenships || [];
+  if (!held.includes(country)) return { ok: false, msg: `You are not a citizen of ${countryNameInSentence(country)}, so there is nothing to renounce.` };
+  if (held.length < 2) return { ok: false, msg: `That is your only citizenship. Giving it up would leave you stateless, with no passport and no country that must take you in, so it is refused.` };
+  /* The US charges the most for this in the real world; modelled here. */
+  const fee = Math.round(convertCurrency(country === 'usa' ? 2350 : 250, 'usa', S.country, S.year));
+  return { ok: true, fee, modelled: true };
+}
+export function renounceCitizenship(S, country) {
+  const q = renounceCitizenshipQuote(S, country);
+  if (!q.ok) return q;
+  if (S.money.cash < q.fee) return { ok: false, msg: `Need ${formatMoney(q.fee, S.country)} for the renunciation fee. ${MODELLED_MARK}` };
+  walletMove(S, -q.fee, `Renounced ${getCountry(country).adjective} citizenship`, 'visa');
+  S.legal.citizenships = S.legal.citizenships.filter(c => c !== country);
+  S.legal.passports = (S.legal.passports || []).filter(p => p.country !== country);
+  S.legal.renouncedCitizenships = [...(S.legal.renouncedCitizenships || []),
+    { country, year: S.year, month: S.month, fee: q.fee }];
+  let stayNote = '';
+  if (S.country === country) {
+    transitionResidency(S, 'permanent_resident', { permitName: `${getCountry(country).adjective} Permanent Residency`, expiresYear: null, force: true });
+    stayNote = ` You now live in ${countryNameInSentence(country)} as a permanent resident, not a citizen: no vote here, and long absence can end that residence (modelled).`;
+  }
+  recordJournal(S, `You renounced ${getCountry(country).adjective} citizenship and handed back that passport. You paid the ${formatMoney(q.fee, S.country)} fee.${stayNote}`, 'visa');
+  return { ok: true, msg: `You are no longer a ${getCountry(country).adjective} citizen.${stayNote}` };
+}
 export function sponsorFamilyReunification(S) {
   if (!hasValidPassport(S)) return { ok: false, msg: 'Your passport is expired. Renew it on the Passport & World screen first.' };
   /* Weak13-D: a person with no status cannot sponsor anyone into the
@@ -2706,6 +2828,13 @@ export function tickVisaAndLegalMonthly(S) {
      first month that runs and no stamp is ever dropped on its way out of a book that postdates it. */
   try { ensurePassportBeforeVisas(S); } catch (e) {}
   processPendingVisaApplications(S);
+  /* Tax residence counts months present this calendar year (modelled,
+     about 30 days a month); a new year starts the count again. */
+  if (S.legal.monthsPresentThisYear?.year !== S.year)
+    S.legal.monthsPresentThisYear = { year: S.year, months: 0, country: S.country };
+  if (S.legal.monthsPresentThisYear.country !== S.country)
+    S.legal.monthsPresentThisYear = { year: S.year, months: 0, country: S.country };
+  S.legal.monthsPresentThisYear.months += 1;
   if (S.legal.citizenshipCeremony && S.legal.citizenshipCeremony.at <= visaMonthIndex(S) && !(S.activeScene?.key || '').startsWith('citizenship_ceremony') && !(S.sceneQueue || []).some(x => (x.key || '').startsWith('citizenship_ceremony'))) {
     queueScene(S, buildMonthlyResidencyScene(S, { type: 'ceremony', country: S.legal.citizenshipCeremony.country, year: S.year, month: S.month }), true);
   }
@@ -3302,11 +3431,19 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
 
 function grantCitizenship(S, country) {
   const cObj = getCountry(country);
-  if (country === 'deu' && (S.year < 2024 || (S.year === 2024 && S.month < 7))) {
-    const renounced = S.legal.citizenships.filter(c => c !== 'deu');
-    S.legal.citizenships = ['deu'];
-    S.legal.passports = S.legal.passports.filter(p => p.country === 'deu');
-    if (renounced.length) recordJournal(S, `You gave up ${renounced.map(c => getCountry(c).adjective).join(', ')} citizenship, as this route required before July 2024.`, 'visa');
+  const law = naturalisationLawFor(country, S.year, S.month);
+  /* Dual nationality law bites at the oath, not only in Germany before
+     July 2024: the Netherlands, Japan, Singapore and India routes
+     modelled here require giving the other citizenship up. */
+  if (law.dual === 'renounce') {
+    const renounced = S.legal.citizenships.filter(c => c !== country);
+    S.legal.citizenships = [country];
+    S.legal.passports = S.legal.passports.filter(p => p.country === country);
+    if (renounced.length) {
+      S.legal.renouncedCitizenships = [...(S.legal.renouncedCitizenships || []),
+        ...renounced.map(c => ({ country: c, year: S.year, month: S.month, fee: 0, forNaturalisation: country }))];
+      recordJournal(S, `You gave up ${renounced.map(c => getCountry(c).adjective).join(', ')} citizenship, as ${countryNameInSentence(country)} does not allow dual nationality on this route (modelled).`, 'visa');
+    }
   } else if (!S.legal.citizenships.includes(country)) {
     S.legal.citizenships.push(country);
   }
@@ -3324,7 +3461,13 @@ function grantCitizenship(S, country) {
     }
   }
   delete S.legal.citizenshipCeremony;
-  recordJournal(S, `You took the oath at the citizenship ceremony and received your ${cObj.adjective} passport.`, 'milestone');
+  const cons = cObj.conscription;
+  const duty = cons?.enabled && cons.citizenOnly && (cons.gender === 'all' || cons.gender === S.player?.gender)
+    && (S.player?.age ?? 0) <= (cons.maxAge || 99)
+    ? ` Military duty can now fall on you as a citizen here.` : '';
+  const tax = country === 'usa'
+    ? ' As a US citizen you file US taxes on worldwide income wherever you live (modelled).' : '';
+  recordJournal(S, `You took the oath at the citizenship ceremony and received your ${cObj.adjective} passport. You can now vote in national elections in ${countryNameInSentence(country)} and enter and live there without a permit.${duty}${tax}`, 'milestone');
 }
 function decideCitizenshipApplication(S, app) {
   const cObj = getCountry(app.destCountry);
@@ -3336,6 +3479,28 @@ function decideCitizenshipApplication(S, app) {
     visaCooldown(S, 'citizenship', 1);
     return;
   }
+  /* The grounds are checked again at the decision: a record, a lost
+     language level or lost income since applying still refuses. */
+  const lawNow = naturalisationLawFor(app.destCountry, S.year, S.month);
+  if (S.legal.criminalRecord || (S.legal.jail?.monthsLeft || 0) > 0) {
+    recordJournal(S, `Your ${cObj.adjective} citizenship application was refused: a criminal record bars naturalisation here on good-character grounds (modelled).`, 'visa');
+    recordVisaDecision(S, app, 'refused', 'criminal record bars naturalisation');
+    visaCooldown(S, 'citizenship', 6);
+    return;
+  }
+  const langPts = languagePointsFor(S, lawNow.language.name);
+  if (langPts < lawNow.language.points) {
+    recordJournal(S, `Your ${cObj.adjective} citizenship application was refused: your recorded ${lawNow.language.name} is ${langPts}/100 and the route asks for ${lawNow.language.points}/100 (${lawNow.language.word}). Learn the language and apply again.`, 'visa');
+    recordVisaDecision(S, app, 'refused', 'language level below the route requirement');
+    visaCooldown(S, 'citizenship', 6);
+    return;
+  }
+  if (lawNow.selfSupport && !selfSupporting(S)) {
+    recordJournal(S, `Your ${cObj.adjective} citizenship application was refused: this route asks you to support yourself (modelled), and you have no job or business income on the record at the decision date.`, 'visa');
+    recordVisaDecision(S, app, 'refused', 'no self-supporting income at the decision date');
+    visaCooldown(S, 'citizenship', 6);
+    return;
+  }
   const smarts = S.player.smarts ?? 50;
   /* Weak7-D: a preparation course paid for before applying counts at
      this test, once, if it was for this country within two years. */
@@ -3343,7 +3508,7 @@ function decideCitizenshipApplication(S, app) {
   const prepared = prep && prep.country === app.destCountry
     && visaMonthIndex(S) - (prep.year * 12 + prep.month) <= 24;
   if (prep && prep.country === app.destCountry) delete S.legal.citizenshipTestPrep;
-  const passProb = Math.min(0.92, 0.45 + smarts / 200 + (prepared ? 0.15 : 0));
+  const passProb = Math.min(0.92, 0.35 + smarts / 200 + langPts / 500 + (prepared ? 0.15 : 0));
   if (!chance(S, passProb)) {
     S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
     recordJournal(S, `Your ${cObj.adjective} citizenship application was refused: you did not pass the test. You can apply again in 6 months.`, 'visa');
@@ -3380,22 +3545,17 @@ function buildCitizenshipCeremony(S, q) {
   };
 }
 
-function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountry(q.country),citFee=q.fee,prepFee=Math.round(citFee/2),prep=S.legal.citizenshipTestPrep,prepared=prep&&prep.country===q.country&&visaMonthIndex(S)-(prep.year*12+prep.month)<=24;return {
+function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountry(q.country),ce=citizenshipEligibility(S),citFee=ce.fee,prepFee=Math.round(citFee/2),prep=S.legal.citizenshipTestPrep,prepared=prep&&prep.country===q.country&&visaMonthIndex(S)-(prep.year*12+prep.month)<=24;return {
         key: `citizenship_offer_${q.year}`,
         category: 'visa',
         title: `Apply for ${cObj.adjective} Citizenship? (${q.year})`,
-        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, so you can apply. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused. A preparation course first costs ${formatMoney(prepFee, S.country)} ${MODELLED_MARK}, puts the application off to next year, and makes passing more likely if you apply within two years.${S.country === 'deu' ? (S.year > 2024 || (S.year === 2024 && S.month >= 7) ? ' Since July 2024 you can keep your other citizenships.' : ' Before July 2024 you must give up your other citizenships, with some legal exceptions.') : ''} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
+        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, ${ce.ok ? 'so you can apply' : 'so the residence years are met'}. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused. A preparation course first costs ${formatMoney(prepFee, S.country)} ${MODELLED_MARK}, puts the application off to next year, and makes passing more likely if you apply within two years.${ce.mustRenounce.length ? ` ${countryNameInSentence(q.country).replace(/^the /, 'The ')} does not allow dual nationality on this route (modelled): taking the oath means giving up ${ce.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.` : ' You keep your other citizenship where you hold one (modelled).'}${ce.ok ? '' : ` Not yet: ${ce.reason}`} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
         choices: [
           {
             label: `Apply now (${formatMoney(citFee, S.country)} ${MODELLED_MARK})`,
-            available: st => st.money.cash >= citFee && hasValidPassport(st),
-            effect: (st) => {
-              const block = visaApplicationBlock(st, 'citizenship', cObj.name);
-              if (block) { recordJournal(st, block, 'visa'); return; }
-              walletMove(st, -citFee, `Naturalisation application (${cObj.name})`, 'visa');
-              lodgeVisaApplication(st, { key: 'citizenship', kind: 'citizenship', destCountry: q.country, weeks: 8, waitMonths: 2 });
-              recordJournal(st, `You applied for ${cObj.adjective} citizenship and sat the test. The decision takes about two months.`, 'visa');
-            }
+            available: st => citizenshipEligibility(st).ok && st.money.cash >= citFee,
+            lockReason: () => citizenshipEligibility(S).reason || `The fee is ${formatMoney(citFee, S.country)} and you hold ${formatMoney(S.money.cash, S.country)} in cash.`,
+            effect: (st) => { applyCitizenship(st); }
           },
           {
             label: 'Defer, stay a permanent resident for now',

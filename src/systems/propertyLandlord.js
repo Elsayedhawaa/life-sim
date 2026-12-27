@@ -48,7 +48,7 @@ import { hazardMonths, climateTrend } from '../data/seasonCalendar.js';
 import { rand, randInt, clamp } from '../core/rng.js';
 import { nextId, createPerson, recordJournal, walletMove, moveBalance, queueScene, ensureExtendedState, computeNetWorthLocal, noteRepair, MONTH_NAMES, propertyDebtPrincipalLocal } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, missingCountry } from '../data/countries.js';
-import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor, eraBuildCostPerM2 } from '../data/economy.js';
+import { eraLocalCost, eraSalary, convertCurrency, housePriceFactor, eraBuildCostPerM2, eraUsdCost } from '../data/economy.js';
 import { EMPLOYERS } from '../data/institutions.js';
 import { employerFoundedYear } from '../data/employerFounded.js';
 import { pickFirstName, pickFamilyName, pickFullName } from '../data/names.js';
@@ -3360,7 +3360,8 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
   /* Payoff at sale is the principal owed today, not every future
      instalment with its unearned interest. */
   const debtPayoff = propertyDebtPrincipalLocal(prop)
-    + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + propertyDebtPrincipalLocal(u), 0) : 0);
+    + Math.max(0, Math.round(Number(prop.equityRelease?.balance) || 0)) /* Weak21-D: equity release is repaid from the sale */
+    + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + propertyDebtPrincipalLocal(u) + Math.max(0, Math.round(Number(u.equityRelease?.balance) || 0)), 0) : 0);
   return { grossSale, closingFee, debtPayoff, netProceeds: grossSale - closingFee - debtPayoff };
 }
 
@@ -3371,6 +3372,21 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
    district standing, era, season and a sitting tenant all move demand.
    Fees/tax plain: 2.5% closing fee covers agent, transfer and seller
    taxes where the seller pays them; debt payoff is separate. */
+/* Weak21-D: downsizing is not free money. The sale side already
+   charges its 2.5% closing fee and repays debts (homeSaleQuote);
+   this quote puts the whole move on one line — sale net, the
+   cheaper home's price, modelled buying costs at 3%, and modelled
+   moving costs — so the cash actually freed is the printed figure,
+   not the price difference. */
+export function downsizingQuote(S, prop, cheaperPrice) {
+  const q = homeSaleQuote(S, prop);
+  const price = Math.max(0, Math.round(Number(cheaperPrice) || 0));
+  const buyingCosts = Math.round(price * 0.03);
+  const movingCosts = Math.round(eraUsdCost(2500, S.country, S.year));
+  const cashFreed = q.netProceeds - price - buyingCosts - movingCosts;
+  return { ...q, cheaperPrice: price, buyingCosts, movingCosts, cashFreed, basis: 'modelled',
+    words: `Selling ${prop.name} nets about ${formatMoney(q.netProceeds, S.country)} after the 2.5% closing fee${q.debtPayoff > 0 ? ` and ${formatMoney(q.debtPayoff, S.country)} of debt repaid` : ''}. A home at ${formatMoney(price, S.country)} costs about ${formatMoney(buyingCosts, S.country)} in buying costs (modelled 3%) and ${formatMoney(movingCosts, S.country)} to move (modelled), so downsizing frees about ${formatMoney(cashFreed, S.country)} in cash.` };
+}
 function saleMoneyStep(v){return v>=1000000?50000:v>=100000?5000:v>=10000?1000:v>=1000?100:10;}
 export function roundSaleMoney(n){const v=Math.max(0,Number(n)||0);const step=saleMoneyStep(v);return Math.round(v/step)*step;}
 function roundSaleMoneyDown(n){const v=Math.max(0,Number(n)||0);const step=saleMoneyStep(v);return Math.floor(v/step)*step;}
