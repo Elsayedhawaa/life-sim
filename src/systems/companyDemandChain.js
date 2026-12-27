@@ -182,7 +182,7 @@ export function demandChain(S, b, { quality = 50, condition = 95, skill = 50, pr
   /* v657 - A DILUTED RECIPE IS TASTED. recipeFactor is the weighted recipeValueFactor of the shop's items (companyRecipes.js); it
      scales how many passers-by buy, not the printed price. The clamp .35 to 1.1 and the square root inside it are DESIGN
      ESTIMATES: no source says how a customer's visit rate falls as the milk in a latte is thinned. 1 for an untouched recipe. */
-  const recipeShare = Math.max(.35, Math.min(1.1, Number(recipeFactor) || 1));
+  const recipeShare = Math.max(.2, Math.min(1.1, Number(recipeFactor) || 1)); /* Weak21-B: floor follows companyRecipes linear value (.2), so a quarter-strength batch is not read back up to .35 here. */
   const qualityFit = recipeShare * Math.max(.6, Math.min(1.25, .75 + quality * .005)) * (.85 + .15 * Math.max(0, Math.min(1, condition / 100))) * (.8 + .4 * Math.max(0, Math.min(1, skill / 100)));
   /* v558 - WHAT THE MONEY DOES TO THE DOOR. A flyer, a better menu, a good rota and a busy street all put more people
      through the same door; they do not print takings. The demand multiplier moves the conversion, and it stops at the

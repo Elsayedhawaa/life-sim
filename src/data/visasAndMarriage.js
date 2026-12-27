@@ -328,6 +328,47 @@ export const SKILLED_MIGRATION_RULES = {
   tur: { prYears: 8, citizenshipYears: 5, citizenshipNaturalization: true, workVisaName: 'Turkish Work Permit (Çalışma İzni, employer-sponsored)' } // Long-term residence after 8 years (Law 6458 art. 42); citizenship 5 years (Law 5901 art. 11; 3 if married to a Turkish citizen)
 };
 
+/* Weak21-A: naturalisation law per country, one table the eligibility
+   owner reads. Every figure here is modelled (labelled wherever the
+   player sees it): dual = may a new citizen keep another citizenship,
+   language = the level the record must show, selfSupport = the route
+   asks for your own income, birth = how a baby born there is treated.
+   Germany is era-gated in the engine: dual only from July 2024. */
+export const NATURALISATION_LAW = {
+  egy: { dual: 'no_route', language: { name: 'Arabic', points: 55, word: 'B1' }, selfSupport: false, birth: 'descent', modelled: true },
+  sau: { dual: 'no_route', language: { name: 'Arabic', points: 55, word: 'B1' }, selfSupport: true, birth: 'descent', modelled: true },
+  uae: { dual: 'no_route', language: { name: 'Arabic', points: 55, word: 'B1' }, selfSupport: true, birth: 'descent', modelled: true },
+  gbr: { dual: 'allowed', language: { name: 'English', points: 55, word: 'B1' }, selfSupport: false, birth: 'conditional', modelled: true },
+  usa: { dual: 'allowed', language: { name: 'English', points: 35, word: 'A2' }, selfSupport: false, birth: 'jus_soli', modelled: true },
+  deu: { dual: 'allowed', language: { name: 'German', points: 55, word: 'B1' }, selfSupport: true, birth: 'conditional', modelled: true },
+  can: { dual: 'allowed', language: { name: 'English', points: 35, word: 'A2' }, selfSupport: false, birth: 'jus_soli', modelled: true },
+  aus: { dual: 'allowed', language: { name: 'English', points: 35, word: 'A2' }, selfSupport: false, birth: 'conditional', modelled: true },
+  nld: { dual: 'renounce', language: { name: 'Dutch', points: 35, word: 'A2' }, selfSupport: false, birth: 'conditional', modelled: true },
+  fra: { dual: 'allowed', language: { name: 'French', points: 55, word: 'B1' }, selfSupport: true, birth: 'conditional', modelled: true },
+  jpn: { dual: 'renounce', language: { name: 'Japanese', points: 35, word: 'A2' }, selfSupport: true, birth: 'descent', modelled: true },
+  ita: { dual: 'allowed', language: { name: 'Italian', points: 55, word: 'B1' }, selfSupport: true, birth: 'descent', modelled: true },
+  sgp: { dual: 'renounce', language: { name: 'English', points: 35, word: 'A2' }, selfSupport: true, birth: 'descent', modelled: true },
+  bra: { dual: 'allowed', language: { name: 'Portuguese', points: 35, word: 'A2' }, selfSupport: false, birth: 'jus_soli', modelled: true },
+  ind: { dual: 'renounce', language: { name: 'Hindi', points: 35, word: 'A2' }, selfSupport: false, birth: 'descent', modelled: true },
+  che: { dual: 'allowed', language: { name: 'German', points: 55, word: 'B1' }, selfSupport: true, birth: 'descent', modelled: true },
+  swe: { dual: 'allowed', language: { name: 'Swedish', points: 35, word: 'A2' }, selfSupport: true, birth: 'descent', modelled: true },
+  tur: { dual: 'allowed', language: { name: 'Turkish', points: 35, word: 'A2' }, selfSupport: true, birth: 'descent', modelled: true }
+};
+
+/* How a baby's citizenships are decided, one owner: descent from both
+   parents, birthright where the law gives it, a settled parent where
+   that is the rule, and never a stateless baby. */
+export function childCitizenshipsAtBirth({ birthCountry, parentCitizenships = [], otherParentCitizenships = [], parentResidencyKind = null }) {
+  const set = new Set([...parentCitizenships, ...otherParentCitizenships].filter(Boolean));
+  const law = NATURALISATION_LAW[birthCountry];
+  if (law?.birth === 'jus_soli') set.add(birthCountry);
+  else if (law?.birth === 'conditional'
+    && (set.has(birthCountry) || parentResidencyKind === 'permanent_resident')) set.add(birthCountry);
+  if (!set.size) set.add(birthCountry); /* statelessness guard (modelled) */
+  return [...set];
+}
+
+
 /* ============================================================================
    15-COUNTRY ERA-GATED MARRIAGE, FAMILY & INHERITANCE PROFILES
    ========================================================================== */

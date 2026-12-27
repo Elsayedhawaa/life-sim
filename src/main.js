@@ -137,6 +137,7 @@ import {
   sponsorFamilyReunification,
   applyFamilyRoute,
   applyCitizenship,
+  renounceCitizenship,
   returnToHomeCountry,
   askEmployerSponsorship,
   requestSponsorTransfer,
@@ -390,6 +391,7 @@ import {
   rivalAction,
   payOutPensionPot
 } from './systems/careerMarket.js';
+import { choosePotPayout, takeEquityRelease } from './systems/retirementMoney.js';
 import {
   mountAllLive3DCanvases
 } from './ui/liveCanvas3d.js';
@@ -2330,6 +2332,19 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'retire-early' || action === 'pot-payout-choice' || action === 'equity-release') {
+      /* Weak21-D later-life money decisions (retirementMoney owns them). */
+      if (action === 'pot-payout-choice') { handleActionResult(choosePotPayout(S, btn.dataset.mode)); return; }
+      if (action === 'equity-release') { handleActionResult(takeEquityRelease(S, btn.dataset.pid)); return; }
+      const r = retireFromCareer(S, { early: true });
+      if (r.ok) {
+        const potOut = payOutPensionPot(S);
+        if (potOut.monthlyTopUp > 0) S.career.monthlyPension = (S.career.monthlyPension || 0) + potOut.monthlyTopUp;
+      }
+      handleActionResult(r);
+      return;
+    }
+
     if (action === 'retire') {
       /* v2.15 W2 — the pension pot pays out at retirement: it becomes a
          monthly top-up on top of the state pension (pot / 240 months),
@@ -3375,6 +3390,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'apply-citizenship') {
       handleActionResult(applyCitizenship(S));
+      return;
+    }
+
+    if (action === 'renounce-citizenship') {
+      handleActionResult(renounceCitizenship(S, btn.dataset.country));
       return;
     }
 

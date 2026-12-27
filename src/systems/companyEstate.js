@@ -9,7 +9,7 @@ import{computeBusinessMonthFull}from './businessMonthly.js';
 import{migrateBusinesses}from './businessEngine.js';
 import{businessValuation}from'../data/businessValuation.js';
 import{convertCurrency,eraLocalCost}from'../data/economy.js';
-import{estateSettlement,deferredMahrDebt,estateTaxLocal,estateTaxLabel}from'./estateShares.js';
+import{estateSettlement,deferredMahrDebt,estateTaxLocal,estateTaxLabel,giftLookback}from'./estateShares.js';
 import{formatMoney,aboutMoney}from'../data/countries.js';
 import{lifeInsurancePayout}from'./insuranceCompletion.js';
 import{esc}from'../core/htmlEscape.js';
@@ -217,7 +217,11 @@ export function buildPlayerEstateRecord(S) {
   const mahrPaid = Math.min(mahr.owed || 0, gross);
   const charityPct = Math.max(0, Math.min(33, Number(S.willPlan?.charityPct) || 0));
   const charity = Math.round(Math.max(0, gross - mahrPaid) * charityPct / 100);
-  const tax = estateTaxLocal(S.country, gross - mahrPaid - charity, S.year);
+  /* Weak21-D: gifts inside seven years are added back to the taxable
+     base (modelled taper, estateShares owns it); the tax still comes
+     out of the estate that is actually here. */
+  const lookback = giftLookback(S);
+  const tax = estateTaxLocal(S.country, gross - mahrPaid - charity + lookback.taxable, S.year);
   const charges = charity + tax;
   const rate = gross > 0 ? charges / gross : 0;
   let assigned = 0, seen = 0;
@@ -251,7 +255,7 @@ export function buildPlayerEstateRecord(S) {
     estate: { total: netEstate - tax, gross: grossAssets, debts: estateDebts, net: netEstate - tax, parts, country: S.country, insolvent: netEstate <= 0 },
     insolvent: netEstate <= 0, charityWilledPct: charityPct,
     charityNote: charityPct > 0 && charity === 0 && netEstate <= 0 ? `The will leaves ${charityPct}% to charity, but the debts are larger than the estate, so there is nothing for charity or the heirs to take.` : null,
-    charity, charityPct, charityBase: Math.max(0, gross - mahrPaid), tax, estateTax: tax,
+    charity, charityPct, charityBase: Math.max(0, gross - mahrPaid), tax, estateTax: tax, giftsLookback: lookback,
     distributable, distributableCash, lines: [...cashLines, ...companyLines], cashLines, companyLines,
     mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
     widowTotal: mahrPaid + wifeLines.reduce((n, l) => n + l.amount, 0),

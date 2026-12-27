@@ -785,9 +785,26 @@ const STATUTORY_RETIREMENT_AGE = {
    unifies it at 65 from 1 July 2040 by decree (npiegypt.com, read 4 Dec 2026). */
 export function statutoryRetirementAge(countryId, gender = 'm', year = 2026) {
   const row = STATUTORY_RETIREMENT_AGE[countryId];
-  if (countryId === 'egy' && Number(year) >= 2040) return 65;
+  const y = Number(year) || 2026;
+  if (countryId === 'egy' && y >= 2040) return 65;
+  /* Weak21-D: the modern table was applied in every year, so a British
+     woman in 1970 retired at 66 (her state pension age was 60 until
+     the 2010s rise) and a Dutch worker in 1970 at 67 (65 until 2013).
+     Modelled historical steps for the countries whose age moved most,
+     labelled modelled: whole years, the early/normal basis of the
+     modern table kept, contribution conditions still dropped. */
+  const f = gender === 'f';
+  if (countryId === 'gbr') return y < 2010 ? (f ? 60 : 65) : y < 2018 ? 63 : y < 2020 ? 65 : 66;
+  if (countryId === 'deu') return y < 2000 ? (f ? 60 : 65) : y < 2012 ? 65 : 63;
+  if (countryId === 'fra') return y < 2010 ? 60 : y < 2023 ? 62 : 64;
+  if (countryId === 'nld') return y < 2013 ? 65 : y < 2019 ? 66 : 67;
+  if (countryId === 'ita') return y < 2012 ? (f ? 60 : 65) : (f ? 64 : 65);
+  if (countryId === 'che') return y < 2005 ? (f ? 62 : 65) : (f ? 62 : 63);
+  if (countryId === 'swe') return y < 2000 ? 65 : 63;
+  if (countryId === 'aus') return y < 1992 ? (f ? 60 : 65) : 60;
+  if (countryId === 'sgp') return y < 2012 ? 62 : 65;
   if (row == null) return 60; // unlisted countries: GAME DEFAULT, not a law
-  return Array.isArray(row) ? row[gender === 'f' ? 1 : 0] : row;
+  return Array.isArray(row) ? row[f ? 1 : 0] : row;
 }
 
 /* Statutory private-sector minimum monthly GROSS wage, only where a source was

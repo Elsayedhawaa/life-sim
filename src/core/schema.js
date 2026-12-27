@@ -1810,7 +1810,7 @@ export function netWorthLines(S) {
     /* GAME DESIGN: the unaccrued mark-up of an instalment plan is a future cost paid through the instalments, not a debt today. installmentMarkupShare (set at purchase, 0 on old saves) is its share of the remaining balance. */
     const propValue = Number(prop.valueInPlayerMoney) > 0 ? Number(prop.valueInPlayerMoney)
       : Math.max(0, convertCurrency(Number(prop.nativeValue) || 0, prop.country || S.country, S.country, S.year));
-    const equity = propValue - propertyDebtPrincipalLocal(prop);
+    const equity = propValue - propertyDebtPrincipalLocal(prop) - Math.max(0, Number(prop.equityRelease?.balance) || 0); /* Weak21-D: rolled-up equity-release debt is owed against the home */
     put('home:' + prop.id, prop.name || 'A home', equity);
   }
   for (const land of (S.housing.lands || [])) {
@@ -3381,6 +3381,50 @@ function ensureExtendedStateInner(S, opts) {
   S.carCrashes = S.carCrashes.filter(c => c && typeof c === 'object');
   if (S.oldAgeCare && (typeof S.oldAgeCare !== 'object' || Array.isArray(S.oldAgeCare) || !S.oldAgeCare.kind))
     S.oldAgeCare = null;
+  /* Weak21-E old-save shapes: a citizenship list carrying a bare
+     record threw "unknown country" on the passport tab, string
+     legal/student months rendered NaN counted months, a string
+     ceremony or application list is no booking and no queue, a
+     string career market or pension threw wherever the work tabs
+     or the settled month wrote onto it, a string pension payout
+     threw in the drawdown, and a string receivables list threw
+     on the finance tab. Each record loads as the empty form of
+     itself; a citizenship list with nothing real left falls back
+     to the home country rather than inventing a nationality. */
+  if (S.legal && typeof S.legal === 'object') {
+    if (!Array.isArray(S.legal.citizenships)) S.legal.citizenships = [];
+    S.legal.citizenships = S.legal.citizenships.filter(c => typeof c === 'string' && COUNTRIES[c]);
+    if (!S.legal.citizenships.length && (COUNTRIES[S.homeCountry] || COUNTRIES[S.country]))
+      S.legal.citizenships = [COUNTRIES[S.homeCountry] ? S.homeCountry : S.country];
+    const res = S.legal.residency;
+    if (res && typeof res === 'object') {
+      for (const k of ['legalMonths', 'studentMonths'])
+        if (res[k] != null)
+          res[k] = Number.isFinite(Number(res[k])) ? Math.max(0, Math.round(Number(res[k]))) : 0;
+    }
+    if (S.legal.citizenshipCeremony
+      && (typeof S.legal.citizenshipCeremony !== 'object' || !COUNTRIES[S.legal.citizenshipCeremony.country]))
+      S.legal.citizenshipCeremony = null;
+    if (!Array.isArray(S.legal.pendingVisaApplications)) S.legal.pendingVisaApplications = [];
+    S.legal.pendingVisaApplications = S.legal.pendingVisaApplications.filter(a => a && typeof a === 'object');
+  }
+  if (S.career && typeof S.career === 'object') {
+    if (S.career.market && (typeof S.career.market !== 'object' || Array.isArray(S.career.market)))
+      S.career.market = null;
+    const pen = S.career.market?.pension;
+    if (pen && (typeof pen !== 'object' || Array.isArray(pen))) S.career.market.pension = null;
+    else if (pen) {
+      if (pen.paidOut && (typeof pen.paidOut !== 'object' || Array.isArray(pen.paidOut))) pen.paidOut = null;
+      if (!Number.isFinite(Number(pen.pot))) pen.pot = 0;
+    }
+  }
+  if (S.money && typeof S.money === 'object') {
+    if (!Array.isArray(S.money.personalReceivables)) S.money.personalReceivables = [];
+    S.money.personalReceivables = S.money.personalReceivables.filter(l => l && typeof l === 'object');
+    if (S.money.personalGiftCounts
+      && (typeof S.money.personalGiftCounts !== 'object' || Array.isArray(S.money.personalGiftCounts)))
+      S.money.personalGiftCounts = {};
+  }
   if (Array.isArray(S.housing?.staff)) {
     S.housing.staff = S.housing.staff.filter(st => st && typeof st === 'object');
     for (const st of S.housing.staff) {

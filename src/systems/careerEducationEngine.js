@@ -4291,13 +4291,46 @@ export function resignCurrentJob(S) {
   return { ok: true, msg: `Left ${oldEmp}.${gratuityNote ? ' ' + gratuityNote.trim() : ''}` };
 }
 
-export function retireFromCareer(S) {
+/* Weak21-D: early claim, modelled. Up to five years before the
+   statutory age (never before 55) the state pension can start early
+   at a permanent modelled reduction of 0.5% for each month early —
+   the shape real early-claim rules take (Germany 0.3%/mo, US about
+   0.55%/mo before full retirement age; one modelled rate here).
+   Waiting instead keeps the full amount: that trade is the decision.
+   The US already models its own 62/67/70 curve, so no second
+   reduction is stacked there. */
+export function earlyClaimQuote(S) {
+  const retireAge = statutoryRetirementAge(S.country, S.player.gender, S.year);
+  const age = Number(S.player.age) || 0;
+  const monthsEarly = Math.max(0, Math.round((retireAge - age) * 12));
+  const eligible = S.country !== 'usa' && age >= 55 && monthsEarly > 0 && monthsEarly <= 60;
+  const reductionPct = eligible ? Math.min(30, monthsEarly * 0.5) : 0;
+  const full = projectedPension(S);
+  const potTopUp = S.career.market?.pension?.paidOut?.monthlyTopUp || 0;
+  const stateFull = Math.max(0, full.monthly - potTopUp);
+  const stateEarly = Math.round(stateFull * (1 - reductionPct / 100));
+  return { eligible, retireAge, monthsEarly, reductionPct, stateFull, stateEarly,
+    monthlyEarly: stateEarly + potTopUp, monthlyFull: full.monthly, basis: 'modelled',
+    words: eligible
+      ? `Retire now at ${age}, ${monthsEarly} months before pension age ${retireAge}: the state pension is permanently reduced by ${reductionPct}% (modelled 0.5% a month early), ${formatMoney(stateEarly, S.country)} a month instead of ${formatMoney(stateFull, S.country)} at ${retireAge}, before income tax. Working part-time before ${retireAge} also reduces the early pension in months you earn over the modelled threshold.`
+      : `Early claim opens at 55 and within five years of pension age ${retireAge} (modelled).` };
+}
+
+export function retireFromCareer(S, opts = {}) {
   if(S.career.retired)return {ok:false,msg:'You are already retired.'};
   const retireAge = statutoryRetirementAge(S.country, S.player.gender, S.year);
-  if (S.player.age < retireAge) return { ok: false, msg: `Standard retirement starts from age ${retireAge} in ${countryNameInSentence(S.country)}.` };
+  const early = S.player.age < retireAge ? earlyClaimQuote(S) : null;
+  if (S.player.age < retireAge && !(opts.early && early?.eligible)) return { ok: false, msg: early?.eligible
+    ? `Standard retirement starts from age ${retireAge} in ${countryNameInSentence(S.country)}. ${early.words}`
+    : `Standard retirement starts from age ${retireAge} in ${countryNameInSentence(S.country)}.` };
   /* v2.8 — projectedPension is the one formula: the Benefits card shows
      this same number before you retire. */
   const proj = projectedPension(S);
+  if (early?.eligible && opts.early) {
+    proj.monthly = early.monthlyEarly;
+    S.career.earlyClaim = { age: S.player.age, retireAge, monthsEarly: early.monthsEarly,
+      reductionPct: early.reductionPct, year: S.year, month: S.month, basis: 'modelled' };
+  }
   recordJobEnd(S, 'retired');
   S.career.employed = false;
   S.career.job = null;
@@ -4317,13 +4350,13 @@ export function retireFromCareer(S) {
   recordJournal(
     S,
     S.career.monthlyPension > 0
-      ? `Retired after ${yearsWords} of work, with a pension of ${formatMoney(S.career.monthlyPension, S.country)} a month before income tax.`
+      ? `Retired after ${yearsWords} of work, with a pension of ${formatMoney(S.career.monthlyPension, S.country)} a month before income tax.${S.career.earlyClaim ? ` Claimed ${S.career.earlyClaim.monthsEarly} months early at a permanent ${S.career.earlyClaim.reductionPct}% reduction (modelled).` : ''}`
       : workedYears > 0
         ? `Stepped back into retirement after ${yearsWords} of work. No state pension is recorded for you.`
         : 'You reached pension age with no recorded work, so no state pension is recorded for you.',
     'milestone'
   );
-  return { ok: true, msg: 'Retired!' };
+  return { ok: true, msg: S.career.earlyClaim ? `Retired early. Your state pension is permanently reduced by ${S.career.earlyClaim.reductionPct}% (modelled) for claiming ${S.career.earlyClaim.monthsEarly} months before pension age.` : 'Retired!' };
 }
 
 function isCitizenInCountry(S) {
