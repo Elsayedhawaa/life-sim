@@ -2440,7 +2440,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_wedding',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 18, afterEvent: 'ev_family_sib_engaged', afterEventMinTurns: 12 , people: { sib: { minAge: 18, maxAge: 65, sameCountry: true } } },
+    gates: { requiredPeople: ['sib'], minAge: 18, afterEvent: 'ev_family_sib_engaged', afterEventMinTurns: 6, afterEventMaxTurns: 24, people: { sib: { minAge: 18, maxAge: 65, sameCountry: true, maritalNotIn: ['married'] } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
@@ -8187,7 +8187,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
   {
     id: 'ev_family_sib_wedding_l2',
     category: 'family',
-    gates: { requiredPeople: ['sib'], minAge: 18, afterEvent: 'ev_family_sib_wedding', afterEventMinTurns: 12 , people: { sib: { minAge: 19, maxAge: 65, sameCountry: true } } },
+    gates: { requiredPeople: ['sib'], minAge: 18, afterEvent: 'ev_family_sib_wedding', afterEventMinTurns: 12, afterEventMaxTurns: 30, people: { sib: { minAge: 19, maxAge: 65, sameCountry: true } } },
     build: (S, ctx) => {
       const p = live(S, ctx);
       const sibName = nm(p.sib, 'your sibling');
