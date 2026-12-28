@@ -27,10 +27,16 @@ const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean
 function play(country, birth, tier, seed, stopYear) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
   ensureExtendedState(S); S.pacing = 'yearly';
-  for (let i = 0; i < 90 && !S.gameOver && S.year < stopYear; i++) {
+  /* Drive to the target year: scenes consume iterations without
+     advancing the year, so an iteration cap silently compares
+     different ages as content grows. The guard only stops a
+     genuinely stuck life, and failing it is a failure. */
+  for (let i = 0; !S.gameOver && S.year < stopYear; i++) {
+    if (i > 10000) throw new Error(`play harness stuck before ${stopYear}: year ${S.year}`);
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
     fastForwardTurns(S, 12);
   }
+  if (!S.gameOver && S.year < stopYear) throw new Error(`play harness stopped at ${S.year}, target ${stopYear}`);
   S.activeScene = null; S.sceneQueue = [];
   return S;
 }

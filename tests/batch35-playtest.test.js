@@ -213,10 +213,13 @@ const BLOCK = { typeId: 'apartment_building', floors: 2, flatsPerFloor: 2,
     const S = createNewLifeState({ country: c, birthYear: birth, seed, familyTier: tier, gender: g, siblingCount });
     ensureExtendedState(S); S.pacing = 'yearly';
     for (const st of [birth + 8, birth + 25, 2026]) {
-      for (let i = 0; i < 600 && !S.gameOver && S.year < st; i++) {
-        if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+      /* Target year, not an iteration cap (scenes eat iterations). */
+      for (let i = 0; !S.gameOver && S.year < st; i++) {
+        if (i > 10000) throw new Error(`play harness stuck before ${st}: year ${S.year}`);
+        if (S.activeScene) resolveActiveSceneChoice(S, i % (S.activeScene.choices?.length || 3)) /* rotate every choice: i % 3 cycles forever on a 15-choice university card */;
         fastForwardTurns(S, 12);
       }
+      if (!S.gameOver && S.year < st) throw new Error(`play harness stopped at ${S.year}, target ${st}`);
       const scene = S.activeScene, queue = S.sceneQueue;
       S.activeScene = null; S.sceneQueue = [];
       for (const [name, fn] of pages(S)) {

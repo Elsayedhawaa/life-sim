@@ -21,10 +21,13 @@ const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').rep
 
 const S = createNewLifeState({ country: 'egy', birthYear: 1986, seed: 3, familyTier: 'rich', gender: 'm', siblingCount: 1 }) /* seeded life had one older sibling */;
 ensureExtendedState(S); S.pacing = 'yearly';
-for (let i = 0; i < 400 && !S.gameOver && S.year < 2026; i++) {
+/* Target year, not an iteration cap (scenes eat iterations). */
+for (let i = 0; !S.gameOver && S.year < 2026; i++) {
+  if (i > 10000) throw new Error(`play harness stuck before 2026: year ${S.year}`);
   if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
   fastForwardTurns(S, 12);
 }
+if (!S.gameOver && S.year < 2026) throw new Error(`play harness stopped at ${S.year}, target 2026`);
 S.activeScene = null; S.sceneQueue = [];
 const many = strip(renderPeopleTabHtml(S, { peopleSub: 'circle' }));
 ok(/\d+ people · tap to open/.test(many) && !/\b1 people\b/.test(many) /* weak2: 11 people is not 1 people */,

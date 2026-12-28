@@ -50,7 +50,10 @@ assert.equal(repeatsOf([2001, 2002, 2003, 2004].map(feeLine)).length, 0, 'and fo
 const bad = [];
 ['egy','usa','gbr','deu','ind','bra','jpn','fra','can','aus'].forEach((c, i) => {
   const S = createNewLifeState({ seed: 7000 + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' }); ensureExtendedState(S); S.pacing = 'monthly';
-  for (let g = 0; g < 900 && S.player.age < 70 && !S.gameOver; g++) { if (S.activeScene) resolveActiveSceneChoice(S, i % 3 ? 0 : (g % 2)); else advanceSingleTurn(S); }
+  /* Drive to age 70, not an iteration cap (GBR stopped at 26 under
+     g < 900); rotate every choice so many-choice cards cannot cycle. */
+  for (let g = 0; S.player.age < 70 && !S.gameOver; g++) { if (g > 20000) throw new Error(`${c} harness stuck at age ${S.player.age}`); if (S.activeScene) resolveActiveSceneChoice(S, g % (S.activeScene.choices?.length || 1)); else advanceSingleTurn(S); }
+  if (!S.gameOver && S.player.age < 70) throw new Error(`${c} harness stopped at age ${S.player.age}, target 70`);
   for (const [k, n] of repeatsOf(S.journal)) bad.push(`${c}: x${n} ${k}`);
 });
 assert.equal(bad.length, 0, 'repeated journal lines:\n' + bad.join('\n'));

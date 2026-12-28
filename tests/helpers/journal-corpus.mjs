@@ -93,11 +93,16 @@ export function runPairs(pairs) {
       if (S.journal[0]) lastId = S.journal[0].id;
       for (const e of out) { const k = keyOf(e.text); per.set(k, (per.get(k) || 0) + 1); }
     };
-    for (let g = 0; g < 900 && S.player.age < 70 && !S.gameOver; g++) {
-      if (S.activeScene) { try { resolveActiveSceneChoice(S, POL === 'rnd' ? Math.floor(rnd() * (S.activeScene.choices?.length || 1)) : (i % 3 ? 0 : (g % 2))); } catch (e) { S.activeScene = null; } }
+    /* Drive to age 70, not an iteration cap: scenes eat iterations
+       without advancing the month, so g < 900 silently truncated
+       scene-heavy lives. Guard only stops a stuck life, loudly. */
+    for (let g = 0; S.player.age < 70 && !S.gameOver; g++) {
+      if (g > 20000) throw new Error(`${POL} ${c} harness stuck at age ${S.player.age}`);
+      if (S.activeScene) { try { resolveActiveSceneChoice(S, POL === 'rnd' ? Math.floor(rnd() * (S.activeScene.choices?.length || 1)) : (g % (S.activeScene.choices?.length || 1))); } catch (e) { S.activeScene = null; } }
       else advanceSingleTurn(S);
       drain();
     }
+    if (!S.gameOver && S.player.age < 70) throw new Error(`${POL} ${c} harness stopped at age ${S.player.age}, target 70`);
     counts.push({ policy: POL, country: c, index: i, per });
     for (const [k, n] of per) {
       const w = worst.get(k);

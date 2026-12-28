@@ -26,10 +26,16 @@ const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean
 function play(country, birth, tier, seed, stopYear) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
   ensureExtendedState(S); S.pacing = 'yearly';
-  for (let i = 0; i < 90 && !S.gameOver && S.year < stopYear; i++) {
+  /* Drive to the target year: scenes consume iterations without
+     advancing the year, so an iteration cap silently compares
+     different ages as content grows. The guard only stops a
+     genuinely stuck life, and failing it is a failure. */
+  for (let i = 0; !S.gameOver && S.year < stopYear; i++) {
+    if (i > 10000) throw new Error(`play harness stuck before ${stopYear}: year ${S.year}`);
     if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
     fastForwardTurns(S, 12);
   }
+  if (!S.gameOver && S.year < stopYear) throw new Error(`play harness stopped at ${S.year}, target ${stopYear}`);
   S.activeScene = null; S.sceneQueue = [];
   return S;
 }
@@ -75,13 +81,15 @@ function uniquePanels(h, label) {
   ok(visibleWords(banks) < 250 && visibleWords(cashflow) < 320 && visibleWords(cards) < 90,
     `finance opens short: banks ${visibleWords(banks)}, cashflow ${visibleWords(cashflow)}, cards ${visibleWords(cards)}`);
   const bvis = strip(visibleHtml(banks)), btxt = strip(banks);
-  /* Exact head shape for this seeded life on weak23: parents alive
-     holding about 3.31M, trust fund paid out in full. No
-     alternation: a regression to another shape must fail here. */
-  ok(bvis.includes("Parents' money Rich · parents hold about 3.36M EGP · trust fund paid out in full")
+  /* Exact head shape for this seeded life driven to its target
+     year 2026 (age 39; father died 2023, mother alive): parents
+     hold about 6.82M, trust fund paid out in full. No alternation:
+     a regression to another shape must fail here. The old 90-iteration
+     cap stopped this life in 2021 and pinned that younger shape. */
+  ok(bvis.includes("Parents' money Rich · parents hold about 6.82M EGP · trust fund paid out in full")
     && /Personal loans \(3 sizes\) [\d.]+% a year · paid back over 36 months/.test(bvis),
     'fold heads carry the fact: parents, trust state, loan sizes');
-  ok(btxt.includes('Your parents hold (the family cash fund, split between them) 3,356,123 EGP'),
+  ok(btxt.includes('Your parents hold (the family cash fund, split between them) 6,821,187 EGP'),
     'inside the fold, the parents holding is named exactly');
   ok(btxt.includes('Your trust fund has paid out in full.'),
     'inside the fold, the paid-out trust is named exactly');
@@ -111,7 +119,7 @@ function uniquePanels(h, label) {
   ok(!vis.includes('Age along the bottom') && txt.includes('Age along the bottom'),
     'chart rows inside the fold, still on the page');
   ok(visibleWords(html) < 470,
-    `adult Life opens short: ${visibleWords(html)} visible words (weak18-on-main trajectory repin 420 -> 470: deadline stops and rich-childhood choices change this seeded life (more This-month cards open); measured 460, still under the 500 menus check)`);
+    `adult Life opens short: ${visibleWords(html)} visible words (weak18-on-main trajectory repin 420 -> 470: deadline stops and rich-childhood choices change this seeded life (more This-month cards open); measured 420 driven to 2026, still under the 500 menus check)`);
   ok(visibleWords(html) < 500, 'adult Life under the menus check too');
   uniquePanels(html, 'adult Life');
 }

@@ -303,7 +303,8 @@ function frozen() {
   /* Advance (answering ordinary cards) until turn target or a fresh
      offer stands on the Timeline. Every press is checked silent-free. */
   const advanceUntil = (targetTurn, where) => {
-    for (let i = 0; i < 60 && S.turn < targetTurn; i++) {
+    for (let i = 0; S.turn < targetTurn; i++) {
+      if (i > 10000) throw new Error(where + ': advanceUntil stuck at turn ' + S.turn + ', target ' + targetTurn);
       if (S.activeScene?.key === 'recruiter_offer') return 'offer';
       if (S.activeScene) {
         const waitingTitle = S.activeScene.title;

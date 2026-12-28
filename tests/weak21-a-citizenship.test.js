@@ -84,7 +84,7 @@ const resident = (country, months, opts = {}) => {
   const res = visa.applyCitizenship(S);
   assert.equal(res.ok, true, res.msg);
   assert.equal(before - S.money.cash, e.fee, 'the fee charged is the fee quoted');
-  assert.ok(res.msg.includes('The Netherlands does not allow dual nationality on this route (modelled): taking the oath means giving up Egyptian citizenship.'),
+  assert.ok(res.msg.includes('The Netherlands does not allow dual nationality on this route: taking the oath means giving up Egyptian citizenship.'),
     'the application warns about renunciation before the oath');
   const app = S.legal.pendingVisaApplications.at(-1);
   assert.equal(app.chargeLocal, e.fee, 'the pending record carries the charged fee');
@@ -97,7 +97,7 @@ const resident = (country, months, opts = {}) => {
   assert.deepEqual(S.legal.citizenships, ['nld'], 'after the oath only Dutch citizenship is held');
   assert.deepEqual(S.legal.passports.map(p => p.country), ['nld'], 'the Egyptian passport is handed back');
   assert.equal(S.legal.renouncedCitizenships.at(-1).country, 'egy', 'the renunciation is on the record');
-  assert.ok(S.journal.some(j => j.text === 'You gave up Egyptian citizenship, as the Netherlands does not allow dual nationality on this route (modelled).'),
+  assert.ok(S.journal.some(j => j.text === 'You gave up Egyptian citizenship, as the Netherlands does not allow dual nationality on this route.'),
     'the journal names the citizenship given up');
   assert.ok(S.journal.some(j => j.text.startsWith('You took the oath at the citizenship ceremony and received your Dutch passport. You can now vote in national elections in the Netherlands')),
     'the grant names the vote and the right to live there');

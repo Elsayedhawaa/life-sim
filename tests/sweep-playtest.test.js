@@ -45,10 +45,16 @@ const strip = h => String(h).replace(/<title[\s\S]*?<\/title>/g, ' ')
 function play(country, birth, tier, seed, stopYear, gender, siblingCount) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender, siblingCount });
   ensureExtendedState(S); S.pacing = 'yearly';
-  for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
-    if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+  /* Drive to the target year: scenes consume iterations without
+     advancing the year, so an iteration cap silently compares
+     different ages as content grows. The guard only stops a
+     genuinely stuck life, and failing it is a failure. */
+  for (let i = 0; !S.gameOver && S.year < stopYear; i++) {
+    if (i > 10000) throw new Error(`play harness stuck before ${stopYear}: year ${S.year}`);
+    if (S.activeScene) resolveActiveSceneChoice(S, i % (S.activeScene.choices?.length || 3)) /* rotate every choice: i % 3 cycles forever on a 15-choice university card */;
     fastForwardTurns(S, 12);
   }
+  if (!S.gameOver && S.year < stopYear) throw new Error(`play harness stopped at ${S.year}, target ${stopYear}`);
   S.activeScene = null; S.sceneQueue = [];
   return S;
 }
