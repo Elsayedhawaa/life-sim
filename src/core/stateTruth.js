@@ -110,13 +110,22 @@ export function childSchoolStage(age) {
 
 /* One entry per language, highest level wins. English (Basic) +
    English (Fluent) + English (C1) is one English, at its best level. */
-const LEVEL_RANK = { basic: 1, elementary: 1, intermediate: 2, advanced: 3, c1: 4, fluent: 5, native: 6, c2: 6 };
+/* Weak24-A: CEFR words rank too, in or out of brackets — "Dutch B1"
+   from an exam must beat "Dutch (Basic)" and never downgrade a held
+   "Dutch B2". */
+const LEVEL_RANK = { basic: 1, elementary: 1, a1: 1, intermediate: 2, a2: 2, b1: 3, advanced: 4, b2: 4, c1: 5, fluent: 6, native: 7, c2: 7 };
 export function languageLevelRank(entry) {
-  const m = String(entry || '').match(/\(([^)]+)\)/);
+  const s = String(entry || '');
+  const m = s.match(/\(([^)]+)\)/) || s.match(/\b(a1|a2|b1|b2|c1|c2|basic|elementary|intermediate|advanced|fluent|native)\b/i);
   return LEVEL_RANK[String(m?.[1] || '').trim().toLowerCase()] || 2;
 }
 export function languageBase(entry) {
-  return String(entry || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
+  /* Weak24-A: "Dutch B1" and "Dutch (Basic)" are one language; the
+     trailing level word is not part of its name. */
+  return String(entry || '')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/\s+(a1|a2|b1|b2|c1|c2|basic|elementary|intermediate|advanced|fluent|native)\s*$/i, '')
+    .trim().toLowerCase();
 }
 export function normalizeLanguages(list) {
   const best = new Map();

@@ -1685,6 +1685,72 @@ export const LANGUAGE_EXAMS = [
     "feeUsd": 120,
     "validityYears": 99,
     "minSmartsForBand7": 74
+  },
+  /* Weak24-A: a B1 exam for every other citizenship language. Fees,
+     start years and validity are modelled figures, labelled so on
+     the card; B1 clears every A2/B1 citizenship language ask. */
+  {
+    "id": "arabic_b1",
+    "availableFrom": 1970,
+    "label": "Arabic B1 exam (modelled)",
+    "lang": "Arabic B1",
+    "feeUsd": 150,
+    "validityYears": 99,
+    "minSmartsForBand7": 68
+  },
+  {
+    "id": "dutch_nt2_b1",
+    "availableFrom": 1992,
+    "label": "Dutch NT2 B1 exam (modelled)",
+    "lang": "Dutch B1",
+    "feeUsd": 190,
+    "validityYears": 99,
+    "minSmartsForBand7": 68
+  },
+  {
+    "id": "italian_cils_b1",
+    "availableFrom": 1993,
+    "label": "Italian CILS B1 exam (modelled)",
+    "lang": "Italian B1",
+    "feeUsd": 160,
+    "validityYears": 99,
+    "minSmartsForBand7": 68
+  },
+  {
+    "id": "portuguese_caple_b1",
+    "availableFrom": 1999,
+    "label": "Portuguese CAPLE B1 exam (modelled)",
+    "lang": "Portuguese B1",
+    "feeUsd": 150,
+    "validityYears": 99,
+    "minSmartsForBand7": 68
+  },
+  {
+    "id": "hindi_b1",
+    "availableFrom": 1970,
+    "label": "Hindi B1 exam (modelled)",
+    "lang": "Hindi B1",
+    "feeUsd": 120,
+    "validityYears": 99,
+    "minSmartsForBand7": 68
+  },
+  {
+    "id": "swedish_b1",
+    "availableFrom": 1980,
+    "label": "Swedish B1 exam (modelled)",
+    "lang": "Swedish B1",
+    "feeUsd": 180,
+    "validityYears": 99,
+    "minSmartsForBand7": 68
+  },
+  {
+    "id": "turkish_b1",
+    "availableFrom": 1984,
+    "label": "Turkish B1 exam (modelled)",
+    "lang": "Turkish B1",
+    "feeUsd": 140,
+    "validityYears": 99,
+    "minSmartsForBand7": 68
   }
 ];
 

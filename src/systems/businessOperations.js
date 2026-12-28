@@ -2,7 +2,7 @@ import { businessBookCurrency, setBookCurrency, getBookCurrency } from '../core/
 import{growthStage,internationalQuote,internationalReadiness,renderInternational}from './businessInternational.js';
 import { supplierOptions, chosenSupplier, inputForItem } from './businessSuppliers.js';
 import{productLaunchOptions,productLaunchCost}from './businessProducts.js';
-import{BUSINESS_IMPROVEMENTS,improvementQuote}from './businessImprovements.js';
+import{BUSINESS_IMPROVEMENTS,improvementQuote,capacityBoundLastMonth}from './businessImprovements.js';
 import{staffingRequirement}from './businessSafety.js';
 import{businessProfile}from './businessProfiles.js';
 import{hasCatalog,settlesFromCatalog,displayCatalogFor,catalogCardHtml,migrateLegacyPrices,setItemPriceMult,itemPriceMult,catalogVentureId,catalogItemIds,DRINK_IDS,PASTRY_IDS,shopTicketLocal}from './businessCatalog.js';
@@ -368,6 +368,12 @@ function resetMonthlyTrackers(S, biz) {
    caps every lift, so the spend would buy nothing there at all. */
 export function marketingGate(S, biz) {
   if (!biz) return { blocked: true, reason: 'No business selected.', headroomRevenue: null };
+  /* Weak24-B: a detailed company's month never reads the legacy
+     month-effects these ads stamp, so on an enterprise or tech
+     consultancy at its capacity ceiling (or anywhere) the spend
+     settled as a pure loss with a promised lift printed beside it.
+     Its demand lever is the operating desk, modelled; refuse here. */
+  if (biz.enterprise || biz.tech) return { blocked: true, kind: 'detailed', headroomRevenue: null, reason: 'This detailed company settles demand through its operating desk, and legacy ads would buy nothing it can record (modelled). Nothing was charged.' };
   const chain = biz.lastPL?.chain || null;
   const teamUnits = Number(chain?.serviceUnits) || 0;
   const soldUnits = Number(chain?.unitsMonth) || 0;
@@ -390,6 +396,17 @@ export function marketingGate(S, biz) {
   const base = { headroomRevenue: effectiveHeadroom, headroomUnits, teamUnits, soldUnits, doorFull, teamBound, chainUnknown, floorBound, anchoredCatalogue };
   if (anchoredCatalogue && effectiveHeadroom != null && effectiveHeadroom <= 0) return { ...base, blocked: true, kind: 'anchored', reason: 'This shop already takes all the trade its street brings. Paid ads cannot lift it past that door; a busier district, a bigger unit, or better prices are what move it.' };
   if (doorFull) return { ...base, blocked: true, kind: 'door', reason: biz.premises?.kind === 'home' ? 'A shop at home takes all the trade a house door can. Sign a lease on Places and the spend has somewhere to go.' : 'This shop converts every visitor its street brings. A bigger unit or a busier district is what lifts it.' };
+  /* Weak24-B: the gate read only the chain's limit label, so a month
+     bound by the shelf (limit 'stock', wanted past sold), a team at
+     exactly its hand-over figure under a 'people' label, a licensed
+     roster turning work away, or a district pool already taken all
+     sold ads that settled as a pure loss (salon radio 3,477 and cafe
+     radio 5,587 each delivered 0 extra takings). One capacity read,
+     shared with the rebrand gate, blocks every ceiling the settled
+     month recorded, before the unknown-chain refusal so the reason
+     names the ceiling, modelled. */
+  const capacity = capacityBoundLastMonth(biz);
+  if (capacity.bound && capacity.kind !== 'floor') return { ...base, blocked: true, kind: 'capacity', capacityKind: capacity.kind, reason: capacity.reason };
   if (teamBound) return { ...base, blocked: true, kind: 'team', reason: `Last month the shop sold ${soldUnits.toLocaleString('en-US')} items and the team could hand over ${teamUnits.toLocaleString('en-US')}. More customers cannot become more sales until someone is hired or a shift is added, so the spend would buy nothing.` };
   if (floorBound) return { ...base, blocked: true, kind: 'floor', reason: 'Last month this place already served everyone its floor can hold and turned people away. More customers cannot become more sales here; a bigger place is what lifts it.' };
   if (chainUnknown) return { ...base, blocked: true, kind: 'unknown', reason: `${chain.why}. There is no figure for what the team could hand over last month, so there is no honest number to promise you here.` };
@@ -1039,7 +1056,7 @@ export function renderOperationsMenuHtml(S, biz, extras = {}) {
   if(area==='team')content=`<h4>People</h4>${extras.staffHtml||''}<details class="biz-manager-details"><summary>Manager &amp; work schedule</summary>${extras.managerHtml||''}${flat(renderStaffRotaSectionHtml(S,biz,{}))}</details>`;
   if(area==='operations')content=flat(renderStockSectionHtml(S,biz))+flat(renderSuppliersSectionHtml(S,biz,extras))+`<details><summary>Place &amp; maintenance</summary>${flat(renderPremisesSectionHtml(S,biz,{premisesHtml:extras.premisesHtml}))}</details>`;
   if(area==='growth')content=`<h4>Invest &amp; expand</h4>    
-    <details data-panel="improvements_${escHtml(biz.id)}"><summary>Monthly &amp; yearly improvements</summary><div class="muted">Monthly: review prices, stock, marketing and the team below. Yearly: invest in more capacity or equipment. Results depend on demand and costs, not guaranteed profit.</div>${Object.entries(BUSINESS_IMPROVEMENTS).map(([id,def])=>`<div style="margin:8px 0"><button class="btn btn-sm" data-action="biz-improve" data-biz="${escHtml(biz.id)}" data-kind="${id}" ${biz.improvements?.[id]?.year===S.year||(biz.improvements?.[id]?.level||0)>=3?'disabled':''}>${def.label} · ${fmt(S,improvementQuote(biz,id))}</button><div class="muted">${def.desc} · once/year · ${(biz.improvements?.[id]?.level||0)}/3</div></div>`).join('')}</details>
+    <details data-panel="improvements_${escHtml(biz.id)}"><summary>Monthly &amp; yearly improvements</summary><div class="muted">Monthly: review prices, stock, marketing and the team below. Yearly: invest in more capacity or equipment. Results depend on demand and costs, not guaranteed profit.</div>${Object.entries(BUSINESS_IMPROVEMENTS).map(([id,def])=>{const capRaw=id==='rebrand'?capacityBoundLastMonth(biz,{stock:false}):{bound:false};const cap={bound:capRaw.bound&&['floor','hands','district'].includes(capRaw.kind)};const detailed=!!(biz.enterprise||biz.tech);return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="biz-improve" data-biz="${escHtml(biz.id)}" data-kind="${id}" ${biz.improvements?.[id]?.year===S.year||(biz.improvements?.[id]?.level||0)>=3||cap.bound||detailed?'disabled':''}>${def.label} · ${fmt(S,improvementQuote(biz,id))}</button><div class="muted">${def.desc} · once/year · ${(biz.improvements?.[id]?.level||0)}/3${cap.bound?' · at capacity last month (modelled), so repeat customers cannot become more sales yet':''}${detailed?' · legacy-shop upgrade, this detailed company would settle none of it (modelled)':''}</div></div>`;}).join('')}</details>
 ${flat(renderMarketingSectionHtml(S,biz,extras))}<details><summary>Branches &amp; locations</summary>${extras.branchesHtml||''}</details>${renderInternational(S,biz)}`;
   if(area==='money')content=biz.tech||biz.enterprise?`<h4>Borrowing &amp; exit</h4>${extras.loanHtml||''}${extras.exitsHtml||''}${extras.groupCashHtml||''}<p class="muted">This company's revenue and costs settle through its own reserve, not your personal cash. A month the reserve cannot cover becomes unpaid company bills; it is never taken from your own money without you choosing to fund it. Profit stays in the reserve after investors' and co-owners' shares.</p>`:flat(renderCashSectionHtml(S,biz,extras));
   return `<div class="biz-ops-menu biz-area-${area}">${content}</div>`;
@@ -1228,7 +1245,10 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
   const chainLimit = String(chain?.limit || '');
   const unitPrice = soldUnits > 0 ? (Number(biz.lastPL?.revenue) || 0) / soldUnits : 0;
   const headroomUnits = teamUnits > 0 ? Math.max(0, teamUnits - soldUnits) : null;
-  const headroomRevenue = headroomUnits == null ? null : Math.round(headroomUnits * unitPrice);
+  /* Weak24-B: the button quotes the gate's own headroom (the smaller
+     of team and door-ceiling room), not a second recompute that only
+     read the team, so the printed promise is the engine's promise. */
+  const headroomRevenue = gate.headroomRevenue;
   /* v620 - THE TEAM IS THE LIMIT WHEN THE SETTLE SAYS SO, not when the units left over happen to be zero. His roastery sold
      18,240 items against a rota that could hand over 20,760 and still recorded limit 'service', with 2,520 items lost to the
      queue: the slack is at the counter's quiet hours, and the binding hour is the peak. More people through the door become
@@ -1253,7 +1273,9 @@ export function renderMarketingSectionHtml(S, biz, extras = {}) {
       </div>
       <div style="display:flex;gap:6px;margin-top:4px;align-items:baseline;flex-wrap:wrap;">
         ${gate.blocked
-          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason(gate.kind === 'team' ? 'The team is the limit' : gate.kind === 'unknown' ? 'Not recorded' : gate.kind === 'floor' ? 'The floor is full' : 'The door is already full', gate.reason)}`
+          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason(gate.kind === 'team' ? 'The team is the limit' : gate.kind === 'capacity' ? 'At capacity' : gate.kind === 'unknown' ? 'Not recorded' : gate.kind === 'floor' ? 'The floor is full' : 'The door is already full', gate.reason)}`
+          : revenueAdd <= 0
+          ? `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}</button> ${lockReason('No headroom left', 'This month\'s spends already promise all the trade last month left unserved (modelled), so another spend would buy nothing.')}`
           : afford
           ? `<button class="btn btn-sm" data-action="biz-ops-market" data-biz="${escHtml(biz.id)}" data-channel="${escHtml(ch.id)}">Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} money taken in next month${directCost ? `, less ${fmt(S, directCost)} of goods` : ''}</button>`
           : `<button class="btn btn-sm" disabled>Spend ${fmt(S, cost)} on ${escHtml(ch.label)}, +${fmt(S, revenueAdd)} money taken in next month</button> ${lockReason('Not enough cash', `Need ${fmt(S, cost)}, you have ${fmt(S, S.money?.cash || 0)}`)}`}

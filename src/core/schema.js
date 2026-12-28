@@ -23,7 +23,7 @@ import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
 import { normalizeLanguages, normalizeConditions } from './stateTruth.js';
 import { carValueInPlayerMoney } from '../systems/carResale.js';
-import { SUBSCRIPTIONS, seededLanguagePoints } from '../systems/leisureLife.js';
+import { SUBSCRIPTIONS, seededLanguagePoints, LANGUAGE_NAMES } from '../systems/leisureLife.js';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -1810,7 +1810,12 @@ export function netWorthLines(S) {
     /* GAME DESIGN: the unaccrued mark-up of an instalment plan is a future cost paid through the instalments, not a debt today. installmentMarkupShare (set at purchase, 0 on old saves) is its share of the remaining balance. */
     const propValue = Number(prop.valueInPlayerMoney) > 0 ? Number(prop.valueInPlayerMoney)
       : Math.max(0, convertCurrency(Number(prop.nativeValue) || 0, prop.country || S.country, S.country, S.year));
-    const equity = propValue - propertyDebtPrincipalLocal(prop) - Math.max(0, Number(prop.equityRelease?.balance) || 0); /* Weak21-D: rolled-up equity-release debt is owed against the home */
+    /* Weak21-D/Weak24-C: rolled-up equity-release debt is owed against
+       the property, including a named unit inside a building; the
+       sale quote and the estate read this same line. */
+    const equity = propValue - propertyDebtPrincipalLocal(prop)
+      - Math.max(0, Number(prop.equityRelease?.balance) || 0)
+      - (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + Math.max(0, Number(u?.equityRelease?.balance) || 0), 0) : 0);
     put('home:' + prop.id, prop.name || 'A home', equity);
   }
   for (const land of (S.housing.lands || [])) {
@@ -3313,7 +3318,9 @@ function ensureExtendedStateInner(S, opts) {
     rec.sessions = Math.max(0, Math.round(Number(rec.sessions) || 0));
   }
   if (!S.languageLearning || typeof S.languageLearning !== 'object' || Array.isArray(S.languageLearning)) S.languageLearning = {};
-  for (const code of ['english', 'german', 'french', 'japanese']) {
+  /* Weak24-A: every citizenship language seeds and heals, not only
+     the first four — a held Dutch B1 is progress, not zero. */
+  for (const code of Object.keys(LANGUAGE_NAMES)) {
     const rec = S.languageLearning[code];
     const seeded = seededLanguagePoints(S, code);
     if (!rec || typeof rec !== 'object' || !Number.isFinite(Number(rec.points))) {
@@ -3396,6 +3403,25 @@ function ensureExtendedStateInner(S, opts) {
          settled month before the decision normaliser ran. */
       if (!Array.isArray(b.decisionEffects)) b.decisionEffects = [];
       b.decisionEffects = b.decisionEffects.filter(e => e && typeof e === 'object');
+      /* Weak24-E: a string or bare receivables book threw in
+         the settled month and a string invoice list threw on
+         every tab that priced the company; a string desk
+         record survived as a desk nobody opened. Each desk
+         loads as no desk, and a bill book with no invoice
+         list loads as an empty book on cash terms. */
+      for (const desk of ['competition', 'compliance', 'customers', 'receivables'])
+        if (b[desk] && (typeof b[desk] !== 'object' || Array.isArray(b[desk]))) b[desk] = null;
+      if (b.competition && !Array.isArray(b.competition.rivals)) b.competition = null;
+      if (b.receivables) {
+        if (!Array.isArray(b.receivables.invoices)) b.receivables.invoices = [];
+        b.receivables.invoices = b.receivables.invoices.filter(x => x && typeof x === 'object');
+        for (const inv of b.receivables.invoices)
+          for (const k of ['balance', 'original'])
+            if (!Number.isFinite(Number(inv[k]))) inv[k] = 0;
+        if (!Array.isArray(b.receivables.history)) b.receivables.history = [];
+        if (!['cash', 'net30', 'net60'].includes(b.receivables.terms))
+          b.receivables.terms = 'cash';
+      }
     }
   }
   /* Weak20-E: a string crash record threw wherever the driver
@@ -3460,6 +3486,29 @@ function ensureExtendedStateInner(S, opts) {
   else if (S.generation != null) S.generation = Math.round(Number(S.generation));
   if (S.petRehomeWaitUntilTurn != null && !Number.isFinite(Number(S.petRehomeWaitUntilTurn)))
     S.petRehomeWaitUntilTurn = 0;
+  /* Weak24-E old-save shapes (education fund): a string
+     education fund threw in the settled month when the course
+     wrote the balance onto it, and a string or bare funded
+     course rendered "undefined" on the children tab and threw
+     when settlement marked it paused. A fund with no balance
+     is an empty fund where the life is; a course with no
+     degree or tuition is no course. */
+  for (const person of Object.values(S.people || {})) {
+    if (!person || typeof person !== 'object') continue;
+    if (person.educationFund
+      && (typeof person.educationFund !== 'object' || Array.isArray(person.educationFund)))
+      person.educationFund = { balance: 0, country: S.country };
+    if (person.educationFund && typeof person.educationFund === 'object') {
+      if (!Number.isFinite(Number(person.educationFund.balance)))
+        person.educationFund.balance = 0;
+      if (!COUNTRIES[person.educationFund.country])
+        person.educationFund.country = S.country;
+    }
+    const course = person.parentFundedCourse;
+    if (course && (typeof course !== 'object' || Array.isArray(course)
+      || !course.degree || !Number.isFinite(Number(course.monthlyTuition))))
+      person.parentFundedCourse = null;
+  }
   /* Weak21-E old-save shapes: a citizenship list carrying a bare
      record threw "unknown country" on the passport tab, string
      legal/student months rendered NaN counted months, a string

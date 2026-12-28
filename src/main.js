@@ -827,7 +827,7 @@ if (typeof document !== 'undefined') {
       const size = Number(document.getElementById('dev-size')?.value) || 0;
       const floors = Number(document.getElementById('dev-floors')?.value) || 0;
       const district = document.getElementById('dev-district')?.value || null;
-      pd.form = { size, floors, district };
+      pd.form = { ...(pd.form || {}), size, floors, district };
       const q = document.getElementById('dev-quote');
       if (q) q.textContent = devQuoteText(S, getMarket(S.country, S.year, S.city), size, floors, district);
       const df = document.getElementById('dev-district-facts');
@@ -892,6 +892,12 @@ if (typeof document !== 'undefined') {
       /* v764 - and it stays dead while the list still names the street the shop stands on: pressing it there was a move in
          the engine (a month's rent as a fit-out and a month without trade) for a card that would not change. */
       if (place) place.disabled = !el.value || el.value === String(el.dataset.stored || '');
+      return;
+    }
+    if (el && (el.id === 'dev-contractor' || el.id === 'cc-contractor')) {
+      const pd = ensurePropertyDev(S);
+      pd.form = { ...(pd.form || {}), contractor: el.value };
+      renderApp();
       return;
     }
     if (!el || !el.dataset || !el.dataset.filter) return;
@@ -2003,7 +2009,7 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'continue-as-child') {
-      const nextGen = continueAsChild(S, btn.dataset.id);
+      const nextGen = continueAsChild(S, btn.dataset.id, { keepFamilyHome: btn.dataset.keepHome === '1' });
       if (nextGen) {
         S = nextGen;
         resetLifeScopedUi(uiState);
@@ -2635,7 +2641,7 @@ if (typeof document !== 'undefined') {
       const size = Number(document.getElementById('dev-size')?.value) || 0;
       const floors = Number(document.getElementById('dev-floors')?.value) || 0;
       const district = document.getElementById('dev-district')?.value || null;
-      ensurePropertyDev(S).form = { size, floors, district };
+      { const pd = ensurePropertyDev(S); pd.form = { ...(pd.form || {}), size, floors, district }; }
       const city = S.city || getCountry(S.country).cities[0];
       const dq = district ? developDistrictQuote(S, district, size, floors) : null;
       handleActionResult(buyPlot(S, { country: S.country, era: S.year, city, sizeSqm: size, floors, district, perPlotSqm: dq ? dq.perPlotSqm : null, kind: district ? 'apartments' : null }));
@@ -2664,7 +2670,8 @@ if (typeof document !== 'undefined') {
       if (!biz) { showToast('That company is not yours.'); return; }
       const kind = btn.dataset.kind;
       const crew = (biz.construction?.crews || []).find(x => !x.projectId && !x.incomplete);
-      const res = startProject(S, btn.dataset.plot, { unitTypeId: (BUILD_KINDS.find(k => k.id === kind) || {}).unitTypeId || 'apartment', buildKind: kind, builder: { companyId: biz.id, crewId: crew ? crew.id : null } });
+      const contractor = document.getElementById('cc-contractor')?.value || ensurePropertyDev(S).form?.contractor || 'standard';
+      const res = startProject(S, btn.dataset.plot, { unitTypeId: (BUILD_KINDS.find(k => k.id === kind) || {}).unitTypeId || 'apartment', buildKind: kind, builder: { companyId: biz.id, crewId: crew ? crew.id : null }, contractor });
       handleActionResult(res);
       return;
     }
@@ -2690,7 +2697,9 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'dev-start-company') {
-      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', buildKind: 'apartments', builder: { companyId: btn.dataset.biz } }));
+      const contractor = document.getElementById('dev-contractor')?.value || ensurePropertyDev(S).form?.contractor || 'standard';
+      const phase = document.getElementById('dev-phase')?.value || 'all';
+      handleActionResult(startProject(S, btn.dataset.id, { unitTypeId: 'apartment', buildKind: 'apartments', builder: { companyId: btn.dataset.biz }, contractor, phase }));
       return;
     }
     /* v493 — the construction company's own account, staff, crews, gear and supplier. Every one of these moves money

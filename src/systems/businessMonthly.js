@@ -5,7 +5,7 @@ import{settleCustomers}from'./companyCustomers.js';
 import{settleCompliance}from'./companyCompliance.js';
 import{settleBusinessInsuranceClaim}from'./insuranceCompletion.js';
 import{settleCompetitionMonth}from'./companyCompetition.js';
-import{applyReceivables}from'./companyReceivables.js';
+import{applyReceivables,receivablesDemandFactor}from'./companyReceivables.js';
 import{computeCompanyMonth}from './companyLifecycle.js';
 import{computeTechMonth}from './techStartup.js';
 import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunchLight,licensedHandsCap,migrateBusinesses,memoisedPricing}from './businessEngine.js';
@@ -230,9 +230,20 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
      rides the door here; legacy shops keep the monthlyRev write their
      month reads, so they never get the lift twice. The running-cost
      share lands on other costs below, named on the month. */
-  const standingLevers = (() => { const a = improvementLevers(biz), b = productLevers(biz); return { demandShare: a.demandShare + b.demandShare, costShare: a.costShare + b.costShare }; })();
+  const standingLevers = (() => { const a = improvementLevers(biz), b = productLevers(biz); return { demandShare: a.demandShare + b.demandShare, costShare: a.costShare + b.costShare, rebrandShare: a.rebrandShare || 0 }; })();
+  /* Weak24-B: trade terms win modelled orders on every engine. The
+     enterprise, tech and company-catalogue months read
+     receivablesDemandFactor; the legacy month never did, so a legacy
+     shop on net60 billed half its sales late and took the bad debt
+     for a +7% demand lift that settled as exactly nothing (consulting,
+     car wash, cafe and salon all earned the control month to the
+     pound). Catalogue legacy shops get it on the door with the other
+     demand shares, capacity still caps what is served; other legacy
+     trades get it on their own takings at step 3.5, before the hands,
+     floor and district caps, so a ceiling still throws it away. */
+  const receivablesFactor = receivablesDemandFactor(biz);
   const chainLevers = catalogueBiz
-    ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) + (Number(me.footfallShare) || 0) + standingLevers.demandShare, serviceShare: standingLevers.demandShare }
+    ? { ...leversPre, footfallShare: (Number(leversPre.footfallShare) || 0) + (managerDemandMult - 1) + (unmanagedMult - 1) + (Number(me.footfallShare) || 0) + standingLevers.demandShare + standingLevers.rebrandShare + (receivablesFactor - 1), serviceShare: standingLevers.demandShare + standingLevers.rebrandShare }
     : leversPre;
   /* v614 - the cause the screen line is priced against has to reach the engine, or the replay is the month it is meant to
      be compared with and every line comes back zero. */
@@ -309,6 +320,8 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   if (brandMult !== 1 || regionalMult !== 1) {
     pl.revenue = Math.round(pl.revenue * brandMult * regionalMult);
   }
+  if (!catalogueBiz && receivablesFactor !== 1) pl.revenue = Math.round(pl.revenue * receivablesFactor);
+  pl.receivablesDemandFactor = receivablesFactor;
   pl.brandRevenueMult = Number(brandMult.toFixed(4));
   pl.regionalManagerMult = Number(regionalMult.toFixed(4));
   pl.groupBrandValue = groupBrandValue(S, biz);
@@ -738,6 +751,17 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
   pl.standingCostDelta = 0;
   if (standingLevers.costShare && pl.recordedTotalWins !== true) {
     const base = Math.max(0, (Number(pl.other) || 0) - (Number(pl.decisionCost) || 0) - (Number(pl.safetyCost) || 0) - (Number(pl.monthEffectCostInOther) || 0));
+    pl.standingCostDelta = Math.round(base * standingLevers.costShare);
+  } else if (standingLevers.costShare && Number(pl.costFloorRaised) > 0) {
+    /* Weak24-B: a recorded-total month whose named floor binds absorbs
+       the monthlyCost write whole: a car wash paid 35,000 for equipment,
+       its recorded total fell 22,500 to 21,825, and the wage floor
+       swallowed every pound, settling exactly 0 for three months
+       (other costs read 0). Where the floor binds, the share lands on
+       the month's named running costs (the overhead lines) instead,
+       modelled; where the recorded total itself binds, the write
+       already settles inside it and this would charge it twice. */
+    const base = (Array.isArray(pl.overheads) ? pl.overheads : []).reduce((n, o) => n + Math.max(0, Number(o.amount) || 0), 0);
     pl.standingCostDelta = Math.round(base * standingLevers.costShare);
   }
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
