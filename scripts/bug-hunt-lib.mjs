@@ -63,6 +63,9 @@ const carResale = await import('../src/systems/carResale.js');
 const bizOps = await import('../src/systems/businessOperations.js');
 const careerMarket = await import('../src/systems/careerMarket.js');
 const usRet = await import('../src/systems/usRetirement.js');
+const civic = await import('../src/systems/civicLife.js');
+const bizExits = await import('../src/systems/businessExits.js');
+const tradesPg = await import('../src/systems/tradesPostgrad.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -8380,6 +8383,385 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && lend.loan.balance === 0 && lend.loan.status === 'forgiven',
         value: amt,
         detail: `a gift of ${amt} leaves cash and lands in the child's savings exact, neither created nor taxed away in the move; a negative gift, a stranger and more than the cash in hand all refuse free; lending ${amt} books one open loan (a second to the same person refuses), half comes back exact and the forgiven half closes the loan at zero instead of paying twice` };
+    });
+  }
+
+  /* ---- Weak22 slice E expansion: relationship integrity
+     (date quote=charge, one partner record, neglect ending),
+     postgrad refund truth (enrolment quote=charge, standing
+     fees quoted before they land, the loan side of leaving
+     early), business residuals (close, sell, exit-debt
+     waterfall, retained-cash conservation) and civic/creator
+     settled (one vote, campaign quote=charge with the
+     allowance settled, creator income settled with no
+     printer). 104 probes: thirteen families across the
+     balance eight. Designed against the intended truth, not
+     this tree: on the weak22 base (42092d59, slices A-D not
+     integrated) rel-neglect-ending fails in all eight — an
+     unanswered courtship scene blocks the neglect tick for
+     ever, so eighteen months apart never ends it — and
+     postgrad-move-loan-refund fails in all eight — leaving
+     an international programme by moving keeps the whole
+     multi-year loan owed for teaching never received, where
+     the undergraduate move already returns the unused years
+     to the lender. Those sixteen are named expected fails
+     in tests/weak22-e-probes-ui.test.js for integration to
+     clear; every other family passes here. Bands are
+     identities and bounded amounts, not exact pins, so the
+     parallel weak22 slices can move prices inside them. */
+  const partnerFixture = country => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+    fam.introducePartnerProspect(S);
+    return { S, p: S.people[S.relations.partnerId] };
+  };
+  const pgFixture = country => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+    S.education.stage = 'completed';
+    S.education.degrees = ['business'];
+    return S;
+  };
+  const cafeFixture = country => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 360);
+    const bizRec = biz.createBusiness(S, 'cafe', 'Probe Cafe').biz;
+    for (let m = 2; m <= 4; m++) { S.month = m; econ.settleHouseholdMonth(S); }
+    return { S, bizRec };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('rel-date-quote-charge', country, 2025, () => {
+      const { S, p } = partnerFixture(country);
+      const poor = clone(S); poor.money.cash = 0;
+      const abroad = clone(S);
+      abroad.people[p.id].residenceCountry = country === 'egy' ? 'usa' : 'egy';
+      const q = courtship.courtshipDateQuote(S, p);
+      const aff0 = p.rel.affection;
+      const c0 = S.money.cash;
+      const date = courtship.courtshipAction(S, p.id, 'time');
+      const charged = c0 - S.money.cash;
+      const again = courtship.courtshipAction(S, p.id, 'time');
+      const pq = courtship.courtshipDateQuote(poor, poor.people[p.id]);
+      const paff0 = poor.people[p.id].rel.affection;
+      const poorDate = courtship.courtshipAction(poor, p.id, 'time');
+      const aq = courtship.courtshipDateQuote(abroad, abroad.people[p.id]);
+      const fit = courtship.courtshipCompatibility(S, p).score;
+      return { pass: !!p && date.ok && charged === q.playerCost && q.playerCost > 0
+          && q.playerCost <= q.total && p.rel.affection > aff0 && p.rel.affection <= 100
+          && !again.ok && S.money.cash === c0 - charged
+          && pq.lowCost && pq.playerCost === 0 && poorDate.ok && poor.money.cash === 0
+          && poor.people[p.id].rel.affection - paff0 <= 2
+          && aq.playerCost === 0 && aq.kind === 'call' && fit >= 0 && fit <= 100,
+        value: q.playerCost,
+        detail: `a date quoted ${q.playerCost} of ${q.total} total${q.partnerSplits ? ' (partner splits the bill)' : ''} charges ${charged} exact and lifts affection ${aff0} to ${p.rel.affection}; a second evening the same month refuses free; with no cash the quote says walk (${pq.playerCost}) and the walk charges 0 for a smaller gain; a partner abroad is a call at 0; compatibility reads ${fit} on its 0-100 scale` };
+    });
+    probe('rel-single-record', country, 2025, () => {
+      const { S, p } = partnerFixture(country);
+      const second = fam.introducePartnerProspect(S);
+      const samePartner = S.relations.partnerId === p.id;
+      const ended = courtship.courtshipAction(S, p.id, 'end');
+      const endAgain = courtship.courtshipAction(S, p.id, 'end');
+      const reconnect = courtship.reconnectCourtship(S, p.id);
+      return { pass: !!p && !second.ok && samePartner && ended.ok
+          && S.relations.partnerId === null && p.role === 'ex_partner'
+          && p.relationLabel === 'Former Partner' && !endAgain.ok && !reconnect.ok,
+        value: null,
+        detail: `one partner record at a time: a second introduction while seeing ${p.firstName} refuses (${second.msg}) and the record still names the same person; ending clears the partner slot and labels them a former partner, ending again refuses, and reconnecting at once refuses (${reconnect.msg}) — a breakup is not a reset button` };
+    });
+    probe('rel-neglect-ending', country, 2025, () => {
+      const { S, p } = partnerFixture(country);
+      p.courtship = { startedAt: 2025 * 12 + 1, lastTimeAt: 2025 * 12 + 1,
+        deferrals: 0, history: [], serial: 0 };
+      p.rel.lastContactYear = 2025; p.rel.lastContactMonth = 1;
+      for (let i = 0; i < 20 && S.relations.partnerId; i++) {
+        const idx = 2025 * 12 + 1 + i;
+        S.year = Math.floor((idx - 1) / 12); S.month = idx - S.year * 12;
+        courtship.tickCourtship(S);
+      }
+      const apart = courtship.courtshipMonthsApart(S, p);
+      const at = p.courtship.endedAt;
+      const answered = at != null
+        && courtship.answerEndingMessage(S, p, at, 'kind', 'the courtship ended');
+      const answeredAgain = at != null
+        && courtship.answerEndingMessage(S, p, at, 'kind', 'the courtship ended');
+      return { pass: S.relations.partnerId === null && p.role === 'ex_partner'
+          && p.courtship.endedReason === 'stopped_waiting'
+          && answered && !answeredAgain && S.relations.partnerId === null,
+        value: apart,
+        detail: `twenty months of silence (${apart} months apart, nobody answering the plans scene) ${S.relations.partnerId ? `still leaves ${p.firstName} recorded as the partner — neglect never ends it` : 'ends the courtship as stopped waiting'}; a kind closing message lands once, a second answer refuses, and neither reopens what the other person ended` };
+    });
+    probe('postgrad-enrol-quote-charge', country, 2025, () => {
+      const S = pgFixture(country);
+      const q = cls.localPostgradQuote(S, 'masters_mba');
+      const c0 = S.money.cash;
+      const enrolled = cls.enrollPostgraduateProgram(S, 'masters_mba', 'cash');
+      const charged = c0 - S.money.cash;
+      const repeat = cls.enrollPostgraduateProgram(S, 'masters_mba', 'cash');
+      const poor = pgFixture(country); poor.money.cash = q.fee - 1;
+      const poorRes = cls.enrollPostgraduateProgram(poor, 'masters_mba', 'cash');
+      const noDegree = pgFixture(country); noDegree.education.degrees = [];
+      const noDegreeRes = cls.enrollPostgraduateProgram(noDegree, 'masters_mba', 'cash');
+      const phd = pgFixture(country);
+      const phdRes = cls.enrollPostgraduateProgram(phd, 'fellowship_phd', 'cash');
+      const loanS = pgFixture(country);
+      const loanCash0 = loanS.money.cash;
+      const loanRes = cls.enrollPostgraduateProgram(loanS, 'masters_mba', 'loan');
+      const loan = loanS.money.loans.find(l => l.narrativeKind === 'student');
+      return { pass: enrolled.ok && charged === q.fee && S.postgrad.active?.feePaid === q.fee
+          && q.extensionFee > 0 && q.correctionsFee > 0 && q.correctionsFee < q.extensionFee
+          && !repeat.ok && S.money.cash === c0 - charged
+          && !poorRes.ok && poor.money.cash === q.fee - 1 && !poor.postgrad.active
+          && !noDegreeRes.ok && !phdRes.ok && phd.money.cash === c0
+          && (loanRes.ok
+            ? loanS.money.cash === loanCash0 && loan?.balance === q.fee
+            : !loan && loanS.money.cash === loanCash0 && !loanS.postgrad.active),
+        value: f2(q.fee / balBasket(S)),
+        detail: `the quoted fee ${q.fee} (${f2(q.fee / balBasket(S))} baskets for ${q.years} year${q.years === 1 ? '' : 's'} at ${q.uniName}) charges ${charged} exact and is recorded as paid, with repeat-year ${q.extensionFee} and corrections ${q.correctionsFee} quoted before enrolment; enrolling again, one unit short, no first degree and a doctorate before a master's all refuse free; ${loanRes.ok ? `the loan route leaves cash untouched and books exactly the fee (${loan?.balance}) owed to the lender` : `no student-loan product is recorded here, so the loan route refuses free (${loanRes.msg})`}` };
+    });
+    probe('postgrad-standing-fees', country, 2025, () => {
+      const S = pgFixture(country);
+      const q = cls.localPostgradQuote(S, 'masters_mba');
+      cls.enrollPostgraduateProgram(S, 'masters_mba', 'cash');
+      S.education.studyEffort = 'coasting';
+      S.postgrad.active.standing = 30;
+      const charges = [];
+      for (let i = 0; i < 48 && S.postgrad.active; i++) {
+        S.month++; if (S.month > 12) { S.month = 1; S.year++; }
+        const before = S.money.cash;
+        tradesPg.tickPostgradMonthly(S);
+        if (S.money.cash !== before) charges.push(before - S.money.cash);
+      }
+      const cooldown = tradesPg.postgradCooldownLine(S, 'masters_mba');
+      const c1 = S.money.cash;
+      const readmit = cls.enrollPostgraduateProgram(S, 'masters_mba', 'cash');
+      const corr = pgFixture(country);
+      cls.enrollPostgraduateProgram(corr, 'masters_mba', 'cash');
+      const cp = corr.postgrad.active;
+      cp.elapsedMonths = cp.totalMonths - 1; cp.monthsLeft = 1; cp.standing = 42;
+      cp.milestones = ['proposal', 'data', 'draft'];
+      const cc0 = corr.money.cash;
+      tradesPg.tickPostgradMonthly(corr);
+      const corrCharged = cc0 - corr.money.cash;
+      cp.standing = 60;
+      let ready = '';
+      for (let i = 0; i < 4 && ready !== 'ready'; i++) ready = tradesPg.tickPostgradMonthly(corr);
+      return { pass: charges.length >= 1 && charges.every(x => x === q.extensionFee)
+          && !S.postgrad.active && S.postgrad.completed.length === 0
+          && cooldown.length > 0 && !readmit.ok && S.money.cash === c1
+          && corrCharged === q.correctionsFee && ready === 'ready'
+          && cp.milestones.filter(m => m === 'viva').length === 1,
+        value: charges.length,
+        detail: `a weak standing repeats the year ${charges.length} time${charges.length === 1 ? '' : 's'} at the quoted extension fee ${q.extensionFee} exact, never an unquoted amount, then dismissal ends the place with no qualification, a year's readmission wait (${cooldown}) and re-enrolling inside it refuses free; a final 42% pays the quoted corrections fee ${q.correctionsFee} exact (${corrCharged} charged) and then reaches ready with the viva milestone recorded once` };
+    });
+    probe('postgrad-move-loan-refund', country, 2025, () => {
+      const dest = country === 'gbr' ? 'egy' : 'gbr';
+      const fee = 20000;
+      const S = pgFixture(country);
+      S.country = dest;
+      S.legal.citizenships = [country];
+      S.legal.residency = { kind: 'student_visa', country: dest, expiresYear: 2027 };
+      S.postgrad.active = { tier: 'masters_mba', label: "Master's abroad",
+        monthsLeft: 21, totalMonths: 24, feePaid: fee, country: dest,
+        international: true, uniId: 'probe_uni', uniName: 'Probe University',
+        majorId: 'business', startedMonth: 2025 * 12 + 1, elapsedMonths: 3,
+        paidBy: 'a student loan' };
+      S.money.loans.push({ id: 'probe_pg_loan', label: 'Loan for study after your first degree, 6% annual',
+        amount: fee, balance: fee, monthlyPayment: 400, annualRate: 0.06,
+        remainingMonths: 60, country: dest, narrativeKind: 'student',
+        missedMonths: 0, deferredPostgrad: true, deferredEducation: true,
+        deferredPostgradFor: `masters_mba|probe_uni|business|${2025 * 12 + 1}` });
+      visa.executeCountryRelocation(S, country, { kind: 'citizen', country });
+      const loan = S.money.loans.find(l => l.narrativeKind === 'student');
+      const oneYearOwed = convertCurrency(fee / 2, dest, country, 2025);
+      return { pass: !S.postgrad.active && (S.postgrad.history || []).length === 1
+          && S.postgrad.completed.length === 0 && !!loan && loan.balance > 0
+          && loan.balance <= oneYearOwed * 1.05,
+        value: loan ? Math.round(loan.balance) : null,
+        detail: `leaving a two-year loan-funded programme abroad after three months ends the place with no qualification and one history record; the loan still owed reads ${loan ? Math.round(loan.balance) : 'none'} against one started year at ${Math.round(oneYearOwed)} — ${loan && loan.balance <= oneYearOwed * 1.05 ? 'the unused year went back to the lender, as the undergraduate move already does' : 'the whole multi-year loan stays owed for teaching never received'}` };
+    });
+    probe('biz-close-residuals', country, 2025, () => {
+      const { S, bizRec } = cafeFixture(country);
+      const staffBefore = (bizRec.staff || []).length;
+      const c0 = S.money.cash;
+      const close = biz.closeBusiness(S, bizRec, 'owner closed');
+      const cashMove = Math.round(S.money.cash - c0);
+      const closeAgain = biz.closeBusiness(S, bizRec, 'again');
+      S.month = 5;
+      econ.settleHouseholdMonth(S);
+      const incomeAfter = S.money.lastMonthSummary.income;
+      return { pass: close.ok && staffBefore > 0 && bizRec.dead
+          && S.career.businesses.length === 0 && (bizRec.staff || []).length === 0
+          && close.salvage === close.grossSalvage - close.debtPaid
+          && cashMove === close.salvage - close.severancePaid
+          && !closeAgain.ok && incomeAfter === 0,
+        value: close.salvage,
+        detail: `closing after three settled months removes the cafe from the portfolio, marks it dead and fires its ${staffBefore} staff; salvage ${close.grossSalvage} less bills ${close.debtPaid} is the ${close.salvage} returned, and cash moves ${cashMove} — that return less ${close.severancePaid} severance, nothing conjured or lost between the lines; closing again refuses and the next settled month books no residual business income` };
+    });
+    probe('biz-sell-residuals', country, 2025, () => {
+      const { S, bizRec } = cafeFixture(country);
+      const valuation = biz.businessValuation(bizRec, S);
+      const c0 = S.money.cash;
+      const sell = biz.sellBusiness(S, bizRec);
+      const cashMove = Math.round(S.money.cash - c0);
+      const sellAgain = biz.sellBusiness(S, bizRec);
+      S.month = 5;
+      econ.settleHouseholdMonth(S);
+      const incomeAfter = S.money.lastMonthSummary.income;
+      return { pass: sell.ok && valuation > 0 && sell.proceeds === valuation - sell.debtPaid
+          && cashMove === sell.proceeds && S.career.businesses.length === 0
+          && !sellAgain.ok && incomeAfter === 0,
+        value: sell.proceeds,
+        detail: `selling after three settled months pays the valuation ${valuation} less bills ${sell.debtPaid} as ${sell.proceeds} exact into cash (${cashMove} moved), removes the cafe, refuses a second sale of the same record, and the next settled month books no residual income from a business somebody else owns` };
+    });
+    probe('biz-exit-debt-waterfall', country, 2025, () => {
+      const { S, bizRec } = cafeFixture(country);
+      bizRec.retainedCash = Math.round(bizRec.capitalInvested / 4);
+      bizRec.debtLocal = Math.round(bizRec.capitalInvested * 3);
+      const debt = bizRec.debtLocal;
+      const c0 = S.money.cash;
+      const close = biz.closeBusiness(S, bizRec, 'owner closed');
+      const cashMove = Math.round(S.money.cash - c0);
+      const collections = S.money.loans.filter(l => l.purpose === 'business_exit');
+      return { pass: close.ok && close.debtPaid === Math.min(debt, close.grossSalvage)
+          && close.shortfall === debt - close.debtPaid && close.shortfall > 0
+          && close.salvage === close.grossSalvage - close.debtPaid
+          && collections.length === 1 && collections[0].balance === close.shortfall
+          && cashMove === close.salvage - close.severancePaid
+          && bizRec.debtLocal === 0 && bizRec.retainedCash === 0,
+        value: close.shortfall,
+        detail: `with retained cash ${Math.round(bizRec.capitalInvested / 4)} inside and bills of ${debt} against salvage ${close.grossSalvage}, the waterfall pays ${close.debtPaid} of bills, returns ${close.salvage}, and books the ${close.shortfall} shortfall once as a named collections debt — retained cash and business debt both read zero after, so no residual is paid twice or quietly forgiven` };
+    });
+    probe('biz-cash-conservation', country, 2025, () => {
+      const { S, bizRec } = cafeFixture(country);
+      const held = Math.round(balBasket(S)) * 10;
+      bizRec.retainedCash = held;
+      const out = Math.round(held / 2);
+      const c0 = S.money.cash;
+      const withdraw = bizExits.withdrawBusinessCash(S, bizRec, out);
+      const cashMove = Math.round(S.money.cash - c0);
+      const over = bizExits.withdrawBusinessCash(S, bizRec, held);
+      const negative = bizExits.withdrawBusinessCash(S, bizRec, -1);
+      const cap0 = bizRec.capitalInvested;
+      const c1 = S.money.cash;
+      const back = Math.round(held / 4);
+      const reinvest = bizExits.reinvestBusinessCash(S, bizRec, back);
+      return { pass: withdraw.ok && withdraw.gross === out
+          && withdraw.net + withdraw.tax === out && cashMove === withdraw.net
+          && bizRec.retainedCash === held - out && !over.ok && !negative.ok
+          && reinvest.ok && Math.round(c1 - S.money.cash) === back
+          && reinvest.toCapital + reinvest.spentOnGrowth === back
+          && bizRec.capitalInvested === cap0 + reinvest.toCapital
+          && bizRec.retainedCash === held - out,
+        value: withdraw.tax,
+        detail: `withdrawing ${out} of ${held} retained cash pays ${withdraw.net} to the owner and ${withdraw.tax} tax — the two sum to the gross exact, cash moves ${cashMove}, and the till reads ${held - out}; withdrawing more than held and a negative amount refuse; reinvesting ${back} charges cash exact, splits ${reinvest.toCapital} into capital and ${reinvest.spentOnGrowth} spent on growth, and does not park it back in retained cash` };
+    });
+    probe('civic-vote-once', country, 2025, () => {
+      const year = civic.nextElectionYear(country, 2025);
+      if (!year) {
+        const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+        const res = cls.castVote(S, 'economy');
+        return { pass: !res.ok && (S.civic?.votes || []).length === 0,
+          value: null,
+          detail: `no general national election is recorded here, so voting refuses in plain words (${res.msg}) and no vote is recorded — the honest lock, not a missing button` };
+      }
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      S.year = year; S.player.age = 35;
+      const c0 = S.money.cash, rep0 = civic.reputationOf(S);
+      const vote = cls.castVote(S, 'economy');
+      const again = cls.castVote(S, 'health');
+      const foreign = clone(S);
+      foreign.legal.citizenships = [country === 'egy' ? 'usa' : 'egy'];
+      foreign.civic = { votes: [], campaigns: [], office: null };
+      const foreignRes = cls.castVote(foreign, 'economy');
+      const young = clone(S);
+      young.player.age = civic.votingAgeFor(country, year) - 1;
+      young.civic = { votes: [], campaigns: [], office: null };
+      const youngRes = cls.castVote(young, 'economy');
+      return { pass: vote.ok && !again.ok && S.civic.votes.length === 1
+          && S.money.cash === c0 && civic.reputationOf(S) === rep0
+          && !foreignRes.ok && !youngRes.ok,
+        value: year,
+        detail: `in the ${year} election one vote lands and a second refuses (${again.msg}); voting moves no money and farms no reputation (${rep0} before and after); a resident without citizenship and a voter under ${civic.votingAgeFor(country, year)} both refuse with the reason named` };
+    });
+    probe('civic-campaign-settled', country, 2025, () => {
+      const year = civic.nextElectionYear(country, 2025);
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      if (!year) {
+        const q = civic.campaignQuote(S);
+        const res = cls.runLocalCampaign(S);
+        return { pass: !q.ok && !res.ok && S.money.cash > 0
+            && (S.civic?.campaigns || []).length === 0,
+          value: q.costLocal,
+          detail: `no elected local council is recorded here, so the campaign quote locks in plain words (${q.lock}) and standing refuses free — appointed seats are not sold as an election` };
+      }
+      S.year = year; S.player.age = 35;
+      const q = civic.campaignQuote(S);
+      const c0 = S.money.cash;
+      const run = cls.runLocalCampaign(S);
+      const charged = Math.round(c0 - S.money.cash);
+      const again = cls.runLocalCampaign(S);
+      const officeS = clone(S);
+      officeS.civic.office = { country, city: S.city, sinceYear: year, sinceMonth: 1,
+        allowanceLocal: q.allowanceLocal, termEndsMonthIndex: (year + 4) * 12 + 1 };
+      const noOffice = clone(officeS); noOffice.civic.office = null;
+      officeS.month = 2; noOffice.month = 2;
+      econ.settleHouseholdMonth(officeS);
+      econ.settleHouseholdMonth(noOffice);
+      const allowanceSettled = officeS.money.lastMonthSummary.net
+        - noOffice.money.lastMonthSummary.net;
+      const termEnd = clone(officeS);
+      termEnd.year = year + 5; termEnd.month = 2;
+      const due = civic.officeAllowanceDue(termEnd);
+      return { pass: q.ok && run.ok && charged === q.costLocal && !again.ok
+          && S.civic.campaigns.length === 1 && q.winChance >= 0.05 && q.winChance <= 0.65
+          && q.allowanceLocal * 12 <= q.costLocal
+          && allowanceSettled === q.allowanceLocal
+          && due.amount === 0 && due.ended && termEnd.civic.office === null,
+        value: q.costLocal,
+        detail: `standing in ${year} charges the quoted ${q.costLocal} exact (${charged} taken), a second candidacy the same election refuses, and the odds read ${f2(q.winChance)} inside their modelled cap; the seat's allowance ${q.allowanceLocal} a month settles ${allowanceSettled} exact against the same life without the seat, a year of it stays under the campaign cost, and after the term the allowance ends and the office record clears` };
+    });
+    probe('creator-settled-no-printer', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      S.creatorChannel = { followers: 10000, monthlyIncomeLocal: 0, posts: 0 };
+      for (let m = 1; m <= 12; m++) {
+        S.month = m;
+        cls.growCreatorOrExpertChannel(S, 'tech_finance');
+        econ.settleHouseholdMonth(S);
+      }
+      const repeat = cls.growCreatorOrExpertChannel(S, 'tech_finance');
+      const target = econ.creatorIncomeTargetLocal(S);
+      const silent = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      silent.creatorChannel = { followers: 50000, posts: 10,
+        monthlyIncomeLocal: Math.round(balBasket(silent)), lastPostMonthIndex: 2025 * 12 + 1 };
+      const silentIncome0 = silent.creatorChannel.monthlyIncomeLocal;
+      for (let m = 2; m <= 13; m++) {
+        silent.month = m > 12 ? m - 12 : m;
+        silent.year = m > 12 ? 2026 : 2025;
+        econ.settleHouseholdMonth(silent);
+      }
+      const switchS = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      switchS.creatorChannel = { followers: 10000, monthlyIncomeLocal: 0, posts: 5,
+        nicheId: 'tech_finance', niche: 'Tech, Career & Finance Breakdown Channel' };
+      cls.growCreatorOrExpertChannel(switchS, 'lifestyle_food');
+      const paused = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      paused.reputation = 20;
+      paused.creatorChannel = { followers: 50000, monthlyIncomeLocal: 9999, posts: 5 };
+      cls.growCreatorOrExpertChannel(paused, 'tech_finance');
+      const era = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      era.year = 2005;
+      const eraRes = cls.growCreatorOrExpertChannel(era, 'tech_finance');
+      const medical = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      medical.education.degrees = ['business'];
+      const medicalRes = cls.growCreatorOrExpertChannel(medical, 'medical_edu');
+      return { pass: S.creatorChannel.followers > 10000
+          && S.creatorChannel.followers < 40000 && !repeat.ok
+          && S.creatorChannel.monthlyIncomeLocal <= target * 1.01
+          && S.creatorChannel.monthlyIncomeLocal <= balBasket(S)
+          && silent.creatorChannel.followers < 50000
+          && silent.creatorChannel.monthlyIncomeLocal < silentIncome0
+          && switchS.creatorChannel.followers < 6000
+          && paused.creatorChannel.monthlyIncomeLocal === 0
+          && !eraRes.ok && !medicalRes.ok,
+        value: S.creatorChannel.monthlyIncomeLocal,
+        detail: `twelve monthly posts grow 10,000 followers to ${S.creatorChannel.followers} — built, not granted, under four times in a year — and settled sponsorship reads ${S.creatorChannel.monthlyIncomeLocal} a month against its ${Math.round(target)} target and a ${Math.round(balBasket(S))} basket, so the channel is work, not a printer; a second post the same month refuses, a silent year decays audience and income (${silentIncome0} to ${silent.creatorChannel.monthlyIncomeLocal}), changing subject sheds most of the audience, sponsors pause outright under a scandal, and 2005 and unqualified health videos refuse` };
     });
   }
 

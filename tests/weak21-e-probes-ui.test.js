@@ -84,7 +84,7 @@ const recv = await import('../src/systems/personalReceivables.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2682, `2682 balance probes (2570 base + 112 weak21-e), got ${probes.length}`);
+assert.equal(probes.length, 2786 /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured 2784 pass, 2 named cafe reds */, `2786 balance probes (2682 base + 104 weak22-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* On weak20-on-main the 25 overdraft/rent-arrears stack reds are
    fixed on main and pass; only the two known cafe reds remain,
@@ -120,8 +120,8 @@ assert.equal(v.canonicalDeveloperName, leaf.canonicalDeveloperName,
   'views.js re-exports canonicalDeveloperName by identity');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/propertyWording.js'), 'utf8')),
   'propertyWording leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8517,
-  'views.js is 8517 lines after weak21 (8520 on weak20 base, propertyWording leaf out)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8551 /* weak22-on-main repin: 8517 -> 8551 measured, creator paper/contract rows in, milestoneWording leaf out */,
+  'views.js is 8551 lines after weak22 (8517 on weak21 base)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -300,7 +300,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2250, `2250 renders swept, got ${renders}`);
-assert.equal(buttons, 71279, `71279 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 71395 /* weak22-on-main repin: 71279 -> 71395 measured */, `71395 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1435, `1435 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

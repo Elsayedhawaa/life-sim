@@ -157,7 +157,7 @@ const journalHas = (s, sentence) =>
   s.education.academicSkill = 38; s.education.studyEffort = 'coasting';
   const q = cls.localPostgradQuote(s, 'masters_mba');
   assert.equal(q.standingLine,
-    `Standing is reviewed every year (modelled): under 40% warns, a second weak year repeats a year at ${formatMoney(q.extensionFee, 'gbr')}, a third ends the place with no qualification. Research milestones (proposal, data, draft, submission) must be met; a final standing under 45% needs three months of corrections at ${formatMoney(q.correctionsFee, 'gbr')}.`,
+    `Standing is reviewed every year (modelled): a weak final year repeats the year at ${formatMoney(q.extensionFee, 'gbr')}, and a third weak year ends the place with no qualification. Research milestones (proposal, data, draft, submission) must be signed off by your supervisor; a final standing under 45% needs three months of corrections at ${formatMoney(q.correctionsFee, 'gbr')}. A loan or family funding is asked first for a repeat year or corrections; a scholarship pays the course fee only, so that bill is yours.`,
     'the quote states the standing review, milestones and both fees before enrolment');
   assert.ok(cls.enrollPostgraduateProgram(s, 'masters_mba', 'cash').ok);
   const cash = s.money.cash;

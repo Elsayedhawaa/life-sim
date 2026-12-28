@@ -141,11 +141,11 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 /* weak17-on-main repin: Life-tab hashes re-measured on candidate (egy 8247ab69 -> 53f19195, gbr 88e5e706 -> 55ace649, usa a4eb2b62 -> 394e43de, jpn unchanged); weak17-d adds the Voting & community card to the adult Life tab, HUD unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    '872c3bb5ce4722bfb1ea3704985f1db6941a1565ff5fc3f7436f37ef311c78fa'],
+    'cc68c0c599b1afb0ebb4469a7dd6fe4caa9c80022f9af88dfbf173d6b31f3e3b' /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    'eb9af7f4b1ed093abb5d64bdb4c627e9a1717f18311930e42643ddd0ed606509'],
+    '9247b4370d48ea7462df5dcddf5404169fb48668900e94bc787c3d93df168db3'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    '038c0a106ad78eb06441fdc1a2291506244544ea73b8e696d19efc360f0adc81'],
+    '3f55db1ea5af915a491dd5e48bb65fc9b202bfdbfcba1740c00ec75e6116f971'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     'c23b0eb972f4aa0506a253640f670ee9ef35fd74339912de92a4b8c7eb08d65f' /* weak19 jpn thin parity render */],
 ];

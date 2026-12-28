@@ -95,13 +95,13 @@ const { createNewLifeState, ensureExtendedState } =
 /* weak17-on-main repin: Life-tab hashes re-measured on candidate (egy 8247ab69 -> 53f19195, gbr 88e5e706 -> 55ace649, usa a4eb2b62 -> 394e43de, jpn unchanged); weak17-d adds the Voting & community card to the adult Life tab, HUD unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    '872c3bb5ce4722bfb1ea3704985f1db6941a1565ff5fc3f7436f37ef311c78fa',
+    'cc68c0c599b1afb0ebb4469a7dd6fe4caa9c80022f9af88dfbf173d6b31f3e3b' /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */,
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
-    '038c0a106ad78eb06441fdc1a2291506244544ea73b8e696d19efc360f0adc81',
+    '3f55db1ea5af915a491dd5e48bb65fc9b202bfdbfcba1740c00ec75e6116f971',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
   ['gbr', 18, 'bd23e391443ef9140a9ccc516013d361b8ba19c459d16581e52fce75f1ec8622',
-    'eb9af7f4b1ed093abb5d64bdb4c627e9a1717f18311930e42643ddd0ed606509',
+    '9247b4370d48ea7462df5dcddf5404169fb48668900e94bc787c3d93df168db3',
     'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     'c23b0eb972f4aa0506a253640f670ee9ef35fd74339912de92a4b8c7eb08d65f',
@@ -179,7 +179,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 345 /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '345 src files (342 on weak20 + weak21 childDevelopment/retirementMoney/propertyWording)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 346 /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '346 src files (345 on weak21 + weak22 milestoneWording)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

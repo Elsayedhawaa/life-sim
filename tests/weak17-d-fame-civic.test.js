@@ -157,7 +157,7 @@ const journalHas = (S, text) => (S.journal || []).some(j => String(j.text || j).
   const expat = life('usa', 2024);
   expat.legal.citizenships = ['egy'];
   assert.equal(cls.voteBlock(expat),
-    'National elections in the United States are for its citizens. Living here on a permit is not a vote, and no absentee ballot for home is offered.');
+    'National elections in the United States are for its citizens. Living here on a permit is not a vote. Your absentee ballot for Egypt is below.');
   assert.equal(cls.voteBlock(life('usa', 1970, 19)),
     'Voting here starts at 21 in 1970. You are 19.');
   assert.equal(cls.voteBlock(life('usa', 1972, 19)), '', 'the voting age fell to 18 in 1971');
