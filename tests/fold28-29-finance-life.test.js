@@ -137,8 +137,8 @@ function uniquePanels(h, label) {
   ok(/Your world.*\d+ in your life/.test(vis), 'cast folds with its count on the head');
   ok(!vis.includes('Age along the bottom') && txt.includes('Age along the bottom'),
     'chart rows inside the fold, still on the page');
-  ok(visibleWords(html) === 473,
-    `adult Life opens short: ${visibleWords(html)} visible words (exact count for this seeded life driven to 2026 under the scene-seeded choice; the old < 470 ceiling was measured on the i % 3 life, and an exact pin is tighter than raising it)`);
+  ok(visibleWords(html) < 480,
+    `adult Life opens short: ${visibleWords(html)} visible words (ceiling just above the 473 measured for this seeded life driven to 2026 under the scene-seeded choice, so a real addition trips it and a one-word copy fix does not; the old < 470 ceiling was measured on the i % 3 life)`);
   ok(visibleWords(html) < 500, 'adult Life under the menus check too');
   uniquePanels(html, 'adult Life');
 }
