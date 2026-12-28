@@ -3,7 +3,7 @@ import { EGY_LICENCE_RENEWAL, egyLicenceScheduleFor, egyLicenceCounterTotal } fr
    The plate is stored on the car when it is first registered and travels with the car: it is not regenerated on
    every render, and a car sold on keeps the plate it was issued. */
 import { getCountry, formatMoney } from '../data/countries.js';
-import { registrationRenewalQuote, registrationLapsedYears, parkingMonthlyQuote } from '../systems/transportMobility.js'; /* weak20-B */
+import { registrationRenewalQuote, registrationLapsedYears, registrationCoveredThrough, parkingMonthlyQuote } from '../systems/transportMobility.js'; /* weak20-B */
 import { engineCcForCar, catalogueRowForCar } from '../data/carEngineCc.js';
 import { registrationRenewalFor, renewalLinesInEra, plateFeeFor, EGY_INSPECTION } from '../data/egyptCarFees.js';
 import { comprehensivePremiumFor, serviceCostPerYear, fuelPriceFor } from '../data/egyptCarCosts.js';
@@ -132,9 +132,13 @@ export function renderRepairsHtml(S, car) {
 
 export function canRenewRegistration(S, car) {
   /* Weak20-B: outside Egypt the modelled renewal is always quotable;
-     already paid this year, the button goes away. */
+     already paid this year, the button goes away. Weak23-C: the same
+     covered-year rule in Egypt too, and the purchase year counts as
+     covered everywhere — the Egyptian button stayed up after payment
+     and in the year the sale registration already covered. */
+  if ((registrationCoveredThrough(car) || 0) >= Number(S.year)) return false;
   if ((car.country || S.country) !== 'egy')
-    return Number(car.registration?.paidYear) !== Number(S.year) && !!registrationRenewalQuote(S, car);
+    return !!registrationRenewalQuote(S, car);
   const ccRow = engineCcForCar(car);
   if (!ccRow) return false;
   const renewal = registrationRenewalFor({ engineCc: ccRow.cc, priceLocal: Math.max(0, Number(car.ledger?.price) || 0), modelYear: car.boughtYear || S.year, year: S.year });
@@ -157,13 +161,14 @@ export function renderRegistrationCostsHtml(S, car) {
     return `
     <div style="${CARD};margin-bottom:8px;padding:10px 12px">
       <div style="font-size:0.75rem;letter-spacing:0.14em;font-weight:800;color:#6B6257;margin-bottom:6px">REGISTRATION RENEWAL - ${esc(getCountry(q.country).name.toUpperCase())} ${esc(String(S.year))}</div>
-      <div style="${FIELD}">Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}` : covered ? `, covered to ${esc(String(covered))} by the registration paid at the sale` : ''}${lapsed >= 2 ? `. It has lapsed: driving on it risks a checkpoint fine of twice the renewal` : ''}.</div>
-      <div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal (modelled figure)<strong class="figs" style="float:right">${esc(formatMoney(q.fee, q.country))}</strong></div>
+      <div style="${FIELD}">Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}` : covered ? `, covered to ${esc(String(covered))} by the registration paid at the sale` : ''}${lapsed >= 2 ? `. It has lapsed: driving on it risks a checkpoint fine of twice the yearly renewal` : ''}.</div>
+      ${q.backYears ? `<div style="${FIELD}">This year and the ${q.backYears} missed year${q.backYears === 1 ? '' : 's'} before it, at ${esc(formatMoney(q.fee, q.country))} a year (modelled arrears).</div>` : ''}
+      <div style="${FIELD};border-top:1px solid #D9D2C4;padding-top:4px;margin-top:4px">Total renewal (modelled figure)<strong class="figs" style="float:right">${esc(formatMoney(q.totalDue, q.country))}</strong></div>
       <div style="${FIELD};margin-top:6px">Parking where you live: ${parking > 0 ? `${esc(formatMoney(parking, S.country))} a month (modelled, scaled to where you live)` : 'covered by parking at home, or the car is kept elsewhere'}.</div>
       ${whyPanel([
         'This is a modelled figure for this country, not a published fee: Egypt is the one country here with a sourced registration receipt.',
         'Bigger classes pay more and an electric car pays less in the model; a car over fifteen years old pays the classic rate.',
-        'One grace year follows the covered year. From the second lapsed year a checkpoint can fine twice the renewal, at most once a year.',
+        'One grace year follows the covered year. From the second lapsed year a checkpoint can fine twice the yearly renewal, at most once a year, and renewing pays every missed year at this year\'s figure (modelled arrears).',
       ])}
     </div>`;
   }
@@ -183,9 +188,11 @@ export function renderRegistrationCostsHtml(S, car) {
     : `Engine ${ccRow.cc} cc, the maker's standard engine for this model`;
   /* v496: the fee sheet is published in today's pounds; the life's year decides the equivalent it pays. A dated line is
      already the law's figure for its own year and is printed as it stands. */
-  const money = (v) => { const x = eraFee(v, S.country, S.year); return `${x < 10 ? x.toFixed(2) : x.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`; };
+  /* Weak23-C: the receipt is priced in Egypt's year wherever the
+     player lives now; the charge converts it once from EGP. */
+  const money = (v) => { const x = eraFee(v, 'egy', S.year); return `${x < 10 ? x.toFixed(2) : x.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`; };
   const egp = (v) => `${v < 10 ? v.toFixed(2) : v.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`;
-  const shown = renewalLinesInEra(renewal, priceFactor(S.country, S.year));
+  const shown = renewalLinesInEra(renewal, priceFactor('egy', S.year));
   const rows = shown.lines.map(l => `<div style="${FIELD}">${esc(l.label)}<strong class="figs" style="float:right">${esc(Number.isFinite(l.amount) ? egp(l.amount) : 'not published')}</strong></div>`).join('');
   const total = shown.total == null
     ? `<div style="${FIELD}">No total: no layer of this receipt has a published figure for ${esc(String(S.year))}.</div>`
@@ -210,7 +217,8 @@ export function renderRegistrationCostsHtml(S, car) {
     ? `Plate fee ${esc(money(plate.amount))}, charged once when the car was first registered, not again on renewal.`
     : 'Plate fee not published for this year.';
   const inspectionLine = `Inspection ${esc(`${money(EGY_INSPECTION.min)} to ${money(EGY_INSPECTION.max)} depending on the car`)}, due every ${EGY_INSPECTION.everyYears} years and paid separately from the renewal${inspectionDue >= S.year ? `, next due ${esc(String(inspectionDue))}` : `, overdue since ${esc(String(inspectionDue))}`}.`;
-  const dueLine = `Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}, next due ${esc(String(renewalDue))}` : ', not paid yet this ownership'}.`;
+  const coveredThrough = registrationCoveredThrough(car);
+  const dueLine = `Annual renewal, due each year${paidYear ? `, last paid ${esc(String(paidYear))}, next due ${esc(String(renewalDue))}` : coveredThrough ? `, covered to ${esc(String(coveredThrough))} by the registration paid at the sale` : ', not paid yet this ownership'}.`;
   return wrap(`
     <div style="${FIELD}">${esc(dueLine)}</div>
     ${rows}${total}

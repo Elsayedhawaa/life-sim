@@ -18,7 +18,7 @@ import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../d
 import { scalePropertyValue } from './propertyValue.js';
 import { eraLocalCost, convertCurrency, goldPricePerGram, priceFactor, liraDenominationFactor } from '../data/economy.js';
 import { consultationFeeLocal, publicConsultationFeeLocal } from '../data/consultationFees.js';
-import { MEDICAL_CONDITIONS, getHospitalsFor, hospitalNameWithPlace } from '../data/institutions.js';
+import { MEDICAL_CONDITIONS, getHospitalsFor, hospitalNameWithPlace, getSchoolsFor } from '../data/institutions.js';
 import { V1_MED_TESTS, V1_MED_MEDICATIONS } from '../data/megaCareerEduMedical.js';
 import { buyGold21k, buyBankCertificate } from './economyEngine.js';
 import { staffTreatmentEligible } from './careerEducationEngine.js';
@@ -38,6 +38,7 @@ import {
 import { adjustCreditScore } from './creditScoreScale.js';
 import { healthCoverShareFor, settleLifeInsuranceAtDeath } from './insuranceCompletion.js';
 import { climateMonth } from '../data/seasonCalendar.js';
+import { recordConviction } from './jail.js';
 
 /* ============================================================================
    1. HEALTH, HOSPITALS, EXTREME-STAT CRISES & MORTALITY
@@ -1009,7 +1010,14 @@ export function continueAsChild(S, childId) {
       name: S.player.fullName,
       years: `${S.player.birthYear}–${S.year}`,
       country: getCountry(S.country).name,
-      estate: formatMoney(netWorth, S.country)
+      /* Weak23-B: the dynasty entry used to print a clamped gross as
+         "the estate", so an insolvent life read as a clean 0 with the
+         debts nowhere on the record. Cause, debts and the net figure
+         ride beside the printed estate now. */
+      estate: formatMoney(netWorth, S.country),
+      cause: S.player.deathCause || null,
+      estateDebts: record.estateDebts || 0,
+      netEstate: record.netEstate ?? netWorth
     }
   ];
 
@@ -1032,6 +1040,16 @@ export function continueAsChild(S, childId) {
   });
 
   nextS.year=S.year;nextS.month=S.month;
+  /* Weak23-B: the constructor credited the inheritance in the heir's
+     birth year at age 0, because the new life starts at birth and the
+     hand-over then moves the clock. The ledger is the audited record:
+     the money arrived in the death month, at the heir's real age, and
+     the entry now says so. Amount and balance are untouched. */
+  for (const tx of nextS.ledger || []) {
+    if (tx.label === 'Generational family inheritance' && tx.category === 'inheritance') {
+      tx.year = S.year; tx.month = S.month; tx.age = child.age;
+    }
+  }
   // Continue the recorded household, not the constructor's random family.
   const ancestorId=`ancestor_${S.generation||1}_${S.player.birthYear}`;
   const remap=id=>id===childId?'player':id==='player'?ancestorId:id;
@@ -1042,8 +1060,10 @@ export function continueAsChild(S, childId) {
     person.role='acquaintance';person.relationLabel='Family acquaintance';
     if(person.rel){person.rel.promises=[];person.rel.currentWant=null;person.rel.driftState='none';}
 
-    for(const key of ['parentIds','spouseIds'])if(Array.isArray(person[key]))person[key]=person[key].map(remap);
+    for(const key of ['parentIds','spouseIds','childIds','exSpouseIds'])if(Array.isArray(person[key]))person[key]=person[key].map(remap);
     if(person.spouseId)person.spouseId=remap(person.spouseId);
+    if(person.waliId)person.waliId=remap(person.waliId);
+    if(person.householdWith)person.householdWith=remap(person.householdWith);
     if(person.partnerRecord?.partnerId)person.partnerRecord={...person.partnerRecord,partnerId:remap(person.partnerRecord.partnerId)};
     if(Array.isArray(person.partnerHistory))person.partnerHistory=person.partnerHistory.map(h=>({...h,partnerId:remap(h.partnerId)}));
     people[person.id]=person;
@@ -1051,14 +1071,23 @@ export function continueAsChild(S, childId) {
   nextS.seq=(Number(S.seq)||0)+(Number(nextS.seq)||0)+100;
   nextS.player.parentIds=(child.parentIds?.length?child.parentIds:['player',...((S.relations.spouseIds||[]).length===1?S.relations.spouseIds:[])]).map(remap);
   people.player=nextS.player;nextS.people=people;
-  nextS.relations={fatherId:null,motherId:null,siblingIds:[],partnerId:null,spouseIds:[],exSpouseIds:[],widowedSpouseIds:[],childIds:[],friendIds:[],colleagueIds:[],bossId:null,inLawIds:[],extendedKinIds:[]};
-  for(const oldId of S.relations.extendedKinIds||[]){const p=people[remap(oldId)];if(p&&p.role==='uncle'){p.role='great_uncle';p.relationLabel='Great-uncle';}}
+  nextS.relations={fatherId:null,motherId:null,siblingIds:[],partnerId:null,spouseIds:[],exSpouseIds:[],widowedSpouseIds:[],childIds:[],friendIds:[],colleagueIds:[],bossId:null,inLawIds:[],extendedKinIds:[],guardianId:null};
   function kin(id,role,label){const p=people[id];if(p){p.role=role;p.relationLabel=label;}}
   for(const id of nextS.player.parentIds){const p=people[id];if(!p)continue;const key=p.gender==='f'?'motherId':'fatherId';nextS.relations[key]=id;kin(id,p.gender==='f'?'mother':'father',p.gender==='f'?'Mother':'Father');}
-  for(const id of S.relations.childIds||[]){if(id===childId)continue;const key=remap(id),p=people[key];if(!p)continue;nextS.relations.siblingIds.push(key);kin(key,'sibling',p.gender==='f'?'Sister':'Brother');}
+  /* Weak23-B: one definition of the heir's siblings and children, from
+     every recorded link. A sibling whose childIds entry was lost on an
+     old save (parentIds or the child role still names them) was dropped
+     to acquaintance, and the heir's own child named only on the heir's
+     childIds list was not their child in the new life at all. */
+  const oldById=new Map(Object.values(S.people).filter(Boolean).map(o=>[o.id,o]));
+  const siblingOldIds=new Set([...(S.relations.childIds||[]),
+    ...Object.values(S.people).filter(o=>o&&o.id!==childId&&((o.parentIds||[]).includes('player')||['child','son','daughter'].includes(o.role))).map(o=>o.id)]);
+  for(const id of siblingOldIds){if(id===childId)continue;const key=remap(id),p=people[key];if(!p)continue;nextS.relations.siblingIds.push(key);kin(key,'sibling',p.gender==='f'?'Sister':'Brother');}
+  const heirChildKeys=new Set((child.childIds||[]).map(remap));
   for(const p of Object.values(people)){
-    if(p.id==='player'||!(p.parentIds||[]).includes('player'))continue;
+    if(p.id==='player'||!((p.parentIds||[]).includes('player')||heirChildKeys.has(p.id)))continue;
     nextS.relations.childIds.push(p.id);kin(p.id,'child',p.gender==='f'?'Daughter':'Son');
+    if(!(p.parentIds||[]).includes('player'))p.parentIds=[...(p.parentIds||[]),'player'];
   }
   /* Weak19-B: the remap used to flatten everyone else to "Family
      acquaintance": the heir's own grandchild, a sister's son, a
@@ -1076,23 +1105,131 @@ export function continueAsChild(S, childId) {
     const spouseOf=(p.spouseIds||[]).find(id=>siblingSet.has(id)||childSet.has(id));
     if(spouseOf){kin(p.id,'in-law',childSet.has(spouseOf)?(p.gender==='f'?'Daughter-in-law':'Son-in-law'):(p.gender==='f'?'Sister-in-law':'Brother-in-law'));nextS.relations.inLawIds.push(p.id);continue;}
   }
+  /* Weak23-B: the generations above and beside the dead parent keep
+     their places too. The old life's father and mother are the heir's
+     grandparents and its siblings are aunts and uncles — both used to
+     flatten to "Family acquaintance" and vanish from the family tree,
+     which reads grandparents off the dead parent's own parentIds (a
+     list a first-generation life never carries, so it is rebuilt here
+     from the relations record). The heir's spouse's parents and
+     siblings, a divorced heir's ex, and a spouse's child who is not
+     the heir's are likewise read off the record, never guessed: an
+     unplaced grandchild keeps its recorded label in extended kin
+     rather than being assigned a parent the record does not name. */
+  const partnerOldIds=[...(child.spouseIds||[]),
+    ...(['introduced','engaged','married'].includes(child.partnerRecord?.stage)?[child.partnerRecord.partnerId]:[])].filter(Boolean);
+  const exOldIds=new Set([...(child.exSpouseIds||[]),
+    ...(child.partnerHistory||[]).filter(h=>['married','divorced'].includes(h.stageReached)||h.reason==='divorce').map(h=>h.partnerId),
+    ...(child.partnerRecord?.stage==='divorced'?[child.partnerRecord.partnerId]:[])].filter(id=>id&&!partnerOldIds.includes(id)));
+  const spouseParentOldIds=new Set(),spouseSiblingOldIds=new Set(),stepchildOldIds=new Set();
+  for(const pid of partnerOldIds){
+    const partner=oldById.get(pid);if(!partner)continue;
+    for(const id of [...(partner.parentIds||[]),partner.waliId].filter(Boolean))spouseParentOldIds.add(id);
+    for(const o of Object.values(S.people)){
+      if(!o||o.id===pid||o.id===childId)continue;
+      if((partner.parentIds||[]).length&&(o.parentIds||[]).some(id=>partner.parentIds.includes(id)))spouseSiblingOldIds.add(o.id);
+      if((partner.childIds||[]).includes(o.id)||(o.parentIds||[]).includes(pid)){
+        if(!(o.parentIds||[]).includes(childId)&&o.id!==childId)stepchildOldIds.add(o.id);
+      }
+    }
+  }
+  const grandparentOldIds=new Set([S.relations.fatherId,S.relations.motherId,...(S.player.parentIds||[]),
+    ...Object.values(S.people).filter(o=>o&&['father','mother'].includes(o.role)).map(o=>o.id)]
+    .filter(id=>id&&id!=='player'&&id!==childId&&!nextS.player.parentIds.includes(remap(id))));
+  const auntUncleOldIds=new Set([...(S.relations.siblingIds||[]),
+    ...Object.values(S.people).filter(o=>o&&['sibling','half_sibling','step_sibling'].includes(o.role)).map(o=>o.id)]
+    .filter(id=>id&&id!==childId));
   for(const old of Object.values(S.people)){
-    if(!old||old.id===childId)continue;
+    if(!old||old.id===childId||partnerOldIds.includes(old.id))continue;
     const p=people[remap(old.id)];if(!p||p.role!=='acquaintance')continue;
-    if(old.role==='uncle'||old.role==='aunt'){kin(p.id,old.role==='aunt'?'great_aunt':'great_uncle',old.role==='aunt'?'Great-aunt':'Great-uncle');nextS.relations.extendedKinIds.push(p.id);}
+    if(grandparentOldIds.has(old.id)){kin(p.id,old.gender==='f'?'grandmother':'grandfather',old.gender==='f'?'Grandmother':'Grandfather');nextS.relations.extendedKinIds.push(p.id);}
+    else if(auntUncleOldIds.has(old.id)){kin(p.id,old.gender==='f'?'aunt':'uncle',old.gender==='f'?'Aunt':'Uncle');nextS.relations.extendedKinIds.push(p.id);}
+    else if(old.role==='uncle'||old.role==='aunt'){kin(p.id,old.role==='aunt'?'great_aunt':'great_uncle',old.role==='aunt'?'Great-aunt':'Great-uncle');nextS.relations.extendedKinIds.push(p.id);}
     else if(old.role==='cousin'){kin(p.id,'cousin','Cousin');nextS.relations.extendedKinIds.push(p.id);}
-    else if((old.role==='spouse'||old.role==='partner')&&old.id!==(child.spouseIds||[])[0]){
+    else if(exOldIds.has(old.id)){kin(p.id,'ex_spouse',old.gender==='f'?'Ex-wife':old.gender==='m'?'Ex-husband':'Ex-spouse');nextS.relations.exSpouseIds.push(p.id);}
+    else if(spouseParentOldIds.has(old.id)){kin(p.id,'in-law',old.gender==='f'?'Mother-in-law':'Father-in-law');nextS.relations.inLawIds.push(p.id);}
+    else if(spouseSiblingOldIds.has(old.id)){kin(p.id,'in-law',old.gender==='f'?'Sister-in-law':'Brother-in-law');nextS.relations.inLawIds.push(p.id);}
+    else if(stepchildOldIds.has(old.id)){kin(p.id,'stepchild',old.gender==='f'?'Stepdaughter':'Stepson');nextS.relations.extendedKinIds.push(p.id);}
+    else if((old.role==='spouse'||old.role==='partner')&&!partnerOldIds.includes(old.id)&&!exOldIds.has(old.id)){
       /* The old life's spouse who is not the heir's parent is a step-parent, not a stranger. */
       if(!nextS.player.parentIds.includes(p.id)){kin(p.id,'in-law',p.gender==='f'?'Stepmother':'Stepfather');nextS.relations.inLawIds.push(p.id);}
     }
+    else if(['grandfather','grandmother','grandparent'].includes(old.role)){
+      /* A grandparent of the old life is a great-grandparent now. */
+      kin(p.id,old.gender==='f'?'great_grandmother':'great_grandfather',
+        old.gender==='f'?'Great-grandmother':'Great-grandfather');
+      nextS.relations.extendedKinIds.push(p.id);
+    }
+    else if(['grandchild','great_grandchild','great-grandchild','nephew','niece','great_uncle','great_aunt','guardian'].includes(old.role)){
+      kin(p.id,old.role,old.relationLabel||'Family');nextS.relations.extendedKinIds.push(p.id);
+    }
+    else if((old.parentIds||[]).some(id=>auntUncleOldIds.has(id))){
+      kin(p.id,'cousin','Cousin');nextS.relations.extendedKinIds.push(p.id);
+    }
+    else if((old.spouseIds||[]).some(id=>auntUncleOldIds.has(id))){
+      kin(p.id,'in-law',old.gender==='f'?'Aunt by marriage':'Uncle by marriage');
+      nextS.relations.extendedKinIds.push(p.id);
+    }
+    else if(['in-law','in_law','extended_kin'].includes(old.role)){
+      kin(p.id,'in-law',old.relationLabel||'In-law');nextS.relations.inLawIds.push(p.id);
+    }
+    else if(['friend','colleague','boss','classmate'].includes(old.role)){
+      /* The dead parent's friend is a family friend on record, not
+         family and not the heir's friend: the label says which. */
+      kin(p.id,old.role,old.role==='friend'?'Family friend':(old.relationLabel||'Acquaintance'));
+    }
   }
-  nextS.relations.inLawIds=[...new Set(nextS.relations.inLawIds)];
-  nextS.relations.extendedKinIds=[...new Set(nextS.relations.extendedKinIds)];
+  /* An aunt's or uncle's spouse is kin by marriage, not a stranger. */
+  const auntUncleKeys=new Set([...auntUncleOldIds].map(remap));
+  for(const p of Object.values(people)){
+    if(p.id==='player'||p.role!=='acquaintance')continue;
+    if((p.spouseIds||[]).some(id=>auntUncleKeys.has(id))){
+      kin(p.id,'in-law',p.gender==='f'?'Aunt by marriage':'Uncle by marriage');
+      nextS.relations.extendedKinIds.push(p.id);
+    }
+  }
+  /* The dead parent's own record stands in the tree: their parents
+     above them, their spouse beside them, death year and cause as
+     recorded. */
+  const ancestor=people[ancestorId];
+  if(ancestor){
+    const gp=[...grandparentOldIds].map(remap).filter(id=>people[id]);
+    if(gp.length)ancestor.parentIds=[...new Set([...(ancestor.parentIds||[]),...gp])];
+    const spouseKeys=[...(S.relations.spouseIds||[]),...(S.player.spouseIds||[])].map(remap).filter(id=>people[id]);
+    if(spouseKeys.length)ancestor.spouseIds=[...new Set([...(ancestor.spouseIds||[]),...spouseKeys])];
+    for(const key of ancestor.spouseIds||[]){
+      const sp=people[key];
+      if(sp&&!(sp.spouseIds||[]).includes(ancestorId))sp.spouseIds=[...(sp.spouseIds||[]),ancestorId];
+    }
+  }
+  for(const key of ['inLawIds','extendedKinIds','exSpouseIds','siblingIds','childIds'])
+    nextS.relations[key]=[...new Set(nextS.relations[key]||[])];
   nextS.marriage.couples=[];nextS.marriage.contracts=[];
   for(const id of child.spouseIds||[]){const key=remap(id),p=people[key];if(!p)continue;kin(key,'spouse',p.gender==='f'?'Wife':'Husband');
-    if(p.alive){const couple=newCoupleRecord(nextS,'player',key,{stage:'married',country:nextS.country});nextS.marriage.couples.push(couple);syncCoupleToLegacy(nextS,couple);}
+    if(p.alive){
+      /* Weak23-B: the wedding was not today. The couple record is
+         stamped with the recorded marriage year where the child's
+         record holds one, and left undated where it does not, instead
+         of dating a ten-year marriage to the parent's death month. */
+      const marriedYear=Number(child.marriageYear)||Number(child.partnerRecord?.marriedYear)||Number(oldById.get(id)?.marriageYear)||null;
+      const couple=newCoupleRecord(nextS,'player',key,{stage:'married',country:nextS.country,undated:true,
+        since:marriedYear?{year:marriedYear,month:1}:null});
+      if(marriedYear)couple.year=marriedYear;
+      nextS.marriage.couples.push(couple);syncCoupleToLegacy(nextS,couple);
+      if(child.partnerRecord?.stage==='married')
+        nextS.player.partnerRecord={...child.partnerRecord,partnerId:key};
+    }
     else nextS.relations.widowedSpouseIds.push(key);
   }
+  /* A widowed heir whose spouse list was already cleared keeps the
+     widowed record; a divorced heir is divorced, not single again. */
+  if(!nextS.relations.spouseIds.length){
+    const widowedOldIds=[...(child.partnerRecord?.stage==='widowed'?[child.partnerRecord.partnerId]:[]),
+      ...(child.partnerHistory||[]).filter(h=>h.stageReached==='widowed'||h.reason==='widowed').map(h=>h.partnerId)];
+    for(const id of widowedOldIds){const key=remap(id);if(people[key]&&!nextS.relations.widowedSpouseIds.includes(key)){kin(key,'spouse',people[key].gender==='f'?'Wife':'Husband');nextS.relations.widowedSpouseIds.push(key);}}
+  }
+  nextS.relations.widowedSpouseIds=[...new Set(nextS.relations.widowedSpouseIds)];
+  nextS.relations.exSpouseIds=nextS.relations.exSpouseIds.filter(id=>!nextS.relations.spouseIds.includes(id)&&!nextS.relations.widowedSpouseIds.includes(id));
   /* One entry per person in the new life's family lists: a list carried
      over with the same id twice would show the same sibling, child or
      spouse as two people. */
@@ -1108,7 +1245,8 @@ export function continueAsChild(S, childId) {
   /* Ended couples stay in the new player's history; an ex never becomes
      the partner above, which only an introduced/engaged record can do. */
   if(Array.isArray(child.partnerHistory))nextS.player.partnerHistory=child.partnerHistory.map(h=>({...h,partnerId:remap(h.partnerId)}));
-  nextS.marriage.status=nextS.relations.spouseIds.length?'married':nextS.relations.partnerId?(childPartnerRec.stage==='engaged'?'engaged':'dating'):nextS.relations.widowedSpouseIds.length?'widowed':'single';
+  nextS.marriage.status=nextS.relations.spouseIds.length?'married':nextS.relations.partnerId?(childPartnerRec.stage==='engaged'?'engaged':'dating'):nextS.relations.widowedSpouseIds.length?'widowed':nextS.relations.exSpouseIds.length?'divorced':'single';
+  nextS.player.maritalStatus=nextS.marriage.status;
   nextS.journal=[];
 
   /* Fast-set child's current real age, citizenships & status */
@@ -1137,6 +1275,76 @@ export function continueAsChild(S, childId) {
     issuedYear: S.year,
     expiresYear: S.year + (getCountry(cid).passportValidityYears || 10)
   }));
+  /* Weak23-B: residence is not citizenship. The constructor stamped
+     "German Citizenship" / "Saudi Citizenship" residency on an heir
+     whose only passport was Egyptian, because the new life is built in
+     the heir's residence country. A citizen of the residence country
+     keeps citizen residency; anyone else holds modelled permanent
+     residence — the child's record carries no visa to carry over, and
+     no expiry cliff is invented — and the journal labels it modelled. */
+  if (nextS.legal.citizenships.includes(nextS.country)) {
+    nextS.legal.residency = { kind: 'citizen', country: nextS.country,
+      permitName: `${getCountry(nextS.country).adjective} Citizenship`,
+      sponsorName: null, sponsorArchetype: null, expiresYear: null, expiresMonth: null,
+      graceMonthsLeft: 0, yearsInCountryLegally: 0, legalMonths: 0, studentMonths: 0, familySponsored: false };
+  } else {
+    nextS.legal.residency = { kind: 'permanent_resident', country: nextS.country,
+      permitName: 'Permanent residence (modelled)',
+      sponsorName: null, sponsorArchetype: null, expiresYear: null, expiresMonth: null,
+      graceMonthsLeft: 0, yearsInCountryLegally: 0, legalMonths: 0, studentMonths: 0, familySponsored: false };
+    recordJournal(nextS, `${child.firstName} lives in ${getCountry(nextS.country).name} without its citizenship: the passports on record are ${nextS.legal.citizenships.map(c => getCountry(c).name).join(' and ')}. No visa record was carried over, so residence there is treated as permanent residence, modelled — not citizenship.`, 'milestone');
+  }
+  /* The heir's languages are theirs: the home language of their
+     nationality, plus the language of the country they actually live
+     in. The constructor gave a Berlin heir German only and took the
+     Arabic away. */
+  {
+    const LANG = { egy: 'Arabic', sau: 'Arabic', uae: 'Arabic', qat: 'Arabic', kwt: 'Arabic', gbr: 'English', usa: 'English', can: 'English', aus: 'English', sgp: 'English', deu: 'German', che: 'German', nld: 'Dutch', fra: 'French', jpn: 'Japanese', ita: 'Italian', bra: 'Portuguese', ind: 'Hindi', swe: 'Swedish', tur: 'Turkish' };
+    const langs = [...new Set([LANG[nextS.homeCountry], LANG[nextS.country],
+      ...(Array.isArray(child.education?.languages) ? child.education.languages : [])].filter(Boolean))];
+    if (langs.length) nextS.education.languages = langs;
+  }
+  /* The heir's own will, where one is on their record, is theirs; the
+     dead parent's will does not become the heir's. */
+  if (child.willPlan && typeof child.willPlan === 'object') {
+    nextS.willPlan = { charityPct: Math.max(0, Math.min(33, Number(child.willPlan.charityPct) || 0)),
+      primaryHeirId: child.willPlan.primaryHeirId ? remap(child.willPlan.primaryHeirId) : null,
+      draftedYear: child.willPlan.draftedYear || null };
+  }
+  if (Array.isArray(child.schoolHistory)) nextS.player.schoolHistory = structuredClone(child.schoolHistory);
+  /* Weak23-B: the education fund is the child's own asset, restricted
+     to schooling. It used to vanish at the hand-over. It lands in the
+     heir's savings, named, at the converted amount — quote is charge. */
+  if (Number(child.educationFund?.balance) > 0) {
+    const fundLocal = Math.round(convertCurrency(child.educationFund.balance,
+      child.educationFund.country || nextS.country, nextS.country, S.year));
+    if (fundLocal > 0) {
+      nextS.money.savings += fundLocal;
+      recordJournal(nextS, `The education fund held for ${child.firstName}, ${formatMoney(fundLocal, nextS.country)}, is ${child.gender === 'f' ? 'hers' : 'his'} and now sits in savings for school and university fees. It was never part of the estate shares.`, 'money');
+    }
+  }
+  /* A school-age heir is at a school. The constructor starts a newborn,
+     so a 12-year-old arrived with a stage and no school on record. The
+     school is picked from the same catalogue a new life reads, in the
+     heir's city where one stands there, labelled modelled. */
+  if (child.age >= 6 && child.age < 18) {
+    const tierWanted = [...(child.schoolHistory || [])].reverse().find(h => h?.tier)?.tier || 'state';
+    const pool = getSchoolsFor(nextS.country, S.year, child.gender) || [];
+    const local = pool.filter(s => String(s.city || '').toLowerCase() === String(nextS.city || '').toLowerCase());
+    const stagePool = (local.length ? local : pool).filter(s => {
+      const n = String(s.name || '');
+      return child.age < 12
+        ? (/primary|elementary/i.test(n) || !/secondary|high|preparatory|prep\b|institute|college|academy|lyc|gymnasium|universit/i.test(n))
+        : !/primary|elementary|universit/i.test(n);
+    });
+    const school = stagePool.find(s => s.tier === tierWanted) || stagePool[0] || null;
+    if (school) {
+      nextS.education.schoolId = school.id;
+      nextS.education.schoolName = school.name;
+      nextS.education.schoolTier = school.tier || tierWanted;
+      recordJournal(nextS, `${child.firstName} is at ${school.name} in ${nextS.city} (modelled enrolment carried over; the school record starts here).`, 'milestone');
+    }
+  }
 
   if (child.age >= 18) {
     nextS.pacing = 'monthly';
@@ -1146,7 +1354,39 @@ export function continueAsChild(S, childId) {
     nextS.education.highSchoolScore = Number(child.education?.highSchoolScore) || clamp(child.vitals.smarts, 65, 95);
     nextS.education.degrees=Array.isArray(child.education?.degrees)&&child.education.degrees.length?structuredClone(child.education.degrees):child.education?.degree?[child.education.degree]:[];
     if(child.education?.field)nextS.education.field=child.education.field;
-    if(child.education?.university)nextS.education.university=child.education.university;
+    /* Weak23-B: a course the dead parent was funding does not end with
+       the parent. It continues as the heir's own enrolment for the
+       months still remaining, at the same monthly tuition the course
+       record quotes (annual tuition is twelve times that quote, so
+       the monthly charge is the quote), paid by the heir now — the
+       education fund above is in savings for exactly these fees. A
+       finished course's university name is a name, not an enrolment
+       object, and is kept as one. */
+    const course = child.parentFundedCourse;
+    if (course && !course.completed && Number(course.monthsRemaining) > 0) {
+      const MAJOR = { 'BSc Computer Science': 'cs', 'BEng Civil Engineering': 'engineering',
+        'MBBS Medicine': 'medicine', 'BCom Accounting': 'accounting', 'BA Law': 'law',
+        'BSc Pharmacy': 'pharmacy', 'BEd Education': 'education',
+        'BA Business Administration': 'business', 'BSc Nursing': 'nursing', 'BA Architecture': 'architecture' };
+      const monthsLeft = Math.min(48, Math.max(1, Math.round(Number(course.monthsRemaining))));
+      const elapsed = Math.max(0, 48 - monthsLeft);
+      nextS.education.stage = 'university';
+      nextS.education.university = {
+        id: null, name: course.university || 'University',
+        country: course.country || nextS.country,
+        majorId: MAJOR[course.degree] || 'general', majorLabel: course.degree || 'General Studies',
+        yearInProgram: Math.min(4, Math.floor(elapsed / 12) + 1),
+        enrolledMonth: (S.year * 12 + S.month) - elapsed, elapsedMonths: elapsed,
+        progressMonth: S.year * 12 + S.month, totalYears: 4,
+        annualTuition: Math.round((Number(course.monthlyTuition) || 0) * 12),
+        scholarshipPct: 0, fundingSource: 'self', city: nextS.city
+      };
+      recordJournal(nextS, `The ${course.degree || 'degree'} course${course.university ? ` at ${course.university}` : ''} continues: ${monthsLeft} month${monthsLeft === 1 ? '' : 's'} remain, at ${formatMoney(Math.round(Number(course.monthlyTuition) || 0), course.country || nextS.country)} a month, now paid by ${child.firstName} — the parent who funded it is gone, the enrolment is not.`, 'milestone');
+    } else if (child.education?.university && typeof child.education.university === 'object') {
+      nextS.education.university = structuredClone(child.education.university);
+    } else if (child.education?.university) {
+      nextS.education.universityName = child.education.university;
+    }
     nextS.money.parentalAllowanceActive = false;
     /* v721 THE JOB THE SHELF PROMISED. The hand-off read the wage only from career.monthlyIncomeNative,
        so an heir whose wage lives on the job record came out unemployed ("Seeking Next Step", "No
@@ -1191,10 +1431,21 @@ export function continueAsChild(S, childId) {
      estate had just sold into cash. An adult who had left, is married,
      or has no living parent rents at the standard modelled rent (the
      quote is the monthly charge, same field). A minor with no living
-     parent lives with an adult sibling where one exists. */
+     parent lives with an adult sibling where one exists.
+     Weak23-B: the guardian search stopped at siblings, so an orphan
+     with an aunt, uncle or grandparent on record still woke in
+     "parents" housing with no guardian and no parent. Kin are asked in
+     order — adult sibling, step-parent, aunt or uncle, grandparent,
+     other adult extended kin — and where no adult kin is on record the
+     home is modelled family care, labelled, never a parentless
+     "Family Apartment". A minor (or an adult still at home) with a
+     living parent lives in that parent's home: the estate sold the
+     family home into cash, so the roof is the living parent's,
+     modelled, and the journal says so. */
   {
-    const livingParent = [nextS.relations.fatherId, nextS.relations.motherId]
-      .map(id => id && nextS.people[id]).some(x => x && x.alive && !x.absent);
+    const livingParentPerson = [nextS.relations.fatherId, nextS.relations.motherId]
+      .map(id => id && nextS.people[id]).find(x => x && x.alive && !x.absent);
+    const livingParent = !!livingParentPerson;
     if (child.age >= 18 && (child.leftHome || nextS.relations.spouseIds.length || !livingParent)) {
       const rent = Math.max(1, Math.round(eraLocalCost(getCountry(nextS.country).monthlyBasket2026.rentStandard, nextS.country, S.year)));
       nextS.housing.mode = 'rent';
@@ -1203,15 +1454,32 @@ export function continueAsChild(S, childId) {
       nextS.housing.currentHomeName = `Rented home in ${nextS.city}`;
       recordJournal(nextS, `Home is a rented place in ${nextS.city} at ${formatMoney(rent, nextS.country)} a month, modelled. The family home was sold into the estate; nobody lives there free now.`, 'milestone');
     } else if (child.age < 18 && !livingParent) {
-      const guardian = nextS.relations.siblingIds.map(id => nextS.people[id])
-        .filter(x => x && x.alive && x.age >= 18).sort((a, b) => b.age - a.age)[0];
+      const adultKin = ids => ids.map(id => nextS.people[id])
+        .filter(x => x && x.alive && !x.absent && x.age >= 18 && x.age <= 85)
+        .sort((a, b) => b.age - a.age)[0];
+      const byRole = roles => Object.values(nextS.people)
+        .filter(x => x && roles.includes(x.role)).map(x => x.id);
+      const guardian = adultKin(nextS.relations.siblingIds)
+        || adultKin(nextS.relations.inLawIds.filter(id => /step/i.test(nextS.people[id]?.relationLabel || '')))
+        || adultKin(byRole(['aunt', 'uncle']))
+        || adultKin(byRole(['grandmother', 'grandfather', 'grandparent']))
+        || adultKin(nextS.relations.extendedKinIds);
+      nextS.housing.mode = 'guardian';
+      nextS.housing.monthlyRent = 0;
       if (guardian) {
         nextS.relations.guardianId = guardian.id;
-        nextS.housing.mode = 'guardian';
-        nextS.housing.monthlyRent = 0;
         nextS.housing.currentHomeName = `${guardian.firstName}'s home`;
         recordJournal(nextS, `With both parents gone, ${child.firstName} lives with ${guardian.fullName || guardian.firstName}, who is the guardian on record.`, 'milestone');
+      } else {
+        nextS.relations.guardianId = null;
+        nextS.housing.currentHomeName = `Family care in ${nextS.city} (modelled)`;
+        recordJournal(nextS, `With both parents gone and no adult kin on record to take ${child.firstName} in, home is family care in ${nextS.city}, modelled. There is no guardian on record and no parent to live with; the estate share is ${child.gender === 'f' ? 'hers' : 'his'}, with no trustee holding it.`, 'milestone');
       }
+    } else if (livingParentPerson) {
+      nextS.housing.mode = 'parents';
+      nextS.housing.monthlyRent = 0;
+      nextS.housing.currentHomeName = `${livingParentPerson.firstName}'s home`;
+      recordJournal(nextS, `${child.firstName} lives in ${livingParentPerson.fullName || livingParentPerson.firstName}'s home. The family home was sold into the estate; this roof is the living parent's, modelled, and no rent is charged to ${child.firstName}.`, 'milestone');
     }
   }
 
@@ -1320,13 +1588,44 @@ export function continueAsChild(S, childId) {
         : [{ title: nextS.career.lastJobTitle, employer: child.career.employer || child.career.job?.employer || null, untilYear: S.year }];
     }
   }
-  /* The previous generation's journal stays readable, labelled. */
-  nextS.previousGenerationJournal = (S.journal || []).slice(0, 200).map(j => ({ ...j, generation: S.generation || 1, previousGeneration: true, ofName: S.player.fullName }));
+  /* The previous generations' journals stay readable, labelled.
+     Weak23-B: generation 3 used to replace generation 1's journal
+     with generation 2's, so the first life vanished from the record
+     the moment the dynasty reached its third life. Both ride now,
+     newest first, capped at the same 200 entries. */
+  nextS.previousGenerationJournal = [
+    ...(S.journal || []).map(j => ({ ...j, generation: S.generation || 1, previousGeneration: true, ofName: S.player.fullName })),
+    ...(S.previousGenerationJournal || [])
+  ].slice(0, 200);
   const saleLines = (record.settlement?.estate?.parts || []).filter(x => /home|car|land|business|company|stake|sale of/i.test(x.label) && x.amount > 0);
   for (const x of saleLines) recordJournal(nextS, `From ${S.player.fullName}'s estate: ${x.label} was sold into the estate for ${formatMoney(x.amount, S.country)} before the shares were paid. It does not pass to you as a thing; your share is the cash.`, 'inheritance');
+  /* Weak23-B: property and cars were journalled, but investments,
+     certificates, gold and collectibles silently became cash. Every
+     non-cash asset on the estate record is named at its recorded
+     amount, modelled as converted into estate cash before the shares. */
+  const convertedLines = (record.settlement?.estate?.parts || [])
+    .filter(x => x.amount > 0 && /^(certificates|investments|gold|collectibles|rental contract deposit held|money people owe you|blocked account)/i.test(x.label));
+  for (const x of convertedLines) recordJournal(nextS, `From ${S.player.fullName}'s estate: ${x.label} (${formatMoney(x.amount, S.country)}) was converted into estate cash before the shares were paid, modelled. It does not pass to you as a holding; your share is the cash.`, 'inheritance');
+  /* Debts are the estate's, paid from it before the shares; a shortfall
+     does not become the heir's personal loan. Modelled, not legal
+     advice — the amounts are the estate record's own. */
+  if ((record.estateDebts || 0) > 0) {
+    recordJournal(nextS, record.netEstate > 0
+      ? `${S.player.fullName}'s debts of ${formatMoney(record.estateDebts, S.country)} were paid from the estate before the shares were divided, modelled. No part of that debt becomes a loan in your name; a named company's estate charge, where one exists, is the only estate debt that follows its heir.`
+      : `${S.player.fullName}'s debts of ${formatMoney(record.estateDebts, S.country)} were larger than the estate, so there was nothing to divide, modelled. The shortfall does not become a loan in your name.`, 'inheritance');
+  }
+  if (child.age < 18 && perChildCashShare > 0) {
+    recordJournal(nextS, `Your share of the estate, ${formatMoney(perChildCashShare, S.country)}, is in your cash now. Nobody holds it for you: there is no trustee, modelled, so it stays yours until you are 18 and after.`, 'money');
+  }
   const prevScore = computeLiveLegacyScore(S);
   const newReasons = legacyScoreReasons(nextS).filter(r => r.points > 0).map(r => `${r.text} (+${r.points})`).join('; ');
-  recordJournal(nextS, `Milestones and Legacy: ${S.player.fullName} finished with a Legacy Score of ${prevScore}/100 and ${completedGoalCount(S)} of ${(S.goals || []).length} life goals finished. The score now scores the life you are living, so it starts again from your own record${newReasons ? `: ${newReasons}` : ''}. The goals list is yours now; the finished life stays in the dynasty history and its journal stays readable as the previous generation.`, 'milestone');
+  /* Weak23-B: goals and legacy reset truth. The goals list is a fresh
+     starter list scored against the record the heir already carries,
+     so a married working heir can open at five of five — those goals
+     were met before this life began, not finished inside it. The
+     ambition is the previous generation's, carried and named; the
+     will is the heir's own record or a fresh one, never the parent's. */
+  recordJournal(nextS, `Milestones and Legacy: ${S.player.fullName} finished with a Legacy Score of ${prevScore}/100 and ${completedGoalCount(S)} of ${(S.goals || []).length} life goals finished. The score now scores the life you are living, so it starts again from your own record${newReasons ? `: ${newReasons}` : ''}. The goals list is a fresh starter list scored on the record you already carry, so any goal already met was met before this life began. The ambition carried over is the previous generation's (${nextS.ambition}); the will on record is ${child.willPlan ? 'your own, carried over' : 'a fresh one, not your parent\'s'}. The finished life stays in the dynasty history and its journal stays readable as the previous generation.`, 'milestone');
   if (child.age >= 18 && (child.career?.title || nextS.education.degrees.length)) {
     recordJournal(nextS, `You carry your own record with you: ${[child.career?.title ? `work as ${child.career.title}` : '', nextS.education.degrees.length ? `a degree (${nextS.education.degrees.map(d => d.name || d.title || d).join(', ')})` : ''].filter(Boolean).join(' and ')}.`, 'milestone');
   }
@@ -1655,7 +1954,11 @@ export function pickCuratedLifeScene(S, restoreBaseId=null) {
                   const emp = st.career.job?.employer || 'your employer';
                   st.career.employed = false;
                   st.career.job = null;
-                  st.legal.criminalRecord = true;
+                  /* Weak23-D: the kickback conviction goes on the same
+                     record as a court conviction, with a spent date,
+                     instead of a bare flag that barred visas for life. */
+                  recordConviction(st, { charge: 'a vendor kickback', crimeId: 'fraud',
+                    months: 0, fine: 0, financial: true });
                   st.player.vitals.happiness = clamp(st.player.vitals.happiness - 20);
                   recordJournal(st, `Internal audit uncovered the vendor kickback at ${emp}, terminated for cause with a following the rules record!`, 'career');
                 } else {

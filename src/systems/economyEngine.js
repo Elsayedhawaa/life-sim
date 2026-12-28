@@ -230,10 +230,35 @@ export function leisureMembershipMonthlyLocal(S, kind) {
   if (!rec || !(Number(rec.monthlyUsd) > 0)) return 0;
   return Math.round(eraUsdCost(Number(rec.monthlyUsd), S.country, S.year));
 }
+/* Weak23-C: a care-home resident living alone no longer runs the
+   empty home. Weak20-D took rent, food and utilities out; the car
+   still burned a full household's fuel, the gym and sports club
+   still billed, fast home internet billed the empty house, and the
+   pet still lifted happiness in June. Family still at home keep
+   every one of those costs: they live there. One owner for "solo
+   resident", mirroring the settlement's rent rule. */
+export function careHomeSoloHousehold(S) {
+  if (S.oldAgeCare?.kind !== 'care_home') return false;
+  const spouseHome = (S.relations?.spouseIds || [])
+    .map(id => S.people?.[id])
+    .some(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && sp.residenceCountry === S.country);
+  const partner = S.relations?.partnerId ? S.people?.[S.relations.partnerId] : null;
+  const partnerHome = !!(partner && partner.alive && partner.relationLabel === 'Live-In Partner'
+    && (!partner.residenceCountry || partner.residenceCountry === S.country));
+  return !spouseHome && !partnerHome
+    && residentAdultChildren(S).length === 0
+    && childFoodEquivalent(S) === 0;
+}
+/* Subscriptions tied to the empty home or to going out to train pause
+   for a solo resident; newspaper, streaming and music travel with
+   the person and keep billing. Modelled pause, not a cancellation:
+   the record stands and billing resumes on leaving care. */
+export const CARE_HOME_PAUSED_SUBSCRIPTIONS = ['gym', 'sports_club', 'broadband'];
 export function leisureMonthlyLocal(S) {
   /* Weak16-B: every catalogue subscription, not only gym/streaming. */
+  const paused = careHomeSoloHousehold(S) ? CARE_HOME_PAUSED_SUBSCRIPTIONS : [];
   return SUBSCRIPTION_KINDS.reduce((n, kind) =>
-    n + leisureMembershipMonthlyLocal(S, kind), 0);
+    n + (paused.includes(kind) ? 0 : leisureMembershipMonthlyLocal(S, kind)), 0);
 }
 
 
@@ -620,6 +645,11 @@ export function monthlyCarFuelCost(S, car) {
   if (cm?.mode === 'car' && Number(cm.minutesEach) > 0)
     kmPerMonth = Math.min(2200, Math.max(350, Number(cm.minutesEach) * 21 + 300));
   else if (cm && cm.mode !== 'car') kmPerMonth = 450;
+  /* Weak23-C: a solo care-home resident's car does outings, not a
+     household's 1,000 km a month (modelled 300 km, the same shape as
+     the basket's reduced transport). A car commute still counts in
+     full, and family still at home keep the household mileage. */
+  if (careHomeSoloHousehold(S) && cm?.mode !== 'car') kmPerMonth = Math.min(kmPerMonth, 300);
   if (isSecond) kmPerMonth *= 0.5;
   const priceL = fuelPriceUsd2026PerLitre(S.country) * priceFactor('usa', S.year) * usdRate(S.country, S.year);
   if (row?.ev) return Math.max(1, Math.round(kmPerMonth / (30 * 1.609344 / 3.785411784) * priceL * 0.35));
@@ -783,6 +813,9 @@ export function finalizeCarPurchase(S, car, opts = {}) {
     /* v493: the plate is issued once, at first registration, and stored on the car. It travels with the car when it
        is sold on, so the same plate does not land on a second car. */
     country: car.country || S.country,
+    /* Weak23-C: the registration paid at the sale is on the record, so
+       the purchase year cannot be charged again as a renewal. */
+    registration: { totalPaid: registrationFee, renewals: 0, paidYear: S.year },
     plate: opts.plate || plateFor(car.country || S.country, carId),
     condition: Number.isFinite(opts.usedCondition) ? clamp(opts.usedCondition, 20, 100) : 100
   };
@@ -1805,7 +1838,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         car.registration = car.registration || { totalPaid: 0, renewals: 0 };
         car.registration.lapseNoticeYear = S.year;
         const q = registrationRenewalQuote(S, car);
-        recordJournal(S, `The registration on your ${car.name} lapsed after ${Math.max(Number(car.registration.paidYear) || 0, Number(car.boughtYear) || 0)}. Renew it on the Cars screen${q ? ` for ${formatMoney(q.fee, S.country)} (modelled figure)` : ''}; driving on it risks a checkpoint fine of twice the renewal.`, 'money');
+        recordJournal(S, `The registration on your ${car.name} lapsed after ${Math.max(Number(car.registration.paidYear) || 0, Number(car.boughtYear) || 0)}. Renew it on the Cars screen${q ? ` for ${formatMoney(q.totalDue, S.country)}${q.backYears ? `, this year and the ${q.backYears} missed year${q.backYears === 1 ? '' : 's'} at ${formatMoney(q.fee, S.country)} a year` : ''} (modelled figure)` : ''}; driving on it risks a checkpoint fine of twice the yearly renewal.`, 'money');
       }
       if (S.lastRegistrationFineYear === S.year) continue;
       const key = `${S.seed}|regfine|${car.id}|${S.year}|${S.month}`;
@@ -1846,7 +1879,10 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     const petCost = S.pets.reduce((sum, pt) => sum + petUpkeepLocal(S, pt), 0);
     summary.living += petCost;
     d -= petCost;
-    if (S.month === 6) {
+    /* Weak23-C: the upkeep stands (food and boarding are paid either
+       way), but an animal at the empty home or outside the prison
+       wall does not lift the resident or the prisoner in June. */
+    if (S.month === 6 && !isInJail(S) && !careHomeSoloHousehold(S)) {
       S.player.vitals.happiness = clamp(S.player.vitals.happiness + Math.min(6, S.pets.length * 2));
       S.player.vitals.stress = clamp(S.player.vitals.stress - 3);
     }
@@ -2721,6 +2757,7 @@ function settleHouseholdMonthRows(S) {
      involuntary job loss in makeRedundant. Pays only while out of work and
      not retired; re-employment (hireIntoJob) and retirement end it. */
   const ub = S.career.unemployment;
+  let unemploymentPaidThisMonth = false;
   if (ub && ub.monthsLeft > 0) {
     if (S.career.retired) {
       S.career.unemployment = null;
@@ -2737,6 +2774,7 @@ function settleHouseholdMonthRows(S) {
         + (Number(S.creatorChannel?.monthlyIncomeLocal) || 0)));
       const disregard = Math.round(ub.monthlyBenefit * 0.10);
       const payable = Math.max(0, ub.monthlyBenefit - Math.max(0, otherEarnings - disregard));
+      if (payable > 0) unemploymentPaidThisMonth = true;
       if (payable > 0) netDelta += addIncome(payable,
         payable < ub.monthlyBenefit
           ? `Pay while you have no job, reduced by your other earnings this month (${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left)`
@@ -2749,11 +2787,16 @@ function settleHouseholdMonthRows(S) {
     }
   }
 
-  /* 4c. DISABILITY BENEFIT (Weak20-A) — modelled country gates, one
-     waiting month, episode cap and earnings offset in the owner;
-     never beside unemployment benefit. */
+  /* 4c. DISABILITY BENEFIT (Weak20-A, Weak23-A) — modelled country
+     gates, one waiting month, episode cap and earnings offset in the
+     owner; never beside unemployment benefit, including its final
+     month (the stamp above: by here the record may already be null,
+     which used to let both pay), and never in a sick-leave month. */
   {
-    const payable = settleDisabilityBenefit(S);
+    const payable = settleDisabilityBenefit(S, {
+      unemploymentPaidThisMonth,
+      gigGrossThisMonth: Math.round(Number(summary.gigGrossThisMonth) || 0),
+    });
     if (payable > 0) netDelta += addIncome(payable, 'Disability benefit (modelled)');
   }
 
@@ -3149,6 +3192,9 @@ function settleHouseholdMonthRows(S) {
     for (const kind of SUBSCRIPTION_KINDS) {
       const rec = S.leisureMemberships?.[kind];
       if (!rec || !(Number(rec.monthlyUsd) > 0)) continue;
+      /* Weak23-C: home-tied subscriptions pause for a solo care-home
+         resident, the same list the quoted monthly total reads. */
+      if (careHomeSoloHousehold(S) && CARE_HOME_PAUSED_SUBSCRIPTIONS.includes(kind)) continue;
       if ((Number(rec.paidThrough) || 0) >= monthIndex) continue;
       leisure += leisureMembershipMonthlyLocal(S, kind);
       rec.paidThrough = monthIndex;
@@ -4775,6 +4821,10 @@ export function renewCarRegistration(S, carId) {
   const car = (S.cars || []).find(c => c.id === carId);
   if (!car) return { ok: false, msg: 'Vehicle not found.' };
   if (Number(car.registration?.paidYear) === Number(S.year)) return { ok: false, msg: `Registration on the ${car.name} is already paid for ${S.year}. Nothing was charged again.` };
+  /* Weak23-C: the purchase year is covered by the registration paid
+     at the sale (registrationCoveredThrough has always said so for
+     the lapse clock); renewing in that year charged it twice. */
+  if (Number(car.boughtYear) === Number(S.year)) return { ok: false, msg: `Registration on the ${car.name} is covered to ${S.year} by the registration paid at the sale. Nothing was charged again.` };
   /* Weak20-B: every country renews. Egypt keeps the sourced receipt
      below; the other seventeen pay the modelled anchor
      (registrationRenewalQuote), labelled modelled in the message,
@@ -4784,16 +4834,18 @@ export function renewCarRegistration(S, carId) {
   if ((car.country || S.country) !== 'egy') {
     const q = registrationRenewalQuote(S, car);
     if (!q) return { ok: false, msg: `No registration figure for the ${car.name} in ${getCountry(car.country || S.country).name}, so nothing was charged.` };
-    const feePlayer = Math.max(1, Math.round(convertCurrency(q.fee, q.country, S.country, S.year)));
+    /* Weak23-C: every year owed is charged, at the quoted total. */
+    const feePlayer = Math.max(1, Math.round(convertCurrency(q.totalDue, q.country, S.country, S.year)));
+    const yearsWords = q.backYears ? `, covering ${S.year} and the ${q.backYears} missed year${q.backYears === 1 ? '' : 's'} before it` : ` for ${S.year}`;
     const cashHere = Number(S.money?.cash) || 0;
-    if (cashHere < feePlayer) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(feePlayer, S.country)} (modelled figure) and you have ${formatMoney(cashHere, S.country)} in cash.` };
+    if (cashHere < feePlayer) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(feePlayer, S.country)}${yearsWords} (modelled figure) and you have ${formatMoney(cashHere, S.country)} in cash.` };
     walletMove(S, -feePlayer, `Registration renewal, ${car.name}`, 'lifestyle');
     car.registration = car.registration || { totalPaid: 0, renewals: 0 };
     car.registration.totalPaid = Math.round((car.registration.totalPaid || 0) + feePlayer);
     car.registration.renewals = (car.registration.renewals || 0) + 1;
     car.registration.paidYear = S.year;
-    recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(feePlayer, S.country)} for ${S.year} (modelled figure for ${getCountry(q.country).name}, not a published fee). It falls due again in ${S.year + 1}.`, 'money');
-    return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(feePlayer, S.country)} for ${S.year} (modelled figure). Next due ${S.year + 1}.` };
+    recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(feePlayer, S.country)}${yearsWords} (modelled figure for ${getCountry(q.country).name}, not a published fee). It falls due again in ${S.year + 1}.`, 'money');
+    return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(feePlayer, S.country)}${yearsWords} (modelled figure). Next due ${S.year + 1}.` };
   }
   const ccRow = engineCcForCar(car);
   if (!ccRow) return { ok: false, msg: `No Egyptian engine figure for the ${car.name}, so the registration charge cannot be worked out.` };
@@ -4801,20 +4853,28 @@ export function renewCarRegistration(S, carId) {
   /* v670: the receipt is priced in the life's year by the same function the card renders, so the charge and the card can
      never show two numbers. A dated line keeps the law's own figure; a layer with no published figure for this year is
      left out of the charge and named in the message rather than filled with a scaled modern one. */
-  const shown = renewalLinesInEra(renewal, priceFactor(S.country, S.year));
+  /* Weak23-C: the receipt is Egyptian money priced in Egypt's year,
+     wherever the player now lives. It was era-priced by the player's
+     country and charged one-for-one in that money: a 1,060 EGP
+     receipt left a German account as 1,060 EUR. Converted once, the
+     same way the modelled countries already were, with both figures
+     named when they differ. */
+  const shown = renewalLinesInEra(renewal, priceFactor('egy', S.year));
   if (shown.total == null) return { ok: false, msg: 'No registration layer has a published figure for this car in this year, so it cannot be charged.' };
   renewal.lines = shown.lines;
   renewal.total = shown.total;
   const missing = shown.unpublished;
+  const feePlayer = Math.max(1, Math.round(convertCurrency(renewal.total, 'egy', S.country, S.year)));
+  const abroadWords = S.country === 'egy' ? '' : ` (${formatMoney(renewal.total, 'egy')} on the Egyptian receipt)`;
   const cash = Number(S.money?.cash) || 0;
-  if (cash < renewal.total) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(renewal.total, S.country)} and you have ${formatMoney(cash, S.country)} in cash.` };
-  walletMove(S, -renewal.total, `Registration renewal, ${car.name}`, 'lifestyle');
+  if (cash < feePlayer) return { ok: false, msg: `Renewing the registration on the ${car.name} costs ${formatMoney(feePlayer, S.country)}${abroadWords} and you have ${formatMoney(cash, S.country)} in cash.` };
+  walletMove(S, -feePlayer, `Registration renewal, ${car.name}`, 'lifestyle');
   car.registration = car.registration || { totalPaid: 0, renewals: 0 };
-  car.registration.totalPaid = Math.round((car.registration.totalPaid || 0) + renewal.total);
+  car.registration.totalPaid = Math.round((car.registration.totalPaid || 0) + feePlayer);
   car.registration.renewals = (car.registration.renewals || 0) + 1;
   car.registration.paidYear = S.year;
-  recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(renewal.total, S.country)}: ${renewal.lines.filter(l => Number.isFinite(l.amount)).map(l => `${l.label} ${formatMoney(l.amount, S.country)}`).join(', ')}${missing ? ` (${missing} layer${missing === 1 ? '' : 's'} not published for ${S.year}, not charged)` : ''}.`, 'money');
-  return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(renewal.total, S.country)}${missing ? `, with ${missing} layer${missing === 1 ? '' : 's'} of the receipt not published for ${S.year}` : ''}.` };
+  recordJournal(S, `Renewed the registration on your ${car.name} for ${formatMoney(feePlayer, S.country)}${abroadWords}: ${renewal.lines.filter(l => Number.isFinite(l.amount)).map(l => `${l.label} ${formatMoney(l.amount, 'egy')}`).join(', ')}${missing ? ` (${missing} layer${missing === 1 ? '' : 's'} not published for ${S.year}, not charged)` : ''}.`, 'money');
+  return { ok: true, msg: `Registration renewed on the ${car.name}: ${formatMoney(feePlayer, S.country)}${abroadWords}${missing ? `, with ${missing} layer${missing === 1 ? '' : 's'} of the receipt not published for ${S.year}` : ''}.` };
 }
 
 /* Early repayment of a home loan: cash pays principal, so the
@@ -4887,7 +4947,7 @@ export function sellVehicle(S, carId) {
     ? ` The sale settled ${formatMoney(loanPaid, S.country)} of its loan${stillOwedLocal > 0 ? `, and ${formatMoney(stillOwedLocal, S.country)} of the loan is still owed` : ''}.`
     : stillOwedLocal > 0 ? ` ${formatMoney(stillOwedLocal, S.country)} of its loan is still owed.` : '';
   const lg = car.ledger; /* v394: the whole ownership in one line, from the record */
-  recordJournal(S, (lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, running costs and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} months.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`) + loanWords, 'money');
+  recordJournal(S, (lg ? `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}. You paid ${formatMoney(lg.price, S.country)}, and fuel, running costs and repairs cost ${formatMoney(Math.round(lg.fuel + lg.upkeep + (lg.repairs || 0)), S.country)} over ${lg.months} month${lg.months === 1 ? '' : 's'}.` : `Sold your ${car.name} for ${formatMoney(proceeds, S.country)}.`) + loanWords, 'money');
   return { ok: true, msg: `Sold ${car.name} for ${formatMoney(proceeds, S.country)}.${loanWords}`, proceeds, loanPaid, stillOwedLocal };
 }
 

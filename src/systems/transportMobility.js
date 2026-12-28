@@ -95,8 +95,20 @@ export function registrationRenewalQuote(S, car) {
   const ageYears = Math.max(0, (Number(S.year) || 0) - (Number(car?.manufYear || car?.boughtYear) || S.year));
   const ageFactor = ageYears > 15 ? 0.7 : 1;
   const fee = Math.max(1, Math.round(eraLocalCost(anchor, country, S.year) * band * ageFactor));
-  return { fee, country, modelled: true, band, ageFactor,
-    sentence: `Registration renewal on the ${car?.name || 'car'} is ${formatMoney(fee, country)} for ${S.year} (modelled figure for ${getCountry(country).name}, not a published fee).` };
+  /* Weak23-C: the quote carries every year owed, not only this one.
+     A registration left lapsed since 2020 renewed in 2026 for one
+     year's fee, so skipping years was free apart from the checkpoint
+     risk. Modelled arrears: each missed year at this year's figure,
+     named on the card and in the charge. The purchase year is covered
+     by the registration paid at the sale, so it is never owed again. */
+  const coveredThrough = registrationCoveredThrough(car);
+  const yearsDue = coveredThrough ? Math.max(0, (Number(S.year) || 0) - coveredThrough) : 1;
+  const backYears = Math.max(0, yearsDue - 1);
+  const totalDue = fee * yearsDue;
+  return { fee, totalDue, yearsDue, backYears, coveredThrough, country, modelled: true, band, ageFactor,
+    sentence: yearsDue > 1
+      ? `Registration renewal on the ${car?.name || 'car'} is ${formatMoney(totalDue, country)} for ${S.year} and the ${backYears} missed year${backYears === 1 ? '' : 's'} before it, ${formatMoney(fee, country)} a year (modelled figure for ${getCountry(country).name}, not a published fee).`
+      : `Registration renewal on the ${car?.name || 'car'} is ${formatMoney(fee, country)} for ${S.year} (modelled figure for ${getCountry(country).name}, not a published fee).` };
 }
 /* The year the car's registration cover runs to, and how lapsed it
    is. The purchase year is covered by the registration paid at the
