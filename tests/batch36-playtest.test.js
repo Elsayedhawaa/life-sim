@@ -48,6 +48,22 @@ import { renderLifeTabHtml, renderPeopleTabHtml, renderEducationTabHtml,
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
+/* Deterministic scene choice, seeded by the scene itself: a hash of
+   the life seed, the scene identity and how many times THIS scene
+   has been answered in this life. Neither the iteration counter nor
+   the total scene count enters it, so adding unrelated scenes cannot
+   shift the choice made on a later scene the way i % 3 did; a scene
+   that repeats, or whose first answer is unavailable, still rotates
+   through its choices via its own count, so a many-choice card
+   cannot cycle on one answer forever. */
+const sceneChoice = (seen, S) => {
+  const sc = S.activeScene, n = sc.choices?.length || 1;
+  const id = `${sc.baseId || sc.key || sc.title || 'scene'}|${sc.speakerId || ''}`;
+  const k = seen.get(id) || 0; seen.set(id, k + 1);
+  let h = 2166136261;
+  for (const ch of `${S.seed}|${id}|${k}`) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return (h >>> 0) % n;
+};
 const strip = h => String(h).replace(/<title[\s\S]*?<\/title>/g, ' ')
   .replace(/<select[\s\S]*?<\/select>/g, ' ')
   .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
@@ -252,11 +268,12 @@ function building(country = 'gbr', year = 2026) {
   for (const [c, birth, tier, seed, g] of lives) {
     const S = createNewLifeState({ country: c, birthYear: birth, seed, familyTier: tier, gender: g });
     ensureExtendedState(S); S.pacing = 'yearly';
+    const seenScenes = new Map();
     for (const st of [birth + 8, birth + 25, 2026]) {
       /* Target year, not an iteration cap (scenes eat iterations). */
       for (let i = 0; !S.gameOver && S.year < st; i++) {
         if (i > 10000) throw new Error(`play harness stuck before ${st}: year ${S.year}`);
-        if (S.activeScene) resolveActiveSceneChoice(S, i % (S.activeScene.choices?.length || 3)) /* rotate every choice: i % 3 cycles forever on a 15-choice university card */;
+        if (S.activeScene) resolveActiveSceneChoice(S, sceneChoice(seenScenes, S));
         fastForwardTurns(S, 12);
       }
       if (!S.gameOver && S.year < st) throw new Error(`play harness stopped at ${S.year}, target ${st}`);

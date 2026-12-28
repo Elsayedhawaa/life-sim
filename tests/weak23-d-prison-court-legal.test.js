@@ -168,7 +168,7 @@ for (const [country, id] of [['egy', 'bike'], ['usa', 'fraud'], ['usa', 'hack']]
   jail.tickLegalRecord(S);
   assert.equal(S.legal.criminalRecord, false, 'the spent record flips the flag every visa reader uses');
   assert.equal(jail.recordInterviewPenalty(S), 0, 'a spent record costs no interview points');
-  assert.ok(journal(S).some(t => t === 'Your criminal record is now spent (the required period served with no new conviction). It no longer bars visas, naturalisation or a job application, though the court history stays on file.'));
+  assert.ok(journal(S).some(t => t === 'Your criminal record is now spent (modelled period served with no new conviction). It no longer bars visas, naturalisation or a job application, though the court history stays on file.'));
 }
 {
   const clean = life('egy', 11);

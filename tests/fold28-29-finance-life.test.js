@@ -23,16 +23,33 @@ function visibleHtml(h) {
   return out;
 }
 const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
+/* Deterministic scene choice, seeded by the scene itself: a hash of
+   the life seed, the scene identity and how many times THIS scene
+   has been answered in this life. Neither the iteration counter nor
+   the total scene count enters it, so adding unrelated scenes cannot
+   shift the choice made on a later scene the way i % 3 did; a scene
+   that repeats, or whose first answer is unavailable, still rotates
+   through its choices via its own count, so a many-choice card
+   cannot cycle on one answer forever. */
+const sceneChoice = (seen, S) => {
+  const sc = S.activeScene, n = sc.choices?.length || 1;
+  const id = `${sc.baseId || sc.key || sc.title || 'scene'}|${sc.speakerId || ''}`;
+  const k = seen.get(id) || 0; seen.set(id, k + 1);
+  let h = 2166136261;
+  for (const ch of `${S.seed}|${id}|${k}`) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return (h >>> 0) % n;
+};
 function play(country, birth, tier, seed, stopYear) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm' });
   ensureExtendedState(S); S.pacing = 'yearly';
+  const seenScenes = new Map();
   /* Drive to the target year: scenes consume iterations without
      advancing the year, so an iteration cap silently compares
      different ages as content grows. The guard only stops a
      genuinely stuck life, and failing it is a failure. */
   for (let i = 0; !S.gameOver && S.year < stopYear; i++) {
     if (i > 10000) throw new Error(`play harness stuck before ${stopYear}: year ${S.year}`);
-    if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+    if (S.activeScene) resolveActiveSceneChoice(S, sceneChoice(seenScenes, S));
     fastForwardTurns(S, 12);
   }
   if (!S.gameOver && S.year < stopYear) throw new Error(`play harness stopped at ${S.year}, target ${stopYear}`);
@@ -82,14 +99,16 @@ function uniquePanels(h, label) {
     `finance opens short: banks ${visibleWords(banks)}, cashflow ${visibleWords(cashflow)}, cards ${visibleWords(cards)}`);
   const bvis = strip(visibleHtml(banks)), btxt = strip(banks);
   /* Exact head shape for this seeded life driven to its target
-     year 2026 (age 39; father died 2023, mother alive): parents
-     hold about 6.82M, trust fund paid out in full. No alternation:
-     a regression to another shape must fail here. The old 90-iteration
-     cap stopped this life in 2021 and pinned that younger shape. */
-  ok(bvis.includes("Parents' money Rich · parents hold about 6.82M EGP · trust fund paid out in full")
+     year 2026 (age 39; father died 2019, mother alive), answering
+     scenes by the scene-seeded choice above: parents hold about
+     6.52M, trust fund paid out in full. No alternation: a regression
+     to another shape must fail here. The old 90-iteration cap stopped
+     this life in 2021, and i % 3 then moved its choices whenever a
+     batch added scenes; both pinned accidents, not this life. */
+  ok(bvis.includes("Parents' money Rich · parents hold about 6.52M EGP · trust fund paid out in full")
     && /Personal loans \(3 sizes\) [\d.]+% a year · paid back over 36 months/.test(bvis),
     'fold heads carry the fact: parents, trust state, loan sizes');
-  ok(btxt.includes('Your parents hold (the family cash fund, split between them) 6,821,187 EGP'),
+  ok(btxt.includes('Your parents hold (the family cash fund, split between them) 6,521,623 EGP'),
     'inside the fold, the parents holding is named exactly');
   ok(btxt.includes('Your trust fund has paid out in full.'),
     'inside the fold, the paid-out trust is named exactly');
@@ -118,8 +137,8 @@ function uniquePanels(h, label) {
   ok(/Your world.*\d+ in your life/.test(vis), 'cast folds with its count on the head');
   ok(!vis.includes('Age along the bottom') && txt.includes('Age along the bottom'),
     'chart rows inside the fold, still on the page');
-  ok(visibleWords(html) < 470,
-    `adult Life opens short: ${visibleWords(html)} visible words (weak18-on-main trajectory repin 420 -> 470: deadline stops and rich-childhood choices change this seeded life (more This-month cards open); measured 420 driven to 2026, still under the 500 menus check)`);
+  ok(visibleWords(html) === 473,
+    `adult Life opens short: ${visibleWords(html)} visible words (exact count for this seeded life driven to 2026 under the scene-seeded choice; the old < 470 ceiling was measured on the i % 3 life, and an exact pin is tighter than raising it)`);
   ok(visibleWords(html) < 500, 'adult Life under the menus check too');
   uniquePanels(html, 'adult Life');
 }
