@@ -365,7 +365,7 @@ function renderTenantCardHtml(S, prop) {
   } else if (t) {
     /* Weak14-C: the button states the notice it gives, so the cost
        in time is known before the tap, like every other button. */
-    actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End the contract${sum.lease.monthsLeft > 0 ? ` (${law.noticeMonths} month${law.noticeMonths === 1 ? "'s" : "s'"} notice, rent due until they leave)` : ''}</button>`);
+    actions.push(`<button class="btn btn-sm" data-action="landlord-end-tenancy" data-id="${esc(prop.id)}">End the contract${sum.lease.monthsLeft > 0 ? ` (${law.noticeMonths} month${law.noticeMonths === 1 ? "'s" : "s'"} ${sum.commercial ? 'commercial lease notice (modelled estimate)' : 'notice'}, rent due until they leave)` : ''}</button>`);
   }
   if ((prop.conditionPct ?? 100) < 98) {
     actions.push(`<button class="btn btn-sm" data-action="landlord-maintain" data-id="${esc(prop.id)}">Keep it in good shape · ${esc(formatMoney(maintainCost, S.country))} (condition +10)</button>`);

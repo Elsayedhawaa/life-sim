@@ -7,8 +7,8 @@ import {closeCollectionsDebt} from './collectionsDebt.js';
 import {endTenancy, clearLivedInMarks, homeSaleQuote, coOwnerSaleSplit, handDepositToNewOwner} from './propertyLandlord.js';
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
-import {chargeFamilyEducation,refundFamilyEducation,settleLoanOnWithdrawal} from './educationFunding.js';
-import {narrativeLoanQuote,enrolmentKey,postgradKey} from './narrativeLoans.js';
+import {chargeFamilyEducation,refundFamilyEducation,settleLoanOnWithdrawal,settlePostgradLoanOnWithdrawal} from './educationFunding.js';
+import {narrativeLoanQuote,enrolmentKey,postgradKey,studentLoanMonthlyPayment} from './narrativeLoans.js';
 import {nextId} from '../core/schema.js';
 /* ============================================================================
    World Life 2.0 — Passports, Visas, Study Abroad, Gulf Kafala & Migration
@@ -231,8 +231,16 @@ export function lodgeWaitingApplication(S, app) { return lodgeVisaApplication(S,
 /* Weak18-C: reserved study money is not a fee. It was taken out of cash
    (or the family's savings) to wait for a decision, and every ending that
    is not the move itself gives it back to whoever funded it, converted
-   once if the household has since moved. A loan-funded reservation comes
-   back to cash and the loan it came from stays owed, named in the line. */
+   once if the household has since moved.
+   Weak22-B: a loan-funded reservation goes back to the lender first,
+   up to what is still owed. It used to land in cash as spendable money
+   while the whole loan stayed owed, so a refused visa turned borrowed
+   tuition into a windfall. Only the part above the balance (the
+   student's own money in the reservation) returns to cash, and any
+   balance left after the refund is no longer deferred: there is no
+   course for it to wait for. A scholarship award is carried to the
+   current year, so a refusal does not spend an award the student
+   never used. */
 export function refundReservedStudyMoney(S, app, why = 'the application did not go ahead') {
   const reserved = Number(app?.reservedPlayer) || 0;
   if (!(reserved > 0)) return 0;
@@ -243,9 +251,42 @@ export function refundReservedStudyMoney(S, app, why = 'the application did not 
     recordJournal(S, `The reserved ${formatMoney(reserved, from)} went back to your family's savings: ${why}.`, 'education');
     return reserved;
   }
+  if (funding === 'scholarship' && app.study?.dest && app.study?.level) {
+    const awards = S.education.studyAwards || {};
+    const held = Object.values(awards).find(a => a?.awarded && a.dest === app.study.dest && a.level === app.study.level);
+    const key = studyAwardKey(S, app.study.dest, app.study.level);
+    if (held && !awards[key]) {
+      S.education.studyAwards = { ...awards, [key]: { ...held, year: S.year } };
+      recordJournal(S, `Your overseas university fees award for ${countryNameInSentence(app.study.dest)} was not used, so it is carried to ${S.year}: ${why}.`, 'education');
+    }
+  }
   const back = Math.round(convertCurrency(reserved, from, S.country, S.year));
+  if (funding === 'loan') {
+    const loan = (S.money.loans || []).find(l => l.narrativeKind === 'student' && l.deferredPendingStudy)
+      || (S.money.loans || []).find(l => l.narrativeKind === 'student');
+    if (loan && loan.balance > 0) {
+      const loanCountry = loan.country || S.country;
+      const inLoanMoney = Math.round(convertCurrency(reserved, from, loanCountry, S.year));
+      const toLender = Math.min(loan.balance, inLoanMoney);
+      loan.balance -= toLender;
+      loan.amount = Math.max(0, (loan.amount || 0) - toLender);
+      loan.deferredPendingStudy = false;
+      const ownShare = Math.max(0, back - Math.round(convertCurrency(toLender, loanCountry, S.country, S.year)));
+      if (ownShare > 0) walletMove(S, ownShare, 'Study abroad reservation refunded (your own share)', 'education');
+      if (loan.balance <= 0) {
+        S.money.narrativeLoanHistory ??= [];
+        S.money.narrativeLoanHistory.push({ ...loan, balance: 0, settled: true });
+        S.money.loans = S.money.loans.filter(l => l !== loan);
+        recordJournal(S, `The reserved ${formatMoney(reserved, from)} went back to the lender: ${why}. The student loan is cleared${ownShare > 0 ? ` and your own ${formatMoney(ownShare, S.country)} share came back to your cash` : ''}; none of the borrowed money is yours to spend.`, 'education');
+      } else {
+        loan.monthlyPayment = studentLoanMonthlyPayment(loan.balance);
+        recordJournal(S, `The reserved ${formatMoney(reserved, from)} went back to the lender: ${why}. ${formatMoney(loan.balance, loanCountry)} of the student loan is still owed and payments now begin, because there is no course for it to wait for${ownShare > 0 ? `; your own ${formatMoney(ownShare, S.country)} share came back to your cash` : ''}.`, 'education');
+      }
+      return back;
+    }
+  }
   walletMove(S, back, 'Study abroad reservation refunded', 'education');
-  recordJournal(S, `The reserved ${formatMoney(reserved, from)} came back${from !== S.country ? ` as ${formatMoney(back, S.country)}` : ''}: ${why}.${funding === 'loan' ? ' The student loan it came from is still owed.' : ''}`, 'education');
+  recordJournal(S, `The reserved ${formatMoney(reserved, from)} came back${from !== S.country ? ` as ${formatMoney(back, S.country)}` : ''}: ${why}.`, 'education');
   return back;
 }
 export function withdrawVisaApplication(S, key) {
@@ -493,7 +534,7 @@ export function executeCountryRelocation(S, destCountry, residencyObj, moveHouse
   if(S.education.university?.international&&S.education.university.country!==destCountry){
     const u=S.education.university;settleLoanOnWithdrawal(S,u);S.education.history??=[];S.education.history.push({kind:'withdrawn_move',name:u.name,majorLabel:u.majorLabel,year:S.year});S.education.university=null;S.education.stage='completed';recordJournal(S,`Left full-time study at ${u.name} when moving away. Paid university fees are not refunded.`,'education');
   }
-  if(S.postgrad?.active?.international&&S.postgrad.active.country!==destCountry){const p=S.postgrad.active;S.postgrad.history??=[];S.postgrad.history.push({...p,status:'withdrawn_move',year:S.year});S.postgrad.active=null;recordJournal(S,`Left ${p.label} when moving away from its study country. Paid university fees are not refunded.`,'education');}
+  if(S.postgrad?.active?.international&&S.postgrad.active.country!==destCountry){const p=S.postgrad.active;settlePostgradLoanOnWithdrawal(S,p);S.postgrad.history??=[];S.postgrad.history.push({...p,status:'withdrawn_move',year:S.year});S.postgrad.active=null;recordJournal(S,`Left ${p.label} when moving away from its study country. Paid university fees are not refunded.`,'education');}
   const escrow=S.legal.blockedAccount;
   if(escrow&&escrow.country!==destCountry){
     const refund=Math.round(convertCurrency(escrow.balanceLocal||0,escrow.country,oldCountry,S.year));
@@ -1034,7 +1075,12 @@ function finishStudyAbroad(S,q){
     Object.assign(S.education.university,{annualTuition:q.annualDest,fundingSource:q.funding==='parents'?'family':q.funding,international:true,prepaidMonths:12,elapsedMonths:0,familyMonthsRemaining:12,scholarshipPct:q.scholarshipPct,city:q.city||S.city,originCity:q.originCity||null,originCountry:q.originCountry||null});
   }else{
     S.postgrad??={active:null,completed:[]};
-    S.postgrad.active={tier:q.level==='phd'?'fellowship_phd':'masters_mba',label:`${q.level==='phd'?'PhD':"Master's"} in ${q.majorLabel} · ${q.uniName}`,monthsLeft:q.years*12,totalMonths:q.years*12,feePaid:q.tuitionDest,country:q.dest,international:true,uniId:q.uniId,uniName:q.uniName,city:q.city||S.city,majorId:q.majorId,originCity:q.originCity||null,originCountry:q.originCountry||null};
+    /* Weak22-B: the overseas record carries the same standing,
+       milestone, funding and quoted extension/corrections fees as a
+       local enrolment. It used to record none of them, so a
+       scholarship-funded repeat year abroad was free (feePaid 0)
+       and a family-funded one was charged to the student's cash. */
+    S.postgrad.active={tier:q.level==='phd'?'fellowship_phd':'masters_mba',label:`${q.level==='phd'?'PhD':"Master's"} in ${q.majorLabel} · ${q.uniName}`,monthsLeft:q.years*12,totalMonths:q.years*12,feePaid:q.tuitionDest,annualDest:q.annualDest,country:q.dest,international:true,uniId:q.uniId,uniName:q.uniName,city:q.city||S.city,majorId:q.majorId,originCity:q.originCity||null,originCountry:q.originCountry||null,funding:q.funding,paidBy:q.funding==='parents'?'your parents':q.funding==='loan'?'a student loan':q.funding==='scholarship'?'your overseas university fees award':'you',startedMonth:S.year*12+S.month,elapsedMonths:0,standing:Math.max(20,Math.min(97,Math.round(S.education.academicSkill??55))),weakYears:0,milestones:[],extensionFee:q.extensionFeeDest??q.annualDest,correctionsFee:q.correctionsFeeDest??Math.round((q.annualDest||0)/4)};
   }
   /* Weak17-B: the study-abroad loan's deferral binds to the course
      that actually starts, not to any later enrolment. */
@@ -1052,8 +1098,15 @@ function finishStudyAbroad(S,q){
    is decided weeks later. Money is reserved at application and refunded
    if the decision cannot go ahead. Citizens of the destination skip the
    visa wait — there is no visa to wait for. */
-export function studyConfirmationName(destCountry){
-  return {gbr:'CAS (Confirmation of Acceptance for Studies)',deu:'admission letter and Sperrkonto proof',usa:'I-20',can:'letter of acceptance and GIC proof',aus:'Confirmation of Enrolment (CoE)'}[destCountry]||'university confirmation of acceptance';
+export function studyConfirmationName(destCountry, year){
+  /* Era names: CAS arrived with Tier 4 in 2009, the Australian CoE
+     with the ESOS Act in 2001, and Canadian GIC proof in the 2010s.
+     Before those dates the university's acceptance letter and proof
+     of funds were the papers, and the journal says so. */
+  if (destCountry === 'gbr') return year >= 2009 ? 'CAS (Confirmation of Acceptance for Studies)' : 'university acceptance letter';
+  if (destCountry === 'aus') return year >= 2001 ? 'Confirmation of Enrolment (CoE)' : 'university acceptance letter';
+  if (destCountry === 'can') return year >= 2010 ? 'letter of acceptance and GIC proof' : 'letter of acceptance and proof of funds';
+  return {deu:'admission letter and Sperrkonto proof',usa:'I-20'}[destCountry]||'university confirmation of acceptance';
 }
 export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
   const q=studyAbroadQuote(S,destCountry,{...opts,majorId});
@@ -1082,8 +1135,8 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
     return {ok:true,msg:`Moved to ${countryNameInSentence(destCountry)} for ${q.level} study. University fees paid ${q.level==='bachelor'?'for 12 months':'for the full course'}; living costs continue monthly.`};
   }
   const app=lodgeVisaApplication(S,{key:'study_abroad',kind:'study',label:`Study abroad: ${q.uni.name}`,destCountry,study:after,reservedPlayer:q.totalPlayer,reservedCountry:S.country,funding:q.funding,interviewChance:destCountry==='usa'?0.6:0.2});
-  recordJournal(S,`Applied to study ${q.majorLabel} at ${q.uni.name}${q.city?` in ${q.city}`:''}. The university issues its ${studyConfirmationName(destCountry)} first, then the ${q.visaName} is decided. A decision is due in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). ${formatMoney(q.totalPlayer,S.country)} is reserved, not spent, until then; it is refunded if the move does not go ahead.`,'education');
-  return {ok:true,pending:true,reservedPlayer:q.totalPlayer,msg:`Application sent to ${q.uni.name} for ${q.majorLabel}. ${formatMoney(q.totalPlayer,S.country)} reserved. ${studyConfirmationName(destCountry)} first, then the student visa decision in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). You stay here until it lands.`};
+  recordJournal(S,`Applied to study ${q.majorLabel} at ${q.uni.name}${q.city?` in ${q.city}`:''}. The university issues its ${studyConfirmationName(destCountry,S.year)} first, then the ${q.visaName} is decided. A decision is due in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). ${formatMoney(q.totalPlayer,S.country)} is reserved, not spent, until then; it is refunded if the move does not go ahead.`,'education');
+  return {ok:true,pending:true,reservedPlayer:q.totalPlayer,msg:`Application sent to ${q.uni.name} for ${q.majorLabel}. ${formatMoney(q.totalPlayer,S.country)} reserved. ${studyConfirmationName(destCountry,S.year)} first, then the student visa decision in ${decisionDateWords(app.readyMonth)} (about ${app.weeks} weeks). You stay here until it lands.`};
 }
 function decideStudyAbroad(S,app){
   const q=app.study;
@@ -1099,7 +1152,7 @@ function decideStudyAbroad(S,app){
     recordVisaDecision(S, app, 'refused', border.ok ? 'you already live there' : border.reason); recordJournal(S,`Your study move to ${q.uniName} could not go ahead (${border.ok?'you already live there':border.reason}). The reserved money is refunded.`,'education');
     return;
   }
-  recordVisaDecision(S, app, 'granted', 'student visa approved'); recordJournal(S,`Your ${q.visaName} was approved. The ${studyConfirmationName(q.dest)} is on record; you travel this month.`,'visa');
+  recordVisaDecision(S, app, 'granted', 'student visa approved'); recordJournal(S,`Your ${q.visaName} was approved. The ${studyConfirmationName(q.dest,S.year)} is on record; you travel this month.`,'visa');
   const months=q.years*12+3,expiry=S.year*12+S.month-1+months;
   const moved=executeCountryRelocation(S,q.dest,{kind:'student_visa',permitName:q.visaName,sponsorName:q.uniName,expiresYear:Math.floor(expiry/12),expiresMonth:expiry%12+1,familySponsored:false},householdMovePolicy('study'),{after:q});
   if(moved?.deferred){recordJournal(S,'Student visa approved. Resolve your business move before departure; university fees and relocation funds stay reserved.','education');return;}
@@ -3560,7 +3613,7 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
           {
             label: 'Defer, stay a permanent resident for now',
             effect: (st) => {
-              recordJournal(st, 'Deferred the citizenship application. It will be offered again next year.', 'visa');
+              recordJournalCapped(st, `citizenship_deferred_${q.country}`, [`Deferred the ${cObj.adjective} citizenship application in ${st.year}. It will be offered again next year.`], 'visa', 3); /* weak22-on-main: census cap, deferring yearly must not print the same line for decades */
             }
           },
           /* Weak7-D: apply now or wait was not the whole choice. Paying
