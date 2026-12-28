@@ -404,7 +404,13 @@ export function transitionResidency(S, toKind, opts = {}) {
     ? `No permanent residency route exists for expats in ${countryNameInSentence(S.country)}, legal years here never convert to PR or citizenship.`
     : null;
   if (!opts.silent) {
-    recordJournal(S, `Residency status: ${fromLabel} → ${String(toKind).replace(/_/g, ' ')}${res.permitName ? ` (${res.permitName})` : ''}.`, 'visa');
+    /* Permit names can carry their own parens ("Post-Study Permit Expired
+       (60-Day Grace)"); wrapping those in another pair nests brackets.
+       Comma-join a bracketed name, parenthesise a plain one. */
+    const permitSuffix = res.permitName
+      ? (res.permitName.includes('(') ? `, ${res.permitName}` : ` (${res.permitName})`)
+      : '';
+    recordJournal(S, `Residency status: ${fromLabel} → ${String(toKind).replace(/_/g, ' ')}${permitSuffix}.`, 'visa');
   }
   return { ok: true, changed: true, from: fromKind, to: toKind };
 }
