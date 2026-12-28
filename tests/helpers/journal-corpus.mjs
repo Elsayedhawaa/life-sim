@@ -2,7 +2,7 @@
    This module owns everything tests/journal-line-census.test.js and
    tests/w392-corpus-repeat-cap.test.js used to duplicate: the same twelve
    countries in the same order, the same two policies (fix and rnd), the same
-   seeds, the same random generator, the same keyOf, the same LEDGER pattern,
+   seeds, the same keyOf, the same LEDGER pattern,
    the same CAP, the same drain and the same turn loop. The two verdicts below
    are the two old files' verdicts: censusVerdict is the census (worst case
    per line across the lives it is given, offenders and near-cap count) and
@@ -53,17 +53,10 @@ export const PAIRS = POLICIES.flatMap((policy) => COUNTRIES.map((country, index)
    disjoint and together are the twenty-four pairs once each. */
 export const SHARDS = [0, 1, 2].map((shard) => PAIRS.filter((_, position) => position % 3 === shard));
 
-/* ONE DELIBERATE DIFFERENCE FROM THE OLD FILES. There, rs lived at module
-   scope and was never reset, so the twelve rnd lives drew from one
-   continuous stream in order. One stream shared across twenty-four lives
-   cannot survive being split into shards without running every earlier
-   life first, so each rnd life now owns its stream, seeded from its
-   position in PAIRS: rs starts at 12345 + position * 1000003, then the
-   same generator runs (rs = (rs * 1103515245 + 12345) & 0x7fffffff).
-   No two lives share a stream, and a shard boundary cannot change a
-   life's choices. The fix lives never call the generator and are
-   untouched by this. */
-let rs = 12345; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
+/* Choice policy: fix answers from the fixed clock sequence below,
+   rnd from the scene-seeded hash; they walk different lives, but
+   neither draws from a stream an extra scene can shift, and a shard
+   boundary cannot change a life. */
 
 /* A record's identity is not always its words with the digits taken out: a school fee is
    stamped with the school year it belongs to, and that year is what makes it a new record. */
@@ -72,6 +65,24 @@ export const keyOf = (t) => {
   const year = (s.match(/\(school year (\d{4})\)/) || [])[1] || '';
   const body = s.replace(/[\d,.]+/g, '#').slice(0, 80);
   return year ? `${body} @${year}` : body;
+};
+
+/* Deterministic scene choice. The fix policy answers from a fixed
+   sequence: the life's own clock (the turn) plus how many times THIS
+   scene has been answered in this life. The rnd policy answers from
+   a hash seeded by the life seed, the scene identity and that same
+   per-scene count. Neither enters the iteration counter or the total
+   scene count, so adding unrelated scenes cannot shift the choice
+   made on a later scene the way g % n or a draw stream did; a scene
+   that repeats still rotates via its own count. */
+const sceneChoice = (seen, S, salt = '') => {
+  const sc = S.activeScene, n = sc.choices?.length || 1;
+  const id = `${sc.baseId || sc.key || sc.title || 'scene'}|${sc.speakerId || ''}`;
+  const k = seen.get(id) || 0; seen.set(id, k + 1);
+  if (salt !== 'rnd') return ((S.turn || 0) + k) % n;
+  let h = 2166136261;
+  for (const ch of `${S.seed}|${salt}|${id}|${k}`) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return (h >>> 0) % n;
 };
 
 /* Walk the given pairs exactly as the old files walked the corpus. Journal
@@ -83,21 +94,25 @@ export function runPairs(pairs) {
   const worst = new Map();
   for (const pair of pairs) {
     const { policy: POL, country: c, index: i } = pair;
-    if (POL === 'rnd') rs = 12345 + PAIRS.indexOf(pair) * 1000003;
     const S = createNewLifeState({ seed: (POL === 'rnd' ? 9500 : 9000) + i, country: c, birthYear: 1990, gender: i % 2 ? 'f' : 'm' });
     ensureExtendedState(S); S.pacing = 'monthly';
-    const per = new Map(); let lastId = null;
+    const per = new Map(); let lastId = null; const seenScenes = new Map();
     const drain = () => {
       const out = [];
       for (const e of S.journal) { if (e.id === lastId) break; out.push(e); }
       if (S.journal[0]) lastId = S.journal[0].id;
       for (const e of out) { const k = keyOf(e.text); per.set(k, (per.get(k) || 0) + 1); }
     };
-    for (let g = 0; g < 900 && S.player.age < 70 && !S.gameOver; g++) {
-      if (S.activeScene) { try { resolveActiveSceneChoice(S, POL === 'rnd' ? Math.floor(rnd() * (S.activeScene.choices?.length || 1)) : (i % 3 ? 0 : (g % 2))); } catch (e) { S.activeScene = null; } }
+    /* Drive to age 70, not an iteration cap: scenes eat iterations
+       without advancing the month, so g < 900 silently truncated
+       scene-heavy lives. Guard only stops a stuck life, loudly. */
+    for (let g = 0; S.player.age < 70 && !S.gameOver; g++) {
+      if (g > 20000) throw new Error(`${POL} ${c} harness stuck at age ${S.player.age}`);
+      if (S.activeScene) { try { resolveActiveSceneChoice(S, sceneChoice(seenScenes, S, POL)) /* fix: clock sequence; rnd: scene-seeded hash; neither shifts when a scene is added */; } catch (e) { S.activeScene = null; } }
       else advanceSingleTurn(S);
       drain();
     }
+    if (!S.gameOver && S.player.age < 70) throw new Error(`${POL} ${c} harness stopped at age ${S.player.age}, target 70`);
     counts.push({ policy: POL, country: c, index: i, per });
     for (const [k, n] of per) {
       const w = worst.get(k);

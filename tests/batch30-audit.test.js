@@ -72,17 +72,40 @@ function visibleHtml(h) {
 }
 const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
 const panelsOf = h => [...h.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
+/* Deterministic scene choice, seeded by the scene itself: a hash of
+   the life seed, the scene identity and how many times THIS scene
+   has been answered in this life. Neither the iteration counter nor
+   the total scene count enters it, so adding unrelated scenes cannot
+   shift the choice made on a later scene the way i % 3 did; a scene
+   that repeats, or whose first answer is unavailable, still rotates
+   through its choices via its own count, so a many-choice card
+   cannot cycle on one answer forever. */
+const sceneChoice = (seen, S) => {
+  const sc = S.activeScene, n = sc.choices?.length || 1;
+  const id = `${sc.baseId || sc.key || sc.title || 'scene'}|${sc.speakerId || ''}`;
+  const k = seen.get(id) || 0; seen.set(id, k + 1);
+  let h = 2166136261;
+  for (const ch of `${S.seed}|${id}|${k}`) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return (h >>> 0) % n;
+};
 function play(country, birth, tier, seed, stopYear, siblingCount) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm', siblingCount });
   ensureExtendedState(S); S.pacing = 'yearly';
-  for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
-    if (S.activeScene) resolveActiveSceneChoice(S, i % (S.activeScene.choices?.length || 3));
+  const seenScenes = new Map();
+  /* Drive to the target year: scenes consume iterations without
+     advancing the year, so an iteration cap silently compares
+     different ages as content grows. The guard only stops a
+     genuinely stuck life, and failing it is a failure. */
+  for (let i = 0; !S.gameOver && S.year < stopYear; i++) {
+    if (i > 10000) throw new Error(`play harness stuck before ${stopYear}: year ${S.year}`);
+    if (S.activeScene) resolveActiveSceneChoice(S, sceneChoice(seenScenes, S));
     /* A recruiter offer stops the skip until it is answered, exactly as
        a scene does; the seeded driver answers it (declines) or the life
        freezes in the offer month and never reaches the stop year. */
     if (S.career?.market?.offer) declineHeadhunterOffer(S);
     fastForwardTurns(S, 12);
   }
+  if (!S.gameOver && S.year < stopYear) throw new Error(`play harness stopped at ${S.year}, target ${stopYear}`);
   S.activeScene = null; S.sceneQueue = [];
   return S;
 }

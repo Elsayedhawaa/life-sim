@@ -19,12 +19,32 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 const ok = (c, m) => { assert.ok(c, m); console.log('ok -', m); };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
+/* Deterministic scene choice, seeded by the scene itself: a hash of
+   the life seed, the scene identity and how many times THIS scene
+   has been answered in this life. Neither the iteration counter nor
+   the total scene count enters it, so adding unrelated scenes cannot
+   shift the choice made on a later scene the way i % 3 did; a scene
+   that repeats, or whose first answer is unavailable, still rotates
+   through its choices via its own count, so a many-choice card
+   cannot cycle on one answer forever. */
+const sceneChoice = (seen, S) => {
+  const sc = S.activeScene, n = sc.choices?.length || 1;
+  const id = `${sc.baseId || sc.key || sc.title || 'scene'}|${sc.speakerId || ''}`;
+  const k = seen.get(id) || 0; seen.set(id, k + 1);
+  let h = 2166136261;
+  for (const ch of `${S.seed}|${id}|${k}`) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return (h >>> 0) % n;
+};
+const seenScenes = new Map();
 const S = createNewLifeState({ country: 'egy', birthYear: 1986, seed: 3, familyTier: 'rich', gender: 'm', siblingCount: 1 }) /* seeded life had one older sibling */;
 ensureExtendedState(S); S.pacing = 'yearly';
-for (let i = 0; i < 400 && !S.gameOver && S.year < 2026; i++) {
-  if (S.activeScene) resolveActiveSceneChoice(S, i % 3);
+/* Target year, not an iteration cap (scenes eat iterations). */
+for (let i = 0; !S.gameOver && S.year < 2026; i++) {
+  if (i > 10000) throw new Error(`play harness stuck before 2026: year ${S.year}`);
+  if (S.activeScene) resolveActiveSceneChoice(S, sceneChoice(seenScenes, S));
   fastForwardTurns(S, 12);
 }
+if (!S.gameOver && S.year < 2026) throw new Error(`play harness stopped at ${S.year}, target 2026`);
 S.activeScene = null; S.sceneQueue = [];
 const many = strip(renderPeopleTabHtml(S, { peopleSub: 'circle' }));
 ok(/\d+ people · tap to open/.test(many) && !/\b1 people\b/.test(many) /* weak2: 11 people is not 1 people */,

@@ -26,11 +26,33 @@ function visibleHtml(h) {
   return out;
 }
 const visibleWords = h => strip(visibleHtml(h)).trim().split(' ').filter(Boolean).length;
+/* Deterministic scene choice, seeded by the scene itself: a hash of
+   the life seed, the scene identity and how many times THIS scene
+   has been answered in this life. Neither the iteration counter nor
+   the total scene count enters it, so adding unrelated scenes cannot
+   shift the choice made on a later scene the way i % 3 did; a scene
+   that repeats, or whose first answer is unavailable, still rotates
+   through its choices via its own count, so a many-choice card
+   cannot cycle on one answer forever. */
+const sceneChoice = (seen, S) => {
+  const sc = S.activeScene, n = sc.choices?.length || 1;
+  const id = `${sc.baseId || sc.key || sc.title || 'scene'}|${sc.speakerId || ''}`;
+  const k = seen.get(id) || 0; seen.set(id, k + 1);
+  let h = 2166136261;
+  for (const ch of `${S.seed}|${id}|${k}`) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return (h >>> 0) % n;
+};
 function play(country, birth, tier, seed, stopYear, siblingCount) {
   const S = createNewLifeState({ country, birthYear: birth, seed, familyTier: tier, gender: seed % 2 ? 'f' : 'm', siblingCount });
   ensureExtendedState(S); S.pacing = 'yearly';
-  for (let i = 0; i < 400 && !S.gameOver && S.year < stopYear; i++) {
-    if (S.activeScene) resolveActiveSceneChoice(S, i % (S.activeScene.choices?.length || 3));
+  const seenScenes = new Map();
+  /* Drive to the target year: scenes consume iterations without
+     advancing the year, so an iteration cap silently compares
+     different ages as content grows. The guard only stops a
+     genuinely stuck life, and failing it is a failure. */
+  for (let i = 0; !S.gameOver && S.year < stopYear; i++) {
+    if (i > 10000) throw new Error(`play harness stuck before ${stopYear}: year ${S.year}`);
+    if (S.activeScene) resolveActiveSceneChoice(S, sceneChoice(seenScenes, S));
     /* A recruiter offer stops the skip by design (it is a decision with
        a deadline, and its expiry is paused while skipping), so the
        harness answers it like a player instead of spinning on it for
@@ -38,6 +60,7 @@ function play(country, birth, tier, seed, stopYear, siblingCount) {
     if (S.career?.market?.offer) declineHeadhunterOffer(S);
     fastForwardTurns(S, 12);
   }
+  if (!S.gameOver && S.year < stopYear) throw new Error(`play harness stopped at ${S.year}, target ${stopYear}`);
   S.activeScene = null; S.sceneQueue = [];
   return S;
 }
@@ -69,7 +92,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
      the guard reads the count and home on the closed head, not one
      trajectory's district. */
   ok(/Getting around 1 car · You live in .+/.test(vis)
-    && vis.includes('The Garage 1 car · Mitsubishi Lancer CS'),
+    && vis.includes('The Garage 1 car · Hyundai Elantra XD'),
     'fold heads carry their counts');
   ok(vis.includes('Third-party only (required by law)')
     && /<button[^>]*data-action="set-auto-insurance"/.test(visibleHtml(html)),
@@ -91,12 +114,12 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
   for (const panel of ['edu-school-file', 'edu-licences']) {
     ok(panelCount(html, panel) === 1, `${panel} appears exactly once`);
   }
-  /* Keyed draws changed which uniform this life gets, so the seeded
-     exam score moved 78 to 74; weak17 dating/health choices move the
-     same seeded trajectory to 79; weak18 rich-childhood school choices
-     and deadline stops move it to 74. Pin the exact score. */
-  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 74/100'),
-    'school file head carries stage and exam score 74');
+  /* The seeded exam score has moved with every choice-policy change
+     (78, 74, 79, 74 under i % 3 as batches added scenes). Under the
+     scene-seeded choice, driven to 2026, it is 78. Pin the exact
+     score for the life this harness now deterministically walks. */
+  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 78/100'),
+    'school file head carries stage and exam score 78');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');
   ok(txt.includes('School reviews') && txt.includes('IELTS Academic'),
