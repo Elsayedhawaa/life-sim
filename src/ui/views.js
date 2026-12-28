@@ -1752,7 +1752,7 @@ export function renderPortraitWallHtml(S, livingPeople) {
      names the count, the frames wait inside. No heading of its own. */
   return `
     <details class="card tap-section pw-wall" data-panel="people-portraits">
-      <summary><span>Portraits</span><span class="hud-pill">${livingPeople.length} ${livingPeople.length === 1 ? 'person' : 'people'}</span></summary>
+      <summary><span>Portraits</span><span class="hud-pill">${livingPeople.length} ${livingPeople.length === 1 ? 'person' : 'people'} · tap to open</span></summary>
       <div class="pw-grid">${frames}</div>
     </details>`;
 }
@@ -1806,7 +1806,7 @@ export function renderMemorialGardenHtml(S, departedPeople) {
   /* Batch29: tap card, remembered count on the head, stones inside. */
   return `
     <details class="card tap-section mg-garden" data-panel="people-died">
-      <summary><span>${icon('people', 18)} People who have died</span><span class="hud-pill">${departedPeople.length} remembered</span></summary>
+      <summary><span>${icon('people', 18)} People who have died</span><span class="hud-pill">${departedPeople.length} remembered · tap to open</span></summary>
       <div class="mg-grid">${stones}</div>
     </details>`;
 }
@@ -2723,7 +2723,7 @@ function renderNpcCardHtml(S, p) {
         ${vitalBarHtml('Trust', p.rel.trust, '#1B734E')}
         ${vitalBarHtml('Resentment', p.rel.resentment, '#B42318')}
       </div>
-      ${/* v3 S5a, the bond answers what caused it: contact, drift, memories. */ `<details class="cause-block"><summary>Why the relationship is where it is</summary>${relationshipCauseRows(S, p).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Relationship numbers are estimates; they move with what you do together and with time apart.</p></details>`}
+      ${/* v3 S5a, the bond answers what caused it: contact, drift, memories. */ `<details class="cause-block"><summary>Why it stands here</summary>${relationshipCauseRows(S, p).map(r => `<div class="cause-row"><strong>${esc(r.label)}:</strong> ${esc(r.detail)}</div>`).join('')}<p class="muted">Relationship numbers are estimates; they move with what you do together and with time apart.</p></details>`}
       ${/* v2.15 W3, a drifting relationship warns here, before it breaks, and names what stops the drift. */ renderDriftWarningHtml(S, p)}
 
       <div class="npc-actions">
