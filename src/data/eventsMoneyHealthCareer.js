@@ -130,7 +130,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_electricity_spike',
         category: 'money',
         title: "The Electricity Bill Doubles",
-        text: `The electricity bill arrives ${formatMoney(A, S.country)} over an ordinary month (modelled on your usual utilities), nearly double. The meter reader shrugs: heating and cooling ran hard, and the tariff went up again in ${S.year}.`,
+        text: `The electricity bill arrives ${formatMoney(A, S.country)} over an ordinary month (based on your usual utilities), nearly double. The meter reader shrugs: heating and cooling ran hard, and the tariff went up again in ${S.year}.`,
         choices: [
           {
             label: `Pay the extra ${formatMoney(A, S.country)} in full`,
@@ -936,7 +936,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
         key: 'ev_money_ac_bill',
         category: 'money',
         title: "The Summer Air Conditioning Bill",
-        text: `The heat is brutal, and the air conditioning has run day and night. The bill is ${formatMoney(A, S.country)} over an ordinary month (modelled on your usual utilities), the biggest of the year, and the hot weeks are not over.`,
+        text: `The heat is brutal, and the air conditioning has run day and night. The bill is ${formatMoney(A, S.country)} over an ordinary month (based on your usual utilities), the biggest of the year, and the hot weeks are not over.`,
         choices: [
           {
             label: `Pay the extra ${formatMoney(A, S.country)} and keep cool`,

@@ -151,7 +151,7 @@ export function tickLegalRecord(S) {
   if (S.legal.criminalRecord && convictionsOf(S).length
       && !unspentConvictions(S).length && !isInJail(S)) {
     S.legal.criminalRecord = false;
-    recordJournal(S, 'Your criminal record is now spent (modelled period served with no new conviction). It no longer bars visas, naturalisation or a job application, though the court history stays on file.', 'life');
+    recordJournal(S, 'Your criminal record is now spent (the required period served with no new conviction). It no longer bars visas, naturalisation or a job application, though the court history stays on file.', 'life');
   }
   const prob = S.legal.probation;
   if (prob && (Number(prob.untilMonthIndex) || 0) <= now && !isInJail(S)) {
