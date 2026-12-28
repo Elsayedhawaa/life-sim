@@ -30,7 +30,7 @@ import { familyCoversUniversity,chargeFamilyEducation,recordEducationFeeCharge,h
 import { narrativeLoanQuote,studentLoanOpen,enrolmentKey,studentLoanMonthlyPayment } from './narrativeLoans.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed, privateHealthCoverActive } from '../core/schema.js';
-import { isInJail } from './jail.js';
+import { isInJail, recordInterviewPenalty, recordJobBar } from './jail.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords, conscriptionRuleFor, conscriptionGenderFits } from '../data/countries.js';
 import { eraSalary, wageFactor, statutoryMinMonthlyGross, jobLegalFloorGross, eraLocalCost, eraUsdCost, convertCurrency, computePayslip, contractRuleFor, statutoryWeekFor, vacationEntitlementDays, noticeAndSeveranceFor, eraDepositRates, statutoryRetirementAge, statutoryMinPensionMonthly } from '../data/economy.js';
 import {
@@ -3047,6 +3047,15 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   }
   if (S.player.age < 18) return { ok: false, msg: 'Must be 18+ for full-time employment.' };
   if (isInJail(S)) return { ok: false, msg: 'You are inside this month. No employer hires from a cell.' };
+  /* Weak23-D: an unspent conviction bars the matching trust posts
+     (money/law after dishonesty, care/teaching after violence) until
+     the record is spent. Other posts stay open, with the interview
+     penalty below. Record repair names an existing job, so it is
+     exempt like the other new-hire stops. */
+  if (!opts.forRecordRepair) {
+    const recordBar = recordJobBar(S, jobOffer.track);
+    if (recordBar) return { ok: false, msg: recordBar };
+  }
   const track = getMergedCareerTracks(S.year, S.country)[jobOffer.track];
   if (!track) return { ok: false, msg: 'That kind of work does not exist here in this year.' };
   const rung = (track.rungs || []).find(r => r.level === jobOffer.level) || (track.rungs || [])[0];
@@ -3145,7 +3154,11 @@ export function scoreJobInterview(S, jobOffer) {
   const skillLevels = Object.values(S.career.workSkills || {}).map(r => Number(r?.level)).filter(Number.isFinite);
   const avgSkill = skillLevels.length ? skillLevels.reduce((a, b) => a + b, 0) / skillLevels.length : null;
   const skillBonus = avgSkill == null ? 0 : clamp((avgSkill - 50) * 0.25, 0, 10);
-  const score = smarts * 0.55 + Math.min(30, expYears * 4) + charismaBonus + wastaBonus + attireBonus + referenceBonus + familyNameInterviewPoints(S) + internshipReferencePoints(S) + skillBonus + randInt(S, 5, 32) - agePenalty;
+  /* Weak23-D: employers read an unspent record. The penalty eases
+     as the conviction ages and ends when the record is spent
+     (modelled, jail.js owns the figure). */
+  const recordPenalty = recordInterviewPenalty(S);
+  const score = smarts * 0.55 + Math.min(30, expYears * 4) + charismaBonus + wastaBonus + attireBonus + referenceBonus + familyNameInterviewPoints(S) + internshipReferencePoints(S) + skillBonus + randInt(S, 5, 32) - agePenalty - recordPenalty;
   const parts = [
     { key: 'knowledge', value: smarts },
     { key: 'experience', value: Math.min(100, expYears * 12) },
@@ -3158,10 +3171,13 @@ export function scoreJobInterview(S, jobOffer) {
      would have cleared the bar. */
   const ageCostThem = !hired && agePenalty > 0 && (score + agePenalty) >= 46;
   const ageLine = ageCostThem ? ` The panel also quietly weighed your age (${Math.round(age)}) against you, without that, the offer was yours.` : '';
+  /* Say when the record cost the offer, the same honesty as age. */
+  const recordCostThem = !hired && recordPenalty > 0 && (score + recordPenalty) >= 46;
+  const recordLine = recordCostThem ? ' Your unspent criminal record weighed against you at the panel; without it, the offer was yours. The weight eases as the conviction ages and ends when the record is spent (modelled).' : '';
   const reason = hired
     ? `Interview score ${Math.round(score)}/100 (needed 46), ${jobOffer.employer} offered you the job.`
-    : `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${weakest === 'knowledge' ? 'Smarts' : weakest === 'experience' ? 'years of experience' : weakest === 'practised skill' ? 'practised work skill by delivering hard assignments' : 'Charisma'} and try again.${ageLine}`;
-  return { score, hired, weakest, reason, agePenalty, ageCostThem, skillBonus, avgSkill: avgSkill == null ? null : Math.round(avgSkill) };
+    : `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${weakest === 'knowledge' ? 'Smarts' : weakest === 'experience' ? 'years of experience' : weakest === 'practised skill' ? 'practised work skill by delivering hard assignments' : 'Charisma'} and try again.${ageLine}${recordLine}`;
+  return { score, hired, weakest, reason, agePenalty, ageCostThem, recordPenalty, recordCostThem, skillBonus, avgSkill: avgSkill == null ? null : Math.round(avgSkill) };
 }
 
 /* The gross on the offer letter: a student-visa hire is part-time only at
@@ -3378,7 +3394,9 @@ export function resolveJobInterview(S, jobOffer, approach = 'preparation') {
        path must never tell a different story than applyForJob. */
     const ageLine = (base.agePenalty > 0 && (score + base.agePenalty) >= 46)
       ? ` The panel also quietly weighed your age (${Math.round(S.player?.age ?? 0)}) against you, without that, the offer was yours.` : '';
-    const reason = `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${base.weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${base.weakest === 'knowledge' ? 'Smarts' : base.weakest === 'experience' ? 'years of experience' : 'Charisma'} and try again.${ageLine}`;
+    const recordLine = (base.recordPenalty > 0 && (score + base.recordPenalty) >= 46)
+      ? ' Your unspent criminal record weighed against you at the panel; without it, the offer was yours. The weight eases as the conviction ages and ends when the record is spent (modelled).' : '';
+    const reason = `Interview score ${Math.round(score)}/100 (needed 46). Your weakest area was ${base.weakest}, and ${jobOffer.employer} hired another candidate who was stronger there. Build ${base.weakest === 'knowledge' ? 'Smarts' : base.weakest === 'experience' ? 'years of experience' : 'Charisma'} and try again.${ageLine}${recordLine}`;
     recordJournal(S, `Interviewed at ${jobOffer.employer} for ${jobOffer.title}, but another candidate edged you out.`, 'career');
     S.career.lastApplication = {
       employer: jobOffer.employer, title: jobOffer.title, hired: false,

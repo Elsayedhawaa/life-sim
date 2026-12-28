@@ -1,4 +1,5 @@
 import { careFundingQuote } from './retirementMoney.js';
+import { childFoodEquivalent, residentAdultChildren } from './custodyCosts.js'; /* weak23-C */
 import { INK_PORTRAIT_ARCHETYPES, inkArchetypeFits } from '../ui/portraits.js';
 import { egyptHouseholdFor } from '../data/economy.js';
 import { hajjSeasonMonth, nextHajjSeason } from '../data/feastDates.js';
@@ -34,7 +35,8 @@ import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote, postgradKey } from './narrativeLoans.js';
 import { tickPostgradMonthly, tickTradesMonthly, postgradCooldownLine } from './tradesPostgrad.js';
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene , propertyDebtPrincipalLocal, privateHealthCoverActive } from '../core/schema.js';
-import { sendToPrison, isInJail } from './jail.js';
+import { sendToPrison, isInJail, recordConviction, unspentConvictions, onProbation, monthIndexOf, monthIndexWords } from './jail.js';
+import { closePlayerLease } from './playerTenancy.js';
 import { holdsDegree, sameQualification } from './qualifications.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceCountsHere, recordLicenceEarned, registerCertificate, uaeTier1Exempt, languageExamById, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, associationQuote, recognitionState, recognitionPapersFeeLocal, tickRecognitionMonthly, launchLicenceQuote } from './professionalLicences.js';
 import { getCountry, countryNameInSentence, formatMoney, cashHoldWords, instalmentsWord, savingsCircleTierName, savingsCircleWord, aboutMoney } from '../data/countries.js';
@@ -98,8 +100,8 @@ import {
 import { getEmployersFor, getUniversitiesFor, universityCity, MAJORS, majorLabelFor } from '../data/institutions.js';
 import { annualUniversityBudget } from '../data/universityCosts.js';
 import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel, staffTreatmentEligible } from './careerEducationEngine.js';
-import { healthCoverShareFor, lifeInsuranceQuote, lifePolicy, setLifeInsurance, LIFE_TIERS } from './insuranceCompletion.js';
-export { lifeInsuranceQuote, lifePolicy, LIFE_TIERS };
+import { healthCoverShareFor, lifeInsuranceQuote, lifePolicy, setLifeInsurance, LIFE_TIERS, disabilityBenefitQuote } from './insuranceCompletion.js';
+export { lifeInsuranceQuote, lifePolicy, LIFE_TIERS, disabilityBenefitQuote };
 import { runBusinessOp } from './businessEngine.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { tickHardLife } from '../data/eventsHardLife.js';
@@ -4243,7 +4245,9 @@ export function launchCivilLawsuit(S, suitId) {
 
 /* The price of a conviction, computed for the card so it is on screen before the
    button (play-test, deploy 16). The same numbers the conviction charges: the
-   lawyer's half and the plea's quarter come off this fine, so the card says "up to". */
+   lawyer's and the plea's reductions come off this fine, so the card says
+   "up to". Weak23-D: bail is quoted here too, so the charge scene can offer
+   it at the printed figure. */
 export function crimeConvictionPreview(S, crimeId) {
   const cr = V1_CRIMES.find(c => c.id === crimeId);
   if (!cr) return null;
@@ -4253,6 +4257,10 @@ export function crimeConvictionPreview(S, crimeId) {
     baseFine: sentence.fine,
     months: sentence.months,
     lawyerFee: Math.round(eraLocalCost(rent * 1.5, S.country, S.year)),
+    bail: sentence.months > 0 ? Math.round(sentence.fine * 0.25) : 0,
+    priors: sentence.priors,
+    repeatMultiplier: sentence.repeatMultiplier,
+    restitutionFloor: sentence.restitutionFloor,
   };
 }
 
@@ -4291,7 +4299,25 @@ export function crimeSentenceFor(S, crimeId) {
      the sentence lengths the card prints do not drift. Countries
      the table does not name (che, swe, tur) use 1. */
   const severity = Number(V1_CRIME_LAW[S.country]?.severity) || 1;
-  return { fine: Math.round(unit * t.fineU * severity), months: t.months, unit, severity };
+  /* Weak23-D: crime was money-positive in expectation on the lawyer
+     route (measured: hacking a bank in the USA in 2024 paid 19,149
+     against an 18,722 fine at a 39% catch chance, a lawyer expected
+     value of about +8,218 before any prison or job cost; a stolen
+     motorbike in Egypt was about +4,891). Two modelled bounds, both
+     inside the quoted figure so quote still equals charge:
+     - Restitution: the fine never falls below two and a half times
+       what the crime takes off the victim, the same haul figure the
+       undetected route pays. A court ordering the victim repaid
+       plus a fine is the shape of it; the multiple is modelled.
+     - Repeat convictions: each unspent prior adds the fine again,
+       capped at four times, so farming the same crime after a
+       conviction stops paying in money alone within two priors. */
+  const ladderFine = Math.round(unit * t.fineU * severity);
+  const restitutionFloor = Math.round(crimeHaulLocal(S, crimeId) * 2.5);
+  const priors = unspentConvictions(S).length;
+  const repeatMultiplier = 1 + Math.min(priors, 3);
+  const fine = Math.round(Math.max(ladderFine, restitutionFloor) * repeatMultiplier);
+  return { fine, months: t.months, unit, severity, ladderFine, restitutionFloor, priors, repeatMultiplier };
 }
 
 /* Weak14-D: one owner for whether a crime can be tried now, read by
@@ -4397,6 +4423,199 @@ export function crimeHaulLocal(S, crimeId) {
     default: return 0;
   }
 }
+/* Weak23-D court process. Was: one instant card, a lawyer only for
+   those who could pay, a plea and a lawyer that cut the fine but
+   never the months, no bail and no hearing date. Now the charge
+   scene quotes the whole sentence, a player who cannot pay gets a
+   court-appointed lawyer (free, weaker, modelled), a plea and a
+   lawyer cut time as well as money, and an imprisonable charge can
+   be bailed to a hearing next month at the quoted deposit, refunded
+   when he appears. The figures are stored on the case at charge, so
+   the hearing charges what the charge quoted. All chances and cuts
+   are modelled design calls, none sourced as law. */
+const FINANCIAL_CRIMES = ['shoplift', 'pickpocket', 'bike', 'burgle', 'deal',
+  'car', 'fraud', 'hack', 'smuggle', 'robbery'];
+
+function queueLeaseWhileInsideScene(S, kase) {
+  /* Rent keeps running inside and unpaid rent becomes arrears that
+     can end the lease through the court. A man living alone for a
+     longer sentence gets the choice before that happens to him; a
+     family home is not his to give up, so no scene there. */
+  if (S.housing?.mode !== 'rent' || !(Number(S.housing.monthlyRent) > 0)) return;
+  if ((kase.months || 0) < 3) return;
+  const familyAtHome = [...(S.relations?.spouseIds || []), ...(S.relations?.childIds || [])]
+    .some(id => { const p = id && S.people?.[id];
+      return p && p.alive && p.residenceCountry === S.country
+        && ((S.relations?.spouseIds || []).includes(id) || (Number(p.age) || 0) < 18); });
+  if (familyAtHome) return;
+  const rent = Math.round(Number(S.housing.monthlyRent) || 0);
+  queueScene(S, {
+    key: `legal_lease_${kase.id}`, baseId: 'legal_lease', maxPerLife: 99,
+    category: 'life', title: 'The Flat While You Are Inside',
+    text: `Your rent of ${formatMoney(rent, S.country)} a month keeps running while you are inside, and unpaid rent becomes arrears. You live there alone, so the lease is yours to keep or give up.`,
+    choices: [
+      { label: 'Keep the lease and carry the rent', effect(st) {
+        if (kase.leaseDecided) return; kase.leaseDecided = true;
+        recordJournal(st, `You kept the lease at ${formatMoney(rent, st.country)} a month while inside. The rent keeps falling due with no pay coming in.`, 'housing');
+      } },
+      { label: 'Give up the lease before arrears build', effect(st) {
+        if (kase.leaseDecided) return; kase.leaseDecided = true;
+        closePlayerLease(st);
+        st.housing.mode = 'none'; st.housing.monthlyRent = 0;
+        st.housing.currentHomeId = null; st.housing.currentHomeName = null;
+        recordJournal(st, 'You gave up the lease before arrears built up. You will need a new home when you are released.', 'housing');
+      } },
+    ],
+  }, true);
+}
+
+export function buildChargeScene(S, kase, hearing = false) {
+  const cr = V1_CRIMES.find(c => c.id === kase.crimeId) || { id: kase.crimeId, label: kase.charge };
+  const baseFine = kase.baseFine, lawyerFee = kase.lawyerFee, ladderMonths = kase.ladderMonths || 0;
+  const refundBail = (st) => {
+    if (kase.bailPaid > 0) {
+      const back = kase.bailPaid; kase.bailPaid = 0;
+      walletMove(st, back, 'Bail returned', 'legal');
+      recordJournal(st, `You appeared for the hearing, so your bail of ${formatMoney(back, st.country)} came back in full.`, 'life');
+    }
+  };
+  const convict = (st, fineFactor, monthsFactor, how) => {
+    if (kase.status !== 'charged') return; /* a parked card restored beside its hearing must not convict twice */
+    refundBail(st);
+    kase.status = 'closed'; kase.outcome = 'convicted';
+    /* The fine describes the crime, not his wallet: it is charged in full, and
+       whatever he cannot pay becomes a negative cash balance, which the game
+       already reads as debt. (Deploy 17: the old cap made the fine equal to his
+       cash, which is why armed robbery came out cheaper than shoplifting.) */
+    const fine = Math.round(baseFine * fineFactor);
+    kase.fine = fine;
+    walletMove(st, -fine, `Criminal fine & defence: ${cr.label}`, 'legal');
+    let months = ladderMonths > 0
+      ? Math.max(1, Math.floor(ladderMonths * monthsFactor)) : 0;
+    /* A new imprisonable conviction on probation lengthens the next
+       sentence by half (modelled). */
+    const breach = months > 0 && onProbation(st);
+    if (breach) months = Math.ceil(months * 1.5);
+    kase.months = months;
+    const hadJob = !!st.career.employed;
+    const entry = recordConviction(st, { charge: kase.charge, crimeId: cr.id,
+      months, fine, violent: !!cr.violent, financial: FINANCIAL_CRIMES.includes(cr.id) });
+    if (months > 0) sendToPrison(st, months, kase.charge);
+    if (hadJob) { st.career.employed = false; st.career.job = null; }
+    /* Weak17-D: a conviction is a scandal with a price in standing.
+       Modelled: -12 standing, the seat goes, and below 35 the
+       sponsors pause (civicLife / economyEngine). */
+    adjustReputation(st, -12);
+    const lostOffice = loseOfficeToScandal(st);
+    st.player.vitals.happiness = clamp(st.player.vitals.happiness - 24);
+    st.player.vitals.stress = clamp(st.player.vitals.stress + 25);
+    let shookFamily = false;
+    for (const pid of [st.relations.fatherId, st.relations.motherId, ...st.relations.spouseIds]) {
+      const p = pid && st.people[pid];
+      if (p && p.alive) { rememberDeed(st, p, 'insulted', `Convicted of ${kase.charge}.`, { respect: -22, trust: -18, resentment: 20 }); shookFamily = true; }
+    }
+    /* Say only what happened. A retired or jobless character loses no job, and a
+       character with no family left has nobody to shake. (Play-test, deploy 16.
+       Weak23-D: hadJob is read before sendToPrison clears it, so an
+       imprisonable conviction now says the job is gone too.) */
+    const jobLine = hadJob ? ' Your job is gone.' : (st.career.retired ? ' You were already retired, so no job went with it.' : '');
+    const officeLine = lostOffice ? ' Your council seat is gone with it.' : '';
+    const breachLine = breach ? ` The conviction came on probation, so the sentence lengthened to ${months} months (modelled).` : '';
+    const rentLine = months > 0 && st.housing?.mode === 'rent' && Number(st.housing.monthlyRent) > 0
+      ? ` Rent of ${formatMoney(Math.round(st.housing.monthlyRent), st.country)} a month keeps running while you are inside, and unpaid rent becomes arrears.` : '';
+    const debtLine = months > 0 && (st.money.loans || []).some(l => (Number(l.balance) || 0) > 0)
+      ? ' Loan payments keep falling due while you are inside.' : '';
+    recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file and your reputation took the hit.${jobLine}${officeLine}${shookFamily ? ' Your family is shaken.' : ''}${breachLine}${rentLine}${debtLine} The record stays unspent until after ${monthIndexWords(entry.spentAt)} (modelled).`, 'life');
+    queueLeaseWhileInsideScene(st, kase);
+  };
+  const dropped = (st, how) => {
+    if (kase.status !== 'charged') return;
+    refundBail(st);
+    kase.status = 'closed'; kase.outcome = 'dropped';
+    st.player.vitals.stress = clamp(st.player.vitals.stress + 8);
+    recordJournal(st, how, 'life');
+  };
+  const canPayLawyer = S.money.cash >= lawyerFee;
+  const choices = [
+    canPayLawyer
+      ? { label: `Pay for a lawyer (${formatMoney(lawyerFee, S.country)})`,
+          available: () => S.money.cash >= lawyerFee,
+          effect(st) {
+            if (kase.status !== 'charged') return;
+            kase.lawyer = true; walletMove(st, -lawyerFee, `Lawyer: ${cr.label}`, 'legal');
+            if (chance(st, 0.25)) dropped(st, `Your lawyer got the charge of ${kase.charge} dropped. You paid ${formatMoney(lawyerFee, st.country)} and kept a clean record.`);
+            else convict(st, 0.6, 0.5, 'You paid for a lawyer and it was not enough.');
+          } }
+      : { label: 'Take the court-appointed lawyer (free, modelled)',
+          effect(st) {
+            if (kase.status !== 'charged') return;
+            kase.lawyer = true; kase.legalAid = true;
+            if (chance(st, 0.15)) dropped(st, `The court-appointed lawyer got the charge of ${kase.charge} dropped. You paid nothing and kept a clean record.`);
+            else convict(st, 0.8, 0.75, 'The court-appointed lawyer did what a free defence can do.');
+          } },
+    { label: 'Plead guilty and have it over with',
+      effect(st) { convict(st, 0.75, 0.75, 'You pleaded guilty straight away.'); } },
+    { label: 'Face it without a lawyer',
+      effect(st) { convict(st, 1, 1, 'You went to court without a lawyer.'); } },
+  ];
+  if (!hearing && kase.bail > 0 && !kase.bailPaid) {
+    choices.push({
+      label: `Post bail of ${formatMoney(kase.bail, S.country)} and wait for next month's hearing (modelled)`,
+      available: () => S.money.cash >= kase.bail,
+      effect(st) {
+        if (kase.status !== 'charged' || kase.bailPaid) return;
+        walletMove(st, -kase.bail, `Bail: ${cr.label}`, 'legal');
+        kase.bailPaid = kase.bail;
+        kase.hearingAt = monthIndexOf(st) + 1;
+        recordJournal(st, `You posted bail of ${formatMoney(kase.bail, st.country)} on the charge of ${kase.charge}. The hearing is next month, the deposit comes back when you appear, and no new crime is open to you while the case waits.`, 'life');
+      } });
+  }
+  const kinAlive = [['mother', S.relations.motherId], ['father', S.relations.fatherId]]
+    .map(([w, id]) => [w, id && S.people[id]]).find(([, x]) => x && x.alive);
+  const parentLine = kinAlive ? `Your ${kinAlive[0]} is in the hallway and nobody is saying anything.` : 'The flat is very quiet afterwards.';
+  const sentenceLine = `A conviction means a fine and restitution of up to ${formatMoney(baseFine, S.country)}${ladderMonths > 0 ? ` and up to ${ladderMonths} months inside` : ''}, and a criminal record (modelled figures).`;
+  const defenceLine = canPayLawyer
+    ? 'A lawyer sometimes gets a charge dropped and otherwise cuts the fine and the time; pleading guilty cuts both by less; facing it alone risks the full sentence (modelled).'
+    : 'You cannot pay for a lawyer, so the court appoints one free; a free defence is weaker than a paid one (modelled).';
+  return {
+    key: hearing ? `legal_hearing_${kase.id}` : `legal_charge_${kase.id}`,
+    baseId: 'legal_charge', maxPerLife: 99, category: 'life',
+    title: hearing ? 'The Hearing' : 'The Charge',
+    text: hearing
+      ? `The hearing on the charge of ${kase.charge} is called in ${monthIndexWords(monthIndexOf(S))}. ${sentenceLine} ${defenceLine}`
+      : `You are charged with ${kase.charge}. ${parentLine} ${sentenceLine} ${defenceLine} You have to decide how to face it.`,
+    choices,
+  };
+}
+
+/* Bail hearings fall due, and a charge scene lost to a reload is
+   rebuilt from the case record instead of leaving the case charged
+   forever with no way to answer it. */
+export function tickLegalCases(S) {
+  let queued = 0;
+  const now = monthIndexOf(S);
+  const openKeys = new Set([S.activeScene?.key,
+    ...(S.sceneQueue || []).map(sc => sc?.key)].filter(Boolean));
+  for (const kase of S.legal?.cases || []) {
+    if (kase.status !== 'charged') continue;
+    const dueHearing = kase.hearingAt && kase.hearingAt <= now;
+    const orphaned = !kase.hearingAt
+      && (Number(kase.year) || 0) * 12 + (Number(kase.month) || 1) < now
+      && !openKeys.has(`legal_charge_${kase.id}`);
+    if (!dueHearing && !orphaned) continue;
+    if (openKeys.has(`legal_hearing_${kase.id}`)) continue;
+    if (kase.baseFine == null) {
+      /* A case from before figures were stored: quote it now, once. */
+      const price = crimeConvictionPreview(S, kase.crimeId);
+      if (!price) continue;
+      kase.baseFine = price.baseFine; kase.lawyerFee = price.lawyerFee;
+      kase.bail = price.bail; kase.ladderMonths = price.months;
+    }
+    if (queueScene(S, buildChargeScene(S, kase, true), true)) queued++;
+  }
+  return queued;
+}
+
 export function commitRiskyCrime(S, crimeId) {
   const cr = V1_CRIMES.find(c => c.id === crimeId);
   if(!cr)return {ok:false,msg:'Unknown action. Nothing happened.'};
@@ -4407,64 +4626,15 @@ export function commitRiskyCrime(S, crimeId) {
   S.legal.crimeAttempts.push({ id: cr.id, at: S.year * 12 + S.month, year: S.year, month: S.month, country: S.country });
 
   if (chance(S, risk)) {
-    /* v390: an arrest opens a CASE instead of one flat record. The player chooses how to face it in the next
-       scene. DESIGN CALLS (mine, none sourced as law): the lawyer fee is 1.5 months of standard rent; with a
-       lawyer there is a 35% chance the charge is dropped, otherwise the fine is halved; pleading guilty at once
-       gives a 25% smaller fine; no lawyer means the full fine. No sentence length or court deadline is stated. */
     S.legal.cases ??= [];
-    const kase = { id: nextId(S, 'case'), charge: CRIME_NOUN[cr.id] || 'a crime', year: S.year, month: S.month, country: S.country, status: 'charged', lawyer: false, outcome: null };
-    S.legal.cases.push(kase);
     const price = crimeConvictionPreview(S, crimeId);
-    const baseFine = price.baseFine;
-    const lawyerFee = price.lawyerFee;
-    const convict = (st, factor, how) => {
-      st.legal.criminalRecord = true; kase.status = 'closed'; kase.outcome = 'convicted';
-      /* The fine describes the crime, not his wallet: it is charged in full, and
-         whatever he cannot pay becomes a negative cash balance, which the game
-         already reads as debt. (Deploy 17: the old cap made the fine equal to his
-         cash, which is why armed robbery came out cheaper than shoplifting.) */
-      const fine = Math.round(baseFine * factor);
-      kase.fine = fine;
-      walletMove(st, -fine, `Criminal fine & defence: ${cr.label}`, 'legal');
-      kase.months = Math.max(0, Math.round((crimeSentenceFor(st, crimeId)?.months || 0)));
-      if (kase.months > 0) sendToPrison(st, kase.months, kase.charge);
-      const hadJob = !!st.career.employed;
-      if (hadJob) { st.career.employed = false; st.career.job = null; }
-      /* Weak17-D: a conviction is a scandal with a price in standing.
-         Was: reputation never moved, sponsors kept paying in full
-         and a council seat (now modelled) would have survived it.
-         Modelled: -12 standing, the seat goes, and below 35 the
-         sponsors pause (civicLife / economyEngine). */
-      adjustReputation(st, -12);
-      const lostOffice = loseOfficeToScandal(st);
-      st.player.vitals.happiness = clamp(st.player.vitals.happiness - 24);
-      st.player.vitals.stress = clamp(st.player.vitals.stress + 25);
-      let shookFamily = false;
-      for (const pid of [st.relations.fatherId, st.relations.motherId, ...st.relations.spouseIds]) {
-        const p = pid && st.people[pid];
-        if (p && p.alive) { rememberDeed(st, p, 'insulted', `Convicted of ${kase.charge}.`, { respect: -22, trust: -18, resentment: 20 }); shookFamily = true; }
-      }
-      /* Say only what happened. A retired or jobless character loses no job, and a
-         character with no family left has nobody to shake. (Play-test, deploy 16.) */
-      const jobLine = hadJob ? ' Your job is gone.' : (st.career.retired ? ' You were already retired, so no job went with it.' : '');
-      const officeLine = lostOffice ? ' Your council seat is gone with it.' : '';
-      recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file and your reputation took the hit.${jobLine}${officeLine}${shookFamily ? ' Your family is shaken.' : ''}`, 'life');
-    };
-    const kinAlive = [['mother', S.relations.motherId], ['father', S.relations.fatherId]].map(([w, id]) => [w, id && S.people[id]]).find(([, x]) => x && x.alive);
-    const parentLine = kinAlive ? `Your ${kinAlive[0]} is in the hallway and nobody is saying anything.` : 'The flat is very quiet afterwards.';
-    queueScene(S, {
-      key: `legal_charge_${kase.id}`, baseId: 'legal_charge', maxPerLife: 99, category: 'life', title: 'The Charge',
-      text: `You are charged with ${kase.charge}. ${parentLine} You have to decide how to face it.`,
-      choices: [
-        { label: `Pay for a lawyer (${formatMoney(lawyerFee, S.country)})`, available: () => S.money.cash >= lawyerFee, effect(st) {
-          kase.lawyer = true; walletMove(st, -lawyerFee, `Lawyer: ${cr.label}`, 'legal');
-          if (chance(st, 0.35)) { kase.status = 'closed'; kase.outcome = 'dropped'; st.player.vitals.stress = clamp(st.player.vitals.stress + 8); recordJournal(st, `Your lawyer got the charge of ${kase.charge} dropped. You paid ${formatMoney(lawyerFee, st.country)} and kept a clean record.`, 'life'); }
-          else convict(st, 0.5, `You paid for a lawyer and it was not enough.`);
-        } },
-        { label: 'Plead guilty and have it over with', effect(st) { convict(st, 0.75, 'You pleaded guilty straight away.'); } },
-        { label: 'Face it without a lawyer', effect(st) { convict(st, 1, 'You went to court without a lawyer.'); } },
-      ],
-    }, true);
+    const kase = { id: nextId(S, 'case'), crimeId: cr.id,
+      charge: CRIME_NOUN[cr.id] || 'a crime', year: S.year, month: S.month,
+      country: S.country, status: 'charged', lawyer: false, outcome: null,
+      baseFine: price.baseFine, lawyerFee: price.lawyerFee, bail: price.bail,
+      ladderMonths: price.months, priors: price.priors };
+    S.legal.cases.push(kase);
+    queueScene(S, buildChargeScene(S, kase), true);
     return { ok: false, msg: `Arrested and charged with ${CRIME_NOUN[cr.id] || 'a crime'}. Decide how to face it.` };
   } else {
     /* The haul is what the crime takes off the victim, never a share of a salary. A crime that
@@ -5510,6 +5680,12 @@ export function adoptCompanionPet(S, petId, customName = '') {
   /* The button has always locked under 18 (the family decides about a
      pet in their home); the engine now refuses the same way. */
   if (S.player.age < 18) return { ok: false, msg: 'Adopt your own pet from 18. Until then the family decides about a pet in their home.' };
+  /* Weak23-C: an animal needs a home and a person in it. Adoption
+     went through in a prison cell, on the street and into a care
+     home, and the upkeep and happiness ran as if nothing differed. */
+  if (isInJail(S)) return { ok: false, msg: 'You cannot adopt an animal while you are inside. The shelter will still be there when you are out.' };
+  if (['homeless', 'street', 'none'].includes(String(S.housing?.mode || ''))) return { ok: false, msg: 'You have no home to bring an animal to. Get housed first, then adopt.' };
+  if (S.oldAgeCare?.kind === 'care_home') return { ok: false, msg: 'The care home does not take residents\' pets. An animal already with family at home stays theirs to care for.' };
   if (S.pets.length >= 4) return { ok: false, msg: 'Your household already cares for 4 animals.' };
   /* Weak20-D: a surrendered animal is on the shelter's record. Adopting
      again at once would turn rehoming into a free swap; the modelled
@@ -5609,7 +5785,13 @@ export function oldAgeCareQuote(S) {
   const candidates = [...(S.relations.spouseIds || []), ...(S.relations.childIds || []), ...(S.relations.siblingIds || [])]
     .map(id => S.people?.[id])
     .filter(x => x?.alive && x.age >= 18 && (x.residenceCountry || S.country) === S.country)
-    .map(x => ({ person: x, capacity: familyCarerCapacity(x) }));
+    /* Weak23-C: a separated spouse is not daily care. The basket and
+       the IVF door already exclude a separated spouse; the care quote
+       offered one free, at full capacity, for ever. The block is
+       named, not hidden, so the card can say why. */
+    .map(x => ({ person: x, capacity: x.relationshipProgress?.stage === 'separated'
+      ? { level: 'none', age: x.age, health: Number(x.vitals?.health ?? 70), reason: 'you are separated, so daily care from them is not on offer' }
+      : familyCarerCapacity(x) }));
   const able = candidates.filter(c => c.capacity.level !== 'none')
     .sort((a, b) => (a.capacity.level === 'full' ? 0 : 1) - (b.capacity.level === 'full' ? 0 : 1))[0];
   const blocked = !able && candidates.length ? candidates[0] : null;
@@ -5643,9 +5825,29 @@ export function oldAgeCareQuote(S) {
 function careBreakdownWords(S, breakdown) {
   return (breakdown || []).map(p => `${p.label} ${formatMoney(p.amount, S.country)}`).join(', ');
 }
+/* Weak23-C: family actually living in the home, the same shape the
+   settlement's rent rule reads — a spouse who is not separated, an
+   adult child resident, or minor children eating here. */
+function familyAtHome(S) {
+  const spouseHome = (S.relations?.spouseIds || [])
+    .map(id => S.people?.[id])
+    .some(sp => sp && sp.alive && sp.relationshipProgress?.stage !== 'separated' && sp.residenceCountry === S.country);
+  return spouseHome || residentAdultChildren(S).length > 0 || childFoodEquivalent(S) > 0;
+}
 export function chooseOldAgeCare(S, kind) {
   const q = oldAgeCareQuote(S);
   if (!q.eligible) return { ok: false, msg: 'Care plans open at 65, or sooner for an adult whose health falls below 40%.' };
+  /* Weak23-C: no care arrangement is chosen from a cell, a home carer
+     needs a home to come to, and a pet cannot be left alone in the
+     empty house when its person moves into a care home — rehome it
+     first, or family at home keep it. Ending care stays open. */
+  if (kind !== 'none' && isInJail(S)) return { ok: false, msg: 'Care arrangements wait until you are out. Inside, the prison houses and feeds you.' };
+  if (kind === 'home_carer' && ['homeless', 'street', 'none'].includes(String(S.housing?.mode || '')))
+    return { ok: false, msg: 'A home carer comes to a home, and you have none just now. Choose family care or a care home.' };
+  if (kind === 'care_home' && (S.pets || []).length && !familyAtHome(S)) {
+    const names = S.pets.map(p => p.name).join(', ');
+    return { ok: false, msg: `${names} cannot come to the care home and nobody is at home to care for ${S.pets.length === 1 ? 'the animal' : 'them'}. Rehome ${S.pets.length === 1 ? 'the animal' : 'them'} via the shelter first, on the Pets screen.` };
+  }
   if (kind === 'none') {
     /* Weak14-A: ending care that does not exist journalled a change
        that never happened, as often as it was pressed. */
@@ -5683,6 +5885,18 @@ export function chooseOldAgeCare(S, kind) {
 export function tickOldAgeCareMonthly(S) {
   const care = S.oldAgeCare;
   if (!care) return;
+  /* Weak23-C: inside, the state houses and feeds you. The care fee
+     and the family visits pause rather than billing full board on
+     top of a cell; the arrangement stands and resumes on release.
+     Journalled once per spell inside. */
+  if (isInJail(S)) {
+    if (!care.jailPaused) {
+      care.jailPaused = true;
+      recordJournal(S, 'Your care arrangement is paused while you are inside, so no care fee is charged. It resumes when you are out.', 'health');
+    }
+    return;
+  }
+  care.jailPaused = false;
   if (care.kind === 'family') {
     const carer = S.people?.[care.carerId];
     if (!carer?.alive) {
@@ -5696,6 +5910,13 @@ export function tickOldAgeCareMonthly(S) {
     if ((carer.residenceCountry || S.country) !== S.country) {
       S.oldAgeCare = null;
       recordJournal(S, `${carer.firstName || 'Your family carer'} no longer lives in this country, so the daily family care has ended. Choose a new arrangement on the Medical tab.`, 'health');
+      return;
+    }
+    /* Weak23-C: separation ends daily care from that spouse, the same
+       rule the quote now uses to offer it. */
+    if (carer.relationshipProgress?.stage === 'separated') {
+      S.oldAgeCare = null;
+      recordJournal(S, `You and ${carer.firstName || 'your spouse'} are separated, so the daily family care has ended. Choose a new arrangement on the Medical tab.`, 'health');
       return;
     }
     /* Weak20-D: capacity is re-read every month. A carer who turns 85
