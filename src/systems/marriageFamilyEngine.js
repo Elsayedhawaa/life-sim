@@ -3,7 +3,7 @@ import {parentingGate,applyParentingSession,inheritNewborn} from './childDevelop
 import {courtshipState,tickCourtship,answerEndingMessage,courtshipAction,courtshipCompatibility} from './courtshipLife.js';
 import{tickSpouseAutonomy,spouseMind}from './spouseAutonomy.js';
 import{ensureTryingBySpouse,tryingWithSpouse,setTryingWithSpouse,clearAllTrying}from './personMind.js';
-import{fileFamilyCase,tickRelationshipProgression}from './relationshipProgression.js';
+import{fileFamilyCase,tickRelationshipProgression,divorceGroundsFor}from './relationshipProgression.js';
 import {recordMarriageAssets,settleGameDivorce,divorceChildren,divorceBuyoutRequired} from './divorceModel.js';
 /* ============================================================================
    World Life 2.0 — Cultural Courtship, Marriage Contracts, Children & Divorce
@@ -264,6 +264,12 @@ export function moveInTogetherCohabitation(S) {
   if (monthsDating != null && monthsDating < 3) {
     return { ok: false, msg: `You have only been seeing ${partner.firstName} for ${monthsDating} month${monthsDating === 1 ? '' : 's'}. Give it at least 3 months before moving in together.` };
   }
+  /* Weak22-A: a partner who knows about an active affair does not move
+     in on top of it. The affair must end first; the record stays. */
+  const knownAffair = S.relationshipIntegrity?.playerAffair;
+  if (knownAffair && knownAffair.status !== 'ended' && (knownAffair.knownBy || []).includes(partner.id)) {
+    return { ok: false, msg: `${partner.firstName} knows about the affair and will not move in while it continues. End it first.` };
+  }
   if ((partner.rel?.affection ?? 0) < 55 || (partner.rel?.trust ?? 0) < 50) {
     return { ok: false, msg: `${partner.firstName} is not ready to move in together. Spend time together first.` };
   }
@@ -491,6 +497,12 @@ export function proposalGate(S, partner) {
     && ((partner.spouseIds || []).some(id => id !== 'player' && S.people[id]?.alive)
       || (partner.spouseId && partner.spouseId !== 'player'))) {
     return { ok: false, reason: `${partner.firstName} is married to someone else. There is no proposal to make.` };
+  }
+  /* Weak22-A: a partner who knows about an active affair does not accept
+     a proposal on top of it, and the button locks with the same sentence. */
+  const knownAffair = S.relationshipIntegrity?.playerAffair;
+  if (knownAffair && knownAffair.status !== 'ended' && (knownAffair.knownBy || []).includes(partner.id)) {
+    return { ok: false, reason: `${partner.firstName} knows about the affair. End it and rebuild trust before proposing.` };
   }
   const nowAbs = S.year * 12 + (S.month || 1);
   const couple = getCoupleForSpouse(S, partner.id);
@@ -857,6 +869,15 @@ export function engagementConsentStanding(S) {
   add('resentment', resentment >= 75 ? 3 : resentment >= 55 ? 2 : resentment >= 40 ? 1 : 0,
     `resentment between you stands at ${Math.round(resentment)}`);
   if (respect < 35) add('respect', 1, `${partner.firstName}'s respect has fallen to ${Math.round(respect)}`);
+  /* Weak22-A: a known affair is its own strain on consent, read from the
+     affair record — heavier while it continues, lighter once ended. */
+  const affairRec = S.relationshipIntegrity?.playerAffair;
+  if (affairRec && (affairRec.knownBy || []).includes(partner.id)) {
+    add('betrayal', affairRec.status === 'ended' ? 3 : 6,
+      affairRec.status === 'ended'
+        ? 'the affair is over, but it happened during this engagement'
+        : 'the affair is known and has not ended');
+  }
 
   /* History: what the record remembers, plus plans put off and months apart. */
   const badMemories = (rel.memories || []).filter(m => ENGAGEMENT_NEGATIVE_MEMORIES.has(m.kind));
@@ -1547,6 +1568,11 @@ export function celebrateWedding(S, venueId = null, opts = {}) {
      cancelling here charges no venue, Mahr or home setup. */
   const consent = tickEngagementConsent(S, { erode: false });
   if (consent?.cancelled) return { ok: false, msg: consent.line };
+  /* Weak22-A: no wedding on top of a known, continuing affair. */
+  const knownAffair = S.relationshipIntegrity?.playerAffair;
+  if (knownAffair && knownAffair.status !== 'ended' && (knownAffair.knownBy || []).includes(partner.id)) {
+    return { ok: false, msg: `${partner.firstName} knows about the affair and will not marry you while it continues. End it first.` };
+  }
   const engCouple = getCoupleForSpouse(S, partner.id);
   const engSince = engCouple?.engagementStartedAt || (engCouple?.stage === 'engaged' ? engCouple.stageSince : null);
   if (engSince) {
@@ -2351,7 +2377,7 @@ export function initiateDivorce(S, spouseId = null, mode = 'standard', options =
       ? 'England and Wales divorce: the court divides by needs and fairness, not by an automatic half of everything. This game settlement models that as: homes bought after the wedding, cars and cash gains split 50/50 after debts unless a signed prenup says otherwise. Sell,'
       : planMahr
       ? 'This marriage contract carries mahr: deferred mahr still owed is settled on its own, and property stays separate except what you own together. Sell,'
-      : (planPrenup?'This agreement, not law everywhere. Your signed prenup is on the marriage record: separate assets stay separate under it, and this settlement reads it. Sell,':'This agreement, not law everywhere. No prenup on the marriage record: this game settlement splits homes bought after the wedding (even abroad), cars and cash gains 50/50 after debts. Sell,'))+' or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split.'+(planMahr?' Deferred mahr still owed is settled on its own.':'')+' Child support runs to the age limit for that country'+(S.country==='gbr'?' (past 16 only in qualifying education)':'')+'; late payments stay owed. Cheating adds no money penalty.'+` Mediation before filing is modelled at ${formatMoney(mediationFee,S.country)}: it files nothing, and whether it softens anything is on the two of you.`,choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}},{label:`Try mediation before filing · ${formatMoney(mediationFee,S.country)}`,available:st=>!mediationRecent&&st.money.cash>=mediationFee,lockReason:st=>mediationRecent?`You already tried mediation with ${spouse.firstName} within the last year. Filing or pausing are the honest options now.`:`Mediation is ${formatMoney(mediationFee,S.country)} and you hold ${formatMoney(st.money.cash,S.country)} in cash.`,effect:st=>{const sp=st.people[targetId];if(!sp||mediationRecent||st.money.cash<mediationFee)return;walletMove(st,-mediationFee,`Mediation with ${sp.firstName} before any divorce filing`,'family');st.marriage.mediationAttempts??=[];st.marriage.mediationAttempts.push({spouseId:targetId,year:st.year,month:st.month,fee:mediationFee,outcome:'filing_paused'});if(sp.rel){sp.rel.resentment=clamp(sp.rel.resentment-5);}st.player.vitals.stress=clamp(st.player.vitals.stress+3);rememberDeed(st,sp,'supported_crisis',`You paid for mediation with ${sp.firstName} before filing anything, and sat through the hard conversation.`,{trust:4,affection:3});recordJournal(st,`You paid ${formatMoney(mediationFee,st.country)} for mediation with ${sp.firstName} and filed nothing. The marriage is not fixed and not ended; the conversation was hard, and ${sp.firstName} knows you showed up for it.`,'family');}}]},true);
+      : (planPrenup?'This agreement, not law everywhere. Your signed prenup is on the marriage record: separate assets stay separate under it, and this settlement reads it. Sell,':'This agreement, not law everywhere. No prenup on the marriage record: this game settlement splits homes bought after the wedding (even abroad), cars and cash gains 50/50 after debts. Sell,'))+' or agree a paid buyout to keep a home or car. Things owned before the wedding stay separate; old marriages with no list count homes and cars as shared. Legal fees apply. Investment gains, your share of a new business and paid-in private pension growth split as they are. Your company share follows any agreement you both accepted, baseline protection if none. State pension is not split.'+(planMahr?' Deferred mahr still owed is settled on its own.':'')+' Child support runs to the age limit for that country'+(S.country==='gbr'?' (past 16 only in qualifying education)':'')+'; late payments stay owed. Cheating adds no money penalty. Grounds on the record: '+divorceGroundsFor(S,targetId).map(g=>g.label).join(' ')+` Mediation before filing is modelled at ${formatMoney(mediationFee,S.country)}: it files nothing, and whether it softens anything is on the two of you.`,choices:[...((children.length?['shared','player','spouse','contest']:['shared']).map(c=>({label:c==='contest'?'Fight over who the children live with (higher legal fees; best-interest review)':`Proceed: ${children.length?c+' who the children live with':'dividing what you own, no young children'}`,effect:st=>initiateDivorce(st,targetId,mode,{confirmed:true,staged:true,assetMode:options.assetMode||'sell',custody:c==='contest'?'shared':c,contested:c==='contest'})}))),{label:'Pause, do not file',effect:()=>{}},{label:`Try mediation before filing · ${formatMoney(mediationFee,S.country)}`,available:st=>!mediationRecent&&st.money.cash>=mediationFee,lockReason:st=>mediationRecent?`You already tried mediation with ${spouse.firstName} within the last year. Filing or pausing are the honest options now.`:`Mediation is ${formatMoney(mediationFee,S.country)} and you hold ${formatMoney(st.money.cash,S.country)} in cash.`,effect:st=>{const sp=st.people[targetId];if(!sp||mediationRecent||st.money.cash<mediationFee)return;walletMove(st,-mediationFee,`Mediation with ${sp.firstName} before any divorce filing`,'family');st.marriage.mediationAttempts??=[];st.marriage.mediationAttempts.push({spouseId:targetId,year:st.year,month:st.month,fee:mediationFee,outcome:'filing_paused'});if(sp.rel){sp.rel.resentment=clamp(sp.rel.resentment-5);}st.player.vitals.stress=clamp(st.player.vitals.stress+3);rememberDeed(st,sp,'supported_crisis',`You paid for mediation with ${sp.firstName} before filing anything, and sat through the hard conversation.`,{trust:4,affection:3});recordJournal(st,`You paid ${formatMoney(mediationFee,st.country)} for mediation with ${sp.firstName} and filed nothing. The marriage is not fixed and not ended; the conversation was hard, and ${sp.firstName} knows you showed up for it.`,'family');}}]},true);
     return {ok:true,msg:'Review the agreement and where the children live.'};
   }
 

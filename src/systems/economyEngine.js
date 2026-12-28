@@ -31,7 +31,7 @@ import { SUBSCRIPTION_KINDS } from './leisureLife.js';
 import { lifePolicy, settleDisabilityBenefit } from './insuranceCompletion.js';
 /* Weak17-D: reputation decay, sponsor pause and the council
    allowance read the one civic owner. */
-import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue } from './civicLife.js';
+import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue, ensureCreatorPaper, sponsorWithholdReason, tickSponsorContract } from './civicLife.js';
 /* ============================================================================
    World Life 2.0 — Household Economy, Banking, Gold, Real Estate & Cars Engine
    Exact monthly accounting, progressive taxes, inflation-linked CDs, physical
@@ -844,7 +844,10 @@ export function creatorSilentMonths(S) {
 export function creatorIncomeCountedLocal(S) {
   const income = Math.max(0, Number(S?.creatorChannel?.monthlyIncomeLocal) || 0);
   const silent = creatorSilentMonths(S);
-  if (sponsorsPaused(S)) return 0;
+  /* Weak22-D: a bank counts only money that can land — not a
+     scandal pause, not a cell, not missing licence or tax
+     registration, not a status with no work rights. */
+  if (sponsorWithholdReason(S)) return 0;
   return silent != null && silent > 3 ? 0 : income;
 }
 
@@ -1602,10 +1605,46 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     }
   }
   if (S.creatorChannel && !sponsorsPaused(S)) S.creatorChannel.sponsorsPaused = false;
-  if (S.creatorChannel && S.creatorChannel.monthlyIncomeLocal > 0) {
-    summary.income += S.creatorChannel.monthlyIncomeLocal;
-    if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Creator channel income', amount: S.creatorChannel.monthlyIncomeLocal });
-    d += S.creatorChannel.monthlyIncomeLocal;
+  /* Weak22-D: sponsorship is a contract, and money that cannot
+     land does not land. The owner (civicLife) ticks the contract:
+     the first paid month signs it, a scandal / cell / missing
+     licence or tax registration / no work rights / a silent
+     channel pauses it, three paused months breach it with a
+     clawback charged here as one named line, and a clean term
+     renews. A channel already earning keeps the paper it is
+     deemed to hold (ensureCreatorPaper). */
+  if (S.creatorChannel && (S.creatorChannel.monthlyIncomeLocal > 0 || S.creatorChannel.sponsorContract)) {
+    ensureCreatorPaper(S);
+    const tick = tickSponsorContract(S, { silentMonths: creatorSilentMonths(S) });
+    const niche = S.creatorChannel.niche || 'creator channel';
+    if (tick.formed)
+      recordJournal(S, `A sponsor signed your ${niche} for six months at ${formatMoney(tick.formed.rateLocal, S.country)}/month (modelled). Paused months count against the contract; three end it with a clawback.`, 'career');
+    if (tick.renewed)
+      recordJournal(S, `Your sponsor renewed the ${niche} contract for six months at ${formatMoney(tick.renewed.rateLocal, S.country)}/month (modelled).`, 'career');
+    if (tick.ended?.breach) {
+      recordJournal(S, `Your sponsor ended the ${niche} contract after three paused months and clawed back ${formatMoney(tick.breachClawbackLocal, S.country)} (modelled). ${tick.pausedReason}`, 'career');
+      if (tick.breachClawbackLocal > 0) {
+        summary.income -= tick.breachClawbackLocal;
+        if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Sponsor contract breach clawback', amount: -tick.breachClawbackLocal });
+        d -= tick.breachClawbackLocal;
+      }
+    } else if (tick.ended?.moved) {
+      recordJournal(S, `Your sponsor contract for the ${niche} ended with the move: the sponsor had bought the audience in the country you left (modelled).`, 'career');
+    } else if (tick.ended) {
+      recordJournal(S, `Your sponsor contract for the ${niche} ran out while payments were paused and was not renewed (modelled).`, 'career');
+    }
+    if (tick.payable && S.creatorChannel.monthlyIncomeLocal > 0) {
+      summary.income += S.creatorChannel.monthlyIncomeLocal;
+      if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Creator channel income', amount: S.creatorChannel.monthlyIncomeLocal });
+      d += S.creatorChannel.monthlyIncomeLocal;
+      S.creatorChannel.sponsorWithholdJournalled = null;
+    } else if (tick.pausedReason && S.creatorChannel.monthlyIncomeLocal > 0
+        && !sponsorsPaused(S)
+        && S.creatorChannel.sponsorWithholdJournalled !== tick.pausedReason) {
+      /* The scandal pause already journals its own sentence above. */
+      S.creatorChannel.sponsorWithholdJournalled = tick.pausedReason;
+      recordJournal(S, `${tick.pausedReason} Your ${niche} sponsorship of ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month did not land this month.`, 'career');
+    }
   }
   /* Weak17-D: the council allowance, in the money of the country
      that elected it, until the term ends (civicLife). */

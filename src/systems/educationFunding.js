@@ -5,7 +5,7 @@ import {recordJournal,recordJournalCapped,walletMove,queueScene,nextId} from '..
 import {formatMoney,COUNTRY_IDS,getCountry} from '../data/countries.js';
 import {getUniversitiesFor,getSchoolsFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
-import {narrativeLoanQuote,studentLoanOpen,enrolmentKey,studentLoanMonthlyPayment} from './narrativeLoans.js';
+import {narrativeLoanQuote,studentLoanOpen,enrolmentKey,postgradKey,studentLoanMonthlyPayment} from './narrativeLoans.js';
 import {SCHOOL_INTAKE_MONTH,nextIntake,schoolPlaceOpensNow} from './schoolCalendar.js';
 import {childSchoolStage,stageSchoolFits,schoolGenderFits,parentsWording} from '../core/stateTruth.js';
 
@@ -198,6 +198,22 @@ export function settleLoanOnWithdrawal(S,u){
  loan.balance=consumed;loan.amount=Math.min(loan.amount||consumed,consumed);
  loan.monthlyPayment=studentLoanMonthlyPayment(consumed);
  recordJournal(S,`You left ${u.name} after starting ${yearsUsed} of ${u.totalYears} years, so ${formatMoney(returned,loan.country||S.country)} of unused university fees went back to the lender. ${formatMoney(consumed,loan.country||S.country)} stays owed for the years you started, and payments now begin.`,'money');
+ return returned;
+}
+export function settlePostgradLoanOnWithdrawal(S,p){
+ if(!p||!(p.funding==='loan'||p.paidBy==='a student loan'))return 0;
+ const loan=(S.money.loans||[]).find(l=>l.narrativeKind==='student'&&l.deferredPostgradFor===postgradKey(p));
+ if(!loan)return 0;
+ const totalYears=Math.max(1,Math.ceil((Number(p.totalMonths)||12)/12));
+ const yearsUsed=Math.min(totalYears,Math.max(1,Math.ceil((Number(p.elapsedMonths)||0)/12)));
+ const annual=Number(p.annualDest)||Math.round((Number(p.feePaid)||0)/totalYears);
+ const consumed=Math.round(convertCurrency(annual*yearsUsed,p.country||S.country,loan.country||S.country,S.year));
+ loan.deferredPostgrad=false;loan.deferredEducation=false;delete loan.deferredPostgradFor;
+ if(!(loan.balance>consumed))return 0;
+ const returned=loan.balance-consumed;
+ loan.balance=consumed;loan.amount=Math.min(loan.amount||consumed,consumed);
+ loan.monthlyPayment=studentLoanMonthlyPayment(consumed);
+ recordJournal(S,`You left ${p.label} after starting ${yearsUsed} of ${totalYears} years, so ${formatMoney(returned,loan.country||S.country)} of unused fees went back to the lender. ${formatMoney(consumed,loan.country||S.country)} stays owed for the years you started, and payments now begin.`,'money');
  return returned;
 }
 export function buildScholarshipEndedScene(S){

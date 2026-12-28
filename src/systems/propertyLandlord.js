@@ -59,7 +59,7 @@ import { specType, specHouseholds, SHOP_TRADES, districtStanding, PERMIT_MODEL, 
 import { setPropertyValueLocal } from './propertyValue.js';
 import { closePlayerLease } from './playerTenancy.js';
 import {
-  evictionLawFor, rentRaiseCapPct, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
+  evictionLawFor, leaseNoticeMonthsFor, rentRaiseCapPct, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
 } from '../data/propertyLandlordData.js';
 
 /* ------------------------------------------------------------------ *
@@ -207,6 +207,13 @@ export function isShopOrOffice(prop) {
   return !!prop && (prop.kind === 'shop' || prop.kind === 'office'
     || prop.shape === 'shop' || prop.shape === 'office'
     || prop.spec?.typeId === 'office_building');
+}
+/* Weak22-C: the notice THIS lease carries — commercial months for a
+   shop or office, residential months for a home, from the one owner
+   in propertyLandlordData.js. Every quote (button, scene, refusal)
+   and every charge (notice countdown, court months) reads it here. */
+export function leaseNoticeMonths(S, prop) {
+  return leaseNoticeMonthsFor(prop?.country || S.country, S.year, isShopOrOffice(prop));
 }
 export function propertyChargesForMonth(S, prop) {
   const ins = normalizePropertyInsurance(S, prop);
@@ -1677,11 +1684,11 @@ export function tickLandlordMonth(S, prop, rentInForceNative) {
       key: `tenant_job_${prop.id}_${S.year}_${S.month}`,
       category: 'money',
       title: `Your tenant lost their job. ${prop.name}`,
-      text: `${t.name} (${t.jobTitle} at ${t.employer}) lost their job and cannot pay the ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} monthly rent in full. They owe nothing yet, but next month's rent will fall short. Giving them time costs you the shortfall each month; forcing out costs ${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country, S.year).costRentMonths), S.country)} in court costs and takes ${evictionLawFor(prop.country || S.country, S.year).noticeMonths + evictionLawFor(prop.country || S.country, S.year).courtMonths} months, during which they pay nothing.`,
+      text: `${t.name} (${t.jobTitle} at ${t.employer}) lost their job and cannot pay the ${formatMoney(effectiveMonthlyRentLocal(S, prop), S.country)} monthly rent in full. They owe nothing yet, but next month's rent will fall short. Giving them time costs you the shortfall each month; forcing out costs ${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country, S.year).costRentMonths), S.country)} in court costs and takes ${leaseNoticeMonths(S, prop) + evictionLawFor(prop.country || S.country, S.year).courtMonths} months, during which they pay nothing.`,
       choices: [
         { label: 'Give them 3 months to find work (they pay what they can; you cover the shortfall)', effect: () => giveTenantTime(S, prop.id) },
         { label: 'Give them 1 month to find work, then decide again', effect: () => giveTenantTime(S, prop.id, 1) },
-        { label: `Start forcing out (${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country, S.year).costRentMonths), S.country)}, ${evictionLawFor(prop.country || S.country, S.year).noticeMonths + evictionLawFor(prop.country || S.country, S.year).courtMonths} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) }
+        { label: `Start forcing out (${formatMoney(Math.round(effectiveMonthlyRentLocal(S, prop) * evictionLawFor(prop.country || S.country, S.year).costRentMonths), S.country)}, ${leaseNoticeMonths(S, prop) + evictionLawFor(prop.country || S.country, S.year).courtMonths} months, no rent while it runs)`, effect: () => startEviction(S, prop.id) }
       ]
     },{kind:'job',propId:prop.id,tenantId:t.personId}));
   }
@@ -2506,7 +2513,7 @@ export function writeOffArrears(S, propId) {
    reconcile all build through here. */
 export function arrearsSceneParts(S, prop, t) {
   const law = evictionLawFor(prop.country || S.country, S.year);
-  const months = law.noticeMonths + law.courtMonths;
+  const months = leaseNoticeMonths(S, prop) + law.courtMonths;
   const cost = Math.round(effectiveMonthlyRentLocal(S, prop) * law.costRentMonths);
   const owedLocal = tenantArrearsLocal(S, prop, t);
   const owed = formatMoney(owedLocal, S.country);
@@ -2592,11 +2599,11 @@ export function startEviction(S, propId) {
      grounds the game models; ending a paying tenancy is the notice
      route, with its own months. */
   if (!L.tenant.jobLost && !(tenantArrearsLocal(S, prop, L.tenant) > 0)) {
-    const law0 = evictionLawFor(prop.country || S.country, S.year);
-    return { ok: false, msg: `${L.tenant.name} owes no rent and has a job, so there are no grounds to force them out of ${prop.name}. Give notice instead: ${law0.noticeMonths} month${law0.noticeMonths === 1 ? '' : 's'} here, rent still due until they go. Nothing was charged.` };
+    const notice0 = leaseNoticeMonths(S, prop);
+    return { ok: false, msg: `${L.tenant.name} owes no rent and has a job, so there are no grounds to force them out of ${prop.name}. Give notice instead: ${notice0} month${notice0 === 1 ? '' : 's'} here${isShopOrOffice(prop) ? ' for a commercial lease (modelled estimate)' : ''}, rent still due until they go. Nothing was charged.` };
   }
   const law = evictionLawFor(prop.country || S.country, S.year);
-  const months = law.noticeMonths + law.courtMonths;
+  const months = leaseNoticeMonths(S, prop) + law.courtMonths;
   const rentLocal = effectiveMonthlyRentLocal(S, prop);
   const cost = Math.round(rentLocal * law.costRentMonths);
   if ((Number(S.money?.cash) || 0) < cost) {
@@ -2823,14 +2830,14 @@ export function endTenancy(S, prop, reason = 'left') {
       const left = Math.max(1, Math.round(Number(L.noticeToLeave.monthsLeft) || 1));
       return { ok: false, notice: true, msg: `${name} already has notice to leave ${prop.name}: ${left} month${left === 1 ? '' : 's'} left, rent still due until they go. Nothing was changed.` };
     }
-    const law = evictionLawFor(prop.country || S.country, S.year);
-    const months = Math.max(1, Math.min(Math.round(law.noticeMonths) || 1, Math.round(Number(L.lease.monthsLeft))));
+    const commercial = isShopOrOffice(prop);
+    const months = Math.max(1, Math.min(leaseNoticeMonths(S, prop), Math.round(Number(L.lease.monthsLeft))));
     L.noticeToLeave = { monthsLeft: months, months, reason, offMarket: /took it off/.test(String(reason)),
       givenYear: S.year, givenMonth: S.month };
     t.relationship = clamp(t.relationship - 10);
-    recordJournal(S, `You gave ${name} notice to leave ${prop.name}: ${months} month${months === 1 ? "'s" : "s'"} notice, the notice period here (modelled estimate). Rent is still due until they go, and the deposit is settled when they leave.`, 'housing');
-    return { ok: true, notice: true, noticeMonths: months,
-      msg: `${name} has ${months} month${months === 1 ? "'s" : "s'"} notice to leave ${prop.name}. Rent is still due until they go; the deposit is settled when they leave.` };
+    recordJournal(S, `You gave ${name} notice to leave ${prop.name}: ${months} month${months === 1 ? "'s" : "s'"} notice, the ${commercial ? 'commercial lease notice period here, longer than a home gets' : 'notice period here'} (modelled estimate). Rent is still due until they go, and the deposit is settled when they leave.`, 'housing');
+    return { ok: true, notice: true, noticeMonths: months, commercial,
+      msg: `${name} has ${months} month${months === 1 ? "'s" : "s'"} notice to leave ${prop.name}${commercial ? ', the commercial lease notice (modelled estimate)' : ''}. Rent is still due until they go; the deposit is settled when they leave.` };
   }
   L.noticeToLeave = null;
   const deductions = (L.damage || [])
@@ -3745,7 +3752,9 @@ export function landlordSummary(S, prop) {
     rentLocal: effectiveMonthlyRentLocal(S, prop),
     rentNet: rentNetOfManagement(S, prop),
     market,
-    law: evictionLawFor(prop.country || S.country, S.year)
+    commercial: isShopOrOffice(prop),
+    noticeMonths: leaseNoticeMonths(S, prop),
+    law: { ...evictionLawFor(prop.country || S.country, S.year), noticeMonths: leaseNoticeMonths(S, prop) }
   };
 }
 

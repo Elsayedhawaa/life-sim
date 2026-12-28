@@ -39,7 +39,9 @@ export function snapshotMajor(S) {
     const p = S.people?.[id];
     spouses[id] = { stage: p?.relationshipProgress?.stage || 'together', affair: p?.relationshipProgress?.affair?.status || null, court: !!p?.relationshipProgress?.courtCase };
   }
+  const pa = S.relationshipIntegrity?.playerAffair;
   return {
+    playerAffair: pa ? { status: pa.status, personId: pa.personId, known: (pa.knownBy || []).length } : null,
     promoAt: S.career?.lastPromotion?.at ?? null,
     hadJob: !!(S.career?.employed && S.career?.job),
     job: S.career?.job ? { employer: S.career.job.employer, title: S.career.job.title } : null,
@@ -153,6 +155,9 @@ export function announceMajorChanges(S, before) {
     if (a.affair === 'discovered' && b.affair !== 'discovered') {
       made.push(announce(S, 'affair_discovered', { title: `You Found Out About ${p.firstName}`, text: `You have learned that ${p.firstName} has been having an affair. Trust between you has taken a real hit.`, personId: id, facts: {} }));
     }
+    if (a.affair === 'confessed' && b.affair !== 'confessed') {
+      made.push(announce(S, 'affair_confessed', { title: `${p.firstName} Confessed`, text: `${p.firstName} confessed to an affair. It came from ${p.gender === 'f' ? 'her' : 'him'}, not from evidence. Trust between you has taken a real hit.`, personId: id, facts: {} }));
+    }
     if (a.stage === 'separated' && b.stage !== 'separated') {
       const by = p.relationshipProgress?.separatedBy;
       made.push(announce(S, 'separation', {
@@ -163,6 +168,17 @@ export function announceMajorChanges(S, before) {
     if (a.court && !b.court) {
       made.push(announce(S, 'divorce_filed', { title: 'A Divorce Case Is Open', text: `A divorce case involving ${p.firstName} has been filed.`, personId: id, facts: {} }));
     }
+  }
+  /* Weak22-A: the player's own affair coming out is announced from the
+     record change, like a spouse's. A confession is the player's own act
+     and already answered in the moment, so only discovery interrupts. */
+  if (after.playerAffair?.status === 'discovered' && before.playerAffair?.status !== 'discovered') {
+    const other = S.people?.[after.playerAffair.personId];
+    made.push(announce(S, 'player_affair_discovered', {
+      title: 'The Affair Is Known',
+      text: `Your secret relationship${other ? ` with ${other.firstName}` : ''} has been discovered. The evidence had been building, and now it is known, with everything that follows from that.`,
+      personId: null, facts: {},
+    }));
   }
   if (after.eviction && after.eviction !== before.eviction) {
     const e = S.housing.lastEviction;

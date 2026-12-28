@@ -16,6 +16,8 @@ import { getCountry, countryNameInSentence, formatMoney } from '../data/countrie
 import { eraSalary, convertCurrency } from '../data/economy.js';
 import { registerCertificate } from './professionalLicences.js';
 import { careerHours } from './careerSchedule.js';
+import { chargeFamilyEducation } from './educationFunding.js';
+import { studentLoanMonthlyPayment } from './narrativeLoans.js';
 
 /* ------------------------------------------------------------------ */
 /* Trades catalogue                                                    */
@@ -346,6 +348,38 @@ export function postgradCooldownLine(S, tier) {
     : '';
 }
 
+
+/* Weak22-B: who pays a repeat year or corrections follows who paid
+   for the programme. A loan-funded fee joins the loan, a family-funded
+   fee is charged to the family while their funds cover it, and a
+   scholarship does not cover failing: the award paid the course fee,
+   so the extension is the student's own bill, said in the journal.
+   Returns the journal note naming the payer and the exact amount. */
+function chargePostgradFee(S, p, feeInProgrammeMoney, label) {
+  if (!(feeInProgrammeMoney > 0)) return '';
+  const from = p.country || S.country;
+  const funding = p.funding || (p.paidBy === 'your parents' ? 'family'
+    : p.paidBy === 'a student loan' ? 'loan' : null);
+  const loan = (S.money.loans || []).find(l => l.narrativeKind === 'student'
+    && l.deferredPostgradFor && p.startedMonth != null
+    && l.deferredPostgradFor.startsWith(`${p.tier}|`)
+    && l.deferredPostgradFor.endsWith(`|${p.startedMonth}`));
+  if (loan && (funding === 'loan' || !funding)) {
+    const extra = Math.round(convertCurrency(feeInProgrammeMoney, from, loan.country || S.country, S.year));
+    loan.balance += extra;
+    loan.amount = (loan.amount || 0) + extra;
+    loan.monthlyPayment = studentLoanMonthlyPayment(loan.balance);
+    return ` The ${label === 'repeated year' ? "repeated year's" : label} fees (${formatMoney(extra, loan.country || S.country)}) were added to your student loan.`;
+  }
+  const charge = Math.round(convertCurrency(feeInProgrammeMoney, from, S.country, S.year));
+  if ((funding === 'family' || funding === 'parents') && chargeFamilyEducation(S, charge))
+    return ` Your family paid the ${label} fees (${formatMoney(charge, S.country)}, modelled).`;
+  walletMove(S, -charge, `Postgraduate ${label}: ${p.label}`, 'career');
+  return funding === 'scholarship'
+    ? ` The ${label} costs ${formatMoney(charge, S.country)} (modelled), paid by you: your scholarship paid the course fee, not a repeat or corrections.`
+    : ` The ${label} costs ${formatMoney(charge, S.country)} (modelled ${label === 'repeated year' ? 'extension' : label} fee).`;
+}
+
 /* Monthly postgraduate progression. Decrements the clock, records
    thesis milestones, and reviews standing at each 12-month boundary
    (the final boundary included, before any award). Returns
@@ -375,12 +409,39 @@ export function tickPostgradMonthly(S) {
   for (const m of postgradMilestonePlan(p.tier)) {
     if (m.frac < 1 && p.elapsedMonths >= Math.round(p.totalMonths * m.frac)
         && !p.milestones.includes(m.id)) {
+      /* Weak22-B: the proposal is the entry milestone, but the data
+         and draft milestones are a supervisor sign-off, not a date.
+         Under the 40% warning line the supervisor does not sign;
+         the milestone waits until standing recovers at a review. */
+      if (m.id !== 'proposal' && p.standing < 40) {
+        if (!p.milestoneHeld) {
+          p.milestoneHeld = m.id;
+          recordJournal(S, `Your supervisor has not signed off the next research milestone on your ${p.label}: your standing is ${p.standing}%, under the 40% line, so the work is not yet at the standard to pass it (modelled). It is reviewed again when your standing recovers.`, 'education');
+        }
+        continue;
+      }
       p.milestones.push(m.id);
+      if (p.milestoneHeld === m.id) p.milestoneHeld = null;
       recordJournal(S, `Research milestone on your ${p.label}: ${m.label} (modelled).`, 'education');
     }
   }
   const atBoundary = p.elapsedMonths % 12 === 0 || p.monthsLeft <= 0;
   if (!atBoundary) return 'continuing';
+  /* Weak22-B: corrections are the outcome the quote promised for a
+     final standing of 40-44% — submitting them passes. The old code
+     reviewed standing again after the three months, so coasting
+     through corrections dropped a 44% pass under 40% and turned it
+     into a repeat year the quote never named. */
+  if (p.inCorrections && p.monthsLeft <= 0) {
+    p.inCorrections = false;
+    for (const m of postgradMilestonePlan(p.tier)) {
+      if (!p.milestones.includes(m.id)) {
+        p.milestones.push(m.id);
+        recordJournal(S, `Research milestone on your ${p.label}: ${m.label} (modelled).`, 'education');
+      }
+    }
+    return 'ready';
+  }
   if (p.reviewedAt === p.elapsedMonths && p.monthsLeft > 0) return 'continuing';
   p.reviewedAt = p.elapsedMonths;
   /* Same delta as the undergraduate review, heavy paid work included. */
@@ -409,21 +470,12 @@ export function tickPostgradMonthly(S) {
       p.reviewedAt = p.elapsedMonths;
       p.milestones = p.milestones.filter(id => id === 'proposal');
       const years = Math.max(1, Math.round(p.totalMonths / 12));
-      const extensionFee = p.extensionFee ?? Math.round((p.feePaid || 0) / years);
-      let feeNote = '';
-      const loan = (S.money.loans || []).find(l => l.narrativeKind === 'student'
-        && l.deferredPostgradFor && p.startedMonth != null
-        && l.deferredPostgradFor.endsWith(`|${p.startedMonth}`));
-      if (loan && extensionFee > 0) {
-        const extra = Math.round(convertCurrency(extensionFee, p.country || S.country, loan.country || S.country, S.year));
-        loan.balance += extra;
-        loan.amount = (loan.amount || 0) + extra;
-        feeNote = ` The repeated year's fees (${formatMoney(extra, loan.country || S.country)}) were added to your student loan.`;
-      } else if (extensionFee > 0) {
-        const charge = Math.round(convertCurrency(extensionFee, p.country || S.country, S.country, S.year));
-        walletMove(S, -charge, `Postgraduate repeat year: ${p.label}`, 'career');
-        feeNote = ` The repeated year costs ${formatMoney(charge, S.country)} (modelled extension fee).`;
-      }
+      /* A scholarship-funded programme abroad recorded feePaid 0, so
+         the repeat year was free. The extension is one year of the
+         gross fee: annualDest on an overseas record, else feePaid. */
+      const extensionFee = p.extensionFee
+        ?? (p.annualDest || Math.round((p.feePaid || 0) / years));
+      const feeNote = chargePostgradFee(S, p, extensionFee, 'repeated year');
       recordJournal(S, `You must repeat a year of ${p.label} ${place}: standing under 40% (${p.standing}%) ${p.weakYears >= 2 ? 'two years running' : 'in your final year'}, so the qualification is not awarded yet (modelled).${feeNote}`, 'career');
       return 'continuing';
     }
@@ -436,22 +488,28 @@ export function tickPostgradMonthly(S) {
   }
   if (p.monthsLeft <= 0 && p.standing < 45 && !p.correctionsDone) {
     p.correctionsDone = true;
+    p.inCorrections = true;
     p.elapsedMonths -= 3;
     p.monthsLeft += 3;
     p.reviewedAt = p.elapsedMonths;
     const years = Math.max(1, Math.round(p.totalMonths / 12));
-    const correctionsFee = p.correctionsFee ?? Math.round((p.feePaid || 0) / years / 4);
-    const charge = Math.round(convertCurrency(correctionsFee, p.country || S.country, S.country, S.year));
-    if (charge > 0) walletMove(S, -charge, `Thesis corrections: ${p.label}`, 'career');
-    recordJournal(S, `Your ${p.tier === 'fellowship_phd' ? 'thesis' : 'dissertation'} needs corrections before the award: standing ${p.standing}% is a pass only after three months of corrections (modelled)${charge > 0 ? `, costing ${formatMoney(charge, S.country)}` : ''}.`, 'career');
+    const correctionsFee = p.correctionsFee
+      ?? Math.round((p.annualDest || (p.feePaid || 0) / years) / 4);
+    const feeNote = chargePostgradFee(S, p, correctionsFee, 'corrections');
+    recordJournal(S, `Your ${p.tier === 'fellowship_phd' ? 'thesis' : 'dissertation'} needs corrections before the award: standing ${p.standing}% is a pass only after three months of corrections (modelled).${feeNote}`, 'career');
     return 'continuing';
   }
   if (p.monthsLeft <= 0) {
-    const final = postgradMilestonePlan(p.tier).at(-1);
-    if (!p.milestones.includes(final.id)) {
-      p.milestones.push(final.id);
-      recordJournal(S, `Research milestone on your ${p.label}: ${final.label} (modelled).`, 'education');
+    /* Standing passed the final review, so any supervisor milestone
+       held back while it was weak is signed off before the viva,
+       never after it. */
+    for (const m of postgradMilestonePlan(p.tier)) {
+      if (!p.milestones.includes(m.id)) {
+        p.milestones.push(m.id);
+        recordJournal(S, `Research milestone on your ${p.label}: ${m.label} (modelled).`, 'education');
+      }
     }
+    p.milestoneHeld = null;
     return 'ready';
   }
   return 'continuing';

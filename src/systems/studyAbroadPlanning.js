@@ -8,8 +8,9 @@ import {STUDY_ABROAD_PIPELINES} from '../data/visasAndMarriage.js';
 import {uniSupportsMajor,tansikCutoffFor} from './careerEducationEngine.js';
 import {familyEducationFunds} from './educationFunding.js';
 import {hasFortune,fortuneEducationRoom} from './familyFortune.js';
-import {countryNameInSentence} from '../data/countries.js';
 import {postgradCooldownLine} from './tradesPostgrad.js';
+import {studentLoanOpen} from './narrativeLoans.js';
+import {formatMoney,countryNameInSentence} from '../data/countries.js';
 export const ABROAD_LEVELS=[{id:'bachelor',label:'Bachelor'},{id:'masters',label:"Master's"},{id:'phd',label:'PhD'}];
 export const ABROAD_SUBJECTS=['cs','engineering','business','psychology','law','media','architecture','education'];
 // USD-equivalent illustrative international tuition budgets, not fee quotes.
@@ -32,6 +33,17 @@ export function universityCity(uni){
  return null;
 }
 export function studyAwardKey(S,dest,level){return `${S.year}:${dest}:${level}`;}
+/* Weak22-B era truth: the pipeline names are today's names. A 1970
+   applicant to Britain was not on the Student Route with a CAS, a
+   1990 applicant to Canada had no GIC or PAL, and SEVIS did not
+   exist before 2003. Modelled era labels on the real anchors. */
+export function studyVisaNameFor(dest,year,pipe){
+ if(dest==='gbr')return year>=2020?(pipe?.visaName||'UK Student Route Visa (CAS)'):year>=2009?'UK Tier 4 (General) student visa':'UK student visa';
+ if(dest==='deu')return year>=2020?(pipe?.visaName||'German National Student Visa (§16b)'):year>=2005?'German National Student Visa (§16 AufenthG)':'German student residence permit';
+ if(dest==='usa')return year>=2003?(pipe?.visaName||'US F-1 Student Visa (I-20 & SEVIS)'):'US F-1 Student Visa (I-20)';
+ if(dest==='can')return year>=2024?(pipe?.visaName||'Canadian Study Permit (LOA + PAL + GIC)'):year>=2010?'Canadian study permit (letter of acceptance and GIC proof)':'Canadian study permit (letter of acceptance and proof of funds)';
+ return pipe?.visaName||'Student residence permit';
+}
 export function studyAbroadQuote(S,dest,opts={}){
  const level=opts.level||'bachelor',majorId=opts.majorId||'cs',funding=opts.funding||'self';
  const unis=abroadUniversities(S,dest),uni=unis.find(u=>u.id===opts.uniId)||(!opts.uniId?unis[0]:null);
@@ -43,6 +55,7 @@ export function studyAbroadQuote(S,dest,opts={}){
  else if(!uniSupportsMajor(uni.name,majorId))reason=`${major?majorLabelFor(major,S.year):majorId} is not taught at ${uni.name}. Choose a different subject, or a university that teaches it.`;
  else if(!['self','parents','scholarship','loan'].includes(funding))reason='Choose a funding route.';
  else if(funding==='loan'&&(S.money.loans||[]).some(l=>l.narrativeKind==='student'))reason='You already have a student loan; a second one is not offered.';
+ else if(funding==='loan'&&!studentLoanOpen(S))reason=`There is no student-loan product in ${countryNameInSentence(S.country)} in ${S.year}, so a loan cannot fund this course. Pay from cash, family or a scholarship.`;
  else if(S.player.age<18||!['graduated_high','completed'].includes(S.education.stage))reason='Finish secondary school before studying abroad.';
  else if(S.education.university||S.postgrad?.active)reason='Finish or withdraw from your current course first.';
  else if(S.pendingRelocation)reason='Finish your pending move first.';
@@ -76,7 +89,7 @@ export function studyAbroadQuote(S,dest,opts={}){
  if(!reason&&funding==='scholarship'&&!scholarshipPct)reason='Win the overseas university fees award for this country and level first.';
  const tuitionDest=Math.round(annualDest*(1-scholarshipPct)*(level==='bachelor'?1:years));
  // Maintenance is escrow only where this game models a blocked account.
- const blockedDest=!citizen&&pipe?.blockedAccountKind?livingDest:0;
+ const blockedDest=!citizen&&pipe?.blockedAccountKind&&!(dest==='can'&&S.year<2010)?livingDest:0; /* GIC escrow is a 2010s route; before it, proof of funds was shown, not locked away */
  const costsDest=Math.round(convertCurrency(eraLocalCost(citizen?850:1500,'usa',S.year),'usa',dest,S.year));
  const totalDest=tuitionDest+blockedDest+costsDest;
  const totalPlayer=Math.round(convertCurrency(totalDest,dest,S.country,S.year));
@@ -89,5 +102,8 @@ export function studyAbroadQuote(S,dest,opts={}){
  /* Parents must cover the whole degree plus first-year living proof, not year one alone; the loan route is modelled 6% deferred. */
  const requiredPlayer=Math.max(totalPlayer,proofPlayer+(funding==='parents'&&level==='bachelor'?annualPlayer*(years-1):0));
  if(!reason&&available<requiredPlayer)reason=funding==='parents'?'Your family fund and your parents\' estimated savings do not cover the whole degree plus the first-year living buffer.':'Cash, savings and any student loan do not cover the upfront cost plus first-year living buffer.';
- return {ok:!reason,reason,dest,uni,city,originCountry:S.country,originCity:S.city||null,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?majorLabelFor(major,S.year):majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,requiredPlayer,loanPrincipalPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:pipe?.visaName||'Student residence permit'};
+ const extensionFeeDest=level==='bachelor'?0:annualDest;
+ const correctionsFeeDest=level==='bachelor'?0:Math.round(annualDest/4);
+ const standingLine=level==='bachelor'?'':`Standing is reviewed every year (modelled): ${years===1?'a weak final year repeats the year':`under 40% warns, a second weak year repeats a year`} at ${formatMoney(extensionFeeDest,dest)}, and a third weak year ends the place with no qualification. Research milestones (proposal, data, draft, ${level==='phd'?'viva':'submission'}) must be signed off by your supervisor; a final standing under 45% needs three months of corrections at ${formatMoney(correctionsFeeDest,dest)}. A loan or family funding is asked first for a repeat year or corrections; a scholarship pays the course fee only, so that bill is yours.`;
+ return {ok:!reason,reason,dest,uni,city,extensionFeeDest,correctionsFeeDest,standingLine,originCountry:S.country,originCity:S.city||null,durationMonths:Math.round(years*12),maintenanceDest:livingDest,majorId,majorLabel:major?majorLabelFor(major,S.year):majorId,level,funding,years,annualDest,livingDest,blockedDest,costsDest,tuitionDest,totalDest,totalPlayer,proofPlayer,requiredPlayer,loanPrincipalPlayer,available,scholarshipPct,citizen,feeStatus:citizen?'Citizen domestic fee':'International fee',visaRequired:!citizen,visaName:studyVisaNameFor(dest,S.year,pipe)};
 }
