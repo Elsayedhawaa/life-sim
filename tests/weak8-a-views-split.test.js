@@ -81,8 +81,8 @@ assert.equal(sha(block.join('\n')),
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8551 /* weak23-on-main repin: 8552 -> 8551, wc -l 8550 measured, tabAgeGates leaf out net -1 */ /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
-  'views.js is 8,495 lines plus the trailing newline (base 9,102; main 8,595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
+assert.equal(viewsLines.length, 8530 /* weak24-on-main repin: 8551 -> 8530, wc -l 8529 measured, plotSpecArt leaf out net -21 */ /* weak23-on-main repin: 8552 -> 8551, wc -l 8550 measured, tabAgeGates leaf out net -1 */ /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+  'views.js is 8,529 lines plus the trailing newline (base 9,102; weak24 plotSpecArt leaf out net -21)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,489 lines integrated');
 
 /* Helper behaviour, exactly as on base. */
@@ -123,19 +123,19 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 /* weak17-on-main repin: Life-tab hashes re-measured on candidate (egy 8247ab69 -> 53f19195, gbr 88e5e706 -> 55ace649, usa a4eb2b62 -> 394e43de, jpn unchanged); weak17-d adds the Voting & community card to the adult Life tab, HUD unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'cc68c0c599b1afb0ebb4469a7dd6fe4caa9c80022f9af88dfbf173d6b31f3e3b' /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */,
+    '17a7c01e353a677b33591b99a43886f3ac590ae2171e3ebdd6e91df19f8bc23a' /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */,
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e',
-    '60ad17e140ea4d85eb00e2820d350e0feaef12a1e3d26d002bcd333c6dd78b12'],
+    '20ee909f3a2837ea55dad1152baa714bc7e2d592bd4f0ac85f4ac229e4aefae7'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    '9247b4370d48ea7462df5dcddf5404169fb48668900e94bc787c3d93df168db3',
+    'b9197b0d17374f6cf66e299e72f72cdd20f23ef2b5ee0a8709c2db73b2358ed0',
     'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2',
-    'da9d1d305c5e51b671f216caba00e4e463b04c840bfe90a093b1275563ac824e'],
+    '495add8257b9b2ff039727227868ffe574c85a88b0be545f74a7a6f8cc15ac3f'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    '3f55db1ea5af915a491dd5e48bb65fc9b202bfdbfcba1740c00ec75e6116f971',
+    'abd169266b3100cc2cdfa1e67a19fc3b3531d5b45b76cea3bed99e18b8a82718',
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b',
-    'b1ce3aaa75ee98e203db29ecd4edb4b9ddda30324274f19c3801c2c023b9eea8'],
+    '028314258f7f6ad53084f7c2e32e6171665b98043335ef48583412883b7088fe'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    'c23b0eb972f4aa0506a253640f670ee9ef35fd74339912de92a4b8c7eb08d65f',
+    '659d8d81c8a27ebc50ea7b2d2d844f9bf0eded36c47313984180e37c44b7e0d4',
     'b9ec89ed1804e4447e8514366cec265b34512a2971075d02c19ae6bdfb7e0954' /* weak18-on-main repin: jpn/15 Work tab gains weak18-C IELTS signpost sentence twice */,
     '567e71b3011ee2df8095be6462b897567c03cb8dadb0608443e3d9ea744efff4' /* weak14 declaration: weak12-14 UI copy moved jpn/15 Education render */],
 ];
@@ -222,7 +222,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 347 /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '347 src files (346 on weak22 + weak23 tabAgeGates)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 348 /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,

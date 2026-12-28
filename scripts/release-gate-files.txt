@@ -519,3 +519,8 @@ weak23-b-continue-child.test.js
 weak23-c-eldercare-pets-registration.test.js
 weak23-d-prison-court-legal.test.js
 weak23-e-probes-ui.test.js
+weak24-a-language-citizenship.test.js
+weak24-b-company-residuals.test.js
+weak24-c-retirement-education.test.js
+weak24-d-dynasty-construction.test.js
+weak24-e-probes-ui.test.js
