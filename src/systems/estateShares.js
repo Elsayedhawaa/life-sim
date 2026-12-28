@@ -19,6 +19,7 @@
 
 import { computeNetWorthLocal, netWorthLines } from '../core/schema.js';
 import { convertCurrency, eraLocalCost } from '../data/economy.js';
+import { formatMoney } from '../data/countries.js';
 
 /* Weak9-D: estate/inheritance tax, one owner. Until now only the UK
    paid this tax in the game (40% above an era-scaled 325,000), so a
@@ -337,13 +338,39 @@ export function estateValue(S, deceasedId) {
     const heirs = heirsOf(S, 'player');
     const survivor = heirs?.spouse || null;
     const lookback = giftLookback(S);
+    /* Weak24-C: rolled-up equity-release debt (home, second property
+       and building units alike) is already inside the property lines
+       above; name the total so the estate, net worth and sale quote
+       can be checked against each other. It is capped at each
+       property's value (modelled no-negative-equity), so it never
+       makes the estate owe more than the property is worth. */
+    let equityReleaseDebt = 0;
+    for (const prop of S.housing?.properties || []) {
+      if (!prop) continue;
+      equityReleaseDebt += Math.max(0, Math.round(Number(prop.equityRelease?.balance) || 0));
+      for (const unit of prop.units || []) {
+        equityReleaseDebt += Math.max(0, Math.round(Number(unit?.equityRelease?.balance) || 0));
+      }
+    }
+    /* A bought survivor annuity is not estate money either: it pays
+       the named spouse directly, at the recorded modelled figure. */
+    const paidOut = pen?.paidOut || null;
+    const annuitySurvivor = paidOut?.survivorMonthly > 0 ? {
+      survivorId: paidOut.survivorId || null,
+      survivorName: paidOut.survivorName || (survivor ? (survivor.fullName || survivor.firstName) : null),
+      monthly: Math.round(paidOut.survivorMonthly), pct: paidOut.survivorPct || 50,
+      indexed: !!paidOut.indexed, basis: 'modelled',
+    } : null;
     return { total: net, gross: grossAssets, debts, net, parts, giftsLookback: lookback, country: d.residenceCountry || S.country,
       netWorth: Math.round(computeNetWorthLocal(S)), pensionExcluded: pensionPot,
-      insolvent: net <= 0,
-      survivorPension: (pensionPot > 0 || monthlyPension > 0) ? {
-        pot: pensionPot, monthlyPension,
-        survivorId: survivor?.id || null, survivorName: survivor ? (survivor.fullName || survivor.firstName) : null,
-        note: survivor
+      equityReleaseDebt, insolvent: net <= 0,
+      survivorPension: (pensionPot > 0 || monthlyPension > 0 || annuitySurvivor) ? {
+        pot: pensionPot, monthlyPension, annuitySurvivor,
+        survivorId: annuitySurvivor?.survivorId || survivor?.id || null,
+        survivorName: annuitySurvivor?.survivorName || (survivor ? (survivor.fullName || survivor.firstName) : null),
+        note: annuitySurvivor
+          ? `The pension is not part of the estate. The survivor annuity you bought pays ${annuitySurvivor.survivorName} ${formatMoney(annuitySurvivor.monthly, S.country)} a month for their life${annuitySurvivor.indexed ? ', rising with prices each January' : ''} (modelled ${annuitySurvivor.pct}% of your annuity, taxed as pension income), separate from these shares.`
+          : survivor
           ? `The pension is not part of the estate. ${survivor.fullName || survivor.firstName} may claim a survivor pension under the pension rules, separate from these shares.`
           : 'The pension is not part of the estate and no spouse survives to claim a survivor pension.'
       } : null };

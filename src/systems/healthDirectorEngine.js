@@ -12,7 +12,7 @@ import { closeBondCount } from './closeBond.js';
 import { completedGoalCount } from './goalFacts.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { liquidateFamilyStakeOnDeath } from './familyFortune.js';
-import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId, privateHealthCoverActive } from '../core/schema.js';
+import { createNewLifeState, recordJournal, recordJournalCapped, walletMove, moneyEvent, queueScene, computeNetWorthLocal, newCoupleRecord, syncCoupleToLegacy, MONTH_NAMES, nextId, privateHealthCoverActive, netWorthLines } from '../core/schema.js';
 import { parentsWording, recordCheckup, normalizeConditions, conditionTreated } from '../core/stateTruth.js';
 import { getCountry, countryNameInSentence, formatMoney, aboutMoney } from '../data/countries.js';
 import { scalePropertyValue } from './propertyValue.js';
@@ -942,8 +942,35 @@ export function buildLegacySummary(S) {
   };
 }
 
+
+/* Weak24-D: keeping the family home is a choice with a price, not a
+   free pass and not a forced sale. The home's equity (value less the
+   debt principal on it, the same line the estate record divides) is
+   set against the continuing child's cash share: a share that covers
+   it leaves the rest in cash, a share that does not leaves a buyout
+   owed to the estate for the other heirs' shares. Other heirs,
+   charity and tax are untouched, so the estate divides to the same
+   total either way (modelled). One quote, read by the death page
+   button and charged by the hand-over. */
+export function familyHomeKeepQuote(S, childId) {
+  const child = S?.people?.[childId];
+  const prop = (S?.housing?.properties || []).find(x => x && x.id === S.housing.currentHomeId);
+  if (!child || !prop || prop.rentedOut) return null;
+  const record = buildPlayerEstateRecord(S);
+  if (!record.settlement?.ok) return null;
+  const equity = (netWorthLines(S).find(l => l.id === 'home:' + prop.id) || {}).value || 0;
+  if (!(equity > 0)) return null;
+  const share = ((record.settlement.cashLines || []).find(l => l.id === childId) || { amount: 0 }).amount;
+  return {
+    propertyId: prop.id, name: prop.name || 'The family home', country: S.country,
+    equity, share, cashAfter: Math.max(0, share - equity), buyout: Math.max(0, equity - share),
+    instalmentRemaining: Math.max(0, Number(prop.installmentRemaining) || 0),
+    modelled: true
+  };
+}
+
 /* Generational Dynasty Handoff — Continue Playing as Any Living Child! */
-export function continueAsChild(S, childId) {
+export function continueAsChild(S, childId, opts = {}) {
   const child = S.people[childId];
   /* Weak19-B: the death page offers every living child on the record
      (childIds, parentIds, or the child role), but this guard took only
@@ -962,6 +989,16 @@ export function continueAsChild(S, childId) {
   const gate = record.settlement;
   if (!gate.ok) {
     recordJournal(S, gate.reason, 'money');
+    return null;
+  }
+
+  /* Weak24-D: the keep-the-family-home choice is priced before
+     anything moves, from the same quote the death page printed. A
+     keep asked for where no quote stands refuses whole, with the
+     death page still retryable. */
+  const keepQuote = opts?.keepFamilyHome ? familyHomeKeepQuote(S, childId) : null;
+  if (opts?.keepFamilyHome && !keepQuote) {
+    recordJournal(S, 'The family home cannot be kept on this record: there is no owned family home with equity in it to set against a share.', 'money');
     return null;
   }
 
@@ -1001,7 +1038,11 @@ export function continueAsChild(S, childId) {
      the estate cash pool on the record, so it is never paid twice. */
   const lifePay = S.lifeInsurancePayout;
   const childLifeShare = lifePay?.beneficiaryId === childId ? lifePay.amount : 0;
-  const childCashInDest = Math.round(convertCurrency(perChildCashShare + childLifeShare, S.country, child.residenceCountry, S.year));
+  /* Weak24-D: keeping the home takes its equity out of the cash
+     share (the buyout shortfall becomes a loan below); the life
+     payout is outside the estate and is not touched. */
+  const childEstateCash = keepQuote ? keepQuote.cashAfter : perChildCashShare;
+  const childCashInDest = Math.round(convertCurrency(childEstateCash + childLifeShare, S.country, child.residenceCountry, S.year));
 
   const nextGenHistory = [
     ...(S.dynastyHistory || []),
@@ -1483,6 +1524,90 @@ export function continueAsChild(S, childId) {
     }
   }
 
+  /* Weak24-D: the heir's own home and car are theirs, bought from
+     their own savings, and they carry into the new life as things,
+     not as estate cash. Before this a son with a flat and a car on
+     his record woke up renting with neither, and both values simply
+     vanished. An estate-flagged home or car is part of the family
+     estate, not the heir's own, and does not carry here. Values are
+     the recorded prices, converted once, modelled. */
+  {
+    const ownHome = child.assets?.home && !child.assets.home.estate ? child.assets.home : null;
+    const ownCar = child.assets?.car && !child.assets.car.estate ? child.assets.car : null;
+    if (ownHome && Number(ownHome.price) > 0) {
+      const homeCountry = ownHome.country || nextS.country;
+      const label = ownHome.name || `${ownHome.tier ? ownHome.tier + ' ' : ''}${String(ownHome.kind || 'home').replace(/_/g, ' ')}`;
+      const name = label.replace(/^./, c => c.toUpperCase());
+      const propId = 'prop_own_' + childId;
+      if (!nextS.housing.properties.some(x => x.id === propId)) {
+        nextS.housing.properties.push({
+          id: propId, catalogId: ownHome.id || null, name,
+          shape: ownHome.kind || 'apartment', finishing: null, furnishedRooms: {}, upgrades: [],
+          country: homeCountry, city: homeCountry === nextS.country ? nextS.city : (ownHome.city || null),
+          tier: ownHome.tier || null, rooms: null, areaM2: null, gardenM2: 0, poolM2: 0, terraceM2: 0,
+          courtyardM2: 0, parkingM2: 0, footprintM2: 0, plotM2: 0, outdoorAnnualNative: 0,
+          unitId: null, styleId: null, hasGarden: false, hasPool: false,
+          nativeValue: Math.round(Number(ownHome.price)), fullNativeValue: Math.round(Number(ownHome.price)),
+          valueInPlayerMoney: Math.round(convertCurrency(Number(ownHome.price), homeCountry, nextS.country, S.year)),
+          valueYear: S.year, purchaseYear: ownHome.year || null, boughtYear: ownHome.year || null,
+          nativeMonthlyRent: 0, rentedOut: false, nativeInstallmentRemaining: 0, installmentRemaining: 0,
+          nativeMonthlyInstallment: 0, installmentMarkupShare: 0, monthsLeft: 0, missedMonths: 0,
+          bankLoan: null, coOwners: [], ownershipSharePct: 100, ownAssetCarried: true
+        });
+      }
+      if (child.age >= 18 && homeCountry === nextS.country && !keepQuote) {
+        nextS.housing.mode = 'owned'; nextS.housing.currentHomeId = propId;
+        nextS.housing.currentHomeName = name; nextS.housing.monthlyRent = 0;
+        recordJournal(nextS, `Home is ${child.firstName}'s own ${label}, worth ${formatMoney(Math.round(convertCurrency(Number(ownHome.price), homeCountry, nextS.country, S.year)), nextS.country)} (modelled). It was bought from ${child.gender === 'f' ? 'her' : 'his'} own savings before the death, so it was never part of the estate shares, and no rent is charged for it.`, 'milestone');
+      } else {
+        recordJournal(nextS, `${child.firstName}'s own ${label} in ${getCountry(homeCountry).name}, worth ${formatMoney(Math.round(Number(ownHome.price)), homeCountry)} (modelled), carries over as ${child.gender === 'f' ? 'hers' : 'his'}. It was never part of the estate shares.`, 'milestone');
+      }
+    }
+    if (ownCar && Number(ownCar.price) > 0) {
+      const carCountry = ownCar.country || nextS.country;
+      const carId = 'car_own_' + childId;
+      if (!nextS.cars.some(c => c.id === carId)) {
+        nextS.cars.push({
+          id: carId, catalogId: ownCar.id || null, name: ownCar.name || 'Car',
+          tier: null, class: null, body: null, colorHex: '#1D3557', colorName: 'Metallic', trimLabel: null, mods: [],
+          boughtYear: ownCar.year || S.year, boughtMonth: S.month, manufYear: ownCar.manufYear || ownCar.year || S.year,
+          country: carCountry, valueLocal: Math.round(Number(ownCar.price)), nativeValue: Math.round(Number(ownCar.price)),
+          monthlyUpkeep: 0, condition: 80, ownAssetCarried: true
+        });
+      }
+      recordJournal(nextS, `The ${ownCar.name || 'car'} ${child.firstName} already owned, worth ${formatMoney(Math.round(Number(ownCar.price)), carCountry)} (modelled), carries over. It was never part of the estate shares.`, 'milestone');
+    }
+    if ((child.assets?.home?.estate || child.assets?.car?.estate)) {
+      recordJournal(nextS, `A home or car on ${child.firstName}'s record is flagged as part of the family estate, not ${child.gender === 'f' ? 'hers' : 'his'} own, so it does not carry over here; the family estate settlement deals with it.`, 'milestone');
+    }
+  }
+
+  /* Weak24-D: the kept family home lands as a property, its equity
+     already taken out of the cash share above. A buyout shortfall is
+     a 0% estate loan over 24 months (modelled), the same shape as a
+     named company's estate charge; the other heirs' shares were paid
+     in full, so the estate total is unchanged. Any instalment still
+     on the home carries with it, named in the quote. */
+  if (keepQuote) {
+    const src = (S.housing.properties || []).find(x => x.id === keepQuote.propertyId);
+    if (src && !nextS.housing.properties.some(x => x.id === src.id)) {
+      const prop = structuredClone(src);
+      prop.valueInPlayerMoney = Math.round(convertCurrency(Number(prop.nativeValue) || 0, prop.country || S.country, nextS.country, S.year));
+      prop.rentedOut = false; prop.coOwners = []; prop.ownershipSharePct = 100;
+      prop.inheritedFrom = ancestorId; prop.keptFamilyHome = true;
+      nextS.housing.properties.push(prop);
+      if ((prop.country || S.country) === nextS.country && child.age >= 18) {
+        nextS.housing.mode = 'owned'; nextS.housing.currentHomeId = prop.id;
+        nextS.housing.currentHomeName = prop.name || keepQuote.name; nextS.housing.monthlyRent = 0;
+      }
+    }
+    if (keepQuote.buyout > 0) {
+      const buyoutDest = Math.round(convertCurrency(keepQuote.buyout, S.country, nextS.country, S.year));
+      nextS.money.loans.push({ id: `estate_home_buyout_${S.year}`, label: `Estate buyout: ${keepQuote.name}`, balance: buyoutDest, monthlyPayment: Math.max(1, Math.ceil(buyoutDest / 24)), annualRate: 0, remainingMonths: 24, country: nextS.country, purpose: 'estate_home_buyout' });
+    }
+    recordJournal(nextS, `You kept ${keepQuote.name}, the family home, instead of its sale price. Its equity of ${formatMoney(keepQuote.equity, S.country)} (modelled) was set against your cash share of ${formatMoney(keepQuote.share, S.country)}: ${keepQuote.cashAfter > 0 ? `${formatMoney(keepQuote.cashAfter, S.country)} of the share still arrives in cash` : 'no cash share remains'}${keepQuote.buyout > 0 ? `, and the ${formatMoney(keepQuote.buyout, S.country)} shortfall is owed to the estate for the other heirs' shares, at 0% over 24 months (modelled)` : ''}. The other heirs, charity and tax are unchanged, so the estate divides to the same total.${keepQuote.instalmentRemaining > 0 ? ` Instalments of ${formatMoney(keepQuote.instalmentRemaining, S.country)} still owing on the home carry with it.` : ''}`, 'inheritance');
+  }
+
   /* v721 A RETIRED HEIR ARRIVES RETIRED. An NPC child who had already stopped work came across with
      career.retired still false, so the header chip read "Seeking Next Step", the pension card offered
      a live Retire button and the job board read as a man still looking for work at 65, 70, 80. The
@@ -1597,7 +1722,8 @@ export function continueAsChild(S, childId) {
     ...(S.journal || []).map(j => ({ ...j, generation: S.generation || 1, previousGeneration: true, ofName: S.player.fullName })),
     ...(S.previousGenerationJournal || [])
   ].slice(0, 200);
-  const saleLines = (record.settlement?.estate?.parts || []).filter(x => /home|car|land|business|company|stake|sale of/i.test(x.label) && x.amount > 0);
+  const saleLines = (record.settlement?.estate?.parts || []).filter(x => /home|car|land|business|company|stake|sale of/i.test(x.label) && x.amount > 0
+    && !(keepQuote && x.label === 'the sale of ' + keepQuote.name)); /* Weak24-D: a kept home was not sold */
   for (const x of saleLines) recordJournal(nextS, `From ${S.player.fullName}'s estate: ${x.label} was sold into the estate for ${formatMoney(x.amount, S.country)} before the shares were paid. It does not pass to you as a thing; your share is the cash.`, 'inheritance');
   /* Weak23-B: property and cars were journalled, but investments,
      certificates, gold and collectibles silently became cash. Every
@@ -1614,8 +1740,8 @@ export function continueAsChild(S, childId) {
       ? `${S.player.fullName}'s debts of ${formatMoney(record.estateDebts, S.country)} were paid from the estate before the shares were divided, modelled. No part of that debt becomes a loan in your name; a named company's estate charge, where one exists, is the only estate debt that follows its heir.`
       : `${S.player.fullName}'s debts of ${formatMoney(record.estateDebts, S.country)} were larger than the estate, so there was nothing to divide, modelled. The shortfall does not become a loan in your name.`, 'inheritance');
   }
-  if (child.age < 18 && perChildCashShare > 0) {
-    recordJournal(nextS, `Your share of the estate, ${formatMoney(perChildCashShare, S.country)}, is in your cash now. Nobody holds it for you: there is no trustee, modelled, so it stays yours until you are 18 and after.`, 'money');
+  if (child.age < 18 && childEstateCash > 0) {
+    recordJournal(nextS, `Your share of the estate, ${formatMoney(childEstateCash, S.country)}, is in your cash now. Nobody holds it for you: there is no trustee, modelled, so it stays yours until you are 18 and after.`, 'money');
   }
   const prevScore = computeLiveLegacyScore(S);
   const newReasons = legacyScoreReasons(nextS).filter(r => r.points > 0).map(r => `${r.text} (+${r.points})`).join('; ');

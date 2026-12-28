@@ -40,6 +40,7 @@ import { payShape } from './payShape.js';
 import { enrollInUniversity, findRealJobForPerson, employerCandidates, computeEndOfService } from './careerEducationEngine.js';
 import { getBusinesses, buildRelocationBusinessChoices, applyRelocationBusinessDecision, restoreBusinessLocal, convertBusinessFiguresInPlace } from './businessLegacy.js';
 import { emitFact, spawnWorkplaceCast, rememberDeed } from './soulEngine.js';
+import { LANGUAGE_NAMES } from './leisureLife.js';
 import { personMind } from './personMind.js';
 
 export function hasValidPassport(S) {
@@ -1935,7 +1936,11 @@ export function naturalisationLawFor(country, year = 2026, month = 1) {
   const dual = country === 'deu' && (year < 2024 || (year === 2024 && month < 7)) ? 'renounce' : law.dual;
   return { ...law, dual };
 }
-const LANGUAGE_CODE = { English: 'english', German: 'german', French: 'french', Japanese: 'japanese' };
+/* Weak24-A: derived from the one language map, so practice progress
+   in Dutch, Turkish and the rest counts here — it used to be read
+   only for English, German, French and Japanese. */
+const LANGUAGE_CODE = Object.fromEntries(
+  Object.entries(LANGUAGE_NAMES).map(([code, name]) => [name, code]));
 /* What the record says about one language, 0-100: lessons, the school
    and certificate entries, and the language of a citizenship held. */
 export function languagePointsFor(S, name) {
@@ -1981,7 +1986,15 @@ export function citizenshipEligibility(S) {
   const base = { countedMonths: counted, citizenshipYears: years,
     fee: Math.round(convertCurrency(1000, 'usa', S.country, S.year)),
     waitWeeks: 8, dual: law.dual, mustRenounce,
-    language: { name: law.language.name, word: law.language.word, needPoints: law.language.points, havePoints },
+    language: { name: law.language.name, code: LANGUAGE_CODE[law.language.name] || null,
+      word: law.language.word, needPoints: law.language.points, havePoints,
+      short: havePoints < law.language.points },
+    /* Weak24-A: the blocked screen names the way out, not only the
+       block. Practice is a Life-tab habit (and a button on the
+       Passport screen); the exam certifies it on the Education tab. */
+    languageRoute: havePoints < law.language.points
+      ? `Practise ${law.language.name} under Daily Routines & Habits on the Life tab, or with the button here: each month of practice moves your recorded ${law.language.name} toward ${law.language.word} (${law.language.points}/100) at a modelled price for this country and year, six months away lets it slip, and the ${law.language.name} exam on the Education tab certifies the level.`
+      : '',
     selfSupport: law.selfSupport, modelled: true };
   if (!rules?.citizenshipNaturalization) return { ...base, ok: false, reason: `No citizenship-by-residence route is recorded here. Years living in ${countryNameInSentence(S.country)} do not become citizenship.` };
   if ((S.legal.citizenships || []).includes(S.country)) return { ...base, ok: false, reason: 'You are already a citizen here.' };
@@ -2010,8 +2023,11 @@ export function applyCitizenship(S) {
   const dualNote = e.mustRenounce.length
     ? ` ${countryNameInSentence(S.country).replace(/^the /, 'The ')} does not allow dual nationality on this route (modelled): taking the oath means giving up ${e.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.`
     : ' You keep your other citizenship where you hold one (modelled).';
-  recordJournal(S, `You applied for ${getCountry(S.country).adjective} citizenship and sat the test. The decision takes about two months.${dualNote}`, 'visa');
-  return { ok: true, pending: true, msg: `Application sent. The citizenship decision is due in ${decisionDateWords(app.readyMonth)}.${dualNote}` };
+  /* Weak24-A: what happens to the children is said before the oath,
+     from the same preview the oath applies. */
+  const kidsNote = ` ${naturalisationChildrenSentence(S, S.country)}`;
+  recordJournal(S, `You applied for ${getCountry(S.country).adjective} citizenship and sat the test. The decision takes about two months.${dualNote}${kidsNote}`, 'visa');
+  return { ok: true, pending: true, msg: `Application sent. The citizenship decision is due in ${decisionDateWords(app.readyMonth)}.${dualNote}${kidsNote}` };
 }
 
 /* Tax residence, modelled: living here most of the year makes you tax
@@ -2071,6 +2087,61 @@ export function renounceCitizenship(S, country) {
   }
   recordJournal(S, `You renounced ${getCountry(country).adjective} citizenship and handed back that passport. You paid the ${formatMoney(q.fee, S.country)} fee.${stayNote}`, 'visa');
   return { ok: true, msg: `You are no longer a ${getCountry(country).adjective} citizen.${stayNote}` };
+}
+/* Weak24-A: children at a parent's naturalisation, one owner for the
+   offer card, the application message and the oath itself. A minor
+   who lives in the country gains the new citizenship with the parent.
+   Where dual nationality is not allowed on the route, the child also
+   gives up the citizenship the parent gives up — before this, the
+   parent renounced and the child silently kept both. A citizenship
+   from the other parent is kept, the new one is gained first, so a
+   child is never left stateless. Adult children are not covered. */
+export function naturalisationChildrenPreview(S, country) {
+  const law = naturalisationLawFor(country, S.year, S.month);
+  const parentRenounces = law.dual === 'renounce'
+    ? (S.legal?.citizenships || []).filter(c => c !== country) : [];
+  const minors = [], adults = [];
+  for (const cid of (S.relations?.childIds || [])) {
+    const ch = S.people?.[cid];
+    if (!ch || !ch.alive || ch.residenceCountry !== country) continue;
+    const before = [...new Set((ch.citizenships || []).filter(Boolean))];
+    if ((ch.age ?? 99) < 18) {
+      const gained = !before.includes(country);
+      const dropped = parentRenounces.filter(c => before.includes(c));
+      const after = [...before.filter(c => !dropped.includes(c)),
+        ...(gained ? [country] : [])];
+      minors.push({ id: cid, name: ch.firstName || 'Your child', age: ch.age,
+        before, after, gained, dropped,
+        keeps: after.filter(c => c !== country) });
+    } else if (!before.includes(country)) {
+      adults.push({ id: cid, name: ch.firstName || 'Your child', age: ch.age, before });
+    }
+  }
+  return { dual: law.dual, parentRenounces, minors, adults };
+}
+const adjList = list => list.map(c => getCountry(c).adjective).join(', ');
+export function naturalisationChildrenSentence(S, country) {
+  const p = naturalisationChildrenPreview(S, country);
+  const adj = getCountry(country).adjective;
+  const parts = [];
+  const changing = p.minors.filter(m => m.gained || m.dropped.length);
+  if (changing.length) {
+    for (const m of changing) {
+      if (m.dropped.length)
+        parts.push(`${m.name} (${m.age}) would gain ${adj} citizenship with you and give up ${adjList(m.dropped)} citizenship, as dual nationality is not allowed on this route (modelled); a child is never left stateless.`);
+      else if (m.keeps.length)
+        parts.push(`${m.name} (${m.age}) would gain ${adj} citizenship with you and keep ${adjList(m.keeps)} citizenship (modelled).`);
+      else
+        parts.push(`${m.name} (${m.age}) would gain ${adj} citizenship with you (modelled).`);
+    }
+  } else if (!p.minors.length) {
+    parts.push(p.dual === 'renounce'
+      ? `Children under 18 who live with you would gain ${adj} citizenship with you and give up the citizenship you give up (modelled); a child is never left stateless.`
+      : `Children under 18 who live with you would gain ${adj} citizenship with you and keep their other citizenship (modelled).`);
+  }
+  for (const a of p.adults)
+    parts.push(`${a.name} (${a.age}) is an adult, so your citizenship does not cover them; they apply on their own record (modelled).`);
+  return parts.join(' ');
 }
 export function sponsorFamilyReunification(S) {
   if (!hasValidPassport(S)) return { ok: false, msg: 'Your passport is expired. Renew it on the Passport & World screen first.' };
@@ -3491,6 +3562,9 @@ function buildMonthlyRenewal(S,q){const res=S.legal.residency,kindNow=q.kind,per
 function grantCitizenship(S, country) {
   const cObj = getCountry(country);
   const law = naturalisationLawFor(country, S.year, S.month);
+  /* Weak24-A: read the children preview before the parent's own
+     citizenships change; the oath applies exactly what was previewed. */
+  const kids = naturalisationChildrenPreview(S, country);
   /* Dual nationality law bites at the oath, not only in Germany before
      July 2024: the Netherlands, Japan, Singapore and India routes
      modelled here require giving the other citizenship up. */
@@ -3512,13 +3586,30 @@ function grantCitizenship(S, country) {
   else S.legal.passports.push({ country, issuedYear: S.year, expiresYear: S.year + validYrs, renewedYear: S.year });
   transitionResidency(S, 'citizen', { permitName: `${cObj.adjective} Citizenship`, force: true });
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + 16);
-  for (const cid of S.relations.childIds) {
-    const ch = S.people[cid];
-    if (ch && ch.alive && ch.age < 18 && ch.residenceCountry === country && !(ch.citizenships || []).includes(country)) {
-      ch.citizenships ??= [];
-      ch.citizenships.push(country);
-    }
+  /* Weak24-A: minor children who live here gain the citizenship with
+     the parent; in a renounce country they also give up the
+     citizenship the parent gave up, and it is recorded on the child
+     and in the journal — it used to happen silently, and the old
+     citizenship stayed. The new citizenship is in hand first, so no
+     child is ever left stateless. */
+  for (const m of kids.minors) {
+    if (!m.gained && !m.dropped.length) continue;
+    const ch = S.people[m.id];
+    if (!ch) continue;
+    ch.citizenships = m.after.length ? [...m.after] : [country];
+    if (ch.nationality && !ch.citizenships.includes(ch.nationality))
+      ch.nationality = ch.citizenships[0];
+    ch.citizenshipHistory = [...(ch.citizenshipHistory || []),
+      { country, year: S.year, month: S.month, via: 'parent_naturalisation',
+        gained: m.gained ? country : null, renounced: [...m.dropped] }];
+    recordJournal(S, m.dropped.length
+      ? `${m.name} gained ${cObj.adjective} citizenship with you and gave up ${adjList(m.dropped)} citizenship, as dual nationality is not allowed on this route (modelled).`
+      : m.keeps.length
+        ? `${m.name} gained ${cObj.adjective} citizenship with you and keeps ${adjList(m.keeps)} citizenship (modelled).`
+        : `${m.name} gained ${cObj.adjective} citizenship with you (modelled).`, 'visa');
   }
+  for (const a of kids.adults)
+    recordJournal(S, `${a.name} is an adult, so your ${cObj.adjective} citizenship does not cover them; they apply on their own record (modelled).`, 'visa');
   delete S.legal.citizenshipCeremony;
   const cons = cObj.conscription;
   const duty = cons?.enabled && cons.citizenOnly && (cons.gender === 'all' || cons.gender === S.player?.gender)
@@ -3608,7 +3699,7 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
         key: `citizenship_offer_${q.year}`,
         category: 'visa',
         title: `Apply for ${cObj.adjective} Citizenship? (${q.year})`,
-        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, ${ce.ok ? 'so you can apply' : 'so the residence years are met'}. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused. A preparation course first costs ${formatMoney(prepFee, S.country)} ${MODELLED_MARK}, puts the application off to next year, and makes passing more likely if you apply within two years.${ce.mustRenounce.length ? ` ${countryNameInSentence(q.country).replace(/^the /, 'The ')} does not allow dual nationality on this route (modelled): taking the oath means giving up ${ce.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.` : ' You keep your other citizenship where you hold one (modelled).'}${ce.ok ? '' : ` Not yet: ${ce.reason}`} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
+        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, ${ce.ok ? 'so you can apply' : 'so the residence years are met'}. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused. A preparation course first costs ${formatMoney(prepFee, S.country)} ${MODELLED_MARK}, puts the application off to next year, and makes passing more likely if you apply within two years.${ce.mustRenounce.length ? ` ${countryNameInSentence(q.country).replace(/^the /, 'The ')} does not allow dual nationality on this route (modelled): taking the oath means giving up ${ce.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.` : ' You keep your other citizenship where you hold one (modelled).'}${ce.ok ? '' : ` Not yet: ${ce.reason}`}${!ce.ok && ce.languageRoute ? ` ${ce.languageRoute}` : ''} ${naturalisationChildrenSentence(S, q.country)}`,
         choices: [
           {
             label: `Apply now (${formatMoney(citFee, S.country)} ${MODELLED_MARK})`,

@@ -1,7 +1,7 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import{eraLocalCost,statutoryRetirementAge}from '../data/economy.js';
 import{recordUSCoveredEarnings}from './usRetirement.js';
-import{potChoiceQuote}from './retirementMoney.js';
+import{potChoiceQuote,isAnnuityMode,isSurvivorAnnuityMode,annuitySurvivor}from './retirementMoney.js';
 /* ============================================================================
    World Life 2.0 — v2.15 Worker 2: Career — a market, not a ladder.
    The payslip is real (v2.8). The market around it is built here:
@@ -449,19 +449,30 @@ export function payOutPensionPot(S) {
      A second payout (return to work, retire again) adds its own
      drawdown balance to the first, as before; an annuity already
      bought stays bought and the new pot draws down beside it. */
-  const mode = pen.paidOut && (pen.paidOut.mode === 'annuity_level' || pen.paidOut.mode === 'annuity_indexed')
+  let mode = pen.paidOut && isAnnuityMode(pen.paidOut.mode)
     ? 'drawdown' : (pen.payoutChoice || 'drawdown');
+  /* Weak24-C: a survivor preference whose named spouse is no longer a
+     living spouse at payout cannot be bought as quoted; it falls back
+     to the single-life equivalent and the journal below says so,
+     rather than paying a survivor income to nobody. */
+  let survivorFallback = null;
+  if (isSurvivorAnnuityMode(mode) && !annuitySurvivor(S)) {
+    survivorFallback = pen.payoutSurvivorName || 'your spouse';
+    mode = mode === 'annuity_indexed_survivor' ? 'annuity_indexed' : 'annuity_level';
+  }
   const q = potChoiceQuote(S, pot)[mode];
   const monthlyTopUp = q.monthly;
   const previous = pen.paidOut || null;
-  const previousRemaining = previous && previous.mode !== 'annuity_level' && previous.mode !== 'annuity_indexed'
+  const previousRemaining = previous && !isAnnuityMode(previous.mode)
     ? Math.max(0, previous.remaining ?? ((previous.pot||0)-Math.max(0,(S.year-previous.year)*12+S.month-previous.month)*(previous.monthlyTopUp||0))) : 0;
-  const previousAnnuity = previous && (previous.mode === 'annuity_level' || previous.mode === 'annuity_indexed')
+  const previousAnnuity = previous && isAnnuityMode(previous.mode)
     ? Math.max(0, Number(previous.annuityMonthly ?? previous.monthlyTopUp) || 0) : 0;
-  if (mode === 'annuity_level' || mode === 'annuity_indexed') {
+  if (isAnnuityMode(mode)) {
     pen.paidOut = { pot: pot + (previous?.pot || 0), monthlyTopUp: monthlyTopUp + previousAnnuity,
       annuityMonthly: monthlyTopUp + previousAnnuity, remaining: previousRemaining,
-      mode: previousRemaining > 0 ? 'drawdown' : mode, indexed: mode === 'annuity_indexed',
+      mode: previousRemaining > 0 ? 'drawdown' : mode, indexed: mode.startsWith('annuity_indexed'),
+      ...(isSurvivorAnnuityMode(mode) ? { survivorId: q.survivorId, survivorName: q.survivorName,
+        survivorPct: q.survivorPct, survivorMonthly: q.survivorMonthly } : {}),
       year: S.year, month: S.month, indexedYear: S.year };
     /* A leftover drawdown balance beside a new annuity keeps drawing:
        settlePaidOutMonth reads mode, so keep the annuity on its own
@@ -474,12 +485,16 @@ export function payOutPensionPot(S) {
       lumpTaken: (previous?.lumpTaken || 0) + (q.lump || 0),
       year: S.year, month: S.month, indexedYear: S.year };
     if (previousAnnuity > 0) { pen.paidOut.annuityBeside = previousAnnuity; pen.paidOut.monthlyTopUp += previousAnnuity; }
+    if (previous?.survivorMonthly) {
+      pen.paidOut.survivorId = previous.survivorId; pen.paidOut.survivorName = previous.survivorName;
+      pen.paidOut.survivorPct = previous.survivorPct; pen.paidOut.survivorMonthly = previous.survivorMonthly;
+    }
   }
   pen.pot = 0;
   if (q.lump > 0) walletMove(S, q.lump, 'Tax-free quarter of the pension pot (modelled)', 'money');
   const stateNow = Math.max(0, Number(S.career.monthlyPension) || 0);
-  recordJournal(S, mode === 'annuity_level' || mode === 'annuity_indexed'
-    ? `Your pension is now ${formatMoney(stateNow + monthlyTopUp, S.country)} a month: ${formatMoney(stateNow, S.country)} from the state and ${formatMoney(monthlyTopUp, S.country)} from ${mode === 'annuity_indexed' ? 'an indexed' : 'a level'} annuity your pot of ${formatMoney(pot, S.country)} bought for life (modelled). ${mode === 'annuity_indexed' ? 'It rises with prices each January.' : 'It never rises, so prices erode it year by year.'} Nothing of the pot stays in your estate.`
+  recordJournal(S, isAnnuityMode(mode)
+    ? `Your pension is now ${formatMoney(stateNow + monthlyTopUp, S.country)} a month: ${formatMoney(stateNow, S.country)} from the state and ${formatMoney(monthlyTopUp, S.country)} from ${mode.startsWith('annuity_indexed') ? 'an indexed' : 'a level'}${isSurvivorAnnuityMode(mode) ? ' survivor' : ''} annuity your pot of ${formatMoney(pot, S.country)} bought for your life (modelled). ${mode.startsWith('annuity_indexed') ? 'It rises with prices each January.' : 'It never rises, so prices erode it year by year.'}${isSurvivorAnnuityMode(mode) ? ` When you die, ${formatMoney(q.survivorMonthly, S.country)} a month continues to ${q.survivorName} for their life; it cannot be undone or changed, and there is no step-up if ${q.survivorName} dies first.` : ' It stops when you die.'}${survivorFallback ? ` The survivor option you chose named ${survivorFallback}, who is no longer a living spouse, so a single-life annuity was bought instead.` : ''} Nothing of the pot stays in your estate.`
     : `Your pension is now ${formatMoney(stateNow + monthlyTopUp, S.country)} a month: ${formatMoney(stateNow, S.country)} from the state and ${formatMoney(monthlyTopUp, S.country)} drawn from your pot of ${formatMoney(pot, S.country)} over about 20 years${q.lump ? `, after ${formatMoney(q.lump, S.country)} tax-free cash (modelled quarter)` : ''}. The balance still invested keeps growing and the draw rises with prices each January. The drawdown is not guaranteed income for life.`, 'money');
   return { monthlyTopUp, pot, mode, lump: q.lump || 0 };
 }

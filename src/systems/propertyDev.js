@@ -30,6 +30,17 @@ export function ensurePropertyDev(S) {
     S.propertyDev[key] = S.propertyDev[key].filter(r => r && typeof r === 'object' && r.id);
   }
   /* records written before this carry the city in lowercase; fix them where they are kept so every screen reads the same */
+  /* Weak24-E: a string off-plan list threw on the develop
+     tab and a string delay record survived as a choice
+     nobody was offered. A build with no sale list has sold
+     nothing off-plan; a delay with no record is no delay. */
+  for (const proj of S.propertyDev.projects) {
+    if (!Array.isArray(proj.offPlan)) proj.offPlan = [];
+    proj.offPlan = proj.offPlan.filter(x => x && typeof x === 'object');
+    if (proj.pendingDelay
+      && (typeof proj.pendingDelay !== 'object' || Array.isArray(proj.pendingDelay)))
+      proj.pendingDelay = null;
+  }
   for (const list of [S.propertyDev.plots, S.propertyDev.projects, S.propertyDev.units]) {
     for (const r of (list || [])) {
       if (r && typeof r.city === 'string' && /^[a-z]/.test(r.city)) r.city = cityLabel(r.city);
@@ -965,6 +976,11 @@ function riskRoll(S, p, kind) {
   return (hash32(String(S.seed) + '|' + String(p.id) + '|' + kind + '|' + (Number(p.riskMonths) || 0)) % 10000) / 10000;
 }
 function offPlanReceipts(p) { return (p.offPlan || []).reduce((n, x) => n + (Number(x.price) || 0), 0); }
+/* Weak24-D: of an off-plan price, the escrow share is held back until
+   handover; only the rest is the developer's cash now. Old sales with
+   no escrow field were paid in full. */
+function offPlanCashNow(p) { return (p.offPlan || []).reduce((n, x) => n + (Number(x.cashNow ?? x.price) || 0), 0); }
+function offPlanEscrowHeld(p) { return (p.offPlan || []).reduce((n, x) => n + (Number(x.escrow) || 0), 0); }
 
 /* Who pays a project bill: the company account for a company-owned
    plot, the player's cash otherwise. One payer rule everywhere. */
@@ -1013,6 +1029,42 @@ export function resolveBuildDelay(S, projectId, choice) {
   return { ok: false, msg: 'Choose: pay overtime, or accept the delay.' };
 }
 
+/* Weak24-D: off-plan selling is not legal everywhere in every era,
+   and where it is legal the buyer's money is not all the developer's
+   on day one. This table is modelled, not sourced law and not legal
+   advice: from = first year off-plan sales are offered in that
+   country, capShare = most of the units that may go off-plan,
+   escrowShare = share of each price held back until handover.
+   Before the from year the quote says so and no sale is taken; the
+   units sell finished instead. */
+export const OFF_PLAN_RULES = {
+  egy: { from: 1985, capShare: 0.6, escrowShare: 0, line: 'developer instalment sales, no escrow held back (modelled)' },
+  sau: { from: 2016, capShare: 0.5, escrowShare: 0.3, line: 'licensed off-plan sales with escrow (modelled)' },
+  uae: { from: 2007, capShare: 0.6, escrowShare: 0.5, line: 'escrow-account off-plan sales (modelled)' },
+  gbr: { from: 1960, capShare: 0.6, escrowShare: 0.1, line: 'off-plan deposits held back in part (modelled)' },
+  usa: { from: 1960, capShare: 0.5, escrowShare: 0.1, line: 'state escrow rules, modelled as one share' },
+  deu: { from: 1970, capShare: 0.7, escrowShare: 0.2, line: 'progress-payment rules (modelled)' },
+  can: { from: 1976, capShare: 0.6, escrowShare: 0.15, line: 'deposit protection (modelled)' },
+  aus: { from: 1970, capShare: 0.6, escrowShare: 0.1, line: 'deposit held in trust (modelled)' },
+  nld: { from: 1970, capShare: 0.6, escrowShare: 0.05, line: 'a retention held back to handover (modelled)' },
+  fra: { from: 1967, capShare: 0.7, escrowShare: 0.2, line: 'sale-before-completion progress caps (modelled)' },
+  jpn: { from: 1972, capShare: 0.5, escrowShare: 0.2, line: 'deposit preservation (modelled)' },
+  ita: { from: 2005, capShare: 0.6, escrowShare: 0.2, line: 'buyer guarantee rules (modelled)' },
+  sgp: { from: 1965, capShare: 0.7, escrowShare: 0.3, line: 'progress payments through a project account (modelled)' },
+  bra: { from: 1964, capShare: 0.6, escrowShare: 0.15, line: 'ring-fenced development funds (modelled)' },
+  ind: { from: 2016, capShare: 0.5, escrowShare: 0.7, line: 'most buyer money escrowed until handover (modelled)' },
+  che: { from: 1970, capShare: 0.5, escrowShare: 0.2, line: 'progress payments held back in part (modelled)' },
+  swe: { from: 1970, capShare: 0.5, escrowShare: 0.15, line: 'housing-association deposit rules (modelled)' },
+  tur: { from: 2013, capShare: 0.6, escrowShare: 0.2, line: 'prepaid-housing rules (modelled)' }
+};
+export function offPlanLegality(country, year) {
+  const rule = OFF_PLAN_RULES[country] || null;
+  const y = Number(year) || 2026;
+  if (!rule) return { legal: false, rule: null, reason: `Off-plan sales are not offered in this country (modelled). Units sell finished.` };
+  if (y < rule.from) return { legal: false, rule, reason: `Off-plan sales are not offered here in ${y}: in this modelled table they start in ${rule.from} (${rule.line}). Units sell finished.` };
+  return { legal: true, rule, reason: null };
+}
+
 /* Selling a unit before it exists. The buyer takes the wait and the
    market risk, so the price is under the finished price, and the
    discount shrinks as the building rises (modelled: 18% under at
@@ -1025,20 +1077,26 @@ export function offPlanQuote(S, p) {
   const market = getMarket(p.country, p.era, p.cityId || p.city);
   if (!market) return null;
   const soldIdx = new Set((p.offPlan || []).map(x => x.index));
-  const cap = Math.floor((Number(p.unitsPlanned) || 0) * OFF_PLAN_CAP_SHARE);
+  const legality = offPlanLegality(p.country || S.country, S.year);
+  const cap = legality.legal ? Math.floor((Number(p.unitsPlanned) || 0) * legality.rule.capShare) : 0;
   const plan = planUnits(p, market);
   const nextIndex = plan.findIndex((u, i) => !soldIdx.has(i) && Number(u.salePrice) > 0);
   const progress = Math.max(0, Math.min(1, (Number(p.paidSoFar) || 0) / Math.max(1, Number(p.buildCostTotal) || 1)));
   const factor = 0.82 + 0.15 * progress;
   const planYear = Number(p.era) || Number(p.startYear) || 2026;
   const finished = nextIndex >= 0 ? unitSaleNow(S, { salePrice: plan[nextIndex].salePrice, moneyYear: planYear, country: p.country }) : 0;
+  const price = Math.round(finished * factor);
+  const escrow = legality.legal ? Math.round(price * legality.rule.escrowShare) : 0;
   return {
     cap, sold: soldIdx.size, available: Math.max(0, cap - soldIdx.size),
     nextIndex, unit: nextIndex >= 0 ? plan[nextIndex] : null,
-    finishedPrice: finished, price: Math.round(finished * factor),
+    finishedPrice: finished, price,
     discountPct: Math.round((1 - factor) * 100), progress,
     permitPending: (Number(p.permitMonthsLeft) || 0) > 0,
-    receipts: offPlanReceipts(p)
+    receipts: offPlanReceipts(p), cashReceived: offPlanCashNow(p), escrowHeld: offPlanEscrowHeld(p),
+    legal: legality.legal, legalReason: legality.reason, legalityLine: legality.rule?.line || null,
+    capShare: legality.rule?.capShare ?? 0, escrowShare: legality.rule?.escrowShare ?? 0,
+    cashNow: price - escrow, escrow
   };
 }
 export function sellOffPlan(S, projectId) {
@@ -1049,17 +1107,19 @@ export function sellOffPlan(S, projectId) {
   if (p.pendingDelay) return { ok: false, msg: 'A delay on this build is waiting for your choice. Settle that before selling more units off-plan.' };
   const q = offPlanQuote(S, p);
   if (!q || q.nextIndex < 0) return { ok: false, msg: 'No unit in this building has a sourced sale price, so none can be sold off-plan.' };
-  if (q.available <= 0) return { ok: false, msg: `Off-plan sales stop at ${q.cap} of ${p.unitsPlanned} units (modelled limit), so you keep a real share of the building. The rest sell finished.` };
-  const sale = { index: q.nextIndex, number: q.unit.number, price: q.price, finishedPrice: q.finishedPrice, year: S.year, month: S.month };
+  if (!q.legal) return { ok: false, msg: q.legalReason };
+  if (q.available <= 0) return { ok: false, msg: `Off-plan sales stop at ${q.cap} of ${p.unitsPlanned} units (${Math.round(q.capShare * 100)}% here, modelled limit), so you keep a real share of the building. The rest sell finished.` };
+  const sale = { index: q.nextIndex, number: q.unit.number, price: q.price, cashNow: q.cashNow, escrow: q.escrow, escrowShare: q.escrowShare, finishedPrice: q.finishedPrice, year: S.year, month: S.month };
   p.offPlan = (p.offPlan || []).concat([sale]);
+  const escrowBit = q.escrow > 0 ? ` ${formatMoney(q.escrow, S.country)} of it is held in escrow until handover (modelled), so ${formatMoney(q.cashNow, S.country)} arrives now.` : '';
   const { company } = projectPayer(S, p);
   if (company) {
-    creditCompanyContract(S, company, q.price);
-    recordJournal(S, `${company.name}: unit ${q.unit.number} in ${p.name || 'the build'} sold off-plan for ${formatMoney(q.price, S.country)}, ${q.discountPct}% under the finished price (modelled). The money is in the company account.`, 'housing');
+    creditCompanyContract(S, company, q.cashNow);
+    recordJournal(S, `${company.name}: unit ${q.unit.number} in ${p.name || 'the build'} sold off-plan for ${formatMoney(q.price, S.country)}, ${q.discountPct}% under the finished price (modelled).${escrowBit} The money that arrived is in the company account.`, 'housing');
   } else {
-    moneyEvent(S, q.price, { line: m => `Unit ${q.unit.number} in ${p.name || 'the build'} sold off-plan for ${m}, ${q.discountPct}% under the finished price (modelled).`, label: `Off-plan sale, unit ${q.unit.number}`, category: 'housing' });
+    moneyEvent(S, q.cashNow, { line: m => `Unit ${q.unit.number} in ${p.name || 'the build'} sold off-plan for ${formatMoney(q.price, S.country)}, ${q.discountPct}% under the finished price (modelled). ${m} arrived now.${escrowBit}`, label: `Off-plan sale, unit ${q.unit.number}`, category: 'housing' });
   }
-  return { ok: true, msg: `Unit ${q.unit.number} sold off-plan for ${formatMoney(q.price, S.country)} (${q.discountPct}% under the finished price, modelled).`, sale };
+  return { ok: true, msg: `Unit ${q.unit.number} sold off-plan for ${formatMoney(q.price, S.country)} (${q.discountPct}% under the finished price, modelled).${escrowBit}`, sale };
 }
 
 export function startProject(S, plotId, { unitTypeId = 'apartment', buildKind = null, builder = null, contractor = null, phase = null } = {}) {
@@ -1312,12 +1372,14 @@ export function abandonBuild(S, p) {
      exist. Their money goes back before the site is written off;
      keeping it would be selling the same flat twice. */
   const refund = offPlanReceipts(p);
-  if (refund > 0) {
-    projectCharge(S, p, refund, `${p.name || 'The build'}: off-plan buyers refunded`);
+  const refundCharged = offPlanCashNow(p);
+  const escrowBack = offPlanEscrowHeld(p);
+  if (refundCharged > 0) {
+    projectCharge(S, p, refundCharged, `${p.name || 'The build'}: off-plan buyers refunded`);
     p.offPlanRefunded = refund;
   }
-  recordJournal(S, `You wrote off ${p.name || 'the build'}. ${formatMoney(p.abandoned.paid, S.country)} already paid is not recovered.${refund > 0 ? ` Off-plan buyers were refunded ${formatMoney(refund, S.country)}.` : ''}`, 'career');
-  return { ok: true, refund };
+  recordJournal(S, `You wrote off ${p.name || 'the build'}. ${formatMoney(p.abandoned.paid, S.country)} already paid is not recovered.${refund > 0 ? ` Off-plan buyers were refunded ${formatMoney(refund, S.country)}${escrowBack > 0 ? ` (${formatMoney(escrowBack, S.country)} of it straight from escrow, modelled)` : ''}.` : ''}`, 'career');
+  return { ok: true, refund, refundCharged, escrowBack };
 }
 export function resumeSuspendedBuilds(S, company) {
   const out = [];
@@ -1544,6 +1606,19 @@ export function advancePropertyDevelopment(S) {
          off-plan or handed over in an earlier phase, and stamps the
          stored figures in THIS year's money so no reader scales twice. */
       mintProjectUnits(S, dev, p);
+      /* Weak24-D: escrow held back from off-plan prices is released at
+         handover, once, to whoever the sales paid. */
+      const escrowRelease = offPlanEscrowHeld(p) - (Number(p.offPlanEscrowReleased) || 0);
+      if (escrowRelease > 0) {
+        p.offPlanEscrowReleased = offPlanEscrowHeld(p);
+        const { company: escrowCompany } = projectPayer(S, p);
+        if (escrowCompany) {
+          creditCompanyContract(S, escrowCompany, escrowRelease);
+          recordJournal(S, `${escrowCompany.name}: ${formatMoney(escrowRelease, S.country)} of off-plan escrow on ${p.name || 'the build'} was released at handover (modelled) into the company account.`, 'housing');
+        } else {
+          moneyEvent(S, escrowRelease, { line: m => `Off-plan escrow on ${p.name || 'the build'} was released at handover (modelled): ${m}.`, label: 'Off-plan escrow released', category: 'housing' });
+        }
+      }
       finished.push(p);
     }
   }

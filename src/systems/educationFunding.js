@@ -257,6 +257,99 @@ export function monthlyUniversityTuition(S){
  return Math.round(convertCurrency(u.annualTuition,c,S.country,S.year)*(1-(u.scholarshipPct||0))/12);
 }
 
+
+/* Weak24-C: the education fund is restricted money for ONE named
+   child. Before this slice additions landed in the fund and the adult
+   course drew on it, but a paid school year (age 6-17) charged the
+   player's cash whole and never touched the fund (measured: a 1,675
+   school year with 100,000 in the fund paid 1,675 cash, fund still
+   100,000), and the addition journal still said future withdrawals
+   were not covered. Now the school quote names the fund/cash split
+   and enrolment charges exactly that split, fund first. Modelled tax:
+   contributions are after-tax with no deduction; a qualified
+   withdrawal for that child's schooling or course is tax-free; a
+   non-qualified withdrawal is taxed at a modelled 20% plus a 10%
+   penalty on the earnings part only (balance above contributions,
+   pro-rata). A legacy fund with no contributions record is treated
+   as all contributions, so no earnings or tax are invented. */
+export const EDUCATION_FUND_QUALIFIED_PURPOSES=['school','course'];
+function ensureEducationFund(S,ch){
+ if(!ch.educationFund||typeof ch.educationFund!=='object')ch.educationFund={balance:0,country:S.country,contributions:0};
+ const f=ch.educationFund;
+ f.balance=Math.max(0,Number(f.balance)||0);f.country=f.country||S.country;
+ if(f.contributions==null)f.contributions=f.balance;
+ f.contributions=Math.max(0,Math.min(f.balance,Number(f.contributions)||0));
+ return f;
+}
+export function educationFundBalanceLocal(S,ch){
+ if(!ch?.educationFund||typeof ch.educationFund!=='object')return 0;
+ return Math.max(0,Math.round(convertCurrency(Math.max(0,Number(ch.educationFund.balance)||0),ch.educationFund.country||S.country,S.country,S.year)));
+}
+/* Credit an addition already paid for by the caller (the support
+   action charges cash, then credits here so basis is tracked). */
+export function creditEducationFund(S,ch,amountLocal){
+ const f=ensureEducationFund(S,ch);
+ const credited=convertCurrency(Math.max(0,Number(amountLocal)||0),S.country,f.country,S.year);
+ f.balance+=credited;f.contributions+=credited;
+ return f;
+}
+export function addToEducationFund(S,childId,amount){
+ const ch=S.people?.[childId];
+ if(!ch?.alive||!S.relations.childIds.includes(childId))return{ok:false,msg:'That education fund belongs to a named child of yours; nobody else can be paid into it.'};
+ const amt=Math.round(Number(amount)||0);
+ if(!(amt>0))return{ok:false,msg:'Add a positive amount to the education fund.'};
+ if(S.money.cash<amt)return{ok:false,msg:`Not enough cash: adding ${formatMoney(amt,S.country)} to ${ch.firstName}'s education fund needs that much in hand.`};
+ walletMove(S,-amt,`Education savings for ${ch.firstName}`,'family');
+ creditEducationFund(S,ch,amt);
+ recordJournal(S,`Added ${formatMoney(amt,S.country)} to ${ch.firstName}'s education fund (modelled): restricted to ${ch.firstName}'s schooling and course fees, tax-free when spent on them, and taxed with a penalty on the earnings part if taken out for anything else. It is not your spendable cash and cannot pay a sibling's fees.`,'family');
+ return{ok:true,msg:`${formatMoney(amt,S.country)} added to ${ch.firstName}'s education fund. It can pay ${ch.firstName}'s schooling and course fees tax-free (modelled); other uses are taxed on the earnings part.`};
+}
+/* The quote is the charge: qualified purposes split fund-first with
+   no tax; anything else prices the modelled tax and penalty. */
+export function educationFundQuote(S,childId,amount,purpose='school'){
+ const ch=S.people?.[childId];
+ const amt=Math.max(0,Math.round(Number(amount)||0));
+ const qualified=EDUCATION_FUND_QUALIFIED_PURPOSES.includes(purpose);
+ const balanceLocal=ch?educationFundBalanceLocal(S,ch):0;
+ const fromFund=Math.min(amt,balanceLocal);
+ const f=ch?.educationFund&&typeof ch.educationFund==='object'?ch.educationFund:null;
+ const earningsLocal=f&&f.balance>0?Math.max(0,balanceLocal-Math.round(convertCurrency(Math.min(f.balance,Number(f.contributions??f.balance)||0),f.country||S.country,S.country,S.year))):0;
+ const earningsPart=qualified||balanceLocal<=0?0:Math.round(fromFund*earningsLocal/balanceLocal);
+ const tax=Math.round(earningsPart*0.20),penalty=Math.round(earningsPart*0.10);
+ return{childId,purpose,qualified,amount:amt,balanceLocal,fromFund,cashDue:amt-fromFund,
+  earningsPart,tax,penalty,netLanded:fromFund-tax-penalty,basis:'modelled',
+  words:qualified
+   ?`${ch?ch.firstName:'The child'}'s education fund pays ${formatMoney(fromFund,S.country)} of this and cash pays ${formatMoney(amt-fromFund,S.country)} (modelled, tax-free for schooling). The fund is restricted to ${ch?ch.firstName:'that child'} and cannot pay anyone else's fees.`
+   :`Taking ${formatMoney(fromFund,S.country)} out of ${ch?ch.firstName:'the child'}'s education fund for ${purpose} is not schooling: modelled tax of ${formatMoney(tax,S.country)} and a penalty of ${formatMoney(penalty,S.country)} come off the earnings part, so ${formatMoney(fromFund-tax-penalty,S.country)} lands.`};
+}
+/* Debit the fund by a player-money amount, basis pro-rata. Returns
+   the player-money amount actually taken. */
+export function debitEducationFund(S,ch,amountLocal,purpose='school'){
+ const f=ensureEducationFund(S,ch);
+ const want=Math.max(0,Math.round(Number(amountLocal)||0));
+ const take=Math.min(want,educationFundBalanceLocal(S,ch));
+ if(take<=0)return 0;
+ const share=f.balance>0?Math.min(1,convertCurrency(take,S.country,f.country,S.year)/f.balance):0;
+ f.contributions=Math.max(0,Math.round(f.contributions*(1-share)));
+ f.balance=Math.max(0,Math.round(f.balance-convertCurrency(take,S.country,f.country,S.year)));
+ if(EDUCATION_FUND_QUALIFIED_PURPOSES.includes(purpose))f.qualifiedSpent=(Number(f.qualifiedSpent)||0)+take;
+ return take;
+}
+export function withdrawEducationFundNonQualified(S,childId,amount,purpose='non-education spending'){
+ const ch=S.people?.[childId];
+ if(!ch?.alive||!S.relations.childIds.includes(childId))return{ok:false,msg:'That education fund belongs to a named child of yours.'};
+ const q=educationFundQuote(S,childId,amount,purpose);
+ if(q.amount<=0)return{ok:false,msg:'Withdraw a positive amount.'};
+ if(q.fromFund<q.amount)return{ok:false,msg:`${ch.firstName}'s education fund holds ${formatMoney(q.balanceLocal,S.country)}; it cannot pay out ${formatMoney(q.amount,S.country)}.`};
+ debitEducationFund(S,ch,q.fromFund,purpose);
+ const f=ensureEducationFund(S,ch);
+ f.nonQualifiedWithdrawn=(Number(f.nonQualifiedWithdrawn)||0)+q.fromFund;
+ f.taxPaid=(Number(f.taxPaid)||0)+q.tax+q.penalty;
+ walletMove(S,q.netLanded,`Non-qualified withdrawal from ${ch.firstName}'s education fund, after modelled tax and penalty`,'family');
+ recordJournal(S,`You took ${formatMoney(q.fromFund,S.country)} out of ${ch.firstName}'s education fund for ${purpose}, which is not schooling: modelled tax ${formatMoney(q.tax,S.country)} and penalty ${formatMoney(q.penalty,S.country)} on the earnings part, so ${formatMoney(q.netLanded,S.country)} landed in cash. The fund was restricted to ${ch.firstName}'s education.`,'family');
+ return{ok:true,quote:q,msg:`${formatMoney(q.netLanded,S.country)} landed after ${formatMoney(q.tax+q.penalty,S.country)} modelled tax and penalty on the earnings part.`};
+}
+
 /* Opt-in fictional four-year local course. Not every adult child attends.
    Fund is restricted education money, not a gift back to the parent. */
 /* Weak4 balance probes: a child's school year and local course are
@@ -320,7 +413,7 @@ export function settleChildCourses(S){
  for(const id of S.relations.childIds||[]){const ch=S.people[id],c=ch?.parentFundedCourse;if(!ch?.alive||!c||c.monthsRemaining<=0)continue;
  const due=convertCurrency(c.monthlyTuition,c.country,S.country,S.year);const fund=ch.educationFund;const fundCountry=fund?.country||S.country;const available=convertCurrency(fund?.balance||0,fundCountry,S.country,S.year);const fromFund=Math.min(due,available);const fromCash=due-fromFund;
  if(Math.max(0,S.money.cash-cashCost)<fromCash){c.paused=true;continue;}
- if(fund)fund.balance=Math.max(0,fund.balance-convertCurrency(fromFund,S.country,fundCountry,S.year));cashCost+=fromCash;c.paused=false;c.monthsRemaining--;c.paid+=c.monthlyTuition;
+ if(fromFund>0)debitEducationFund(S,ch,fromFund,'course');cashCost+=fromCash;c.paused=false;c.monthsRemaining--;c.paid+=c.monthlyTuition;
  if(c.monthsRemaining===0){c.completed=true;ch.education??={};ch.education.degree=c.degree||'BSc General Studies';ch.education.university=c.university||null;recordJournal(S,`${ch.firstName} finished ${ch.education.degree}${c.university?' at '+c.university:''}.`,'family');}
  }
  return Math.round(cashCost);
@@ -367,8 +460,11 @@ export function childSchoolQuote(S,childId,tier='standard'){
  const examLabel=ch.age>=16?({egy:'Thanaweya Amma',gbr:'A-levels',usa:'High-school diploma',
    deu:'Abitur',fra:'Baccalauréat'}[country]||'Final school exams')
   :ch.age>=14?({egy:'Preparatory certificate',gbr:(S.year>=1988?'GCSEs':'O-levels')}[country]||'School exams'):'School exams';
- return{childId,tier,country,annual,cost:Math.round(convertCurrency(annual,country,S.country,S.year)),from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year,
+ const cost=Math.round(convertCurrency(annual,country,S.country,S.year));
+ const fundQ=educationFundQuote(S,childId,cost,'school');
+ return{childId,tier,country,annual,cost,from:start,until:start+12,intakeMonth:intake.monthName,intakeYear:intake.year,
   systemLabel,schoolName:school?school.name:null,examLabel,stage:stageInfo.stage,stageLabel:stageInfo.label,
+  fundBalance:fundQ.balanceLocal,fromFund:fundQ.fromFund,cashDue:fundQ.cashDue,fundWords:fundQ.words,
   effectLine:CHILD_SCHOOL_TIER_EFFECT[tier].line};
 }
 /* THE WAITING LIST (Muse's agenda item 5, second half, relayed 12 Dec 2026). A school place is arranged for the
@@ -429,8 +525,10 @@ export function enrollChildSchoolYear(S,childId,tier='standard'){
   const alreadyPaid=Math.round(convertCurrency(existing.paidLocal||0,existing.paymentCountry||S.country,S.country,S.year));
   const difference=q.cost-alreadyPaid;
   if(difference<=0)return{ok:false,msg:'This school year is already paid; no extra charge.'};
-  if(S.money.cash<difference)return{ok:false,msg:'Upgrading to the international year costs the difference, '+formatMoney(difference,S.country)+' (modelled). Not enough cash.'};
-  walletMove(S,-difference,'International school upgrade for '+ch.firstName,'education');
+  const upQ=educationFundQuote(S,childId,difference,'school');
+  if(S.money.cash<upQ.cashDue)return{ok:false,msg:'Upgrading to the international year costs the difference, '+formatMoney(difference,S.country)+' (modelled): '+formatMoney(upQ.fromFund,S.country)+' from '+ch.firstName+'\'s education fund and '+formatMoney(upQ.cashDue,S.country)+' cash. Not enough cash.'};
+  if(upQ.fromFund>0)debitEducationFund(S,ch,upQ.fromFund,'school');
+  if(upQ.cashDue>0)walletMove(S,-upQ.cashDue,'International school upgrade for '+ch.firstName,'education');
   const effectAlreadyApplied=ch.schoolEffectFor===existing.from;
   ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:q.systemLabel};
   ch.schoolHistory??=[];ch.schoolHistory.push({...ch.schoolEnrollment,upgradeDifference:difference});
@@ -440,17 +538,18 @@ export function enrollChildSchoolYear(S,childId,tier='standard'){
    ch.schoolExamStanding=Math.min(100,(ch.schoolExamStanding??70)+extra);
    if(ch.vitals)ch.vitals.smarts=Math.min(100,(ch.vitals.smarts||50)+CHILD_SCHOOL_TIER_EFFECT.international.smarts);
   }
-  recordJournal(S,'Upgraded '+ch.firstName+' to the international school year from '+q.intakeMonth+' '+q.intakeYear+', paying the '+formatMoney(difference,S.country)+' difference (modelled).','family');
-  return{ok:true,msg:'Upgraded to the international year for the '+formatMoney(difference,S.country)+' difference (modelled).'};
+  recordJournal(S,'Upgraded '+ch.firstName+' to the international school year from '+q.intakeMonth+' '+q.intakeYear+', paying the '+formatMoney(difference,S.country)+' difference (modelled): '+formatMoney(upQ.fromFund,S.country)+' from '+ch.firstName+'\'s education fund, tax-free for schooling, and '+formatMoney(upQ.cashDue,S.country)+' cash.','family');
+  return{ok:true,msg:'Upgraded to the international year for the '+formatMoney(difference,S.country)+' difference (modelled): '+formatMoney(upQ.fromFund,S.country)+' from the education fund, '+formatMoney(upQ.cashDue,S.country)+' cash.'};
  }
  if(ch.schoolEnrollment?.until>q.from)return{ok:false,msg:'This school year is already paid; no extra charge.'};
- if(S.money.cash<q.cost)return{ok:false,msg:'Not enough cash to pay the school year ahead.'};
- walletMove(S,-q.cost,'Prepaid '+tier+' school year for '+ch.firstName,'education');
+ if(S.money.cash<q.cashDue)return{ok:false,msg:'The school year costs '+formatMoney(q.cost,S.country)+' (modelled): '+formatMoney(q.fromFund,S.country)+' from '+ch.firstName+'\'s education fund and '+formatMoney(q.cashDue,S.country)+' cash. Not enough cash for the cash part.'};
+ if(q.fromFund>0)debitEducationFund(S,ch,q.fromFund,'school');
+ if(q.cashDue>0)walletMove(S,-q.cashDue,'Prepaid '+tier+' school year for '+ch.firstName,'education');
  ch.schoolEnrollment={...q,paidLocal:q.cost,paymentCountry:S.country,status:'prepaid',label:q.systemLabel};
  ch.schoolHistory??=[];ch.schoolHistory.push({...ch.schoolEnrollment});
  delete ch.schoolWaitingList;
- recordJournal(S,'Paid a school year for '+ch.firstName+' at '+(q.schoolName||q.systemLabel)+' ('+q.systemLabel+'), from '+q.intakeMonth+' '+q.intakeYear+'. Exams ahead: '+q.examLabel+'.','family');
- return{ok:true,msg:'School year paid ahead.'};
+ recordJournal(S,'Paid a school year for '+ch.firstName+' at '+(q.schoolName||q.systemLabel)+' ('+q.systemLabel+'), from '+q.intakeMonth+' '+q.intakeYear+': '+formatMoney(q.fromFund,S.country)+' from '+ch.firstName+'\'s education fund, tax-free for schooling (modelled), and '+formatMoney(q.cashDue,S.country)+' cash. Exams ahead: '+q.examLabel+'.','family');
+ return{ok:true,msg:'School year paid ahead: '+formatMoney(q.fromFund,S.country)+' from '+ch.firstName+'\'s education fund and '+formatMoney(q.cashDue,S.country)+' cash (modelled).'};
 }
 
 /* A child whose paid place is not renewed does not vanish from school

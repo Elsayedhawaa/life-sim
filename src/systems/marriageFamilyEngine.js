@@ -25,7 +25,7 @@ import { getMarriageProfile, childCitizenshipsAtBirth } from '../data/visasAndMa
 import { V1_CHILD_NURSERIES, V1_CHILD_ACTIVITIES } from '../data/megaCareerEduMedical.js';
 import { rememberDeed, emitFact, closeMarriageWithoutCouple } from './soulEngine.js';
 import { pickFirstName } from '../data/names.js';
-import { tickChildSchooling } from './educationFunding.js';
+import { tickChildSchooling, creditEducationFund } from './educationFunding.js';
 import { saneJobTitleForAge, jobFitsAge } from '../core/stateTruth.js';
 
 /* v2.12 — ONE place that decides whether meeting someone new would open
@@ -2673,9 +2673,8 @@ export function supportChildAfterSeparation(S,childId,kind){
   const used=childOncePerTurn(S,`child_support_${childId}_${kind}`,ch);if(used)return{ok:false,msg:used};
   if(cost)walletMove(S,-cost,`${kind==='gift'?'Gift for':'Education savings for'} ${ch.firstName}`,'family');
   if(kind==='education'){
-    ch.educationFund??={balance:0,country:S.country};
-    ch.educationFund.balance+=convertCurrency(cost,S.country,ch.educationFund.country,S.year);
-    recordJournal(S,`Added ${formatMoney(cost,S.country)} to ${ch.firstName}'s separate education fund. It is the child's asset, not your spendable cash. Future university withdrawals are not covered yet.`,'family');
+    creditEducationFund(S,ch,cost);
+    recordJournal(S,`Added ${formatMoney(cost,S.country)} to ${ch.firstName}'s separate education fund (modelled). It is restricted to ${ch.firstName}'s schooling and course fees, tax-free when spent on them, and taxed with a penalty on the earnings part if taken out for anything else. It is not your spendable cash and cannot pay a sibling's fees.`,'family');
   }else{if(kind==='visit')noteSocialContact(S,ch);ch.rel.affection=clamp(ch.rel.affection+4);ch.vitals.happiness=clamp(ch.vitals.happiness+5);recordJournal(S,kind==='visit'?`Spent time with ${ch.firstName}.`:`Bought ${ch.firstName} a gift for ${formatMoney(cost,S.country)}. This does not replace child support.`,'family');}
   return{ok:true,msg:kind==='education'?`Education fund increased by ${formatMoney(cost,S.country)}.`:kind==='visit'?`Visited ${ch.firstName}.`:`Gift delivered to ${ch.firstName}; support order unchanged.`};
 }

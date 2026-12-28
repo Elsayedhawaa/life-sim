@@ -33,6 +33,18 @@ export const LEISURE_ACTIVITIES = [
   { id: 'lang_german', group: 'mind', label: 'Practise German', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'german', effects: { smarts: 1, happiness: 1 }, line: 'German practice: cases, word order, and one conversation that held up.' },
   { id: 'lang_french', group: 'mind', label: 'Practise French', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'french', effects: { smarts: 1, happiness: 1 }, line: 'French practice: sounds your mouth is learning to make.' },
   { id: 'lang_japanese', group: 'mind', label: 'Practise Japanese', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'japanese', effects: { smarts: 1, happiness: 1 }, line: 'Japanese practice: characters, listening, and slow real sentences.' },
+  /* Weak24-A: every citizenship language has a learning route. Dutch,
+     Turkish, Italian, Portuguese, Hindi, Swedish and Arabic were
+     asked for at naturalisation with no in-game way to learn them —
+     the blocked screen said "learn the language first" and there was
+     nowhere to go. Same modelled era/country price as the four above. */
+  { id: 'lang_arabic', group: 'mind', label: 'Practise Arabic', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'arabic', effects: { smarts: 1, happiness: 1 }, line: 'Arabic practice: script, listening, and slow real sentences.' },
+  { id: 'lang_dutch', group: 'mind', label: 'Practise Dutch', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'dutch', effects: { smarts: 1, happiness: 1 }, line: 'Dutch practice: hard sounds, word order, and one conversation that held up.' },
+  { id: 'lang_italian', group: 'mind', label: 'Practise Italian', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'italian', effects: { smarts: 1, happiness: 1 }, line: 'Italian practice: sounds your mouth is learning to make, and words that stick.' },
+  { id: 'lang_portuguese', group: 'mind', label: 'Practise Portuguese', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'portuguese', effects: { smarts: 1, happiness: 1 }, line: 'Portuguese practice: nasal sounds, listening, and slow real sentences.' },
+  { id: 'lang_hindi', group: 'mind', label: 'Practise Hindi', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'hindi', effects: { smarts: 1, happiness: 1 }, line: 'Hindi practice: script, listening, and one conversation that held up.' },
+  { id: 'lang_swedish', group: 'mind', label: 'Practise Swedish', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'swedish', effects: { smarts: 1, happiness: 1 }, line: 'Swedish practice: pitch, word order, and words that stick this time.' },
+  { id: 'lang_turkish', group: 'mind', label: 'Practise Turkish', icon: 'books', costEgp: 0, repeat: 'month', minAge: 6, language: 'turkish', effects: { smarts: 1, happiness: 1 }, line: 'Turkish practice: vowel harmony, suffixes, and slow real sentences.' },
 ];
 
 /* Existing habits that also build a named skill. */
@@ -113,7 +125,14 @@ export function activeInjury(S) {
 /* ---- Language learning. Progress 0-100 per language; the level word
    follows the CEFR shape the exams certify. A practice month moves
    it a few points, less as it fills; months away let it slip. */
-export const LANGUAGE_NAMES = { english: 'English', german: 'German', french: 'French', japanese: 'Japanese' };
+/* Weak24-A: all eleven languages the citizenship table asks for, one
+   owner — practice habits, exams, seeding and the naturalisation
+   language check all read this map. */
+export const LANGUAGE_NAMES = {
+  english: 'English', german: 'German', french: 'French', japanese: 'Japanese',
+  arabic: 'Arabic', dutch: 'Dutch', italian: 'Italian', portuguese: 'Portuguese',
+  hindi: 'Hindi', swedish: 'Swedish', turkish: 'Turkish',
+};
 export function languageProgressOf(S, code) {
   const rec = S?.languageLearning?.[code];
   return rec && Number.isFinite(Number(rec.points)) ? clamp(Number(rec.points)) : 0;
@@ -141,8 +160,17 @@ export function seededLanguagePoints(S, code) {
     else pts = Math.max(pts, 100); /* bare name = the home language */
   }
   for (const cert of (S?.credentials?.languageCerts || [])) {
-    if (new RegExp(`^${name}\\b`, 'i').test(String(cert?.lang || '')))
-      pts = Math.max(pts, /c1/i.test(String(cert.lang)) ? 90 : 75);
+    if (!new RegExp(`^${name}\\b`, 'i').test(String(cert?.lang || ''))) continue;
+    /* Weak24-A: the certificate seeds the level it names. A B1 exam
+       used to seed B2 (75) because every non-C1 cert read as 75. */
+    const t = String(cert.lang);
+    if (/native|fluent|c2/i.test(t)) pts = Math.max(pts, 100);
+    else if (/c1/i.test(t)) pts = Math.max(pts, 90);
+    else if (/b2|advanced|n2|level 2/i.test(t)) pts = Math.max(pts, 75);
+    else if (/b1|intermediate/i.test(t)) pts = Math.max(pts, 55);
+    else if (/a2/i.test(t)) pts = Math.max(pts, 35);
+    else if (/a1|basic|elementary/i.test(t)) pts = Math.max(pts, 15);
+    else pts = Math.max(pts, 75);
   }
   return pts;
 }
@@ -166,6 +194,11 @@ export function languageExamPassChance(S, code) {
 export const EXAM_LANGUAGE_CODE = {
   ielts_academic: 'english', toefl_ibt: 'english', goethe_b2: 'german',
   tcf_canada: 'french', jlpt_n2: 'japanese',
+  /* Weak24-A: a B1 exam for every other citizenship language, so the
+     practice route ends in a certificate the route accepts. */
+  arabic_b1: 'arabic', dutch_nt2_b1: 'dutch', italian_cils_b1: 'italian',
+  portuguese_caple_b1: 'portuguese', hindi_b1: 'hindi',
+  swedish_b1: 'swedish', turkish_b1: 'turkish',
 };
 
 /* ---- Subscriptions. One catalogue; the join quote, the Finance row
