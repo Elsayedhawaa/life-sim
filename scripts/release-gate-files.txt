@@ -509,3 +509,8 @@ weak21-b-company-operating.test.js
 weak21-c-parenting.test.js
 weak21-d-retirement.test.js
 weak21-e-probes-ui.test.js
+weak22-a-relationship-integrity.test.js
+weak22-b-postgrad-refund.test.js
+weak22-c-business-residuals.test.js
+weak22-d-civic-creator.test.js
+weak22-e-probes-ui.test.js
