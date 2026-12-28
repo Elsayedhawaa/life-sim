@@ -261,7 +261,7 @@ import { bedroomOptions, buildingStaffWageNative, LOBBY_SIZES, LOBBY_FINISHES } 
 }
 console.log('plot spec six faults ok');
 { // painted art per picked type, all eight, no flag, no drawn icon
-  const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8');
+  const views=fs.readFileSync(new URL('../src/ui/views.js',import.meta.url),'utf8')+fs.readFileSync(new URL('../src/ui/plotSpecArt.js',import.meta.url),'utf8'); /* weak24: art bands moved to plotSpecArt leaf */
   assert.ok(!views.includes('PLOT_SPEC_PAINTED_ART')&&!views.includes('svg-fallback'),'flag and icon fallback gone');
   for(const f of ['egy-standalone.jpg','egy-twin-house.jpg','egy-townhouse.jpg','egy-balcony-flat.jpg','egypt-apartment.jpg','egy-family-apartment.jpg','egy-heritage-flat.jpg','egy-coastal-chalet.jpg']){
     assert.ok(views.includes(f),f+' mapped'); assert.ok(fs.existsSync(new URL('../assets/homes/'+f,import.meta.url)),f+' exists');

@@ -24,7 +24,7 @@ function life(country = 'egy', year = 2026, age = 30, seed = 7) {
 
 /* Catalogue breadth and country/era labels. */
 {
-  assert.equal(cls.ALL_ACTIVITIES.length, 33, '17 old habits plus 16 leisure habits');
+  assert.equal(cls.ALL_ACTIVITIES.length, 40 /* weak24-on-main repin: 33 -> 40, +7 language practice habits (Dutch, Turkish, Italian, Portuguese, Hindi, Swedish, Arabic) */, '17 old habits plus 16 leisure habits plus 7 weak24 language habits');
   for (const id of ['football', 'tennis', 'martial', 'cycling', 'music', 'art',
     'chess', 'garden', 'fishing', 'cinema', 'screen', 'gaming',
     'lang_english', 'lang_german', 'lang_french', 'lang_japanese'])

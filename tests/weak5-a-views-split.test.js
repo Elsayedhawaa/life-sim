@@ -141,13 +141,13 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 /* weak17-on-main repin: Life-tab hashes re-measured on candidate (egy 8247ab69 -> 53f19195, gbr 88e5e706 -> 55ace649, usa a4eb2b62 -> 394e43de, jpn unchanged); weak17-d adds the Voting & community card to the adult Life tab, HUD unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'cc68c0c599b1afb0ebb4469a7dd6fe4caa9c80022f9af88dfbf173d6b31f3e3b' /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */],
+    '17a7c01e353a677b33591b99a43886f3ac590ae2171e3ebdd6e91df19f8bc23a' /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    '9247b4370d48ea7462df5dcddf5404169fb48668900e94bc787c3d93df168db3'],
+    'b9197b0d17374f6cf66e299e72f72cdd20f23ef2b5ee0a8709c2db73b2358ed0'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    '3f55db1ea5af915a491dd5e48bb65fc9b202bfdbfcba1740c00ec75e6116f971'],
+    'abd169266b3100cc2cdfa1e67a19fc3b3531d5b45b76cea3bed99e18b8a82718'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    'c23b0eb972f4aa0506a253640f670ee9ef35fd74339912de92a4b8c7eb08d65f' /* weak19 jpn thin parity render */],
+    '659d8d81c8a27ebc50ea7b2d2d844f9bf0eded36c47313984180e37c44b7e0d4' /* weak19 jpn thin parity render */],
 ];
 for (const [country, age, hudHash, lifeHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });

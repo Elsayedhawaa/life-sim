@@ -68,6 +68,14 @@ const bizExits = await import('../src/systems/businessExits.js');
 const tradesPg = await import('../src/systems/tradesPostgrad.js');
 const disability = await import('../src/systems/insuranceCompletion.js');
 const transportMob = await import('../src/systems/transportMobility.js');
+const leisure = await import('../src/systems/leisureLife.js');
+const compDesk = await import('../src/systems/companyCompetition.js');
+const complDesk = await import('../src/systems/companyCompliance.js');
+const custDesk = await import('../src/systems/companyCustomers.js');
+const companyRecv = await import('../src/systems/companyReceivables.js');
+const bizCapacity = await import('../src/systems/businessCapacity.js');
+const retirement = await import('../src/systems/retirementMoney.js');
+const propDev = await import('../src/systems/propertyDev.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -9273,6 +9281,603 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !childWill.ok && !(young.willPlan?.charityPct > 0),
         value: record.charity,
         detail: `naming 10% to charity lifts standing ${r0} to ${r1}, pressing the same share again farms nothing, setting it back to 0% takes the points back to ${r3}, and asking for 50% caps at the modelled 33% with the same standing as 10% — the bequest is followed, not the paperwork; at death the estate record gives ${record.charity} of ${record.gross} to charity, the capped share; a 10-year-old cannot notarise a will at all` };
+    });
+  }
+
+
+  /* ---- Weak24 slice E expansion: language and citizenship
+     (practice, exam and rust settled; the language, record and
+     self-support gates; renunciation and tax residence), company
+     desks, receivables and capacity (the three record desks
+     settled against doing nothing, customer bills collected,
+     part-paid, written off and factored, the owner's week
+     allocated and refused at launch), the education fund,
+     annuity and equity release (the child's fund paying first
+     and pausing when empty, the annuity paying for life and
+     never back, equity released at the quoted figure and
+     rolling up inside the home's value), and the heir's home
+     and car, the contractor tiers and off-plan sales (the
+     estate selling the home and the car into the shares, the
+     tiers priced and settled to handover, off-plan capped and
+     discounted). 104 probes: thirteen families across the
+     balance eight. Settled clones and quote=charge identities
+     where money settles; bands are identities and bounded
+     amounts, not exact pins, so the parallel weak24 slices can
+     move prices inside them. Where a country records no
+     citizenship route or no sourced building market, the probe
+     judges the refusal, not a grant or a build the game does
+     not offer there. */
+  const w24Basket = country => balBasket(balanceAdult(country, 2025));
+  const cit24Fixture = (country, { language = true, job = true } = {}) => {
+    const years = visa.citizenshipEligibility(citFixture(country, 0)).citizenshipYears;
+    const S = citFixture(country, years * 12);
+    if (!language) {
+      S.education.languages = [];
+      S.languageLearning = {};
+      if (S.credentials) S.credentials.languageCerts = [];
+    }
+    if (!job) { S.career.employed = false; S.career.job = null; }
+    return S;
+  };
+  const ent24Fixture = country => {
+    const basket = w24Basket(country);
+    const S = balAdult(country, basket * 10000);
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs', 'engineering', 'vocational'];
+    const b = biz.createBusiness(S, 'enterprise_food', 'Probe Co', { mode: 'full_time' }).biz;
+    companyAction(S, b, 'niche', '0');
+    b.enterprise.stage = 'trading';
+    b.enterprise.reserve = Math.round(basket * 24);
+    catalogAction(S, b, 'enable'); inputAction(S, b, 'enable');
+    const wage = Math.round(basket * 0.8);
+    b.staff = [
+      { id: 'a', name: 'A One', role: 'barista', skill: 90, wageLocal: wage, morale: 80 },
+      { id: 'm', name: 'M Two', role: 'manager', skill: 90, wageLocal: wage * 2, morale: 80 },
+      { id: 'ch', name: 'Ch Three', role: 'chef', skill: 90, wageLocal: wage, morale: 80 },
+      { id: 'mcash', name: 'Main Cash', role: 'cashier', skill: 90, wageLocal: wage, morale: 80 },
+      { id: 'mbar', name: 'Main Bar', role: 'barista', skill: 90, wageLocal: wage, morale: 80 },
+    ];
+    for (const k of Object.keys(b.inputs.inputs)) {
+      b.inputs.inputs[k].quantity = 1000; b.inputs.inputs[k].value = Math.round(basket);
+    }
+    return { S, b, basket };
+  };
+  const kid24Fixture = (S, country, age) => {
+    S.people.kid1 = { id: 'kid1', firstName: 'Kid', familyName: 'Probe',
+      fullName: 'Kid Probe', age, birthYear: 2025 - age, alive: true, gender: 'm',
+      residenceCountry: country, nationality: country, citizenships: [country],
+      city: S.city, role: 'son', parentIds: ['player'],
+      rel: { affection: 80, trust: 80 },
+      vitals: { health: 80, happiness: 70, smarts: 70 }, traits: {},
+      career: { savingsLocal: 1000, title: 'Engineer', monthlyIncomeNative: 1000 },
+      education: { degrees: ['engineering'] }, leftHome: true };
+    S.relations.childIds = ['kid1'];
+    return S.people.kid1;
+  };
+  const dev24Fixture = country => {
+    const S = balAdult(country, w24Basket(country) * 100000);
+    S.player.age = 45; S.year = 2026; S.month = 1;
+    const cash0 = S.money.cash;
+    const bought = propDev.buyPlot(S, { country, era: 2026, city: S.city, sizeSqm: 600, floors: 5 });
+    return { S, bought, charged: cash0 - S.money.cash };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('lang-practice-exam-settled', country, 2025, () => {
+      const basket = w24Basket(country);
+      const S = balAdult(country, basket * 1000);
+      S.pacing = 'monthly';
+      S.education.languages = (S.education.languages || []).filter(l => !/^German\b/i.test(l));
+      S.languageLearning = {};
+      if (S.credentials) S.credentials.languageCerts = [];
+      const cash0 = S.money.cash;
+      const practices = [];
+      for (let m = 1; m <= 12; m++) { S.month = m; practices.push(cls.doDailyActivity(S, 'lang_german')); }
+      const repeat = cls.doDailyActivity(S, 'lang_german');
+      const points = leisure.languageProgressOf(S, 'german');
+      const beginner = clone(S); beginner.languageLearning = {}; beginner.education.languages = [];
+      const fluent = clone(S); fluent.languageLearning = { german: { points: 100, sessions: 40 } };
+      const chanceLo = leisure.languageExamPassChance(beginner, 'german');
+      const chanceHi = leisure.languageExamPassChance(fluent, 'german');
+      const ex = profLicences.languageExamById('goethe_b2');
+      const fee = profLicences.languageExamFeeLocal(ex, S);
+      const cash1 = S.money.cash;
+      const sat = cls.sitExamOrLicensingBoard(S, 'language', 'goethe_b2');
+      const examCharged = cash1 - S.money.cash;
+      const cash2 = S.money.cash;
+      const satAgain = cls.sitExamOrLicensingBoard(S, 'language', 'goethe_b2');
+      const cert = (S.credentials.languageCerts || []).find(c => c.id === 'goethe_b2');
+      const rust = clone(S);
+      rust.languageLearning = { german: { points: 50, sessions: 12, lastMonthIndex: 2025 * 12 + 1 } };
+      for (let m = 2; m <= 9; m++) { rust.year = 2025; rust.month = m; econ.settleHouseholdMonth(rust); }
+      const rustPoints = leisure.languageProgressOf(rust, 'german');
+      return { pass: practices.every(p => p.ok) && !repeat.ok && S.money.cash === cash2
+          && points >= 20 && points <= 95 && S.languageLearning.german.sessions === 12
+          && chanceLo >= 0.05 && chanceLo < chanceHi && chanceHi >= 0.8 && chanceHi <= 0.95
+          && fee > 0 && fee <= basket * 4 && examCharged === fee && !satAgain.ok
+          && (sat.ok ? !!cert && cert.expiresYear > S.year : !cert)
+          && rustPoints < 50 && rustPoints >= 45,
+        value: points,
+        detail: `twelve free monthly German practices reach ${points}/100 (${leisure.languageLevelWord(points)}, band 20-95, diminishing) and a second practice in the same month is refused; exam odds follow what was learned, ${f2(chanceLo)} for a beginner against ${f2(chanceHi)} fluent (band 0.05-0.95); the Goethe B2 fee quoted ${fee} (${f2(fee / basket)} baskets, band at most 4) charges ${examCharged} exact whether the sitting ${sat.ok ? 'passes and certifies to ' + cert.expiresYear : 'falls short with no certificate'}, and sitting again the same month is refused free; left untouched from January, settled months rust the record 50 to ${rustPoints} by September, a point a month after six months away, never a cliff` };
+    });
+    probe('citizenship-language-record-gate', country, 2025, () => {
+      const basket = w24Basket(country);
+      const qualified = visa.citizenshipEligibility(cit24Fixture(country));
+      const noLang = visa.citizenshipEligibility(cit24Fixture(country, { language: false }));
+      const noJob = visa.citizenshipEligibility(cit24Fixture(country, { job: false }));
+      const recordS = cit24Fixture(country); recordS.legal.criminalRecord = true;
+      const record = visa.citizenshipEligibility(recordS);
+      const minorS = cit24Fixture(country); minorS.player.age = 17;
+      const minor = visa.citizenshipEligibility(minorS);
+      const noRoute = /No citizenship-by-residence route/.test(qualified.reason);
+      const langGate = noRoute || (!noLang.ok
+        && noLang.reason.includes(qualified.language.name));
+      const supportGate = noRoute || !qualified.selfSupport || !noJob.ok;
+      return { pass: qualified.fee > 0 && qualified.fee <= basket * 12
+          && (noRoute ? !qualified.ok && !noLang.ok && !record.ok
+            : qualified.ok && langGate && supportGate && !record.ok && !minor.ok),
+        value: f2(qualified.fee / basket),
+        detail: noRoute
+          ? `no citizenship-by-residence route is recorded here, so a qualified resident with the language, a job and a clean record still refuses (${qualified.reason}); the quoted fee ${qualified.fee} (${f2(qualified.fee / basket)} baskets, band at most 12) is never charged on a route that does not exist`
+          : `a resident with ${qualified.citizenshipYears} counted years, ${qualified.language.name} at ${qualified.language.word} and a job may apply for ${qualified.fee} (${f2(qualified.fee / basket)} baskets, band at most 12, modelled); without the recorded language the same life refuses in the language's own name (${noLang.reason}); ${qualified.selfSupport ? 'without a job or business it refuses until it can support itself' : 'this route asks no self-support test'}; a criminal record bars it on good-character grounds and a 17-year-old is refused as a minor, so years alone never buy the passport` };
+    });
+    probe('citizenship-renounce-tax-settled', country, 2025, () => {
+      const basket = w24Basket(country);
+      const other = country === 'usa' ? 'egy' : 'usa';
+      const mk = () => {
+        const S = balAdult(country, basket * 1000);
+        S.legal.citizenships = [country, other];
+        S.legal.passports = [{ country, issuedYear: 2023, expiresYear: 2033 },
+          { country: other, issuedYear: 2023, expiresYear: 2033 }];
+        S.legal.monthsPresentThisYear = { year: 2025, months: 12 };
+        return S;
+      };
+      const S = mk();
+      const taxBefore = visa.taxResidenceStatus(S);
+      const q = visa.renounceCitizenshipQuote(S, other);
+      const cash0 = S.money.cash;
+      const done = visa.renounceCitizenship(S, other);
+      const charged = cash0 - S.money.cash;
+      const taxAfter = visa.taxResidenceStatus(S);
+      const cash1 = S.money.cash;
+      const last = visa.renounceCitizenship(S, country);
+      const home = mk();
+      const homeDone = visa.renounceCitizenship(home, country);
+      const poor = mk(); poor.money.cash = q.fee - 1;
+      const poorDone = visa.renounceCitizenship(poor, other);
+      return { pass: q.ok && done.ok && charged === q.fee && q.fee <= basket * 30
+          && S.legal.citizenships.join(',') === country
+          && !S.legal.passports.some(p => p.country === other)
+          && S.legal.renouncedCitizenships?.[0]?.fee === q.fee
+          && taxBefore.taxResidentHere && taxBefore.daysThisYear === 360
+          && taxBefore.usWorldwide === (other === 'usa')
+          && !taxAfter.usWorldwide
+          && !last.ok && S.money.cash === cash1
+          && homeDone.ok && home.legal.citizenships.join(',') === other
+          && home.legal.residency.kind === 'permanent_resident'
+          && !poorDone.ok && poor.money.cash === q.fee - 1,
+        value: f2(q.fee / basket),
+        detail: `renouncing the second citizenship quotes ${q.fee} (${f2(q.fee / basket)} baskets, band at most 30, modelled) and charges ${charged} exact, the passport goes back and the fee is on the record; twelve months present reads tax resident here at about 360 days${other === 'usa' ? ' and, as a US citizen, filing worldwide until the renunciation ends that' : ''}; the last citizenship cannot be given up into statelessness and refuses free, renouncing the home citizenship instead leaves permanent residence here with no vote, and one unit short of the fee refuses free` };
+    });
+    probe('company-desks-settled', country, 2025, () => {
+      const { S, basket } = ent24Fixture(country);
+      const A = clone(S), B = clone(S), bb = B.career.businesses[0];
+      const opened = [compDesk.competitionAction(B, bb, 'enable'),
+        complDesk.complianceAction(B, bb, 'enable'),
+        custDesk.customerAction(B, bb, 'enable')];
+      const repeats = [compDesk.competitionAction(B, bb, 'enable'),
+        complDesk.complianceAction(B, bb, 'enable'),
+        custDesk.customerAction(B, bb, 'enable')];
+      const insured = complDesk.complianceAction(B, bb, 'insure');
+      const compQ = compDesk.competitionQuote(B, bb);
+      const custQ = custDesk.customerQuote(B, bb);
+      B.month = 2;
+      const complQ = complDesk.complianceQuote(B, bb);
+      A.month = 2; econ.settleHouseholdMonth(A);
+      econ.settleHouseholdMonth(B);
+      const plA = A.career.businesses[0].lastPL, plB = bb.lastPL;
+      const shares = bb.competition.rivals.map(r => r.share).join(',');
+      const demand = compDesk.competitionQuote(B, bb).demand;
+      compDesk.competitionAction(B, bb, 'disable');
+      compDesk.competitionAction(B, bb, 'enable');
+      const premium = complDesk.complianceQuote(B, bb).premium;
+      complDesk.complianceAction(B, bb, 'disable');
+      complDesk.complianceAction(B, bb, 'enable');
+      const premiumBack = complDesk.complianceQuote(B, bb).premium;
+      return { pass: opened.every(r => r.ok) && repeats.every(r => !r.ok) && insured.ok
+          && compQ.demand >= 0.5 && compQ.demand <= 1.5
+          && custQ.demand >= 0.8 && custQ.demand <= 1.3
+          && complQ.covered && complQ.premium > complQ.expectedClaim
+          && complQ.premium <= complQ.expectedClaim * 1.6
+          && plB.revenue <= plA.revenue * 1.2 + basket
+          && plB.net <= plA.net + basket * 0.5
+          && plB.net >= plA.net - basket * 2
+          && bb.competition.rivals.map(r => r.share).join(',') === shares
+          && compDesk.competitionQuote(B, bb).demand === demand
+          && premium > 0 && premiumBack === premium,
+        value: f2((plB.net - plA.net) / basket),
+        detail: `the competition, compliance and customer desks open once and refuse a second opening; rival pressure reads demand ${compQ.demand} and the customer book ${custQ.demand} (bands 0.5-1.5 and 0.8-1.3, modelled), and cover taken this month is live next month at a premium of ${complQ.premium} against an expected claim of ${complQ.expectedClaim} (band above the claim, at most 1.6x it — never a printer); settled against the same company with no desks, sales ${Math.round(plB.revenue)} against ${Math.round(plA.revenue)} and the month nets ${Math.round(plB.net - plA.net)} against doing nothing (${f2((plB.net - plA.net) / basket)} baskets, band -2..0.5: the desks cost, they do not print); stopping and restarting tracking brings back the same rivals at the same shares and demand, and closing and reopening the compliance book restores the same live premium of ${premium}` };
+    });
+    probe('company-receivables-settled', country, 2025, () => {
+      const { S, basket } = ent24Fixture(country);
+      const C = clone(S), cb = C.career.businesses[0];
+      const opened = companyRecv.receivablesAction(C, cb, 'enable', '');
+      const terms = companyRecv.receivablesAction(C, cb, 'terms', 'net60');
+      const termsAgain = companyRecv.receivablesAction(C, cb, 'terms', 'net30');
+      const demand = companyRecv.receivablesDemandFactor(cb);
+      for (let m = 2; m <= 8; m++) { C.month = m; econ.settleHouseholdMonth(C); }
+      const hist = cb.receivables.history;
+      const sum = k => hist.reduce((n, h) => n + (h[k] || 0), 0);
+      const invoiced = cb.receivables.invoices.reduce((n, i) => n + (i.original || 0), 0);
+      const open = cb.receivables.invoices.reduce((n, i) => n + (i.balance || 0), 0);
+      const F = clone(S), fb = F.career.businesses[0];
+      companyRecv.receivablesAction(F, fb, 'enable', '');
+      companyRecv.receivablesAction(F, fb, 'terms', 'net60');
+      F.month = 2; econ.settleHouseholdMonth(F);
+      const inv = fb.receivables.invoices.find(i => i.balance > 0);
+      const fq = inv ? companyRecv.factorQuote(F, fb, inv) : null;
+      const retained0 = fb.retainedCash || 0;
+      const factored = inv ? companyRecv.receivablesAction(F, fb, 'factor', inv.id) : { ok: false };
+      const factoredAgain = inv ? companyRecv.receivablesAction(F, fb, 'factor', inv.id) : { ok: true };
+      F.month = 4; econ.settleHouseholdMonth(F);
+      const cashTerms = clone(S), kb = cashTerms.career.businesses[0];
+      companyRecv.receivablesAction(cashTerms, kb, 'enable', '');
+      return { pass: opened.ok && terms.ok && !termsAgain.ok
+          && demand >= 1 && demand <= 1.15
+          && companyRecv.receivablesDemandFactor(kb) === 1
+          && sum('earned') > 0
+          && Math.abs(sum('earned') - sum('cashSales') - invoiced) <= Math.max(2, invoiced * 0.02)
+          && Math.abs(sum('collected') + sum('badDebt') + open - invoiced) <= Math.max(2, invoiced * 0.02)
+          && open === 0 && sum('collected') <= invoiced
+          && !!inv && fq.pay >= inv.original * 0.4 && fq.pay <= inv.original * 0.85
+          && fq.fee === inv.original - fq.pay
+          && factored.ok && (fb.retainedCash || 0) - retained0 === fq.pay
+          && inv.balance === 0 && inv.status === 'factored' && !factoredAgain.ok
+          && !(inv.collectedTotal > 0),
+        value: invoiced ? f2(sum('collected') / invoiced) : null,
+        detail: `net60 terms open once, refuse a second change the same month, and read demand ${demand} (band 1-1.15, modelled; cash terms read 1); settled over seven months the book conserves: earned ${Math.round(sum('earned'))} = cash sales ${Math.round(sum('cashSales'))} + invoiced ${Math.round(invoiced)}, and collected ${Math.round(sum('collected'))} + written off ${Math.round(sum('badDebt'))} + still open ${Math.round(open)} = the invoiced figure, customers part-paying and the rest given up, never collected twice; selling a fresh bill early quotes ${fq?.pay} of ${inv?.original} (fee ${fq?.fee}) and lands exactly that in company cash, the bill then factored, refused again and never collected from the customer` };
+    });
+    probe('company-capacity-hours-settled', country, 2025, () => {
+      const basket = w24Basket(country);
+      const S = balAdult(country, basket * 10000);
+      S.education.stage = 'completed'; S.education.degrees = ['business'];
+      const first = biz.createBusiness(S, 'cafe', 'Probe Cafe', { mode: 'full_time' });
+      const second = biz.createBusiness(S, 'bakery', 'Probe Bakery', { mode: 'part_time' });
+      const cash0 = S.money.cash;
+      const third = biz.createBusiness(S, 'salon', 'Probe Salon', { mode: 'part_time' });
+      const info = bizCapacity.managementCapacityInfo(S);
+      const job = clone(S);
+      job.career.employed = true;
+      job.career.job = { title: 'Probe Job', monthlyGross: basket * 2, weeklyHours: 40, hoursPerWeek: 40 };
+      const jobInfo = bizCapacity.managementCapacityInfo(job);
+      const jobHours = job.career.businesses.map(b => bizCapacity.ownerHoursForBusiness(job, b));
+      const managed = clone(job);
+      managed.career.businesses[0].manager = { name: 'Probe Manager', wage: basket };
+      const managedInfo = bizCapacity.managementCapacityInfo(managed);
+      const abroad = clone(S);
+      abroad.career.businesses[1].country = country === 'egy' ? 'usa' : 'egy';
+      const A = clone(S); A.month = 2; econ.settleHouseholdMonth(A);
+      const B = clone(S);
+      for (const b of B.career.businesses) b.ownerManaged = false;
+      B.month = 2; econ.settleHouseholdMonth(B);
+      return { pass: first.ok && second.ok && !third.ok && S.money.cash === cash0
+          && S.career.businesses.length === 2
+          && info.ownerHoursUsed === 58 && info.ownerHoursFree === 12
+          && info.managedCount === 2 && info.uncoveredHours === 0
+          && jobHours.join(',') === '0,18' && jobInfo.ownerHoursUsed === 18
+          && jobInfo.uncoveredHours === 40 && jobInfo.managedCount === 1
+          && jobInfo.unmanagedCount === 1 && jobInfo.workloadHours === 58
+          && managedInfo.managedCount === 2 && managedInfo.ownerHoursUsed === 18
+          && bizCapacity.ownerHoursForBusiness(abroad, abroad.career.businesses[1]) === 0
+          && bizCapacity.ownerRotaMinutes({ mode: 'full_time' }) > bizCapacity.ownerRotaMinutes({ mode: 'part_time' })
+          && bizCapacity.ownerRotaMinutes({ mode: 'full_time', runBy: 'manager' }) === 0
+          && bizCapacity.ownerRotaMinutes({ mode: 'full_time', hoursPerWeek: 0 }) === 0
+          && B.money.lastMonthSummary.net <= A.money.lastMonthSummary.net + basket,
+        value: info.ownerHoursUsed,
+        detail: `a full-time cafe and a part-time bakery take 58 of the 70-hour week and a third shop is refused at launch for the 12 hours left, charged nothing (${third.msg}); adding a 40-hour job leaves the full-time shop none of the owner and the part-time shop its 18, 40 hours uncovered and named, workload still 58 of 70; a manager on the full-time shop makes both managed without freeing owner hours that were never there, a shop abroad gets none of his hours because they do not cross a border, and a manager-run or zero-hour rota contributes no owner minutes; settled with nobody running either shop the month nets ${Math.round(B.money.lastMonthSummary.net - A.money.lastMonthSummary.net)} against the owner running both (band at most one basket better — absence is not a printer)` };
+    });
+    probe('edu-fund-course-settled', country, 2025, () => {
+      const basket = w24Basket(country);
+      const S = balAdult(country, basket * 1000);
+      S.player.age = 45;
+      const kid = kid24Fixture(S, country, 20);
+      const cost = fam.childSupportActionCost(S, 'education');
+      const cash0 = S.money.cash;
+      const added = fam.supportChildAfterSeparation(S, 'kid1', 'education');
+      const charged = cash0 - S.money.cash;
+      const cash1 = S.money.cash;
+      const addedAgain = fam.supportChildAfterSeparation(S, 'kid1', 'education');
+      const addedAgainDelta = cash1 - S.money.cash;
+      const q = eduFund.childCourseQuote(S, 'kid1', 'BCom Accounting');
+      kid.educationFund = { balance: q.monthly * 3, country };
+      const enrolled = eduFund.enrollChildCourse(S, 'kid1', 'BCom Accounting');
+      const fundPath = [];
+      for (let m = 2; m <= 6; m++) {
+        S.month = m; econ.settleHouseholdMonth(S);
+        fundPath.push(Math.round(kid.educationFund.balance));
+      }
+      const paused = clone(S);
+      const pk = paused.people.kid1;
+      pk.parentFundedCourse = { monthsRemaining: 48, monthlyTuition: q.monthly, country, paid: 0, paused: false, degree: q.degree };
+      pk.educationFund = { balance: 0, country };
+      paused.money.cash = 0;
+      const pausedCost = eduFund.settleChildCourses(paused);
+      const finishing = clone(S);
+      const fk = finishing.people.kid1;
+      fk.parentFundedCourse = { monthsRemaining: 1, monthlyTuition: q.monthly, country, paid: q.monthly * 47, paused: false, degree: q.degree, university: q.university };
+      fk.educationFund = { balance: q.monthly, country };
+      const finishCost = eduFund.settleChildCourses(finishing);
+      const era = clone(S); era.year = 1965;
+      const eraQuote = eduFund.childCourseQuote(era, 'kid1', 'BSc Computer Science');
+      return { pass: added.ok && charged === cost && cost > 0 && cost <= basket * 2
+          && !addedAgain.ok && addedAgainDelta === 0
+          && q && q.monthly > 0 && q.monthly <= basket && q.degree === 'BCom Accounting'
+          && enrolled.ok && kid.chosenDegree === 'BCom Accounting'
+          && fundPath.join(',') === [2, 1, 0, 0, 0].map(n => n * q.monthly).join(',')
+          && kid.parentFundedCourse.paid === q.monthly * 5
+          && kid.parentFundedCourse.monthsRemaining === 43
+          && pausedCost === 0 && pk.parentFundedCourse.paused
+          && pk.parentFundedCourse.monthsRemaining === 48
+          && finishCost === 0 && fk.parentFundedCourse.completed
+          && fk.education.degree === q.degree && fk.educationFund.balance === 0
+          && eraQuote === null,
+        value: f2(q.monthly / basket),
+        detail: `adding to the child's education fund quotes ${cost} and charges ${charged} exact, once a turn, the money the child's own asset and not spendable cash; the chosen BCom Accounting course quotes ${q.monthly}/mo (${f2(q.monthly / basket)} baskets, band at most 1) at ${q.university}, enrolment records that degree and no other, and settled months drain a three-month fund ${fundPath.join(' -> ')} — the fund pays first exact, then cash, five months paid and 43 left of 48; with the fund and cash both empty the course pauses unpaid instead of billing air, the last month completes the degree from the fund alone, and a computer-science degree is not on offer in 1965` };
+    });
+    probe('annuity-settled-life', country, 2025, () => {
+      const basket = w24Basket(country);
+      const pot = basket * 240;
+      const mk = age => {
+        const S = balAdult(country, basket * 100);
+        S.player.age = age; S.career.retired = true;
+        S.career.market = S.career.market || {};
+        S.career.market.pension = { pot: 0, paidOut: { mode: 'drawdown', pot,
+          remaining: pot, monthlyTopUp: Math.round(pot / 240),
+          year: 2025, month: 1, indexedYear: 2025 } };
+        return S;
+      };
+      const S = mk(70);
+      const q = retirement.potChoiceQuote(S);
+      const converted = retirement.choosePotPayout(S, 'annuity_level');
+      const paid = S.career.market.pension.paidOut;
+      let total = 0;
+      for (let i = 0; i < 24; i++) {
+        S.year = 2025 + Math.floor(i / 12); S.month = (i % 12) + 1;
+        total += retirement.settlePaidOutMonth(S, paid);
+      }
+      const back = retirement.choosePotPayout(S, 'drawdown');
+      const indexed = mk(70);
+      retirement.choosePotPayout(indexed, 'annuity_indexed');
+      const iPaid = indexed.career.market.pension.paidOut;
+      indexed.year = 2025; indexed.month = 12;
+      const dec = retirement.settlePaidOutMonth(indexed, iPaid);
+      indexed.year = 2026; indexed.month = 1;
+      const jan = retirement.settlePaidOutMonth(indexed, iPaid);
+      const lump = mk(70);
+      const lumpCash0 = lump.money.cash;
+      const lumpDone = retirement.choosePotPayout(lump, 'lump25_drawdown');
+      const lumpAgain = retirement.choosePotPayout(lump, 'lump25_drawdown');
+      return { pass: q.pot === pot && q.annuity_level.monthly > q.annuity_indexed.monthly
+          && q.annuity_level.monthly >= q.drawdown.monthly * 0.8
+          && q.annuity_level.monthly <= q.drawdown.monthly * 2
+          && converted.ok && paid.annuityMonthly === q.annuity_level.monthly
+          && paid.remaining === 0 && total === paid.annuityMonthly * 24
+          && retirement.paidOutPreviewMonthly(S, paid) === paid.annuityMonthly
+          && !back.ok
+          && dec === q.annuity_indexed.monthly && jan >= dec && jan <= dec * 1.3
+          && retirement.annuityAnnualRate(55) < retirement.annuityAnnualRate(70)
+          && retirement.annuityAnnualRate(70) < retirement.annuityAnnualRate(85)
+          && retirement.annuityAnnualRate(70, true) < retirement.annuityAnnualRate(70)
+          && lumpDone.ok && lump.money.cash - lumpCash0 === q.lump25_drawdown.lump
+          && lump.career.market.pension.paidOut.remaining === pot - q.lump25_drawdown.lump
+          && !lumpAgain.ok,
+        value: f2(q.annuity_level.monthly / q.drawdown.monthly),
+        detail: `a pot of ${pot} (240 baskets) at 70 quotes drawdown ${q.drawdown.monthly}/mo, a level annuity ${q.annuity_level.monthly}/mo (${f2(q.annuity_level.monthly / q.drawdown.monthly)}x drawdown, band 0.8-2, modelled) and an indexed annuity starting lower at ${q.annuity_indexed.monthly}/mo; converting charges the quote exact, the balance left is 0 with nothing back at death, 24 settled months pay ${total} = the monthly figure 24 times with January leaving a level annuity fixed, and converting back is refused; the indexed annuity rises only in January (${dec} to ${jan}, band at most 1.3x), older buyers are quoted more per month than younger, and the tax-free quarter lands ${q.lump25_drawdown.lump} exact once, the rest still drawing, never twice` };
+    });
+    probe('equity-release-settled', country, 2025, () => {
+      const basket = w24Basket(country);
+      const value = basket * 240;
+      const mk = age => {
+        const S = balAdult(country, basket * 100);
+        S.player.age = age;
+        S.housing.mode = 'owned';
+        S.housing.properties = [{ id: 'home1', name: 'Probe home', country,
+          city: S.city, valueInPlayerMoney: value, nativeValue: value, conditionPct: 90 }];
+        return S;
+      };
+      const S = mk(70);
+      const q = retirement.equityReleaseQuote(S, S.housing.properties[0]);
+      const amount = Math.round(q.maxBorrow / 2);
+      const q2 = retirement.equityReleaseQuote(S, S.housing.properties[0], amount);
+      const worth0 = computeNetWorthLocal(S);
+      const cash0 = S.money.cash;
+      const taken = retirement.takeEquityRelease(S, 'home1', amount);
+      const landed = S.money.cash - cash0;
+      const worthDelta = Math.round(computeNetWorthLocal(S) - worth0);
+      const cash1 = S.money.cash;
+      const over = retirement.takeEquityRelease(S, 'home1', q.maxBorrow);
+      const overDelta = cash1 - S.money.cash;
+      const balance0 = S.housing.properties[0].equityRelease.balance;
+      S.month = 2; econ.settleHouseholdMonth(S);
+      const balanceSettled = S.housing.properties[0].equityRelease.balance;
+      for (let i = 0; i < 11; i++) retirement.tickEquityReleaseMonthly(S);
+      const balance12 = S.housing.properties[0].equityRelease.balance;
+      const capped = mk(85);
+      capped.housing.properties[0].equityRelease = { balance: value - 1, annualRate: 0.2 };
+      retirement.tickEquityReleaseMonthly(capped);
+      const young = mk(54);
+      const youngQuote = retirement.equityReleaseQuote(young, young.housing.properties[0]);
+      const youngTake = retirement.takeEquityRelease(young, 'home1', amount);
+      const older = retirement.equityReleaseQuote(mk(85), mk(85).housing.properties[0]);
+      const younger = retirement.equityReleaseQuote(mk(55), mk(55).housing.properties[0]);
+      const building = mk(70);
+      building.housing.properties[0].units = [{ id: 'u1' }];
+      const buildingTake = retirement.takeEquityRelease(building, 'home1', amount);
+      return { pass: q.eligible && q.maxLtv >= 0.2 && q.maxLtv <= 0.5
+          && q.maxBorrow > 0 && q.maxBorrow <= value * 0.5
+          && taken.ok && landed === q2.cashLanded && q2.cashLanded === amount - q2.fees
+          && q2.fees > 0 && q2.fees < amount * 0.2
+          && Math.abs(worthDelta + q2.fees) <= Math.max(2, q2.fees * 0.02)
+          && !over.ok && overDelta === 0
+          && balance0 === amount && balanceSettled > balance0
+          && balance12 > balance0 && balance12 <= amount * 1.3 && balance12 <= value
+          && capped.housing.properties[0].equityRelease.balance <= value
+          && !youngQuote.eligible && !youngTake.ok
+          && older.maxBorrow > younger.maxBorrow
+          && !buildingTake.ok,
+        value: f2(q.maxBorrow / value),
+        detail: `at 70 a home worth ${value} (240 baskets) releases up to ${q.maxBorrow} (${f2(q.maxBorrow / value)} of value, band at most half, modelled loan-to-value rising with age — 85 may borrow more than 55); releasing ${amount} quotes fees ${q2.fees} and lands ${landed} exact, net worth moving by the fees alone, and asking past the remaining headroom refuses free; no monthly payment is due and the debt rolls up through the settled month, ${balance0} to ${balance12} over a year (band at most 1.3x), capped at the home's value so it can eat the house but never more; at 54 it refuses as under age and a building of flats is refused as not a home lived in` };
+    });
+    probe('heir-home-estate-settled', country, 2025, () => {
+      const basket = w24Basket(country);
+      const S = balAdult(country, basket * 240);
+      S.player.age = 70; S.money.savings = basket * 24;
+      kid24Fixture(S, country, 38);
+      const value = basket * 240;
+      S.housing.mode = 'owned';
+      S.housing.properties = [{ id: 'home1', name: 'Probe home', country,
+        city: S.city, valueInPlayerMoney: value, nativeValue: value, conditionPct: 90 }];
+      S.housing.currentHomeId = 'home1'; S.housing.currentHomeName = 'Probe home';
+      health.triggerPlayerDeath(S, 'of old age');
+      const record = companyEstate.buildPlayerEstateRecord(S);
+      const homePart = record.settlement.estate.parts.find(p => /sale of Probe home/.test(p.label));
+      const kidLine = record.settlement.cashLines.find(l => l.id === 'kid1');
+      const fractionSum = record.settlement.cashLines.reduce((n, l) => n + l.fraction, 0);
+      const next = health.continueAsChild(S, 'kid1');
+      return { pass: !!homePart && homePart.amount === value
+          && Math.abs(fractionSum - 1) < 0.01 && !!kidLine && kidLine.amount > 0
+          && !!next && next.money.cash === kidLine.amount
+          && next.money.savings === 1000
+          && (next.housing.properties || []).length === 0
+          && next.housing.mode === 'rent' && next.housing.monthlyRent > basket * 0.5
+          && next.housing.monthlyRent <= basket * 4
+          && next.player.age === 38,
+        value: f2(kidLine.amount / record.gross),
+        detail: `the family home worth ${value} (240 baskets) is sold into the estate as a named part at that figure, the cash shares sum to the whole estate, and the adult heir's share of ${kidLine.amount} lands as their cash exact beside their own savings; the heir does not wake up owning or living free in the sold home — no property carries over and home is a rented place at ${next.housing.monthlyRent}/mo (${f2(next.housing.monthlyRent / basket)} baskets, band 0.5-4, modelled), so the home is counted once, in the shares, never twice` };
+    });
+    probe('heir-car-estate-settled', country, 2025, () => {
+      const basket = w24Basket(country);
+      const S = balAdult(country, basket * 240);
+      S.player.age = 70; S.money.savings = basket * 24;
+      kid24Fixture(S, country, 38);
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country };
+      econ.setAutoInsuranceTier(S, 'tp');
+      const bought = econ.buyModestCarOutright(S);
+      const carLine = netWorthLines(S).find(l => /^car:/.test(l.id));
+      health.triggerPlayerDeath(S, 'of old age');
+      const record = companyEstate.buildPlayerEstateRecord(S);
+      const carPart = record.settlement.estate.parts.find(p => /^the sale of /.test(p.label)
+        && carLine && p.label.includes(carLine.label));
+      const kidLine = record.settlement.cashLines.find(l => l.id === 'kid1');
+      const next = health.continueAsChild(S, 'kid1');
+      return { pass: !!bought?.ok && S.cars.length === 1 && !!carLine
+          && carLine.value > 0 && carLine.value <= basket * 250
+          && !!carPart && carPart.amount === carLine.value
+          && !!kidLine && !!next && next.money.cash === kidLine.amount
+          && (next.cars || []).length === 0,
+        value: f2(carLine.value / basket),
+        detail: `the modest car bought outright stands on the net-worth lines at ${carLine.value} (${f2(carLine.value / basket)} baskets, band at most 250) and the estate sells it as a named part at that same figure, no second valuation at death; the heir's share of ${kidLine.amount} lands as cash exact and no car carries into the new life, so the car is counted once in the shares and never also in the heir's garage` };
+    });
+    probe('contractor-tier-build-settled', country, 2025, () => {
+      const { S, bought, charged } = dev24Fixture(country);
+      const crossCash = S.money.cash;
+      const cross = propDev.buyPlot(S, { country: country === 'egy' ? 'usa' : 'egy',
+        era: 2026, city: 'Alexandria', sizeSqm: 600, floors: 5 });
+      if (!bought.ok) {
+        return { pass: charged === 0 && !cross.ok && S.money.cash === crossCash,
+          value: 0,
+          detail: `no sourced building market is recorded for ${S.city} in 2026, so buying a plot refuses free and in words (${bought.msg}); building across a border refuses free too (${cross.msg}), so no contractor is priced off another country's figures` };
+      }
+      const tiers = {};
+      for (const tier of propDev.CONTRACTORS) {
+        const T = clone(S);
+        const cash0 = T.money.cash;
+        const started = propDev.startProject(T, bought.plot.id,
+          { unitTypeId: 'apartment', buildKind: 'apartments', contractor: tier.id });
+        const p = started.project;
+        const total0 = p.buildCostTotal;
+        const upfront = cash0 - T.money.cash;
+        const permitCash = T.money.cash;
+        propDev.advancePropertyDevelopment(T);
+        const permitDelta = T.money.cash - permitCash;
+        let months = 1, delays = 0;
+        while (!p.done && months < 60) {
+          if (p.pendingDelay) { delays++; propDev.resolveBuildDelay(T, p.id, 'accept'); }
+          propDev.advancePropertyDevelopment(T); months++;
+        }
+        tiers[tier.id] = { started, p, total0, upfront, permitDelta, months, delays,
+          charged: cash0 - T.money.cash, units: T.propertyDev.units.length };
+      }
+      const delayT = clone(S);
+      const delayStart = propDev.startProject(delayT, bought.plot.id,
+        { unitTypeId: 'apartment', buildKind: 'apartments', contractor: 'standard' });
+      const dp = delayStart.project;
+      propDev.advancePropertyDevelopment(delayT);
+      dp.pendingDelay = { overtimeCost: Math.round(w24Basket(country)) };
+      const monthsLeft0 = dp.monthsLeft;
+      const delayCash0 = delayT.money.cash;
+      const overtime = propDev.resolveBuildDelay(delayT, dp.id, 'pay');
+      return { pass: !cross.ok && S.money.cash === crossCash
+          && Object.values(tiers).every(t => t.started.ok
+            && t.upfront === Math.round(t.total0 * 0.1)
+            && t.permitDelta === 0 && t.p.done
+            && t.months <= t.p.totalMonths + 8
+            && t.p.paidSoFar >= t.total0 * 0.99
+            && t.p.paidSoFar <= t.total0 * 1.16
+            && t.charged <= t.total0 * 2.2
+            && t.units === t.p.unitsPlanned)
+          && tiers.cheap.total0 < tiers.standard.total0
+          && tiers.standard.total0 < tiers.careful.total0
+          && tiers.cheap.total0 >= tiers.standard.total0 * 0.85
+          && tiers.careful.total0 <= tiers.standard.total0 * 1.15
+          && overtime.ok && delayCash0 - delayT.money.cash === Math.round(w24Basket(country))
+          && dp.monthsLeft === monthsLeft0 && !dp.pendingDelay,
+        value: f2(tiers.cheap.total0 / tiers.standard.total0),
+        detail: `on the sourced 2026 market here the tiers price one build at cheap ${tiers.cheap.total0}, standard ${tiers.standard.total0} and careful ${tiers.careful.total0} (bands 0.85-1 and 1-1.15 of standard, modelled), each charging its 10% on start exact and nothing while the permit waits; run to handover with delays accepted, every tier finishes inside its months plus eight, build payments land between the quoted total and 1.16x it with overruns capped, all-in charges stay under 2.2x the build price with fees and finance named, and the planned ${tiers.standard.p.unitsPlanned} units are minted once; paying overtime on a delay charges the quoted figure exact and holds the finish date, and building across a border refuses free` };
+    });
+    probe('offplan-cap-discount-settled', country, 2025, () => {
+      const { S, bought, charged } = dev24Fixture(country);
+      if (!bought.ok) {
+        return { pass: charged === 0, value: 0,
+          detail: `no sourced building market is recorded for ${S.city} in 2026, so there is no build to sell off-plan and buying the plot refuses free (${bought.msg}); no unit is priced off another country's figures` };
+      }
+      const T = clone(S);
+      const started = propDev.startProject(T, bought.plot.id,
+        { unitTypeId: 'apartment', buildKind: 'apartments', contractor: 'standard' });
+      const p = started.project;
+      const permitCash = T.money.cash;
+      const permitSale = propDev.sellOffPlan(T, p.id);
+      const permitDelta = T.money.cash - permitCash;
+      propDev.advancePropertyDevelopment(T);
+      const firstQuote = propDev.offPlanQuote(T, p);
+      const sales = [];
+      for (let i = 0; i < 40; i++) {
+        const q = propDev.offPlanQuote(T, p);
+        const cash0 = T.money.cash;
+        const r = propDev.sellOffPlan(T, p.id);
+        if (!r.ok) { sales.push({ refused: r, delta: T.money.cash - cash0 }); break; }
+        sales.push({ quoted: q.price, price: r.sale.price, delta: T.money.cash - cash0,
+          cashNow: q.cashNow, escrow: q.escrow,
+          discount: q.discountPct, finished: q.finishedPrice, index: r.sale.index });
+      }
+      const sold = sales.filter(s => !s.refused);
+      const refusal = sales[sales.length - 1];
+      const receipts = sold.reduce((n, s) => n + s.price, 0);
+      p.pendingDelay = { overtimeCost: 1000 };
+      const delayCash0 = T.money.cash;
+      const accepted = propDev.resolveBuildDelay(T, p.id, 'accept');
+      const penalty = delayCash0 - T.money.cash;
+      return { pass: started.ok && !permitSale.ok && permitDelta === 0
+          && firstQuote.discountPct >= 3 && firstQuote.discountPct <= 25
+          && firstQuote.price < firstQuote.finishedPrice
+          && sold.length === Math.floor(p.unitsPlanned * firstQuote.capShare)
+          && sold.every(s => s.quoted === s.price && s.delta === s.cashNow && s.delta + s.escrow === s.price
+            && s.price < s.finished && s.discount >= 3 && s.discount <= 25)
+          && new Set(sold.map(s => s.index)).size === sold.length
+          && refusal.refused && !refusal.refused.ok && refusal.delta === 0
+          && accepted.ok && penalty === Math.round(receipts * 0.01),
+        value: firstQuote.discountPct,
+        detail: `off-plan sales refuse while the permit waits, then open at ${firstQuote.discountPct}% under the finished price (band 3-25, modelled, shrinking as the building rises); each of the ${sold.length} sales charges its quoted cash-now exact into cash with any escrow held to handover (cash plus escrow is the price), every unit sells once at a discount, and sales stop at ${sold.length} of ${p.unitsPlanned} units — the modelled ${Math.round(firstQuote.capShare*100)}% country cap — with the next refused free so the developer keeps a real share; accepting a month's delay then pays the off-plan buyers ${penalty}, 1% of the ${receipts} they paid, exact` };
     });
   }
 
