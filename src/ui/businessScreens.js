@@ -2116,7 +2116,7 @@ function moreHtml(S, biz, area) {
     if (id === 'more-team') return renderStaffListHtml(S, base, S.uiState?.bizEmployee);
     if (id === 'more-manager') return renderManagerSectionHtml(S, base);
     if (id === 'more-premises') return renderBusinessPremisesSection(S, base) + renderBranchesHtml(S, base);
-    if (id === 'more-brand') return brandDeskHtml(S, base) + renderCompetition(S, base, 'growth') + renderCustomers(S, base, 'growth');
+    if (id === 'more-brand') return brandDeskHtml(S, base) + renderCustomers(S, base, 'growth');
     if (id === 'more-loans') return renderBusinessLoanSection(S, base) + renderExitsHtml(S, base);
     /* Each row is a name, a price and what it does for how long. The effect and the lock reason are the model's own words
        at 12px, which the prose filter was deleting: a decision with a price and no effect is half a card. */
@@ -2153,6 +2153,15 @@ function moreHtml(S, biz, area) {
     ['more-loans', 'Loans and exits', 'borrow, sell, close'],
     ['more-decisions', 'Company decisions', 'the calls only you can make'],
     ['more-contracts', 'Contracts', 'customer orders waiting'],
+    /* Weak24-B: the cut competition/compliance desks had exit renders
+       (Weak19-A) but no menu row ever reached them: more-risk and
+       more-rivals were deskHtml branches DESKS never listed, so a save
+       with a live policy kept paying its modelled premium with the
+       close button on no screen. Each row renders only while that
+       state is live (the renders return '' otherwise), so the desks
+       stay cut for everyone else and the exit is reachable. */
+    ['more-risk', 'Risk record book', 'modelled policy, close it here'],
+    ['more-rivals', 'Rivals tracked', 'modelled pressure, stop it here'],
     ['more-succession', 'Ownership', 'will, heir, registered owner']
   ];
   if (area === 'more') {

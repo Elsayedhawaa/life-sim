@@ -19,7 +19,7 @@ import {
   RETENTION_RATE, PAYMENT_LAG_MONTHS
 } from '../systems/companyConstruction.js';
 import { gearBookNow } from '../systems/companyEquipment.js';
-import { suspendedLine, BUILD_KINDS, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, cityLabel, siteMargin, suspensionCost } from '../systems/propertyDev.js';
+import { suspendedLine, BUILD_KINDS, buildCostForKind, districtLandOffers, STANDARD_PLOT, ensurePropertyDev, cityLabel, siteMargin, suspensionCost, CONTRACTORS, contractorFor } from '../systems/propertyDev.js';
 import { plotPriceFor } from '../data/propertyMarket.js';
 import { moraleWord, skillWord } from '../systems/businessRoles.js';
 import { getMarket, saleForDistrict, shopRentFor } from '../data/propertyMarket.js';
@@ -595,6 +595,10 @@ function logCard(S, biz) {
    any of them the card says so in one line. The sourcing, the basis and the margin arithmetic stay in the code. */
 function landCard(S, biz) {
   const dev = ensurePropertyDev(S);
+  /* Weak24-D: a company build takes a contractor tier like any other
+     build. The tier is kept on the dev form, the rows below quote the
+     tier price, and startProject charges that same figure. */
+  const tier = contractorFor(dev.form?.contractor) || CONTRACTORS[1];
   /* v527 — a plot bought here is paid from the company account, and the Buy button is dead when the account is short. */
   const plotShort = o => Math.round(convertCurrency(Number(o.price) || 0, S.country, companyBookCurrency(S, biz), S.year)) > accountBalance(biz);
   const offers = districtLandOffers(S.country || missingCountry(), S.year);
@@ -633,7 +637,7 @@ function landCard(S, biz) {
       if (build == null) return null;
       /* the figure is the build itself: that is what the project records and charges, in instalments, and it is what the
          10% on start is taken from. The fees and papers are charged at hand-over and the card names them then. */
-      const total = build;
+      const total = Math.round(build * tier.costMult);
       /* what the click actually takes is the 10% on start, so that is what decides whether a Build is live; the rest runs
          through the monthly instalments while the building goes up. */
       return { id: k.id, label: k.id === 'mixed' ? 'Shops + flats' : k.label, total, start: Math.round(total * 0.1) };
@@ -676,7 +680,7 @@ function landCard(S, biz) {
     const held = accountBalance(biz);
     return `<div data-handover="${esc(p.id)}" style="margin:2px 0 6px"><p class="muted" style="margin:2px 0"><strong>Built, waiting on the fees and papers.</strong> The build is finished and paid, but the fees and papers of <strong class="figs">${esc(money(S, biz, st.amountDue))}</strong> are due before the units can be handed over, and the account holds ${esc(money(S, biz, held))}${held < st.amountDue ? `, still short by ${esc(money(S, biz, st.amountDue - held))}. Nothing was taken. The fees and papers are paid at the next month's turn once the account holds them, and then the units land` : `. That covers it. Nothing was taken yet: the fees and papers are paid at the next month's turn and the units land`}. Nothing else is charged while it waits.</p></div>`;
   };
-  const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.stalled && !p.suspended && p.stalled.code !== 'handover' ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>${suspendedHtml(p)}${handoverHtml(p)}`).join('');
+  const runningRows = running.map(p => `<p class="muted">${esc(p.name)} · ${esc(String(p.monthsLeft))} months left · ${esc(money(S, biz, p.buildCostTotal))}${p.contractorLabel ? ` · ${esc(p.contractorLabel)}` : ''}${p.stalled && !p.suspended && p.stalled.code !== 'handover' ? ` · <span class="text-bad">${esc(p.stalled.reason || 'stalled')}</span>` : ''}</p>${suspendedHtml(p)}${handoverHtml(p)}`).join('');
 
   /* A handful of districts, the ones in the company's own city and the cheap end of the sheet, with the rest behind one
      tap, so a price he can act on is not two screens down. */
@@ -712,6 +716,8 @@ function landCard(S, biz) {
     <h3>Land and builds</h3>
     <p class="muted" style="margin:2px 0">The company account holds <strong>${esc(money(S, biz, accountBalance(biz)))}</strong>. A plot bought here is paid from it.</p>
     ${runningRows}
+    ${myPlots.length ? `<label class="muted">Contractor tier <select id="cc-contractor" style="max-width:100%">${CONTRACTORS.map(c => `<option value="${c.id}"${c.id === tier.id ? ' selected' : ''}>${esc(c.label)} — ${esc(c.line)}</option>`).join('')}</select></label>
+    <p class="muted" style="margin:2px 0">Prices below are the ${esc(tier.label.toLowerCase())} price. The permit waits first, then the build runs; delay and overrun risk is modelled, and a delay asks you to choose.</p>` : ''}
     ${plotRows}
     <div style="margin-top:8px;font-size:0.75rem;letter-spacing:0.1em;font-weight:800;color:#7D7569">LAND BY DISTRICT · ${esc(String(STANDARD_PLOT.sizeSqm))} M² PLOT · ${esc(String(STANDARD_PLOT.floors))} FLOORS</div>
     ${body}
