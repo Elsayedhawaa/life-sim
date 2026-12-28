@@ -61,6 +61,9 @@ export { canonicalDeveloperName };
 /* The milestone/cause wording lives in milestoneWording.js; imported back by identity. */
 import { milestoneDescRestatesLabel, causePhrase } from './milestoneWording.js';
 export { milestoneDescRestatesLabel };
+/* The tab age gates live in tabAgeGates.js; imported back by identity. */
+import { LIFESTYLE_SUB_MIN_AGE, tabVisibleForAge } from './tabAgeGates.js';
+export { tabVisibleForAge };
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
 import{peopleRequestAmount,peopleRequestLine}from '../systems/peopleAutonomy.js';
@@ -231,7 +234,7 @@ import { licenceValidIn, licenceCountryOf, happinessRestingFor, happinessFloorFo
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney } from '../systems/recordCountry.js';
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, ALL_ACTIVITIES, activityLabelFor, voteBlock, VOTE_PRIORITIES, campaignQuote, creatorPostBlock, sponsorsPaused, absenteeQuote, creatorPaperQuote, sponsorWithholdReason, sponsorContractOf, landBuildQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, crimeBlock, crimeRiskFor, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote, oldAgeCareQuote } from '../systems/completeLifeSystems.js';
-import { isInJail, jailMonthsLeft } from '../systems/jail.js';
+import { isInJail, jailMonthsLeft, recordStatusLines } from '../systems/jail.js';
 import { SUBSCRIPTION_KINDS, subscriptionQuote, SKILL_LABEL, hobbyLevelWord, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, EXAM_LANGUAGE_CODE, PHYSICAL_ACTIVITIES } from '../systems/leisureLife.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions, bathroomOptions, BUILD_ROUTES, BUILD_FAILURES, ELEVATOR_MODELS, ELEVATOR_CAPACITIES, ELEVATOR_FINISHES, ELEVATOR_ROUTES, FIRE_SAFETY, LOBBY_TYPES, PENTHOUSE_TYPES, elevatorModel, elevatorAgeYears, elevatorEndOfLife, maxElevatorsFor, DOORS, doorsForType, finishesForType, contractorsForType, liftsRequiredFor, fireSafetyRequired, lobbySizesForType, specRowVisible, stylesForType, serviceVisible, ELEVATOR_CAPACITY_TIERS, specUnitAreaM2, farCap } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
@@ -240,7 +243,7 @@ import { renderBusinessWillSection, renderWillHeirSection } from '../systems/bus
 import { isSeriousCondition, treatmentOptions, oddsInWords, treatmentQuoteLine } from '../systems/mortalityModel.js';
 const monthNameOf = (m) => MONTH_NAMES[(Number(m) || 1) - 1] || '';
 import {
-  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, fertilityQuote, lifeInsuranceQuote, lifePolicy, LIFE_TIERS, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
+  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, fertilityQuote, lifeInsuranceQuote, lifePolicy, LIFE_TIERS, disabilityBenefitQuote, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
   activityCostLocal,
   computeZakatDueLocal, zakatBasisLine,
   evaluateGig,
@@ -498,11 +501,6 @@ function vitalBarHtml(label, val, color, flash) {
     </div>
   `;
 }
-
-/* Age-appropriate surface: a young child is not shown the job market, banking, car showroom, shop or courts. Nothing is deleted; each appears at its age. */
-const TAB_MIN_AGE = { work: 14, finance: 14 };
-const LIFESTYLE_SUB_MIN_AGE = { cars: 18, shop: 14, legal: 16, travel: 18 };
-export function tabVisibleForAge(tabId, age) { return (age ?? 0) >= (TAB_MIN_AGE[tabId] || 0); }
 
 export function renderNavTabsHtml(S, activeTab) {
   ensureExtendedState(S);
@@ -1691,7 +1689,7 @@ export function renderLegacyScreenHtml(S) {
           <div class="scene-choices">
             ${sum.livingChildren.map(ch => `
               <button type="button" class="choice-btn" data-action="continue-as-child" data-id="${ch.id}">
-                Continue as ${esc(ch.fullName)} (Age ${ch.age}, ${esc(workTitleWord(ch.career.title))} in ${esc(countryInSentence(ch.residenceCountry))})${(() => { const line = (sum.estate?.cashLines || sum.estate?.lines || []).find(l => l.id === ch.id); return line ? ` — receives ${esc(formatMoney(line.amount, S.country))} in cash` : ''; })()} →
+                Continue as ${esc(ch.fullName)} (Age ${ch.age}, ${esc(workTitleWord(ch.career?.title || 'no work recorded'))} in ${esc(countryInSentence(ch.residenceCountry))})${(() => { const line = (sum.estate?.cashLines || sum.estate?.lines || []).find(l => l.id === ch.id); return line ? ` — receives ${esc(formatMoney(line.amount, S.country))} in cash` : ''; })()} →
               </button>
             `).join('')}
           </div>
@@ -5843,7 +5841,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         <summary><span>Insurance Policies &amp; Estate Will${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? ' / Wasiyyah' : ''}</span>
           <span class="hud-pill">${S.willPlan?.draftedYear ? `Will Notarized (${S.willPlan.charityPct}% ${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? 'Sadaqah' : 'Charity'})` : 'Set by law Default'}</span>
         </summary>
-        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, diagnostic test, specialist treatment or an operation for a recorded condition (cosmetic work excluded), and a modelled 40% of a fertility cycle, from the month after it starts: the first month is a waiting month, so cover bought after a diagnosis does not pay for that bill. The premium rises with age after 40, modelled. Home cover pays its share of a proper repair first, so you only need your own share in cash. Life cover (modelled) pays your beneficiary outside the estate; the first three months return premiums only, an unmanaged serious condition is declined, and cover runs to 80. A serious illness that stops you working opens a modelled disability benefit after one waiting month, where the country has one.</div>
+        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, diagnostic test, specialist treatment or an operation for a recorded condition (cosmetic work excluded), and a modelled 40% of a fertility cycle, from the month after it starts: the first month is a waiting month, so cover bought after a diagnosis does not pay for that bill. The premium rises with age after 40, modelled. Home cover pays its share of a proper repair first, so you only need your own share in cash. Life cover (modelled) pays your beneficiary outside the estate; the first three months return premiums only, an unmanaged serious condition is declined, and cover runs to 80. A recorded condition that stops you working — a serious illness, or a severe chronic or mental condition left unmanaged — opens a modelled disability benefit after one waiting month, where the country has one and, in contributory schemes, your recorded work history covers you; it is reduced by earnings and never pays beside unemployment benefit or in a sick-leave month.</div>
+        ${(() => { const dq = disabilityBenefitQuote(S); return dq ? `<div class="muted ui-mb-2">Disability benefit (modelled, ${esc(dq.note)}) for ${esc(dq.reason)}: ${esc(formatMoney(dq.amount, S.country))} a month for up to ${dq.months} months${dq.waiting ? ', after the unpaid waiting month' : ''}${dq.blockedBy && !dq.waiting ? `, not payable this month (${esc(dq.blockedBy)})` : dq.earningsOffset > 0 ? `, reduced by ${esc(formatMoney(dq.earningsOffset, S.country))} for this month's earnings` : ''}.</div>` : ''; })()}
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
           <button class="btn btn-sm ${S.insurance?.health ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
             ${S.insurance?.health ? '✓ Private Health Insurance' : '+ Private Health Insurance'} (${esc(formatMoney(healthInsurancePremiumLocal(S), S.country))}/mo)
@@ -7732,7 +7731,7 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
         <h2>${icon('gavel', 18)} Courts and the law</h2>
         <span class="hud-pill">${S.legal.criminalRecord ? '⚠ Criminal record' : (S.legal.cases || []).some(c => c.status === 'charged') ? 'Charged · no record yet' : 'No court record'}</span>
       </div>
-      ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):'Charged, waiting on your decision'}</p>`).join('')}
+      ${(S.legal.cases||[]).map(c=>`<p class="muted">Case · ${esc(c.charge)} · ${c.year} · ${c.outcome==='dropped'?'Dropped':c.outcome==='convicted'?'Convicted'+(c.lawyer?' (with a lawyer)':''):c.bailPaid?'On bail, hearing next month':'Charged, waiting on your decision'}</p>`).join('')}${recordStatusLines(S).map(t=>`<p class="muted">${esc(t)}</p>`).join('')}
       ${(S.legal.civilLosses||[]).filter(x=>x.status!=='open').map(x=>`<p>Claim · ${x.status==='filed'?(Number.isFinite(Number(x.dueAt))?'Waiting for the hearing · '+Math.max(0,x.dueAt-S.year*12-S.month)+' month'+(Math.max(0,x.dueAt-S.year*12-S.month)===1?'':'s'):'Waiting for the hearing · date not recorded'):x.status==='settled'?'Recovered '+esc(formatMoney(x.paidLocal,x.paidCountry)):x.status==='waived'?'You let it go':'Looked at · the money cannot be collected'}</p>`).join('')}
       ${(() => { const quotes = CIVIL_LAWSUITS.map(su => civilClaimQuote(S, su.id)); const expired = quotes.find(q => q.tooOld); if (expired) return `<p class="muted">${esc(expired.reason)}</p>`; return quotes.every(q => !q.available) ? '<p class="muted">No dispute is on file. A case shows here when someone broke a deal and you can prove the loss.</p>' : ''; })()}
       ${CIVIL_LAWSUITS.map(su => {
@@ -7782,7 +7781,7 @@ export function renderCourtsAndCrimeSubtabHtml(S) {
               /* Fine and months in one sentence, before the button: nobody presses
                  this without seeing both halves of the sentence. (Deploy 17.) */
               const inside = price.months > 0 ? ` and ${price.months} months inside` : '';
-              return `<span class="muted">A conviction: a fine of up to ${esc(formatMoney(price.baseFine, S.country))}${inside}, and a criminal record on file.${S.career.employed && !isInJail(S) ? ' Your job goes too.' : ''}</span>`;
+              return `<span class="muted">A conviction: a fine and restitution of up to ${esc(formatMoney(price.baseFine, S.country))}${inside}, and a criminal record on file.${S.career.employed && !isInJail(S) ? ' Your job goes too.' : ''}${price.priors > 0 ? ` Repeat convictions raise the fine: yours is ${price.repeatMultiplier} times the first-offence figure (modelled).` : ''}</span>`;
             })(),
         action: 'commit-crime', id: cr.id, label: 'Go through with it',
         disabled: !!crimeBlock(S, cr),

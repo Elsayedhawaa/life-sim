@@ -78,7 +78,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2786 /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 2890 /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, ['cafe-exit-holding-3yr|deu|2025', 'leverage-cafe-settled|sau|2025'] /* weak18-on-main: sau leverage -0.145x band 0..0.8, deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */, `only the 2 named cafe reds fail (sau leverage, deu cafe-exit), named for repin ruling; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -122,7 +122,7 @@ assert.equal(sha(block.join('\n')),
   '661d638f7dbacd04336329592174f72e3a25c5151af27c95f143d6b07686cb94',
   'moved block text is byte-identical to base views.js lines 5277-5345');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8552 /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+assert.equal(viewsLines.length, 8551 /* weak23-on-main repin: 8552 -> 8551, wc -l 8550 measured, tabAgeGates leaf out net -1 */ /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
   'views.js is 8495 lines plus the trailing newline (main 8595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 assert.equal(leaf.eraNameForYear(1965), 'The Sixties');
 assert.equal(leaf.eraNameForYear(2026), 'The 2020s');

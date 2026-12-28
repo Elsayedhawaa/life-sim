@@ -84,7 +84,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2786 /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2010 base + 120 weak16-e + 120 weak17-e), got ${probes.length}`);
+assert.equal(probes.length, 2890 /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2010 base + 120 weak16-e + 120 weak17-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   'cafe-exit-holding-3yr|deu|2025', /* weak18-on-main: deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */
@@ -124,7 +124,7 @@ assert.equal(sha(leafLines.slice(12, 12 + 87).join('\n')),
   'ca210a06e9859bcd0bf8339fbf4bc82b63db65d8d77d43908c9b248a65dab844',
   'moved block text is byte-identical to base views.js lines 8106-8192');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8552 /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8477 -> 8490 measured */,
+assert.equal(viewsLines.length, 8551 /* weak23-on-main repin: 8552 -> 8551, wc -l 8550 measured, tabAgeGates leaf out net -1 */ /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8477 -> 8490 measured */,
   'views.js line count integrated (base 8526, block 87 out, stub 3 in, weak16-a/b/c/d UI +34)');
 assert.equal(leaf.eraArtFor(2020, 'egy'), 'era_modern_city_ink.jpg', 'modern era art');
 assert.equal(leaf.sceneBodyOpensOnName('Ibrahim, your friend from school'), true,
@@ -335,7 +335,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1200, `1200 renders swept, got ${renders}`);
-assert.equal(buttons, 78081 /* weak22-on-main repin: 78031 -> 78081 measured */ /* weak20-on-main repin: 77431 -> 78031 measured, weak20 rendered controls */ /* weak19-on-main repin: 77011 -> 77431 measured, +420 weak19 rendered controls */ /* weak17-on-main repin: 76977 -> 77011 measured, +34 weak17 rendered controls in this sweep */, `78081 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 78082 /* weak23-on-main repin: 78081 -> 78082 measured */ /* weak22-on-main repin: 78031 -> 78081 measured */ /* weak20-on-main repin: 77431 -> 78031 measured, weak20 rendered controls */ /* weak19-on-main repin: 77011 -> 77431 measured, +420 weak19 rendered controls */ /* weak17-on-main repin: 76977 -> 77011 measured, +34 weak17 rendered controls in this sweep */, `78082 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 929, `929 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

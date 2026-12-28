@@ -82,7 +82,7 @@ const { getHousingFor } = await import('../src/data/institutions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2786 /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2346 base + 112 weak19-e), got ${probes.length}`);
+assert.equal(probes.length, 2890 /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2346 base + 112 weak19-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   /* Weak19-on-main measured 2026-12-27 on main 966321cd + weak19:
@@ -115,8 +115,8 @@ assert.equal(leaf.selCatOf({ shopCat: 'phone' }), 'phone', 'leaf reads the picke
 assert.equal(leaf.selCatOf(null), 'all', 'leaf defaults to all');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/shopCategory.js'), 'utf8')),
   'shopCategory leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8551 /* weak22-on-main repin: 8517 -> 8551 measured */ /* weak20-on-main repin: 8519 -> 8520, wc -l measured */,
-  'views.js is 8551 lines after weak22');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8550 /* weak23-on-main repin: 8551 -> 8550 measured */ /* weak22-on-main repin: 8517 -> 8551 measured */ /* weak20-on-main repin: 8519 -> 8520, wc -l measured */,
+  'views.js is 8550 lines after weak23');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');

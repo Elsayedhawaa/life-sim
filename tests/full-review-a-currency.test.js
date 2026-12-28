@@ -81,7 +81,7 @@ function base(country = 'egy', year = 2026, age = 30) {
   settleHouseholdMonth(s);
   assert.equal(s.insurance.health, true, 'grace month keeps cover');
   assert.equal(s.journal[0].text, 'Your cash is 8,558 EGP below zero, and the overdraft is not free: interest at 29.0% a year plus a 27 EGP monthly fee was charged this month. Clear it, or deep months in the red become a collections plan.'); /* weak10 repin: overdraft charge line lands first */
-  assert.equal(s.journal[1].text, 'The registration on your Toyota Corolla lapsed after 2024. Renew it on the Cars screen; driving on it risks a checkpoint fine of twice the renewal.', 'weak20-b registration-lapsed line names the car and the road back');
+  assert.equal(s.journal[1].text, 'The registration on your Toyota Corolla lapsed after 2024. Renew it on the Cars screen; driving on it risks a checkpoint fine of twice the yearly renewal.', 'weak20-b registration-lapsed line names the car and the road back');
   assert.equal(s.journal[2].text, "Your car insurance premium of 2,944 EGP could not be paid this month. Cover stays on for one grace month; if next month's premium also goes unpaid, the policy lapses.");
   s.month = 7;
   settleHouseholdMonth(s);

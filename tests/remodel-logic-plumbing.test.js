@@ -208,7 +208,7 @@ function life(country, year, age, seed = 11) {
   assert.ok(main.includes('btn.dataset.sub') && main.includes("world: 'worldSub'"), 'main honours data-sub deep links');
 
   const waiting = mk();
-  waiting.legal.cases = [{ status: 'charged' }];
+  waiting.legal.cases = [{ status: 'charged', charge: 'Theft', year: 2026 }]; /* weak23 residual normalisation drops a bare case with no charge */
   waiting.medical.conditions = [{ id: 'x', label: 'X' }];
   const home = v.renderLifeTabHtml(waiting, {});
   assert.ok(home.includes('A charge is waiting on your decision'), 'waiting list names the charge');
