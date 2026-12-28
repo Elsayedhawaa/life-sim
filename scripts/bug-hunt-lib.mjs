@@ -66,6 +66,8 @@ const usRet = await import('../src/systems/usRetirement.js');
 const civic = await import('../src/systems/civicLife.js');
 const bizExits = await import('../src/systems/businessExits.js');
 const tradesPg = await import('../src/systems/tradesPostgrad.js');
+const disability = await import('../src/systems/insuranceCompletion.js');
+const transportMob = await import('../src/systems/transportMobility.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -8762,6 +8764,515 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !eraRes.ok && !medicalRes.ok,
         value: S.creatorChannel.monthlyIncomeLocal,
         detail: `twelve monthly posts grow 10,000 followers to ${S.creatorChannel.followers} — built, not granted, under four times in a year — and settled sponsorship reads ${S.creatorChannel.monthlyIncomeLocal} a month against its ${Math.round(target)} target and a ${Math.round(balBasket(S))} basket, so the channel is work, not a printer; a second post the same month refuses, a silent year decays audience and income (${silentIncome0} to ${silent.creatorChannel.monthlyIncomeLocal}), changing subject sheds most of the audience, sponsors pause outright under a scandal, and 2005 and unqualified health videos refuse` };
+    });
+  }
+
+  /* ---- Weak23 slice E expansion: disability (benefit settled
+     to its cap, gates and earnings offset, episode restart),
+     continue-as-child (estate conservation, the adult heir
+     settled, the minor heir with a guardian), eldercare, pet
+     and car (care repriced and lapsed, family capacity, pet
+     household settled, car loan sold) and legal (civil window
+     and no-frozen review, crime quote and plea, will toggle
+     and estate charity). 104 probes: thirteen families across
+     the balance eight, as these areas exist on the weak22
+     base. Settled clones and quote=charge identities where
+     money settles; bands are identities and bounded amounts,
+     not exact pins, so the parallel weak23 slices can move
+     prices inside them. */
+  const disFixture = country => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+    S.player.age = 45;
+    /* Weak23-A: contributory schemes need recorded work and the wage
+       base is the recorded wage — the fixture carries both. */
+    S.career.jobHistory = [{ title: 'Engineer', startYear: 2022, startMonth: 1, endYear: 2024, endMonth: 1 }];
+    S.career.jobLoss = { lastJob: { title: 'Engineer', monthlyGross: Math.round(balBasket(S) * 4) } };
+    S.medical.conditions = [{ id: 'heart_disease', label: 'Heart disease', sinceYear: 2025, managed: false }];
+    S.player.vitals.health = 40;
+    return S;
+  };
+  const contFixture = (country, heirAge, siblingAge, charityPct = 0) => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 240);
+    S.player.age = 70;
+    if (charityPct) cls.setEstateWillPlan(S, charityPct);
+    const mk = (id, age, gender) => ({ id, firstName: id, familyName: 'Probe',
+      fullName: `${id} Probe`, age, birthYear: 2025 - age, alive: true, gender,
+      residenceCountry: country, nationality: country, citizenships: [country],
+      city: S.city, role: gender === 'f' ? 'daughter' : 'son', parentIds: ['player'],
+      rel: { affection: 80, trust: 80 },
+      vitals: { health: 80, happiness: 70, smarts: 70, stress: 20 }, traits: {},
+      career: { savingsLocal: 1000, title: 'Engineer',
+        monthlyIncomeNative: Math.round(balBasket(S) * 2), employer: 'Probe Co' },
+      education: { degrees: ['engineering'], highSchoolScore: 80 }, leftHome: true });
+    S.people.kid1 = mk('kid1', heirAge, 'm');
+    S.people.kid2 = mk('kid2', siblingAge, 'f');
+    S.relations.childIds = ['kid1', 'kid2'];
+    return S;
+  };
+  const careFixture = country => {
+    const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+    S.player.age = 82;
+    return S;
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('dis-benefit-settled-cap', country, 2025, () => {
+      const S = disFixture(country);
+      const elig0 = disability.disabilityEligibility(S);
+      const pays = [];
+      for (let i = 0; i < 30; i++) {
+        S.year = 2025 + Math.floor(i / 12); S.month = (i % 12) + 1;
+        const quoted = disability.disabilityBenefitQuote(S)?.amount || 0;
+        pays.push({ quoted, paid: disability.settleDisabilityBenefit(S) });
+      }
+      const paidMonths = pays.filter(p => p.paid > 0);
+      const total = paidMonths.reduce((n, p) => n + p.paid, 0);
+      const A = disFixture(country);
+      const B = clone(A); B.medical.conditions = [];
+      for (const X of [A, B]) { X.month = 1; econ.settleHouseholdMonth(X); }
+      const quoted2 = disability.disabilityBenefitQuote(A)?.amount || 0;
+      for (const X of [A, B]) { X.month = 2; econ.settleHouseholdMonth(X); }
+      const settledDiff = A.money.lastMonthSummary.net - B.money.lastMonthSummary.net;
+      return { pass: !!elig0 && elig0.amount > 0 && elig0.amount <= balBasket(S) * 5
+          && pays[0].paid === 0 && paidMonths.length === elig0.months
+          && paidMonths.every(p => p.paid === p.quoted)
+          && pays.slice(1 + elig0.months).every(p => p.paid === 0)
+          && total <= elig0.amount * elig0.months * 1.25
+          && settledDiff === quoted2 && quoted2 > 0,
+        value: f2(elig0.amount / balBasket(S)),
+        detail: `a recorded serious condition quotes ${elig0.amount}/mo (${f2(elig0.amount / balBasket(S))} baskets, band at most 5, modelled) for up to ${elig0.months} months; the waiting month pays 0, then ${paidMonths.length} months pay the quoted figure exact each month as it era-scales, ${total} in all, and the cap stops it with no further payment; settled against the same life without the condition, the second month nets ${settledDiff} more — the quoted benefit exact, not a printer beside the living basket` };
+    });
+    probe('dis-benefit-gates-offset', country, 2025, () => {
+      const S = disFixture(country);
+      const gate = fn => { const X = clone(S); fn(X); return disability.disabilityEligibility(X); };
+      const expat = gate(X => { X.legal.citizenships = [country === 'egy' ? 'usa' : 'egy']; });
+      const injury = gate(X => { X.medical.conditions = []; X.player.vitals.health = 50;
+        X.carCrashes = [{ injury: true, year: 2025, month: 1 }]; });
+      const oldInjury = gate(X => { X.medical.conditions = []; X.player.vitals.health = 50;
+        X.carCrashes = [{ injury: true, year: 2024, month: 1 }]; });
+      const W = disFixture(country);
+      W.career.employed = true;
+      W.career.job = { title: 'Engineer', monthlyGross: Math.round(balBasket(W) * 12) };
+      W.month = 1; disability.settleDisabilityBenefit(W);
+      const eligW = disability.disabilityEligibility(W);
+      W.month = 2;
+      const payableW = disability.settleDisabilityBenefit(W);
+      const expectedW = Math.max(0, eligW.amount
+        - Math.max(0, W.career.job.monthlyGross - Math.round(eligW.amount * 0.10)));
+      const U = disFixture(country);
+      U.career.employed = false; U.career.unemployment = { monthsLeft: 3 };
+      U.month = 1; disability.settleDisabilityBenefit(U);
+      U.month = 2;
+      const payableU = disability.settleDisabilityBenefit(U);
+      return { pass: !gate(X => { X.player.age = 17; })
+          && !gate(X => { X.player.age = 67; })
+          && !gate(X => { X.career.retired = true; })
+          && !gate(X => { X.medical.conditions[0].managed = true; X.player.vitals.health = 80; })
+          && (country === 'sau' ? !expat : !!expat)
+          && !!injury && !oldInjury
+          && payableW === expectedW && payableW < eligW.amount
+          && payableU === 0 && (U.disabilityBenefit?.monthsPaid || 0) === 0,
+        value: payableW,
+        detail: `the benefit gates on the record: under 18, 67, retired and a managed condition at health 80 all refuse; ${country === 'sau' ? 'a non-citizen here refuses — the citizen scheme the quote names' : 'a resident non-citizen still qualifies here'}; a recent crash injury at health 50 opens it and a year-old crash does not; beside a full wage the earnings offset pays ${payableW} of the quoted ${eligW.amount} by its own formula, and beside unemployment benefit it pays 0 without spending a cap month — never two incomes for one month` };
+    });
+    probe('dis-benefit-episode-restart', country, 2025, () => {
+      const S = disFixture(country);
+      const amount = disability.disabilityEligibility(S).amount;
+      const seq = [];
+      for (let m = 1; m <= 4; m++) { S.month = m; seq.push(disability.settleDisabilityBenefit(S)); }
+      S.medical.conditions[0].managed = true; S.player.vitals.health = 80;
+      S.month = 5;
+      const ended = disability.settleDisabilityBenefit(S);
+      const endedActive = S.disabilityBenefit?.active;
+      S.medical.conditions[0].managed = false; S.player.vitals.health = 40;
+      S.month = 8;
+      const restart = disability.settleDisabilityBenefit(S);
+      const monthsPaid = S.disabilityBenefit?.monthsPaid;
+      const L = disFixture(country);
+      L.month = 1; disability.settleDisabilityBenefit(L);
+      L.month = 2; disability.settleDisabilityBenefit(L);
+      L.medical.conditions[0].managed = true; L.player.vitals.health = 80;
+      L.month = 3; disability.settleDisabilityBenefit(L);
+      L.medical.conditions[0].managed = false; L.player.vitals.health = 40;
+      L.year = 2026; L.month = 6;
+      const lateWait = disability.settleDisabilityBenefit(L);
+      const latePaid = L.disabilityBenefit?.monthsPaid;
+      L.month = 7;
+      const latePay = disability.settleDisabilityBenefit(L);
+      return { pass: seq[0] === 0 && seq.slice(1).every(p => p === amount)
+          && ended === 0 && endedActive === false
+          && restart === amount && monthsPaid === 4
+          && lateWait === 0 && latePaid === 0 && latePay > 0,
+        value: monthsPaid,
+        detail: `one episode pays 0, then ${amount} exact three times; treatment that brings the condition under control ends it and marks the record inactive; the same condition unmanaged again inside the year resumes at ${restart} with no second waiting month and the cap count kept at ${monthsPaid}, so stopping and starting cannot reset the cap; a restart more than a year after the last paid month is a new episode — waiting month first, count from zero, then ${latePay}` };
+    });
+    probe('continue-child-conservation', country, 2025, () => {
+      const S = contFixture(country, 38, 34, 10);
+      health.triggerPlayerDeath(S, 'of old age');
+      const record = companyEstate.buildPlayerEstateRecord(S);
+      const lines = record.settlement.cashLines || [];
+      const linesSum = lines.reduce((n, l) => n + l.amount, 0);
+      const kidLine = lines.find(l => l.id === 'kid1')?.amount || 0;
+      const sibLine = lines.find(l => l.id === 'kid2')?.amount || 0;
+      const next = health.continueAsChild(S, 'kid1');
+      const again = health.continueAsChild(S, 'kid2');
+      return { pass: record.settlement.ok && kidLine > 0 && sibLine > 0
+          && linesSum + record.charity + record.tax === record.gross
+          && Math.abs(record.charity - Math.round(record.gross * 0.10)) <= 1
+          && !!next && next.money.cash === kidLine
+          && next.people.kid2?.career?.savingsLocal === 1000 + sibLine
+          && again === null && S.legacyContinued === true,
+        value: f2(kidLine / record.gross),
+        detail: `a cash estate of ${record.gross} with a 10% charity will divides as ${linesSum} to the heirs plus ${record.charity} charity plus ${record.tax} tax — the gross exact, nothing created in the division; continuing as the elder child lands ${next?.money.cash} cash, their printed line exact, the sibling's savings rise by their own ${sibLine} line, and continuing a second time as the sibling refuses — one hand-over per death` };
+    });
+    probe('continue-child-heir-settled', country, 2025, () => {
+      const S = contFixture(country, 38, 34);
+      const wage = S.people.kid1.career.monthlyIncomeNative;
+      S.people.spouse1 = { id: 'spouse1', firstName: 'Spouse', familyName: 'Probe',
+        fullName: 'Spouse Probe', age: 36, birthYear: 1989, alive: true, gender: 'f',
+        residenceCountry: country, role: 'in-law', spouseIds: ['kid1'],
+        rel: { affection: 80, trust: 80 } };
+      S.people.kid1.spouseIds = ['spouse1'];
+      S.people.grand1 = { id: 'grand1', firstName: 'Grand', familyName: 'Probe',
+        fullName: 'Grand Probe', age: 10, birthYear: 2015, alive: true, gender: 'm',
+        residenceCountry: country, role: 'grandchild', parentIds: ['kid1', 'spouse1'],
+        rel: { affection: 80, trust: 80 } };
+      const aliveRefused = health.continueAsChild(S, 'kid1') === null;
+      health.triggerPlayerDeath(S, 'of old age');
+      S.people.kid1.alive = false;
+      const deadRefused = health.continueAsChild(S, 'kid1') === null && !S.legacyContinued;
+      S.people.kid1.alive = true;
+      const next = health.continueAsChild(S, 'kid1');
+      let settledNet = null;
+      if (next) { next.month = 2; econ.settleHouseholdMonth(next);
+        settledNet = next.money.lastMonthSummary.net; }
+      return { pass: aliveRefused && deadRefused && !!next
+          && next.player.age === 38 && next.generation === 2
+          && next.career.employed && next.career.job?.title === 'Engineer'
+          && next.career.monthlyIncomeNative === wage
+          && next.housing.mode === 'rent' && next.housing.monthlyRent > 0
+          && next.housing.monthlyRent <= balBasket(next) * 2.5
+          && next.relations.spouseIds.join() === 'spouse1'
+          && next.relations.childIds.join() === 'grand1'
+          && next.people.grand1?.role === 'child'
+          && next.relations.siblingIds.join() === 'kid2'
+          && (next.dynastyHistory || []).length === 1
+          && (next.previousGenerationJournal || []).length > 0
+          && settledNet !== null && settledNet < wage
+          && settledNet > -balBasket(next) * 3,
+        value: next?.housing.monthlyRent,
+        detail: `continuing while the parent lives refuses, and so does a dead heir — without marking the life continued, so the hand-over can still be made; the living heir arrives at 38 in generation 2 with their own engineering job at ${wage}/mo, a rented home at ${next?.housing.monthlyRent}/mo (the family home was sold into the estate), their spouse, their child and their sibling each in their recorded place, the dynasty and the previous journal carried, and the first settled month nets ${settledNet} — a working household, not the estate paying twice` };
+    });
+    probe('continue-child-minor-guardian', country, 2025, () => {
+      const S = contFixture(country, 12, 30);
+      health.triggerPlayerDeath(S, 'of old age');
+      const record = companyEstate.buildPlayerEstateRecord(S);
+      const kidLine = (record.settlement.cashLines || []).find(l => l.id === 'kid1')?.amount || 0;
+      const sibLine = (record.settlement.cashLines || []).find(l => l.id === 'kid2')?.amount || 0;
+      const next = health.continueAsChild(S, 'kid1');
+      let settledNet = null, cashMove = null;
+      if (next) { next.month = 2; const c0 = next.money.cash;
+        econ.settleHouseholdMonth(next);
+        settledNet = next.money.lastMonthSummary.net;
+        cashMove = Math.round(next.money.cash - c0); }
+      const petRefused = next ? !cls.adoptCompanionPet(next, cls.petCatalogFor(next)[0].id).ok : false;
+      const willRefused = next ? !cls.setEstateWillPlan(next, 10).ok : false;
+      return { pass: !!next && kidLine > 0 && next.money.cash === kidLine
+          && next.player.age === 12 && next.generation === 2
+          && next.relations.guardianId === 'kid2'
+          && next.housing.mode === 'guardian' && next.housing.monthlyRent === 0
+          && !next.career.employed && next.education.stage === 'middle'
+          && next.people.kid2?.career?.savingsLocal === 1000 + sibLine
+          && settledNet === 0 && cashMove === 0 && petRefused && willRefused,
+        value: kidLine,
+        detail: `a 12-year-old heir continues with their printed ${kidLine} share exact, living rent-free with their adult sibling as guardian on record, in middle school with no job invented for them; the settled month moves no money in or out of the child's cash, and the adult verbs stay shut — no pet of their own and no will until 18` };
+    });
+    probe('eldercare-reprice-lapse-settled', country, 2025, () => {
+      const S = careFixture(country);
+      const q = cls.oldAgeCareQuote(S);
+      const chosen = cls.chooseOldAgeCare(S, 'home_carer');
+      const c0 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const charged = c0 - S.money.cash;
+      S.year = 2026; S.month = 1;
+      const q26 = cls.oldAgeCareQuote(S);
+      const c1 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const repriced = c1 - S.money.cash;
+      const breakdownSum = (S.oldAgeCare?.breakdown || []).reduce((n, p) => n + p.amount, 0);
+      const H = careFixture(country);
+      H.housing.mode = 'rent';
+      H.housing.monthlyRent = Math.round(balBasket(H) * 0.5);
+      const qHome = cls.oldAgeCareQuote(H);
+      cls.chooseOldAgeCare(H, 'care_home');
+      const A = clone(H); A.oldAgeCare = null;
+      for (const X of [H, A]) { X.month = 2; econ.settleHouseholdMonth(X); }
+      const rentReplaced = H.money.lastMonthSummary.careHomeRentReplaced;
+      const livingSaving = A.money.lastMonthSummary.living - H.money.lastMonthSummary.living;
+      const L = careFixture(country);
+      cls.chooseOldAgeCare(L, 'home_carer');
+      L.money.cash = q.homeCarer.monthly - 1;
+      const lc = L.money.cash;
+      cls.tickOldAgeCareMonthly(L);
+      return { pass: chosen.ok && charged === q.homeCarer.monthly
+          && repriced === q26.homeCarer.monthly && breakdownSum === q26.homeCarer.monthly
+          && rentReplaced === H.housing.monthlyRent
+          && H.money.lastMonthSummary.rentDue === 0 && livingSaving > 0
+          && qHome.careHome.monthly - rentReplaced - livingSaving > 0
+          && L.oldAgeCare === null && lc - L.money.cash === 0,
+        value: q26.homeCarer.monthly,
+        detail: `a home carer quoted ${q.homeCarer.monthly}/mo charges ${charged} exact, and each January reprices to the fresh quote — ${repriced} charged against ${q26.homeCarer.monthly} quoted, its breakdown summing to the same figure; a care-home resident living alone settles with the ${rentReplaced} rent replaced and ${livingSaving} of their own food and utilities out of the basket, so full board is not billed on top of the home it replaces, and the care month still costs real money; a bill one unit beyond the cash lapses the arrangement and charges nothing` };
+    });
+    probe('eldercare-family-capacity', country, 2025, () => {
+      const S = careFixture(country);
+      S.people.kid = { id: 'kid', firstName: 'Kid', fullName: 'Kid Probe', age: 78,
+        alive: true, residenceCountry: country, vitals: { health: 80 } };
+      S.relations.childIds = ['kid'];
+      const q = cls.oldAgeCareQuote(S);
+      const chosen = cls.chooseOldAgeCare(S, 'family');
+      const c0 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const charged = c0 - S.money.cash;
+      S.people.kid.age = 86;
+      const c1 = S.money.cash;
+      cls.tickOldAgeCareMonthly(S);
+      const endedCharge = c1 - S.money.cash;
+      const F = careFixture(country);
+      F.people.kid = { id: 'kid', firstName: 'Kid', fullName: 'Kid Probe', age: 50,
+        alive: true, residenceCountry: country, vitals: { health: 80 } };
+      F.relations.childIds = ['kid'];
+      const qFull = cls.oldAgeCareQuote(F);
+      cls.chooseOldAgeCare(F, 'family');
+      const fc = F.money.cash;
+      cls.tickOldAgeCareMonthly(F);
+      const fullCharged = fc - F.money.cash;
+      F.people.kid.vitals.health = 30;
+      cls.tickOldAgeCareMonthly(F);
+      const B = careFixture(country);
+      B.people.kid = { id: 'kid', firstName: 'Kid', fullName: 'Kid Probe', age: 86,
+        alive: true, residenceCountry: country, vitals: { health: 80 } };
+      B.relations.childIds = ['kid'];
+      const qBlocked = cls.oldAgeCareQuote(B);
+      const bc = B.money.cash;
+      const blockedRes = cls.chooseOldAgeCare(B, 'family');
+      const P = careFixture(country);
+      P.people.kid = { id: 'kid', firstName: 'Kid', fullName: 'Kid Probe', age: 78,
+        alive: true, residenceCountry: country, vitals: { health: 80 } };
+      P.relations.childIds = ['kid'];
+      cls.chooseOldAgeCare(P, 'family');
+      P.money.cash = q.family.monthly - 1;
+      const pc = P.money.cash;
+      cls.tickOldAgeCareMonthly(P);
+      return { pass: q.family?.capacity === 'part'
+          && q.family.monthly === Math.round(q.homeCarer.monthly * 0.4)
+          && chosen.ok && charged === q.family.monthly
+          && S.oldAgeCare === null && endedCharge === 0
+          && qFull.family?.monthly === 0 && fullCharged === 0 && F.oldAgeCare === null
+          && !qBlocked.family && !!qBlocked.familyBlocked && !blockedRes.ok
+          && B.money.cash === bc
+          && P.oldAgeCare === null && pc - P.money.cash === 0,
+        value: q.family?.monthly,
+        detail: `a 78-year-old carer helps part of the day and paid visits top it up at the quoted ${q.family?.monthly}/mo — 40% of the home-carer price, modelled — charged ${charged} exact; at 86 the family care ends instead of running on a carer who needs care themselves; a 50-year-old carer is quoted and charged 0 until their own health falls under 35; with only an 86-year-old in the country the quote names the block and choosing family care refuses free; a top-up one unit beyond the cash lapses the arrangement unpaid` };
+    });
+    probe('pet-household-settled', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const spec = cls.petCatalogFor(S)[0];
+      const hap0 = S.player.vitals.happiness;
+      const first = cls.adoptCompanionPet(S, spec.id);
+      const hap1 = S.player.vitals.happiness;
+      const boost2 = cls.petAdoptionBoost(S, spec);
+      S.turn++;
+      const second = cls.adoptCompanionPet(S, spec.id);
+      const hap2 = S.player.vitals.happiness;
+      const one = clone(S); one.pets = one.pets.slice(0, 1);
+      const none = clone(S); none.pets = [];
+      for (const X of [S, one, none]) { X.month = 2; econ.settleHouseholdMonth(X); }
+      const living2 = S.money.lastMonthSummary.living;
+      const living1 = one.money.lastMonthSummary.living;
+      const living0 = none.money.lastMonthSummary.living;
+      const upkeep = econ.petUpkeepLocal(S, S.pets[0]);
+      const pt = S.pets[0];
+      const rq = cls.petRehomeQuote(S, pt);
+      const c0 = S.money.cash;
+      const rehomed = cls.rehomePet(S, pt.id);
+      const feeCharged = c0 - S.money.cash;
+      const tooSoon = cls.adoptCompanionPet(S, spec.id);
+      const oneAfter = clone(S);
+      for (const X of [S, oneAfter]) { X.month = 3; econ.settleHouseholdMonth(X); }
+      const livingAfter = S.money.lastMonthSummary.living;
+      const livingOneAfter = oneAfter.money.lastMonthSummary.living;
+      S.turn = S.petRehomeWaitUntilTurn;
+      const again = cls.adoptCompanionPet(S, spec.id);
+      return { pass: first.ok && second.ok && hap1 - hap0 > hap2 - hap1
+          && hap2 - hap1 === boost2.hapBoost
+          && living1 - living0 === upkeep && living2 - living1 === upkeep
+          && upkeep > 0 && upkeep <= balBasket(S) * 0.6
+          && rehomed.ok && feeCharged === rq.fee && S.pets.length === 2
+          && !tooSoon.ok && livingAfter === livingOneAfter && again.ok,
+        value: upkeep,
+        detail: `the first ${spec.label} lifts happiness ${hap1 - hap0} and the second only ${hap2 - hap1} — the diminished boost the catalogue previews, so animals cannot be farmed for mood; settled living costs rise ${upkeep} a month per animal exact, the same for the second as the first; surrendering one charges the quoted ${rq.fee} shelter fee exact, the settled upkeep falls back to the one-pet figure, adopting again inside three months refuses, and after the wait it opens` };
+    });
+    probe('car-loan-sale-settled', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 1000);
+      const wage = Math.round(balBasket(S) * 12);
+      S.career.employed = true;
+      S.career.job = { title: 'Engineer', employer: 'Probe Co', monthlyGross: wage, salaryLocal: wage };
+      S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country };
+      econ.setAutoInsuranceTier(S, 'tp');
+      const q = econ.modestCarQuote(S);
+      const c0 = S.money.cash;
+      const buy = econ.buyVehicle(S, q.item.id, { useAutoLoan: true });
+      const down = Math.round(c0 - S.money.cash);
+      const car = S.cars[0];
+      const loan = S.money.loans.find(l => l.carId === car?.id);
+      const loanBalance0 = loan?.balance || 0;
+      const loanMonthly = loan?.monthlyPayment || 0;
+      const loanMonths = loan?.remainingMonths || 0;
+      /* Weak23-C: the purchase year is covered, so the fixture car was
+         bought last year and its renewal falls due this year. */
+      if (car) { car.boughtYear = 2024; car.registration = { ...(car.registration || {}), paidYear: 2024 }; }
+      const regQuote = car ? transportMob.registrationRenewalQuote(S, car) : null;
+      const rc = S.money.cash;
+      const renewed = car ? econ.renewCarRegistration(S, car.id) : { ok: false };
+      const regCharged = Math.round(rc - S.money.cash);
+      const rc2 = S.money.cash;
+      const renewedAgain = car ? econ.renewCarRegistration(S, car.id) : { ok: true };
+      const renewedAgainCharged = Math.round(rc2 - S.money.cash);
+      const balanceBefore = loan?.balance || 0;
+      for (let m = 2; m <= 7; m++) { S.month = m; econ.settleHouseholdMonth(S); }
+      const balanceAfter = S.money.loans.find(l => l.carId === car?.id)?.balance || 0;
+      const c1 = S.money.cash;
+      const sell = car ? econ.sellVehicle(S, car.id) : { ok: false };
+      const cashMove = Math.round(S.money.cash - c1);
+      const sellAgain = car ? econ.sellVehicle(S, car.id) : { ok: true };
+      S.month = 8; econ.settleHouseholdMonth(S);
+      return { pass: buy.ok && !!car && !!loan && down > 0 && down < q.cashTotal
+          && loanBalance0 > q.cashTotal - down
+          && Math.abs(loanMonthly * loanMonths - loanBalance0) <= loanMonths
+          && renewed.ok && regCharged > 0
+          && (country === 'egy' || regCharged === Math.round(convertCurrency(regQuote.totalDue, regQuote.country, country, S.year)))
+          && !renewedAgain.ok && renewedAgainCharged === 0
+          && balanceAfter < balanceBefore && balanceAfter > 0
+          && sell.ok && cashMove === sell.proceeds - sell.loanPaid
+          && sell.stillOwedLocal === 0 && S.cars.length === 0 && !sellAgain.ok
+          && S.money.lastMonthSummary.net < wage,
+        value: sell.proceeds,
+        detail: `the modest car quoted ${q.cashTotal} with registration is bought on finance for ${down} down and a loan whose balance ${loanBalance0} is the instalments with interest, ${loanMonthly} a month for ${loanMonths} months; registration renewal charges ${regCharged} — ${country === 'egy' ? 'the sourced Egyptian receipt' : 'the modelled quote exact'} — and renewing again the same year refuses free; six settled months pay the balance down from ${balanceBefore} to ${balanceAfter}; selling pays ${sell.proceeds} and settles ${sell.loanPaid} of loan from it, cash moving ${cashMove} exact, nothing still owed on a car that no longer exists, and the next settled month books no car income` };
+    });
+    probe('legal-civil-window-nofrozen', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 200);
+      const amt = Math.round(balBasket(S) * 24);
+      const invalid = [civil.recordCivilLoss(S, 'deposit', -5, 'x'),
+        civil.recordCivilLoss(S, 'deposit', 10.5, 'x')];
+      const old = civil.recordCivilLoss(S, 'deposit', amt, 'Landlord',
+        { frozenLocal: amt * 2, defendantName: 'Landlord' });
+      const frozenCapped = old?.defendant?.frozenLocal;
+      old.at = (2025 * 12 + 1) - 73;
+      const qOld = civil.civilClaimQuote(S, 'sue_landlord_deposit');
+      const c0 = S.money.cash;
+      const filedOld = cls.launchCivilLawsuit(S, 'sue_landlord_deposit');
+      const S2 = balAdult(country, balBasket(balanceAdult(country, 2025)) * 200);
+      civil.recordCivilLoss(S2, 'unpaid_wages', amt, 'Employer', {});
+      const q2 = civil.civilClaimQuote(S2, 'sue_employer_wages');
+      const d0 = S2.money.cash;
+      const filed = cls.launchCivilLawsuit(S2, 'sue_employer_wages');
+      const fee = d0 - S2.money.cash;
+      S2.month = 4;
+      const d1 = S2.money.cash;
+      civil.tickCivilClaims(S2);
+      const recovered = S2.money.cash - d1;
+      civil.recordCivilLoss(S2, 'unpaid_wages', amt, 'Second Employer',
+        { frozenLocal: Math.floor(amt / 2), defendantName: 'Second Employer' });
+      const q3 = civil.civilClaimQuote(S2, 'sue_employer_wages');
+      return { pass: invalid.every(x => x === null) && frozenCapped === amt
+          && qOld.tooOld && !qOld.available && !filedOld.ok && S.money.cash === c0
+          && q2.available && !q2.collectionAvailable && filed.ok && fee > 0
+          && recovered === 0 && S2.legal.civilLosses[0].status === 'reviewed'
+          && q3.available && q3.recoverableLocal === Math.floor(amt / 2),
+        value: fee,
+        detail: `only a recorded loss becomes a claim: a negative and a fractional loss record nothing, and held money is capped at the ${amt} loss itself; a loss more than six years old quotes the modelled window and filing it refuses free; a documented loss with none of their money held back still charges counsel ${fee} once and the hearing recovers 0 — a paid review invents no defendant assets — and a second, later loss with half held back then quotes that held half for its own claim` };
+    });
+    probe('legal-crime-quote-scene', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 100);
+      const ids = ['shoplift', 'pickpocket', 'bike', 'burgle', 'deal', 'car',
+        'fraud', 'hack', 'smuggle', 'assault', 'robbery'];
+      const ladder = ids.map(id => cls.crimeSentenceFor(S, id));
+      /* Weak23-D: the fine is the ladder figure or 2.5x the haul,
+         whichever is larger, so strict ladder order can bend where a
+         smaller crime takes more; the bound that matters is the floor. */
+      const finesRise = ids.every((id, i) => ladder[i].fine >= Math.round(cls.crimeHaulLocal(S, id) * 2.5) - 1);
+      const monthsRise = ladder.every((x, i) => i === 0 || x.months >= ladder[i - 1].months);
+      const preview = cls.crimeConvictionPreview(S, 'shoplift');
+      const young = balAdult(country, 1000); young.player.age = 15;
+      const era = balAdult(country, 1000); era.year = 1965;
+      const jailed = balAdult(country, 1000);
+      jailed.legal.jail = { charge: 'theft', monthsLeft: 3, untilYear: 2025 };
+      const chargedS = balAdult(country, 1000);
+      chargedS.legal.cases = [{ id: 'c1', charge: 'theft', status: 'charged' }];
+      let found = null;
+      for (let seed = 1; seed < 200 && !found; seed++) {
+        const X = createNewLifeState({ country, birthYear: 1990, seed, wealthClass: 'rich' });
+        ensureExtendedState(X);
+        X.player.age = 35; X.year = 2025; X.month = 1;
+        X.money.cash = balBasket(X) * 100; X.money.savings = 0;
+        const prev = cls.crimeConvictionPreview(X, 'shoplift');
+        cls.commitRiskyCrime(X, 'shoplift');
+        if (X.activeScene || (X.sceneQueue || []).length) found = { X, prev, seed };
+      }
+      let pleaCharged = null, pleaOk = false, cadence = '';
+      if (found) {
+        const X = found.X;
+        const scene = X.activeScene || X.sceneQueue[0];
+        const cc = X.money.cash;
+        scene.choices[1].effect(X);
+        pleaCharged = cc - X.money.cash;
+        pleaOk = pleaCharged === Math.round(found.prev.baseFine * 0.75)
+          && X.legal.cases[0]?.status === 'closed'
+          && X.legal.cases[0]?.outcome === 'convicted'
+          && X.legal.criminalRecord === true;
+        cadence = cls.crimeBlock(X, { id: 'shoplift', minAge: 16 });
+      }
+      return { pass: finesRise && monthsRise && preview.baseFine === ladder[0].fine
+          && preview.lawyerFee > 0 && cls.crimeHaulLocal(S, 'assault') === 0
+          && ids.every(id => cls.crimeHaulLocal(S, id) <= balBasket(S) * 40)
+          && cls.crimeRiskFor(S, { id: 'robbery', risk: 0.9 }) <= 0.92
+          && !!cls.crimeBlock(young, { id: 'shoplift', minAge: 16 })
+          && !!cls.crimeBlock(era, { id: 'hack', minAge: 16 })
+          && !!cls.crimeBlock(jailed, { id: 'shoplift', minAge: 16 })
+          && !!cls.crimeBlock(chargedS, { id: 'shoplift', minAge: 16 })
+          && pleaOk && !!cadence,
+        value: preview.baseFine,
+        detail: `every fine stands at or above two and a half times its haul — fine ${ladder[0].fine} to ${ladder[ladder.length - 1].fine}, months ${ladder[0].months} to ${ladder[ladder.length - 1].months} rising — so no crime pays its own fine, assault takes nothing, no haul exceeds forty baskets, and the catch chance caps at 92%; under-age, hacking in 1965, inside a cell and already charged all block in plain words; an arrest opens the charge scene and pleading guilty charges ${pleaCharged} — three quarters of the previewed ${found?.prev.baseFine} fine exact — closes the case convicted with the record on file, and a second attempt the same month is blocked (${cadence})` };
+    });
+    probe('legal-will-toggle-estate', country, 2025, () => {
+      const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 240);
+      S.player.age = 70; S.reputation = 50;
+      const r0 = S.reputation;
+      cls.setEstateWillPlan(S, 10);
+      const r1 = S.reputation;
+      cls.setEstateWillPlan(S, 10);
+      const r2 = S.reputation;
+      cls.setEstateWillPlan(S, 0);
+      const r3 = S.reputation;
+      cls.setEstateWillPlan(S, 50);
+      const capped = S.willPlan.charityPct;
+      const r4 = S.reputation;
+      const kid = { id: 'kid1', firstName: 'kid1', familyName: 'Probe',
+        fullName: 'kid1 Probe', age: 38, birthYear: 1987, alive: true, gender: 'm',
+        residenceCountry: country, nationality: country, citizenships: [country],
+        city: S.city, role: 'son', parentIds: ['player'],
+        rel: { affection: 80, trust: 80 }, career: { savingsLocal: 0 } };
+      S.people.kid1 = kid; S.relations.childIds = ['kid1'];
+      health.triggerPlayerDeath(S, 'of old age');
+      const record = companyEstate.buildPlayerEstateRecord(S);
+      const young = balAdult(country, 1000); young.player.age = 10;
+      const childWill = cls.setEstateWillPlan(young, 10);
+      return { pass: r1 > r0 && r2 === r1 && r3 === r0 && capped === 33 && r4 === r1
+          && record.charity > 0
+          && Math.abs(record.charity - Math.round(record.gross * 0.33)) <= Math.max(1, record.gross * 0.01)
+          && !childWill.ok && !(young.willPlan?.charityPct > 0),
+        value: record.charity,
+        detail: `naming 10% to charity lifts standing ${r0} to ${r1}, pressing the same share again farms nothing, setting it back to 0% takes the points back to ${r3}, and asking for 50% caps at the modelled 33% with the same standing as 10% — the bequest is followed, not the paperwork; at death the estate record gives ${record.charity} of ${record.gross} to charity, the capped share; a 10-year-old cannot notarise a will at all` };
     });
   }
 

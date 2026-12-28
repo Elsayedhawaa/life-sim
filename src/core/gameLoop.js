@@ -62,9 +62,9 @@ import {
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
 import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene,restoreChildrenStanceScene,restoreBabyNamingScene,restoreAdultChildDisagreementScene,restoreNpcProposalScene,restoreWeddingCardScene } from '../systems/marriageFamilyEngine.js';
-import { tickHealthAndMortalityYearly, tickClimateHealth, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses } from '../systems/healthDirectorEngine.js';
+import { tickHealthAndMortalityYearly, tickClimateHealth, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
-import { tickMegaSystemsMonthly } from '../systems/completeLifeSystems.js';
+import { tickMegaSystemsMonthly, tickLegalCases } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
 import { finalizeCompanyMonths } from '../systems/companyConstruction.js'; /* v585 - the month closes on the account */
 import { tickShopWearOut, restoreShopWearScene } from '../systems/shopWearOut.js';
@@ -74,7 +74,7 @@ import { checkCareerConsequences } from '../systems/careerConsequences.js';
 import { noteRandomLifeEventFired, isRandomLifeSceneCurrent, restoreRandomLifeScene } from '../systems/eventEngine.js';
 /* v2.15 W4 — era world events fire on the calendar tick. */
 import { tickWorldEvents } from '../systems/worldEvents.js';
-import { tickJail } from '../systems/jail.js';
+import { tickJail, tickLegalRecord } from '../systems/jail.js';
 /* v2.15 W2 — career market monthly tick (headhunters, rivals, pension
    growth, teamwork drift). Runs on its own seeded stream, never the
    game's main stream. */
@@ -860,6 +860,9 @@ export function advanceSingleTurn(S) {
     tickHealthAndMortalityYearly(S);
     tickFamilyFortuneYearly(S); /* v2.21 — childhood years also revalue the fortune and fund the trust */
     settleChildAllowanceYear(S); // v2.7: named pocket money from parents (ages 6–17)
+    tickJail(S, 12); /* weak23-D: a minor's sentence serves inside childhood, not at 18 */
+    tickLegalRecord(S);
+    tickLegalCases(S);
     /* v2.9 B10: refresh the stored gold price on the yearly path too, so a
        child holding gold never carries a stale/zero cache into adulthood. */
     if (S.money) S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
@@ -904,6 +907,7 @@ export function advanceSingleTurn(S) {
     /* Birth-month ageing (one site — see ageAllPeople above) */
     ageAllPeople(S);
     syncPrescriptionLapses(S); /* last month's course lapses on this turn, before any yearly health tick reads managed */
+    syncChronicCarePlans(S); /* Weak23-A: a chronic/mental care plan lapses or starts on this monthly turn too — before, only a January tick, a checkup or opening the Medical tab synced it, so a lapsed plan read managed through months of settlement */
 
     if (crossedNewYear) {
       emitHistoricalHeadlineIfAny(S);
@@ -919,6 +923,8 @@ export function advanceSingleTurn(S) {
        already feel it. */
     tickWorldEvents(S);
     tickJail(S); /* a month inside is a month not worked: counts down before the settlement */
+    tickLegalRecord(S); /* weak23-D: a record becomes spent, probation ends */
+    tickLegalCases(S); /* weak23-D: bail hearings fall due, lost charge cards rebuild */
 
     if (!S.gameOver) {
       /* Visa first: a spouse who becomes undocumented this month must not

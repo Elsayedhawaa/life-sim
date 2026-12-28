@@ -3185,7 +3185,13 @@ function ensureExtendedStateInner(S, opts) {
     if (!car.name) car.name = 'Car';
     if (!car.title) car.title = { country: car.country || S.country, owner: 'player',
       registeredYear: car.boughtYear || S.year, registrationTaxPaidLocal: 0, grandfathered: true };
-    if (!car.registration) car.registration = { totalPaid: 0, renewals: 0, paidYear: S.year };
+    /* Weak23-E: a string registration threw when renewal wrote
+       the paid year onto it, and a car filed under a country
+       that does not exist threw on every tab that priced it.
+       The car loads where the life is, like a property does. */
+    if (!car.registration || typeof car.registration !== 'object' || Array.isArray(car.registration))
+      car.registration = { totalPaid: 0, renewals: 0, paidYear: S.year };
+    if (!COUNTRIES[car.country]) car.country = S.country;
     /* Weak20-E: a string car ledger threw in the settled month
        when it wrote the month count onto the string. */
     if (!car.ledger || typeof car.ledger !== 'object' || Array.isArray(car.ledger))
@@ -3373,6 +3379,10 @@ function ensureExtendedStateInner(S, opts) {
     if (!pt.name) pt.name = 'Unnamed pet';
     if (!pt.species) pt.species = 'pet';
     if (!pt.adoptedYear) pt.adoptedYear = S.year;
+    /* Weak23-E: string pet health/upkeep rendered NaN on the
+       pets tab; the recorded defaults stand instead. */
+    for (const [k, dflt] of [['health', 80], ['happiness', 75], ['obedience', 45], ['upkeepUsd', 25]])
+      if (!Number.isFinite(Number(pt[k]))) pt[k] = dflt;
   }
   /* Weak15-E: a bare business read "sale of undefined" in the
      estate card and a bare staff record carried no wage or name;
@@ -3397,6 +3407,59 @@ function ensureExtendedStateInner(S, opts) {
   S.carCrashes = S.carCrashes.filter(c => c && typeof c === 'object');
   if (S.oldAgeCare && (typeof S.oldAgeCare !== 'object' || Array.isArray(S.oldAgeCare) || !S.oldAgeCare.kind))
     S.oldAgeCare = null;
+  /* Weak23-E old-save shapes (disability / continue-as-child /
+     eldercare-pet-car / legal): a string civil-loss, case or
+     crime-attempt list threw on the legal tabs and the nav, a
+     bare case rendered "undefined", a string will threw when
+     the will verb wrote onto it, a string disability or
+     unknown-kind care record survived as a paying arrangement
+     nobody chose, a string dynasty history spread into single
+     letters on continue-as-child, a string previous-generation
+     journal threw on the timeline, and a string generation
+     concatenated instead of counting. Each record loads as
+     the empty form of itself; no claim, case, benefit, care
+     arrangement or bequest is invented for it. */
+  if (S.legal && typeof S.legal === 'object') {
+    if (!Array.isArray(S.legal.civilLosses)) S.legal.civilLosses = [];
+    S.legal.civilLosses = S.legal.civilLosses.filter(x => x && typeof x === 'object'
+      && x.kind && Number.isFinite(Number(x.amount)));
+    for (const loss of S.legal.civilLosses)
+      if (loss.defendant && typeof loss.defendant !== 'object') delete loss.defendant;
+    if (!Array.isArray(S.legal.cases)) S.legal.cases = [];
+    S.legal.cases = S.legal.cases.filter(x => x && typeof x === 'object' && x.charge);
+    if (!Array.isArray(S.legal.crimeAttempts)) S.legal.crimeAttempts = [];
+    S.legal.crimeAttempts = S.legal.crimeAttempts.filter(x => x && typeof x === 'object');
+  }
+  if (S.willPlan && (typeof S.willPlan !== 'object' || Array.isArray(S.willPlan)))
+    S.willPlan = { charityPct: 0, primaryHeirId: null, draftedYear: null };
+  if (S.willPlan && typeof S.willPlan === 'object')
+    S.willPlan.charityPct = Number.isFinite(Number(S.willPlan.charityPct))
+      ? Math.max(0, Math.min(33, Number(S.willPlan.charityPct))) : 0;
+  if (S.disabilityBenefit && (typeof S.disabilityBenefit !== 'object' || Array.isArray(S.disabilityBenefit)))
+    S.disabilityBenefit = null;
+  if (S.disabilityBenefit && typeof S.disabilityBenefit === 'object'
+      && !Number.isFinite(Number(S.disabilityBenefit.monthsPaid)))
+    S.disabilityBenefit.monthsPaid = 0;
+  if (S.oldAgeCare && !['family', 'home_carer', 'care_home'].includes(S.oldAgeCare.kind))
+    S.oldAgeCare = null;
+  if (S.oldAgeCare && !Number.isFinite(Number(S.oldAgeCare.monthly)))
+    S.oldAgeCare.monthly = 0;
+  if (S.dynastyHistory && !Array.isArray(S.dynastyHistory)) S.dynastyHistory = [];
+  if (Array.isArray(S.dynastyHistory))
+    S.dynastyHistory = S.dynastyHistory.filter(x => x && typeof x === 'object');
+  if (S.previousGenerationJournal && !Array.isArray(S.previousGenerationJournal))
+    S.previousGenerationJournal = [];
+  if (Array.isArray(S.previousGenerationJournal))
+    S.previousGenerationJournal = S.previousGenerationJournal.filter(x => x && typeof x === 'object');
+  if (S.lifeInsurancePayout && (typeof S.lifeInsurancePayout !== 'object' || Array.isArray(S.lifeInsurancePayout)))
+    S.lifeInsurancePayout = null;
+  if (S.estateSettlement && (typeof S.estateSettlement !== 'object' || Array.isArray(S.estateSettlement)))
+    S.estateSettlement = null;
+  if (S.generation != null && (!Number.isFinite(Number(S.generation)) || Number(S.generation) < 1))
+    S.generation = 1;
+  else if (S.generation != null) S.generation = Math.round(Number(S.generation));
+  if (S.petRehomeWaitUntilTurn != null && !Number.isFinite(Number(S.petRehomeWaitUntilTurn)))
+    S.petRehomeWaitUntilTurn = 0;
   /* Weak21-E old-save shapes: a citizenship list carrying a bare
      record threw "unknown country" on the passport tab, string
      legal/student months rendered NaN counted months, a string
@@ -3591,6 +3654,13 @@ function ensureExtendedStateInner(S, opts) {
        plain placeholder, stands until a real name is recorded. */
     if (!p.fullName)
       p.fullName = p.familyName || p.lastName || (p.id === 'player' ? 'You' : 'A person');
+    /* Weak23-E: a bare child record threw "unknown country"
+       on the death page's continue-as-child button. A person
+       with no recorded residence lives where the life is,
+       and a string career is no career record. */
+    if (!COUNTRIES[p.residenceCountry])
+      p.residenceCountry = COUNTRIES[p.nationality] ? p.nationality : S.country;
+    if (p.career && (typeof p.career !== 'object' || Array.isArray(p.career))) p.career = {};
   }
   /* A home moved into in a city outranks the seeded village/small-town
      settlement: living in a Dubai flat is not "a village near Dubai",
