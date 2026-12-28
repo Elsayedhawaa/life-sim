@@ -3341,6 +3341,22 @@ function ensureExtendedStateInner(S, opts) {
     S.civic = { votes: [], campaigns: [], office: null };
   if (!Array.isArray(S.civic.votes)) S.civic.votes = [];
   if (!Array.isArray(S.civic.campaigns)) S.civic.campaigns = [];
+  /* Weak22-E: a bare or string office record reached the civic
+     card and threw on a missing country; the load path applies
+     the same validity rule ensureCivic does, so no seat is
+     invented and none renders half-recorded. */
+  const civicOffice = S.civic.office;
+  if (civicOffice && (typeof civicOffice !== 'object' || Array.isArray(civicOffice)
+      || !civicOffice.country
+      || !Number.isFinite(Number(civicOffice.termEndsMonthIndex))
+      || !Number.isFinite(Number(civicOffice.allowanceLocal))))
+    S.civic.office = null;
+  /* Weak22-E: a bare completed-postgrad entry rendered
+     "undefined" on the education tab; only a recorded
+     qualification (tier or label) survives the load. */
+  if (Array.isArray(S.postgrad?.completed))
+    S.postgrad.completed = S.postgrad.completed.filter(pg =>
+      pg && typeof pg === 'object' && (pg.tier || pg.label));
   if (S.creatorChannel && typeof S.creatorChannel === 'object') {
     if (!Number.isFinite(Number(S.creatorChannel.followers))) S.creatorChannel.followers = 0;
     if (!Number.isFinite(Number(S.creatorChannel.monthlyIncomeLocal))) S.creatorChannel.monthlyIncomeLocal = 0;

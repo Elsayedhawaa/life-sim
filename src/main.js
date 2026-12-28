@@ -43,7 +43,7 @@ import{toggleEmployeeBenefit}from './systems/businessBenefits.js';
 import{answerEmployeeRequest,manageEmployee}from './systems/businessPeople.js';
 import{answerPeopleDecision}from './systems/peopleAutonomy.js';
 import{answerSpouseDecision}from './systems/spouseAutonomy.js';
-import{relationshipAction}from './systems/relationshipProgression.js';
+import{relationshipAction,playerAffairAction}from './systems/relationshipProgression.js';
 import{enrollChildCourse,enrollChildSchoolYear,joinSchoolWaitingList,leaveSchoolWaitingList,settleLoanOnWithdrawal}from './systems/educationFunding.js';
 import{requestSupportReview}from './systems/divorceModel.js';
 import {buyRuralCabin} from './systems/economyEngine.js';
@@ -338,7 +338,7 @@ import {
   joinGamiyaCircle,
   registerProfessionalSyndicate,
   enrollPostgraduateProgram,
-  growCreatorOrExpertChannel, castVote, runLocalCampaign,
+  growCreatorOrExpertChannel, castVote, castAbsenteeVote, registerCreatorPaper, runLocalCampaign,
   adoptCompanionPet,
   chooseOldAgeCare,
   feedPet,
@@ -1840,6 +1840,16 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'cast-absentee-vote') {
+      handleActionResult(castAbsenteeVote(S, btn.dataset.priority || 'economy'));
+      return;
+    }
+
+    if (action === 'register-creator-paper') {
+      handleActionResult(registerCreatorPaper(S));
+      return;
+    }
+
     if (action === 'run-campaign') {
       handleActionResult(runLocalCampaign(S));
       return;
@@ -2433,6 +2443,7 @@ if (typeof document !== 'undefined') {
     if(action==='people-decision'){handleActionResult(answerPeopleDecision(S,btn.dataset.id,btn.dataset.accept==='yes'));return;}
     if(action==='spouse-decision'){handleActionResult(answerSpouseDecision(S,btn.dataset.spouse,btn.dataset.accept==='yes'));return;}
     if(action==='relationship-step'){handleActionResult(relationshipAction(S,btn.dataset.spouse,btn.dataset.step));return;}
+    if(action==='player-affair'){handleActionResult(playerAffairAction(S,btn.dataset.step,btn.dataset.channel||'social'));return;}
     if(action==='repair-ceiling-water'){handleActionResult(settleWaterDamage(S,btn.dataset.id));return;}
     if(action==='child-school-year'){handleActionResult(enrollChildSchoolYear(S,btn.dataset.cid,btn.dataset.tier));return;}
     if(action==='child-school-waitlist'){handleActionResult(joinSchoolWaitingList(S,btn.dataset.cid,btn.dataset.tier));return;}

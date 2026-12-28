@@ -120,8 +120,8 @@ export { subscriptionQuote, activityLabelFor };
    the actions below charge money and write the journal, the owner
    decides eligibility, quotes and standing. Re-exported so the
    screens and main read the same predicates the presses enforce. */
-import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal } from './civicLife.js';
-export { voteBlock, VOTE_PRIORITIES, campaignQuote, reputationOf, sponsorsPaused };
+import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal, absenteeQuote, creatorPaperQuote, ensureCreatorPaper, sponsorWithholdReason, breachSponsorContract, sponsorContractOf } from './civicLife.js';
+export { voteBlock, VOTE_PRIORITIES, campaignQuote, reputationOf, sponsorsPaused, absenteeQuote, creatorPaperQuote, sponsorWithholdReason, sponsorContractOf };
 /* Weak16-B: one activity list everywhere — the old 17 plus team
    sport, racket, martial arts, cycling, music, art, chess, garden,
    fishing, cinema, home screen, gaming and four language practices. */
@@ -5124,7 +5124,10 @@ export function localPostgradQuote(S, tier = 'masters_mba', uniId = null, subjec
     sector: uni?.sector || null, isDefault: !!uni && uni.id === defaultUni?.id,
     city: uni ? universityCity(uni) : null, years, totalMonths: years * 12, fee, feeSource, feeNote,
     extensionFee, correctionsFee,
-    standingLine: `Standing is reviewed every year (modelled): under 40% warns, a second weak year repeats a year at ${formatMoney(extensionFee, S.country)}, a third ends the place with no qualification. Research milestones (proposal, data, draft, ${isDoc ? 'viva' : 'submission'}) must be met; a final standing under 45% needs three months of corrections at ${formatMoney(correctionsFee, S.country)}.`,
+    /* Weak22-B: a one-year programme has no warning year to spare —
+       a weak final year repeats at once, and the quote now says so
+       instead of promising a warning the tick never gives. */
+    standingLine: `Standing is reviewed every year (modelled): ${years === 1 ? 'a weak final year repeats the year' : 'under 40% warns, a second weak year repeats a year'} at ${formatMoney(extensionFee, S.country)}, and a third weak year ends the place with no qualification. Research milestones (proposal, data, draft, ${isDoc ? 'viva' : 'submission'}) must be signed off by your supervisor; a final standing under 45% needs three months of corrections at ${formatMoney(correctionsFee, S.country)}. A loan or family funding is asked first for a repeat year or corrections; a scholarship pays the course fee only, so that bill is yours.`,
     feeLine: `${label}${uni ? ` at ${uni.name}, ${universityCity(uni)}` : ''} · ${years} year${years === 1 ? '' : 's'} · ${formatMoney(fee, S.country)} upfront (modelled estimate, not a fee quote)` };
 }
 /* Every local institution the picker can offer for this tier, as quotes:
@@ -5201,7 +5204,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
   }
   if (funding === 'family') recordEducationFeeCharge(S, { amount: feeLocal, payer: 'family', institution: quote.uniName || label, period: label });
   else if (funding === 'scholarship') recordEducationFeeCharge(S, { amount: feeLocal - partialRest, payer: 'scholarship', institution: quote.uniName || label, period: label });
-  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId, startedMonth: S.year * 12 + S.month, elapsedMonths: 0, standing: Math.max(20, Math.min(97, Math.round(S.education.academicSkill ?? 55))), weakYears: 0, milestones: [], extensionFee: quote.extensionFee, correctionsFee: quote.correctionsFee };
+  S.postgrad.active = { tier, label, monthsLeft: totalMonths, totalMonths, feePaid:feeLocal, feeSource: quote.feeSource, country:S.country, paidBy, funding, uniId: quote.uniId, uniName: quote.uniName, city: quote.city, majorId: quote.majorId, startedMonth: S.year * 12 + S.month, elapsedMonths: 0, standing: Math.max(20, Math.min(97, Math.round(S.education.academicSkill ?? 55))), weakYears: 0, milestones: [], extensionFee: quote.extensionFee, correctionsFee: quote.correctionsFee };
   /* Six-lives Slice A: a Sorbonne student lives in Paris, not Toulouse.
      Postgraduate enrolment moves the player to the university's city,
      as first-degree enrolment already did. */
@@ -5274,7 +5277,21 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
     S.creatorChannel.followers -= lost;
     nicheNote = ` Changing subject cost you ${lost.toLocaleString()} followers who came for the old videos, not for you.`;
     recordJournal(S, `You changed your channel from ${S.creatorChannel.niche} to ${labels[picked]} and lost ${lost.toLocaleString()} followers who had come for the old subject.`, 'career');
+    /* Weak22-D: the sponsor bought the old subject. Changing it
+       mid-contract is breach: the contract ends and half a month's
+       rate is clawed back as one named charge (civicLife). */
+    const breach = breachSponsorContract(S);
+    if (breach && breach.clawbackLocal > 0) {
+      walletMove(S, -breach.clawbackLocal, 'Sponsor contract breach clawback: channel changed subject mid-contract', 'career');
+      nicheNote += ` Your sponsor contract ended with the old subject; ${formatMoney(breach.clawbackLocal, S.country)} was clawed back (modelled).`;
+      recordJournal(S, `Your sponsor ended the contract when the channel changed subject mid-term and clawed back ${formatMoney(breach.clawbackLocal, S.country)} (modelled). The sponsor had bought the old subject, not the new one.`, 'career');
+    }
   }
+  /* Weak22-D: a channel already earning before this post keeps
+     the paper it is deemed to hold; stamp it so an annual licence
+     can expire. Income this post creates does not grandfather
+     itself. */
+  ensureCreatorPaper(S, { grandfatherIncome: Number(S.creatorChannel.monthlyIncomeLocal) || 0 });
   S.creatorChannel.nicheId = picked;
   S.creatorChannel.niche = labels[picked];
   const activeHome = S.housing.properties.find(p => p.id === S.housing.currentHomeId);
@@ -5332,6 +5349,13 @@ export function growCreatorOrExpertChannel(S, niche = 'tech_finance') {
     S.creatorChannel.monthlyIncomeLocal = targetIncome;
   }
   if (!sponsorsPaused(S)) S.creatorChannel.sponsorsPaused = false;
+  /* Weak22-D: the rate can be real while the money cannot land —
+     missing licence or tax registration, or no work rights here.
+     Say so on the post instead of letting the figure imply pay. */
+  if (!sponsorsPaused(S) && S.creatorChannel.monthlyIncomeLocal > 0) {
+    const withhold = sponsorWithholdReason(S);
+    if (withhold) incomeNote += ` ${withhold}`;
+  }
 
   /* A post is work: filming, editing, answering comments. It costs
      stress every month, and a full-time job feels it at review time. */
@@ -5375,6 +5399,42 @@ export function castVote(S, priority = 'economy') {
   civic.votes.push({ country: S.country, year: S.year, month: S.month, priority: picked.id });
   recordJournal(S, `Voted in the ${S.year} national election in ${countryNameInSentence(S.country)}, with ${picked.label.toLowerCase()} first in mind.`, 'life');
   return { ok: true, msg: `Vote cast in the ${S.year} election. One person, one vote; the next election here is ${S.year + 4}.` };
+}
+
+/* Weak22-D: the absentee press. Quote = charge: the postage figure
+   on the button is the figure taken, the vote is recorded under
+   the home country, and one home election is one vote wherever
+   the ballot was posted from. */
+export function castAbsenteeVote(S, priority = 'economy') {
+  ensureExtendedState(S);
+  const q = absenteeQuote(S);
+  if (!q.ok) return { ok: false, msg: q.lock };
+  const picked = VOTE_PRIORITIES.find(p => p.id === priority) || VOTE_PRIORITIES[0];
+  walletMove(S, -q.feeLocal, `Absentee ballot postage for ${countryNameInSentence(q.home)}`, 'life');
+  const civic = ensureCivic(S);
+  civic.votes.push({ country: q.home, year: S.year, month: S.month, priority: picked.id, absentee: true, fromCountry: S.country });
+  recordJournal(S, `Posted an absentee ballot for the ${S.year} national election in ${countryNameInSentence(q.home)} from ${countryNameInSentence(S.country)}, with ${picked.label.toLowerCase()} first in mind. Postage and consulate travel cost ${formatMoney(q.feeLocal, S.country)} (modelled).`, 'life');
+  return { ok: true, msg: `Absentee ballot posted for the ${S.year} election in ${countryNameInSentence(q.home)}. Postage ${formatMoney(q.feeLocal, S.country)} as quoted; one person, one vote.` };
+}
+
+/* Weak22-D: the licence / tax-registration press. Quote = charge,
+   the record is per country, and an annual licence carries its
+   renewal month on its face. */
+export function registerCreatorPaper(S) {
+  ensureExtendedState(S);
+  ensureCreatorPaper(S);
+  const q = creatorPaperQuote(S);
+  if (!q.ok) return { ok: false, msg: q.lock };
+  walletMove(S, -q.feeLocal, `Creator ${q.label}`, 'career');
+  if (!S.creatorChannel.paper || typeof S.creatorChannel.paper !== 'object'
+      || Array.isArray(S.creatorChannel.paper)) S.creatorChannel.paper = {};
+  const nowIdx = S.year * 12 + S.month;
+  S.creatorChannel.paper[S.country] = {
+    kind: q.kind, sinceMonthIndex: nowIdx,
+    expiresMonthIndex: q.annual ? nowIdx + 12 : null,
+  };
+  recordJournal(S, `Registered your ${q.label} in ${countryNameInSentence(S.country)} for ${formatMoney(q.feeLocal, S.country)} (modelled).${q.annual ? ' It runs for a year and then comes up for renewal.' : ' Sponsors can pay the channel here now.'}`, 'career');
+  return { ok: true, msg: `${q.label.charAt(0).toUpperCase()}${q.label.slice(1)} registered for ${formatMoney(q.feeLocal, S.country)} as quoted.${q.annual ? ' It runs for a year.' : ''}` };
 }
 
 export function runLocalCampaign(S) {

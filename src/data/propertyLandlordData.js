@@ -9,36 +9,43 @@
    ========================================================================== */
 
 /* Eviction + deposit law, one row per country.
-   noticeMonths: how much notice a tenant gets before court action.
+   noticeMonths: how much notice a home tenant gets before court action.
+   commercialNoticeMonths: the same for a shop or office tenant.
+   Weak22-C: a shop tenant got the home notice (1 month in Egypt),
+   though a business needs longer to move stock, staff and customers
+   than a household needs to move furniture. The commercial figures
+   are modelled estimates (a 3-6 month break notice is the common
+   commercial shape; 9 where home notice already runs 6), labelled
+   modelled where the player meets them, never sourced law.
    courtMonths: how long the court / tribunal stage takes once filed.
    costRentMonths: the court + filing cost, as a multiple of one month's rent.
    court: the real venue that hears it.
    depositMonths: the deposit the tenant pays (1–2 months' rent, the real rule).
    depositNote: where the deposit sits / what protects it. */
 export const EVICTION_LAW = {
-  egy: { noticeMonths: 1, courtMonths: 9, costRentMonths: 2.0, court: 'the Civil Court', depositMonths: 2, depositNote: 'Held by you as landlord; there is no deposit-protection scheme, so a dispute is decided by the court on the evidence.' },
-  sau: { noticeMonths: 1, courtMonths: 3, costRentMonths: 1.0, court: 'the Rental Disputes Committee (Ejar)', depositMonths: 1, depositNote: 'Held by you as landlord under the Ejar contract; the committee decides disputes fast.' },
-  uae: { noticeMonths: 3, courtMonths: 4, costRentMonths: 1.5, court: 'the Rental Dispute Agreement Centre (RDC)', depositMonths: 1, depositNote: 'Held by you as landlord; the RDC in Dubai (or the Rent Committee elsewhere) decides disputes.' },
-  gbr: { noticeMonths: 2, courtMonths: 4, costRentMonths: 1.5, court: 'the County Court', depositMonths: 1, depositNote: 'Protected in a government-backed deposit scheme (DPS, TDS or mydeposits). The scheme, not you, holds it.' },
-  usa: { noticeMonths: 1, courtMonths: 2, costRentMonths: 1.0, court: 'the local Housing Court', depositMonths: 1, depositNote: 'Held by you as landlord; most states cap it at 1–2 months and require it back within 30 days of the tenant leaving.' },
-  deu: { noticeMonths: 3, courtMonths: 6, costRentMonths: 2.0, court: 'the local court (Amtsgericht)', depositMonths: 2, depositNote: 'The Kaution is capped by law at 3 months’ cold rent; the deposit here is 2 months. It must sit in a separate account.' },
-  can: { noticeMonths: 2, courtMonths: 3, costRentMonths: 1.0, court: 'the provincial Landlord and Tenant Board / tribunal', depositMonths: 1, depositNote: 'Held by you as landlord; in several provinces a deposit is really a last month’s rent, not a damage deposit.' },
-  aus: { noticeMonths: 2, courtMonths: 2, costRentMonths: 1.0, court: 'the state Civil and Administrative Tribunal (NCAT / VCAT)', depositMonths: 1, depositNote: 'Lodged with the state bond authority. The tribunal decides any claim against it.' },
-  nld: { noticeMonths: 3, courtMonths: 5, costRentMonths: 1.5, court: 'the cantonal court (kantonrechter)', depositMonths: 2, depositNote: 'Held by you as landlord; Dutch law caps it at 3 months’ rent and the judge decides disputes.' },
-  fra: { noticeMonths: 3, courtMonths: 6, costRentMonths: 1.5, court: 'the local court (tribunal d’instance)', depositMonths: 1, depositNote: 'Capped by law at 1 month’s rent (2 if furnished). The deposit must be returned within 1–2 months of the tenant leaving.' },
-  jpn: { noticeMonths: 6, courtMonths: 4, costRentMonths: 1.5, court: 'the summary court', depositMonths: 2, depositNote: 'The shikikin deposit is held by you; the guarantor company, not the court, usually settles disputes first.' },
-  ita: { noticeMonths: 6, courtMonths: 8, costRentMonths: 2.0, court: 'the civil court (Tribunale)', depositMonths: 2, depositNote: 'Held by you as landlord; Italian courts are slow, so a dispute can take the better part of a year.' },
-  sgp: { noticeMonths: 1, courtMonths: 2, costRentMonths: 1.0, court: 'the Small Claims Tribunal', depositMonths: 2, depositNote: 'Held by you as landlord; the Small Claims Tribunal hears deposit disputes up to S$20,000.' },
-  bra: { noticeMonths: 1, courtMonths: 6, costRentMonths: 1.5, court: 'the civil court (Juizado Especial Cível)', depositMonths: 2, depositNote: 'Held by you as landlord; the caução is usually 1–3 months’ rent under the Rental contract Act.' },
-  ind: { noticeMonths: 1, courtMonths: 8, costRentMonths: 1.0, court: 'the Rent Control Tribunal / civil court', depositMonths: 2, depositNote: 'Held by you as landlord; Indian courts are slow, so forcing a tenant out can drag on for years in practice.' },
-  che: { noticeMonths: 3, courtMonths: 5, costRentMonths: 1.5, court: 'the cantonal conciliation authority, then the court', depositMonths: 2, depositNote: 'The deposit must sit in a blocked bank account in the tenant’s name; the bank only releases it with both signatures or a court order.' },
-  swe: { noticeMonths: 3, courtMonths: 4, costRentMonths: 1.0, court: 'the Rent Tribunal (Hyresnämnden)', depositMonths: 1, depositNote: 'Deposits are uncommon in Sweden. The tribunal, not a deposit, is what protects you.' },
-  tur: { noticeMonths: 1, courtMonths: 6, costRentMonths: 1.5, court: 'the civil court of peace (Sulh Hukuk)', depositMonths: 2, depositNote: 'Held by you as landlord; the deposit is usually 1–3 months’ rent and disputes go to the Sulh Hukuk court.' }
+  egy: { noticeMonths: 1, commercialNoticeMonths: 3, courtMonths: 9, costRentMonths: 2.0, court: 'the Civil Court', depositMonths: 2, depositNote: 'Held by you as landlord; there is no deposit-protection scheme, so a dispute is decided by the court on the evidence.' },
+  sau: { noticeMonths: 1, commercialNoticeMonths: 3, courtMonths: 3, costRentMonths: 1.0, court: 'the Rental Disputes Committee (Ejar)', depositMonths: 1, depositNote: 'Held by you as landlord under the Ejar contract; the committee decides disputes fast.' },
+  uae: { noticeMonths: 3, commercialNoticeMonths: 6, courtMonths: 4, costRentMonths: 1.5, court: 'the Rental Dispute Agreement Centre (RDC)', depositMonths: 1, depositNote: 'Held by you as landlord; the RDC in Dubai (or the Rent Committee elsewhere) decides disputes.' },
+  gbr: { noticeMonths: 2, commercialNoticeMonths: 6, courtMonths: 4, costRentMonths: 1.5, court: 'the County Court', depositMonths: 1, depositNote: 'Protected in a government-backed deposit scheme (DPS, TDS or mydeposits). The scheme, not you, holds it.' },
+  usa: { noticeMonths: 1, commercialNoticeMonths: 3, courtMonths: 2, costRentMonths: 1.0, court: 'the local Housing Court', depositMonths: 1, depositNote: 'Held by you as landlord; most states cap it at 1–2 months and require it back within 30 days of the tenant leaving.' },
+  deu: { noticeMonths: 3, commercialNoticeMonths: 6, courtMonths: 6, costRentMonths: 2.0, court: 'the local court (Amtsgericht)', depositMonths: 2, depositNote: 'The Kaution is capped by law at 3 months’ cold rent; the deposit here is 2 months. It must sit in a separate account.' },
+  can: { noticeMonths: 2, commercialNoticeMonths: 3, courtMonths: 3, costRentMonths: 1.0, court: 'the provincial Landlord and Tenant Board / tribunal', depositMonths: 1, depositNote: 'Held by you as landlord; in several provinces a deposit is really a last month’s rent, not a damage deposit.' },
+  aus: { noticeMonths: 2, commercialNoticeMonths: 3, courtMonths: 2, costRentMonths: 1.0, court: 'the state Civil and Administrative Tribunal (NCAT / VCAT)', depositMonths: 1, depositNote: 'Lodged with the state bond authority. The tribunal decides any claim against it.' },
+  nld: { noticeMonths: 3, commercialNoticeMonths: 6, courtMonths: 5, costRentMonths: 1.5, court: 'the cantonal court (kantonrechter)', depositMonths: 2, depositNote: 'Held by you as landlord; Dutch law caps it at 3 months’ rent and the judge decides disputes.' },
+  fra: { noticeMonths: 3, commercialNoticeMonths: 6, courtMonths: 6, costRentMonths: 1.5, court: 'the local court (tribunal d’instance)', depositMonths: 1, depositNote: 'Capped by law at 1 month’s rent (2 if furnished). The deposit must be returned within 1–2 months of the tenant leaving.' },
+  jpn: { noticeMonths: 6, commercialNoticeMonths: 9, courtMonths: 4, costRentMonths: 1.5, court: 'the summary court', depositMonths: 2, depositNote: 'The shikikin deposit is held by you; the guarantor company, not the court, usually settles disputes first.' },
+  ita: { noticeMonths: 6, commercialNoticeMonths: 9, courtMonths: 8, costRentMonths: 2.0, court: 'the civil court (Tribunale)', depositMonths: 2, depositNote: 'Held by you as landlord; Italian courts are slow, so a dispute can take the better part of a year.' },
+  sgp: { noticeMonths: 1, commercialNoticeMonths: 3, courtMonths: 2, costRentMonths: 1.0, court: 'the Small Claims Tribunal', depositMonths: 2, depositNote: 'Held by you as landlord; the Small Claims Tribunal hears deposit disputes up to S$20,000.' },
+  bra: { noticeMonths: 1, commercialNoticeMonths: 3, courtMonths: 6, costRentMonths: 1.5, court: 'the civil court (Juizado Especial Cível)', depositMonths: 2, depositNote: 'Held by you as landlord; the caução is usually 1–3 months’ rent under the Rental contract Act.' },
+  ind: { noticeMonths: 1, commercialNoticeMonths: 3, courtMonths: 8, costRentMonths: 1.0, court: 'the Rent Control Tribunal / civil court', depositMonths: 2, depositNote: 'Held by you as landlord; Indian courts are slow, so forcing a tenant out can drag on for years in practice.' },
+  che: { noticeMonths: 3, commercialNoticeMonths: 6, courtMonths: 5, costRentMonths: 1.5, court: 'the cantonal conciliation authority, then the court', depositMonths: 2, depositNote: 'The deposit must sit in a blocked bank account in the tenant’s name; the bank only releases it with both signatures or a court order.' },
+  swe: { noticeMonths: 3, commercialNoticeMonths: 6, courtMonths: 4, costRentMonths: 1.0, court: 'the Rent Tribunal (Hyresnämnden)', depositMonths: 1, depositNote: 'Deposits are uncommon in Sweden. The tribunal, not a deposit, is what protects you.' },
+  tur: { noticeMonths: 1, commercialNoticeMonths: 3, courtMonths: 6, costRentMonths: 1.5, court: 'the civil court of peace (Sulh Hukuk)', depositMonths: 2, depositNote: 'Held by you as landlord; the deposit is usually 1–3 months’ rent and disputes go to the Sulh Hukuk court.' }
 };
 
 /* Fallback for any country without a row above (never blank law). */
 export const DEFAULT_EVICTION_LAW = {
-  noticeMonths: 2, courtMonths: 4, costRentMonths: 1.5,
+  noticeMonths: 2, commercialNoticeMonths: 3, courtMonths: 4, costRentMonths: 1.5,
   court: 'the local housing court', depositMonths: 1,
   depositNote: 'Held by you as landlord; the local court decides any dispute.'
 };
@@ -65,6 +72,16 @@ export function evictionLawFor(countryId, year) {
   }
   if (countryId === 'fra' && y >= 2020) law.court = 'the local court (tribunal judiciaire)';
   return law;
+}
+
+/* Weak22-C: ONE owner for the notice a lease carries. A shop or
+   office lease reads the commercial figure, a home reads the
+   residential one; every quote and every charge goes through here
+   so the button and the countdown cannot disagree. */
+export function leaseNoticeMonthsFor(countryId, year, commercial) {
+  const law = evictionLawFor(countryId, year);
+  const months = commercial ? law.commercialNoticeMonths : law.noticeMonths;
+  return Math.max(1, Math.round(Number(months) || law.noticeMonths || 1));
 }
 
 /* Weak14-C: the most a rent may rise at one renewal, by country.

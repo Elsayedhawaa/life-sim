@@ -187,10 +187,11 @@ export function tickCourtship(S){
   const endAfter=apart?15:9;
   if(months<askAfter||p.relationLabel==='Live-In Partner'){r.warningAt=null;r.pending=null;clearDecision(S,p.id);return;}
   if(r.warningAt!=null&&n-r.warningAt>=3&&months>=endAfter){endCourtship(S,p,'stopped_waiting');queueScene(S,buildCourtshipEnding(S,p.id,n));return;}
+  if(months>=askAfter+3&&r.warningAt==null)r.warningAt=n;
   if(r.pending||n<(r.nextAskAt||0))return;
-  const kind=months>=askAfter+3?'boundary':'plans';r.pending={kind,serial:++r.serial};
+  const kind=months>=askAfter+3?'boundary':'plans';if(kind==='boundary'&&r.warningAt==null)r.warningAt=n;r.pending={kind,serial:++r.serial};
   const scene=buildCourtshipScene(S,p.id,r.serial);
-  if(queueScene(S,scene)){if(kind==='boundary'&&r.warningAt==null)r.warningAt=n;r.nextAskAt=n+3;}
+  if(queueScene(S,scene)){r.nextAskAt=n+3;}
   else r.pending=null;
 }
 export function reconnectCourtship(S,id){
