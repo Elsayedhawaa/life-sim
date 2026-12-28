@@ -404,12 +404,7 @@ export function transitionResidency(S, toKind, opts = {}) {
     ? `No permanent residency route exists for expats in ${countryNameInSentence(S.country)}, legal years here never convert to PR or citizenship.`
     : null;
   if (!opts.silent) {
-    /* Permit names can carry their own brackets ("Post-Study Permit
-       Expired (60-Day Grace)"); wrapping those in another pair nested
-       them. Comma-join a bracketed name, bracket a plain one. */
-    const permitPart = res.permitName
-      ? (res.permitName.includes('(') ? `, ${res.permitName}` : ` (${res.permitName})`) : '';
-    recordJournal(S, `Residency status: ${fromLabel} → ${String(toKind).replace(/_/g, ' ')}${permitPart}.`, 'visa');
+    recordJournal(S, `Residency status: ${fromLabel} → ${String(toKind).replace(/_/g, ' ')}${res.permitName ? ` (${res.permitName})` : ''}.`, 'visa');
   }
   return { ok: true, changed: true, from: fromKind, to: toKind };
 }
@@ -2007,8 +2002,8 @@ export function applyCitizenship(S) {
   walletMove(S, -e.fee, `Naturalisation application (${getCountry(S.country).name})`, 'visa');
   const app = lodgeVisaApplication(S, { key: 'citizenship', kind: 'citizenship', label: `${getCountry(S.country).adjective} citizenship`, destCountry: S.country, weeks: e.waitWeeks, chargeLocal: e.fee, mustRenounce: e.mustRenounce });
   const dualNote = e.mustRenounce.length
-    ? ` ${countryNameInSentence(S.country).replace(/^the /, 'The ')} does not allow dual nationality on this route: taking the oath means giving up ${e.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.`
-    : ' You keep your other citizenship where you hold one.';
+    ? ` ${countryNameInSentence(S.country).replace(/^the /, 'The ')} does not allow dual nationality on this route (modelled): taking the oath means giving up ${e.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.`
+    : ' You keep your other citizenship where you hold one (modelled).';
   recordJournal(S, `You applied for ${getCountry(S.country).adjective} citizenship and sat the test. The decision takes about two months.${dualNote}`, 'visa');
   return { ok: true, pending: true, msg: `Application sent. The citizenship decision is due in ${decisionDateWords(app.readyMonth)}.${dualNote}` };
 }
@@ -3500,7 +3495,7 @@ function grantCitizenship(S, country) {
     if (renounced.length) {
       S.legal.renouncedCitizenships = [...(S.legal.renouncedCitizenships || []),
         ...renounced.map(c => ({ country: c, year: S.year, month: S.month, fee: 0, forNaturalisation: country }))];
-      recordJournal(S, `You gave up ${renounced.map(c => getCountry(c).adjective).join(', ')} citizenship, as ${countryNameInSentence(country)} does not allow dual nationality on this route.`, 'visa');
+      recordJournal(S, `You gave up ${renounced.map(c => getCountry(c).adjective).join(', ')} citizenship, as ${countryNameInSentence(country)} does not allow dual nationality on this route (modelled).`, 'visa');
     }
   } else if (!S.legal.citizenships.includes(country)) {
     S.legal.citizenships.push(country);
@@ -3607,10 +3602,10 @@ function buildMonthlyCitizenship(S,q){const res=S.legal.residency,cObj=getCountr
         key: `citizenship_offer_${q.year}`,
         category: 'visa',
         title: `Apply for ${cObj.adjective} Citizenship? (${q.year})`,
-        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, ${ce.ok ? 'so you can apply' : 'so the residence years are met'}. The fee is ${formatMoney(citFee, S.country)}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused. A preparation course first costs ${formatMoney(prepFee, S.country)}, puts the application off to next year, and makes passing more likely if you apply within two years.${ce.mustRenounce.length ? ` ${countryNameInSentence(q.country).replace(/^the /, 'The ')} does not allow dual nationality on this route: taking the oath means giving up ${ce.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.` : ' You keep your other citizenship where you hold one.'}${ce.ok ? '' : ` Not yet: ${ce.reason}`} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
+        text: `You have ${Math.floor((q.countedMonths ?? legalMonthsCounted(S).counted) / 12)} counted years of legal residence${(q.studentMonths ?? res.studentMonths) ? ' (student time counts half)' : ''}, ${ce.ok ? 'so you can apply' : 'so the residence years are met'}. The fee is ${formatMoney(citFee, S.country)} ${MODELLED_MARK}. You sit a test, wait about two months for the decision, and attend a ceremony if you pass. You can be refused. A preparation course first costs ${formatMoney(prepFee, S.country)} ${MODELLED_MARK}, puts the application off to next year, and makes passing more likely if you apply within two years.${ce.mustRenounce.length ? ` ${countryNameInSentence(q.country).replace(/^the /, 'The ')} does not allow dual nationality on this route (modelled): taking the oath means giving up ${ce.mustRenounce.map(c => getCountry(c).adjective).join(', ')} citizenship.` : ' You keep your other citizenship where you hold one (modelled).'}${ce.ok ? '' : ` Not yet: ${ce.reason}`} Children under 18 who live with you would gain ${cObj.adjective} citizenship with you.`,
         choices: [
           {
-            label: `Apply now (${formatMoney(citFee, S.country)})`,
+            label: `Apply now (${formatMoney(citFee, S.country)} ${MODELLED_MARK})`,
             available: st => citizenshipEligibility(st).ok && st.money.cash >= citFee,
             lockReason: () => citizenshipEligibility(S).reason || `The fee is ${formatMoney(citFee, S.country)} and you hold ${formatMoney(S.money.cash, S.country)} in cash.`,
             effect: (st) => { applyCitizenship(st); }
