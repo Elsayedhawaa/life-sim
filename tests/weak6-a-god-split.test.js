@@ -167,7 +167,7 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 346 /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '346 src files (345 on weak21 + weak22 milestoneWording)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 347 /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '347 src files (346 on weak22 + weak23 tabAgeGates)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),

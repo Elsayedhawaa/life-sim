@@ -125,6 +125,7 @@ const REMAINING = [
   ['src/systems/businessEngine.js', 1, 'info', 'business housed from home'],
   ['src/systems/businessEngine.js', 1, 'info', 'business move restored, held'],
   ['src/systems/businessEngine.js', 1, 'info', 'business move restored'],
+  ['src/systems/completeLifeSystems.js', 2, 'runtime-multi', 'keep or give up the lease inside'], /* weak23: new player decision */
   ['src/systems/completeLifeSystems.js', 1, 'restore-info', 'information scene restore'],
   ['src/systems/soulEngine.js', 2, 'runtime-multi', 'ask for help, amount spread'],
   ['src/systems/visaMigrationEngine.js', 2, 'wizard', 'move-home preview step'],
@@ -135,10 +136,10 @@ const REMAINING = [
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
   assert.equal(blocks.length, 766, '766 labelled choice blocks in src' /* weak18-on-main repin: 770 -> 766 scan-visible; rich-childhood choices are ternary branches and debt-warning choices a const array, both invisible to the choices:[ scan, runtime choices grew, none lost */ /* weak16-on-main repin: 769 -> 770, contraception decision card */); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +1 recruiter_offer Timeline card, a new player decision, not content moved */
-  assert.equal(total, 2327, '2,327 labelled choices /* weak18-on-main repin: 2340 -> 2327 scan-visible, same ternary/const cause as blocks */ across those blocks, eight more than the weak10 audit (main 2,332 after weak12 + 2 weak14 helper call sites)'); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
-  assert.equal(atMostTwo.length, 10, '10 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
+  assert.equal(total, 2326 /* weak23-on-main repin: 2327 -> 2326 scan-visible, lawyer choice is a pay/court-appointed ternary, no runtime option lost */, '2,326 labelled choices /* weak18-on-main repin: 2340 -> 2327 scan-visible, same ternary/const cause as blocks */ across those blocks, eight more than the weak10 audit (main 2,332 after weak12 + 2 weak14 helper call sites)'); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
+  assert.equal(atMostTwo.length, 11 /* weak23-on-main repin: 10 -> 11, lease keep/give-up two-choice block measured */, '11 blocks at most two choices remain after weak10 lifted two genuine scenes'); /* weak10 repin */
   assert.equal(atMostTwo.filter((b) => b.n === 1).length, 7, '7 one-choice blocks remain'); /* weak9 repin */
-  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 3, '3 two-choice blocks remain'); /* weak10 repin */
+  assert.equal(atMostTwo.filter((b) => b.n === 2).length, 4 /* weak23 measured: lease block */, '4 two-choice blocks remain'); /* weak10 repin */
   assert.deepEqual(
     atMostTwo.map((b) => [b.file, b.n]),
     REMAINING.map(([file, n]) => [file, n]),
@@ -147,7 +148,7 @@ const REMAINING = [
   const byClass = {};
   for (const [, , cls] of REMAINING) byClass[cls] = (byClass[cls] || 0) + 1;
   assert.deepEqual(byClass,
-    { info: 6, wizard: 1, 'runtime-multi': 2, 'restore-info': 1 },
+    { info: 6, wizard: 1, 'runtime-multi': 3, 'restore-info': 1 },
     'remaining classes are exactly 6 info, 1 wizard, 1 runtime-multi and 1 restore-info'); /* weak10 repin */
   console.log(`audit: 767 blocks, 11 -> 9 at most two choices (7+4 -> 7+2), avg ${(2329 / 767).toFixed(3)} -> ${(total / blocks.length).toFixed(3)}`); /* weak10 repin */
   console.log('remaining: 6 info, 1 wizard, 1 runtime-multi, 1 restore-info'); /* weak10 repin */

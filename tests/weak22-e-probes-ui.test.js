@@ -78,7 +78,7 @@ const civic = await import('../src/systems/civicLife.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2786, `2786 balance probes (2682 base + 104 weak22-e), got ${probes.length}`);
+assert.equal(probes.length, 2890 /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e */, `2890 balance probes (2786 base + 104 weak23-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* On weak21-on-main the 25 overdraft/rent-arrears stack reds are
    fixed on main and pass; only the two known cafe reds remain,
@@ -114,8 +114,8 @@ assert.equal(v.milestoneDescRestatesLabel, leaf.milestoneDescRestatesLabel,
   'views.js re-exports milestoneDescRestatesLabel by identity');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/milestoneWording.js'), 'utf8')),
   'milestoneWording leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8551,
-  'views.js is 8551 lines after the leaf move (8517 on weak21 base)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8550 /* weak23-on-main repin: 8551 -> 8550 measured */,
+  'views.js is 8550 lines after weak23 leaf move (8551 on weak22 base)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');

@@ -95,7 +95,7 @@ assert.equal(licenceValidityYears('egy', 2026), 10, 'an Egyptian licence still r
    labelled modelled, once a year, era-priced. */
 {
   const S = mk('gbr');
-  S.cars = [car('gbr')];
+  S.cars = [car('gbr', { boughtYear: 2025, manufYear: 2025 })]; /* weak23: purchase year is covered, renewal due the year after */
   const q = registrationRenewalQuote(S, S.cars[0]);
   assert.equal(q.fee, 200, 'a mid-class British renewal is 200 GBP in 2026 (modelled)');
   assert.equal(q.sentence,
@@ -126,9 +126,9 @@ assert.equal(licenceValidityYears('egy', 2026), 10, 'an Egyptian licence still r
   assert.equal(ev.fee, 120, 'an electric British renewal pays the 0.6 band: 120 GBP');
   const classic = registrationRenewalQuote(mk('gbr'), car('gbr', { boughtYear: 2005, manufYear: 2005 }));
   assert.equal(classic.fee, 140, 'a car over fifteen years old pays the classic rate: 140 GBP');
-  const poor = mk('gbr'); poor.money.cash = 50; poor.cars = [car('gbr')];
+  const poor = mk('gbr'); poor.money.cash = 50; poor.cars = [car('gbr', { boughtYear: 2025, manufYear: 2025 })];
   assert.equal(renewCarRegistration(poor, 'c1').msg,
-    'Renewing the registration on the Test Car costs 200 GBP (modelled figure) and you have 50 GBP in cash.',
+    'Renewing the registration on the Test Car costs 200 GBP for 2026 (modelled figure) and you have 50 GBP in cash.',
     'a refused renewal names the fee and the cash in full');
   assert.equal(poor.money.cash, 50, 'a refused renewal takes nothing');
 }
@@ -146,7 +146,7 @@ assert.equal(licenceValidityYears('egy', 2026), 10, 'an Egyptian licence still r
   S.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2030, country: 'gbr' };
   settleHouseholdMonth(S);
   assert.ok(S.journal.some(j => j.text ===
-    'The registration on your Test Car lapsed after 2020. Renew it on the Cars screen for 200 GBP (modelled figure); driving on it risks a checkpoint fine of twice the renewal.'),
+    'The registration on your Test Car lapsed after 2020. Renew it on the Cars screen for 1,200 GBP, this year and the 5 missed years at 200 GBP a year (modelled figure); driving on it risks a checkpoint fine of twice the yearly renewal.'),
     'the lapse notice names the year, the renewal figure and the fine in one sentence');
   assert.ok(S.journal.some(j => j.text ===
     'Traffic checkpoint: fined 400 GBP — the registration on your Test Car has lapsed. Renew it on the Cars screen.'),

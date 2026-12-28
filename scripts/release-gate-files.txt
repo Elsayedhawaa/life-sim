@@ -514,3 +514,8 @@ weak22-b-postgrad-refund.test.js
 weak22-c-business-residuals.test.js
 weak22-d-civic-creator.test.js
 weak22-e-probes-ui.test.js
+weak23-a-disability-incapacity.test.js
+weak23-b-continue-child.test.js
+weak23-c-eldercare-pets-registration.test.js
+weak23-d-prison-court-legal.test.js
+weak23-e-probes-ui.test.js

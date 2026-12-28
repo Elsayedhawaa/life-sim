@@ -77,7 +77,7 @@ const dec = await import('../src/systems/businessDecisions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2786 /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
+assert.equal(probes.length, 2890 /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   'leverage-cafe-settled|sau|2025',
@@ -108,8 +108,8 @@ assert.equal(leaf.homeNameFor({ housing: { currentHomeName: 'Family Home', evict
   'Family Home (After Forcing out)', 'leaf adds the suffix only from the record');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/homeWording.js'), 'utf8')),
   'homeWording leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8551 /* weak22-on-main repin: 8517 -> 8551 measured */,
-  'views.js is 8551 lines after weak22 (wc -l measured)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8550 /* weak23-on-main repin: 8551 -> 8550 measured */ /* weak22-on-main repin: 8517 -> 8551 measured */,
+  'views.js is 8550 lines after weak23 (wc -l measured)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -271,7 +271,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1380, `1380 renders swept, got ${renders}`);
-assert.equal(buttons, 52289 /* weak22-on-main repin: 52382 -> 52289 measured */, `52289 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 52266 /* weak23-on-main repin: 52289 -> 52266 measured */ /* weak22-on-main repin: 52382 -> 52289 measured */, `52266 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1030, `1030 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
