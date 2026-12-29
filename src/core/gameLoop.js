@@ -61,8 +61,10 @@ import {
 } from '../systems/careerEducationEngine.js';
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
+import { tickWorkplaceRightsMonthly } from '../systems/workplaceRights.js';
 import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene,restoreChildrenStanceScene,restoreBabyNamingScene,restoreAdultChildDisagreementScene,restoreNpcProposalScene,restoreWeddingCardScene } from '../systems/marriageFamilyEngine.js';
 import { tickHealthAndMortalityYearly, tickClimateHealth, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
+import { tickPreventiveMonthly } from '../systems/preventiveHealth.js'; /* Weak27-D */
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly, tickLegalCases } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -933,6 +935,7 @@ export function advanceSingleTurn(S) {
       tickCareerMonthly(S);
       tickCareerMarketMonth(S); /* v2.15 W2 — headhunters, rivals, pension growth */
       tickCareerActionsMonthly(S); // v2.8 §3: review, warnings, licence lapse, notice
+      tickWorkplaceRightsMonthly(S); // Weak27-B: dues, injury recovery, garden pay, tribunal, wage/injury rolls
       tickVisaAndLegalMonthly(S);
       tickPendingEstates(S); /* probate pays the printed shares when the wait ends */
       deliverPendingMedicalResults(S); /* lab results due this month land in the journal */
@@ -946,6 +949,7 @@ export function advanceSingleTurn(S) {
       checkCareerConsequences(S); /* v2.18 W2 §3 — job loss reaches the mortgage, spouse, children and visa; crisis years warn, freeze pay and risk redundancy */
       tickMegaSystemsMonthly(S);
       tickClimateHealth(S); /* Weak16-D: the month's weather reaches the body, once */
+      tickPreventiveMonthly(S); /* Weak27-D: exposure, rehab, LTC premium, senses, invitations */
       advancePropertyDevelopment(S); /* v492 — construction instalments, completions and rent from finished units */
       finalizeCompanyMonths(S); /* v585 — the build has paid, so the month's closing balance is the account itself */
       tickShopWearOut(S); /* v405 — one 'your item is failing' scene a month, repair or replace is the player's call */

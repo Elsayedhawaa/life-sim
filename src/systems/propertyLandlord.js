@@ -3366,7 +3366,11 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
   const closingFee = Math.round(grossSale * 0.025);
   /* Payoff at sale is the principal owed today, not every future
      instalment with its unearned interest. */
-  const debtPayoff = propertyDebtPrincipalLocal(prop)
+  /* Weak27-C: selling a shared-ownership home pays the association
+     for the share not owned, at the same gross the buyer pays. */
+  const unownedShareLocal = prop.sharedOwnership
+    ? Math.round(grossSale * (1 - Math.max(0, Math.min(100, Number(prop.sharedOwnership.sharePct) || 0)) / 100)) : 0;
+  const debtPayoff = unownedShareLocal + propertyDebtPrincipalLocal(prop)
     + Math.max(0, Math.round(Number(prop.equityRelease?.balance) || 0)) /* Weak21-D: equity release is repaid from the sale */
     + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + propertyDebtPrincipalLocal(u) + Math.max(0, Math.round(Number(u.equityRelease?.balance) || 0)), 0) : 0);
   return { grossSale, closingFee, debtPayoff, netProceeds: grossSale - closingFee - debtPayoff };

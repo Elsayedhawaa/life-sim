@@ -1813,7 +1813,10 @@ export function netWorthLines(S) {
     /* Weak21-D/Weak24-C: rolled-up equity-release debt is owed against
        the property, including a named unit inside a building; the
        sale quote and the estate read this same line. */
-    const equity = propValue - propertyDebtPrincipalLocal(prop)
+    /* Weak27-C: a shared-ownership home counts only the share owned;
+       the association's share is not the player's equity. */
+    const sharedShare = prop.sharedOwnership ? Math.max(0, Math.min(100, Number(prop.sharedOwnership.sharePct) || 0)) / 100 : 1;
+    const equity = Math.round(propValue * sharedShare) - propertyDebtPrincipalLocal(prop)
       - Math.max(0, Number(prop.equityRelease?.balance) || 0)
       - (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + Math.max(0, Number(u?.equityRelease?.balance) || 0), 0) : 0);
     put('home:' + prop.id, prop.name || 'A home', equity);
@@ -2874,6 +2877,12 @@ function ensureExtendedStateInner(S, opts) {
       unemployment: null, business: null, retired: false, monthlyPension: 0
     });
     arrays(career, ['businesses', 'jobHistory', 'redundancies', 'promotions']);
+    /* Weak27-E: a string job record threw on the life and work
+       tabs and in settlement; it carries no title, employer or
+       pay to repair, so it loads as no job, never an invented one. */
+    if (career.job && (typeof career.job !== 'object' || Array.isArray(career.job))) {
+      career.job = null; career.employed = false;
+    }
     if (!career.trackExperience || typeof career.trackExperience !== 'object' || Array.isArray(career.trackExperience))
       career.trackExperience = {};
     for (const k of ['yearsExperience', 'unemployedMonths', 'monthlyPension']) finite(career, k, 0);
@@ -2913,7 +2922,9 @@ function ensureExtendedStateInner(S, opts) {
       if (mil.status === 'completed' && mil.veteran === undefined) mil.veteran = true;
     }
     const medical = shell('medical', { fertilityScore: 82, healthInsurance: false });
-    arrays(medical, ['conditions', 'prescriptions']);
+    /* Weak27-E: a string pending-results record threw on the
+       medical tab; it loads as no results awaiting. */
+    arrays(medical, ['conditions', 'prescriptions', 'pendingResults']);
     if (S.player && typeof S.player === 'object') {
       if (!S.player.vitals || typeof S.player.vitals !== 'object') S.player.vitals = {};
       for (const [k, val] of Object.entries({ health: 80, happiness: 70, stress: 20, smarts: 55, looks: 55 }))

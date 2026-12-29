@@ -175,7 +175,7 @@ export function apprenticeshipLock(S, tradeId) {
      part-time only and a grace period needs a sponsor job, so
      neither carries a full-time apprenticeship. */
   const res = S.legal?.residency?.kind;
-  if (!['citizen', 'permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work'].includes(res))
+  if (!['citizen', 'permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work', 'protection'].includes(res))
     return 'No permission to work full-time in this country, so no apprenticeship place.';
   return '';
 }
