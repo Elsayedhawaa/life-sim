@@ -30,7 +30,7 @@ const studyAbroad = await import('../src/systems/studyAbroadPlanning.js');
 const { GLOBAL_MARKET_ASSETS, marketAssetYield, V1_CREDIT_CARDS } = await import('../src/data/megaFinanceAndMarkets.js');
 const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote } = await import('../src/data/childSupportTables.js');
-const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal } = await import('../src/data/economy.js');
+const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS, V1_MED_TESTS, V1_MED_MEDICATIONS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES, V1_FERTILITY_TREATMENTS, LANGUAGE_EXAMS } = await import('../src/data/megaCareerEduMedical.js');
 const profLicences = await import('../src/systems/professionalLicences.js');
@@ -10525,6 +10525,318 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
     });
   }
 
+
+  /* ---- Weak26 slice E expansion: parental leave and child
+     benefit (leave at half pay charged exact, gated on a baby
+     and once a year; a baby's settled month and the support
+     quote bounded and rising with children), licence and
+     malpractice (the licence fee era-priced and bounded, a
+     lapsed renewal stopping the licence counting, the pay
+     boost only where the licence counts, and an overdue
+     fitness check blocking overtime until renewed at its
+     quoted fee), warranty, chargeback and scam (a breakdown
+     repair charged at its quote with the patch at 40% and
+     leaving it free, a card balance paid exact and never
+     overpaid, a scam loss recovered only up to the money
+     held back, and the six-year claim window refusing free),
+     and funeral and advance wishes (the funeral share split
+     and charged exact with staying away free, the will's
+     named heir and capped charity, and a parent's estate
+     record dividing exactly what it holds). 104 probes:
+     thirteen families across the balance eight. These probe
+     the settled quote=charge invariants that hold on this
+     base whether or not the parallel weak26 slices land new
+     parental-benefit, malpractice, warranty/chargeback or
+     advance-wishes engines; bands are identities and bounded
+     amounts, not exact pins, so prices can move inside them.
+     Where a country names no medicine licence, the pilot
+     licence carries the fee and renewal rows. */
+  const w26Basket = country => balBasket(balanceAdult(country, 2025));
+  const spouse26 = (S, country) => {
+    S.people.sp1 = { id: 'sp1', firstName: 'Spouse', familyName: 'Probe',
+      fullName: 'Spouse Probe', age: 32, birthYear: S.year - 32, alive: true,
+      gender: S.player.gender === 'f' ? 'm' : 'f',
+      residenceCountry: country, nationality: country, citizenships: [country],
+      city: S.city, role: 'spouse', rel: { affection: 85, trust: 85 },
+      vitals: { health: 85, happiness: 75, smarts: 70 }, traits: {},
+      mind: { wantsChildren: true },
+      career: { savingsLocal: 1000, monthlyIncomeNative: 0 },
+      education: { degrees: [] } };
+    S.relations.spouseIds = ['sp1'];
+    return S.people.sp1;
+  };
+  const adult26 = (country, cashMult = 10000) => {
+    const basket = w26Basket(country);
+    const S = balAdult(country, basket * cashMult);
+    S.pacing = 'monthly';
+    return { S, basket };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('parental-leave-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      spouse26(S, country);
+      hireAtMultiple(S, 4);
+      const noBaby = cact.requestLeave(clone(S), 'parental');
+      const P = clone(S);
+      P.player.gender = 'f';
+      P.marriage.pregnancy = { motherId: 'player', dueMonths: 3, babyCount: 1 };
+      ensureExtendedState(P);
+      const c0 = P.money.cash;
+      let r = cact.requestLeave(P, 'parental');
+      if (!r.ok) r = cact.requestLeave(P, P.player.gender === 'f' ? 'maternity' : 'paternity');
+      const charged = c0 - P.money.cash;
+      P.month = (P.month % 12) + 1;
+      econ.settleHouseholdMonth(P);
+      const parts = P.money.lastMonthSummary?.incomeParts || [];
+      const leaveLine = parts.find(x => /leave pay/i.test(x.label));
+      const again = cact.requestLeave(P, 'maternity');
+      return { pass: r.ok && charged === 0
+          && (!leaveLine || (leaveLine.amount >= 0 && leaveLine.amount <= (P.career.job?.monthlyGross || basket * 4)))
+          && !parts.some(x => /^Pay from /.test(x.label))
+          && !noBaby.ok && !again.ok,
+        value: f2((leaveLine?.amount || 0) / basket),
+        detail: `maternity leave during a pregnancy starts free and the settled month pays ${leaveLine?.amount || 0} leave pay (${f2((leaveLine?.amount || 0) / basket)} baskets, zero where the modelled schedule is unpaid, never above the job's gross) with salary suppressed; with no baby on the way it refuses, and the same leave for the same child refuses a second time, so leave pay is the quoted segment once, never a repeatable payment` };
+    });
+    probe('child-benefit-cost-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      spouse26(S, country);
+      hireAtMultiple(S, 4);
+      const A = clone(S), B = clone(S);
+      B.people.baby1 = { id: 'baby1', firstName: 'Baby', familyName: 'Probe',
+        fullName: 'Baby Probe', age: 0, alive: true, gender: 'f', role: 'daughter',
+        residenceCountry: country, nationality: country, citizenships: [country],
+        rel: { affection: 80, trust: 80 }, parentIds: ['player', 'sp1'] };
+      B.relations.childIds = ['baby1'];
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const diff = A.money.lastMonthSummary.net - B.money.lastMonthSummary.net;
+      const quote = children => childSupportQuote({ country, year: 2025, children,
+        custody: 'recipient', payerIncome: basket * 4, recipientIncome: basket * 2 }).monthly;
+      const cs0 = quote(0), cs1 = quote(1), cs2 = quote(2);
+      return { pass: diff >= 0 && diff <= basket
+          && cs0 === 0 && cs1 > 0 && cs1 <= basket * 2 && cs2 > cs1 && cs2 <= basket * 3,
+        value: f2(cs1 / basket),
+        detail: `the settled month with a baby costs ${diff} more than the same life without (band 0 to one basket: a child is a cost, and any child benefit the parallel slice adds can only shrink it toward zero, never turn a baby into income); the support quote is 0 with no children, ${cs1} for one (${f2(cs1 / basket)} baskets, band at most 2) and ${cs2} for two, rising with children and never above three baskets on four baskets of payer income` };
+    });
+    probe('licence-fee-era-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      const lic = profLicences.licencesForTrackHere(S, ['medicine'])[0]
+        || profLicences.pilotLicenceFor(country);
+      const fee = profLicences.licenceFeeLocal(lic, S);
+      const old = clone(S); old.year = 1965;
+      const fee65 = profLicences.licenceFeeLocal(lic, old);
+      const lock = profLicences.licenceLock(S, lic);
+      return { pass: fee > 0 && fee <= basket * 400 && fee65 > 0 && fee65 < fee,
+        value: f2(fee / basket),
+        detail: `${profLicences.licenceLabel(lic, S)} costs ${fee} to sit (${f2(fee / basket)} baskets, band at most 400, modelled) and cost ${fee65} in 1965 money, so the fee is era-priced, never a modern amount charged in an old year${lock ? `; without the degree it is locked: ${lock}` : '; no degree lock stands on this route'}` };
+    });
+    probe('licence-renewal-lapse-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      const lic = profLicences.licencesForTrackHere(S, ['medicine'])[0]
+        || profLicences.pilotLicenceFor(country);
+      const renFee = profLicences.licenceRenewalFeeLocal(lic, S);
+      S.credentials.licenses = [lic.id];
+      profLicences.recordLicenceEarned(S, lic);
+      const countsNow = profLicences.licenceCountsHere(S, lic);
+      const L = clone(S);
+      if (lic.renewalYears)
+        L.credentials.licenceRenewals[lic.id] = { lastRenewedYear: 2020, validUntilYear: 2024 };
+      const lapsed = profLicences.licenceRenewalLapsed(L, lic);
+      const countsLapsed = profLicences.licenceCountsHere(L, lic);
+      return { pass: renFee > 0 && renFee <= basket * 10 && countsNow
+          && (lic.renewalYears ? (lapsed && !countsLapsed) : !lapsed),
+        value: f2(renFee / basket),
+        detail: lic.renewalYears
+          ? `renewal is ${renFee} (${f2(renFee / basket)} baskets, band at most 10) every ${lic.renewalYears} year${lic.renewalYears === 1 ? '' : 's'}; held and current the licence counts here, and once the renewal lapses it stops counting, so an expired licence cannot keep paying`
+          : `this licence has no renewal cycle, so no lapse is invented for it; held, it counts here, and the renewal figure ${renFee} (${f2(renFee / basket)} baskets) is never charged for a licence that does not renew` };
+    });
+    probe('licence-pay-boost-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      const lic = profLicences.licencesForTrackHere(S, ['medicine'])[0];
+      const boostNone = profLicences.licencePayBoost(S, ['medicine']);
+      let boostHeld = null, foreignCounts = null;
+      if (lic) {
+        S.credentials.licenses = [lic.id];
+        profLicences.recordLicenceEarned(S, lic);
+        boostHeld = profLicences.licencePayBoost(S, ['medicine']);
+        const away = clone(S);
+        away.country = country === 'usa' ? 'egy' : 'usa';
+        foreignCounts = profLicences.licenceCountsHere(away, lic);
+      }
+      return { pass: boostNone === 1
+          && (lic ? (boostHeld > 1 && boostHeld <= 1.3 && foreignCounts === false) : true),
+        value: boostHeld ?? boostNone,
+        detail: lic
+          ? `with no licence the medicine pay boost is exactly 1; holding ${profLicences.licenceLabel(lic, S)} it is ${boostHeld} (band 1-1.3, modelled), and the same licence does not count for work in another country, so the boost cannot be carried across a border it was never granted in`
+          : `no medicine licence is named for this country, and with none held the medicine pay boost is exactly 1, so no boost is invented where no licence route stands` };
+    });
+    probe('malpractice-fitness-check-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      hireAtMultiple(S, 4);
+      const st = cact.ensureJobActionState(S);
+      st.licence.medicalDueYear = 2024; st.licence.lapsed = true;
+      const blocked = cact.setWorkMode(S, 'overtime');
+      const fee = Math.round(eraUsdCost(150, country, 2025));
+      const c0 = S.money.cash;
+      const renewed = cact.trainQualify(S, 'medical');
+      const charged = c0 - S.money.cash;
+      const after = cact.setWorkMode(S, 'overtime');
+      return { pass: !blocked.ok && renewed.ok && charged === fee
+          && fee > 0 && fee <= basket && st.licence.medicalDueYear === 2026 && after.ok,
+        value: f2(fee / basket),
+        detail: `an overdue fitness check blocks overtime shifts outright; renewing it charges ${charged}, the quoted ${fee} exact (${f2(fee / basket)} baskets, band at most 1), clears the licence to 2026, and overtime opens again — practising on an overdue check is refused, never quietly allowed` };
+    });
+    probe('warranty-repair-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      const mkCar = T => { T.cars = [{ id: 'car1', name: 'Probe Car', condition: 40,
+        monthlyUpkeep: Math.round(basket * 0.2), ledger: { repairs: 0 } }]; };
+      mkCar(S);
+      const cost = carBreakdowns.repairCost(S, S.cars[0]);
+      const scene = carBreakdowns.buildBreakdownScene(S, 'car1');
+      const c0 = S.money.cash;
+      scene.choices[0].effect(S);
+      const charged = c0 - S.money.cash;
+      const T = clone(S); mkCar(T);
+      const tc = T.money.cash;
+      carBreakdowns.buildBreakdownScene(T, 'car1').choices[1].effect(T);
+      const patch = tc - T.money.cash;
+      const U = clone(S); mkCar(U);
+      const uc = U.money.cash;
+      carBreakdowns.buildBreakdownScene(U, 'car1').choices[2].effect(U);
+      const chanceWorn = carBreakdowns.breakdownChance(S, { condition: 40 });
+      const chanceNew = carBreakdowns.breakdownChance(S, { condition: 100 });
+      return { pass: cost > 0 && cost <= basket * 3 && charged === cost
+          && S.cars[0].condition === 50 && patch === Math.round(cost * 0.4)
+          && U.money.cash === uc && !carBreakdowns.carUsable(U, U.cars[0])
+          && chanceWorn > chanceNew && chanceNew > 0 && chanceWorn <= 0.05,
+        value: f2(cost / basket),
+        detail: `a breakdown on a worn car quotes ${cost} (${f2(cost / basket)} baskets, band at most 3) and the proper repair charges it exact, lifting condition 40 to 50; the cheap patch is ${patch}, 40% exact, with no condition gained; leaving it costs nothing and the car is unusable that month; a worn car breaks down at ${f2(chanceWorn * 100)}% a month against ${f2(chanceNew * 100)}% for a sound one (modelled), so repair money follows the quote whichever way a warranty slice later splits it` };
+    });
+    probe('chargeback-card-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      hireAtMultiple(S, 4);
+      const balance = Math.round(basket * 2);
+      S.creditCards = [{ id: 'cc1', name: 'Probe Card', balance,
+        limit: Math.round(basket * 10), country, apr: 0.24,
+        minPaymentPct: 0.05, cashbackRate: 0.01, openedYear: 2024, openedMonth: 1 }];
+      const c0 = S.money.cash;
+      const paid = cls.payCreditCard(S, 'cc1', true);
+      const charged = c0 - S.money.cash;
+      const again = cls.payCreditCard(S, 'cc1', true);
+      const poor = clone(S);
+      poor.creditCards = [{ id: 'cc1', name: 'Probe Card', balance,
+        limit: balance * 5, country, apr: 0.24, minPaymentPct: 0.05 }];
+      poor.money.cash = balance - 1;
+      const refused = cls.payCreditCard(poor, 'cc1', true);
+      return { pass: paid.ok && charged === balance && S.creditCards[0].balance === 0
+          && !again.ok && !refused.ok && poor.money.cash === balance - 1,
+        value: f2(balance / basket),
+        detail: `paying a ${balance} card balance in full charges ${balance} exact and leaves zero; paying again refuses, and one unit short of the full balance refuses free rather than part-paying under a full-payment label — card money is neither created nor quietly forgiven, whatever dispute route a chargeback slice adds on top` };
+    });
+    probe('scam-claim-recovery-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      const loss = civil.recordCivilLoss(S, 'broker_fraud', basket * 10,
+        'Probe Broker', { frozenLocal: basket * 4, defendantName: 'Probe Broker' });
+      const q = civil.civilClaimQuote(S, 'sue_scam_broker');
+      const fee = Math.round(convertCurrency(500, 'usa', country, 2025));
+      const c0 = S.money.cash;
+      const filed = civil.fileCivilClaim(S, { id: 'sue_scam_broker', lawyerFeeUsd: 500 });
+      const feeCharged = c0 - S.money.cash;
+      S.month = 4;
+      const c1 = S.money.cash;
+      civil.tickCivilClaims(S);
+      const recovered = S.money.cash - c1;
+      const c2 = S.money.cash;
+      civil.tickCivilClaims(S);
+      return { pass: q.available && q.recoverableLocal === basket * 4
+          && filed.ok && feeCharged === fee && recovered === basket * 4
+          && loss.status === 'settled' && S.money.cash === c2,
+        value: f2(recovered / basket),
+        detail: `a ${basket * 10} scam loss with ${basket * 4} of the broker's money held back quotes ${q.recoverableLocal} recoverable; filing charges counsel ${feeCharged}, the converted quote exact; three months on the court releases ${recovered}, the held money exact and never the whole loss, and a second tick pays nothing again` };
+    });
+    probe('scam-claim-window-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      const noDispute = civil.fileCivilClaim(clone(S),
+        { id: 'sue_scam_broker', lawyerFeeUsd: 500 });
+      const old = clone(S);
+      civil.recordCivilLoss(old, 'broker_fraud', basket * 10, 'Probe Broker',
+        { frozenLocal: basket * 4, defendantName: 'Probe Broker' });
+      old.legal.civilLosses[0].at -= civil.CIVIL_CLAIM_WINDOW_MONTHS + 1;
+      const qo = civil.civilClaimQuote(old, 'sue_scam_broker');
+      const oc = old.money.cash;
+      const fo = civil.fileCivilClaim(old, { id: 'sue_scam_broker', lawyerFeeUsd: 500 });
+      const nf = clone(S);
+      civil.recordCivilLoss(nf, 'broker_fraud', basket * 10, 'Probe Broker', {});
+      delete nf.legal.civilLosses[0].defendant;
+      const qn = civil.civilClaimQuote(nf, 'sue_scam_broker');
+      civil.fileCivilClaim(nf, { id: 'sue_scam_broker', lawyerFeeUsd: 500 });
+      nf.month = 4;
+      const nc = nf.money.cash;
+      civil.tickCivilClaims(nf);
+      return { pass: !noDispute.ok && qo.tooOld && !fo.ok && old.money.cash === oc
+          && qn.recoverableLocal === 0 && nf.money.cash === nc
+          && nf.legal.civilLosses[0].status === 'reviewed',
+        value: civil.CIVIL_CLAIM_WINDOW_MONTHS,
+        detail: `with no dispute on file the claim refuses; a loss older than the modelled ${civil.CIVIL_CLAIM_WINDOW_MONTHS}-month window quotes too old and filing refuses free; and a loss with none of the other side's money held back recovers exactly 0 after review, so a scam claim never fabricates money the record does not hold` };
+    });
+    probe('funeral-share-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      const dad = Object.values(S.people).find(p => p.role === 'father');
+      dad.age = 70;
+      soul.handleNpcDeath(S, dad);
+      const scene = S.activeScene;
+      const nums = (scene?.choices || []).map(ch => {
+        const m = ch.label.replace(/,/g, '').match(/([\d]+)\s+[A-Z]{3}/);
+        return m ? Number(m[1]) : 0;
+      });
+      const c0 = S.money.cash;
+      if (scene) scene.choices[2].effect(S);
+      const sendCharged = c0 - S.money.cash;
+      return { pass: !!scene && nums.length === 4 && nums[2] > 0
+          && nums[2] <= basket * 8 && sendCharged === nums[2]
+          && nums[0] >= nums[2] && nums[1] >= 0 && nums[1] < nums[2] && nums[3] === 0,
+        value: f2(nums[2] / basket),
+        detail: `a father's funeral share is ${nums[2]} (${f2(nums[2] / basket)} baskets, band at most 8, modelled from the burial country's costs and split between the payers); sending the share charges it exact, going and paying is ${nums[0]} with the trip on top, going without paying is ${nums[1]} to attend, and staying away and sending nothing is free` };
+    });
+    probe('advance-wishes-will-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      spouse26(S, country);
+      S.people.kid1 = { id: 'kid1', firstName: 'Kid', familyName: 'Probe',
+        fullName: 'Kid Probe', age: 25, birthYear: 2000, alive: true, gender: 'm',
+        residenceCountry: country, nationality: country, citizenships: [country],
+        city: S.city, role: 'son', parentIds: ['player', 'sp1'],
+        rel: { affection: 80, trust: 80 },
+        vitals: { health: 80, happiness: 70, smarts: 70 }, traits: {} };
+      S.relations.childIds = ['kid1'];
+      const set = legacy.setWillPrimaryHeir(S, 'kid1');
+      const bad = legacy.setWillPrimaryHeir(S, 'nope');
+      S.willPlan = { charityPct: 50, primaryHeirId: 'kid1', draftedYear: 2025 };
+      const pool = Math.round(basket * 1000);
+      const st = estate.estateSettlement(S, 'player', { pool });
+      const linesSum = (st.lines || []).reduce((n, l) => n + l.amount, 0);
+      const clear = legacy.clearWillPrimaryHeir(S);
+      return { pass: set.ok && !bad.ok && st.ok && st.charityPct <= 33
+          && st.charity + st.distributable === pool && linesSum === st.distributable
+          && clear.ok && S.willPlan.primaryHeirId === null,
+        value: st.charityPct,
+        detail: `naming an adult child primary heir stands, naming a stranger refuses, and asking half the estate to charity caps at ${st.charityPct}% (at most a third); charity plus distributable is the ${pool} pool exact and the heir lines sum to the distributable exact, so the wishes are counted once; clearing the heir hands the shares back to the law` };
+    });
+    probe('funeral-estate-record-settled', country, 2025, () => {
+      const { S, basket } = adult26(country);
+      const dad = Object.values(S.people).find(p => p.role === 'father');
+      dad.age = 70;
+      soul.handleNpcDeath(S, dad);
+      const e = dad.estateRecord;
+      const linesSum = (e?.lines || []).reduce((n, l) => n + l.amount, 0);
+      const gross = e?.estate?.gross ?? -1, debts = e?.estate?.debts ?? -1;
+      const net = e?.estate?.net ?? -2;
+      return { pass: !!e && e.ok && gross > 0 && gross - debts === net
+          && linesSum === e.distributable && e.distributable <= net
+          && e.charity >= 0 && e.charityPct <= 33,
+        value: f2(gross / basket),
+        detail: `a father's estate record holds ${gross} gross (${f2(gross / basket)} baskets) less ${debts} debts for ${net} net exact; the heir lines sum to the ${e?.distributable} distributable exact and never above the net, with charity at ${e?.charityPct}% (at most a third), so the funeral's estate divides what it holds and nothing more` };
+    });
+  }
   return probes;
 }
 export function balanceMarkdown(probes) {

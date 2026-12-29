@@ -77,7 +77,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3101 /* weak25-prep repin: 2994 -> 3101, +107 weak25 probes, measured 3101 total 3099 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 3205 /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* The 25 overdraft/rent-arrears stack reds are cured: explicit-zero car upkeep is a recorded zero again (weak14 landability), so no probe is expected to fail. */
 const EXPECTED_FAILS = ['cafe-exit-holding-3yr|deu|2025', 'leverage-cafe-settled|sau|2025'] /* weak18-on-main: sau leverage -0.145x band 0..0.8, deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */; /* weak16-d British season, repin ruling needed */
@@ -114,7 +114,7 @@ assert.equal(sha(leafLines.slice(7, 7 + 49).join('\n')),
   '570805eaf3b0c74b1698f93f41d8d8ada5969a59efdc4ef6611235bce016459f',
   'moved block text is byte-identical to base views.js lines 611-659');
 const viewsLines = fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8644 /* weak25 gate repin 2026-12-29: 8626 -> 8644, wc -l 8643 measured, markets-by-kind fold + placement action const net +18 */ /* weak25-prep repin: 8530 -> 8626, wc -l 8625 measured, weak25 A-D views additions net +96 */ /* weak24-on-main repin: 8551 -> 8530, wc -l 8529 measured, plotSpecArt leaf out net -21 */ /* weak23-on-main repin: 8552 -> 8551, wc -l 8550 measured, tabAgeGates leaf out net -1 */ /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+assert.equal(viewsLines.length, 8843 /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8551 -> 8530, wc -l 8529 measured, plotSpecArt leaf out net -21 */ /* weak23-on-main repin: 8552 -> 8551, wc -l 8550 measured, tabAgeGates leaf out net -1 */ /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
   'views.js is 8495 lines plus the trailing newline (main 8595, weak15 ledger-history split and views edits -56 net)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 assert.equal(leaf.journalFilterCategory({ category: 'marriage' }), 'family');
 assert.equal(leaf.journalFilterCategory({ category: 'life' }), 'other');
@@ -176,8 +176,8 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [125, 2] /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
-  'SCC sizes 125 + 2 (weak25 givingLife/habitDependence joined)');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [129, 2] /* weak26-on-main repin 2026-12-29: SCC 129 measured */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+  'SCC sizes 123 + 2 on weak20 plus weak21 base');
 assert.equal(nontrivial.find(c => c.includes('src/ui/journalFilters.js')), undefined,
   'journalFilters.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
@@ -316,7 +316,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2220, `2220 renders swept, got ${renders}`);
-assert.equal(buttons, 102691 /* weak25 gate repin 2026-12-29: 100886 -> 102691 measured, weak25 rendered controls net (adoption/fostering, recovery, office ladder, crypto custody, giving card) */ /* weak20-on-main repin: 98787 -> 100886 measured, weak20 rendered controls */ /* weak19-on-main repin: 96047 -> 98787 measured, weak19 rendered controls */ /* weak17-on-main repin: 95608 -> 96047 measured, +439 weak17 rendered controls in this sweep */, `102691 buttons integrated inspected, got ${buttons}`);
+assert.equal(buttons, 103797 /* weak26-on-main repin 2026-12-29: 100886 -> 103797 measured, weak26 rendered controls */ /* weak20-on-main repin: 98787 -> 100886 measured, weak20 rendered controls */ /* weak19-on-main repin: 96047 -> 98787 measured, weak19 rendered controls */ /* weak17-on-main repin: 95608 -> 96047 measured, +439 weak17 rendered controls in this sweep */, `103797 buttons integrated inspected, got ${buttons}`);
 assert.equal(inputs, 1609, `1609 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

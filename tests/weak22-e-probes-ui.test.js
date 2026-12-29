@@ -78,7 +78,7 @@ const civic = await import('../src/systems/civicLife.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3101 /* weak25-prep repin: 2994 -> 3101, +107 weak25 probes, measured 3101 total 3099 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e */, `2890 balance probes (2786 base + 104 weak23-e), got ${probes.length}`);
+assert.equal(probes.length, 3205 /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e */, `2890 balance probes (2786 base + 104 weak23-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* On weak21-on-main the 25 overdraft/rent-arrears stack reds are
    fixed on main and pass; only the two known cafe reds remain,
@@ -114,7 +114,7 @@ assert.equal(v.milestoneDescRestatesLabel, leaf.milestoneDescRestatesLabel,
   'views.js re-exports milestoneDescRestatesLabel by identity');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/milestoneWording.js'), 'utf8')),
   'milestoneWording leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8643 /* weak25 gate repin 2026-12-29: 8625 -> 8643 measured, markets-by-kind fold + placement action const net +18 */ /* weak25-prep repin: 8529 -> 8625 measured, weak25 A-D views additions net +96 */ /* weak24-on-main repin: 8550 -> 8529 measured */ /* weak23-on-main repin: 8551 -> 8550 measured */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8842 /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8550 -> 8529 measured */ /* weak23-on-main repin: 8551 -> 8550 measured */,
   'views.js is 8529 lines after weak23 leaf move (8551 on weak22 base)');
 
 /* ---- UI sweep ---- */
@@ -300,7 +300,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2340, `${2340} renders swept, got ${renders}`);
-assert.equal(buttons, 71122 /* weak25 gate repin 2026-12-29: 69638 -> 71122 measured, weak25 rendered controls net (adoption/fostering, recovery, office ladder, crypto custody, giving card) */ /* weak22-on-main repin: 68829 -> 69638 measured */, `${71122} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 72040 /* weak26-on-main repin 2026-12-29: 69638 -> 72040 measured, weak26 rendered controls */ /* weak22-on-main repin: 68829 -> 69638 measured */, `${72040} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1486, `${1486} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

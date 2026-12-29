@@ -100,7 +100,7 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const chosenVis = strip(visibleHtml(chosen));
   ok(count(chosen, /data-shop-item=/g) === 12
     && chosenVis.includes('Shop 33 items · 2026 Cash 5,000,000 EGP')
-    && chosenVis.includes('Previous Showing 1–12 of 33 items · page 1 of 3 Next Home Basics · Essentials Garbage bags roll 279 EGP Buy ♡ Save More choices')
+    && chosenVis.includes('Previous Showing 1–12 of 33 items · page 1 of 3 Next Home Basics · Essentials Garbage bags roll 279 EGP Buy Order online · 306 EGP with delivery ♡ Save More choices' /* weak26-C: online-order button with delivery price on the card */)
     && !chosenVis.includes('Buy · 279 EGP')
     && !chosenVis.includes('8,095 EGP') && !chosenVis.includes('Ways to pay, compared'),
     `shop chosen category pages 12 rows, card price exact and once, fold plain: ${visibleWords(chosen)} visible words`);
