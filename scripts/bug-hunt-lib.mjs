@@ -76,6 +76,8 @@ const companyRecv = await import('../src/systems/companyReceivables.js');
 const bizCapacity = await import('../src/systems/businessCapacity.js');
 const retirement = await import('../src/systems/retirementMoney.js');
 const propDev = await import('../src/systems/propertyDev.js');
+const playerTenancy = await import('../src/systems/playerTenancy.js');
+const utilityBills = await import('../src/systems/utilityBills.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -10837,6 +10839,326 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
         detail: `a father's estate record holds ${gross} gross (${f2(gross / basket)} baskets) less ${debts} debts for ${net} net exact; the heir lines sum to the ${e?.distributable} distributable exact and never above the net, with charity at ${e?.charityPct}% (at most a third), so the funeral's estate divides what it holds and nothing more` };
     });
   }
+  /* ---- Weak27 slice E expansion: migration (the passport fee
+     era-priced and charged at its quote with a second renewal
+     in the year refusing free, a work permit renewed at its
+     quote and refused free with no sponsor job, the family
+     route charged exact once with no second application, and
+     Saudi premium residency charged at its quote with the
+     poor and the pre-2019 life refused free), workplace
+     (overtime quoted and settled inside its band, sick leave
+     charged at its quoted deduction once a month, the
+     vacation balance spent only on approval, and a project
+     taken on for standing, never cash, once a quarter),
+     housing distress (rent arrears recorded exact and paid
+     exact, the deposit preview splitting into arrears,
+     damage and refund exact, and utility arrears planned,
+     part-collected and cleared at the quote), and preventive
+     health (a checkup charged at its quote once a month with
+     private never under public, and a blood-pressure
+     screening charged exact, recorded, and never treating).
+     104 probes: thirteen families across the balance eight.
+     These probe the settled quote=charge invariants that hold
+     on this base whether or not the parallel weak27 slices
+     land new migration, workplace, housing-distress or
+     preventive-health engines; bands are identities and
+     bounded amounts, not exact pins, so prices can move
+     inside them. */
+  const w27Basket = country => balBasket(balanceAdult(country, 2025));
+  const adult27 = (country, cashMult = 10000) => {
+    const basket = w27Basket(country);
+    const S = balAdult(country, basket * cashMult);
+    S.pacing = 'monthly';
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  const spouse27 = (S, country) => {
+    S.people.sp1 = { id: 'sp1', firstName: 'Spouse', familyName: 'Probe',
+      fullName: 'Spouse Probe', age: 32, birthYear: S.year - 32, alive: true,
+      gender: S.player.gender === 'f' ? 'm' : 'f',
+      residenceCountry: country, nationality: country, citizenships: [country],
+      city: S.city, role: 'spouse', rel: { affection: 85, trust: 85 },
+      vitals: { health: 85, happiness: 75, smarts: 70 }, traits: {},
+      mind: { wantsChildren: true },
+      career: { savingsLocal: 1000, monthlyIncomeNative: 0 },
+      education: { degrees: [] } };
+    S.relations.spouseIds = ['sp1'];
+    return S.people.sp1;
+  };
+  const lease27 = (S, country, basket, extra = {}) => {
+    S.housing.mode = 'rent'; S.housing.currentHomeId = 'home1';
+    S.housing.monthlyRent = Math.round(basket);
+    S.housing.playerLease = { id: 'lease1', status: 'active', homeId: 'home1',
+      country, deposit: Math.round(basket * 3), rentArrears: 0, damage: [],
+      landlord: 'Probe Landlord', ...extra };
+    return S.housing.playerLease;
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('passport-renewal-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      const q = visa.passportRenewalQuote(S);
+      const old = clone(S); old.year = 1965;
+      const q65 = visa.passportRenewalQuote(old);
+      const c0 = S.money.cash;
+      const r = visa.renewPassport(S);
+      const charged = c0 - S.money.cash;
+      const expiry = S.legal.passports[0].expiresYear;
+      const c1 = S.money.cash;
+      const again = visa.renewPassport(S);
+      const poor = clone(S);
+      poor.legal.passports = [{ country, issuedYear: 2020, expiresYear: 2030 }];
+      poor.money.cash = q.feeLocal - 1;
+      const refused = visa.renewPassport(poor);
+      return { pass: q.feeLocal > 0 && q.feeLocal <= basket && q65.feeLocal > 0
+          && q65.feeLocal < q.feeLocal && r.ok && charged === q.feeLocal
+          && expiry === q.newExpiry && expiry > 2033
+          && !again.ok && S.money.cash === c1
+          && !refused.ok && poor.money.cash === q.feeLocal - 1,
+        value: f2(q.feeLocal / basket),
+        detail: `renewing the passport quotes ${q.feeLocal} (${f2(q.feeLocal / basket)} baskets, band at most 1) and charges it exact, extending validity to ${expiry} with the years already paid for kept; in 1965 money the same booklet quoted ${q65.feeLocal}, so the fee is era-priced; a second renewal in the same year refuses free rather than stacking another validity period for another fee, and one unit short refuses free` };
+    });
+    probe('permit-renewal-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      hireAtMultiple(S, 4);
+      S.legal.residency = { kind: 'work_visa', country, permitName: 'Work visa',
+        expiresYear: 2025, expiresMonth: 2, sponsorName: 'Probe Co' };
+      const q = visa.permitRenewalQuote(S);
+      const c0 = S.money.cash;
+      const r = visa.renewCurrentPermit(S);
+      const charged = c0 - S.money.cash;
+      const after = visa.permitRenewalQuote(S);
+      const U = clone(S);
+      U.career.employed = false; U.career.job = null;
+      U.legal.residency = { kind: 'work_visa', country, permitName: 'Work visa',
+        expiresYear: 2025, expiresMonth: 2, sponsorName: 'Probe Co' };
+      const uc = U.money.cash;
+      const refused = visa.renewCurrentPermit(U);
+      return { pass: q.ok && q.fee > 0 && q.fee <= basket * 10 && q.years === 2
+          && r.ok && charged === q.fee
+          && S.legal.residency.expiresYear === 2027 && !after.ok
+          && !refused.ok && U.money.cash === uc
+          && U.legal.residency.kind === 'grace_period',
+        value: f2(q.fee / basket),
+        detail: `a work permit expiring next month quotes ${q.fee} (${f2(q.fee / basket)} baskets, band at most 10, modelled) for two more years and renewal charges it exact to 2027, after which no renewal is due; with no employer sponsoring, renewal refuses before the fee is taken and the life falls into the grace period, so a permit is never sold to nobody` };
+    });
+    probe('family-route-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      const home = country === 'egy' ? 'usa' : 'egy';
+      S.legal.citizenships = [home];
+      S.legal.passports = [{ country: home, issuedYear: 2023, expiresYear: 2033 }];
+      spouse27(S, country);
+      const fee = Math.round(convertCurrency(600, 'usa', country, 2025));
+      const c0 = S.money.cash;
+      const r = visa.applyFamilyRoute(S);
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = visa.applyFamilyRoute(S);
+      const alone = clone(S);
+      alone.relations.spouseIds = [];
+      alone.legal.pendingVisaApplications = [];
+      const ac = alone.money.cash;
+      const noSpouse = visa.applyFamilyRoute(alone);
+      return { pass: fee > 0 && fee <= basket * 10 && r.ok && r.pending
+          && charged === fee && !again.ok && S.money.cash === c1
+          && !noSpouse.ok && alone.money.cash === ac,
+        value: f2(fee / basket),
+        detail: `family residence through a spouse living here quotes ${fee} (${f2(fee / basket)} baskets, band at most 10, modelled) and lodging the papers charges it exact once, pending a decision rather than granting status at the till; a second application while the first is pending refuses free, and with no spouse on the record here it refuses free, so the route cannot be farmed or invented` };
+    });
+    probe('premium-residency-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      S.legal.citizenships = ['egy'];
+      S.legal.passports = [{ country: 'egy', issuedYear: 2023, expiresYear: 2033 }];
+      const q = visa.premiumResidencyQuote(S, 'sau', 'annual');
+      const c0 = S.money.cash;
+      const r = visa.applyPremiumOrGoldenResidency(S, 'sau', 'annual');
+      const charged = c0 - S.money.cash;
+      const poor = clone(S);
+      poor.legal.pendingVisaApplications = [];
+      poor.money.cash = q.fee - 1; poor.money.savings = 0;
+      const pc = poor.money.cash;
+      const refused = visa.applyPremiumOrGoldenResidency(poor, 'sau', 'annual');
+      const old = clone(S); old.year = 2010;
+      const oldQ = visa.premiumResidencyQuote(old, 'sau', 'annual');
+      return { pass: q.ok && q.fee > basket && q.eligible && r.ok && r.pending
+          && charged === q.fee && !refused.ok && poor.money.cash === pc
+          && !oldQ.ok,
+        value: f2(q.fee / basket),
+        detail: `one year of Saudi premium residency quotes ${q.fee} (${f2(q.fee / basket)} baskets, a rich person's route, modelled) and lodging the papers charges it exact, pending the checks rather than granting the status at the till; one unit short refuses free, and in 2010 the route is not open at any price, so the fee buys an application once, never a status printer` };
+    });
+    probe('overtime-pay-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      hireAtMultiple(S, 4);
+      const ot = cact.overtimePreview(S);
+      const A = clone(S), B = clone(S);
+      const set = cact.setWorkMode(B, 'overtime');
+      A.month = 2; B.month = 2;
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(B);
+      const diff = B.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+      return { pass: !!ot && ot.otGross > 0 && ot.otGross <= basket * 1.2
+          && ot.netExtra > 0 && ot.netExtra <= ot.otGross && ot.mult >= 1.25
+          && set.ok && diff >= ot.netExtra * 0.7 && diff <= ot.netExtra * 1.25,
+        value: f2(ot.netExtra / basket),
+        detail: `overtime on four baskets of gross pay quotes ${ot.otGross} gross at ${ot.mult} times the hourly rate, ${ot.netExtra} after tax (${f2(ot.netExtra / basket)} baskets); the settled month on overtime nets ${diff} more than the same life on a balanced pace (band 0.7 to 1.25 times the quoted net extra, as wealth charges move with income), so the extra hours pay about what the button promised and never multiples of it` };
+    });
+    probe('sick-leave-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      hireAtMultiple(S, 4);
+      const q = cact.sickLeaveQuote(S);
+      const c0 = S.money.cash;
+      const r = cact.requestLeave(S, 'sick');
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = cact.requestLeave(S, 'sick');
+      return { pass: q.paidDays + q.unpaidDays === 3 && q.deduction >= 0
+          && q.deduction <= basket && r.ok && charged === q.deduction
+          && !again.ok && S.money.cash === c1,
+        value: f2(q.deduction / basket),
+        detail: `three sick days split ${q.paidDays} paid and ${q.unpaidDays} unpaid against a ${q.allowance}-day yearly allowance here, quoting a ${q.deduction} deduction (${f2(q.deduction / basket)} baskets, band at most 1); taking the leave charges the quote exact and a second block in the same month refuses free, so sick pay follows the country's rule once, never as a repeatable rest payment` };
+    });
+    probe('vacation-balance-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      hireAtMultiple(S, 4);
+      const before = cact.vacationBalance(S);
+      const c0 = S.money.cash;
+      const r = cact.requestLeave(S, 'vacation5');
+      const after = cact.vacationBalance(S);
+      const spent = after.used - before.used;
+      const none = clone(S);
+      const nb = cact.vacationBalance(none);
+      if (none.career.job?.leave) none.career.job.leave.usedDays = nb.entitlement;
+      const refused = cact.requestLeave(none, 'vacation5');
+      return { pass: before.entitlement >= 10 && before.entitlement <= 35
+          && before.left === Math.max(0, before.entitlement - before.used)
+          && S.money.cash === c0
+          && (r.ok ? spent === 5 : spent === 0)
+          && after.left === Math.max(0, after.entitlement - after.used)
+          && !refused.ok,
+        value: before.entitlement,
+        detail: `the vacation balance stands at ${before.left} of ${before.entitlement} days (band 10 to 35 a year here); asking for five days ${r.ok ? 'was approved and spent exactly five' : 'was refused and spent none'}, cash never moves either way, and with the year's days used up the ask refuses, so leave is spent from the one balance only on approval` };
+    });
+    probe('take-on-work-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      hireAtMultiple(S, 4);
+      S.career.job.performance = 50;
+      const c0 = S.money.cash;
+      const r = cact.takeOnWork(S, 'project');
+      const again = cact.takeOnWork(S, 'project');
+      const unknown = cact.takeOnWork(S, 'nonsense');
+      const jobless = clone(S);
+      jobless.career.employed = false; jobless.career.job = null;
+      const noJob = cact.takeOnWork(jobless, 'project');
+      return { pass: r.ok && S.career.job.performance === 53
+          && S.money.cash === c0 && !again.ok && !unknown.ok && !noJob.ok,
+        value: 3,
+        detail: `taking on a project lifts performance 50 to 53 for stress, charges no cash and pays no cash, and volunteering again inside the quarter refuses; an unknown assignment and a life with no job both refuse, so standing at work is earned on the record, never bought or farmed monthly` };
+    });
+    probe('rent-arrears-pay-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      const lease = lease27(S, country, basket);
+      const rent = Math.round(basket);
+      const paidPart = Math.round(basket * 0.4);
+      const due = playerTenancy.recordPlayerRentDue(S, rent, paidPart);
+      const arrears = lease.rentArrears;
+      const poor = clone(S);
+      poor.money.cash = arrears - 1;
+      const refused = playerTenancy.payPlayerRentArrears(poor);
+      const c0 = S.money.cash;
+      const r = playerTenancy.payPlayerRentArrears(S);
+      const charged = c0 - S.money.cash;
+      const again = playerTenancy.payPlayerRentArrears(S);
+      return { pass: due.unpaid === rent - paidPart && arrears === due.unpaid
+          && !refused.ok && poor.money.cash === arrears - 1
+          && r.ok && charged === arrears && lease.rentArrears === 0
+          && !again.ok,
+        value: f2(arrears / basket),
+        detail: `a ${rent} rent month with ${paidPart} available records ${arrears} of arrears exact (${f2(arrears / basket)} baskets) on the lease; clearing it charges the arrears exact and leaves none, one unit short refuses free rather than part-clearing under a cleared label, and paying again with nothing owed refuses, so late rent is a record with one price` };
+    });
+    probe('deposit-refund-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      lease27(S, country, basket, {
+        rentArrears: Math.round(basket * 0.5),
+        damage: [{ id: 'd1', label: 'Broken door', cost: Math.round(basket * 0.25),
+          playerCaused: true, recorded: true, status: 'open' }],
+      });
+      const prev = playerTenancy.playerLeaseRefundPreview(S);
+      const c0 = S.money.cash;
+      const r = playerTenancy.closePlayerLease(S);
+      const refunded = S.money.cash - c0;
+      const again = playerTenancy.closePlayerLease(S);
+      return { pass: prev.depositHeldLocal === Math.round(basket * 3)
+          && prev.arrearsDeducted + prev.damageDeducted + prev.refundedLocal
+            === prev.depositHeldLocal
+          && r.ok && r.refundedLocal === prev.refundedLocal
+          && refunded === prev.refundedLocal && !again.ok,
+        value: f2(prev.refundedLocal / basket),
+        detail: `a ${prev.depositHeldLocal} deposit held against ${prev.arrearsDeducted} of rent arrears and ${prev.damageDeducted} of recorded damage previews a ${prev.refundedLocal} refund (${f2(prev.refundedLocal / basket)} baskets), the three parts summing to the deposit exact; closing the lease refunds the preview exact and closing again refuses, so the deposit is divided once and never refunded twice` };
+    });
+    probe('utility-arrears-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      S.housing.mode = 'rent';
+      const q = utilityBills.utilityExtraQuote(S, 'spike');
+      const old = clone(S); old.year = 1965;
+      const q65 = utilityBills.utilityExtraQuote(old, 'spike');
+      utilityBills.deferUtilityBill(S, q * 2);
+      const share = utilityBills.tickUtilityArrearsMonthly(S, () => true);
+      const left = utilityBills.utilityArrearsLocal(S);
+      const poor = clone(S);
+      poor.money.cash = left - 1;
+      const refused = utilityBills.payUtilityArrears(poor);
+      const c0 = S.money.cash;
+      const r = utilityBills.payUtilityArrears(S);
+      const charged = c0 - S.money.cash;
+      return { pass: q > 0 && q <= basket && q65 > 0 && q65 < q
+          && share === q && left === q
+          && !refused.ok && poor.money.cash === left - 1
+          && r.ok && r.paid === left && charged === left
+          && utilityBills.utilityArrearsLocal(S) === 0,
+        value: f2(q / basket),
+        detail: `a spike month quotes ${q} over the ordinary utilities bill (${f2(q / basket)} baskets, band at most 1, modelled) and quoted ${q65} in 1965 money; deferring two spike months puts ${q * 2} on a two-month plan, the settlement collects the ${share} share exact leaving ${left}, and clearing the rest charges it exact to zero, one unit short refusing free, so arrears are collected once at the quoted figures` };
+    });
+    probe('checkup-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      S.player.vitals.health = 50;
+      const pub = health.hospitalVisitCost(S, 'public');
+      const priv = health.hospitalVisitCost(S, 'private');
+      const old = clone(S); old.year = 1965;
+      const pub65 = health.hospitalVisitCost(old, 'public');
+      const c0 = S.money.cash;
+      const r = health.visitHospitalCheckup(S, 'public');
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = health.visitHospitalCheckup(S, 'public');
+      return { pass: pub >= 0 && pub <= basket && priv >= pub && priv <= basket * 2
+          && pub65 <= pub && r.ok && charged === pub
+          && S.player.vitals.health > 50 && S.player.vitals.health <= 61
+          && !again.ok && S.money.cash === c1,
+        value: f2(pub / basket),
+        detail: `a public checkup quotes ${pub} (${f2(pub / basket)} baskets, band at most 1, free where the public system is free at the point of use) against ${priv} privately, private never under public on the same cover, and quoted ${pub65} in 1965 money; the visit charges the quote exact, lifts health from 50 to ${S.player.vitals.health} (a spaced visit's bounded lift, not a monthly farm), and a second checkup in the month refuses free` };
+    });
+    probe('screening-settled', country, 2025, () => {
+      const { S, basket } = adult27(country);
+      S.medical.conditions = [{ id: 'hypertension', label: 'Hypertension',
+        chronic: true, managed: false, severity: 'moderate', sinceYear: 2024 }];
+      const item = V1_MED_TESTS.find(x => x.id === 'bp_check');
+      const fee = health.diagnosticFeeLocal(S, 'test', item);
+      const c0 = S.money.cash;
+      const r = health.runDiagnosticTestOrMed(S, 'test', 'bp_check');
+      const charged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const again = health.runDiagnosticTestOrMed(S, 'test', 'bp_check');
+      const era = clone(S); era.year = 1970;
+      const eraLock = health.diagnosticLock(era,
+        V1_MED_TESTS.find(x => x.id === 'mri_brain'));
+      return { pass: fee > 0 && fee <= basket && r.ok && charged === fee
+          && S.medical.conditions[0].lastScreenedPeriod === S.year * 12 + S.month
+          && S.medical.conditions[0].managed === false
+          && !again.ok && S.money.cash === c1 && !!eraLock,
+        value: f2(fee / basket),
+        detail: `a blood-pressure screening quotes ${fee} (${f2(fee / basket)} baskets, band at most 1, modelled) and charges it exact, recording the screening month against the hypertension on file while leaving it unmanaged, because screening alone does not treat; repeating it in the month refuses free, and an MRI in 1970 is era-locked before clinics have one` };
+    });
+  }
+
   return probes;
 }
 export function balanceMarkdown(probes) {
