@@ -3243,7 +3243,48 @@ function ensureExtendedStateInner(S, opts) {
     if (!Array.isArray(S.money.loans)) S.money.loans = [];
     if (!Array.isArray(S.money.certificates)) S.money.certificates = [];
   }
-  if (!S.investments) S.investments = [];
+  /* Weak25-E: a string investments record threw on every tab that
+     priced the portfolio and in the December tick, a bare or string
+     entry rendered undefined on the markets tab, and a string lots
+     list threw there too. A position is a record naming its asset
+     with finite value and basis; anything else is no position, and
+     a lot list is a list of dated lots or empty (the December tick
+     already rebuilds a legacy lot for an empty list).
+     Gate fix 2026-12-29: a record carrying a real value but no
+     asset id is money the player holds, not a bare entry — dropping
+     it silently deleted the holding between a quote and its charge
+     (zakat quoted on it, then ensure dropped it and charged less).
+     It heals to a named legacy holding that can be read and sold;
+     a bare or string entry still loads as no position. */
+  if (!Array.isArray(S.investments)) S.investments = [];
+  S.investments = S.investments.filter(pos =>
+    pos && typeof pos === 'object' && !Array.isArray(pos)
+    && (pos.assetId || (Number.isFinite(Number(pos.valueLocal)) && Number(pos.valueLocal) > 0)));
+  for (const pos of S.investments) {
+    const legacy = !pos.assetId;
+    if (legacy) {
+      pos.assetId = 'legacy_investment';
+      if (!pos.name) pos.name = 'Investment (old record)';
+    }
+    for (const k of ['valueLocal', 'costBasisLocal'])
+      pos[k] = Number.isFinite(Number(pos[k])) ? Math.max(0, Number(pos[k])) : 0;
+    if (legacy && !pos.costBasisLocal) pos.costBasisLocal = pos.valueLocal;
+    if (!Array.isArray(pos.lots)) pos.lots = [];
+    pos.lots = pos.lots.filter(lot => lot && typeof lot === 'object' && !Array.isArray(lot));
+    for (const lot of pos.lots)
+      for (const k of ['principal', 'valueLocal'])
+        if (lot[k] !== undefined)
+          lot[k] = Number.isFinite(Number(lot[k])) ? Math.max(0, Number(lot[k])) : 0;
+  }
+  for (const pos of S.investments) {
+    if ((pos.kind === 'crypto' || String(pos.assetId).startsWith('cry_'))
+        && pos.custody !== 'self') pos.custody = 'exchange';
+  }
+  /* Weak25-D: the giving record's shell (givingLife.ensureGiving
+     owns the detail; this keeps a malformed save from crashing a
+     screen that reads the total first). */
+  if (!S.giving || typeof S.giving !== 'object' || Array.isArray(S.giving))
+    S.giving = { foundation: null, donations: [], totalDonatedLocal: 0, volunteer: null, lastRepMonth: null };
   if (!S.credentials || typeof S.credentials !== 'object') S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
   /* Weak13-E: a bare credentials record ({}) kept its shape and
      the Education tab threw on licenses.includes. Restore the
@@ -3337,6 +3378,21 @@ function ensureExtendedStateInner(S, opts) {
     rec.monthlyUsd = SUBSCRIPTIONS[kind].monthlyUsd;
     if (!Number.isFinite(Number(rec.paidThrough))) rec.paidThrough = 0;
   }
+  /* Weak25-B old saves: the dependence record starts empty rather
+     than invented from past sessions, and a malformed record heals
+     to finite 0-100 figures so no panel or tick renders NaN. */
+  if (!S.habitDependence || typeof S.habitDependence !== 'object' || Array.isArray(S.habitDependence))
+    S.habitDependence = {};
+  for (const [kind, rec] of Object.entries(S.habitDependence)) {
+    if (!['alcohol', 'smoking', 'gambling', 'painkillers'].includes(kind)
+        || !rec || typeof rec !== 'object') { delete S.habitDependence[kind]; continue; }
+    rec.level = Math.max(0, Math.min(100, Number(rec.level) || 0));
+    rec.peak = Math.max(rec.level, Math.min(100, Number(rec.peak) || 0));
+    rec.cleanMonths = Math.max(0, Math.round(Number(rec.cleanMonths) || 0));
+    rec.relapses = Math.max(0, Math.round(Number(rec.relapses) || 0));
+    if (rec.treatment && (!Number.isFinite(Number(rec.treatment.monthsLeft)) || rec.treatment.monthsLeft <= 0))
+      rec.treatment = null;
+  }
   if (S.medical && S.medical.sportInjury
       && !Number.isFinite(Number(S.medical.sportInjury.untilMonthIndex)))
     S.medical.sportInjury = null;
@@ -3364,6 +3420,13 @@ function ensureExtendedStateInner(S, opts) {
       || !Number.isFinite(Number(civicOffice.termEndsMonthIndex))
       || !Number.isFinite(Number(civicOffice.allowanceLocal))))
     S.civic.office = null;
+  /* Weak25-C: same validity rule for a former-office pension. */
+  const civicPension = S.civic.pension;
+  if (civicPension && (typeof civicPension !== 'object' || Array.isArray(civicPension)
+      || !civicPension.country
+      || !Number.isFinite(Number(civicPension.amountLocal))
+      || Number(civicPension.amountLocal) <= 0))
+    S.civic.pension = null;
   /* Weak22-E: a bare completed-postgrad entry rendered
      "undefined" on the education tab; only a recorded
      qualification (tier or label) survives the load. */

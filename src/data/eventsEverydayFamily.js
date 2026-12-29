@@ -1,4 +1,5 @@
 import {ramadanBeginsNow,eidMonth} from './ramadanDates.js';
+import { noteHabitUse } from '../systems/habitDependence.js';
 import {loanFromOutcome,settleLoan} from '../systems/familyLoans.js';
 import {checkSocialEnergy,spendSocialEnergy,noteSocialContact} from '../systems/socialEnergy.js';
 /* ============================================================================
@@ -1249,7 +1250,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               walletMove(st, -cost(st, 30), 'Painkillers for a toothache', 'money');
               st.player.vitals.health = clamp(st.player.vitals.health - 4);
               st.player.vitals.stress = clamp(st.player.vitals.stress + 3);
-              recordJournalCapped(st, 'painkillers', [`You tried to wait out a bad toothache with painkillers. It did not settle.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'life', 3);
+              noteHabitUse(st, 'painkillers'); recordJournalCapped(st, 'painkillers', [`You tried to wait out a bad toothache with painkillers. It did not settle.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'life', 3);
           } },
           thirdWay({ label: 'Book the dentist for the morning and take painkillers tonight', journal: `A tooth kept you awake; you booked the dentist for the morning and took painkillers for the night.`, stress: 2, health: 1, happiness: -2 }),
         ],
