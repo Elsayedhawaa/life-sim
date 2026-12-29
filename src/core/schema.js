@@ -3285,6 +3285,11 @@ function ensureExtendedStateInner(S, opts) {
      screen that reads the total first). */
   if (!S.giving || typeof S.giving !== 'object' || Array.isArray(S.giving))
     S.giving = { foundation: null, donations: [], totalDonatedLocal: 0, volunteer: null, lastRepMonth: null };
+  /* Weak26-C: consumer rights record shell for old saves; the owner
+     (consumerRights) repairs the rows inside it. Nothing is invented:
+     no warranty, fault or scam appears that was never recorded. */
+  if (!S.consumer || typeof S.consumer !== 'object' || Array.isArray(S.consumer))
+    S.consumer = { purchases: [], defects: [], transactions: [], incidents: [], protection: {}, frozenUntilAbs: 0, totalRecoveredLocal: 0, totalLostLocal: 0, lastScamAbs: null };
   if (!S.credentials || typeof S.credentials !== 'object') S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
   /* Weak13-E: a bare credentials record ({}) kept its shape and
      the Education tab threw on licenses.includes. Restore the

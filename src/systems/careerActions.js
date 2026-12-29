@@ -1,4 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
+import { leaveQuote, startFamilyLeave, onFamilyLeave } from './parentalLeave.js';
 import{careerHours,partTimeJob,firmYearsService}from'./careerSchedule.js';
 /* ============================================================================
    World Life 2.0 — Career actions (v2.8 §3)
@@ -47,6 +48,7 @@ import { applyDirectSkilledVisa, sponsoredJobEndedGrace } from './visaMigrationE
 import { rememberDeed, spawnManager } from './soulEngine.js';
 import { sitExamOrLicensingBoard } from './completeLifeSystems.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceRenewalFeeLocal, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, recognitionState, recognitionPapersFeeLocal } from './professionalLicences.js';
+import { standingStatus } from './professionalStanding.js';
 
 /* ------------------------------------------------------------------ */
 /* Job action state — lazy, so saves made before v2.8 keep working.   */
@@ -55,7 +57,11 @@ import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceRenewal
 export function ensureJobActionState(S) {
   const job = S?.career?.job;
   if (!job) return null;
-  if (!job.actionState) {
+  /* Weak26-E old-save shape: a string action state threw on the
+     life and work tabs, which read it through here; it is no
+     action state, so it is rebuilt like a missing one. */
+  if (!job.actionState || typeof job.actionState !== 'object'
+      || Array.isArray(job.actionState)) {
     const title = String(job.title || '');
     const regulated = /pilot|doctor|physician|surgeon|nurse|dentist/i.test(title) ||
       ['medicine', 'nursing', 'aviation'].includes(job.track);
@@ -79,9 +85,16 @@ export function ensureJobActionState(S) {
       lastAskYear: {}      // kind -> year
     };
   }
-  if (!job.actionState.licence) {
+  if (!job.actionState.licence || typeof job.actionState.licence !== 'object'
+      || Array.isArray(job.actionState.licence)) {
     job.actionState.licence = { medicalDueYear: null, simDueYear: null, lapsed: false, lapsedNoted: false };
   }
+  /* Weak26-E: a string leave log threw on the work tab, which maps
+     it; the log and its sibling lists are lists or they are empty. */
+  for (const key of ['leaveLog', 'steppedUp', 'training'])
+    if (!Array.isArray(job.actionState[key])) job.actionState[key] = [];
+  if (!job.actionState.lastAskYear || typeof job.actionState.lastAskYear !== 'object'
+      || Array.isArray(job.actionState.lastAskYear)) job.actionState.lastAskYear = {};
   return job.actionState;
 }
 
@@ -702,7 +715,7 @@ export const LEAVE_KINDS = {
   vacation5: { kind: 'vacation', days: 5, label: 'Take 5 days’ vacation' },
   vacation10: { kind: 'vacation', days: 10, label: 'Take 10 days’ vacation' },
   sick: { kind: 'sick', days: 3, label: 'Take sick leave (3 days)' },
-  parental: { kind: 'parental', days: 30, label: 'Take parental leave (30 days)' },
+  parental: { kind: 'parental', days: 30, label: 'Take family leave for a new child' },
   unpaid: { kind: 'unpaid', days: 5, label: 'Take unpaid leave (5 days)' }
 };
 
@@ -719,7 +732,9 @@ export function leavePreview(S) {
       : q.unpaidDays > 0
         ? `${q.paidDays} paid sick day${q.paidDays === 1 ? '' : 's'} left of ${q.allowance} a year, so ${q.unpaidDays} of these 3 days ${q.unpaidDays === 1 ? 'is' : 'are'} unpaid: ${formatMoney(q.deduction, S.country)} less pay. Once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`
         : `Paid from your sick days: ${q.left} of ${q.allowance} paid sick days left this year, and this uses 3. Once per month, no vacation days spent. Performance −1 (you were away), stress −4, health +2.`; })(),
-    parental: `30 days at half pay, about ${aboutMoney(Math.round(net * 0.5), S.country)} less in your pocket. Once per 12 months, only during pregnancy or with a baby under one. Performance −2, happiness +4.`,
+    parental: (() => { const q = ['maternity', 'paternity', 'parental', 'adoption'].map(k => leaveQuote(S, k)).find(x => x.ok);
+      return q ? q.line + ' Performance −2, happiness +4.'
+        : 'Family leave opens with a baby on the way, a birth, an adoption or a foster placement in the last 12 months (modelled).'; })(),
     unpaid: `One 5-day block per month with no pay, about ${aboutMoney(dailyNet * 5, S.country)} less. Performance −2, stress −3. Your manager can say no.`
   };
 }
@@ -733,7 +748,7 @@ export function requestLeave(S, kindKey) {
   const period=S.year*12+S.month;
   if(def.kind==='sick'&&st.sickLeavePeriod===period)return {ok:false,msg:'You already took the sick-leave allowance this month.'};
   if(def.kind==='unpaid'&&st.unpaidLeavePeriod===period)return {ok:false,msg:'You already took this unpaid-leave block this month.'};
-  if(def.kind==='parental'&&st.parentalLeavePeriod!=null&&period-st.parentalLeavePeriod<12)return {ok:false,msg:'You already took parental leave within the last 12 months.'};
+  if(def.kind!=='parental'&&onFamilyLeave(S))return {ok:false,msg:'You are on family leave. Sick, vacation and unpaid leave do not run on top of it, and leave pay never doubles with sick pay (modelled).'};
   const { boss, bossRespect, score } = bossScore(S);
   const bossName = boss ? boss.firstName : 'Management';
   const log = (approved, reason) => {
@@ -791,20 +806,18 @@ export function requestLeave(S, kindKey) {
   }
 
   if (def.kind === 'parental') {
-    const hasBaby = S.marriage.pregnancy ||
-      (S.relations.childIds || []).some(id => { const c = S.people[id]; return c && c.alive && c.age < 1; });
-    if (!hasBaby) {
-      return { ok: false, msg: 'Parental leave is for a new baby. Your partner is not pregnant and you have no baby under one.' };
+    /* Weak26-A: one owner. The country and era table in
+       parentalLeave.js decides months, pay and protection; this
+       button starts the first leave open to this parent. */
+    const kind = ['maternity', 'paternity', 'parental', 'adoption']
+      .find(k => leaveQuote(S, k).ok);
+    if (!kind) {
+      const why = leaveQuote(S, S.player.gender === 'f' ? 'maternity' : 'paternity');
+      return { ok: false, msg: why.block };
     }
-    st.parentalLeavePeriod=period;
-    const net = computeMonthlyNetPay(job.monthlyGross, S.country, S.year, true, egyptHouseholdFor(S)).net;
-    const deduction = Math.round(net * 0.5);
-    walletMove(S, -deduction, 'Parental leave, 30 days at half pay', 'career');
-    job.performance = clamp(job.performance - 2, 0, 100);
-    S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
-    log(true, 'Half pay for 30 days.');
-    recordJournal(S, `Took 30 days’ parental leave at half pay (${formatMoney(deduction, S.country)} less this month) to be with the baby.`, 'career');
-    return { ok: true, msg: `Parental leave approved, 30 days at half pay (${formatMoney(deduction, S.country)} less).` };
+    const started = startFamilyLeave(S, kind);
+    if (started.ok) log(true, started.msg);
+    return started;
   }
 
   /* unpaid */
@@ -847,6 +860,15 @@ export function promotionEligibility(S) {
   const ls = licenceStatus(S);
   if (ls.required && !ls.held) missing.push(`needs ${ls.required.label}, you do not hold it (see Train & Licences)`);
   if (ls.lapsed) missing.push('your licence check is overdue. Renew it under Train & Licences');
+  /* Weak26-B: grace, suspension and struck-off all block promotion;
+     the standing card under Train & Licences is the road back. */
+  const standing = standingStatus(S);
+  if (standing && standing.status === 'grace')
+    missing.push(`your ${standing.label} licence has lapsed and is in its grace period. Renew it under Licence & malpractice cover`);
+  else if (standing && standing.status === 'suspended')
+    missing.push(`your ${standing.label} licence is suspended by ${standing.regulator}. You cannot be promoted until it is renewed`);
+  else if (standing && standing.status === 'struck_off')
+    missing.push(`you are struck off the ${standing.label} register until ${standing.struckUntilWords}. Restoration comes before any promotion`);
   const st = ensureJobActionState(S);
   if (st.warnings >= 2) missing.push('you are on a performance plan after warnings, clear it first');
   /* Weak18-B: a freeze names its unfreeze date here, where the player

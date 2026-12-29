@@ -12,6 +12,7 @@ import{convertCurrency,eraLocalCost}from'../data/economy.js';
 import{estateSettlement,deferredMahrDebt,estateTaxLocal,estateTaxLabel,giftLookback}from'./estateShares.js';
 import{formatMoney,aboutMoney}from'../data/countries.js';
 import{lifeInsurancePayout}from'./insuranceCompletion.js';
+import{settleFuneralAtDeath}from'./funeralWishes.js';
 import{esc}from'../core/htmlEscape.js';
 export function inheritedCompanyValue(S,b){return Math.max(0,Math.round(convertCurrency(Math.max(0,ownedCompanyNetValue(b,businessValuation({...b,equityOwned:100}))),b.figuresCurrency||b.country||S.country,S.country,S.year)));}
 export function estateChargePlan(S,cashEstate,inherited=[]){const named=inherited.map(x=>({...x,value:inheritedCompanyValue(S,x.biz)})),namedValue=named.reduce((n,x)=>n+x.value,0),gross=Math.max(0,Math.round(cashEstate))+namedValue,charity=Math.round(gross*Math.max(0,Math.min(33,Number(S.willPlan?.charityPct)||0))/100),after=gross-charity,tax=estateTaxLocal(S.country,after,S.year),charges=charity+tax,rate=gross?charges/gross:0;let assigned=0,seen=0;for(const x of named){seen+=x.value;const target=Math.round(seen*rate);x.charge=target-assigned;assigned=target;}const cashCharge=Math.max(0,charges-assigned);return{gross,charity,tax,charges,named,namedValue,cashCharge,cashPool:Math.max(0,Math.round(cashEstate)-cashCharge)};}
@@ -215,14 +216,23 @@ export function buildPlayerEstateRecord(S) {
   const gross = Math.max(0, netEstate);
   const mahr = deferredMahrDebt(S, 'player');
   const mahrPaid = Math.min(mahr.owed || 0, gross);
+  /* Weak26-D: the funeral the player chose is a charge on the estate
+     before charity and tax, quoted and stamped once by its owner
+     (funeralWishes). No recorded wish and no plan means no charge,
+     exactly as before this slice. Capped at what the estate holds;
+     any shortfall is printed, never invented from the heirs. */
+  const funeralQ = settleFuneralAtDeath(S);
+  const funeralDue = funeralQ.applies ? Math.max(0, Math.round(funeralQ.due || 0)) : 0;
+  const funeralPaid = Math.min(funeralDue, Math.max(0, gross - mahrPaid));
+  const funeral = funeralQ.applies ? { kind: funeralQ.kind, tier: funeralQ.tier, total: Math.round(funeralQ.total || 0), covered: Math.round(funeralQ.covered || 0), due: funeralDue, paid: funeralPaid, unpaid: funeralDue - funeralPaid, modelled: true } : null;
   const charityPct = Math.max(0, Math.min(33, Number(S.willPlan?.charityPct) || 0));
-  const charity = Math.round(Math.max(0, gross - mahrPaid) * charityPct / 100);
+  const charity = Math.round(Math.max(0, gross - mahrPaid - funeralPaid) * charityPct / 100);
   /* Weak21-D: gifts inside seven years are added back to the taxable
      base (modelled taper, estateShares owns it); the tax still comes
      out of the estate that is actually here. */
   const lookback = giftLookback(S);
-  const tax = estateTaxLocal(S.country, gross - mahrPaid - charity + lookback.taxable, S.year);
-  const charges = charity + tax;
+  const tax = estateTaxLocal(S.country, gross - mahrPaid - funeralPaid - charity + lookback.taxable, S.year);
+  const charges = charity + tax + funeralPaid;
   const rate = gross > 0 ? charges / gross : 0;
   let assigned = 0, seen = 0;
   for (const x of named) { seen += x.value; const target = Math.round(seen * rate); x.charge = target - assigned; assigned = target; }
@@ -248,6 +258,7 @@ export function buildPlayerEstateRecord(S) {
   for (const x of named) parts.push({ label: x.biz.name + ', passing to ' + (x.heir.fullName || x.heir.firstName), amount: x.value });
   if (lifeToEstate > 0) parts.push({ label: 'life insurance with no living beneficiary, falling into the estate (modelled)', amount: lifeToEstate });
   if (tax > 0) parts.push({ label: 'inheritance tax paid', amount: -tax });
+  if (funeral && funeral.total > 0) parts.push({ label: `the ${funeral.tier} ${funeral.kind} you chose${funeral.covered > 0 ? `, ${formatMoney(funeral.covered, S.country)} covered by your prepaid plan` : ''} (modelled)`, amount: -funeralPaid });
   const wifeLines = cashLines.filter(l => l.relation === 'wife'); /* Phase A: both wives count */
   const settlement = {
     ok: !!split.ok, reason: split.ok ? null : (split.reason || null),
@@ -255,7 +266,7 @@ export function buildPlayerEstateRecord(S) {
     estate: { total: netEstate - tax, gross: grossAssets, debts: estateDebts, net: netEstate - tax, parts, country: S.country, insolvent: netEstate <= 0 },
     insolvent: netEstate <= 0, charityWilledPct: charityPct,
     charityNote: charityPct > 0 && charity === 0 && netEstate <= 0 ? `The will leaves ${charityPct}% to charity, but the debts are larger than the estate, so there is nothing for charity or the heirs to take.` : null,
-    charity, charityPct, charityBase: Math.max(0, gross - mahrPaid), tax, estateTax: tax, giftsLookback: lookback,
+    charity, charityPct, charityBase: Math.max(0, gross - mahrPaid - funeralPaid), tax, estateTax: tax, giftsLookback: lookback, funeral,
     distributable, distributableCash, lines: [...cashLines, ...companyLines], cashLines, companyLines,
     mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
     widowTotal: mahrPaid + wifeLines.reduce((n, l) => n + l.amount, 0),
@@ -266,7 +277,7 @@ export function buildPlayerEstateRecord(S) {
   };
   const record = {
     deathYear: S.year, deathMonth: S.month, country: S.country,
-    gross, netEstate, grossAssets, estateDebts, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax,
+    gross, netEstate, grossAssets, estateDebts, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax, funeral,
     cashCharge, distributableCash, named, sold, closedExcluded: closedExcluded.map(x => x.name), closedExcludedBusinesses: closedExcluded, settlement,
     companies: named.map(x => ({ id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, equity: x.biz.equityOwned ?? 100, value: x.value, charge: x.charge }))
   };

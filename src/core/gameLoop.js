@@ -1055,6 +1055,7 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
      its button promises to stop at the first card that needs a choice. */
   healWaitingScenes(S, false); /* stale cards close; the offer check below presents ahead of the queue */
   const deferNonCritical = opts.deferNonCritical === true && S.player.age >= 18;
+  const preQueued = new Set(S.sceneQueue || []);
   const parked = [];
   const parkActive = () => { parked.push(S.activeScene); S.activeScene = null; };
   /* Parked cards come back in landing order, ahead of anything queued
@@ -1062,8 +1063,18 @@ export function fastForwardTurns(S, maxSteps = 12, opts = {}) {
      waiting decision, never with decisions buried in the queue. Called
      from the finally below too, so a fault mid-bundle cannot lose a card. */
   const restoreParked = () => {
-    if (!parked.length || S.gameOver) { parked.length = 0; return; }
-    S.sceneQueue = [...parked, ...(S.sceneQueue || [])];
+    if (S.gameOver) { parked.length = 0; return; }
+    /* A card landing on the bundle's last month is still active here;
+       it landed after everything queued before the bundle, so it
+       parks behind them and the oldest waiting card opens. */
+    if (S.activeScene && !sceneIsTimeCritical(S.activeScene)
+        && (S.sceneQueue || []).some(x => preQueued.has(x))) parkActive();
+    if (!parked.length) return;
+    /* Landing order: cards already queued before the bundle landed
+       first, so a card generated inside it never jumps them. */
+    const queue = S.sceneQueue || [];
+    const parkedOrdered = [...parked.filter(x => preQueued.has(x)), ...parked.filter(x => !preQueued.has(x))];
+    S.sceneQueue = [...queue.filter(x => preQueued.has(x)), ...parkedOrdered, ...queue.filter(x => !preQueued.has(x))];
     parked.length = 0;
     if (!S.activeScene) { S.activeScene = S.sceneQueue.shift(); settleActiveScene(S, true); }
   };

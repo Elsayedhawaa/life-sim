@@ -50,6 +50,7 @@ import {buyRuralCabin} from './systems/economyEngine.js';
 import { buyParentsHomeGift } from './systems/parentHousing.js';
 import { fundParentRetirement, cancelParentRetirementSupport } from './systems/parentRetirement.js';
 import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
+import { startFamilyLeave, endFamilyLeave, restoreFullTime, claimChildBenefit } from './systems/parentalLeave.js';
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
    Clean event-delegated loop wiring all 7 tabs, sub-tabs, 3D visuals & catalogs.
@@ -367,6 +368,9 @@ import {
 } from './systems/completeLifeSystems.js';
 import { startApprenticeship } from './systems/tradesPostgrad.js';
 import { donateToCharity, foundFoundation, addToFoundation, volunteerShift } from './systems/givingLife.js';
+import { doCpd, renewLicence, buyMalpracticeCover, applyReinstatement } from './systems/professionalStanding.js';
+import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
+import { recordFuneralWish, buyPrepaidFuneralPlan, cancelPrepaidFuneralPlan, buyGravePlot, registerOrganDonor, tellFamilyOrganDonor, withdrawOrganDonor, recordAdvanceDirective, arrangeFuneralFor, claimBereavementLeave } from './systems/funeralWishes.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS, sellOffPlan, resolveBuildDelay } from './systems/propertyDev.js';
 import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket, launchOnline, takeOnlineDown, setAdsLevel, addScoLane, growFloor, buildNewFloor } from './systems/supermarketBusiness.js';
 import { repairGearLot, replaceGearLot } from './systems/supermarketGear.js';
@@ -2155,6 +2159,22 @@ if (typeof document !== 'undefined') {
       handleActionResult(convertFosterPlacement(S));
       return;
     }
+    if (action === 'family-leave') {
+      handleActionResult(startFamilyLeave(S, btn.dataset.kind));
+      return;
+    }
+    if (action === 'end-family-leave') {
+      handleActionResult(endFamilyLeave(S, btn.dataset.mode));
+      return;
+    }
+    if (action === 'return-full-time') {
+      handleActionResult(restoreFullTime(S));
+      return;
+    }
+    if (action === 'claim-child-benefit') {
+      handleActionResult(claimChildBenefit(S));
+      return;
+    }
     if (action === 'cancel-placement') {
       handleActionResult(cancelPlacementApplication(S));
       return;
@@ -3189,6 +3209,41 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'consumer-claim') {
+      handleActionResult(claimWarranty(S, btn.dataset.id, btn.dataset.remedy));
+      return;
+    }
+
+    if (action === 'consumer-paid-repair') {
+      handleActionResult(payForRepair(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'consumer-return') {
+      handleActionResult(returnOnlinePurchase(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'consumer-dispute') {
+      handleActionResult(disputeCardCharge(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'consumer-recover') {
+      handleActionResult(recoverFromScam(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'consumer-freeze') {
+      handleActionResult(freezeAccounts(S));
+      return;
+    }
+
+    if (action === 'consumer-protect') {
+      handleActionResult(buyProtection(S, btn.dataset.id));
+      return;
+    }
+
     if (action === 'volunteer-shift') {
       handleActionResult(volunteerShift(S, btn.dataset.id));
       return;
@@ -3203,6 +3258,37 @@ if (typeof document !== 'undefined') {
       handleActionResult(addToFoundation(S, Number(btn.dataset.amt || 0)));
       return;
     }
+
+    if (action === 'prof-cpd') {
+      handleActionResult(doCpd(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'prof-renew') {
+      handleActionResult(renewLicence(S));
+      return;
+    }
+
+    if (action === 'prof-insurance') {
+      handleActionResult(buyMalpracticeCover(S));
+      return;
+    }
+
+    if (action === 'prof-reinstate') {
+      handleActionResult(applyReinstatement(S));
+      return;
+    }
+    /* Weak26-D: funeral and advance wishes. */
+    if (action === 'funeral-wish') { handleActionResult(recordFuneralWish(S, btn.dataset.id, btn.dataset.tier || 'standard')); return; }
+    if (action === 'funeral-plan-buy') { handleActionResult(buyPrepaidFuneralPlan(S, btn.dataset.id, btn.dataset.tier || 'standard', 36)); return; }
+    if (action === 'funeral-plan-cancel') { handleActionResult(cancelPrepaidFuneralPlan(S)); return; }
+    if (action === 'funeral-plot-buy') { handleActionResult(buyGravePlot(S, false)); return; }
+    if (action === 'organ-donor-register') { handleActionResult(registerOrganDonor(S)); return; }
+    if (action === 'organ-donor-tell') { handleActionResult(tellFamilyOrganDonor(S)); return; }
+    if (action === 'organ-donor-withdraw') { handleActionResult(withdrawOrganDonor(S)); return; }
+    if (action === 'advance-directive') { handleActionResult(recordAdvanceDirective(S, btn.dataset.id)); return; }
+    if (action === 'funeral-arrange') { handleActionResult(arrangeFuneralFor(S, btn.dataset.id, btn.dataset.kind || 'burial', btn.dataset.tier || 'standard')); return; }
+    if (action === 'bereavement-leave') { handleActionResult(claimBereavementLeave(S, btn.dataset.id)); return; }
 
     if (action === 'send-remittance') {
       const amt = Number(document.getElementById('remit-amount')?.value) || Number(btn.dataset.amt || 0);
@@ -3364,7 +3450,7 @@ if (typeof document !== 'undefined') {
     if(action==='travel-page'){uiState.vacPage=Math.max(0,Number(btn.dataset.page)||0);renderApp();return;}
     if(action==='shop-open-shelf'){uiState.shopShelfStart=Number(btn.dataset.start);renderApp();return;}
     if (action === 'buy-shop-item') {
-      handleActionResult(purchaseShopCatalogItem(S, btn.dataset.id, btn.dataset.pay || 'cash', {cardId:btn.dataset.cardId||null}));
+      handleActionResult(purchaseShopCatalogItem(S, btn.dataset.id, btn.dataset.pay || 'cash', {cardId:btn.dataset.cardId||null, channel:btn.dataset.channel||'store'}));
       return;
     }
 
