@@ -1,4 +1,5 @@
 import { careFundingQuote } from './retirementMoney.js';
+import { careFundingSplit } from './preventiveHealth.js'; /* Weak27-D */
 import { childFoodEquivalent, residentAdultChildren } from './custodyCosts.js'; /* weak23-C */
 import { INK_PORTRAIT_ARCHETYPES, inkArchetypeFits } from '../ui/portraits.js';
 import { egyptHouseholdFor } from '../data/economy.js';
@@ -112,6 +113,7 @@ import { tickCarBreakdowns } from './carBreakdowns.js';
 /* v2.15 (coordinator merge fix): the plain Sell button must settle a
    tenant's deposit the same way "Sell with tenant in place" does. */
 import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTenantName, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney, saleStatePhrase, soldPlaceRefusal, convertingPlaceRefusal } from './propertyLandlord.js';
+import { negativeEquityQuote } from './housingDistress.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
@@ -6086,7 +6088,8 @@ export function tickOldAgeCareMonthly(S) {
     }
     const q = oldAgeCareQuote(S);
     const topUp = capacity.level === 'part' ? Math.round(q.homeCarer.monthly * 0.4) : 0;
-    if (topUp > 0 && S.money.cash < topUp) {
+    const topUpSplit = careFundingSplit(S, topUp); /* Weak27-D: state/policy shares are not the player's cash */
+    if (topUpSplit.youPay > 0 && S.money.cash < topUpSplit.youPay) {
       S.oldAgeCare = null;
       recordJournal(S, `The paid visits topping up ${carer.firstName || 'family'} care cost ${formatMoney(topUp, S.country)} a month and could not be paid, so the arrangement ended.`, 'health');
       return;
@@ -6099,7 +6102,7 @@ export function tickOldAgeCareMonthly(S) {
         ? `${carer.firstName || 'Your family carer'} can now help only part of the day (${capacity.reason}); paid visits top it up for ${formatMoney(topUp, S.country)} a month, modelled.`
         : `${carer.firstName || 'Your family carer'} can give full daily care again (${capacity.reason}), so the paid top-up has ended.`, 'health');
     }
-    if (topUp > 0) walletMove(S, -topUp, 'Paid visits topping up family care', 'health');
+    if (topUpSplit.youPay > 0) walletMove(S, -topUpSplit.youPay, 'Paid visits topping up family care', 'health');
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 1);
     return;
   }
@@ -6121,12 +6124,13 @@ export function tickOldAgeCareMonthly(S) {
     }
   }
   const monthly = Math.max(0, Number(care.monthly) || 0);
-  if (monthly > 0 && S.money.cash < monthly) {
+  const split = careFundingSplit(S, monthly); /* Weak27-D: claimed state share and LTC policy pay their parts; unclaimed, youPay is the whole quoted price as before */
+  if (split.youPay > 0 && S.money.cash < split.youPay) {
     S.oldAgeCare = null;
     recordJournal(S, `The ${care.kind === 'care_home' ? 'care home' : 'home carer'} bill of ${formatMoney(monthly, S.country)} could not be paid, so the arrangement ended.`, 'health');
     return;
   }
-  if (monthly > 0) walletMove(S, -monthly, care.kind === 'care_home' ? 'Care home, room meals and nursing' : 'Home carer, daily visits', 'health');
+  if (split.youPay > 0) walletMove(S, -split.youPay, care.kind === 'care_home' ? 'Care home, room meals and nursing' : 'Home carer, daily visits', 'health');
   S.player.vitals.health = clamp(S.player.vitals.health + 1);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 1);
 }
@@ -6499,14 +6503,17 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
       ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
       : '';
     const offerNote=cancelledOffers.length?` ${cancelledOffers.map(o=>`${o.name} wanted to rent ${o.label} and open ${/^[aeiou]/i.test(o.trade) ? 'an' : 'a'} ${o.trade}`).join('; ')}; ${cancelledOffers.length===1?'that offer is':'those offers are'} ended, nothing was signed.`:'';
-    const est=saleEstimate(S,prop,grossSale);return{ok:true,msg:`Listed for sale, asking about ${aboutMoney(prop.salePending.asking, S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${aboutMoney(roundSaleMoney(est.netLow), S.country)} to ${aboutMoney(roundSaleMoney(est.netHigh),S.country)}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
+    const est=saleEstimate(S,prop,grossSale);const negEq=negativeEquityQuote(S,prop);return{ok:true,msg:`Listed for sale, asking about ${aboutMoney(prop.salePending.asking, S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} ${est.netHigh<0?`this home is in negative equity: the shortfall of about ${formatMoney(-est.netHigh,S.country)} to ${formatMoney(-est.netLow,S.country)} becomes a modelled loan at ${Math.round(negEq.annualRate*100)}%/yr over ${negEq.months} months when it closes; the debt does not vanish with the deed`:`you would keep roughly ${aboutMoney(roundSaleMoney(est.netLow), S.country)} to ${aboutMoney(roundSaleMoney(est.netHigh),S.country)}`}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
   }
 
   const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);
 
-  if (netProceeds < 0 && S.money.cash + netProceeds < 0) {
-    return { ok: false, msg: `Remaining ${instalmentsWord(S.country)} payoff exceeds current market offer.` };
-  }
+  /* Weak27-C: a negative-equity sale closes; the shortfall the
+     seller cannot cover in cash becomes the modelled loan the
+     listing named, instead of a bare refusal. */
+  const negEq = negativeEquityQuote(S, prop);
+  const shortfallLoan = netProceeds < 0 && S.money.cash + netProceeds < 0 && !coOwnerBlocker(prop, 'sell')
+    ? negEq : null;
 
   /* A building sale is its units sold together: a sitting tenant stays
      and their deposit goes to the new owner, exactly as a single flat
@@ -6554,15 +6561,22 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
   }
 
   const split = coOwnerSaleSplit(prop, netProceeds);
-  walletMove(S, split.playerNet, `Sold real estate deed: ${prop.name}`, 'housing');
+  if (shortfallLoan && !split.others.length) {
+    S.money.loans.push({ id: nextId(S, 'negEq'), label: `Negative equity shortfall: ${prop.name}`,
+      balance: shortfallLoan.shortfallLocal, monthlyPayment: shortfallLoan.monthlyLocal,
+      annualRate: shortfallLoan.annualRate, remainingMonths: shortfallLoan.months,
+      country: S.country, missedMonths: 0 });
+  } else {
+    walletMove(S, split.playerNet, `Sold real estate deed: ${prop.name}`, 'housing');
+  }
   S.skills.financialIq = clamp((S.skills.financialIq || 40) + 3);
   const splitNote = split.others.length ? ` Your ${Math.round(split.playerSharePct)}% share is ${formatMoney(split.playerNet, S.country)}; ${split.others.map(o => `${o.name} got ${formatMoney(o.amount, S.country)} for their ${Math.round(o.sharePct)}%`).join(', ')}.` : '';
   recordJournal(
     S,
-    `Closed the sale of ${prop.name} at ${formatMoney(grossSale, S.country)}, netting ${formatMoney(netProceeds, S.country)} cash after 2.5% transfer fees${debtPayoff > 0 ? ` and ${formatMoney(debtPayoff, S.country)} ${instalmentsWord(S.country)} settlement` : ''}${depNote}.${splitNote}`,
+    `Closed the sale of ${prop.name} at ${formatMoney(grossSale, S.country)}, netting ${formatMoney(netProceeds, S.country)} cash after 2.5% transfer fees${debtPayoff > 0 ? ` and ${formatMoney(debtPayoff, S.country)} ${instalmentsWord(S.country)} settlement` : ''}${depNote}.${splitNote}${shortfallLoan && !split.others.length ? ` The ${formatMoney(shortfallLoan.shortfallLocal, S.country)} negative-equity shortfall became a modelled loan at ${Math.round(shortfallLoan.annualRate * 100)}%/yr over ${shortfallLoan.months} months; it did not vanish with the deed.` : ''}`,
     'milestone'
   );
-  return { ok: true, msg: `Sold ${prop.name}! Netted ${formatMoney(split.playerNet, S.country)}.${splitNote}` };
+  return { ok: true, msg: shortfallLoan && !split.others.length ? `Sold ${prop.name}. The ${formatMoney(shortfallLoan.shortfallLocal, S.country)} negative-equity shortfall is now a modelled loan at ${Math.round(shortfallLoan.annualRate * 100)}%/yr over ${shortfallLoan.months} months.` : `Sold ${prop.name}! Netted ${formatMoney(split.playerNet, S.country)}.${splitNote}` };
 }
 
 

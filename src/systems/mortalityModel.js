@@ -17,6 +17,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, priceFactor, liraDenominationFactor } from '../data/economy.js';
 import { MEDICAL_CONDITIONS } from '../data/institutions.js';
 import { staffTreatmentEligible } from './careerEducationEngine.js';
+import { screeningRecencyYears } from './preventiveHealth.js'; /* Weak27-D */
 
 /* Mortality draws are counter-based (keyed), never sequential. Every
    uniform is a pure function of stable identity — life seed, person, year,
@@ -343,7 +344,11 @@ export function assignStage(S, cond) {
     return cond.stage;
   }
   const last = S.medical?.lastCheckupYear;
-  const gap = last == null ? 99 : S.year - last;
+  /* Weak27-D: attending the organised programme for this cancer is
+     the strongest early-diagnosis signal there is; it reads beside
+     the checkup gap and the better of the two wins. */
+  const screened = screeningRecencyYears(S, cond.id);
+  const gap = Math.min(last == null ? 99 : S.year - last, screened == null ? 99 : screened);
   let w;
   if (gap <= 2) w = [0.45, 0.30, 0.18, 0.07];
   else if (gap <= 5) w = [0.30, 0.30, 0.25, 0.15];

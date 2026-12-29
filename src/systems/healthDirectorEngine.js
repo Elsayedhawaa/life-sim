@@ -37,6 +37,7 @@ import {
 } from './mortalityModel.js';
 import { adjustCreditScore } from './creditScoreScale.js';
 import { healthCoverShareFor, settleLifeInsuranceAtDeath } from './insuranceCompletion.js';
+import { preventionOnsetFactor } from './preventiveHealth.js'; /* Weak27-D */
 import { climateMonth } from '../data/seasonCalendar.js';
 import { recordConviction } from './jail.js';
 
@@ -735,7 +736,7 @@ export function tickHealthAndMortalityYearly(S) {
     });
     /* Weighted pick: rare deadly diseases (cancers) must not dominate new
        diagnoses the way a uniform pick over 49 conditions makes them do. */
-    const picked = mortPickWeighted(S, pool, (m) => onsetWeight(m, age), 'onset-pick');
+    const picked = mortPickWeighted(S, pool, (m) => onsetWeight(m, age) * preventionOnsetFactor(S, m.id), 'onset-pick'); /* Weak27-D: vaccination and long work exposure move the weight */
     if (picked) {
       const entry = {
         id: picked.id,

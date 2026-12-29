@@ -96,6 +96,7 @@ import { accruePensionMonth, pensionSlipFor, pensionCitizenFor } from './careerM
 import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
 import { moneySinkQuote, applyMoneySinkEffects } from './moneySinks.js';
 import { evictionLawFor } from '../data/propertyLandlordData.js';
+import { housingDistressProfile } from '../data/housingDistressData.js';
 import { taxiMonthly } from './commute.js';
 import { registrationRenewalQuote, registrationLapsedYears, parkingMonthlyQuote, transportPassActive, transportPassMonthly } from './transportMobility.js'; /* weak20-B */
 import { carUsable } from './carBreakdowns.js';
@@ -280,7 +281,7 @@ export function isCitizenOrPermanentInCurrentCountry(S) {
 export function canLegallyEarnSalary(S) {
   const kind = S.legal.residency.kind;
   if (S.legal.citizenships.includes(S.country)) return true;
-  return ['permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work', 'student_visa'].includes(kind);
+  return ['permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work', 'student_visa', 'protection'].includes(kind);
 }
 
 export function hasValidResidenceForBanking(S) {
@@ -288,7 +289,7 @@ export function hasValidResidenceForBanking(S) {
   // keeps working (it is the player's own money). Grace/undocumented fail.
   const kind = S.legal.residency.kind;
   if (S.legal.citizenships.includes(S.country)) return true;
-  return ['permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work', 'student_visa'].includes(kind);
+  return ['permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work', 'student_visa', 'protection'].includes(kind);
 }
 
 /* ONE purchase choke-point: every buy function in the game routes its money
@@ -2973,7 +2974,8 @@ function settleHouseholdMonthRows(S) {
         netDelta -= instLocal;
         addHousingPart(summary, `${prop.bankLoan?.kind === 'construction' ? 'Construction loan' : 'Mortgage'} instalment, ${prop.name || 'your home'}`, instLocal);
         prop.monthsLeft -= 1;
-        prop.missedMonths = 0;
+        /* Weak27-C: one paid month cures one missed month; it does not wipe two misses and the arrears behind them. */
+        prop.missedMonths = Math.max(0, (Number(prop.missedMonths) || 0) - 1);
         prop.nativeInstallmentRemaining = Math.max(0, prop.nativeInstallmentRemaining - nativeDue);
         prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining, prop.country, S.country, S.year));
         if (prop.nativeInstallmentRemaining <= 0) {
@@ -2999,21 +3001,34 @@ function settleHouseholdMonthRows(S) {
           debtMissedWarning(S, `missed_inst_${prop.id}`, `Second Missed Instalment, ${prop.name}`,
             `You have missed two monthly instalments on ${prop.name}. One more missed payment and the lender will foreclose and auction the property.`);
         } else if (prop.missedMonths >= 3) {
-          const auctionValue = Math.round(prop.valueInPlayerMoney * 0.70);
+          /* Weak27-C: auction recovery is the country's modelled
+             figure, not a flat unlabelled 70% everywhere. */
+          const auctionPct = housingDistressProfile(prop.country || S.country, S.year).auctionPct;
+          const auctionValue = Math.round(prop.valueInPlayerMoney * auctionPct);
           const shortfall = Math.max(0, prop.installmentRemaining - auctionValue);
           const surplus = Math.max(0, auctionValue - prop.installmentRemaining);
           S.housing.properties = S.housing.properties.filter(x => x.id !== prop.id);
           if (S.housing.currentHomeId === prop.id) {
             S.housing.currentHomeId = null;
-            S.housing.mode = 'rent';
-            S.housing.currentHomeName = `${S.city} Leased Apartment`;
-            S.housing.monthlyRent = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year);
+            /* Weak27-C: a foreclosed owner with no other home is
+               homeless, not placed in a standard-rent lease he has
+               just proved he cannot pay. The shelter and social
+               housing routes on the Home tab are the way back. */
+            const fallback = S.housing.properties.find(x => x.country === S.country);
+            if (fallback) {
+              S.housing.mode = 'owned'; S.housing.currentHomeId = fallback.id;
+              S.housing.currentHomeName = fallback.name; S.housing.monthlyRent = 0;
+            } else {
+              S.housing.mode = 'homeless';
+              S.housing.currentHomeName = 'No home after foreclosure';
+              S.housing.monthlyRent = 0;
+            }
           }
           if (surplus > 0) walletMove(S, surplus, `Foreclosure auction surplus: ${prop.name}`, 'housing');
           if (shortfall > 0) {
             S.money.loans.push({ id: nextId(S, 'loan'), label: `Foreclosure shortfall: ${prop.name}`, balance: shortfall, monthlyPayment: Math.max(10, Math.round(shortfall / 24)), annualRate: 0.18, remainingMonths: 24, country: S.country, missedMonths: 0 });
           }
-          recordJournal(S, `The lender foreclosed on ${prop.name} after 3 missed instalments and auctioned it for ${formatMoney(auctionValue, S.country)}.${shortfall > 0 ? ` The ${formatMoney(shortfall, S.country)} shortfall became a court debt.` : ''}`, 'money');
+          recordJournal(S, `The lender foreclosed on ${prop.name} after 3 missed instalments and auctioned it for ${formatMoney(auctionValue, S.country)} (modelled ${Math.round(auctionPct * 100)}% of value here).${shortfall > 0 ? ` The ${formatMoney(shortfall, S.country)} shortfall became a court debt.` : ''}${S.housing.mode === 'homeless' ? ' You have no home now; the shelter and social housing routes are on the Home tab.' : ''}`, 'money');
         }
       }
     }
@@ -3110,6 +3125,28 @@ function settleHouseholdMonthRows(S) {
     addHousingPart(summary, `Rent for your home${applied > 0 ? ` (${formatMoney(S.housing.monthlyRent, S.country)} less ${formatMoney(applied, S.country)} repair credit)` : ''}${(rentRecord?.unpaid || 0) > 0 ? `; ${formatMoney(rentRecord.unpaid, S.country)} of the ${formatMoney(S.housing.monthlyRent, S.country)} rent could not be paid and was added to rent arrears` : ''}`, rentCharged);
     summary.rentDue = S.housing.monthlyRent;
     summary.rentArrearsAdded=rentRecord?.unpaid||0;
+  }
+
+  /* Weak27-C: a shelter bed renews month by month at the quoted
+     modelled charge, or the bed is lost; shared-ownership rent on
+     the unowned share is a real monthly housing cost. */
+  if (S.housing.mode === 'homeless' && S.housingDistress?.shelterUntil
+      && (Number(S.year) || 0) * 12 + (Number(S.month) || 1) >= S.housingDistress.shelterUntil) {
+    const bed = Math.max(0, Math.round(Number(S.housingDistress.shelterMonthlyLocal) || 0));
+    if (S.money.cash + netDelta >= bed) {
+      netDelta -= bed;
+      addHousingPart(summary, `Shelter bed, ${S.housingDistress.shelterName || 'emergency shelter'} (modelled)`, bed);
+      S.housingDistress.shelterUntil += 1;
+    } else {
+      S.housingDistress.shelterUntil = 0;
+      S.housing.currentHomeName = 'No home';
+      recordJournal(S, `You could not pay the ${formatMoney(bed, S.country)} modelled shelter charge, so the bed went to someone else. You have no home tonight; the shelter and social housing routes are on the Home tab.`, 'housing');
+    }
+  }
+  for (const p of S.housing.properties || []) {
+    const assoc = p.sharedOwnership && (Number(p.sharedOwnership.sharePct) || 0) < 100
+      ? Math.max(0, Math.round(Number(p.sharedOwnership.assocRentMonthlyLocal) || 0)) : 0;
+    if (assoc > 0) { netDelta -= assoc; addHousingPart(summary, `Shared ownership rent on the unowned share of ${p.name} (modelled)`, assoc); }
   }
 
   /* GAME DESIGN: adult board is paid to a living parent; once both are dead nobody is owed it. */
@@ -3831,11 +3868,19 @@ function settleHouseholdMonthRows(S) {
            made every home reader resolve the evicted flat. */
         S.housing.currentHomeId = null;
         S.housing.currentHomeUnitId = null;
-        if (S.country === S.homeCountry) {
+        const parentAliveHome = !!(S.people[S.relations.fatherId]?.alive || S.people[S.relations.motherId]?.alive);
+        if (S.country === S.homeCountry && parentAliveHome) {
           S.housing.mode = 'parents';
           S.housing.currentHomeName = 'Family Home (After Forcing out)';
           S.housing.monthlyRent = 0;
           recordJournalCapped(S, again ? 'evict_again_lease' : 'evict_first_lease', again ? [`Three more months of unpaid rent, and you lost the lease at ${oldHome}. You went back to family again.`, `Another lease gone for unpaid rent. Family took you back in.`, `The rent was missed again and the lease at ${oldHome} ended.`] : [`After 3 months of unpaid rent, your landlord terminated your lease at ${oldHome}. You packed up and moved back in with family.`], 'money', again ? 3 : 99);
+        } else if (S.country === S.homeCountry && !parentAliveHome) {
+          /* Weak27-C: no living parent means no family home to fall
+             back to; the shelter / social route is the way back. */
+          S.housing.mode = 'homeless';
+          S.housing.currentHomeName = 'No home after forcing out';
+          S.housing.monthlyRent = 0;
+          recordJournalCapped(S, 'evict_no_family', [`After 3 months of unpaid rent, your landlord terminated your lease at ${oldHome}. With no parent alive to take you in, you have no home now; the shelter and social housing routes are on the Home tab.`], 'money', 99);
         } else {
           const sharedRoom = eraLocalCost(cObj.monthlyBasket2026.rentModest * 0.55, S.country, S.year);
           S.housing.currentHomeName = 'Shared Bedspace / Room';
