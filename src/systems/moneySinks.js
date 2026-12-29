@@ -217,6 +217,9 @@ export function applyMoneySinkEffects(S, quote) {
       }
     } else if (line.id === 'charity') {
       S.money.charityGivenTotal = round(num(S.money.charityGivenTotal) + line.amount);
+      /* Weak25-D: the same total the giving card reads back. */
+      if (S.giving && typeof S.giving === 'object')
+        S.giving.totalDonatedLocal = round(num(S.giving.totalDonatedLocal) + line.amount);
     }
   }
   S.money.maintenanceBacklogLocal = round(quote.unpaidMaintenance || 0);

@@ -1329,57 +1329,603 @@ export function setTryingForBaby(S, value, spouseId = null) {
   return { ok: true, msg: 'Paused family planning.' };
 }
 
-/* Adoption / kafala: a child can join the family without a pregnancy.
-   Egypt, Saudi and the UAE use kafala guardianship (the child keeps
-   their own family name); elsewhere it is adoption. The fee is the
-   modelled court/agency cost, quoted and charged as one figure. */
-export function adoptionQuote(S) {
-  const kafala = ['egy', 'sau', 'uae'].includes(S.country);
-  /* Modelled court/agency budget (not a fee quote): private adoption in the USA is five figures; kafala court costs are lower but never a token sum. */
-  const usd2026 = kafala ? 2500 : (S.country==='usa' ? 25000 : 12000);
-  const fee = Math.max(50, Math.round(eraUsdCost(usd2026, S.country, S.year)));
-  return { kafala, fee, word: kafala ? 'kafala guardianship' : 'adoption', modelled:true };
+/* ---- ADOPTION / KAFALA / FOSTERING (weak25-A) ----
+   Before: one tap placed a child the same month, in a homeless life,
+   with no income beyond the fee, single in Egypt/Saudi kafala, with a
+   separated spouse's refusal blocking and an abroad spouse named a
+   parent; a kafala child then counted as a child heir, took the
+   country's nationality on the spot, and fostering did not exist.
+   Now a placement is an application: eligibility first, a modelled
+   assessment wait, the quoted fee paid in two stages that add up to
+   the quote, and a child record that says what the law here made
+   them. Egypt, Saudi and the UAE use kafala guardianship (the child
+   keeps their own family name, is not made a legal child, and does
+   not inherit as a child — a gift or a bequest within the third is
+   the road, modelled); elsewhere adoption makes a legal child who
+   inherits as one. Fostering is temporary care: an allowance comes
+   in monthly, the child keeps their name and family, is no heir,
+   and goes back when the placement ends unless it is converted.
+   Every wait, age floor and fee here is MODELLED game tuning, not a
+   sourced statement of any country's law; the screens say so. */
+export const KAFALA_COUNTRIES = ['egy', 'sau', 'uae'];
+const PLACEMENT_RULES = {
+  egy: { minAge: 25, single: 'woman30', waitMonths: 6, fosterWaitMonths: 3 },
+  sau: { minAge: 25, single: 'woman30', waitMonths: 6, fosterWaitMonths: 3 },
+  uae: { minAge: 25, single: 'woman30', waitMonths: 6, fosterWaitMonths: 3 },
+  deu: { minAge: 25, single: 'yes', waitMonths: 12, fosterWaitMonths: 4 },
+  jpn: { minAge: 25, single: 'yes', waitMonths: 12, fosterWaitMonths: 4 },
+  ind: { minAge: 25, single: 'yes', waitMonths: 12, fosterWaitMonths: 4 },
+  sgp: { minAge: 25, single: 'yes', waitMonths: 12, fosterWaitMonths: 4 },
+  tur: { minAge: 25, singleMinAge: 30, single: 'yes', waitMonths: 9, fosterWaitMonths: 3 },
+  usa: { minAge: 21, single: 'yes', waitMonths: 6, fosterWaitMonths: 3 },
+};
+function placementRules(S) {
+  return PLACEMENT_RULES[S.country]
+    || { minAge: 25, single: 'yes', waitMonths: 9, fosterWaitMonths: 3 };
 }
-export function adoptChild(S) {
-  if (S.player.age < 25) return { ok: false, msg: 'Adoption opens at 25, with a settled home.' };
-  if (S.player.age > 60) return { ok: false, msg: 'Agencies place young children with parents under 60 in this game.' };
-  /* Weak16-A: five children could be placed in one month, one tap each,
-     because a fee was the only gate. A placement is assessed and a new
-     child settles before the next: one placement in 12 months, and no
-     new placement into a home already raising six minors (modelled
-     agency practice, not a sourced rule). */
-  const nowAt = S.year * 12 + S.month;
-  if (Number.isFinite(S.marriage?.lastAdoptionAt) && nowAt - S.marriage.lastAdoptionAt < 12)
-    return { ok: false, msg: `The last placement is still settling. The next assessment opens in ${12 - (nowAt - S.marriage.lastAdoptionAt)} months (modelled).` };
+export function adoptionQuote(S) {
+  const kafala = KAFALA_COUNTRIES.includes(S.country);
+  /* Modelled court/agency budget (not a fee quote): private adoption in the USA is five figures; kafala court costs are lower but never a token sum. */
+  const usd2026 = kafala ? 2500 : (S.country === 'usa' ? 25000 : 12000);
+  const fee = Math.max(50, Math.round(eraUsdCost(usd2026, S.country, S.year)));
+  return { kafala, fee, word: kafala ? 'kafala guardianship' : 'adoption', modelled: true };
+}
+export function fosterQuote(S) {
+  const basket = getCountry(S.country).monthlyBasket2026;
+  const allowance = Math.max(1, Math.round(eraLocalCost(basket.foodChild + basket.utilities * 0.4, S.country, S.year)));
+  const assessmentFee = Math.max(10, Math.round(eraUsdCost(300, S.country, S.year)));
+  return { allowance, assessmentFee, waitMonths: placementRules(S).fosterWaitMonths, modelled: true };
+}
+function coResidentSpouses(S) {
+  return (S.relations.spouseIds || []).map(id => S.people[id])
+    .filter(p => p?.alive && p.residenceCountry === S.country
+      && p.relationshipProgress?.stage !== 'separated' && p.age >= 18);
+}
+function placementBlock(S, kind) {
+  const rules = placementRules(S);
+  const q = adoptionQuote(S);
+  const word = kind === 'foster' ? 'Fostering' : (q.kafala ? 'Kafala guardianship' : 'Adoption');
+  if (S.legal?.jail?.monthsLeft > 0)
+    return `No child is placed with a parent in prison. ${word} waits until you are out (modelled).`;
+  if (['homeless', 'street', 'none'].includes(String(S.housing?.mode || '')))
+    return `You have no home to bring a child to. Get housed first, then apply (modelled assessment).`;
+  if (S.player.age < rules.minAge)
+    return `${word} opens at ${rules.minAge} here, with a settled home (modelled).`;
+  if (S.player.age > 60)
+    return 'Agencies place young children with parents under 60 in this game (modelled).';
+  const spouses = coResidentSpouses(S);
+  const anySpouse = (S.relations.spouseIds || []).map(id => S.people[id]).filter(p => p?.alive);
+  if (kind !== 'foster' && q.kafala && spouses.length === 0
+      && !(S.player.gender === 'f' && S.player.age >= 30))
+    return 'Kafala here is granted to a married couple living together, or to a single woman of 30 or more (modelled). No child is placed outside that.';
+  if (kind !== 'foster' && rules.singleMinAge && spouses.length === 0 && S.player.age < rules.singleMinAge)
+    return `A single applicant here must be ${rules.singleMinAge} or more; a married couple may apply younger (modelled).`;
+  if (anySpouse.length && spouses.length === 0 && kind !== 'foster')
+    return 'Your spouse is not living with you, so a joint placement cannot be assessed. Bring your family together first, or apply when you share a home (modelled).';
+  const reluctant = spouses.find(sp => !spouseMind(S, sp).wantsChildren);
+  if (reluctant)
+    return `${reluctant.firstName} does not want children, so no child is placed with you both.`;
   const minorsAtHome = (S.relations.childIds || [])
     .map(id => S.people[id]).filter(c => c?.alive && c.age < 18).length;
   if (minorsAtHome >= 6)
-    return { ok: false, msg: 'Six children under 18 are already being raised here. No agency places another into this home now (modelled).' };
-  const spouses = (S.relations.spouseIds || []).map(id => S.people[id]).filter(x => x?.alive);
-  const reluctant = spouses.find(sp => !spouseMind(S, sp).wantsChildren);
-  if (reluctant) return { ok: false, msg: `${reluctant.firstName} does not want children, so no child is placed with you both.` };
+    return 'Six children under 18 are already being raised here. No agency places another into this home now (modelled).';
+  /* Support: a job in the home, or cash that covers the fee and six
+     months of the local basket after it. The fee alone is not a plan
+     for raising a child. Modelled. */
+  const basket = getCountry(S.country).monthlyBasket2026;
+  const sixMonths = Math.round(eraLocalCost(
+    (basket.foodAdult + basket.foodChild + basket.utilities + basket.transport) * 6,
+    S.country, S.year));
+  const fee = kind === 'foster' ? fosterQuote(S).assessmentFee : q.fee;
+  const earning = !!(S.career?.employed && S.career?.job)
+    || spouses.some(sp => (sp.career?.monthlyIncomeNative || 0) > 0);
+  if (!earning && S.money.cash < fee + sixMonths)
+    return `The assessment asks how the child will be supported: a job in the home, or ${formatMoney(fee + sixMonths, S.country)} in cash (the fee plus six modelled months of household costs). ${cashHoldWords(S.money.cash, S.country, true)}.`;
+  return '';
+}
+export function placementStanding(S) {
+  normalizeFamilyPlacementRecords(S);
   const q = adoptionQuote(S);
-  if (S.money.cash < q.fee) return { ok: false, msg: `${q.word[0].toUpperCase() + q.word.slice(1)} costs ${formatMoney(q.fee, S.country)} in estimated court and agency fees. ${cashHoldWords(S.money.cash, S.country, true)}.` };
-  const age = randInt(S, 0, 6);
+  const app = S.marriage?.placementApplication || null;
+  const fosterChild = (S.relations.childIds || []).map(id => S.people[id])
+    .find(c => c?.alive && c.adoptionKind === 'foster');
+  const nowAt = S.year * 12 + S.month;
+  return {
+    kafala: q.kafala, word: q.word, fee: q.fee,
+    assessmentFee: Math.round(q.fee * 0.25), completionFee: q.fee - Math.round(q.fee * 0.25),
+    waitMonths: placementRules(S).waitMonths, modelled: true,
+    block: placementBlock(S, 'adopt'),
+    fosterBlock: placementBlock(S, 'foster'),
+    foster: fosterQuote(S),
+    application: app ? { ...app, monthsLeft: Math.max(0, app.readyAt - nowAt),
+      ready: nowAt >= app.readyAt } : null,
+    fosterChild: fosterChild ? { id: fosterChild.id, firstName: fosterChild.firstName,
+      monthsLeft: Math.max(0, (fosterChild.fosterEndsAt || nowAt) - nowAt),
+      allowance: fosterChild.fosterAllowance || 0,
+      placedMonths: nowAt - (fosterChild.fosterPlacedAt || nowAt) } : null,
+    line: q.kafala
+      ? 'Kafala is guardianship, not adoption: the child keeps their own family name, is not made your legal child, and does not inherit from you as a child would (modelled).'
+      : 'Adoption makes the child your legal child, with your family name and a child\'s place in inheritance (modelled).',
+  };
+}
+function placeChildRecord(S, kind, spouses) {
+  const q = adoptionQuote(S);
+  /* Modelled agency practice: the age gap is kept within 45 years, so
+     a 60-year-old is placed an older child, never a baby. */
+  const minAge = Math.max(0, S.player.age - 45);
+  const maxAge = Math.max(minAge, 6);
+  const age = randInt(S, minAge, maxAge);
   const child = createPerson(S, {
-    role: 'child', relationLabel: q.kafala ? 'Child (kafala)' : 'Child (adopted)',
+    role: 'child',
+    relationLabel: kind === 'foster' ? 'Foster child'
+      : q.kafala ? 'Child (kafala)' : 'Child (adopted)',
     age, birthYear: S.year - age,
-    familyName: q.kafala ? undefined : S.player.familyName,
-    nationality: S.country, residenceCountry: S.country, city: S.city,
-    affection: 75, respect: 60, trust: 70
+    /* A placed child's birthday is not the placement day. The month is
+       the child's own, rolled once and recorded. */
+    birthMonth: randInt(S, 1, 12),
+    familyName: kind === 'adopt' && !q.kafala ? S.player.familyName : undefined,
+    /* Kafala and fostering grant no nationality; the child is recorded
+       with the nationality of the country they were placed in only
+       where adoption itself confers it, modelled. */
+    nationality: kind === 'adopt' && !q.kafala ? S.country : (S.homeCountry || S.country),
+    residenceCountry: S.country, city: S.city,
+    affection: 70, respect: 60, trust: 65,
   });
-  child.adopted = true; child.adoptionKind = q.kafala ? 'kafala' : 'adoption';
-  child.adoptedYear = S.year; child.birthMonth = S.month;
-  S.marriage.lastAdoptionAt = S.year * 12 + S.month;
-  child.parentIds = ['player', ...spouses.map(sp => sp.id)];
+  child.adopted = kind === 'adopt';
+  child.adoptionKind = kind === 'foster' ? 'foster' : (q.kafala ? 'kafala' : 'adoption');
+  child.adoptedYear = S.year; child.adoptedMonth = S.month;
+  child.guardianIds = ['player', ...spouses.map(sp => sp.id)];
+  child.parentIds = [...child.guardianIds];
+  child.legalParentIds = kind === 'adopt' && !q.kafala ? [...child.guardianIds] : [];
+  child.inheritsAsChild = kind === 'adopt' && !q.kafala;
   child.householdWith = 'player';
   S.people[child.id] = child;
   S.relations.childIds.push(child.id);
-  walletMove(S, -q.fee, `${q.kafala ? 'Kafala' : 'Adoption'} court and agency fees for ${child.firstName}`, 'family');
+  return child;
+}
+/* One press, three honest states: no application -> apply and pay the
+   assessment stage; application waiting -> say how long; application
+   ready -> complete the placement and pay the rest. The two stages
+   add up to the quoted fee, locked at application. */
+export function adoptChild(S) {
+  normalizeFamilyPlacementRecords(S);
+  const nowAt = S.year * 12 + S.month;
+  const app = S.marriage.placementApplication;
+  if (app && app.kind === 'adopt') {
+    if (nowAt < app.readyAt)
+      return { ok: false, msg: `Your ${app.kafala ? 'kafala' : 'adoption'} application is being assessed. A placement can be completed in ${app.readyAt - nowAt} month${app.readyAt - nowAt === 1 ? '' : 's'} (modelled wait); the assessment fee of ${formatMoney(app.paid, app.country)} is already paid.` };
+    const block = placementBlock(S, 'adopt');
+    if (block) return { ok: false, msg: block };
+    const due = app.fee - app.paid;
+    if (S.money.cash < due)
+      return { ok: false, msg: `Completing the placement costs the remaining ${formatMoney(due, app.country)} of the quoted ${formatMoney(app.fee, app.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+    const spouses = coResidentSpouses(S);
+    const child = placeChildRecord(S, 'adopt', spouses);
+    S.marriage.placementApplication = null;
+    S.marriage.lastAdoptionAt = nowAt;
+    walletMove(S, -due, `${app.kafala ? 'Kafala' : 'Adoption'} court and agency fees for ${child.firstName} (completion)`, 'family');
+    recordJournal(S, app.kafala
+      ? `${child.firstName} joined your family under kafala guardianship, aged ${child.age}. ${child.gender === 'f' ? 'She' : 'He'} keeps the family name ${child.familyName}; you raise ${child.gender === 'f' ? 'her' : 'him'} as your own, and ${child.gender === 'f' ? 'she' : 'he'} does not inherit from you as a child would. Fees were ${formatMoney(app.fee, app.country)} in all (modelled).`
+      : `You adopted ${child.firstName}, aged ${child.age}. ${child.fullName} is your legal ${child.gender === 'f' ? 'daughter' : 'son'} now, with a child's place in inheritance. Fees were ${formatMoney(app.fee, app.country)} in all (modelled).`, 'family');
+    return { ok: true, msg: `${child.firstName} joined your family (${app.kafala ? 'kafala guardianship' : 'adoption'}, ${formatMoney(app.fee, app.country)} in all, modelled).`, child };
+  }
+  if (app)
+    return { ok: false, msg: `A fostering application is already being assessed, ready in ${Math.max(0, app.readyAt - nowAt)} months (modelled). One application at a time.` };
+  if (Number.isFinite(S.marriage?.lastAdoptionAt) && nowAt - S.marriage.lastAdoptionAt < 12)
+    return { ok: false, msg: `The last placement is still settling. The next assessment opens in ${12 - (nowAt - S.marriage.lastAdoptionAt)} months (modelled).` };
+  const block = placementBlock(S, 'adopt');
+  if (block) return { ok: false, msg: block };
+  const st = placementStanding(S);
+  if (S.money.cash < st.assessmentFee)
+    return { ok: false, msg: `${st.word[0].toUpperCase() + st.word.slice(1)} costs ${formatMoney(st.fee, S.country)} in modelled court and agency fees, ${formatMoney(st.assessmentFee, S.country)} of it at application. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  walletMove(S, -st.assessmentFee, `${st.kafala ? 'Kafala' : 'Adoption'} assessment fee (modelled)`, 'family');
+  S.marriage.placementApplication = {
+    kind: 'adopt', kafala: st.kafala, country: S.country,
+    fee: st.fee, paid: st.assessmentFee,
+    appliedAt: nowAt, readyAt: nowAt + st.waitMonths,
+  };
+  recordJournal(S, `You applied for ${st.word}. The assessment takes about ${st.waitMonths} months (modelled); ${formatMoney(st.assessmentFee, S.country)} is paid now and ${formatMoney(st.completionFee, S.country)} completes it, ${formatMoney(st.fee, S.country)} in all.`, 'family');
+  return { ok: true, applied: true, msg: `Application lodged for ${st.word}. Assessment about ${st.waitMonths} months (modelled); ${formatMoney(st.assessmentFee, S.country)} paid, ${formatMoney(st.completionFee, S.country)} to complete.` };
+}
+export function fosterChildAction(S) {
+  normalizeFamilyPlacementRecords(S);
+  const nowAt = S.year * 12 + S.month;
+  const app = S.marriage.placementApplication;
+  if (app && app.kind === 'foster') {
+    if (nowAt < app.readyAt)
+      return { ok: false, msg: `Your fostering assessment is still running. A placement can start in ${app.readyAt - nowAt} month${app.readyAt - nowAt === 1 ? '' : 's'} (modelled wait).` };
+    const block = placementBlock(S, 'foster');
+    if (block) return { ok: false, msg: block };
+    const spouses = coResidentSpouses(S);
+    const child = placeChildRecord(S, 'foster', spouses);
+    const months = randInt(S, 6, 18);
+    child.fosterPlacedAt = nowAt;
+    child.fosterEndsAt = nowAt + months;
+    child.fosterAllowance = app.allowance;
+    S.marriage.placementApplication = null;
+    recordJournal(S, `${child.firstName}, aged ${child.age}, came to live with you as a foster child for about ${months} months (modelled). The allowance is ${formatMoney(app.allowance, app.country)} a month; ${child.gender === 'f' ? 'she' : 'he'} keeps the family name ${child.familyName} and is not your legal child.`, 'family');
+    return { ok: true, msg: `${child.firstName} is placed with you as a foster child for about ${months} months, allowance ${formatMoney(app.allowance, app.country)} a month (modelled).`, child };
+  }
+  if (app)
+    return { ok: false, msg: `An ${app.kafala ? 'kafala' : 'adoption'} application is already being assessed. One application at a time (modelled).` };
+  const st = placementStanding(S);
+  if (st.fosterChild)
+    return { ok: false, msg: `${st.fosterChild.firstName} is already fostered here, with about ${st.fosterChild.monthsLeft} months of the placement left (modelled).` };
+  const block = placementBlock(S, 'foster');
+  if (block) return { ok: false, msg: block };
+  const fq = fosterQuote(S);
+  if (S.money.cash < fq.assessmentFee)
+    return { ok: false, msg: `The fostering assessment costs ${formatMoney(fq.assessmentFee, S.country)} (modelled). ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  walletMove(S, -fq.assessmentFee, 'Fostering assessment fee (modelled)', 'family');
+  S.marriage.placementApplication = {
+    kind: 'foster', kafala: false, country: S.country,
+    fee: fq.assessmentFee, paid: fq.assessmentFee, allowance: fq.allowance,
+    appliedAt: nowAt, readyAt: nowAt + fq.waitMonths,
+  };
+  recordJournal(S, `You applied to foster. The assessment takes about ${fq.waitMonths} months (modelled); the allowance will be ${formatMoney(fq.allowance, S.country)} a month.`, 'family');
+  return { ok: true, applied: true, msg: `Fostering application lodged. Assessment about ${fq.waitMonths} months (modelled), then an allowance of ${formatMoney(fq.allowance, S.country)} a month.` };
+}
+/* A foster placement that has run a year can become permanent where
+   the permanent route itself is open to this household. */
+export function convertFosterPlacement(S) {
+  normalizeFamilyPlacementRecords(S);
+  const nowAt = S.year * 12 + S.month;
+  const child = (S.relations.childIds || []).map(id => S.people[id])
+    .find(c => c?.alive && c.adoptionKind === 'foster');
+  if (!child) return { ok: false, msg: 'No foster child is placed here to convert.' };
+  if (nowAt - (child.fosterPlacedAt || nowAt) < 12)
+    return { ok: false, msg: `${child.firstName} has been with you ${nowAt - (child.fosterPlacedAt || nowAt)} months. A permanent placement is assessed after 12 months together (modelled).` };
+  const block = placementBlock(S, 'adopt');
+  if (block) return { ok: false, msg: block };
+  const q = adoptionQuote(S);
+  if (S.money.cash < q.fee)
+    return { ok: false, msg: `Making the placement permanent costs ${formatMoney(q.fee, S.country)} in modelled fees. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  const spouses = coResidentSpouses(S);
+  child.adopted = true;
+  child.adoptionKind = q.kafala ? 'kafala' : 'adoption';
+  child.relationLabel = q.kafala ? 'Child (kafala)' : 'Child (adopted)';
+  child.adoptedYear = S.year; child.adoptedMonth = S.month;
+  child.guardianIds = ['player', ...spouses.map(sp => sp.id)];
+  child.parentIds = [...child.guardianIds];
+  child.legalParentIds = q.kafala ? [] : [...child.guardianIds];
+  child.inheritsAsChild = !q.kafala;
+  if (!q.kafala) { child.familyName = S.player.familyName; child.fullName = `${child.firstName} ${child.familyName}`; child.nationality = S.country; }
+  delete child.fosterEndsAt; delete child.fosterAllowance;
+  S.marriage.lastAdoptionAt = nowAt;
+  walletMove(S, -q.fee, `${q.kafala ? 'Kafala' : 'Adoption'} fees for ${child.firstName}, converted from fostering (modelled)`, 'family');
   recordJournal(S, q.kafala
-    ? `${child.firstName} joined your family under kafala guardianship, aged ${age}. ${child.gender === 'f' ? 'She' : 'He'} keeps the family name ${child.familyName}; you raise ${child.gender === 'f' ? 'her' : 'him'} as your own. Fees were ${formatMoney(q.fee, S.country)}.`
-    : `You adopted ${child.firstName}, aged ${age}. ${child.fullName} is your ${child.gender === 'f' ? 'daughter' : 'son'} now. Fees were ${formatMoney(q.fee, S.country)}.`, 'family');
-  return { ok: true, msg: `${child.firstName} joined your family (${q.word}, ${formatMoney(q.fee, S.country)}).`, child };
+    ? `${child.firstName}'s foster placement became kafala guardianship. ${child.gender === 'f' ? 'She' : 'He'} keeps the family name ${child.familyName} and does not inherit from you as a child would. Fees were ${formatMoney(q.fee, S.country)} (modelled).`
+    : `You adopted ${child.firstName}, who came to you as a foster child. ${child.fullName} is your legal ${child.gender === 'f' ? 'daughter' : 'son'} now. Fees were ${formatMoney(q.fee, S.country)} (modelled).`, 'family');
+  return { ok: true, msg: `${child.firstName} is now placed permanently (${q.word}, ${formatMoney(q.fee, S.country)} modelled).`, child };
+}
+export function cancelPlacementApplication(S) {
+  normalizeFamilyPlacementRecords(S);
+  const app = S.marriage.placementApplication;
+  if (!app) return { ok: false, msg: 'No placement application is running.' };
+  S.marriage.placementApplication = null;
+  recordJournal(S, `You withdrew the ${app.kind === 'foster' ? 'fostering' : app.kafala ? 'kafala' : 'adoption'} application. The ${formatMoney(app.paid, app.country)} already paid covered the assessment and is not returned (modelled).`, 'family');
+  return { ok: true, msg: `Application withdrawn. The ${formatMoney(app.paid, app.country)} assessment fee is not returned (modelled).` };
+}
+/* Monthly: foster allowance in, foster placement ends on its date,
+   and a ready application is announced once. */
+export function tickFamilyPlacements(S) {
+  normalizeFamilyPlacementRecords(S);
+  const nowAt = S.year * 12 + S.month;
+  const app = S.marriage.placementApplication;
+  if (app && nowAt >= app.readyAt && !app.announced) {
+    app.announced = true;
+    recordJournal(S, app.kind === 'foster'
+      ? 'The fostering assessment is complete. A placement can start now (modelled).'
+      : `The ${app.kafala ? 'kafala' : 'adoption'} assessment is complete. A placement can be completed now for the remaining ${formatMoney(app.fee - app.paid, app.country)} (modelled).`, 'family');
+  }
+  for (const id of [...(S.relations.childIds || [])]) {
+    const child = S.people[id];
+    if (!child?.alive || child.adoptionKind !== 'foster') continue;
+    if (child.fosterAllowance > 0)
+      walletMove(S, child.fosterAllowance, `Fostering allowance for ${child.firstName} (modelled)`, 'family');
+    if (Number.isFinite(child.fosterEndsAt) && nowAt >= child.fosterEndsAt) {
+      child.householdWith = 'agency';
+      child.relationLabel = 'Foster child (placement ended)';
+      S.relations.childIds = S.relations.childIds.filter(x => x !== id);
+      recordJournal(S, `${child.firstName}'s foster placement ended, and ${child.gender === 'f' ? 'she' : 'he'} went back to ${child.gender === 'f' ? 'her' : 'his'} own family and the agency's care, aged ${child.age}. The allowance stops with the placement (modelled).`, 'family');
+    }
+  }
+  tickSurrogacy(S);
+}
+/* Old-save repair: a placed child from before this record existed
+   gets the kind their country and flags prove, the inheritance truth
+   that follows from it, and guardian ids from the parent record.
+   Nothing is invented beyond that; a corrupt application is dropped
+   rather than charged against. */
+export function normalizeFamilyPlacementRecords(S) {
+  if (!S.marriage || typeof S.marriage !== 'object') S.marriage = {};
+  const app = S.marriage.placementApplication;
+  if (app && (typeof app !== 'object' || !['adopt', 'foster'].includes(app.kind)
+      || !Number.isFinite(app.readyAt) || !Number.isFinite(app.fee)
+      || !Number.isFinite(app.paid) || app.paid < 0 || app.paid > app.fee))
+    S.marriage.placementApplication = null;
+  const sg = S.marriage.surrogacy;
+  if (sg && (typeof sg !== 'object' || !['matching', 'pregnant'].includes(sg.stage)
+      || !Number.isFinite(sg.monthsLeft) || !Number.isFinite(sg.totalFee)
+      || !Number.isFinite(sg.paid) || sg.paid < 0 || sg.paid > sg.totalFee))
+    S.marriage.surrogacy = null;
+  for (const child of Object.values(S.people || {})) {
+    if (!child || (child.role !== 'child' && !child.adopted)) continue;
+    if (child.adopted && !child.adoptionKind)
+      child.adoptionKind = KAFALA_COUNTRIES.includes(S.country) ? 'kafala' : 'adoption';
+    if (!child.adoptionKind) continue;
+    if (child.inheritsAsChild == null)
+      child.inheritsAsChild = child.adoptionKind === 'adoption';
+    if (!Array.isArray(child.guardianIds) || !child.guardianIds.length)
+      child.guardianIds = Array.isArray(child.parentIds) && child.parentIds.length
+        ? [...child.parentIds] : ['player'];
+    if (!Array.isArray(child.legalParentIds))
+      child.legalParentIds = child.adoptionKind === 'adoption' ? [...child.guardianIds] : [];
+    if (!Number.isFinite(child.adoptedMonth)) child.adoptedMonth = child.birthMonth || 1;
+    if (child.adoptionKind === 'foster' && !Number.isFinite(child.fosterEndsAt))
+      child.fosterEndsAt = S.year * 12 + S.month + 6;
+  }
+}
+
+/* ---- DONOR AND SURROGACY LEGALITY (weak25-A) ----
+   Before: every country gave the same dead end — "Donor and
+   surrogate routes are not covered" — in Cairo and in California
+   alike, at 47 and at 30. The table below is a MODELLED
+   simplification of each country's stance, labelled as such on
+   screen, never a sourced statement of law: third-party conception
+   is banned in Egypt, Saudi, the UAE and Turkey; surrogacy is
+   banned across most of Europe and in Japan and Singapore while
+   donor conception is allowed there (sperm only in Germany,
+   Switzerland and Japan, modelled); the UK, Canada, Australia, the
+   Netherlands and Brazil allow altruistic surrogacy only; the USA
+   is modelled as commercial where state law allows; India is
+   modelled commercial to 2020 and altruistic-only from 2021.
+   Era gates are modelled clinic availability, like IVF's own. */
+const THIRD_PARTY_RULES = {
+  egy: { donor: 'banned', surrogacy: 'banned' },
+  sau: { donor: 'banned', surrogacy: 'banned' },
+  uae: { donor: 'banned', surrogacy: 'banned' },
+  tur: { donor: 'banned', surrogacy: 'banned' },
+  deu: { donor: 'sperm', surrogacy: 'banned' },
+  che: { donor: 'sperm', surrogacy: 'banned' },
+  jpn: { donor: 'sperm', surrogacy: 'banned' },
+  fra: { donor: 'both', surrogacy: 'banned' },
+  ita: { donor: 'both', surrogacy: 'banned', donorBannedYears: [2004, 2014] },
+  swe: { donor: 'both', surrogacy: 'banned' },
+  sgp: { donor: 'both', surrogacy: 'banned' },
+  gbr: { donor: 'both', surrogacy: 'altruistic', surrogacyFrom: 1985 },
+  can: { donor: 'both', surrogacy: 'altruistic', surrogacyFrom: 1988 },
+  aus: { donor: 'both', surrogacy: 'altruistic', surrogacyFrom: 1988 },
+  nld: { donor: 'both', surrogacy: 'altruistic', surrogacyFrom: 1990 },
+  bra: { donor: 'both', surrogacy: 'altruistic', surrogacyFrom: 1992 },
+  ind: { donor: 'both', surrogacy: 'commercial', surrogacyFrom: 2002, altruisticFrom: 2021 },
+  usa: { donor: 'both', surrogacy: 'commercial', surrogacyFrom: 1980 },
+};
+export function fertilityLegality(S) {
+  const r = THIRD_PARTY_RULES[S.country] || { donor: 'both', surrogacy: 'banned' };
+  const donorBannedNow = r.donor === 'banned'
+    || (r.donorBannedYears && S.year >= r.donorBannedYears[0] && S.year <= r.donorBannedYears[1]);
+  const donorEgg = !donorBannedNow && r.donor === 'both' && S.year >= 1984;
+  const donorSperm = !donorBannedNow && r.donor !== 'banned';
+  let surrogacy = r.surrogacy;
+  if (surrogacy !== 'banned' && S.year < (r.surrogacyFrom || 0)) surrogacy = 'not_yet';
+  if (surrogacy === 'commercial' && r.altruisticFrom && S.year >= r.altruisticFrom)
+    surrogacy = 'altruistic';
+  const country = getCountry(S.country).name;
+  const donorLine = donorBannedNow
+    ? `Donor egg and donor sperm conception are not lawful in ${country} in this game (modelled): treatment here uses the married couple's own egg and sperm only.`
+    : r.donor === 'sperm'
+      ? `Donor sperm conception is allowed in ${country} in this game, donor egg is not (modelled).`
+      : S.year < 1984
+        ? `Donor sperm conception is allowed in ${country} in this game; donor-egg IVF reaches clinics from 1984 (modelled).`
+        : `Donor egg and donor sperm conception are allowed for a married couple in ${country} in this game (modelled).`;
+  const surrogacyLine = surrogacy === 'banned'
+    ? `Surrogacy is not lawful in ${country} in this game (modelled), paid or unpaid.`
+    : surrogacy === 'not_yet'
+      ? `Surrogacy is not a clinic route in ${country} in ${S.year} in this game; it opens from ${r.surrogacyFrom} (modelled).`
+      : surrogacy === 'altruistic'
+        ? `Only altruistic surrogacy is allowed in ${country} in this game (modelled): expenses and legal costs, no fee for the surrogate.`
+        : `Commercial surrogacy is a clinic route in ${country} in this game where state law allows it (modelled).`;
+  return { donorEgg, donorSperm, surrogacy, modelled: true,
+    line: `${donorLine} ${surrogacyLine}` };
+}
+function donorSpouse(S) {
+  const spouses = coResidentSpouses(S).filter(sp => sp.gender !== S.player.gender);
+  return spouses.find(sp => spouseMind(S, sp).wantsChildren) || spouses[0] || null;
+}
+export function donorQuote(S, kind) {
+  const usd2026 = kind === 'donor_egg' ? 28000 : 2500;
+  const fee = Math.max(1, Math.round(eraUsdCost(usd2026, S.country, S.year)));
+  const partner = donorSpouse(S);
+  const motherAge = S.player.gender === 'f' ? S.player.age : (partner?.age ?? 30);
+  const successChance = kind === 'donor_egg' ? 0.45
+    : motherAge < 35 ? 0.15 : motherAge < 38 ? 0.11 : motherAge < 41 ? 0.07 : 0.04;
+  return { kind, fee, successChance, modelled: true };
+}
+export function startDonorCycle(S, kind) {
+  if (!['donor_egg', 'donor_sperm'].includes(kind))
+    return { ok: false, msg: 'Choose a donor egg or donor sperm cycle.' };
+  const legal = fertilityLegality(S);
+  if (kind === 'donor_egg' && !legal.donorEgg)
+    return { ok: false, msg: legal.line };
+  if (kind === 'donor_sperm' && !legal.donorSperm)
+    return { ok: false, msg: legal.line };
+  if (S.player.age < 18) return { ok: false, msg: 'Chance of a baby treatment is available to adults.' };
+  if (S.marriage.pregnancy) return { ok: false, msg: 'Already expecting. No further chance of a baby cycle is needed.' };
+  const partner = donorSpouse(S);
+  if (!partner)
+    return { ok: false, msg: 'This donor route is modelled for a married couple living together, and you have no spouse of the opposite sex at home. Single and same-sex routes are not modelled here.' };
+  if (!spouseMind(S, partner).wantsChildren)
+    return { ok: false, msg: `${partner.firstName} does not want children, so no donor cycle is booked.` };
+  const contra = contraceptionFor(S, partner.id);
+  if (contra?.method === 'sterilisation')
+    return { ok: false, msg: 'Sterilisation was permanent, so the clinic cannot help this couple conceive.' };
+  if (contra)
+    return { ok: false, msg: `A contraception decision is recorded with ${partner.firstName}. End it under Relationships & Marriage before a clinic cycle.` };
+  const motherId = S.player.gender === 'f' ? 'player' : partner.id;
+  const motherAge = S.player.gender === 'f' ? S.player.age : partner.age;
+  const cap = kind === 'donor_egg' ? 50 : 46;
+  if (motherAge >= cap)
+    return { ok: false, msg: kind === 'donor_egg'
+      ? 'Donor-egg cycles are modelled only below age 50 for the mother who carries the pregnancy.'
+      : 'Donor-sperm cycles with her own eggs are covered only below age 46.' };
+  const recoveryLeft = motherRecoveryMonthsLeft(S, motherId);
+  if (recoveryLeft > 0)
+    return { ok: false, msg: `Still recovering from the last birth. A cycle can start again in ${recoveryLeft} month${recoveryLeft === 1 ? '' : 's'}.` };
+  if (S.medical?.lastFertilityCycleYear === S.year && S.medical?.lastFertilityCycleMonth === S.month)
+    return { ok: false, msg: 'Wait until next month before another chance of a baby cycle.' };
+  const q = donorQuote(S, kind);
+  if (S.money.cash < q.fee)
+    return { ok: false, msg: `A ${kind === 'donor_egg' ? 'donor-egg IVF' : 'donor-sperm'} cycle costs ${formatMoney(q.fee, S.country)} (modelled). ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  S.medical.lastFertilityCycleYear = S.year; S.medical.lastFertilityCycleMonth = S.month;
+  walletMove(S, -q.fee, `${kind === 'donor_egg' ? 'Donor-egg IVF' : 'Donor-sperm'} cycle (modelled fee)`, 'medical');
+  if (chance(S, q.successChance)) {
+    const started = startPregnancy(S, motherId, { twinChance: 0.08, donorEgg: kind === 'donor_egg', conceptionRoute: kind });
+    if (started.ok) {
+      recordJournal(S, `Joyful news from the clinic. The ${kind === 'donor_egg' ? 'donor-egg IVF' : 'donor-sperm'} cycle worked; a baby is due in 9 months. The child will be recorded as yours and ${partner.firstName}'s legal child (modelled).`, 'milestone');
+      return { ok: true, msg: `${kind === 'donor_egg' ? 'Donor-egg IVF' : 'Donor-sperm cycle'} succeeded: expecting in 9 months!` };
+    }
+  }
+  recordJournal(S, `Completed a ${kind === 'donor_egg' ? 'donor-egg IVF' : 'donor-sperm'} cycle for ${formatMoney(q.fee, S.country)} (modelled); no pregnancy this cycle.`, 'health');
+  return { ok: true, msg: 'Donor cycle completed. No pregnancy this cycle.' };
+}
+export function surrogacyQuote(S) {
+  const legal = fertilityLegality(S);
+  const partner = donorSpouse(S);
+  const motherAge = S.player.gender === 'f' ? S.player.age : (partner?.age ?? 30);
+  const donorEgg = motherAge >= 46;
+  const usd2026 = legal.surrogacy === 'commercial' ? 120000 : 45000;
+  const totalFee = Math.max(1, Math.round(eraUsdCost(usd2026 + (donorEgg ? 15000 : 0), S.country, S.year)));
+  const stages = [Math.round(totalFee * 0.25), Math.round(totalFee * 0.5)];
+  stages.push(totalFee - stages[0] - stages[1]);
+  return { kind: legal.surrogacy, totalFee, stages, donorEgg,
+    matchingMonths: legal.surrogacy === 'commercial' ? 6 : 12,
+    pregnancyMonths: 9, modelled: true, legality: legal };
+}
+export function surrogacyStanding(S) {
+  normalizeFamilyPlacementRecords(S);
+  const q = surrogacyQuote(S);
+  const rec = S.marriage?.surrogacy || null;
+  return { ...q, record: rec ? { ...rec } : null,
+    line: rec
+      ? `Surrogacy (${rec.kind}, modelled): ${rec.stage === 'matching' ? 'matching with a surrogate' : 'the surrogate is pregnant'}, about ${rec.monthsLeft} months to the next stage; ${formatMoney(rec.paid, rec.country)} of ${formatMoney(rec.totalFee, rec.country)} paid.`
+      : q.legality.line };
+}
+export function startSurrogacy(S) {
+  normalizeFamilyPlacementRecords(S);
+  const legal = fertilityLegality(S);
+  if (!['altruistic', 'commercial'].includes(legal.surrogacy))
+    return { ok: false, msg: legal.line };
+  if (S.marriage.surrogacy)
+    return { ok: false, msg: surrogacyStanding(S).line };
+  if (S.marriage.pregnancy)
+    return { ok: false, msg: 'Already expecting. No surrogacy arrangement is opened beside a pregnancy.' };
+  if (S.legal?.jail?.monthsLeft > 0)
+    return { ok: false, msg: 'No surrogacy arrangement is opened from prison (modelled).' };
+  if (['homeless', 'street', 'none'].includes(String(S.housing?.mode || '')))
+    return { ok: false, msg: 'You have no home to bring a baby to. Get housed first (modelled).' };
+  const partner = donorSpouse(S);
+  if (!partner)
+    return { ok: false, msg: 'Surrogacy here is modelled for a married couple living together, and you have no spouse of the opposite sex at home. Single and same-sex routes are not modelled here.' };
+  if (!spouseMind(S, partner).wantsChildren)
+    return { ok: false, msg: `${partner.firstName} does not want children, so no surrogacy arrangement is opened.` };
+  if (S.player.age < 25 || S.player.age > 55 || partner.age > 55)
+    return { ok: false, msg: 'Clinics here open surrogacy for intended parents aged 25 to 55 (modelled).' };
+  const q = surrogacyQuote(S);
+  if (q.donorEgg && !legal.donorEgg)
+    return { ok: false, msg: `At the intended mother's age this arrangement needs a donor egg as well. ${legal.line}` };
+  if (S.money.cash < q.stages[0])
+    return { ok: false, msg: `${q.kind === 'commercial' ? 'Commercial' : 'Altruistic'} surrogacy costs ${formatMoney(q.totalFee, S.country)} in all (modelled), ${formatMoney(q.stages[0], S.country)} of it at signing. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  walletMove(S, -q.stages[0], `Surrogacy arrangement signed (${q.kind}, modelled first stage)`, 'medical');
+  S.marriage.surrogacy = {
+    stage: 'matching', kind: q.kind, country: S.country, spouseId: partner.id,
+    donorEgg: q.donorEgg, totalFee: q.totalFee, stages: q.stages,
+    paid: q.stages[0], monthsLeft: q.matchingMonths,
+    startedAt: S.year * 12 + S.month,
+  };
+  recordJournal(S, `You and ${partner.firstName} signed a ${q.kind} surrogacy arrangement${q.donorEgg ? ' with a donor egg' : ''}. Matching takes about ${q.matchingMonths} months, then a 9-month pregnancy (modelled); ${formatMoney(q.stages[0], S.country)} is paid of ${formatMoney(q.totalFee, S.country)} in all.`, 'family');
+  return { ok: true, msg: `Surrogacy arrangement signed (${q.kind}, modelled). Matching about ${q.matchingMonths} months; ${formatMoney(q.stages[0], S.country)} paid of ${formatMoney(q.totalFee, S.country)}.` };
+}
+export function cancelSurrogacy(S) {
+  normalizeFamilyPlacementRecords(S);
+  const rec = S.marriage.surrogacy;
+  if (!rec) return { ok: false, msg: 'No surrogacy arrangement is running.' };
+  if (rec.stage === 'pregnant')
+    return { ok: false, msg: 'The surrogate is pregnant. This arrangement cannot be cancelled now (modelled).' };
+  S.marriage.surrogacy = null;
+  recordJournal(S, `You ended the surrogacy arrangement before a pregnancy. The ${formatMoney(rec.paid, rec.country)} already paid covered matching and legal work and is not returned (modelled).`, 'family');
+  return { ok: true, msg: `Surrogacy arrangement ended. The ${formatMoney(rec.paid, rec.country)} already paid is not returned (modelled).` };
+}
+function tickSurrogacy(S) {
+  const rec = S.marriage?.surrogacy;
+  if (!rec) return;
+  const partner = S.people[rec.spouseId];
+  const partnerOk = partner?.alive && partner.residenceCountry === S.country
+    && partner.relationshipProgress?.stage !== 'separated';
+  if (!partnerOk || S.country !== rec.country) {
+    if (!rec.pausedJournalAt || S.year * 12 + S.month - rec.pausedJournalAt >= 12) {
+      rec.pausedJournalAt = S.year * 12 + S.month;
+      recordJournal(S, 'The surrogacy arrangement is paused: it continues when you and your spouse are living together in the country where it was signed (modelled).', 'family');
+    }
+    return;
+  }
+  rec.monthsLeft -= 1;
+  if (rec.monthsLeft > 0) return;
+  if (rec.stage === 'matching') {
+    const due = rec.stages[1];
+    if (S.money.cash < due) {
+      rec.monthsLeft = 1;
+      if (!rec.pausedJournalAt || S.year * 12 + S.month - rec.pausedJournalAt >= 12) {
+        rec.pausedJournalAt = S.year * 12 + S.month;
+        recordJournal(S, `A surrogate is matched, but the next stage costs ${formatMoney(due, rec.country)} (modelled) and cash does not cover it. The arrangement waits, and nothing more is charged until it does.`, 'family');
+      }
+      return;
+    }
+    walletMove(S, -due, `Surrogacy pregnancy stage (${rec.kind}, modelled)`, 'medical');
+    rec.paid += due;
+    rec.stage = 'pregnant';
+    rec.monthsLeft = 9;
+    recordJournal(S, `The surrogate is pregnant. The baby is due in 9 months; ${formatMoney(rec.paid, rec.country)} of ${formatMoney(rec.totalFee, rec.country)} is paid (modelled).`, 'milestone');
+    return;
+  }
+  const due = rec.totalFee - rec.paid;
+  if (S.money.cash < due) {
+    rec.monthsLeft = 1;
+    if (!rec.pausedJournalAt || S.year * 12 + S.month - rec.pausedJournalAt >= 12) {
+      rec.pausedJournalAt = S.year * 12 + S.month;
+      recordJournal(S, `The baby is due, but the final stage costs ${formatMoney(due, rec.country)} (modelled) and cash does not cover it. The parentage stage waits until it does; no further charge is made meanwhile.`, 'family');
+    }
+    return;
+  }
+  walletMove(S, -due, `Surrogacy birth and parentage stage (${rec.kind}, modelled)`, 'medical');
+  rec.paid += due;
+  S.marriage.surrogacy = null;
+  const surname = S.player.gender === 'm' ? S.player.familyName : partner.familyName;
+  const citizenships = childCitizenshipsAtBirth({
+    birthCountry: S.country,
+    parentCitizenships: S.legal.citizenships,
+    otherParentCitizenships: Array.isArray(partner.citizenships) ? partner.citizenships : [],
+    parentResidencyKind: S.legal.residency.kind,
+  });
+  const baby = createPerson(S, {
+    gender: chance(S, 0.5) ? 'm' : 'f',
+    familyName: surname, age: 0, birthYear: S.year, birthMonth: S.month,
+    role: 'child', relationLabel: 'Child (surrogacy)',
+    nationality: citizenships[0] || S.homeCountry, citizenships,
+    residenceCountry: S.country, city: S.city,
+    affection: 85, trust: 80, respect: 70,
+  });
+  baby.parentIds = ['player', partner.id];
+  baby.guardianIds = ['player', partner.id];
+  baby.legalParentIds = ['player', partner.id];
+  baby.inheritsAsChild = true;
+  baby.conceptionRoute = rec.donorEgg ? 'surrogacy_donor_egg' : 'surrogacy';
+  baby.householdWith = 'player';
+  inheritNewborn(baby, [{ ...S.player, gender: S.player.gender }, partner], S.country);
+  S.people[baby.id] = baby;
+  S.relations.childIds.push(baby.id);
+  S.marriage.lastBirthByMother = S.marriage.lastBirthByMother || {};
+  recordJournal(S, `Your ${baby.gender === 'f' ? 'daughter' : 'son'} ${baby.fullName} was born through the ${rec.kind} surrogacy arrangement, and the parentage order records you and ${partner.firstName} as the legal parents (modelled). ${formatMoney(rec.totalFee, rec.country)} was paid in all.`, 'milestone');
 }
 
 export function cycleHouseholdSplit(S) {
@@ -1444,7 +1990,8 @@ export function startPregnancy(S, motherId, opts = {}) {
   const mother = motherId === 'player' ? S.player : S.people[motherId];
   if (!mother || mother.alive === false || mother.gender !== 'f') return { ok: false, msg: 'No mother ready for a pregnancy.' };
   if (mother.age < 18) return { ok: false, msg: 'A pregnancy opens at 18.' };
-  if (mother.age >= 46) return { ok: false, msg: 'From 46, no baby with her own eggs.' };
+  if (mother.age >= 46 && !opts.donorEgg) return { ok: false, msg: 'From 46, no baby with her own eggs.' };
+  if (mother.age >= 50) return { ok: false, msg: 'A pregnancy is modelled only below age 50.' };
   const left = motherRecoveryMonthsLeft(S, motherId);
   if (left > 0) return { ok: false, msg: `Still recovering from the last birth. The chance starts again in ${left} month${left === 1 ? '' : 's'}.` };
   const familyPartner=motherId&&motherId!=='player'?S.people[motherId]:S.relations.spouseIds.map(id=>S.people[id]).find(p=>p?.alive&&p.gender!==S.player.gender);
@@ -1463,7 +2010,8 @@ export function startPregnancy(S, motherId, opts = {}) {
        Modelled: about 15 in 1,000 natural pregnancies; the clinic passes
        its own higher chance. */
     babyCount: opts.babyCount || (chance(S, opts.twinChance ?? 0.015) ? 2 : 1),
-    coupleId: couple ? couple.id : null
+    coupleId: couple ? couple.id : null,
+    conceptionRoute: opts.conceptionRoute || 'natural'
   };
   return { ok: true };
 }
@@ -2042,6 +2590,7 @@ export function maybeNpcRelationshipOpportunity(S) {
 
 /* Monthly Pregnancy, Birth (with Jus Soli vs Jus Sanguinis Citizenship Logic!) & Marital Health */
 export function tickMarriageAndFamilyMonthly(S) {
+  tickFamilyPlacements(S);
   tickEngagementConsent(S);
   maybeNpcRelationshipOpportunity(S);
   tickCourtship(S);

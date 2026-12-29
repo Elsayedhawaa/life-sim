@@ -11,6 +11,7 @@
    ========================================================================== */
 
 import { hashSeed, clamp } from '../core/rng.js';
+import { noteHabitUse } from './habitDependence.js';
 import { recordJournalCapped, recordJournal, walletMove, wealthClassOf, privateHealthCoverActive } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { convertCurrency, priceFactor, liraDenominationFactor } from '../data/economy.js';
@@ -1004,7 +1005,7 @@ const AGING_SIGNS = [
         effect: (st) => {
           st.player.vitals.health = clamp(st.player.vitals.health + 1);
           st.player.vitals.stress = clamp(st.player.vitals.stress - 2);
-          recordJournalCapped(st, 'painkillers', [`You keep painkillers in the cupboard for bad knee days. They help the pain, not the cause.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
+          noteHabitUse(st, 'painkillers'); recordJournalCapped(st, 'painkillers', [`You keep painkillers in the cupboard for bad knee days. They help the pain, not the cause.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
         }
       },
       {

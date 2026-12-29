@@ -166,6 +166,12 @@ import {
   setContraception,
   setPregnancyCareRoute,
   adoptChild,
+  fosterChildAction,
+  convertFosterPlacement,
+  cancelPlacementApplication,
+  startDonorCycle,
+  startSurrogacy,
+  cancelSurrogacy,
   cycleHouseholdSplit
 } from './systems/marriageFamilyEngine.js';
 import {
@@ -324,21 +330,21 @@ import {
   closeCreditCard,
   requestCardLimitIncrease,
   investInMarketAsset,
-  liquidateMarketAsset,
+  liquidateMarketAsset, moveCryptoCustody,
   sendInternationalRemittance, remittanceQuote,
   payAnnualZakat,
   sitExamOrLicensingBoard,
   applyGermanChancenkarte,
   undergoSurgeryOrFertility,
   takeVacationOrPilgrimage,
-  doDailyActivity, joinLeisureSubscription, cancelLeisureSubscription,
+  doDailyActivity, joinLeisureSubscription, cancelLeisureSubscription, startRecovery,
   launchCivilLawsuit,
   commitRiskyCrime,
   takeSideOrStudentGig,
   joinGamiyaCircle,
   registerProfessionalSyndicate,
   enrollPostgraduateProgram,
-  growCreatorOrExpertChannel, castVote, castAbsenteeVote, registerCreatorPaper, runLocalCampaign,
+  growCreatorOrExpertChannel, castVote, castAbsenteeVote, registerCreatorPaper, runLocalCampaign, runCampaign, resignOffice,
   adoptCompanionPet,
   chooseOldAgeCare,
   feedPet,
@@ -360,6 +366,7 @@ import {
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
 import { startApprenticeship } from './systems/tradesPostgrad.js';
+import { donateToCharity, foundFoundation, addToFoundation, volunteerShift } from './systems/givingLife.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS, sellOffPlan, resolveBuildDelay } from './systems/propertyDev.js';
 import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket, launchOnline, takeOnlineDown, setAdsLevel, addScoLane, growFloor, buildNewFloor } from './systems/supermarketBusiness.js';
 import { repairGearLot, replaceGearLot } from './systems/supermarketGear.js';
@@ -1857,7 +1864,12 @@ if (typeof document !== 'undefined') {
     }
 
     if (action === 'run-campaign') {
-      handleActionResult(runLocalCampaign(S));
+      handleActionResult(runCampaign(S, btn.dataset.level || 'council'));
+      return;
+    }
+
+    if (action === 'resign-office') {
+      handleActionResult(resignOffice(S));
       return;
     }
 
@@ -2133,6 +2145,30 @@ if (typeof document !== 'undefined') {
 
     if (action === 'adopt-child') {
       handleActionResult(adoptChild(S));
+      return;
+    }
+    if (action === 'foster-child') {
+      handleActionResult(fosterChildAction(S));
+      return;
+    }
+    if (action === 'convert-foster') {
+      handleActionResult(convertFosterPlacement(S));
+      return;
+    }
+    if (action === 'cancel-placement') {
+      handleActionResult(cancelPlacementApplication(S));
+      return;
+    }
+    if (action === 'donor-cycle') {
+      handleActionResult(startDonorCycle(S, btn.dataset.kind));
+      return;
+    }
+    if (action === 'start-surrogacy') {
+      handleActionResult(startSurrogacy(S));
+      return;
+    }
+    if (action === 'cancel-surrogacy') {
+      handleActionResult(cancelSurrogacy(S));
       return;
     }
 
@@ -3013,6 +3049,13 @@ if (typeof document !== 'undefined') {
       handleActionResult(joinLeisureSubscription(S, btn.dataset.kind));
       return;
     }
+    if (action === 'start-recovery') {
+      /* Weak25-B: the button carries the printed quote; the press
+         refuses if the price moved since the panel rendered. */
+      handleActionResult(startRecovery(S, btn.dataset.kind,
+        btn.dataset.cost === '' ? null : Number(btn.dataset.cost)));
+      return;
+    }
     if (action === 'cancel-leisure') {
       /* Weak15-D/16-B: a recurring membership can be cancelled; the
          charge stops from the next settlement. */
@@ -3133,6 +3176,31 @@ if (typeof document !== 'undefined') {
 
     if (action === 'sell-asset') {
       handleActionResult(liquidateMarketAsset(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'crypto-custody') {
+      handleActionResult(moveCryptoCustody(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'donate-charity') {
+      handleActionResult(donateToCharity(S, btn.dataset.id, Number(btn.dataset.amt || 0)));
+      return;
+    }
+
+    if (action === 'volunteer-shift') {
+      handleActionResult(volunteerShift(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'found-foundation') {
+      handleActionResult(foundFoundation(S, btn.dataset.id, Number(btn.dataset.amt || 0) || null));
+      return;
+    }
+
+    if (action === 'foundation-add') {
+      handleActionResult(addToFoundation(S, Number(btn.dataset.amt || 0)));
       return;
     }
 
