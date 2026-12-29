@@ -77,7 +77,7 @@ const dec = await import('../src/systems/businessDecisions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2994 /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
+assert.equal(probes.length, 3101 /* weak25-prep repin: 2994 -> 3101, +107 weak25 probes, measured 3101 total 3099 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   'leverage-cafe-settled|sau|2025',
@@ -108,7 +108,7 @@ assert.equal(leaf.homeNameFor({ housing: { currentHomeName: 'Family Home', evict
   'Family Home (After Forcing out)', 'leaf adds the suffix only from the record');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/homeWording.js'), 'utf8')),
   'homeWording leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8529 /* weak24-on-main repin: 8550 -> 8529 measured */ /* weak23-on-main repin: 8551 -> 8550 measured */ /* weak22-on-main repin: 8517 -> 8551 measured */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8643 /* weak25 gate repin 2026-12-29: 8625 -> 8643 measured, markets-by-kind fold + placement action const net +18 */ /* weak25-prep repin: 8529 -> 8625 measured, weak25 A-D views additions net +96 */ /* weak24-on-main repin: 8550 -> 8529 measured */ /* weak23-on-main repin: 8551 -> 8550 measured */ /* weak22-on-main repin: 8517 -> 8551 measured */,
   'views.js is 8529 lines after weak23 (wc -l measured)');
 
 /* ---- UI sweep ---- */
@@ -271,7 +271,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1380, `1380 renders swept, got ${renders}`);
-assert.equal(buttons, 52872 /* weak23-on-main repin: 52289 -> 52872 measured */ /* weak22-on-main repin: 52382 -> 52289 measured */, `52872 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 53894 /* weak25 gate repin 2026-12-29: 52872 -> 53894 measured, weak25 rendered controls net (adoption/fostering, recovery, office ladder, crypto custody, giving card) */ /* weak23-on-main repin: 52289 -> 52872 measured */ /* weak22-on-main repin: 52382 -> 52289 measured */, `53894 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1030, `1030 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

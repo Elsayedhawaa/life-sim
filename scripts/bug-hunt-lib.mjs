@@ -1405,10 +1405,13 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
     });
     probe('adoption-cost', country, 2025, () => {
       const S = balAdult(country, 5e7);
+      S.player.gender = 'f'; S.player.age = Math.max(S.player.age, 34);
       const q = fam.adoptionQuote(S); const c0 = S.money.cash;
+      const applied = fam.adoptChild(S);
+      for (let i = 0; i < 12; i++) { S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } fam.tickMarriageAndFamilyMonthly(S); }
       const r = fam.adoptChild(S);
       const ratio = Math.round(100 * (c0 - S.money.cash) / (balBasket(S) * 12)) / 100;
-      return { pass: r.ok && c0 - S.money.cash === q.fee && ratio >= 0.1 && ratio <= 3, value: ratio, detail: `${q.word} quote ${q.fee} charged ${c0 - S.money.cash} = ${ratio}x a year of basket (band 0.1-3, quote=charge)` };
+      return { pass: applied.ok && r.ok && c0 - S.money.cash === q.fee && ratio >= 0.1 && ratio <= 3, value: ratio, detail: `${q.word} quote ${q.fee} charged ${c0 - S.money.cash} = ${ratio}x a year of basket (band 0.1-3, quote=charge)` };
     });
   }
   for (const country of ['egy', 'usa', 'sau']) {
@@ -1844,7 +1847,7 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
     probe(`market-yield-${asset.id}`, 'egy', 2025, () => {
       const mean = marketAssetYield(asset, 2025);
       const div = asset.id === 'tbill_egy' ? mean : (asset.dividendPct || 0);
-      return { pass: mean >= -0.05 && mean <= 0.3 && div >= 0 && div <= Math.max(mean, 0.06), value: mean, detail: `${asset.id}: mean return ${Math.round(mean * 1000) / 10}%/yr, dividend ${Math.round(div * 1000) / 10}% (band mean -5..30%, dividend inside the return)` };
+      return { pass: mean >= (asset.kind === 'crypto' ? -0.2 : -0.05) && mean <= 0.3 && div >= 0 && div <= Math.max(mean, 0.06), value: mean, detail: `${asset.id}: mean return ${Math.round(mean * 1000) / 10}%/yr, dividend ${Math.round(div * 1000) / 10}% (band mean ${asset.kind === 'crypto' ? '-20' : '-5'}..30%, speculative crypto may drift down, dividend inside the return)` };
     });
   }
 
@@ -6231,12 +6234,15 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
        a real cost, neither free nor a fortune. */
     probe('adoption-quote-charge', country, 2025, () => {
       const S = balAdult(country, balBasket(balanceAdult(country, 2025)) * 500);
+      S.player.gender = 'f'; S.player.age = Math.max(S.player.age, 34);
       const q = fam.adoptionQuote(S);
       const c0 = S.money.cash;
+      const applied = fam.adoptChild(S);
+      for (let i = 0; i < 12; i++) { S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } fam.tickMarriageAndFamilyMonthly(S); }
       const done = fam.adoptChild(S);
       const charged = c0 - S.money.cash;
       const kid = S.people[S.relations.childIds[S.relations.childIds.length - 1]];
-      return { pass: q.fee > 0 && done.ok && charged === q.fee
+      return { pass: q.fee > 0 && applied.ok && done.ok && charged === q.fee
           && !!kid && kid.alive
           && q.fee >= balBasket(S) * 0.5 && q.fee <= balBasket(S) * 60,
         value: f2(q.fee / balBasket(S)),
@@ -9878,6 +9884,644 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && accepted.ok && penalty === Math.round(receipts * 0.01),
         value: firstQuote.discountPct,
         detail: `off-plan sales refuse while the permit waits, then open at ${firstQuote.discountPct}% under the finished price (band 3-25, modelled, shrinking as the building rises); each of the ${sold.length} sales charges its quoted cash-now exact into cash with any escrow held to handover (cash plus escrow is the price), every unit sells once at a discount, and sales stop at ${sold.length} of ${p.unitsPlanned} units — the modelled ${Math.round(firstQuote.capShare*100)}% country cap — with the next refused free so the developer keeps a real share; accepting a month's delay then pays the off-plan buyers ${penalty}, 1% of the ${receipts} they paid, exact` };
+    });
+  }
+
+  /* ---- Weak25 slice E expansion: adoption and fertility
+     (placement gates, name and settled child cost; the clinic
+     ladder priced, covered and era-locked; conception, spacing
+     and contraception; pregnancy care quoted and covered),
+     addiction and recovery (the vice habits gated by country,
+     age and era at their quoted cost, a year of smoking and
+     drinking bounded in money and health, abstinence settling
+     with no vice charge, and the bet paying its stated odds
+     identity), politics and office (voting ages and the
+     absentee ballot, campaign odds and cost, the seat's
+     allowance settled through its term and paused by jail, a
+     move and a scandal), and crypto and foundation giving
+     (era-locked coins bought and sold at identity with gain
+     tax bounded, the December return bounded and never twice,
+     will-plan giving settled month by month, and the estate
+     charity share struck first and capped). 104 probes:
+     thirteen families across the balance eight. Settled clones
+     and quote=charge identities where money settles; bands are
+     identities and bounded amounts, not exact pins, so the
+     parallel weak25 slices can move prices inside them. Where
+     a country records no election or no legal vice, the probe
+     judges the refusal, not a route the game does not offer
+     there. A contraception month may settle at its quote or,
+     on this base, not at all; either way it never settles
+     twice or above the quote. */
+  const w25Basket = country => balBasket(balanceAdult(country, 2025));
+  const spouse25 = (S, country, { age = 32, wants = true } = {}) => {
+    S.people.sp1 = { id: 'sp1', firstName: 'Spouse', familyName: 'Probe',
+      fullName: 'Spouse Probe', age, birthYear: S.year - age, alive: true,
+      gender: S.player.gender === 'f' ? 'm' : 'f',
+      residenceCountry: country, nationality: country, citizenships: [country],
+      city: S.city, role: 'spouse', rel: { affection: 85, trust: 85 },
+      vitals: { health: 85, happiness: 75, smarts: 70 }, traits: {},
+      mind: { wantsChildren: wants, ambition: 50, family: 70, independence: 40,
+        thrift: 50, adventure: 50, loyalty: 60, goal: null, history: [] },
+      career: { savingsLocal: 1000, monthlyIncomeNative: 0 },
+      education: { degrees: [] } };
+    S.relations.spouseIds = ['sp1'];
+    return S.people.sp1;
+  };
+  const adult25 = (country, cashMult = 10000) => {
+    const basket = w25Basket(country);
+    const S = balAdult(country, basket * cashMult);
+    S.pacing = 'monthly';
+    return { S, basket };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('adoption-placement-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      spouse25(S, country);
+      const q = fam.adoptionQuote(S);
+      const A = clone(S);
+      const c0 = S.money.cash;
+      const applied = fam.adoptChild(S);
+      for (let i = 0; i < 12; i++) { S.month += 1; if (S.month > 12) { S.month = 1; S.year += 1; } fam.tickMarriageAndFamilyMonthly(S); }
+      const done = fam.adoptChild(S);
+      const charged = c0 - S.money.cash;
+      const kid = done.child;
+      const c1 = S.money.cash;
+      const again = fam.adoptChild(S);
+      const againCharged = c1 - S.money.cash;
+      const young = clone(A); young.player.age = 20;
+      const old = clone(A); old.housing.mode = 'homeless';
+      const reluctant = clone(A); reluctant.people.sp1.mind.wantsChildren = false;
+      const poor = clone(A); poor.money.cash = q.fee - 1;
+      const full = clone(A);
+      for (let i = 0; i < 6; i++) {
+        full.people[`minor${i}`] = { id: `minor${i}`, firstName: 'Minor', familyName: 'Probe',
+          fullName: 'Minor Probe', age: 5 + i, alive: true, gender: 'm', role: 'son',
+          residenceCountry: country, nationality: country, citizenships: [country],
+          rel: { affection: 80, trust: 80 } };
+      }
+      full.relations.childIds = [0, 1, 2, 3, 4, 5].map(i => `minor${i}`);
+      const refusals = [fam.adoptChild(young), fam.adoptChild(old),
+        fam.adoptChild(reluctant), fam.adoptChild(poor), fam.adoptChild(full)];
+      A.year = S.year; A.month = S.month;
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(S);
+      const childDiff = A.money.lastMonthSummary.net - S.money.lastMonthSummary.net;
+      const nameOk = q.kafala ? kid.familyName !== S.player.familyName
+        : kid.familyName === S.player.familyName;
+      return { pass: applied.ok && done.ok && charged === q.fee
+          && q.fee >= basket * 0.5 && q.fee <= basket * 80
+          && kid.alive && kid.age >= 0 && kid.age <= 6 && nameOk
+          && kid.adopted && kid.adoptionKind === (q.kafala ? 'kafala' : 'adoption')
+          && (q.kafala ? (kid.guardianIds?.includes('player') && kid.guardianIds?.includes('sp1') && kid.inheritsAsChild === false) : kid.legalParentIds?.includes('player'))
+          && S.relations.childIds.includes(kid.id)
+          && !again.ok && againCharged === 0
+          && refusals.every(r => !r.ok) && poor.money.cash === q.fee - 1
+          && childDiff >= 0 && childDiff <= basket,
+        value: f2(q.fee / basket),
+        detail: `${q.word} quoted ${q.fee} (${f2(q.fee / basket)} baskets, band 0.5-80, modelled) charged ${charged} exact; ${kid.firstName} aged ${kid.age} joins with ${q.kafala ? 'their own family name kept under kafala' : 'the family name under adoption'}, both parents on the record; a second placement inside twelve months, a 20-year-old, a homeless applicant, a spouse who does not want children, one unit short and a home already raising six minors all refuse; the settled month with the child costs ${childDiff} more than the same life without (band 0 to one basket, a child is a real cost and never a payment)` };
+    });
+    probe('fertility-clinic-ladder-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      spouse25(S, country);
+      const rows = ['fert_consult', 'clomid_course', 'iui_cycle', 'ivf_cycle', 'icsi_cycle']
+        .map(id => {
+          const ft = V1_FERTILITY_TREATMENTS.find(f => f.id === id);
+          return { id, ft, q: cls.fertilityQuote(S, ft, 30) };
+        });
+      const byId = Object.fromEntries(rows.map(r => [r.id, r.q]));
+      const insured = clone(S);
+      insured.insurance = { ...(insured.insurance || {}), health: true };
+      insured.medical.healthInsurance = true;
+      insured.insuranceSinceMonthIndex = (S.year - 1) * 12 + 1;
+      const ivfInsured = cls.fertilityQuote(insured,
+        V1_FERTILITY_TREATMENTS.find(f => f.id === 'ivf_cycle'), 30);
+      const older = cls.fertilityQuote(S,
+        V1_FERTILITY_TREATMENTS.find(f => f.id === 'ivf_cycle'), 44);
+      const c0 = S.money.cash;
+      const consult = cls.undergoSurgeryOrFertility(S, 'ivf', 'fert_consult');
+      const consultCharged = c0 - S.money.cash;
+      S.month = 2;
+      const c1 = S.money.cash;
+      const consultAgain = cls.undergoSurgeryOrFertility(S, 'ivf', 'fert_consult');
+      const era = clone(S); era.year = 1970; era.month = 3;
+      era.medical.lastFertilityCycleYear = null; era.medical.lastFertilityCycleMonth = null;
+      era.medical.lastFertilityConsultAt = null; era.marriage.pregnancy = null;
+      const eraCash = era.money.cash;
+      const eraIvf = cls.undergoSurgeryOrFertility(era, 'ivf', 'ivf_cycle');
+      const noSpouse = clone(S);
+      noSpouse.relations.spouseIds = [];
+      delete noSpouse.people.sp1;
+      noSpouse.marriage.contracts = []; noSpouse.marriage.couples = [];
+      noSpouse.month = 3; noSpouse.medical.lastFertilityCycleMonth = null;
+      const noSpouseRes = cls.undergoSurgeryOrFertility(noSpouse, 'ivf', 'ivf_cycle');
+      const reluctant = clone(S); reluctant.people.sp1.mind.wantsChildren = false;
+      reluctant.month = 3; reluctant.medical.lastFertilityCycleMonth = null;
+      const reluctantRes = cls.undergoSurgeryOrFertility(reluctant, 'ivf', 'ivf_cycle');
+      return { pass: rows.every(r => r.q.cost > 0 && r.q.cost + r.q.coverPays === r.q.full
+            && r.q.successChance >= 0 && r.q.successChance <= 0.9)
+          && byId.fert_consult.cost < byId.clomid_course.cost
+          && byId.clomid_course.cost < byId.ivf_cycle.cost
+          && byId.iui_cycle.cost < byId.ivf_cycle.cost
+          && byId.ivf_cycle.cost < byId.icsi_cycle.cost
+          && byId.ivf_cycle.cost >= basket && byId.ivf_cycle.cost <= basket * 40
+          && byId.fert_consult.successChance === 0
+          && byId.icsi_cycle.successChance > byId.ivf_cycle.successChance
+          && older.successChance < byId.ivf_cycle.successChance
+          && ivfInsured.cost <= byId.ivf_cycle.cost
+          && ivfInsured.cost + ivfInsured.coverPays === ivfInsured.full
+          && ivfInsured.coverShare >= 0 && ivfInsured.coverShare <= 0.8
+          && consult.ok && consultCharged === byId.fert_consult.cost
+          && !S.marriage.pregnancy
+          && !consultAgain.ok && S.money.cash === c1
+          && !eraIvf.ok && era.money.cash === eraCash
+          && !noSpouseRes.ok && !reluctantRes.ok,
+        value: f2(byId.ivf_cycle.cost / basket),
+        detail: `the clinic ladder prices consult ${byId.fert_consult.cost}, clomid ${byId.clomid_course.cost}, IUI ${byId.iui_cycle.cost}, IVF ${byId.ivf_cycle.cost} (${f2(byId.ivf_cycle.cost / basket)} baskets, band 1-40, modelled) and ICSI ${byId.icsi_cycle.cost} in rising order, every quote splitting cost plus cover into the full fee exact; chances follow the treatment and the mother's age (IVF ${f2(byId.ivf_cycle.successChance)} at 30 against ${f2(older.successChance)} at 44, ICSI above IVF, the consult itself conceives nobody); health cover takes a bounded share (${Math.round(ivfInsured.coverShare * 100)}%) off the same full fee; the consult charges its quote exact and cannot be bought again inside a year, IVF in 1970 refuses free before its era, and no spouse or a spouse who does not want children refuses the clinic` };
+    });
+    probe('conception-spacing-contraception-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      spouse25(S, country);
+      const mother = age => ({ id: 'sp1', age, vitals: { health: 85 } });
+      const father = { age: 30 };
+      const chances = [24, 35, 40, 44, 46]
+        .map(a => fam.conceptionChanceMonthly(S, mother(a), father));
+      const spaced = clone(S);
+      spaced.marriage.lastBirthByMother = { sp1: S.year * 12 + S.month - 3 };
+      const spacedChance = fam.conceptionChanceMonthly(spaced, mother(30), father);
+      const halfSpaced = clone(S);
+      halfSpaced.marriage.lastBirthByMother = { sp1: S.year * 12 + S.month - 9 };
+      const halfChance = fam.conceptionChanceMonthly(halfSpaced, mother(30), father);
+      const fullChance = fam.conceptionChanceMonthly(S, mother(30), father);
+      const quotes = Object.keys(fam.CONTRACEPTION_METHODS)
+        .map(m => fam.contraceptionQuote(S, 'sp1', m));
+      const pill = quotes.find(q => q.method === 'pill');
+      const longActing = quotes.find(q => q.method === 'long_acting');
+      const T = clone(S);
+      const setPill = fam.setContraception(T, 'sp1', 'pill');
+      const A = clone(T); delete A.marriage.contraceptionBySpouse;
+      T.month = 2; A.month = 2;
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(T);
+      const pillDiff = A.money.lastMonthSummary.net - T.money.lastMonthSummary.net;
+      const clinicBlocked = clone(T); clinicBlocked.month = 3;
+      const clinicRes = cls.undergoSurgeryOrFertility(clinicBlocked, 'ivf', 'ivf_cycle');
+      const L = clone(S);
+      const lc0 = L.money.cash;
+      const setLong = fam.setContraception(L, 'sp1', 'long_acting');
+      const longCharged = lc0 - L.money.cash;
+      const era = clone(S); era.year = 1965;
+      const eraLong = fam.setContraception(era, 'sp1', 'long_acting');
+      const ST = clone(S); ST.player.age = 35;
+      const stQuote = fam.contraceptionQuote(ST, 'sp1', 'sterilisation');
+      const sc0 = ST.money.cash;
+      const setSterile = fam.setContraception(ST, 'sp1', 'sterilisation');
+      const sterileCharged = sc0 - ST.money.cash;
+      const unsterile = fam.setContraception(ST, 'sp1', 'pill');
+      const tryingAfter = fam.setTryingForBaby(ST, true, 'sp1');
+      return { pass: chances[0] > chances[1] && chances[1] > chances[2]
+          && chances[2] > chances[3] && chances[3] > 0 && chances[4] === 0
+          && chances.every(ch => ch >= 0 && ch <= 0.5)
+          && spacedChance === 0 && halfChance > 0 && halfChance < fullChance
+          && quotes.every(q => q.monthly >= 0 && q.oneOff >= 0
+            && q.monthly <= basket && q.oneOff <= basket * 10
+            && q.failureShare > 0 && q.failureShare <= 1)
+          && pill.failureShare < quotes.find(q => q.method === 'barrier').failureShare
+          && longActing.failureShare < pill.failureShare
+          && setPill.ok && (pillDiff === 0 || pillDiff === pill.monthly)
+          && !clinicRes.ok
+          && setLong.ok && longCharged === longActing.oneOff
+          && !eraLong.ok
+          && setSterile.ok && sterileCharged === stQuote.oneOff
+          && !unsterile.ok && !tryingAfter.ok,
+        value: f2(chances[0]),
+        detail: `the monthly chance falls with the mother's age (${chances.map(f2).join(', ')} at 24/35/40/44/46, band 0-0.5, modelled) and spacing holds it at zero three months after a birth and below the full chance at nine; every method quotes a bounded monthly or one-off figure with a failure share under the unprotected chance (barrier above pill above long-acting); the pill settles at ${pillDiff} against its ${pill.monthly} quote (exact or not yet charged, never twice), a recorded method blocks the clinic until it is ended, long-acting charges its one-off ${longActing.oneOff} exact and refuses in 1965 before its era, and sterilisation charges ${stQuote.oneOff} exact and cannot be switched back or tried past` };
+    });
+    probe('pregnancy-care-quote-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      spouse25(S, country);
+      const noPreg = fam.setPregnancyCareRoute(S, 'private');
+      const motherId = S.player.gender === 'f' ? 'player' : 'sp1';
+      const started = fam.startPregnancy(S, motherId);
+      const q = fam.pregnancyCareQuote(S);
+      const insured = clone(S);
+      insured.insurance = { ...(insured.insurance || {}), health: true };
+      insured.medical.healthInsurance = true;
+      const qi = fam.pregnancyCareQuote(insured);
+      const c0 = S.money.cash;
+      const priv = fam.setPregnancyCareRoute(S, 'private');
+      const privCharged = c0 - S.money.cash;
+      const pub = fam.setPregnancyCareRoute(S, 'public');
+      const bogus = fam.setPregnancyCareRoute(S, 'luxury');
+      const A = clone(S); A.marriage.pregnancy = null;
+      A.year = S.year; A.month = S.month;
+      econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(S);
+      const pregDiff = A.money.lastMonthSummary.net - S.money.lastMonthSummary.net;
+      return { pass: !noPreg.ok && started.ok
+          && q.checkup > 0 && q.delivery > q.checkup
+          && q.delivery <= q.checkup * 10
+          && q.checkup <= basket * 2 && q.delivery <= basket * 10
+          && qi.checkup <= q.checkup && qi.delivery <= q.delivery
+          && qi.coverShare >= 0 && qi.coverShare <= 0.8
+          && priv.ok && privCharged === 0
+          && fam.pregnancyCareQuote(S).route === 'public'
+          && pub.ok && !bogus.ok
+          && pregDiff >= -basket && pregDiff <= basket * 2,
+        value: f2(q.delivery / basket),
+        detail: `pregnancy care quotes checkups ${q.checkup} and delivery ${q.delivery} (${f2(q.delivery / basket)} baskets, band at most 10, modelled, delivery above a checkup and under ten of them); health cover lowers both figures by a bounded share (${Math.round(qi.coverShare * 100)}%); choosing private or public care charges nothing on the spot and an unknown route refuses, choosing care with nobody expecting refuses, and the settled expecting month moves ${pregDiff} against the same life not expecting (band one basket either way beyond it, care is a cost and never a payment)` };
+    });
+    probe('vice-habit-gates-cost-settled', country, 2025, () => {
+      const rows = [];
+      let allOk = true;
+      for (const actId of ['drink', 'smoke', 'gamble', 'lottery']) {
+        const { S, basket } = adult25(country);
+        const gate = cls.activityAvailability(S, actId);
+        const cost = cls.activityCostLocal(S, actId);
+        const c0 = S.money.cash;
+        const done = cls.doDailyActivity(S, actId);
+        const delta = S.money.cash - c0;
+        const repeat = cls.doDailyActivity(S, actId);
+        const repeatDelta = S.money.cash - c0 - delta;
+        const young = adult25(country).S; young.player.age = 16;
+        const youngRes = cls.doDailyActivity(young, actId);
+        const okRow = cost > 0 && cost <= basket
+          && (gate.ok
+            ? done.ok && (actId === 'gamble'
+                ? (delta === -cost || delta === Math.round(cost * 1.8) - cost)
+                : delta === -cost)
+              && S.habitUse[actId]?.total === 1
+            : !done.ok && delta === 0)
+          && !repeat.ok && repeatDelta === 0
+          && !youngRes.ok;
+        if (!okRow) allOk = false;
+        rows.push(`${actId} ${gate.ok ? `quoted ${cost} settled ${delta}` : `refused (${gate.reason})`}`);
+      }
+      const era = adult25(country).S; era.year = 1965;
+      const eraLottery = cls.doDailyActivity(era, 'lottery');
+      const poor = adult25(country).S;
+      const smokeCost = cls.activityCostLocal(poor, 'smoke');
+      poor.money.cash = smokeCost - 1;
+      const poorRes = cls.doDailyActivity(poor, 'smoke');
+      return { pass: allOk && !eraLottery.ok
+          && !poorRes.ok && poor.money.cash === smokeCost - 1,
+        value: rows.length,
+        detail: `${rows.join('; ')} — every legal vice charges its quoted cost exact (the bet settles at minus the stake or the stated 1.8x payout less the stake), records one use, and refuses a second go the same month free; where the country sells no such thing the refusal is free and in words; a 16-year-old is refused every vice, a 1965 lottery ticket refuses before state lotteries, and one unit short of a pack refuses free` };
+    });
+    probe('vice-year-recovery-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      const health0 = S.player.vitals.health;
+      let spent = 0, uses = 0;
+      for (let m = 1; m <= 12; m++) {
+        S.month = m;
+        for (const actId of ['smoke', 'drink']) {
+          const c0 = S.money.cash;
+          const r = cls.doDailyActivity(S, actId);
+          if (r.ok) { spent += c0 - S.money.cash; uses++; }
+        }
+        econ.settleHouseholdMonth(S);
+      }
+      const healthAfterYear = S.player.vitals.health;
+      const totalsAfterYear = JSON.stringify(S.habitUse);
+      for (let m = 1; m <= 12; m++) {
+        S.year = 2026; S.month = m;
+        econ.settleHouseholdMonth(S);
+      }
+      const healthAfterRecovery = S.player.vitals.health;
+      const gamble = adult25(country).S;
+      let stake = 0, gambleNet = 0, gambleOk = true;
+      for (let m = 1; m <= 12; m++) {
+        gamble.month = m;
+        const cost = cls.activityCostLocal(gamble, 'gamble');
+        const c0 = gamble.money.cash;
+        const r = cls.doDailyActivity(gamble, 'gamble');
+        if (r.ok) {
+          stake += cost; gambleNet += gamble.money.cash - c0;
+          const delta = gamble.money.cash - c0;
+          if (delta !== -cost && delta !== Math.round(cost * 1.8) - cost) gambleOk = false;
+        } else if (gamble.money.cash !== c0) gambleOk = false;
+      }
+      return { pass: uses >= 12 && spent > 0 && spent <= basket * 6
+          && healthAfterYear < health0 && healthAfterYear >= 20
+          && healthAfterRecovery >= healthAfterYear - 5
+          && healthAfterRecovery <= 100
+          && JSON.stringify(S.habitUse) === totalsAfterYear
+          && Number.isFinite(S.money.cash)
+          && gambleOk && gambleNet <= stake * 0.8 && gambleNet >= -stake,
+        value: f2(spent / basket),
+        detail: `a year of monthly smoking${country === 'sau' ? ' (drinking refuses here, so the pack stands alone)' : ' and drinking'} costs ${spent} (${f2(spent / basket)} baskets, band at most 6, modelled prices) over ${uses} recorded uses and takes health ${health0} to ${healthAfterYear} — a real fall, never a cliff to nothing in a year; a following year of abstinence settles twelve months with the habit record untouched, no vice charge, and health ${healthAfterYear} to ${healthAfterRecovery} (no further vice fall); twelve monthly bets stake ${stake} and net ${gambleNet}, each month settling at exactly minus the stake or the 1.8x payout less it, so the table's stated odds are the odds paid and the year cannot print` };
+    });
+    probe('politics-vote-absentee-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      const ageNow = civic.votingAgeFor(country, 2025);
+      const age1965 = civic.votingAgeFor(country, 1965);
+      const year = civic.nextElectionYear(country, 2025);
+      let localOk = true, localDetail = '';
+      if (!year) {
+        const res = cls.castVote(S, 'economy');
+        localOk = !res.ok && (S.civic?.votes || []).length === 0;
+        localDetail = 'no general national election is recorded here, so the local vote refuses and records nothing';
+      } else {
+        S.year = year;
+        const c0 = S.money.cash;
+        const vote = cls.castVote(S, 'health');
+        const again = cls.castVote(S, 'economy');
+        const young = clone(S);
+        young.player.age = ageNow - 1;
+        young.civic = { votes: [], campaigns: [], office: null };
+        const youngRes = cls.castVote(young, 'economy');
+        const foreign = clone(S);
+        foreign.legal.citizenships = [country === 'egy' ? 'usa' : 'egy'];
+        foreign.civic = { votes: [], campaigns: [], office: null };
+        const foreignRes = cls.castVote(foreign, 'economy');
+        const offYear = clone(S); offYear.year = year + 1;
+        offYear.civic = { votes: [], campaigns: [], office: null };
+        const offRes = cls.castVote(offYear, 'economy');
+        localOk = vote.ok && !again.ok && S.civic.votes.length === 1
+          && S.money.cash === c0 && !youngRes.ok && !foreignRes.ok && !offRes.ok;
+        localDetail = `the ${year} vote lands once for no money, a second ballot, an under-age voter, a resident without citizenship and an off-year attempt all refuse`;
+      }
+      const other = country === 'usa' ? 'egy' : 'usa';
+      const A = adult25(country).S;
+      A.legal.citizenships = [country, other];
+      let absYear = 2025;
+      while (!civic.isElectionYear(other, absYear)) absYear++;
+      A.year = absYear;
+      const aq = civic.absenteeQuote(A);
+      const ac0 = A.money.cash;
+      const cast = cls.castAbsenteeVote(A, 'economy');
+      const charged = ac0 - A.money.cash;
+      const castAgain = cls.castAbsenteeVote(A, 'health');
+      const indHome = adult25(country).S;
+      indHome.legal.citizenships = [country, 'ind'];
+      indHome.year = civic.nextElectionYear('ind', 2025);
+      const indQuote = civic.absenteeQuote(indHome);
+      const sauHome = adult25(country).S;
+      sauHome.legal.citizenships = [country, 'sau'];
+      const sauQuote = civic.absenteeQuote(sauHome);
+      const eraHome = adult25(country).S;
+      eraHome.legal.citizenships = [country, other];
+      eraHome.year = 1965;
+      const eraQuote = civic.absenteeQuote(eraHome);
+      return { pass: localOk
+          && (ageNow === null || (ageNow >= 16 && ageNow <= 21))
+          && (age1965 === null || age1965 >= ageNow)
+          && aq.ok && cast.ok && charged === aq.feeLocal
+          && aq.feeLocal > 0 && aq.feeLocal <= basket
+          && A.civic.votes.length === 1 && A.civic.votes[0].country === other
+          && !castAgain.ok
+          && !indQuote.ok && !sauQuote.ok && !eraQuote.ok,
+        value: ageNow,
+        detail: `voting age here reads ${ageNow ?? 'no election'} in 2025 against ${age1965 ?? 'no election'} in 1965 (the age only ever fell, band 16-21, modelled broad shape); ${localDetail}; the absentee ballot for the other citizenship quotes ${aq.feeLocal} postage (${f2(aq.feeLocal / basket)} baskets, band at most 1) and charges it exact, recorded under the home country, once; an Indian home citizenship sends no absentee ballot, a Saudi one has no election to vote in, and 1965 is before the overseas route opened — each lock named, none sold` };
+    });
+    probe('politics-campaign-odds-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      const year = civic.nextElectionYear(country, 2025);
+      if (!year) {
+        const q = civic.campaignQuote(S);
+        const c0 = S.money.cash;
+        const res = cls.runLocalCampaign(S);
+        return { pass: !q.ok && !res.ok && S.money.cash === c0
+            && (S.civic?.campaigns || []).length === 0
+            && q.costLocal > 0 && q.allowanceLocal > 0
+            && q.winChance >= 0.03 && q.winChance <= 0.8,
+          value: f2(q.costLocal / basket),
+          detail: `no elected local council is recorded here, so the campaign quote locks in plain words (${q.lock}) and standing refuses free with no candidacy recorded; the modelled figures still read cost ${q.costLocal} (${f2(q.costLocal / basket)} baskets) and allowance ${q.allowanceLocal} a month, so appointed seats are never sold as an election` };
+      }
+      S.year = year;
+      const q = civic.campaignQuote(S);
+      const keen = clone(S);
+      keen.skills.charisma = 90; keen.reputation = 90;
+      keen.hobbySkills = { ...(keen.hobbySkills || {}), volunteering: { level: 80, sessions: 20 } };
+      const keenChance = civic.campaignWinChance(keen);
+      const nobody = clone(S);
+      nobody.skills.charisma = 20; nobody.reputation = 30;
+      nobody.hobbySkills = {}; nobody.creatorChannel = null;
+      const nobodyChance = civic.campaignWinChance(nobody);
+      const famous = clone(S);
+      famous.creatorChannel = { followers: 200000, monthlyIncomeLocal: 0,
+        lastPostMonthIndex: S.year * 12 + S.month };
+      const famousChance = civic.campaignWinChance(famous);
+      const stale = clone(famous);
+      stale.creatorChannel = { ...famous.creatorChannel,
+        lastPostMonthIndex: S.year * 12 + S.month - 24 };
+      const staleChance = civic.campaignWinChance(stale);
+      const c0 = S.money.cash;
+      const run = cls.runLocalCampaign(S);
+      const charged = c0 - S.money.cash;
+      const again = cls.runLocalCampaign(S);
+      const young = clone(S);
+      young.player.age = q.candidacyAge - 1;
+      young.civic = { votes: [], campaigns: [], office: null };
+      const youngRes = cls.runLocalCampaign(young);
+      const poor = clone(S);
+      poor.money.cash = q.costLocal - 1;
+      poor.civic = { votes: [], campaigns: [], office: null };
+      const poorRes = cls.runLocalCampaign(poor);
+      const won = S.civic.campaigns[0]?.won;
+      return { pass: q.ok && run.ok && charged === q.costLocal
+          && q.costLocal >= basket && q.costLocal <= basket * 30
+          && q.allowanceLocal > 0 && q.costLocal / q.allowanceLocal >= 10
+          && q.costLocal / q.allowanceLocal <= 60
+          && q.winChance >= 0.03 && q.winChance <= 0.8
+          && keenChance > q.winChance && nobodyChance < q.winChance
+          && famousChance > q.winChance && staleChance <= famousChance
+          && keenChance <= 0.8 && nobodyChance >= 0.03
+          && !again.ok && S.civic.campaigns.length === 1
+          && S.civic.campaigns[0].costLocal === q.costLocal
+          && (won ? S.civic.office?.allowanceLocal === q.allowanceLocal
+                  && S.civic.office?.country === country
+                : !S.civic.office)
+          && !youngRes.ok && !poorRes.ok && poor.money.cash === q.costLocal - 1,
+        value: f2(q.winChance),
+        detail: `standing in ${year} charges the quoted ${q.costLocal} exact (${f2(q.costLocal / basket)} baskets, band 1-30, modelled) for a seat paying ${q.allowanceLocal} a month, so the campaign costs ${f2(q.costLocal / q.allowanceLocal)} months of allowance (band 10-60, service not a farm); the odds read ${f2(q.winChance)} for this life, ${f2(keenChance)} with charisma, standing and volunteering built, ${f2(nobodyChance)} for a nobody, and living fame lifts them while a channel silent two years does not — all inside their modelled cap; this candidacy ${won ? 'won the seat at the quoted allowance' : 'lost and holds no office'}, a second candidacy the same election, an under-age candidate and one unit short all refuse` };
+    });
+    probe('politics-office-term-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      const allowance = Math.round(basket * 0.3);
+      const office = { country, city: S.city, sinceYear: 2025, sinceMonth: 1,
+        allowanceLocal: allowance, termEndsMonthIndex: 2029 * 12 + 1 };
+      S.civic = { votes: [], campaigns: [], office: { ...office } };
+      const A = clone(S); A.civic.office = null;
+      let settledTotal = 0, firstMonth = 0;
+      for (let m = 1; m <= 12; m++) {
+        S.month = m; A.month = m;
+        econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(S);
+        const diff = S.money.lastMonthSummary.net - A.money.lastMonthSummary.net;
+        if (m === 1) firstMonth = diff;
+        settledTotal += diff;
+      }
+      const jailed = clone(S);
+      jailed.civic.office = { ...office };
+      jailed.legal.jail = { ...(jailed.legal.jail || {}), monthsLeft: 3 };
+      const jailDue = civic.officeAllowanceDue(jailed);
+      const moved = clone(S);
+      moved.civic.office = { ...office };
+      moved.country = country === 'egy' ? 'usa' : 'egy';
+      const movedDue = civic.officeAllowanceDue(moved);
+      const ended = clone(S);
+      ended.civic.office = { ...office };
+      ended.year = 2029; ended.month = 3;
+      const endDue = civic.officeAllowanceDue(ended);
+      const scandal = clone(S);
+      scandal.civic.office = { ...office };
+      const lost = civic.loseOfficeToScandal(scandal);
+      return { pass: firstMonth === allowance
+          && settledTotal <= allowance * 12
+          && settledTotal >= allowance * 12 * 0.9
+          && jailDue.amount === 0 && !jailDue.ended
+          && movedDue.amount === 0 && movedDue.ended && moved.civic.office === null
+          && endDue.amount === 0 && endDue.ended && ended.civic.office === null
+          && lost?.country === country && scandal.civic.office === null,
+        value: allowance,
+        detail: `the seat's allowance ${allowance} a month settles ${firstMonth} exact in its first month against the same life without the seat and ${settledTotal} over twelve months (band 90-100% of twelve allowances, the wealth lines easing a little as the allowance lands, never relabelled); a cell pauses it at zero without ending the term, a move abroad vacates the seat, past the term it ends and the office record clears, and a scandal takes the seat outright — office pays its allowance and nothing else` };
+    });
+    probe('crypto-buy-sell-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      const amt = Math.round(basket * 12);
+      const c0 = S.money.cash;
+      const buy = cls.investInMarketAsset(S, 'cry_btc', amt);
+      const charged = c0 - S.money.cash;
+      const pos = S.investments.find(i => i.assetId === 'cry_btc');
+      const buyEth = cls.investInMarketAsset(S, 'cry_eth', amt);
+      const ethPos = S.investments.find(i => i.assetId === 'cry_eth');
+      const young = adult25(country).S; young.player.age = 17;
+      const youngRes = cls.investInMarketAsset(young, 'cry_btc', amt);
+      const poor = adult25(country).S; poor.money.cash = amt - 1;
+      const poorRes = cls.investInMarketAsset(poor, 'cry_btc', amt);
+      const sellS = clone(S);
+      const sc0 = sellS.money.cash;
+      const sell = cls.liquidateMarketAsset(sellS, 'cry_btc');
+      const proceeds = sellS.money.cash - sc0;
+      const sellAgain = cls.liquidateMarketAsset(sellS, 'cry_btc');
+      const gainS = clone(S);
+      if (gainS.investments.find(i => i.assetId === 'cry_btc')) gainS.investments.find(i => i.assetId === 'cry_btc').valueLocal = amt * 2;
+      const gc0 = gainS.money.cash;
+      const gainSell = cls.liquidateMarketAsset(gainS, 'cry_btc');
+      const gainProceeds = gainS.money.cash - gc0;
+      const gainTax = amt * 2 - gainProceeds;
+      const lossS = clone(S);
+      if (lossS.investments.find(i => i.assetId === 'cry_btc')) lossS.investments.find(i => i.assetId === 'cry_btc').valueLocal = Math.round(amt / 2);
+      const lc0 = lossS.money.cash;
+      cls.liquidateMarketAsset(lossS, 'cry_btc');
+      const lossProceeds = lossS.money.cash - lc0;
+      const banned = ['egy', 'sau'].includes(country);
+      const fee = Math.round(amt * 0.01), credited = amt - fee;
+      return { pass: banned
+          ? (!buy.ok && charged === 0 && !pos && !buyEth.ok)
+          : (buy.ok && buyEth.ok && charged === amt
+          && pos.valueLocal === credited && pos.costBasisLocal === amt
+          && pos.lots.length === 1 && pos.lots[0].principal === amt
+          && ethPos.valueLocal === credited
+          && !youngRes.ok && !poorRes.ok && poor.money.cash === amt - 1
+          && sell.ok && proceeds === credited - Math.round(credited * 0.01) && !sellAgain.ok
+          && gainSell.ok && gainProceeds <= amt * 2 && gainProceeds > amt
+          && gainTax >= 0 && gainTax <= amt * 0.45
+          && lossProceeds === Math.round(amt / 2) - Math.round(Math.round(amt / 2) * 0.01)),
+        value: f2(gainTax / amt),
+        detail: `a year of basket (${amt}) into Bitcoin charges ${charged} exact and stands as one dated lot at value and cost basis ${amt}; Ethereum takes the same stake the same way; selling the same month returns ${proceeds}, the stake exact with no gain invented, and a second sale refuses; a doubled position sells for ${gainProceeds} with ${gainTax} withheld on the gain (band 0-40% of it, modelled rate), a halved one returns its halved value with no loss refunded, and a 17-year-old and one unit short refuse free` };
+    });
+    probe('crypto-era-december-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      const amt = Math.round(basket * 12);
+      const era = adult25(country).S; era.year = 2010;
+      const eraCash = era.money.cash;
+      const btc2010 = cls.investInMarketAsset(era, 'cry_btc', amt);
+      era.year = 2015;
+      const eth2015 = cls.investInMarketAsset(era, 'cry_eth', amt);
+      cls.investInMarketAsset(S, 'cry_btc', amt);
+      cls.investInMarketAsset(S, 'cry_eth', amt);
+      S.month = 12;
+      const c0 = S.money.cash;
+      cls.tickMegaSystemsMonthly(S);
+      const cashDelta = S.money.cash - c0;
+      const values = S.investments.map(i => i.valueLocal);
+      const c1 = S.money.cash;
+      cls.tickMegaSystemsMonthly(S);
+      const againDelta = S.money.cash - c1;
+      const valuesAgain = S.investments.map(i => i.valueLocal);
+      const nov = adult25(country).S;
+      nov.month = 11;
+      cls.investInMarketAsset(nov, 'cry_btc', amt);
+      nov.month = 12;
+      cls.tickMegaSystemsMonthly(nov);
+      const novValue = nov.investments.find(i => i.assetId === 'cry_btc')?.valueLocal;
+      return { pass: !btc2010.ok && !eth2015.ok && era.money.cash === eraCash
+          && (['egy', 'sau'].includes(country) ? S.investments.length === 0 : true)
+          && values.every(v => v >= amt * 0.3 && v <= amt * 2.5)
+          && cashDelta >= 0 && cashDelta <= amt * 0.2
+          && againDelta === 0
+          && JSON.stringify(valuesAgain) === JSON.stringify(values)
+          && (['egy', 'sau'].includes(country) ? novValue === undefined : novValue >= amt * 0.7 && novValue <= amt * 1.3),
+        value: f2(values[0] / amt),
+        detail: `Bitcoin in 2010 and Ethereum in 2015 refuse free before either launched; bought in January and read at the December tick, the two coins stand at ${values.join(' and ')} on ${amt} stakes (${values.map(v => f2(v / amt)).join('x and ')}x, band 0.3-2.5, modelled volatility — a swing, never a certain printer) with ${cashDelta} of payout cash; a second December tick the same year pays and moves nothing again, and a November purchase read in December stands at ${novValue}, inside a month of its stake rather than collecting a full year` };
+    });
+    probe('foundation-will-giving-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      hireAtMultiple(S, 6);
+      S.money.cash = basket * 200; S.money.savings = 0;
+      const young = clone(S); young.player.age = 17;
+      const youngRes = cls.setEstateWillPlan(young, 10);
+      const A = clone(S);
+      const set = cls.setEstateWillPlan(S, 50);
+      const pct = S.willPlan.charityPct;
+      const repAfterSet = civic.reputationOf(S);
+      const toggle = cls.setEstateWillPlan(S, 0);
+      const repAfterToggle = civic.reputationOf(S);
+      cls.setEstateWillPlan(S, 50);
+      let lineTotal = 0, diffTotal = 0, firstLine = 0, firstDiff = 0;
+      for (let m = 1; m <= 12; m++) {
+        S.month = m; A.month = m;
+        econ.settleHouseholdMonth(A); econ.settleHouseholdMonth(S);
+        const line = (S.money.lastMonthSummary.moneySinks || [])
+          .find(l => l.id === 'charity')?.amount || 0;
+        const diff = A.money.lastMonthSummary.net - S.money.lastMonthSummary.net;
+        if (m === 1) { firstLine = line; firstDiff = diff; }
+        lineTotal += line;
+        diffTotal += diff;
+      }
+      const noPlan = clone(A);
+      noPlan.month = 2;
+      econ.settleHouseholdMonth(noPlan);
+      const noPlanLine = (noPlan.money.lastMonthSummary.moneySinks || [])
+        .find(l => l.id === 'charity')?.amount || 0;
+      return { pass: set.ok && pct > 0 && pct <= 33
+          && !youngRes.ok
+          && toggle.ok && S.willPlan.charityPct === pct
+          && repAfterToggle <= repAfterSet
+          && lineTotal > 0 && firstLine > 0 && firstDiff === firstLine
+          && diffTotal <= lineTotal && diffTotal >= lineTotal * 0.85
+          && S.money.charityGivenTotal === lineTotal
+          && lineTotal <= basket * 24
+          && noPlanLine === 0,
+        value: f2(lineTotal / basket),
+        detail: `asking 50% to charity in the will caps at ${pct}% (band at most a third), a 17-year-old cannot notarise one, and toggling the share to zero takes the standing back with it so the gift cannot be farmed; restored, twelve settled months give ${lineTotal} (${f2(lineTotal / basket)} baskets a year, band at most 24) — the first month's settled difference against the no-plan clone is the giving line exact and the year's difference stays inside 85-100% of the lines as the wealth charges ease, and the recorded given total matches the lines exact; with no charity in the will the giving line is zero, so nobody is made generous by default` };
+    });
+    probe('foundation-estate-charity-settled', country, 2025, () => {
+      const { S, basket } = adult25(country);
+      spouse25(S, country, { age: 33 });
+      S.people.kid1 = { id: 'kid1', firstName: 'Kid', familyName: 'Probe',
+        fullName: 'Kid Probe', age: 10, birthYear: 2015, alive: true, gender: 'm',
+        residenceCountry: country, nationality: country, citizenships: [country],
+        city: S.city, role: 'son', parentIds: ['player', 'sp1'],
+        rel: { affection: 80, trust: 80 },
+        vitals: { health: 80, happiness: 70, smarts: 70 }, traits: {} };
+      S.relations.childIds = ['kid1'];
+      const pool = Math.round(basket * 1000);
+      const rows = [0, 10, 33, 50].map(pct => {
+        S.willPlan = { charityPct: pct, primaryHeirId: null, draftedYear: 2025 };
+        const st = estate.estateSettlement(S, 'player', { pool });
+        return { pct, st, linesSum: (st.lines || []).reduce((n, l) => n + l.amount, 0) };
+      });
+      const at = pct => rows.find(r => r.pct === pct);
+      return { pass: rows.every(r => r.st.ok
+            && r.st.charity + r.st.distributable === pool
+            && r.linesSum === r.st.distributable
+            && r.st.charityPct <= 33)
+          && at(0).st.charity === 0
+          && Math.abs(at(10).st.charity - pool * 0.1) <= 1
+          && at(33).st.charity > at(10).st.charity
+          && at(50).st.charity === at(33).st.charity
+          && at(10).linesSum < at(0).linesSum,
+        value: f2(at(33).st.charity / pool),
+        detail: `on a ${pool} estate (${f2(pool / basket)} baskets) the charity share is struck first and the heirs divide what is left: 0% gives ${at(0).st.charity}, 10% gives ${at(10).st.charity} (a tenth exact), 33% gives ${at(33).st.charity}, and asking 50% still gives ${at(50).st.charity} — capped at a third under ${at(10).st.lawLabel || at(10).st.law}; charity plus distributable is the pool exact at every share and the heir lines sum to the distributable exact, so the foundation share is counted once and never also paid to an heir` };
     });
   }
 

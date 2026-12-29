@@ -139,8 +139,8 @@ for (const f of files) if (!index.has(f)) strong(f);
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
 const leafScc = nontrivial.find(c => c.includes('src/systems/furnishingStyles.js'));
 assert.equal(leafScc, undefined, 'furnishingStyles.js is outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 123 /* weak21-on-main repin: 121 -> 123 measured */,
-  'largest import SCC is 123 files (weak21 childDevelopment/retirementMoney joined the 121 base)');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 125 /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
+  'largest import SCC is 125 files (weak25 givingLife/habitDependence joined the 123 base)');
 assert.equal(adj.get('src/systems/furnishingStyles.js').size, 0,
   'furnishingStyles.js has zero outgoing import edges');
 ok(true, `import closure: leaf acyclic, largest SCC 117, weak11 repin (${files.length} src files)`);

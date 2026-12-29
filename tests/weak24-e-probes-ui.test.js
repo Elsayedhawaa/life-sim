@@ -87,7 +87,7 @@ const { inputAction } = await import('../src/systems/companyInputUI.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2994, `2994 balance probes (2890 base + 104 weak24-e), got ${probes.length}`);
+assert.equal(probes.length, 3101 /* weak25-prep repin: 2994 -> 3101 measured, 3099 pass, 2 named cafe reds */, `2994 balance probes (2890 base + 104 weak24-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* On main 2f417ae2 the 25 overdraft/rent-arrears stack reds are fixed by
    landed phases; only the two named cafe reds remain, declared not absorbed. */
@@ -121,7 +121,7 @@ assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/plotSpecArt.j
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { plotSpecArt } from './plotSpecArt.js';"),
   'views.js imports plotSpecArt back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8529,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8643 /* weak25 gate repin 2026-12-29: 8625 -> 8643 measured, markets-by-kind fold + placement action const net +18 */ /* weak25-prep repin: 8529 -> 8625 measured */,
   'views.js is 8529 lines integrated (8550 on main 2f417ae2, leaf out, weak24 A/C/D additions in)');
 
 /* ---- UI sweep ---- */
@@ -384,7 +384,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2850, `${2850} renders swept, got ${renders}`);
-assert.equal(buttons, 109762, `${109762} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 111623 /* weak25 gate repin 2026-12-29: 109762 -> 111623 measured, weak25 rendered controls net (adoption/fostering, recovery, office ladder, crypto custody, giving card) */, `${111623} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 2215, `${2215} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

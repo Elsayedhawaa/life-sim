@@ -336,16 +336,38 @@ const plain = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.people[partner.id] = partner; S.relations.partnerId = partner.id;
   const html = plain(renderPeopleTabHtml(S, { peopleSub: 'marriage' }));
   assert.ok(html.includes('Jonas') && html.includes('Does not want children'), 'preference shown before marriage');
+  /* Weak25-A staged application (gate fix 2026-12-29): the first
+     press lodges the application and charges the assessment stage
+     only; the child is placed, and the rest charged, when the
+     assessment wait has run. The two stages add up to the quote. */
+  assert.equal(adoptionQuote(S).fee, 7790, 'deu adoption quote is 7,790 EUR in all');
   const before = S.money.cash;
   const res = adoptChild(S);
-  assert.ok(res.ok, res.msg);
-  assert.equal(before - S.money.cash, adoptionQuote(S).fee, 'adoption fee quoted = charged');
+  assert.equal(res.msg,
+    'Application lodged for adoption. Assessment about 12 months (modelled); 1,948 EUR paid, 5,842 EUR to complete.');
+  assert.equal(before - S.money.cash, 1948, 'assessment stage charged at application');
+  assert.equal(S.relations.childIds.length, 0, 'no child placed on the application press');
+  S.year = 2027; S.month = 6;
+  const midCash = S.money.cash;
+  const done = adoptChild(S);
+  assert.ok(done.ok, done.msg);
+  assert.equal(midCash - S.money.cash, 5842, 'completion stage charged at placement');
+  assert.equal(before - S.money.cash, 7790, 'the two stages add up to the quoted fee');
   assert.equal(S.relations.childIds.length, 1);
   assert.equal(S.people[S.relations.childIds[0]].adopted, true);
   const U = ensureExtendedState(createNewLifeState({ seed: 22, country: 'uae', birthYear: 1990 }));
-  U.year = 2026; U.month = 6; U.player.age = 36; U.money.cash = 5000000;
+  U.year = 2026; U.month = 6; U.player.age = 36; U.player.gender = 'f'; U.money.cash = 5000000;
+  assert.equal(adoptionQuote(U).fee, 9745, 'uae kafala quote is 9,745 AED in all');
+  const uBefore = U.money.cash;
   const kres = adoptChild(U);
-  assert.ok(kres.ok && kres.msg.includes('kafala'), kres.msg);
+  assert.equal(kres.msg,
+    'Application lodged for kafala guardianship. Assessment about 6 months (modelled); 2,436 AED paid, 7,309 AED to complete.');
+  assert.equal(uBefore - U.money.cash, 2436, 'kafala assessment stage charged at application');
+  assert.equal(U.relations.childIds.length, 0, 'no kafala child placed on the application press');
+  U.month = 12;
+  const kdone = adoptChild(U);
+  assert.ok(kdone.ok && kdone.msg.includes('kafala guardianship, 9,745 AED in all'), kdone.msg);
+  assert.equal(uBefore - U.money.cash, 9745, 'the kafala stages add up to the quoted fee');
   const kchild = U.people[U.relations.childIds[0]];
   assert.equal(kchild.adoptionKind, 'kafala');
   assert.ok(U.journal.some(j => j.text.includes('keeps the family name')), 'kafala name rule journalled');
