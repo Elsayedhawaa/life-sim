@@ -20,6 +20,7 @@ import {computeZakatDueLocal,payAnnualZakat,payPartialZakat,investInMarketAsset,
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
 import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,personalLoanRate,overdraftQuote,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
 import {recordCivilLoss} from '../systems/civilClaims.js';
+import {unionQuote,joinUnion} from '../systems/workplaceRights.js';
 /* ============================================================================
    World Life 2.5 — Money / Health / Career / School / University / Gulf events
    Worker B. Every event declares honest gates; every choice moves a real
@@ -7102,7 +7103,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_career_union_meeting',
     category: 'career',
     repeatable: false,
-    gates: {"minAge": 24, "hasJob": true},
+    /* Weak27-B: no independent unions in Saudi Arabia or the UAE (modelled). */
+    gates: {"minAge": 24, "hasJob": true, "excludeCountries": ["sau", "uae"]},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
@@ -7111,7 +7113,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
       const frName = ctx.friend ? ctx.friend.firstName : 'a friend';
       const childName = ctx.child ? ctx.child.firstName : 'your child';
       const bossName = ctx.boss ? ctx.boss.firstName : 'your boss';
-      const A = eraUsdCost(25, S.country, S.year);
+      const A = unionQuote(S).dues || 0; /* Weak27-B: the printed dues are the real dues formula */
       return {
         key: 'ev_career_union_meeting',
         category: 'career',
@@ -7121,10 +7123,12 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
           {
             label: "Join the union",
             effect: (st) => {
-              walletMove(st, -A, 'Join the union', 'career');
-              st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
-              st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
-              recordJournal(st, `You joined the union for ${formatMoney(A, S.country)} a month. It felt like having someone in your corner.`, 'career');
+              /* Weak27-B: joining records real membership; dues run monthly. */
+              const joined = joinUnion(st);
+              if (joined.ok) {
+                st.reputation = clamp((st.reputation == null ? 55 : st.reputation) + (+2));
+                st.player.vitals.stress = clamp(st.player.vitals.stress + (-2));
+              }
             },
           },
           {
@@ -7150,7 +7154,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     id: 'ev_career_strike_day',
     category: 'career',
     repeatable: false,
-    gates: {"minAge": 24, "hasJob": true},
+    /* Weak27-B: no lawful strike where there are no independent unions (modelled). */
+    gates: {"minAge": 24, "hasJob": true, "excludeCountries": ["sau", "uae"]},
     build: (S, ctx) => {
       const momName = ctx.mom ? ctx.mom.firstName : 'your mother';
       const dadName = ctx.dad ? ctx.dad.firstName : 'your father';
