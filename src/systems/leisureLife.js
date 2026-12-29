@@ -73,6 +73,10 @@ export function activityLabelFor(S, act) {
     return 'Stream a film or match at home';
   }
   if (act.id === 'gaming' && (S?.year ?? 2026) < 1995) return 'Play computer games';
+  /* Weak25-B era shape (modelled): vaping reaches ordinary shops
+     around 2010; before that the button is cigarettes only. Both
+     feed the one nicotine dependence record. */
+  if (act.id === 'smoke' && (S?.year ?? 2026) >= 2010) return 'Smoke or vape';
   return act.label || act.name || act.id;
 }
 

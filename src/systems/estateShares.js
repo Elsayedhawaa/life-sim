@@ -146,7 +146,12 @@ export function heirsOf(S, deceasedId) {
     }
     for (const id of childIdSet) {
       const c = S.people?.[id];
-      if (c && c.alive !== false && !c.absent) out.children.push(c);
+      /* Weak25-A: kafala and fostering are guardianship and care, not
+         legal parenthood. Those children are raised in the home and
+         recorded in it, but they do not inherit as children; a gift
+         or a bequest within the third is their road (modelled). */
+      if (c && c.alive !== false && !c.absent && c.inheritsAsChild !== false
+        && !['kafala', 'foster'].includes(c.adoptionKind)) out.children.push(c);
     }
     /* The player's parents are the two people on the relations record.
        Anyone else carrying a father/mother role (a father-in-law, a
@@ -268,6 +273,7 @@ export function heirsOf(S, deceasedId) {
   } else {
     for (const p of Object.values(S.people || {})) {
       if (!p || !p.alive || p.id === deceasedId) continue;
+      if (p.inheritsAsChild === false || ['kafala', 'foster'].includes(p.adoptionKind)) continue;
       if ((p.parentIds || []).includes(deceasedId)) out.children.push(p);
     }
     /* The player's spouse's children are the player's children where the
@@ -275,7 +281,9 @@ export function heirsOf(S, deceasedId) {
     if (d.role === 'spouse' || d.role === 'partner') {
       for (const id of S.relations?.childIds || []) {
         const c = S.people?.[id];
-        if (c && c.alive && !out.children.some(x => x.id === c.id)) out.children.push(c);
+        if (c && c.alive && c.inheritsAsChild !== false
+          && !['kafala', 'foster'].includes(c.adoptionKind)
+          && !out.children.some(x => x.id === c.id)) out.children.push(c);
       }
       if (!out.spouse && S.player && S.player.alive !== false) { out.spouse = { ...(S.people?.player || S.player), id: 'player' }; out.spouses = [out.spouse]; }
     }

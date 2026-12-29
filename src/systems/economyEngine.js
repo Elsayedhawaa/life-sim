@@ -31,7 +31,7 @@ import { SUBSCRIPTION_KINDS } from './leisureLife.js';
 import { lifePolicy, settleDisabilityBenefit } from './insuranceCompletion.js';
 /* Weak17-D: reputation decay, sponsor pause and the council
    allowance read the one civic owner. */
-import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue, ensureCreatorPaper, sponsorWithholdReason, tickSponsorContract } from './civicLife.js';
+import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue, officePensionDue, officeLevelOf, officeLevelIdOf, ensureCreatorPaper, sponsorWithholdReason, tickSponsorContract } from './civicLife.js';
 /* ============================================================================
    World Life 2.0 — Household Economy, Banking, Gold, Real Estate & Cars Engine
    Exact monthly accounting, progressive taxes, inflation-linked CDs, physical
@@ -1679,16 +1679,33 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       recordJournal(S, `${tick.pausedReason} Your ${niche} sponsorship of ${formatMoney(S.creatorChannel.monthlyIncomeLocal, S.country)}/month did not land this month.`, 'career');
     }
   }
-  /* Weak17-D: the council allowance, in the money of the country
-     that elected it, until the term ends (civicLife). */
+  /* Weak17-D/25-C: office pay, in the money of the country that
+     elected it, until the term ends or the seat is vacated by
+     moving abroad; then any former-office pension (civicLife). */
   {
     const due = officeAllowanceDue(S);
-    if (due.ended)
-      recordJournal(S, `Your term on the local council in ${due.office.city || S.city} ended. The allowance stops with it.`, 'life');
+    if (due.ended) {
+      const spec = officeLevelOf(officeLevelIdOf(due.office));
+      const pensionLine = due.pensionLocal > 0
+        ? ` A former-office pension of ${formatMoney(due.pensionLocal, due.office.country)} a month follows while you live there (modelled).` : '';
+      if (due.reason === 'moved')
+        recordJournal(S, `You left ${countryNameInSentence(due.office.country)}, so ${spec.seat} there is vacated and its pay stops (modelled).${pensionLine}`, 'life');
+      else if (spec.id === 'council')
+        recordJournal(S, `Your term on the local council in ${due.office.city || S.city} ended. The allowance stops with it.`, 'life');
+      else
+        recordJournal(S, `Your term in ${spec.seat} ended. The pay stops with it.${pensionLine}`, 'life');
+    }
     if (due.amount > 0) {
+      const spec = officeLevelOf(officeLevelIdOf(S.civic?.office));
       summary.income += due.amount;
-      if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Local council allowance', amount: due.amount });
+      if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: spec.id === 'council' ? 'Local council allowance' : `${spec.label.charAt(0).toUpperCase()}${spec.label.slice(1)} pay`, amount: due.amount });
       d += due.amount;
+    }
+    const pension = officePensionDue(S);
+    if (pension > 0) {
+      summary.income += pension;
+      if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Former-office pension', amount: pension });
+      d += pension;
     }
   }
   /* v2.9: resolve through resolveCurrentHome so a rented home is found too

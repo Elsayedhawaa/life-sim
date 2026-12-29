@@ -84,6 +84,7 @@ import {
   marketPositionName,
   marketAssetYield,
   investmentTaxRateFor,
+  isCryptoAsset, cryptoBanNote, cryptoTradeFeeRate, cryptoAnnualReturn, cryptoCustodyRisk,
   REMITTANCE_CHANNELS
 } from '../data/megaFinanceAndMarkets.js';
 import {
@@ -118,12 +119,18 @@ import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBank
 import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
 import { LEISURE_ACTIVITIES, HABIT_SKILL, SKILL_LABEL, PHYSICAL_ACTIVITIES, activityLabelFor, hobbySkillOf, hobbyLevelWord, hobbyGain, injuryChance, activeInjury, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, languageGain, languageExamPassChance, EXAM_LANGUAGE_CODE, subscriptionQuote, subscriptionCovers, leisureActivityUsd } from './leisureLife.js';
 export { subscriptionQuote, activityLabelFor };
+/* Weak25-B: dependence has one owner (habitDependence); the activity
+   press notes a use and reads tolerance, the monthly tick charges
+   the standing spend, and the panel prints the same quotes. */
+import { habitKindFor, toleranceFactor, noteHabitUse, tickHabitDependenceMonthly, habitPanelRows, recoveryQuote, startRecovery, dependenceOf } from './habitDependence.js';
+export { habitPanelRows, recoveryQuote, startRecovery, dependenceOf };
 /* Weak17-D: reputation and civic rules have one owner (civicLife);
    the actions below charge money and write the journal, the owner
    decides eligibility, quotes and standing. Re-exported so the
    screens and main read the same predicates the presses enforce. */
-import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal, absenteeQuote, creatorPaperQuote, ensureCreatorPaper, sponsorWithholdReason, breachSponsorContract, sponsorContractOf } from './civicLife.js';
-export { voteBlock, VOTE_PRIORITIES, campaignQuote, reputationOf, sponsorsPaused, absenteeQuote, creatorPaperQuote, sponsorWithholdReason, sponsorContractOf };
+import { tickFoundationDecember } from './givingLife.js';
+import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal, absenteeQuote, creatorPaperQuote, ensureCreatorPaper, sponsorWithholdReason, breachSponsorContract, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf, resignOfficeRecord, vacateOfficeRecord } from './civicLife.js';
+export { voteBlock, VOTE_PRIORITIES, campaignQuote, reputationOf, sponsorsPaused, absenteeQuote, creatorPaperQuote, sponsorWithholdReason, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf };
 /* Weak16-B: one activity list everywhere — the old 17 plus team
    sport, racket, martial arts, cycling, music, art, chess, garden,
    fishing, cinema, home screen, gaming and four language practices. */
@@ -132,7 +139,7 @@ const activityById = id => ALL_ACTIVITIES.find(a => a.id === id);
 export { petUpkeepLocal };
 import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayerMoney, countryOfRecord } from './recordCountry.js';
 import { effectiveResaleLocal, isConsumableItem, shopItemCondition, conditionWord } from './shopWearOut.js';
-import { startPregnancy, motherRecoveryMonthsLeft, contraceptionFor } from './marriageFamilyEngine.js';
+import { startPregnancy, motherRecoveryMonthsLeft, contraceptionFor, fertilityLegality } from './marriageFamilyEngine.js';
 import { adjustCreditScore, cardPayoffScoreGain } from './creditScoreScale.js';
 /* weak3 slice D: the furnishing styles catalogue is a pure leaf module
    (imports nothing, outside the systems import cycle). The public names
@@ -2932,6 +2939,61 @@ export function settleBondMaturities(S){
  }
  return paid;
 }
+/* Weak25-D: one quote owner for a market trade, so the button, the
+   charge and the journal agree. Crypto pays a modelled exchange
+   fee and spread each way (the majors about 1%): you are charged
+   the full amount, the position is credited what is left, and the
+   cost basis is the full amount, so the fee is a real loss to earn
+   back. Other assets keep their old no-fee shape. */
+export function marketBuyQuote(S, assetId, amountLocal) {
+  const asset0 = GLOBAL_MARKET_ASSETS.find(a => a.id === assetId);
+  const amount = Math.floor(Number(amountLocal) || 0);
+  if (!asset0) return { ok: false, msg: 'Market instrument not found.', amount, fee: 0, credited: 0 };
+  const fee = Math.round(amount * cryptoTradeFeeRate(assetId));
+  return { ok: amount > 0, asset: asset0, amount, fee, credited: amount - fee,
+    feeRate: cryptoTradeFeeRate(assetId) };
+}
+export function marketSellQuote(S, assetId) {
+  const pos = (S.investments || []).find(i => i.assetId === assetId);
+  if (!pos) return { ok: false, msg: 'Holding not found.' };
+  const gross = Math.max(0, Math.round(pos.valueLocal));
+  const fee = Math.round(gross * cryptoTradeFeeRate(assetId));
+  const gainTax = Math.round(Math.max(0, gross - fee - Math.max(0, Math.round(pos.costBasisLocal || 0)))
+    * investmentTaxRateFor(S.country, S.year, assetId));
+  return { ok: true, pos, gross, fee, feeRate: cryptoTradeFeeRate(assetId),
+    gainTax, proceeds: gross - fee - gainTax };
+}
+/* Moving coins between an exchange and your own wallet (modelled
+   network/withdrawal fee 0.5% of the holding, paid in cash). The
+   custody choice is the risk choice: exchange failure vs a lost
+   seed phrase, priced in cryptoCustodyRisk. */
+export function cryptoCustodyQuote(S, assetId) {
+  const pos = (S.investments || []).find(i => i.assetId === assetId);
+  if (!pos || !isCryptoAsset(pos)) return { ok: false, msg: 'No crypto holding to move.' };
+  const from = pos.custody === 'self' ? 'self' : 'exchange';
+  const to = from === 'self' ? 'exchange' : 'self';
+  const fee = Math.max(1, Math.round(Math.max(0, pos.valueLocal) * 0.005));
+  const q = { ok: false, pos, from, to, fee, lock: '' };
+  if ((S.player?.age ?? 0) < 18) q.lock = 'Moving crypto opens at 18.';
+  else if (num0(S.money?.cash) < fee)
+    q.lock = `Moving it costs ${formatMoney(fee, S.country)} (modelled network fee). Your cash does not cover it.`;
+  q.ok = !q.lock;
+  return q;
+}
+const num0 = v => Math.max(0, Number(v) || 0);
+export function moveCryptoCustody(S, assetId) {
+  ensureExtendedState(S);
+  const q = cryptoCustodyQuote(S, assetId);
+  if (!q.ok) return { ok: false, msg: q.lock || q.msg };
+  walletMove(S, -q.fee, `Moved ${marketPositionName(S, q.pos)} to ${q.to === 'self' ? 'your own wallet' : 'an exchange'} (modelled network fee)`, 'investment');
+  q.pos.custody = q.to;
+  const risk = cryptoCustodyRisk(q.to);
+  recordJournal(S, q.to === 'self'
+    ? `Moved ${marketPositionName(S, q.pos)} off the exchange into your own wallet for ${formatMoney(q.fee, S.country)} (modelled fee). No exchange can now fail with your coins on it; the risk is yours instead — a lost seed phrase is gone for good (modelled about 0.4% a year, 40% unrecoverable).`
+    : `Moved ${marketPositionName(S, q.pos)} back onto an exchange for ${formatMoney(q.fee, S.country)} (modelled fee), ready to sell. While it sits there the exchange itself is a risk (modelled about 1.5% a year of failure or hack, 70% gone).`, 'money');
+  return { ok: true, msg: `${marketPositionName(S, q.pos)} now sits in ${risk.label}.` };
+}
+
 export function investInMarketAsset(S, assetId, amountLocal) {
   ensureExtendedState(S);
   /* Weak15-A: the Markets card disables buying under 18; the charge
@@ -2943,12 +3005,18 @@ export function investInMarketAsset(S, assetId, amountLocal) {
   const asset = asset0 ? { ...asset0, name: marketAssetName(asset0, S.year) } : asset0;
   if (!asset) return { ok: false, msg: 'Market instrument not found.' };
   if (S.year < asset.availableFrom) return { ok: false, msg: `${asset.name} launched in ${asset.availableFrom}.` };
+  /* Weak25-D: a banned/restricted country refuses with the reason,
+     even from a stale button; selling to get out stays open. */
+  if (isCryptoAsset(asset0) && cryptoBanNote(S.country, S.year))
+    return { ok: false, msg: cryptoBanNote(S.country, S.year) };
   if (!marketAssetOnOffer(asset0, S)) return { ok: false, msg: `${asset.name} is not offered where you live.` };
 
   const amt = Math.floor(Number(amountLocal) || 0);
   if (amt <= 0 || S.money.cash < amt) return { ok: false, msg: 'Not enough cash.' };
+  const quote = marketBuyQuote(S, assetId, amt);
+  const credited = quote.credited;
 
-  { const paid = purchase(S, amt, `Invested in ${asset.name}`, 'cash', { category: 'investment' }); if (!paid.ok) return paid; }
+  { const paid = purchase(S, amt, `Invested in ${asset.name}${quote.fee > 0 ? ` (${formatMoney(quote.fee, S.country)} exchange fee and spread, modelled)` : ''}`, 'cash', { category: 'investment' }); if (!paid.ok) return paid; }
   const termMonths=BOND_TERM_MONTHS[asset.id]||null;
   /* Weak15-A: every purchase is a dated lot, not only a bond's. The
      December return is earned over the months a lot was actually
@@ -2956,7 +3024,7 @@ export function investInMarketAsset(S, assetId, amountLocal) {
      and payout at the December tick, one month later (measured:
      1,000,000 EGP of T-Bills bought in November paid a 260,000
      coupon in December). */
-  const lot={principal:amt,valueLocal:amt,boughtAbs:S.year*12+S.month,
+  const lot={principal:amt,valueLocal:credited,boughtAbs:S.year*12+S.month,
     ...(termMonths?{maturityAbs:S.year*12+S.month+termMonths,couponPct:asset.dividendPct||0}:{})};
   const existing = S.investments.find(i => i.assetId === asset.id);
   if (existing) {
@@ -2966,8 +3034,9 @@ export function investInMarketAsset(S, assetId, amountLocal) {
     if(!Array.isArray(existing.lots)||!existing.lots.length)
       existing.lots=[{principal:existing.costBasisLocal||existing.valueLocal,valueLocal:existing.valueLocal,boughtAbs:S.year*12+S.month-12,legacy:true,
         ...(termMonths?{maturityAbs:S.year*12+S.month+termMonths,couponPct:asset.dividendPct||0}:{})}];
-    existing.valueLocal += amt;
+    existing.valueLocal += credited;
     existing.costBasisLocal += amt;
+    if (isCryptoAsset(asset0) && !existing.custody) existing.custody = 'exchange';
     existing.lots.push(lot);
   } else {
     S.investments.push({
@@ -2975,31 +3044,37 @@ export function investInMarketAsset(S, assetId, amountLocal) {
       name: asset.name,
       kind: asset.kind,
       shariaCompliant: asset.shariaCompliant,
-      valueLocal: amt,
+      valueLocal: credited,
       costBasisLocal: amt,
+      ...(isCryptoAsset(asset0) ? { custody: 'exchange' } : {}),
       lots:[lot]
     });
   }
+  /* Weak25-D: this read `lot ?` — always true — so every non-bond
+     purchase announced it "matures in null months". */
   const maturityNote=termMonths?` It matures in ${termMonths} months; principal is returned then, coupons stop after maturity.`:'';
-  recordJournal(S, `Invested ${formatMoney(amt, S.country)} into ${asset.name}.${maturityNote}`, 'money');
-  return { ok: true, msg: `Invested ${formatMoney(amt, S.country)} in ${asset.name}!${maturityNote}` };
+  const feeNote=quote.fee>0?` The exchange fee and spread took ${formatMoney(quote.fee, S.country)} (modelled ${quote.feeRate*100}%), so ${formatMoney(credited, S.country)} of coins landed, held on the exchange.`:'';
+  recordJournal(S, `Invested ${formatMoney(amt, S.country)} into ${asset.name}.${feeNote}${maturityNote}`, 'money');
+  return { ok: true, msg: `Invested ${formatMoney(amt, S.country)} in ${asset.name}!${feeNote}${maturityNote}` };
 }
 
 export function liquidateMarketAsset(S, assetId) {
   ensureExtendedState(S);
   const idx = S.investments.findIndex(i => i.assetId === assetId);
   if (idx < 0) return { ok: false, msg: 'Holding not found.' };
+  const quote = marketSellQuote(S, assetId);
   const [pos] = S.investments.splice(idx, 1);
-  const grossProceeds = Math.max(0, Math.round(pos.valueLocal));
   /* Weak15-A: the gain over cost basis is withheld at the country's
      modelled investment rate; a loss is not refunded (no loss relief
-     is modelled, and the journal says what was actually received). */
-  const gainTax = Math.round(Math.max(0, grossProceeds - Math.max(0, Math.round(pos.costBasisLocal || 0)))
-    * investmentTaxRateFor(S.country, S.year, pos.assetId));
-  const proceeds = grossProceeds - gainTax;
-  walletMove(S, proceeds, `Sold position in ${marketPositionName(S, pos)}${gainTax > 0 ? ` (${formatMoney(gainTax, S.country)} tax withheld on the gain)` : ''}`, 'investment');
-  recordJournal(S, `Closed ${marketPositionName(S, pos)} position for ${formatMoney(proceeds, S.country)}${gainTax > 0 ? ` after ${formatMoney(gainTax, S.country)} tax on the gain` : ''} (cost basis ${formatMoney(pos.costBasisLocal, S.country)}).`, 'money');
-  return { ok: true, msg: `Sold ${marketPositionName(S, pos)} for ${formatMoney(proceeds, S.country)}${gainTax > 0 ? ` after ${formatMoney(gainTax, S.country)} tax on the gain` : ''}!` };
+     is modelled, and the journal says what was actually received).
+     Weak25-D: a crypto sale pays the modelled exchange fee first,
+     and the tax is struck on what is left over the basis. */
+  const { fee, gainTax, proceeds } = quote;
+  const deductions = [fee > 0 ? `${formatMoney(fee, S.country)} exchange fee and spread (modelled)` : '',
+    gainTax > 0 ? `${formatMoney(gainTax, S.country)} tax on the gain` : ''].filter(Boolean).join(' and ');
+  walletMove(S, proceeds, `Sold position in ${marketPositionName(S, pos)}${deductions ? ` (after ${deductions})` : ''}`, 'investment');
+  recordJournal(S, `Closed ${marketPositionName(S, pos)} position for ${formatMoney(proceeds, S.country)}${deductions ? ` after ${deductions}` : ''} (cost basis ${formatMoney(pos.costBasisLocal, S.country)}).`, 'money');
+  return { ok: true, msg: `Sold ${marketPositionName(S, pos)} for ${formatMoney(proceeds, S.country)}${deductions ? ` after ${deductions}` : ''}!` };
 }
 
 /* v2.42 — international remittance makes sense only when a living parent
@@ -3509,13 +3584,13 @@ export function undergoSurgeryOrFertility(S, kind, id) {
   if(S.marriage.pregnancy)return {ok:false,msg:'Already expecting. No further chance of a baby cycle is needed.'};
   const ivfSpouses=(S.relations.spouseIds||[]).map(pid=>S.people[pid]).filter(p=>p?.alive&&p.residenceCountry===S.country&&p.gender!==S.player.gender&&p.age>=18&&p.relationshipProgress?.stage!=='separated');
   const partner=ivfSpouses.find(p=>personMind(S,p).wantsChildren)||ivfSpouses[0];
-  if(!partner)return {ok:false,msg:'This chance of a baby route requires a living co-resident spouse of the opposite sex. Donor and surrogate routes are not covered.'};
+  if(!partner)return {ok:false,msg:'This chance of a baby route requires a living co-resident spouse of the opposite sex. '+fertilityLegality(S).line};
   if(!personMind(S,partner).wantsChildren)return{ok:false,msg:partner.firstName+' does not want children.'};
   const contra = contraceptionFor(S, partner.id);
   if (contra?.method === 'sterilisation') return { ok: false, msg: 'Sterilisation was permanent, so the clinic cannot help this couple conceive.' };
   if (contra) return { ok: false, msg: 'A contraception decision is recorded with ' + partner.firstName + '. End it under Relationships & Marriage before a clinic cycle.' };
   const maternalAge=S.player.gender==='f'?S.player.age:partner.age;
-  if(maternalAge>=46)return {ok:false,msg:'Own-egg chance of a baby cycles are covered only below age 46. Donor-egg routes are not covered.'};
+  if(maternalAge>=46)return {ok:false,msg:'Own-egg chance of a baby cycles are covered only below age 46. '+(fertilityLegality(S).donorEgg?'A donor-egg cycle is a clinic route here for a married couple (modelled).':fertilityLegality(S).line)};
   /* The clinic waits for the same recovery as trying at home, and says so
      before any money moves. */
   const recoveryLeft=motherRecoveryMonthsLeft(S,S.player.gender==='f'?'player':partner.id);
@@ -4063,6 +4138,15 @@ export function doDailyActivity(S, actId) {
   }
   if (Number(fx.social) > 0)
     fx.social = Math.max(1, Math.round(fx.social * headroom(S.skills?.charisma ?? 45)));
+  /* Weak25-B tolerance: a dependence habit lifts less as the record
+     grows (about half at a heavy dependence), so drink/smoke cannot
+     farm the same happiness forever. Losses are not softened. */
+  const habitKind = habitKindFor(actId);
+  if (habitKind) {
+    const tol = toleranceFactor(S, habitKind);
+    if (Number(fx.happiness) > 0) fx.happiness = Math.max(0, Math.round(fx.happiness * tol));
+    if (Number(fx.social) > 0) fx.social = Math.max(0, Math.round(fx.social * tol));
+  }
   const deltas = [];
   const applyVital = (key, label, amount) => {
     let v = Math.round(Number(amount) || 0);
@@ -4201,17 +4285,22 @@ export function doDailyActivity(S, actId) {
     if (chance(S, 0.45)) {
       const payout = Math.round(cost * 1.8);
       walletMove(S, payout, 'Winnings from a bet', 'lifestyle');
-      S.player.vitals.happiness = clamp(S.player.vitals.happiness + 4);
+      /* Weak25-B: a win lifts less once betting has a hold. */
+      S.player.vitals.happiness = clamp(S.player.vitals.happiness + Math.max(1, Math.round(4 * toleranceFactor(S, 'gambling'))));
       gambleNote = ` You won ${formatMoney(payout, S.country)}.`;
     } else {
       S.player.vitals.happiness = clamp(S.player.vitals.happiness - 2);
       gambleNote = ' The house kept the stake.';
     }
   }
+  /* Weak25-B: the press writes the dependence record (crossing into
+     a standing spend, or a relapse after clean months/treatment,
+     is said in the result and the journal). */
+  const dependenceNote = habitKind ? noteHabitUse(S, actId) : '';
   const deltaTxt = deltas.length
     ? deltas.map(d => `${d.label} ${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)}`).join(', ')
     : 'no stat change (already maxed)';
-  return { ok: true, msg: `${activityLabelFor(S, act)}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? `Paid from ${parentsWording(S, { possessive: true })} savings.` : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}${gambleNote}${leisureNote}${injuryNote}`, deltas, actLabel: activityLabelFor(S, act) };
+  return { ok: true, msg: `${activityLabelFor(S, act)}: ${deltaTxt}. ${S.player.age < 18 && cost>0 ? `Paid from ${parentsWording(S, { possessive: true })} savings.` : cost > 0 ? `Paid ${formatMoney(cost, S.country)}.` : 'Free.'}${gambleNote}${leisureNote}${injuryNote}${dependenceNote}`, deltas, actLabel: activityLabelFor(S, act) };
 }
 
 /* Weak16-B subscriptions: join at the printed quote (first month
@@ -4519,13 +4608,19 @@ export function buildChargeScene(S, kase, hearing = false) {
        Weak23-D: hadJob is read before sendToPrison clears it, so an
        imprisonable conviction now says the job is gone too.) */
     const jobLine = hadJob ? ' Your job is gone.' : (st.career.retired ? ' You were already retired, so no job went with it.' : '');
-    const officeLine = lostOffice ? ' Your council seat is gone with it.' : '';
+    const officeLine = lostOffice?.country
+      ? (officeLevelIdOf(lostOffice) === 'council'
+        ? ' Your council seat is gone with it.'
+        : ` Your seat as ${officeLevelOf(officeLevelIdOf(lostOffice)).label} is gone with it.`)
+      : '';
+    const pensionLine = lostOffice?.pensionForfeitedLocal > 0
+      ? ` Your former-office pension of ${formatMoney(lostOffice.pensionForfeitedLocal, st.country)} a month is forfeited with the conviction (modelled).` : '';
     const breachLine = breach ? ` The conviction came on probation, so the sentence lengthened to ${months} months (modelled).` : '';
     const rentLine = months > 0 && st.housing?.mode === 'rent' && Number(st.housing.monthlyRent) > 0
       ? ` Rent of ${formatMoney(Math.round(st.housing.monthlyRent), st.country)} a month keeps running while you are inside, and unpaid rent becomes arrears.` : '';
     const debtLine = months > 0 && (st.money.loans || []).some(l => (Number(l.balance) || 0) > 0)
       ? ' Loan payments keep falling due while you are inside.' : '';
-    recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file and your reputation took the hit.${jobLine}${officeLine}${shookFamily ? ' Your family is shaken.' : ''}${breachLine}${rentLine}${debtLine} The record stays unspent until after ${monthIndexWords(entry.spentAt)} (modelled).`, 'life');
+    recordJournal(st, `${how} You were convicted of ${kase.charge}. The record is on file and your reputation took the hit.${jobLine}${officeLine}${pensionLine}${shookFamily ? ' Your family is shaken.' : ''}${breachLine}${rentLine}${debtLine} The record stays unspent until after ${monthIndexWords(entry.spentAt)} (modelled).`, 'life');
     queueLeaseWhileInsideScene(st, kase);
   };
   const dropped = (st, how) => {
@@ -5607,31 +5702,71 @@ export function registerCreatorPaper(S) {
   return { ok: true, msg: `${q.label.charAt(0).toUpperCase()}${q.label.slice(1)} registered for ${formatMoney(q.feeLocal, S.country)} as quoted.${q.annual ? ' It runs for a year.' : ''}` };
 }
 
-export function runLocalCampaign(S) {
+/* Weak25-C: one press for every elected level. Quote = charge at
+   every level; the record names the level so service, term limits
+   and re-election read it back. Full-time office (mayor and above)
+   ends the day job on winning; council service is part-time.
+   Losing a re-election for the seat held passes that seat on. */
+export function runCampaign(S, levelId = 'council') {
   ensureExtendedState(S);
-  const q = campaignQuote(S);
+  const q = campaignQuote(S, levelId);
   if (!q.ok) return { ok: false, msg: q.lock };
+  const spec = officeLevelOf(q.level);
   /* Quote = charge: the figure on the button is the figure taken. */
-  walletMove(S, -q.costLocal, `Local council campaign in ${S.city}`, 'life');
+  walletMove(S, -q.costLocal, `${spec.label.charAt(0).toUpperCase()}${spec.label.slice(1)} campaign in ${S.city}`, 'life');
   const civic = ensureCivic(S);
+  const heldBefore = civic.office;
   const won = chance(S, q.winChance);
-  civic.campaigns.push({ country: S.country, year: S.year, month: S.month, costLocal: q.costLocal, won });
-  S.player.vitals.stress = clamp(S.player.vitals.stress + 8);
+  civic.campaigns.push({ country: S.country, year: S.year, month: S.month, level: spec.id, costLocal: q.costLocal, won });
+  const stress = { council: 8, mayor: 12, regional: 16, national: 20 }[spec.id];
+  S.player.vitals.stress = clamp(S.player.vitals.stress + stress);
   /* Campaigning takes evenings a job feels, like a creator post. */
   if (S.career.employed && S.career.job)
     S.career.job.performance = clamp((S.career.job.performance ?? 70) - 3);
   if (won) {
+    if (heldBefore) vacateOfficeRecord(S); /* prior term's pension is stamped, not dropped */
+    const leftJob = spec.fullTime && !!(S.career.employed && S.career.job);
+    if (leftJob) { S.career.employed = false; S.career.job = null; }
     civic.office = {
-      country: S.country, city: S.city, sinceYear: S.year, sinceMonth: S.month,
+      country: S.country, city: S.city, level: spec.id,
+      sinceYear: S.year, sinceMonth: S.month,
+      sinceMonthIndex: S.year * 12 + S.month,
       allowanceLocal: q.allowanceLocal,
-      termEndsMonthIndex: (S.year + 4) * 12 + S.month,
+      termEndsMonthIndex: (S.year + spec.termYears) * 12 + S.month,
     };
-    adjustReputation(S, 2);
-    recordJournal(S, `Won a seat on the local council in ${S.city} after a campaign that cost ${formatMoney(q.costLocal, S.country)} (modelled). The seat pays ${formatMoney(q.allowanceLocal, S.country)} a month for the term.`, 'milestone');
-    return { ok: true, msg: `You won the council seat in ${S.city}. Campaign cost ${formatMoney(q.costLocal, S.country)} as quoted; allowance ${formatMoney(q.allowanceLocal, S.country)}/month for the term. Stress +8.` };
+    adjustReputation(S, spec.id === 'council' ? 2 : 4);
+    if (spec.id === 'council') {
+      recordJournal(S, `Won a seat on the local council in ${S.city} after a campaign that cost ${formatMoney(q.costLocal, S.country)} (modelled). The seat pays ${formatMoney(q.allowanceLocal, S.country)} a month for the term.`, 'milestone');
+      return { ok: true, msg: `You won the council seat in ${S.city}. Campaign cost ${formatMoney(q.costLocal, S.country)} as quoted; allowance ${formatMoney(q.allowanceLocal, S.country)}/month for the term. Stress +${stress}.` };
+    }
+    recordJournal(S, `Won ${spec.seat} in ${countryNameInSentence(S.country)} after a campaign that cost ${formatMoney(q.costLocal, S.country)} (modelled). The office pays ${formatMoney(q.allowanceLocal, S.country)} a month for the ${spec.termYears}-year term${spec.maxTerms ? `, and the modelled limit is ${spec.maxTerms} terms` : ''}.${leftJob ? ' It is full-time work, so the day job ended with the win.' : ''}`, 'milestone');
+    return { ok: true, msg: `You won ${spec.seat}. Campaign cost ${formatMoney(q.costLocal, S.country)} as quoted; pay ${formatMoney(q.allowanceLocal, S.country)}/month for the ${spec.termYears}-year term.${leftJob ? ' The day job ended: the office is full-time.' : ''} Stress +${stress}.` };
   }
-  recordJournal(S, `Stood for the local council in ${S.city} and lost. The campaign cost ${formatMoney(q.costLocal, S.country)} (modelled), and the name is known a little better for having stood.`, 'life');
-  return { ok: true, msg: `You stood and lost. The campaign cost ${formatMoney(q.costLocal, S.country)} as quoted, and the next election here is ${S.year + 4}. Stress +8.` };
+  const lostSeat = heldBefore && heldBefore.country === S.country
+    && officeLevelIdOf(heldBefore) === spec.id;
+  if (lostSeat) vacateOfficeRecord(S); /* the finished term still earns its pension */
+  if (spec.id === 'council') {
+    recordJournal(S, `Stood for the local council in ${S.city} and lost. The campaign cost ${formatMoney(q.costLocal, S.country)} (modelled), and the name is known a little better for having stood.${lostSeat ? ' The seat you held passes to the winner.' : ''}`, 'life');
+    return { ok: true, msg: `You stood and lost. The campaign cost ${formatMoney(q.costLocal, S.country)} as quoted, and the next election here is ${S.year + 4}.${lostSeat ? ' The seat you held passes to the winner.' : ''} Stress +${stress}.` };
+  }
+  recordJournal(S, `Stood for ${spec.seat} in ${countryNameInSentence(S.country)} and lost. The campaign cost ${formatMoney(q.costLocal, S.country)} (modelled).${lostSeat ? ' The seat you held passes to the winner.' : ''}`, 'life');
+  return { ok: true, msg: `You stood for ${spec.seat} and lost. The campaign cost ${formatMoney(q.costLocal, S.country)} as quoted, and the next modelled election here is ${S.year + 4}.${lostSeat ? ' The seat you held passes to the winner.' : ''} Stress +${stress}.` };
+}
+export function runLocalCampaign(S) { return runCampaign(S, 'council'); }
+
+/* Weak25-C: resigning is a choice with a record, not a vanished
+   seat. Two years served at mayor level or above keeps the
+   modelled pension; less, or council service, earns none. */
+export function resignOffice(S) {
+  ensureExtendedState(S);
+  const left = resignOfficeRecord(S);
+  if (!left) return { ok: false, msg: 'You hold no elected office to resign.' };
+  const spec = officeLevelOf(officeLevelIdOf(left.office));
+  const pensionLine = left.pensionLocal > 0
+    ? ` A former-office pension of ${formatMoney(left.pensionLocal, left.office.country)} a month follows while you live there (modelled).`
+    : '';
+  recordJournal(S, `Resigned ${spec.seat} in ${countryNameInSentence(left.office.country)} after ${left.monthsServed} month${left.monthsServed === 1 ? '' : 's'} in office.${pensionLine}`, 'life');
+  return { ok: true, msg: `You resigned ${spec.seat} after ${left.monthsServed} month${left.monthsServed === 1 ? '' : 's'}.${pensionLine}` };
 }
 
 export const PET_CATALOG = [
@@ -6954,6 +7089,10 @@ export function tickMegaSystemsMonthly(S) {
   saneHomeAfterResidence(S);
   tickOldAgeCareMonthly(S);
   tickRoomItemsMonthly(S);
+  /* Weak25-B: standing spend, withdrawal, treatment progress and
+     the family/work drag run here, before the adult-only return so
+     a young painkiller reliance is not frozen until 18. */
+  tickHabitDependenceMonthly(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
   /* Weak20-C: an apprenticeship can start at 16, so its monthly tick
      runs before the adult-only return below. */
@@ -7142,8 +7281,16 @@ export function tickMegaSystemsMonthly(S) {
       const shock = (rand(S) - 0.5) * 2 * spec.volatility;
       /* The year's yield, not the modern row figure (T-Bills 2005). */
       const meanRet = marketAssetYield(spec, S.year);
-      const divPct = spec.id === 'tbill_egy' ? meanRet : (spec.dividendPct || 0);
-      const totalRet = Math.max(-0.42, meanRet + iqAlpha + shock);
+      /* Weak25-D: Ethereum pays no "dividend"; staking yield exists
+         only from the 2022 merge era (modelled), and a player's
+         financial IQ does not move Bitcoin. Crypto takes its own
+         crash-shaped return and its own floor. */
+      const divPct = spec.id === 'tbill_egy' ? meanRet
+        : spec.id === 'cry_eth' ? (S.year >= 2022 ? (spec.dividendPct || 0) : 0)
+        : (spec.dividendPct || 0);
+      const totalRet = isCryptoAsset(spec)
+        ? cryptoAnnualReturn(spec, S.year, rand(S), rand(S))
+        : Math.max(-0.42, meanRet + iqAlpha + shock);
       /* Weak15-A: the return is earned lot by lot over the months
          each lot was held into December. Buying in November used to
          collect a full year's gain and payout one month later, and a
@@ -7169,9 +7316,25 @@ export function tickMegaSystemsMonthly(S) {
       const divTax = Math.round(divGross * investmentTaxRateFor(S.country, S.year, pos.assetId));
       const divCash = divGross - divTax;
       if (divCash > 0) {
-        walletMove(S, divCash, `Annual share of profit paid to owners/coupon: ${marketPositionName(S, pos)}${divTax > 0 ? ` (${formatMoney(divTax, S.country)} tax withheld)` : ''}`, 'investment');
+        walletMove(S, divCash, `${spec.id === 'cry_eth' ? 'Staking rewards (modelled)' : 'Annual share of profit paid to owners/coupon'}: ${marketPositionName(S, pos)}${divTax > 0 ? ` (${formatMoney(divTax, S.country)} tax withheld)` : ''}`, 'investment');
+      }
+      /* Weak25-D custody: where the coins sit can lose them. One
+         roll a year, stamped with the return year above, so a
+         second December tick cannot take them twice. */
+      if (isCryptoAsset(spec) && pos.valueLocal > 0) {
+        const risk = cryptoCustodyRisk(pos.custody);
+        if (rand(S) < risk.chance) {
+          const lost = Math.round(pos.valueLocal * risk.lossPct);
+          for (const lot of pos.lots) lot.valueLocal = Math.max(0, Math.round((lot.valueLocal || 0) * (1 - risk.lossPct)));
+          pos.valueLocal = pos.lots.reduce((n, l) => n + Math.max(0, Math.round(l.valueLocal || 0)), 0);
+          recordJournal(S, pos.custody === 'self'
+            ? `Part of the seed phrase for your ${marketPositionName(S, pos)} wallet was lost and could not be recovered: ${formatMoney(lost, S.country)} of coins is gone for good (modelled custody risk). ${formatMoney(pos.valueLocal, S.country)} remains.`
+            : `The exchange holding your ${marketPositionName(S, pos)} failed and withdrawals froze: ${formatMoney(lost, S.country)} of coins is gone (modelled custody risk, the Mt. Gox / FTX shape). ${formatMoney(pos.valueLocal, S.country)} was recovered.`, 'money');
+        }
       }
     }
+    /* Weak25-D: the family foundation grants once each December. */
+    tickFoundationDecember(S);
 
     const localInf = Math.max(0, inflationRate(S.country, S.year) / 100);
     for (const inv of S.inventory) {
