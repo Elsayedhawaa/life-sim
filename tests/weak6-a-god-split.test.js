@@ -76,7 +76,7 @@ ok(true, 'company catalogue: 18 countries, 503 pools, 1,168 companies, JSON as d
 const parts = Object.keys(mega).sort()
   .map(k => k + '=' + JSON.stringify(mega[k]));
 assert.equal(sha(parts.join('\n')),
-  '319928b4b8c9d77bcc7dc39f6191dd07e28f34c220d68738f232e7eea1536f4e' /* weak14 declaration: weak12-14 catalogue/content slices, 34 names as on main */,
+  '43e9fc6ae7699d9314f22bfd56373bd7bf4882fc9404bdb575aee8150f009180' /* weak27-on-main repin 2026-12-29: export-data hash measured, weak27-B sue_workplace_injury entry added to CIVIL_LAWSUITS */ /* weak14 declaration: weak12-14 catalogue/content slices, 34 names as on main */,
   'all 34 exports together hash as declared (main weak12 hash, relativeTreatmentBillLocal the 34th; weak13/14 move no export data)');
 ok(true, 'whole-module data hashes as declared; export names unchanged');
 
@@ -90,10 +90,10 @@ const { createNewLifeState, ensureExtendedState } =
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
     'e649d0ac0cc13cfbd820c94b9872cdcc1856e38e3d33f54952c1a09f448c6ebc' /* weak26-on-main repin 2026-12-29: egy Life hash 17a7c01e -> e649d0ac measured (weak25 office-ladder shape, stale pin restored) */,
-    'cdd660414fbe3e1fa1df52c5a009957893b6eb0c575b69ed9229c885fc10493b' /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */],
+    'c168d1ced6afc941822fc82217ca434a615044ad51b986dba3c82b28dd40122f' /* weak27-on-main repin 2026-12-29: egy/30 Work hash cdd66041 -> c168d1ce measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
     'a136398a39ab198cc3801cff3227eb2dac7ee175689e1f8e1d2c8ae02126bf90' /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
-    '7364aabffb3ae4c96802429f787b90bc7e2f38598aa583659eb87a128f53e1cd' /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */],
+    '150a252e43d8f27ba626cc673deb2cf0d0357c357d6cbc75bb428e9c8d8e9bac' /* weak27-on-main repin 2026-12-29: usa/65 Work hash 7364aabf -> 150a252e measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
@@ -167,12 +167,12 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 356 /* weak26 prep repin: 348 -> 356 src files measured (+weak25 givingLife/habitDependence/chapterWording, +weak26 parentalLeave/professionalStanding/consumerRights/funeralWishes/petArt) */ /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 361 /* weak27-on-main repin 2026-12-29: 356 -> 361 src files measured (+housingDistressData/housingDistress/preventiveHealth/workplaceRights/medicineBottleArt) */ /* weak26 prep repin: 348 -> 356 src files measured (+weak25 givingLife/habitDependence/chapterWording, +weak26 parentalLeave/professionalStanding/consumerRights/funeralWishes/petArt) */ /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CompaniesByCountry.js')),
   undefined, 'v1CompaniesByCountry.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
   undefined, 'megaCareerEduMedical.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [129, 2] /* weak26-on-main repin 2026-12-29: SCC 129 measured */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [132, 2] /* weak27-on-main repin 2026-12-29: SCC 132 measured, housingDistress/preventiveHealth/workplaceRights joined */ /* weak26-on-main repin 2026-12-29: SCC 129 measured */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
   'non-trivial SCC sizes are 123 + 2 (weak21 childDevelopment/retirementMoney joined)');
 assert.deepEqual([...adj.get('src/data/v1CompaniesByCountry.js')], [],
   'leaf has no outgoing import edges');

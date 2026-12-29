@@ -77,7 +77,7 @@ const dec = await import('../src/systems/businessDecisions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3205 /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
+assert.equal(probes.length, 3309 /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   'leverage-cafe-settled|sau|2025',
@@ -108,7 +108,7 @@ assert.equal(leaf.homeNameFor({ housing: { currentHomeName: 'Family Home', evict
   'Family Home (After Forcing out)', 'leaf adds the suffix only from the record');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/homeWording.js'), 'utf8')),
   'homeWording leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8842 /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8550 -> 8529 measured */ /* weak23-on-main repin: 8551 -> 8550 measured */ /* weak22-on-main repin: 8517 -> 8551 measured */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8926 /* weak27-on-main repin 2026-12-29: 8842 -> 8926 wc -l measured */ /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8550 -> 8529 measured */ /* weak23-on-main repin: 8551 -> 8550 measured */ /* weak22-on-main repin: 8517 -> 8551 measured */,
   'views.js is 8529 lines after weak23 (wc -l measured)');
 
 /* ---- UI sweep ---- */
@@ -271,7 +271,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1380, `1380 renders swept, got ${renders}`);
-assert.equal(buttons, 54765 /* weak26-on-main repin 2026-12-29: 52872 -> 54765 measured, weak26 rendered controls */ /* weak23-on-main repin: 52289 -> 52872 measured */ /* weak22-on-main repin: 52382 -> 52289 measured */, `54765 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 55540 /* weak27-on-main repin 2026-12-29: 54765 -> 55540 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 52872 -> 54765 measured, weak26 rendered controls */ /* weak23-on-main repin: 52289 -> 52872 measured */ /* weak22-on-main repin: 52382 -> 52289 measured */, `55540 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1030, `1030 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

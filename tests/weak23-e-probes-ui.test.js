@@ -72,7 +72,7 @@ const civil = await import('../src/systems/civilClaims.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3205 /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */, `2890 balance probes (2786 base + 104 weak23-e), got ${probes.length}`);
+assert.equal(probes.length, 3309 /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */, `2890 balance probes (2786 base + 104 weak23-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* On main the 25 overdraft/rent stack reds are fixed; only the
    two named cafe reds still fail, declared not absorbed. */
@@ -105,7 +105,7 @@ assert.equal(v.tabVisibleForAge, leaf.tabVisibleForAge,
   'views.js re-exports tabVisibleForAge by identity');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/tabAgeGates.js'), 'utf8')),
   'tabAgeGates leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8842 /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8550 -> 8529 measured */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8926 /* weak27-on-main repin 2026-12-29: 8842 -> 8926 wc -l measured */ /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8550 -> 8529 measured */,
   'views.js is 8529 lines on main (8551 before, leaf out, disability quote line in)');
 
 /* ---- UI sweep ---- */
@@ -315,7 +315,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2670, `${2670} renders swept, got ${renders}`);
-assert.equal(buttons, 85358 /* weak26-on-main repin 2026-12-29: 82504 -> 85358 measured, weak26 rendered controls */, `${85358} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 86595 /* weak27-on-main repin 2026-12-29: 85358 -> 86595 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 82504 -> 85358 measured, weak26 rendered controls */, `${86595} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1743, `${1743} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

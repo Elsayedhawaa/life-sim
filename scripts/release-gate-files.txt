@@ -536,3 +536,8 @@ weak26-c-consumer-rights.test.js
 weak26-d-funeral-wishes.test.js
 weak26-d-estate-funeral.test.js
 weak26-e-probes-ui.test.js
+weak27-a-migration-status.test.js
+weak27-b-workplace-rights.test.js
+weak27-c-housing-distress.test.js
+weak27-d-preventive-occupational.test.js
+weak27-e-probes-ui.test.js
