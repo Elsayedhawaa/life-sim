@@ -24,7 +24,7 @@ globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setI
 const hunt = await import('../scripts/bug-hunt-lib.mjs');
 
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3101 /* weak25-prep repin: 2994 -> 3101, +107 weak25 probes, measured 3101 total 3099 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 3205 /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, [...hunt.WEAK7_E_EXPECTED_FAILS].sort(),
   `only the named weak7-e pre-integration residual fails (slice-A bands, not bent); failing: ${JSON.stringify(failing)}`);
@@ -47,7 +47,7 @@ for (const [name, n] of [
   ['old-age-care-cost', 3], ['pet-cost', 3], ['postgrad-fee', 4],
 ]) assert.equal(count(name), n, `${name} probed ${n}x, got ${count(name)}`);
 assert.equal(probes.filter(p => p.name.startsWith('trade-roi-country-')).length, 24, 'business ROI by country: 6 trades x 4 countries');
-assert.equal(probes.filter(p => p.name.startsWith('market-yield-')).length, 23 /* weak25 gate repin 2026-12-29: 20 -> 23, cry_stable/cry_alt/cry_meme added */, 'market yield probed for all 23 assets');
+assert.equal(probes.filter(p => p.name.startsWith('market-yield-')).length, 23 /* weak26-on-main repin 2026-12-29: 20 -> 23, cry_stable/cry_alt/cry_meme (weak25 gate pin restored) */, 'market yield probed for all 23 assets');
 
 /* The before-fix failures, pinned by name so the fixes bite. */
 for (const [name, country] of [

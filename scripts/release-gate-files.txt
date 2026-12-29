@@ -530,3 +530,9 @@ weak25-b-habit-dependence.test.js
 weak25-c-politics-ladder.test.js
 weak25-d-crypto-giving.test.js
 weak25-e-probes-ui.test.js
+weak26-a-parental-leave.test.js
+weak26-b-professional-standing.test.js
+weak26-c-consumer-rights.test.js
+weak26-d-funeral-wishes.test.js
+weak26-d-estate-funeral.test.js
+weak26-e-probes-ui.test.js

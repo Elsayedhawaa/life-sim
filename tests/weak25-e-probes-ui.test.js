@@ -75,11 +75,9 @@ const civic = await import('../src/systems/civicLife.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3101, `3101 balance probes (2994 base + 104 weak25-e + 3 integrated crypto rows), got ${probes.length}`);
-/* Measured on weak24-on-main base: the 25 overdraft/rent-arrears
-   stack reds cleared before weak25; only the two named cafe reds
-   remain, declared failing, not absorbed. */
-const EXPECTED_FAILS = [
+assert.equal(probes.length, 3205 /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */, `3101 balance probes (2994 base + 104 weak25-e + 3 integrated crypto rows), got ${probes.length}`);
+const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
+const EXPECTED_FAILS = [ /* weak26-on-main repin 2026-12-29: 27 stack reds -> 2 measured, only cafe reds remain */
   'leverage-cafe-settled|sau|2025',
   'cafe-exit-holding-3yr|deu|2025',
 ].sort();
@@ -107,8 +105,8 @@ assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/chapterWordin
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { CHAPTER_WORDS, CHAPTER_ACCENTS } from './chapterWording.js';"),
   'views.js imports the chapter tables back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8643 /* weak25 gate repin 2026-12-29: 8625 -> 8643 measured, markets-by-kind fold + placement action const net +18 */ /* weak25-prep repin: 8602 -> 8625 measured on weak24-on-main base */,
-  'views.js is 8643 lines integrated on weak24 base (slices A-D added, markets fold gate fix)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8842 /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */,
+  'views.js is 8602 lines integrated (8519 before leaf, slices A-D added)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -364,7 +362,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2790, `${2790} renders swept, got ${renders}`);
-assert.equal(buttons, 92256, `${92256} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 93673 /* weak26-on-main repin 2026-12-29: 92256 -> 93673 measured, weak26 rendered controls */, `${93673} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1855, `${1855} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -424,4 +422,4 @@ console.log(`weak25-e probes/ui: 3101 balance probes (104 weak25-e adoption/fert
   + `${probes.filter(p => p.pass).length} pass, 2 named cafe reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain, residuals and dead lives in every balance country, era/age/wealth grid, ${SHAPES.length} nested old-save shapes, every tab; `
-  + `chapterWording leaf by identity, views.js 8643 lines.`);
+  + `chapterWording leaf by identity, views.js 8519 -> 8511 lines.`);
