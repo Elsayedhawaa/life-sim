@@ -524,3 +524,9 @@ weak24-b-company-residuals.test.js
 weak24-c-retirement-education.test.js
 weak24-d-dynasty-construction.test.js
 weak24-e-probes-ui.test.js
+weak25-a-adoption-fostering.test.js
+weak25-a-fertility-legality.test.js
+weak25-b-habit-dependence.test.js
+weak25-c-politics-ladder.test.js
+weak25-d-crypto-giving.test.js
+weak25-e-probes-ui.test.js

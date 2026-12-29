@@ -95,16 +95,16 @@ const { createNewLifeState, ensureExtendedState } =
 /* weak17-on-main repin: Life-tab hashes re-measured on candidate (egy 8247ab69 -> 53f19195, gbr 88e5e706 -> 55ace649, usa a4eb2b62 -> 394e43de, jpn unchanged); weak17-d adds the Voting & community card to the adult Life tab, HUD unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    '17a7c01e353a677b33591b99a43886f3ac590ae2171e3ebdd6e91df19f8bc23a' /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */,
+    'e649d0ac0cc13cfbd820c94b9872cdcc1856e38e3d33f54952c1a09f448c6ebc' /* weak25 gate repin 2026-12-29: egy Life hash 17a7c01e -> e649d0ac measured; diff vs main is the intended weak25 office-ladder buttons/ladder line and Smoke-or-vape label */ /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */,
     'e971e4c67897db2f5a09f768751d34791995c4663f3a2d7c22c57a4a29c3339e'],
   ['usa', 65, '0453c6f348b83af011d80784e63293eee246759ea0f4e7d1aec9548d63cdb65c',
-    'abd169266b3100cc2cdfa1e67a19fc3b3531d5b45b76cea3bed99e18b8a82718',
+    'a136398a39ab198cc3801cff3227eb2dac7ee175689e1f8e1d2c8ae02126bf90' /* weak25 gate repin 2026-12-29: usa Life hash abd16926 -> a136398a measured; intended office-ladder buttons/line + Smoke-or-vape label, HUD/Work/Education unchanged */,
     '85edfe12660f6610924aacaa464ae1d96df8961b65149a9550c04f40d546266b'],
   ['gbr', 18, 'bd23e391443ef9140a9ccc516013d361b8ba19c459d16581e52fce75f1ec8622',
-    'b9197b0d17374f6cf66e299e72f72cdd20f23ef2b5ee0a8709c2db73b2358ed0',
+    '7163a814a53be67ef7853f009f2201eaed6e3301b5216b5e5f0df5f4c1d17f4f' /* weak25 gate repin 2026-12-29: gbr Life hash b9197b0d -> 7163a814 measured; intended office-ladder buttons/line + Smoke-or-vape label, HUD/Work/Education unchanged */,
     'c3f61266505a47125169cfff56a04597cf2f73873c74ab77876d1762409690a2'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    '659d8d81c8a27ebc50ea7b2d2d844f9bf0eded36c47313984180e37c44b7e0d4',
+    'eaf65e0bd301cbd50f53c70907a69f76af6cbcccecca543108a622ee8f923f45' /* weak25 gate repin 2026-12-29: jpn Life hash 659d8d81 -> eaf65e0b measured; diff vs main is one blank line from the habit panel, HUD/Work/Education unchanged */,
     'b9ec89ed1804e4447e8514366cec265b34512a2971075d02c19ae6bdfb7e0954' /* weak18-on-main repin: jpn/15 Work tab gains weak18-C IELTS signpost sentence twice */],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
@@ -179,13 +179,13 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 348 /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 351 /* weak25-prep repin: 348 -> 351, +givingLife/habitDependence/chapterWording */ /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
   undefined, 'megaCareerEduMedical.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [123, 2] /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
-  'non-trivial SCC sizes are 123 + 2 (weak21 childDevelopment/retirementMoney joined)');
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [125, 2] /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+  'non-trivial SCC sizes are 125 + 2 (weak25 givingLife/habitDependence joined)');
 assert.deepEqual([...adj.get('src/data/v1CareerTracks.js')], [],
   'leaf has no outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),

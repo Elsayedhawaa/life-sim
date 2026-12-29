@@ -78,7 +78,7 @@ const career = await import('../src/systems/careerEducationEngine.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 2994 /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+assert.equal(probes.length, 3101 /* weak25-prep repin: 2994 -> 3101, +107 weak25 probes, measured 3101 total 3099 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, ['cafe-exit-holding-3yr|deu|2025', 'leverage-cafe-settled|sau|2025'] /* weak18-on-main: sau leverage -0.145x band 0..0.8, deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */, `only the 2 named cafe reds fail (sau leverage, deu cafe-exit), named for repin ruling; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
@@ -265,9 +265,9 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    catalogue or a control is added or removed; re-measure and name
    the cause before moving them, never to absorb a failure. */
 assert.equal(renders, 3293, `3293 renders swept, got ${renders}`);
-assert.equal(buttons, 63497 /* weak23-on-main repin: 63488 -> 63497 measured */ /* weak22-on-main repin: 63408 -> 63488 measured, weak22 rendered controls */ /* weak20-on-main repin: 62595 -> 63408 measured, weak20 rendered controls */ /* weak19-on-main repin: 62539 -> 62595 measured, weak19 rendered controls in this sweep */ /* weak17-on-main repin: 62457 -> 62539 measured, +82 weak17 rendered controls in this sweep */, `63497 buttons inspected, got ${buttons}`); /* audit-find-home-rentals landing: item 2 adds the find-home-rentals action button, 62043 -> 62457 */
+assert.equal(buttons, 68586 /* weak25 gate repin 2026-12-29: 63497 -> 68586 measured, weak25 rendered controls net (adoption/fostering, recovery, office ladder, crypto custody, giving card) */ /* weak23-on-main repin: 63488 -> 63497 measured */ /* weak22-on-main repin: 63408 -> 63488 measured, weak22 rendered controls */ /* weak20-on-main repin: 62595 -> 63408 measured, weak20 rendered controls */ /* weak19-on-main repin: 62539 -> 62595 measured, weak19 rendered controls in this sweep */ /* weak17-on-main repin: 62457 -> 62539 measured, +82 weak17 rendered controls in this sweep */, `68586 buttons inspected, got ${buttons}`); /* audit-find-home-rentals landing: item 2 adds the find-home-rentals action button, 62043 -> 62457 */
 assert.equal(inputs, 1282, `1282 inputs inspected, got ${inputs}`);
-assert.equal(disabledButtons, 1901, `1901 disabled buttons inspected, got ${disabledButtons}`);
+assert.equal(disabledButtons, 2543 /* weak25 gate repin 2026-12-29: 1901 -> 2543 measured, weak25 disabled controls */, `2543 disabled buttons inspected, got ${disabledButtons}`);
 
 /* ---- named regressions ---- */
 /* A spouse mind with no history must not crash the monthly tick. */
