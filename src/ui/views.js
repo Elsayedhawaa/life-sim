@@ -68,6 +68,8 @@ export { tabVisibleForAge };
 import { plotSpecArt } from './plotSpecArt.js';
 /* The chapter words and accents live in chapterWording.js; imported back by identity. */
 import { CHAPTER_WORDS, CHAPTER_ACCENTS } from './chapterWording.js';
+/* The pet ink silhouettes live in petArt.js; imported back by identity. */
+import { PET_ART } from './petArt.js';
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
 import{peopleRequestAmount,peopleRequestLine}from '../systems/peopleAutonomy.js';
@@ -173,6 +175,8 @@ import {
   investmentTaxRateFor, isCryptoAsset, cryptoBanNote, cryptoTradeFeeRate
 } from '../data/megaFinanceAndMarkets.js';
 import { GIVING_CAUSES, donationQuote, foundationQuote, foundationAddQuote, volunteerQuote, givingSummary } from '../systems/givingLife.js';
+import { consumerSummary, warrantyClaimQuote, paidRepairQuote, coolingOffReturnQuote, chargebackQuote, recoveryQuote, freezeQuote, PROTECTION, protectionQuote, warrantyKindForCategory, warrantyMonthsFor, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote } from '../systems/consumerRights.js';
+import { FUNERAL_TIERS, CARE_WISHES, funeralQuote, prepaidPlanQuote, cancelPrepaidPlanQuote, gravePlotQuote, advanceDirectiveQuote, arrangeFuneralQuote, bereavementLeaveQuote, funeralWishesSummary } from '../systems/funeralWishes.js';
 import {
   PROFESSIONAL_LICENSES,
   LANGUAGE_EXAMS,
@@ -195,6 +199,8 @@ import { renderEmployerCompanyHtml } from '../systems/npcCompanies.js';
 import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, jobEligibility, employerHealthCover, syncEmployerBenefits, degreeLabel, staffLoanTerms, staffTreatmentEligible, uniSupportsMajor, eligibleMajorsFor, schoolAnnualFee, schoolFeePayer, trackMinAge, familyCanAffordSchool, examProjection, hasExamResult, tansikCutoffFor, scholarshipLockReason, internshipLockReason, schoolAffordability, universityAffordability, schoolSystemFor, trackSystemFor, trackSystemInfo, trackNeedsOwnSchool, cheapestSchoolForSystem, schoolYearlyBoost, schoolBoostWords, schoolGrowthCauseRows, stageSchoolFits, schoolGenderFits, pendingStudyApplication, pendingStudyName } from '../systems/careerEducationEngine.js';
 import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote, familyGoalChildrenStanding, maritalHomeStanding, marriageNextStep, placementStanding, fertilityLegality, donorQuote, surrogacyStanding } from '../systems/marriageFamilyEngine.js';
 import { securitySummary, licenceStatus } from '../systems/careerActions.js';
+import { familyBenefitsStanding } from '../systems/parentalLeave.js';
+import { standingStatus } from '../systems/professionalStanding.js';
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, diagnosticFeeLocal, buildLegacySummary, familyHomeKeepQuote, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
@@ -444,6 +450,40 @@ function placementCardHtml(S) {
     + `<p class="muted">${esc(st.line)} Fostering is temporary care with a monthly allowance; the child keeps their own name and family and is not your legal child (modelled). Waits, age floors and fees are modelled, not sourced law.</p>`
     + fosterLine
     + `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${buttons}</div></div>`;
+}
+
+
+/* Weak26-A: parental leave and family benefits card. Buttons print
+   the engine quote; a running leave prints its stage and the return
+   choices instead of offering a second leave. */
+function familyBenefitsCardHtml(S) {
+  if (S.player.age < 18) return '';
+  const st = familyBenefitsStanding(S);
+  const money = n => esc(formatMoney(n, S.country));
+  let body = '';
+  if (st.leave) {
+    body = `<p class="muted">You are on ${esc(st.leave.label.toLowerCase())}, ${st.leave.monthsLeft} month${st.leave.monthsLeft === 1 ? '' : 's'} left. Leave pay replaces your salary in each settled month and never pays beside sick pay or pay while you have no job (modelled).</p>`
+      + `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">`
+      + `<button class="btn btn-sm" data-action="end-family-leave" data-mode="full">Return to work full-time now</button>`
+      + (st.leave.employer ? `<button class="btn btn-sm" data-action="end-family-leave" data-mode="part">Return part-time instead</button>` : '')
+      + `</div>`;
+  } else if (st.kinds.length) {
+    body = st.kinds.map(q => `<p class="muted">${esc(q.line)}</p>`
+      + `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="btn btn-sm" data-action="family-leave" data-kind="${q.kind}">Start ${esc(q.label.toLowerCase())} · ${q.months} month${q.months === 1 ? '' : 's'}, ${money(q.totalNet)} in all (modelled)</button></div>`).join('');
+  } else {
+    body = `<p class="muted">Family leave opens with a baby on the way, a birth, an adoption or a foster placement in the last 12 months (modelled).</p>`;
+  }
+  const benefit = st.benefit.claimed
+    ? `<p class="muted">${esc(st.benefit.line)} It is claimed and lands in each settled month.</p>`
+    : st.benefit.ok
+      ? `<p class="muted">${esc(st.benefit.line)}</p><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="btn btn-sm" data-action="claim-child-benefit">Claim child benefit · ${money(st.benefit.monthly)} a month (modelled)</button></div>`
+      : `<p class="muted">${esc(st.benefit.block)}</p>`;
+  const partTime = st.partTimeReturn
+    ? `<p class="muted">You are on part-time hours after family leave (modelled).</p><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="btn btn-sm" data-action="return-full-time">Back to full-time hours · ${money(st.partTimeReturn.fullGross)} gross a month</button></div>`
+    : '';
+  return `<div class="card" style="margin-top:10px"><strong>Parental leave and family benefits</strong>`
+    + body + benefit + partTime
+    + `<p class="muted">${esc(st.line)}</p></div>`;
 }
 
 export function renderPeopleTabHtml(S, uiState = {}) {
@@ -1115,6 +1155,13 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
     if (S.gameOver) return items;
     const ls = licenceStatus(S);
     if (ls.lapsed) items.push({ label: 'Licence check overdue, promotion and overtime are blocked', tab: 'work', cta: 'Train & Licences' });
+    /* Weak26-B: standing lapse/suspension/struck-off and uninsured
+       practice are decisions, read from the standing record. */
+    const standing = standingStatus(S);
+    if (standing && standing.status === 'struck_off') items.push({ label: `Struck off the ${standing.label} register until ${standing.struckUntilWords}, you may not practise`, tab: 'work', cta: 'Licence & cover' });
+    else if (standing && standing.status === 'suspended') items.push({ label: `Your ${standing.label} licence is suspended, you may not practise until you renew`, tab: 'work', cta: 'Licence & cover' });
+    else if (standing && standing.status === 'grace') items.push({ label: `Your ${standing.label} licence has lapsed, renew it before ${standing.graceEndsWords} or you are suspended`, tab: 'work', cta: 'Licence & cover' });
+    else if (standing && standing.coverRequired && !standing.insured && S.career?.employed) items.push({ label: `No malpractice cover: one claim as a ${standing.label} would come out of your own money`, tab: 'work', cta: 'Licence & cover' });
     else if (ls.required && !ls.held) items.push({ label: `Your job needs ${ls.required.label}, you do not hold it yet`, tab: 'work', cta: 'Train & Licences' });
     try { const prq = permitRenewalQuote(S); if (prq.ok) items.push({ label: `${prq.permitName} is due for renewal`, tab: 'world', cta: 'Passport' }); } catch (e) { console.warn('[world-life] permit renewal quote failed', e); }
     if ((S.legal.cases || []).some(c => c.status === 'charged')) items.push({ label: 'A charge is waiting on your decision', tab: 'world', sub: 'legal', cta: 'Courts & the law' });
@@ -2440,6 +2487,7 @@ function renderMarriageSubtabHtml(S) {
         </div>
       ` : ''}
       ${placementCardHtml(S)}
+      ${familyBenefitsCardHtml(S)}
     </div>
   `;
 }
@@ -3399,7 +3447,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
    are re-exported here by identity so every importer of views.js
    is unchanged. The ten helpers above them are for this file only. */
 import {
-  canApplyNote, renderJobActionsHtml, jobReqIcon, examCardHtml,
+  canApplyNote, renderJobActionsHtml, renderProfessionalStandingHtml, jobReqIcon, examCardHtml,
   gigShownLabel, renderMarketListingHtml, renderPayslipHtml,
   renderJobContractHtml, renderJobLadderHtml, renderJobBenefitsHtml,
   renderSecondLossNoteHtml, renderRetirementCardHtml
@@ -3576,6 +3624,7 @@ function renderWorkTabInnerHtml(S, uiState = {}) {
     ${renderSecondLossNoteHtml(S)}
     ${renderRecruiterOfferHtml(S)}
     ${currentJobHtml}
+    ${S.career.employed ? '' : (() => { const h = renderProfessionalStandingHtml(S); return h ? `<div class="card">${h}</div>` : ''; })()}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Working on the ground, not flying</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
     ${renderRetirementCardHtml(S)}
     <div class="card">
@@ -5905,6 +5954,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         </div>
       </details>
       ${renderGivingCardHtml(S, cObj)}
+      ${renderConsumerCardHtml(S, cObj)}
+      ${renderFuneralWishesCardHtml(S)}
     ` : ''}
   `);
 }
@@ -6222,6 +6273,163 @@ function renderGivingCardHtml(S, cObj) {
         </div>
       </details>`;
 }
+/* Weak26-C: consumer rights read back whole — warranties, open
+   faults with their remedies, cooling-off returns, fraud disputes,
+   scam recovery and priced prevention — every button priced by the
+   same quote the charge uses (consumerRights). Modelled figures
+   say so. */
+function renderConsumerCardHtml(S, cObj) {
+  const sum = consumerSummary(S);
+  const fq = freezeQuote(S);
+  const defectRows = sum.openDefects.map(d => {
+    const repair = warrantyClaimQuote(S, d.id, 'repair');
+    const replace = warrantyClaimQuote(S, d.id, 'replace');
+    const refund = warrantyClaimQuote(S, d.id, 'refund');
+    const paid = paidRepairQuote(S, d.id);
+    return `
+        <div class="item-row">
+          <div class="item-row-main">
+            <strong>Fault: ${esc(d.name)}</strong>
+            <span>${esc(d.fault)}${d.wear ? ' — wear, which a warranty never covers (modelled)' : ''}</span>
+          </div>
+          ${repair.ok ? `<button class="btn btn-sm" data-action="consumer-claim" data-id="${d.id}" data-remedy="repair">Repair free under warranty</button>
+          <button class="btn btn-sm" data-action="consumer-claim" data-id="${d.id}" data-remedy="replace">Replace free under warranty</button>
+          <button class="btn btn-sm" data-action="consumer-claim" data-id="${d.id}" data-remedy="refund" ${refund.ok ? '' : 'disabled'}>Refund ${refund.ok ? esc(formatMoney(refund.refundLocal, S.country)) : ''} and hand it back</button>
+          ${refund.ok ? '' : lockReason('No refund on this fault', esc(refund.lock))}` : `${lockReason('No warranty claim on this fault', esc(repair.lock))}
+          <button class="btn btn-sm" data-action="consumer-paid-repair" data-id="${d.id}" ${paid.ok ? '' : 'disabled'}>Repair at your cost · ${esc(formatMoney(paid.chargeLocal, S.country))} (modelled)</button>
+          ${paid.ok ? '' : lockReason('Cannot pay for this repair now', esc(paid.lock))}`}
+        </div>`;
+  }).join('');
+  const returnRows = sum.returnable.map(p => {
+    const q = coolingOffReturnQuote(S, p.id);
+    return `
+        <div class="item-row">
+          <div class="item-row-main">
+            <strong>Online order: ${esc(p.name)}</strong>
+            <span>Bought online for ${esc(formatMoney(p.priceLocal, S.country))}${p.deliveryLocal ? ` plus ${esc(formatMoney(p.deliveryLocal, S.country))} delivery` : ''}</span>
+          </div>
+          <button class="btn btn-sm" data-action="consumer-return" data-id="${p.id}" ${q.ok ? '' : 'disabled'}>Send it back · ${esc(formatMoney(q.refundLocal, S.country))} back after return postage (modelled)</button>
+          ${q.ok ? '' : lockReason('Cannot send this back', esc(q.lock))}
+        </div>`;
+  }).join('');
+  const fraudRows = sum.fraudCharges.map(t => {
+    const q = chargebackQuote(S, t.id);
+    return `
+        <div class="item-row">
+          <div class="item-row-main">
+            <strong>Charge you never made: ${esc(formatMoney(t.amountLocal, S.country))}</strong>
+            <span>Dispute it inside 2 months (modelled) and the bank reverses about ${Math.round(q.share * 100)}% here in this era (modelled).</span>
+          </div>
+          <button class="btn btn-sm" data-action="consumer-dispute" data-id="${t.id}" ${q.ok ? '' : 'disabled'}>Dispute this charge · ${esc(formatMoney(q.recoveredLocal, S.country))} back</button>
+          ${q.ok ? '' : lockReason('Cannot dispute this charge', esc(q.lock))}
+        </div>`;
+  }).join('');
+  const incidentRows = sum.openIncidents.filter(i => i.kind !== 'card_fraud').map(i => {
+    const q = recoveryQuote(S, i.id);
+    return `
+        <div class="item-row">
+          <div class="item-row-main">
+            <strong>${i.kind === 'identity_theft' ? 'Identity theft' : 'Scam loss'}: ${esc(formatMoney(i.amountLocal, S.country))} gone</strong>
+            <span>The bank puts back about ${Math.round(q.share * 100)}% if you ask now (modelled), less if it sits over six months.${i.kind === 'identity_theft' ? ' Settling it also corrects most of the credit-score hit.' : ''}</span>
+          </div>
+          <button class="btn btn-sm" data-action="consumer-recover" data-id="${i.id}" ${q.ok ? '' : 'disabled'}>Ask the bank to recover · ${esc(formatMoney(q.recoveredLocal, S.country))} back, ${esc(formatMoney(q.chargeLocal, S.country))} paperwork</button>
+          ${q.ok ? '' : lockReason('Cannot recover this now', esc(q.lock))}
+        </div>`;
+  }).join('');
+  return `
+      <details class="card tap-section" data-panel="fin-consumer">
+        <summary><span>Consumer Rights, Warranties &amp; Scams</span>
+          <span class="hud-pill">${sum.openDefects.length ? `${sum.openDefects.length} open fault${sum.openDefects.length === 1 ? '' : 's'}` : sum.frozen ? 'Accounts frozen' : sum.warranties.length ? `${sum.warranties.length} warrant${sum.warranties.length === 1 ? 'y' : 'ies'} on record` : 'Nothing on record yet'}</span>
+        </summary>
+        <div class="muted ui-mb-2">A car, appliance or electronic bought new carries a warranty on faults, never on wear. An online order can be sent back inside a short cooling-off window. A fraudulent card charge can be disputed, and a scam loss partly recovered, if you act in time. Warranty lengths, windows and recovery shares are modelled, not law. ${sum.onlineAvailable ? 'Online shopping is available here.' : `Online shopping reaches here in ${sum.onlineFrom} (modelled).`} ${sum.totalLostLocal > 0 ? `Scams have taken ${esc(formatMoney(sum.totalLostLocal, S.country))} from you so far, and ${esc(formatMoney(sum.totalRecoveredLocal, S.country))} has been recovered.` : 'No scam has taken money from you yet.'} ${sum.frozen ? `Your accounts are frozen until ${esc(sum.frozenUntilWords)} (modelled): cards will not work until then.` : ''}</div>
+        ${sum.warranties.length ? `<div class="muted ui-mb-2">${sum.warranties.map(w => `${esc(w.name)}: ${w.inWarranty ? `warranty to ${esc(w.untilWords)}, ${w.monthsLeft} month${w.monthsLeft === 1 ? '' : 's'} left` : `warranty ran out in ${esc(w.untilWords)}`} (modelled)`).join(' · ')}</div>` : '<div class="muted ui-mb-2">No warranty on record yet. Buying a car, appliance or electronic stamps one here.</div>'}
+        ${defectRows}${returnRows}${fraudRows}${incidentRows}
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          <div class="muted ui-mb-2"><strong>Freeze and prevention.</strong> Freezing costs nothing but blocks your cards for two months while new ones are issued (modelled), and a prompt freeze lifts what the bank puts back. Prevention is priced and cuts the odds; it never makes them zero.</div>
+          <button class="btn btn-sm" data-action="consumer-freeze" ${fq.ok ? '' : 'disabled'}>Freeze my accounts and cards</button>
+          ${fq.ok ? '' : lockReason('Cannot freeze now', esc(fq.lock))}
+          ${PROTECTION.map(spec => { const q = protectionQuote(S, spec.id); const held = !!sum.protection[spec.id]; return `
+          <div class="item-row">
+            <div class="item-row-main">
+              <strong>${esc(spec.label)}${held ? ' — in place' : ''}</strong>
+              <span>${esc(spec.note)} Cuts scam and identity-theft odds by about ${Math.round(spec.riskCut * 100)}% (modelled).${S.year < spec.from ? ` Does not exist yet in ${S.year} (modelled from ${spec.from}).` : ''}</span>
+            </div>
+            <button class="btn btn-sm" data-action="consumer-protect" data-id="${spec.id}" ${q.ok ? '' : 'disabled'}>${held ? 'Already in place' : spec.monthlyUsd ? `Start · ${esc(formatMoney(q.chargeLocal, S.country))} a month (modelled)` : `Buy · ${esc(formatMoney(q.chargeLocal, S.country))} once (modelled)`}</button>
+            ${q.ok || held ? '' : lockReason('Cannot start this now', esc(q.lock))}
+          </div>`; }).join('')}
+        </div>
+      </details>`;
+}
+
+/* Weak26-D: funeral and advance wishes read back whole, every button
+   priced by the same quote the charge uses (funeralWishes).
+   Modelled figures say so; the words stay plain and respectful. */
+function renderFuneralWishesCardHtml(S) {
+  const sum = funeralWishesSummary(S);
+  const money = n => esc(formatMoney(n, S.country));
+  const burialQ = funeralQuote(S, 'burial', 'standard');
+  const cremQ = funeralQuote(S, 'cremation', 'standard');
+  const planQ = prepaidPlanQuote(S, sum.wish?.kind || 'burial', sum.wish?.tier || 'standard', 36);
+  const cancelQ = cancelPrepaidPlanQuote(S);
+  const plotQ = gravePlotQuote(S, false);
+  const rel = S.relations || {};
+  const familyDead = [...(rel.widowedSpouseIds || []), ...(rel.spouseIds || []), rel.fatherId, rel.motherId]
+    .filter(Boolean).map(id => S.people?.[id]).filter(p => p && !p.alive);
+  const wishLine = sum.wish
+    ? `Your wishes are recorded: a ${esc(sum.wish.tier)} ${esc(sum.wish.kind)} in ${esc(countryNameInSentence(sum.wish.country || S.country))}. At today's modelled prices that is about ${money(sum.estate.total)}${sum.estate.covered > 0 ? `, with ${money(sum.estate.covered)} covered by your prepaid plan and ${money(sum.estate.due)} to be charged to your estate` : `, charged to your estate when the time comes`}.`
+    : 'No wishes recorded yet. Recording them is free and spares your family guessing on a hard day.';
+  return `
+      <details class="card tap-section" data-panel="fin-funeral-wishes">
+        <summary><span>Funeral &amp; Advance Wishes</span>
+          <span class="hud-pill">${sum.wish ? `${esc(sum.wish.tier)} ${esc(sum.wish.kind)} recorded` : 'Nothing recorded yet'}</span>
+        </summary>
+        <div class="muted ui-mb-2">${wishLine} Prices, availability and leave days are modelled. A standard burial here is about ${money(burialQ.total)}${cremQ.ok ? ` and a standard cremation about ${money(cremQ.total)}` : ''}. ${cremQ.ok ? '' : esc(cremQ.lock)}</div>
+        <div class="ui-cluster">
+          ${FUNERAL_TIERS.map(t => { const q = funeralQuote(S, 'burial', t.id); return `<button class="btn btn-sm ${sum.wish?.kind === 'burial' && sum.wish?.tier === t.id ? 'btn-navy' : ''}" data-action="funeral-wish" data-id="burial" data-tier="${t.id}">Record ${t.label.toLowerCase()} burial · about ${money(q.total)}</button>`; }).join('')}
+          ${cremQ.ok ? FUNERAL_TIERS.map(t => { const q = funeralQuote(S, 'cremation', t.id); return `<button class="btn btn-sm ${sum.wish?.kind === 'cremation' && sum.wish?.tier === t.id ? 'btn-navy' : ''}" data-action="funeral-wish" data-id="cremation" data-tier="${t.id}">Record ${t.label.toLowerCase()} cremation · about ${money(q.total)}</button>`; }).join('') : ''}
+        </div>
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          ${sum.plan?.active ? `
+          <div class="muted ui-mb-2">Prepaid funeral plan: a ${esc(sum.plan.tier)} ${esc(sum.plan.kind)} locked at ${money(sum.plan.lockedTotalLocal)} (modelled), ${money(sum.plan.paidLocal)} paid so far${sum.plan.paidLocal >= sum.plan.planPriceLocal ? ', paid in full' : `, ${money(sum.plan.instalmentLocal)} a month`}. 80% of the price is locked and will never rise; the rest is settled at the price of the day.</div>
+          <button class="btn btn-sm" data-action="funeral-plan-cancel">Cancel the plan · ${money(cancelQ.refund)} back of ${money(cancelQ.paid)} paid (modelled)</button>
+          ` : `
+          <div class="muted ui-mb-2">A prepaid plan pays today's modelled price over 36 months and locks 80% of it against rises. Cancelling returns 90% of what you paid (modelled).</div>
+          <button class="btn btn-sm" data-action="funeral-plan-buy" data-id="${esc(sum.wish?.kind || 'burial')}" data-tier="${esc(sum.wish?.tier || 'standard')}" ${planQ.ok ? '' : 'disabled'}>Start a prepaid plan · ${money(planQ.instalment)} a month for 36 months</button>
+          ${planQ.ok ? '' : lockReason('Cannot start a plan now', esc(planQ.lock))}
+          `}
+        </div>
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          ${sum.gravePlot ? `<div class="muted ui-mb-2">Grave plot owned${sum.gravePlot.double ? ' (double, room for your spouse beside you)' : ''}, bought for ${money(sum.gravePlot.priceLocal)}. Upkeep about ${money(sum.gravePlot.upkeepYearlyLocal)} a year (modelled), charged each December.</div>`
+          : `<div class="muted ui-mb-2">A grave plot of your own, kept in your name. Upkeep about ${money(plotQ.upkeepYearly)} a year (modelled).</div>
+          <button class="btn btn-sm" data-action="funeral-plot-buy" ${plotQ.ok ? '' : 'disabled'}>Buy a grave plot · ${money(plotQ.price)}</button>
+          ${plotQ.ok ? '' : lockReason('Cannot buy a plot now', esc(plotQ.lock))}`}
+        </div>
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          <div class="muted ui-mb-2">${sum.organDonor?.registered ? `Registered as an organ donor since ${sum.organDonor.year}. ${sum.organDonor.familyTold ? 'Your family knows.' : 'Your family has not been told yet; they are asked in practice, so telling them helps.'}` : 'Organ donor registration is free, recorded, and can be withdrawn any time.'}</div>
+          <div class="ui-cluster">
+          ${sum.organDonor?.registered
+            ? `${sum.organDonor.familyTold ? '' : '<button class="btn btn-sm" data-action="organ-donor-tell">Tell my family</button>'}<button class="btn btn-sm" data-action="organ-donor-withdraw">Withdraw registration</button>`
+            : '<button class="btn btn-sm" data-action="organ-donor-register">Register as an organ donor · free</button>'}
+          </div>
+        </div>
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          <div class="muted ui-mb-2">${sum.directive ? `Advance directive recorded in ${sum.directive.year}: ${esc((CARE_WISHES.find(c => c.id === sum.directive.careWishId) || {}).text || '')}. ${esc(sum.directive.namedName)} is named to speak for you.` : 'An advance directive records the care you want if you cannot speak for yourself, and names who speaks for you.'}</div>
+          <div class="ui-cluster">
+          ${CARE_WISHES.map(c => { const q = advanceDirectiveQuote(S, c.id); return `<button class="btn btn-sm ${sum.directive?.careWishId === c.id ? 'btn-navy' : ''}" data-action="advance-directive" data-id="${c.id}" ${q.ok ? '' : 'disabled'}>${esc(c.label)} · ${money(q.fee)} paperwork (modelled)</button>${q.ok ? '' : lockReason('Cannot record it now', esc(q.lock))}`; }).join('')}
+          </div>
+        </div>
+        ${familyDead.length ? `<div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          <div class="muted ui-mb-2">Bereavement leave here is ${sum.leaveDays} day${sum.leaveDays === 1 ? '' : 's'} for a spouse or parent (modelled), paid while you are employed.</div>
+          ${familyDead.map(p => { const aq = arrangeFuneralQuote(S, p.id, 'burial', 'standard'); const lq = bereavementLeaveQuote(S, p.id); const done = sum.arrangements[p.id]; return `
+          <div class="item-row"><div class="item-row-main"><strong>${esc(p.fullName || p.firstName)}</strong>
+          <span>${done ? `Funeral arranged and paid: a ${esc(done.tier)} ${esc(done.kind)}, ${money(done.totalLocal)}.` : 'No funeral arrangement recorded by you.'} ${sum.leaveClaims[p.id] ? `Bereavement leave taken: ${sum.leaveClaims[p.id].days} days.` : ''}</span></div>
+          ${done ? '' : `<button class="btn btn-sm" data-action="funeral-arrange" data-id="${p.id}" data-kind="burial" data-tier="standard" ${aq.ok ? '' : 'disabled'}>Arrange a standard burial · ${money(aq.total)}</button>${aq.ok ? '' : lockReason('Cannot arrange now', esc(aq.lock))}`}
+          ${sum.leaveClaims[p.id] ? '' : `<button class="btn btn-sm" data-action="bereavement-leave" data-id="${p.id}" ${lq.ok ? '' : 'disabled'}>Take ${lq.days} days bereavement leave</button>${lq.ok ? '' : lockReason('Cannot take leave now', esc(lq.lock))}`}
+          </div>`; }).join('')}
+        </div>` : `<div class="muted ui-mb-2">Bereavement leave here is ${sum.leaveDays} day${sum.leaveDays === 1 ? '' : 's'} for a spouse or parent (modelled), paid while you are employed.</div>`}
+      </details>`;
+}
+
 function renderMarketsAndGoldSubtabHtml(S, cObj) {
   const goldG = goldPricePerGram(S.country, S.year, 21);
   /* v2.42 — 21K is the consumer gold standard in Egypt and the Gulf only;
@@ -6716,16 +6924,6 @@ export function renderGarageHtml(S) {
    - Feed / Play / Train / Vet buttons keep the exact pre-W133 logic and
      data-actions; only their layout moved inside the pen.
    ========================================================================== */
-/* Ink silhouettes, one per catalog species, drawn in the game's ink color so
-   they render identically on every device (no emoji font dependency). */
-const PET_ART = {
-  cat_mau: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M22 56c-3-12 0-22 6-26l-2-12 6 7c2-1 4-1 6 0l6-7-2 12c6 4 9 14 6 26z"/><path fill="none" stroke="#2E2A20" stroke-width="5" stroke-linecap="round" d="M22 56c-8-2-12-8-10-16"/></svg>',
-  dog_golden: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M10 26l6-4 4 4h18l4-8 8-2 6 6-4 6v6l-4 4v18h-6V42l-6-2H26l-4 4v12h-6V44l-6-4z"/><path fill="none" stroke="#2E2A20" stroke-width="5" stroke-linecap="round" d="M10 26c-4-4-4-10 0-14"/></svg>',
-  dog_shepherd: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M10 26l6-4 4 4h18l4-8 8-2 6 6-4 6v6l-4 4v18h-6V42l-6-2H26l-4 4v12h-6V44l-6-4z"/><path fill="none" stroke="#2E2A20" stroke-width="5" stroke-linecap="round" d="M10 26c-4-4-4-10 0-14"/></svg>',
-  bird_parrot: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M30 10c8 0 12 6 12 12l8 2-8 4c0 10-4 18-10 24l-4-8-8 12 4-16c-4-6-4-14 0-20 2-4 4-10 6-10z"/><path stroke="#2E2A20" stroke-width="4" stroke-linecap="round" d="M12 58h40"/></svg>',
-  horse_arabian: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M12 28l6-4 4 2h16l2-10 6-4 8 6-2 8-4 4v24h-6V38l-8-2H26l-4 6v14h-6V42l-4-4z"/><path fill="none" stroke="#2E2A20" stroke-width="5" stroke-linecap="round" d="M12 28c-4-2-6-8-4-14"/></svg>',
-  falcon_saker: '<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path fill="#2E2A20" d="M28 8c8 0 12 6 12 12l9 3-9 4c0 8-2 16-8 22l-2-10-6 14 2-17c-5-5-6-13-3-19 2-4 3-9 5-9z"/><path stroke="#2E2A20" stroke-width="4" stroke-linecap="round" d="M14 56h36"/></svg>'
-};
 const petArt = (specId) => PET_ART[specId] || icon('paw', 44);
 export function renderPetCornerHtml(S) {
   const pets = S.pets || [];
@@ -7361,7 +7559,8 @@ function renderShoppingMallSubtabHtml(S, uiState) {
         return `
           <article class="shop-product" data-shop-item="${esc(it.id)}">
             <div class="shop-product-head"><div class="shop-item-art shop-tone-${esc(it.category)}">${shopCategoryIcon(it.category,62)}</div><div><div class="shop-brand">${esc(it.brand)} · ${esc(shopCategoryLabel(it.category))}</div><h3>${esc(S.year > 2035 && Number(it.yearTo) >= 9999 && !it.timeless ? `${it.brand} ${shopCategoryLabel(it.category).replace(/s$/,'').toLowerCase()} (current model)` : it.name)}</h3><div class="shop-price">${esc(formatMoney(pLocal,S.country))}</div>${it.appreciates?'<span class="shop-collectible">Collectible</span>':''}${shopLaunchedIn(it,S.year)?'<span class="shop-era">New this year</span>':''}${S.year===it.yearTo?'<span class="shop-era shop-era-final">Final year · clearance</span>':''}</div></div>
-            <div class="shop-primary-actions">${ownedItem ? '<button class="btn" disabled>Owned</button><span class="muted">You already own this. It is in your possessions above.</span>' : `<button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy</button>`}<button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
+            <div class="shop-primary-actions">${ownedItem ? '<button class="btn" disabled>Owned</button><span class="muted">You already own this. It is in your possessions above.</span>' : `<button class="btn btn-primary" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" ${affordCash?'':'disabled'}>Buy</button>`}${!ownedItem && onlineShoppingAvailable(S) ? (() => { const del = onlineDeliveryQuote(S, pLocal); return `<button class="btn" data-action="buy-shop-item" data-id="${it.id}" data-pay="cash" data-channel="online" ${S.money.cash >= pLocal + del ? '' : 'disabled'}>Order online · ${esc(formatMoney(pLocal + del, S.country))} with delivery</button>`; })() : ''}<button class="btn shop-save" data-action="save-shop-item" data-id="${it.id}" ${wished?'disabled':''}>${wished?'✓ Saved':'♡ Save'}</button></div>
+            ${warrantyKindForCategory(it.category) ? `<div class="muted">Warranty ${warrantyMonthsFor(S, warrantyKindForCategory(it.category))} months on a fault (modelled); wear is never covered.${onlineShoppingAvailable(S) ? ' An online order can be sent back inside the cooling-off window (modelled 14 days), less return postage.' : ` Online shopping reaches here in ${onlineShoppingFrom(S.country)} (modelled), so no cooling-off return yet.`}</div>` : ''}
             ${!affordCash?`<div class="muted">Need ${esc(formatMoney(pLocal-S.money.cash,S.country))} more in cash</div>`:''}
             ${variant?`<div class="shop-variant"><span>Better finish:</span> <strong class="figs">${esc(formatMoney(vPrice,S.country))}</strong>${(() => { const bd = effectiveDurabilityMonths(it), vd = effectiveDurabilityMonths(variant); return bd > 0 && bd < 9999 ? `<span class="muted">Working life about ${Math.round(bd / 12 * 10) / 10} years against ${Math.round(vd / 12 * 10) / 10} for the better finish: ${esc(formatMoney(Math.round(pLocal / (bd / 12)), S.country))} a year against ${esc(formatMoney(Math.round(vPrice / (vd / 12)), S.country))}.</span>` : ''; })()} <button class="btn btn-sm" data-action="buy-shop-item" data-id="${variant.id}" data-pay="cash" ${S.money.cash>=vPrice?'':'disabled'}>Buy better finish</button></div>`:''}
             <details class="shop-options"><summary>More choices</summary>${it.desc?`<div class="muted">${esc(it.desc)}</div>`:''}
