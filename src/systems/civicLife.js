@@ -116,6 +116,12 @@ export function ensureCivic(S) {
       || !Number.isFinite(Number(o.termEndsMonthIndex))
       || !Number.isFinite(Number(o.allowanceLocal))))
     S.civic.office = null;
+  /* Weak25-C: a former-office pension is a recorded figure or it
+     does not exist; a malformed record is cleared, never paid. */
+  const pen = S.civic.pension;
+  if (pen && (typeof pen !== 'object' || Array.isArray(pen) || !pen.country
+      || !Number.isFinite(Number(pen.amountLocal)) || Number(pen.amountLocal) <= 0))
+    S.civic.pension = null;
   return S.civic;
 }
 
@@ -202,17 +208,69 @@ export const VOTE_PRIORITIES = [
   { id: 'security', label: 'Safety and order' },
 ];
 
-/* ---- Standing for local council: cost, odds, allowance ----
-   Modelled: a local campaign costs three entry wages (leaflets, a
-   hall, transport, time), the seat pays a tenth of an entry wage a
-   month for the four-year term (part-time public work, so even
-   at the best odds the seat is service, not a money farm), and the odds follow the name and
-   the people skills the life actually built — capped, so fame
-   cannot buy a certainty and a nobody is never at zero. */
+/* ---- Weak25-C: the politics ladder beyond the council ----
+   Audit: politics stopped at one part-time council seat. There was
+   no mayor, regional or national office to stand for, no way to
+   resign, no term limit, no pension, and a seat survived moving
+   abroad forever (allowance paused, office kept, payable again on
+   return). Measured before: campaignQuote knew one level, cost
+   three entry wages and paid a tenth of one, in every country.
+   Modelled broad shape, disclosed as such: four elected levels on
+   the same modelled four-year cycle. A mayor is full-time and
+   term-limited to two terms (the executive shape); council,
+   regional and national seats must be re-won each term but carry
+   no modelled lifetime cap, as most legislatures do not. Higher
+   office asks prior elected service (the ladder), citizenship and
+   living in the country — there is no absentee candidacy — and
+   older candidacy ages. Campaigns cost more and pay more by level
+   as shares of the local entry wage; a national salary of four
+   entry wages is the modelled shape of a full-time legislator, not
+   a statute table. Saudi Arabia and the UAE hold no general
+   election at any level, so every level is honestly locked there.
+   A completed term (or two years served before resigning) at
+   mayor level or above earns a modelled pension of a tenth of the
+   seat's pay, highest only, paid only while living in the country
+   that elected the life, paused while holding office again, and
+   forfeited on conviction. Council service is part-time and earns
+   no pension. Moving abroad vacates the seat. */
+export const OFFICE_LEVELS = [
+  { id: 'council', label: 'local council', seat: 'a seat on the local council',
+    candidacyAge: 21, costEntryMonths: 3, payEntryShare: 0.1, termYears: 4,
+    maxTerms: null, fullTime: false, pension: false, winPenalty: 0,
+    requires: null },
+  { id: 'mayor', label: 'mayor', seat: 'the mayoralty',
+    candidacyAge: 25, costEntryMonths: 12, payEntryShare: 2, termYears: 4,
+    maxTerms: 2, fullTime: true, pension: true, winPenalty: 0.04,
+    requires: ['council'] },
+  { id: 'regional', label: 'regional assembly', seat: 'a seat in the regional assembly',
+    candidacyAge: 25, costEntryMonths: 24, payEntryShare: 2.5, termYears: 4,
+    maxTerms: null, fullTime: true, pension: true, winPenalty: 0.07,
+    requires: ['council', 'mayor'] },
+  { id: 'national', label: 'national parliament', seat: 'a seat in the national parliament',
+    candidacyAge: 25, costEntryMonths: 60, payEntryShare: 4, termYears: 4,
+    maxTerms: null, fullTime: true, pension: true, winPenalty: 0.10,
+    requires: ['council', 'mayor', 'regional'] },
+];
+export const officeLevelOf = id =>
+  OFFICE_LEVELS.find(l => l.id === id) || OFFICE_LEVELS[0];
+/* Old campaign/office records carry no level: they were council. */
+export const officeLevelIdOf = rec => officeLevelOf(rec?.level).id;
+
+/* Wins at a level in a country, from the campaign record. */
+export function officeWins(S, levelId, country = S?.country) {
+  return ensureCivic(S).campaigns.filter(c =>
+    c && c.won && c.country === country && officeLevelIdOf(c) === levelId).length;
+}
+const hasServiceFor = (S, spec) => !spec.requires
+  || spec.requires.some(id => officeWins(S, id) > 0)
+  || (S.civic?.office && S.civic.office.country === S.country
+      && spec.requires.includes(officeLevelIdOf(S.civic.office)));
+
 export function entryMonthlyLocal(S) {
   return eraSalary(getCountry(S.country).annualSalaryTiers2026.entry, S.country, S.year) / 12;
 }
-export function campaignWinChance(S) {
+export function campaignWinChance(S, levelId = 'council') {
+  const spec = officeLevelOf(levelId);
   const charisma = Number(S?.skills?.charisma) || 45;
   const volunteering = Math.min(100, Number(S?.hobbySkills?.volunteering?.level) || 0);
   const followers = Math.max(0, Number(S?.creatorChannel?.followers) || 0);
@@ -226,70 +284,162 @@ export function campaignWinChance(S) {
     : Math.max(0, ((Number(S?.year) || 0) * 12 + (Number(S?.month) || 1)) - lastPost);
   const livingFame = silent == null || silent <= 3;
   const fame = livingFame && followers >= 1000 ? Math.min(0.10, Math.log10(followers / 1000) * 0.04) : 0;
+  /* Weak25-C: a bigger electorate is harder to win; a record of
+     elected service and incumbency in the same seat help, capped
+     with everything else so no name buys a certainty. */
+  const serviceWins = OFFICE_LEVELS
+    .filter(l => l.id !== spec.id)
+    .reduce((n, l) => n + officeWins(S, l.id), 0);
+  const incumbent = S?.civic?.office && S.civic.office.country === S.country
+    && officeLevelIdOf(S.civic.office) === spec.id ? 0.05 : 0;
   const p = 0.16
     + (charisma - 45) * 0.004
     + (reputationOf(S) - REPUTATION_BASELINE) * 0.003
     + volunteering * 0.001
-    + fame;
-  return Math.max(0.05, Math.min(0.65, p));
+    + fame
+    - spec.winPenalty
+    + Math.min(0.06, serviceWins * 0.02)
+    + incumbent;
+  return Math.max(spec.id === 'council' ? 0.05 : 0.03, Math.min(0.65, p));
 }
 
-export function campaignQuote(S) {
+export function campaignQuote(S, levelId = 'council') {
+  const spec = officeLevelOf(levelId);
   const country = S?.country, year = Number(S?.year) || 0;
-  const costLocal = Math.round(entryMonthlyLocal(S) * 3);
-  const allowanceLocal = Math.round(entryMonthlyLocal(S) * 0.1);
+  const costLocal = Math.round(entryMonthlyLocal(S) * spec.costEntryMonths);
+  const allowanceLocal = Math.round(entryMonthlyLocal(S) * spec.payEntryShare);
   const quote = {
+    level: spec.id, levelLabel: spec.label, seat: spec.seat,
+    fullTime: spec.fullTime, termYears: spec.termYears, maxTerms: spec.maxTerms,
     costLocal, allowanceLocal,
-    winChance: campaignWinChance(S),
+    winChance: campaignWinChance(S, spec.id),
     electionYear: isElectionYear(country, year) ? year : null,
     nextElectionYear: nextElectionYear(country, year),
-    candidacyAge: Math.max(21, votingAgeFor(country, year) ?? 21),
+    candidacyAge: Math.max(spec.candidacyAge, votingAgeFor(country, year) ?? spec.candidacyAge),
     lock: '',
   };
+  const held = S ? ensureCivic(S).office : null;
   if (!S || S.gameOver) quote.lock = 'This life is over.';
   else if (votingAgeFor(country, year) == null)
-    quote.lock = `${countryNameInSentence(country)} has no elected local council to stand for. Seats there are appointed, not won.`;
+    quote.lock = spec.id === 'council'
+      ? `${countryNameInSentence(country)} has no elected local council to stand for. Seats there are appointed, not won.`
+      : `${countryNameInSentence(country)} has no elected ${spec.label} to stand for (modelled). Seats there are appointed, not won.`;
   else if (country === 'che' && S.player?.gender === 'f' && year < 1971)
     quote.lock = 'Women cannot stand in federal-era elections here yet. That changes in 1971.';
   else if (!isCitizenHere(S))
-    quote.lock = `Standing for council in ${countryNameInSentence(country)} is for its citizens. A permit to live here is not a candidacy.`;
+    quote.lock = spec.id === 'council'
+      ? `Standing for council in ${countryNameInSentence(country)} is for its citizens. A permit to live here is not a candidacy.`
+      : `Standing for ${spec.seat} in ${countryNameInSentence(country)} is for its citizens who live there. A permit to live here is not a candidacy, and there is no absentee candidacy (modelled).`;
   else if ((S.player?.age ?? 0) < quote.candidacyAge)
-    quote.lock = `Standing for council starts at ${quote.candidacyAge} here. You are ${S.player?.age ?? 0}.`;
+    quote.lock = spec.id === 'council'
+      ? `Standing for council starts at ${quote.candidacyAge} here. You are ${S.player?.age ?? 0}.`
+      : `Standing for ${spec.seat} starts at ${quote.candidacyAge} here (modelled). You are ${S.player?.age ?? 0}.`;
   else if (inJail(S)) quote.lock = 'Not available while you are inside.';
+  else if (!hasServiceFor(S, spec))
+    quote.lock = `Standing for ${spec.seat} here asks a record of elected service first (modelled): win ${spec.requires.map(id => officeLevelOf(id).seat).join(' or ')} before this.`;
+  else if (spec.maxTerms != null && officeWins(S, spec.id) >= spec.maxTerms)
+    quote.lock = `You have already won ${spec.maxTerms} terms as ${spec.label} here, the modelled term limit. The seat passes to someone else.`;
+  else if (quote.electionYear
+      && ensureCivic(S).campaigns.some(c => c.country === country && c.year === year))
+    quote.lock = `You already stood in the ${year} election. The next chance is ${year + 4}.`;
+  else if (held && held.country === country && officeLevelIdOf(held) !== spec.id
+      && Number(held.termEndsMonthIndex) > year * 12 + 12)
+    quote.lock = `You already hold ${officeLevelOf(officeLevelIdOf(held)).seat} here until the term ends. Resign it or finish the term before standing for ${spec.seat} (modelled).`;
   else if (!quote.electionYear)
     quote.lock = `No election here in ${year}. The next one is ${quote.nextElectionYear}.`;
-  else if (ensureCivic(S).campaigns.some(c => c.country === country && c.year === year))
-    quote.lock = `You already stood in the ${year} election. The next chance is ${year + 4}.`;
   else if ((Number(S.money?.cash) || 0) < costLocal)
-    quote.lock = `A local campaign costs ${formatMoney(costLocal, country)} here. Your cash does not cover it.`;
+    quote.lock = spec.id === 'council'
+      ? `A local campaign costs ${formatMoney(costLocal, country)} here. Your cash does not cover it.`
+      : `A campaign for ${spec.seat} costs ${formatMoney(costLocal, country)} here (modelled). Your cash does not cover it.`;
   quote.ok = !quote.lock;
   return quote;
 }
 
+/* Stamp the pension a finished seat earned, highest only. A full
+   term, or two years before resigning, at mayor level or above. */
+function stampOfficePension(S, office, monthsServed) {
+  const spec = officeLevelOf(officeLevelIdOf(office));
+  if (!spec.pension || monthsServed < 24) return 0;
+  const amountLocal = Math.round((Number(office.allowanceLocal) || 0) * 0.1);
+  if (amountLocal <= 0) return 0;
+  const civic = ensureCivic(S);
+  const old = civic.pension;
+  if (!old || old.country !== office.country || amountLocal > Number(old.amountLocal))
+    civic.pension = { country: office.country, level: spec.id, amountLocal };
+  return civic.pension.amountLocal;
+}
+const officeMonthsServed = (S, office) => {
+  const since = Number(office.sinceMonthIndex)
+    || (Number(office.sinceYear) || 0) * 12 + (Number(office.sinceMonth) || 1);
+  return Math.max(0, ((Number(S.year) || 0) * 12 + (Number(S.month) || 1)) - since);
+};
+
 /* The seat, while it lasts: paid by the settlement in the country
    that elected it, never relabelled into another country's money,
-   and it ends with the term. Returns the allowance due this month
-   and whether the term just ended, so the settlement can journal
-   the ending once. */
+   and it ends with the term. Moving abroad vacates it (Weak25-C:
+   the seat was kept forever and paid again on return). Returns
+   the pay due this month and whether the seat just ended, with
+   why, so the settlement can journal the ending once. */
 export function officeAllowanceDue(S) {
   const civic = ensureCivic(S);
   const o = civic.office;
   if (!o) return { amount: 0, ended: false };
   const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
+  if (o.country !== S.country) {
+    civic.office = null;
+    return { amount: 0, ended: true, office: o, reason: 'moved',
+      pensionLocal: stampOfficePension(S, o, officeMonthsServed(S, o)) };
+  }
   if (nowIdx > Number(o.termEndsMonthIndex)) {
     civic.office = null;
-    return { amount: 0, ended: true, office: o };
+    return { amount: 0, ended: true, office: o, reason: 'term',
+      pensionLocal: stampOfficePension(S, o, officeMonthsServed(S, o)) };
   }
-  if (o.country !== S.country || inJail(S)) return { amount: 0, ended: false };
+  if (inJail(S)) return { amount: 0, ended: false };
   return { amount: Math.max(0, Math.round(Number(o.allowanceLocal) || 0)), ended: false };
 }
 
-/* A conviction ends a public seat. Returns the office lost, or null. */
+/* The former-office pension due this month: only in the country
+   that elected the life, and not while holding office again. */
+export function officePensionDue(S) {
+  const civic = ensureCivic(S);
+  const pen = civic.pension;
+  if (!pen || pen.country !== S.country || civic.office || inJail(S)) return 0;
+  return Math.max(0, Math.round(Number(pen.amountLocal) || 0));
+}
+
+/* Resign the seat by choice. Returns the office left, the months
+   served and any pension earned, or null when no seat is held. */
+export function resignOfficeRecord(S) {
+  const civic = ensureCivic(S);
+  const o = civic.office;
+  if (!o) return null;
+  civic.office = null;
+  const monthsServed = officeMonthsServed(S, o);
+  return { office: o, monthsServed,
+    pensionLocal: stampOfficePension(S, o, monthsServed) };
+}
+
+/* Vacate the held seat because a different one was won: the old
+   term's pension is stamped, not silently dropped. */
+export function vacateOfficeRecord(S) {
+  const civic = ensureCivic(S);
+  const o = civic.office;
+  if (!o) return null;
+  civic.office = null;
+  return { office: o, pensionLocal: stampOfficePension(S, o, officeMonthsServed(S, o)) };
+}
+
+/* A conviction ends a public seat and forfeits any former-office
+   pension (modelled). Returns the office lost, or null. */
 export function loseOfficeToScandal(S) {
   const civic = ensureCivic(S);
   const o = civic.office;
+  const forfeited = civic.pension ? Math.round(Number(civic.pension.amountLocal) || 0) : 0;
   civic.office = null;
-  return o || null;
+  civic.pension = null;
+  if (!o && !forfeited) return null;
+  return { ...(o || {}), pensionForfeitedLocal: forfeited };
 }
 
 /* ---- Weak22-D: absentee / overseas voting, where law allows ----

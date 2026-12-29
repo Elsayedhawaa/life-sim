@@ -1,4 +1,5 @@
 import {ramadanBeginsNow,eidMonth} from './ramadanDates.js';
+import { noteHabitUse, markQuitAttempt } from '../systems/habitDependence.js';
 import { holdsDegree } from '../systems/qualifications.js';
 import { schoolPlaceOpensNow } from '../systems/schoolCalendar.js';
 import{ALL_VACATIONS}from'./megaCareerEduMedical.js';
@@ -386,7 +387,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-5));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+6));
-              recordJournalCapped(st, 'painkillers', [`You could not pay the dentist, so you lived on painkillers and hoped the tooth would settle.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'money', 3);
+              noteHabitUse(st, 'painkillers'); recordJournalCapped(st, 'painkillers', [`You could not pay the dentist, so you lived on painkillers and hoped the tooth would settle.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'money', 3);
             },
           },
         ],
@@ -2734,7 +2735,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + (-3));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
-              recordJournalCapped(st, 'painkillers', [`You lived on painkillers for a week, hoping the toothache would pass. It did not.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
+              noteHabitUse(st, 'painkillers'); recordJournalCapped(st, 'painkillers', [`You lived on painkillers for a week, hoping the toothache would pass. It did not.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
             },
           },
           {
@@ -3482,7 +3483,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               st.player.vitals.health = clamp(st.player.vitals.health + (+6));
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+4));
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + (+2));
-              recordJournal(st, `You quit smoking. The first month was hard; the cough faded by the third.`, 'health');
+              markQuitAttempt(st, 'smoking'); recordJournal(st, `You quit smoking. The first month was hard; the cough faded by the third.`, 'health');
             },
           },
           {
@@ -3539,7 +3540,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Get a knee support and painkillers', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
-              recordJournalCapped(st, 'painkillers', [`You bought a knee support and painkillers for ${formatMoney(A, S.country)} and carried on.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
+              noteHabitUse(st, 'painkillers'); recordJournalCapped(st, 'painkillers', [`You bought a knee support and painkillers for ${formatMoney(A, S.country)} and carried on.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
             },
           },
           {
@@ -5061,7 +5062,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Take painkillers every morning', 'health');
               st.player.vitals.health = clamp(st.player.vitals.health + (+1));
-              recordJournalCapped(st, 'painkillers', [`You took painkillers every morning for ${formatMoney(A, S.country)} a month, and carried on.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
+              noteHabitUse(st, 'painkillers'); recordJournalCapped(st, 'painkillers', [`You took painkillers every morning for ${formatMoney(A, S.country)} a month, and carried on.`, `You got through another stretch on painkillers.`, `Painkillers dulled it again. The cause was still there.`], 'health', 3);
             },
           },
           {

@@ -5589,6 +5589,39 @@ export const GLOBAL_MARKET_ASSETS = [
     "dividendPct": 0.032,
     "shariaCompliant": false,
     "availableFrom": 2016
+  },
+  {
+    "id": "cry_stable",
+    "name": "USD Stablecoin (dollar token)",
+    "kind": "crypto",
+    "country": "usa",
+    "meanReturn": 0.0,
+    "volatility": 0.01,
+    "dividendPct": 0.0,
+    "shariaCompliant": false,
+    "availableFrom": 2015
+  },
+  {
+    "id": "cry_alt",
+    "name": "Smaller Altcoin Basket",
+    "kind": "crypto",
+    "country": "usa",
+    "meanReturn": 0.02,
+    "volatility": 0.95,
+    "dividendPct": 0.0,
+    "shariaCompliant": false,
+    "availableFrom": 2017
+  },
+  {
+    "id": "cry_meme",
+    "name": "Meme Coins (joke tokens)",
+    "kind": "crypto",
+    "country": "usa",
+    "meanReturn": -0.12,
+    "volatility": 1.2,
+    "dividendPct": 0.0,
+    "shariaCompliant": false,
+    "availableFrom": 2021
   }
 ];
 export const REMITTANCE_CHANNELS = [
@@ -5636,10 +5669,72 @@ export function marketAssetName(a, year) {
 
 /* v424 (design call mine): who can buy what. Home-market assets are offered only in their own country (GCC sukuk and the Islamic ETF across the Gulf and Egypt);
    widely held cross-border assets are offered everywhere. ANCHORED: Al Rajhi shares listed 1 Dec 1988 (Saudi Exchange listing date); the bank was renamed Al Rajhi Bank in 2006. */
-export const MARKET_ASSET_EVERYWHERE = ['idx_sp500', 'idx_nasdaq100', 'idx_msci_world', 'reit_global', 'bond_ust10', 'cry_btc', 'cry_eth'];
+export const MARKET_ASSET_EVERYWHERE = ['idx_sp500', 'idx_nasdaq100', 'idx_msci_world', 'reit_global', 'bond_ust10', 'cry_btc', 'cry_eth', 'cry_stable', 'cry_alt', 'cry_meme'];
 export const MARKET_ASSET_COUNTRIES = { sukuk_sovereign: ['sau', 'uae'], idx_islamic_world: ['sau', 'uae', 'egy'] };
+/* Weak25-D crypto rules (modelled, labelled on screen; not legal
+   advice). Before this slice crypto was two rows offered in every
+   country at a flat +28%/+24% mean forever, no fee, no custody risk
+   and a -42% floor: a money printer with a risk label. Now: drift
+   decays by era (early holders took the once-only re-rating), a
+   crash year is a real shape, buying/selling pays an exchange fee
+   and spread, where the coins sit (exchange vs your own wallet)
+   carries its own loss risk, a dollar token can lose its peg, and
+   countries that banned or never licensed dealing do not offer it.
+   ANCHORED shape: Bitcoin 2009 (buyable here from 2011, when an
+   ordinary person could), Ethereum 2015 (2016 here), dollar tokens
+   mid-2010s, the 2017 altcoin wave, 2021 meme coins; Egypt's central
+   bank warned against crypto in 2018 and the 2020 banking law bars
+   dealing without a licence; Saudi Arabia's central bank warned in
+   2018 and licensed no retail exchange (modelled as not offered);
+   the UAE licensed exchanges from 2022, so it stays on offer there;
+   Turkey banned crypto as payment in 2021 but not trading, so it
+   stays on offer; India taxes crypto gains at 30% from 2022. */
+export const CRYPTO_BAN_FROM = { egy: 2018, sau: 2018 };
+export function cryptoBanNote(countryId, year) {
+  const from = CRYPTO_BAN_FROM[countryId];
+  if (!from || Number(year) < from) return '';
+  return countryId === 'egy'
+    ? 'Crypto dealing is not licensed in Egypt (modelled): the central bank warned against it in 2018 and dealing without a licence is barred, so no exchange here will sell it to you. Coins you already hold can still be sold to get out.'
+    : 'Crypto is not offered in Saudi Arabia (modelled): the central bank warned against it in 2018 and no retail exchange is licensed, so there is nowhere here to buy it. Coins you already hold can still be sold to get out.';
+}
+export function isCryptoAsset(a) { return a?.kind === 'crypto' || String(a?.id || '').startsWith('cry_'); }
+/* Exchange fee + spread on a crypto trade (modelled): the majors
+   about 1% each way, a dollar token less, thin alt/meme markets
+   more. Other market assets keep their old no-fee shape. */
+export function cryptoTradeFeeRate(assetId) {
+  return { cry_btc: 0.01, cry_eth: 0.01, cry_stable: 0.003, cry_alt: 0.02, cry_meme: 0.025 }[assetId] ?? 0;
+}
+/* One modelled year of crypto, pure given its rolls so a test can
+   pin the shape: drift by era, a wide swing, and a crash year
+   (about one year in eight for the majors, worse for alt/meme)
+   that takes most of the value. A dollar token sits at par unless
+   it loses its peg (about one year in fifty, -30%: the 2022 shape).
+   The floor is -85% for the majors and -95% for alt/meme: these
+   can nearly wipe out, which the old -42% floor forbade. */
+export function cryptoAnnualReturn(a, year, roll, crashRoll) {
+  const r = Math.min(0.999999, Math.max(0, Number(roll) || 0));
+  const c = Math.min(0.999999, Math.max(0, Number(crashRoll) || 0));
+  if (a.id === 'cry_stable') return c < 0.02 ? -0.30 : (r - 0.5) * 0.01;
+  const drift = marketAssetYield(a, year);
+  const swing = (r - 0.5) * 2 * (a.volatility || 0.6);
+  const crashP = a.id === 'cry_meme' ? 0.22 : a.id === 'cry_alt' ? 0.18 : 0.12;
+  const crash = c < crashP ? -(a.id === 'cry_meme' ? 0.65 : a.id === 'cry_alt' ? 0.55 : 0.45) : 0;
+  const floor = (a.id === 'cry_alt' || a.id === 'cry_meme') ? -0.95 : -0.85;
+  return Math.max(floor, Math.min(2.5, drift + swing + crash));
+}
+/* Where the coins sit is a risk of its own (modelled): an exchange
+   can fail or be hacked with your coins on it (the Mt. Gox / FTX
+   shape, about 1.5% a year, 70% gone); your own wallet cannot be
+   frozen by an exchange, but a lost seed phrase is gone for good
+   (about 0.4% a year, 40% of the holding unrecoverable). */
+export function cryptoCustodyRisk(custody) {
+  return custody === 'self'
+    ? { chance: 0.004, lossPct: 0.40, label: 'your own wallet' }
+    : { chance: 0.015, lossPct: 0.70, label: 'an exchange' };
+}
 export function marketAssetOnOffer(a, S) {
   if (S.year < a.availableFrom) return false;
+  if (isCryptoAsset(a) && cryptoBanNote(S.country, S.year)) return false;
   if (MARKET_ASSET_EVERYWHERE.includes(a.id)) return true;
   return (MARKET_ASSET_COUNTRIES[a.id] || [a.country]).includes(S.country);
 }
@@ -5649,6 +5744,12 @@ export function marketAssetsFor(S) { return GLOBAL_MARKET_ASSETS.filter(a => mar
    modelled from the era's policy-rate path (about 9-10% in the
    mid-2000s, teens after 2011, twenties after the 2022-24 hikes). */
 export function marketAssetYield(a, year) {
+  /* Weak25-D: crypto drift decays. The row's meanReturn was the
+     early-years re-rating paid forever (+28% a year for life);
+     modelled drift falls toward an equity-like figure as the
+     market matures, while the swing stays several times wider. */
+  if (a?.id === 'cry_btc') { const y = Number(year) || 2026; return y < 2014 ? 0.60 : y < 2018 ? 0.35 : y < 2022 ? 0.18 : 0.08; }
+  if (a?.id === 'cry_eth') { const y = Number(year) || 2026; return y < 2019 ? 0.40 : y < 2022 ? 0.20 : 0.07; }
   if (a?.id !== 'tbill_egy') return a?.meanReturn || 0;
   const y = Number(year) || 2026;
   if (y < 2000) return 0.13;
@@ -5686,6 +5787,9 @@ export const INVESTMENT_TAX_RATE = {
   sgp: 0, bra: 0.15, ind: 0.125, che: 0.15, swe: 0.30, tur: 0.10
 };
 export function investmentTaxRateFor(countryId, year = 2026, assetId = null) {
+  /* Weak25-D: India taxes crypto (virtual digital asset) gains at a
+     flat 30% from 2022, losses not set against other gains. */
+  if (countryId === 'ind' && String(assetId || '').startsWith('cry_') && Number(year) >= 2022) return 0.30;
   if (assetId === 'tbill_egy' && countryId === 'egy') return 0.20;
   if (countryId === 'egy' && Number(year) < 2014) return 0;
   return INVESTMENT_TAX_RATE[countryId] ?? 0;
