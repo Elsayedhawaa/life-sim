@@ -51,6 +51,7 @@ import { buyParentsHomeGift } from './systems/parentHousing.js';
 import { fundParentRetirement, cancelParentRetirementSupport } from './systems/parentRetirement.js';
 import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
 import { startFamilyLeave, endFamilyLeave, restoreFullTime, claimChildBenefit } from './systems/parentalLeave.js';
+import { joinUnion, leaveUnion, callStrike, fileTribunalClaim, challengeNonCompete, buyOutNonCompete, requestRemoteWork, endRemoteWork, workFromAbroad, demandWages } from './systems/workplaceRights.js';
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
    Clean event-delegated loop wiring all 7 tabs, sub-tabs, 3D visuals & catalogs.
@@ -143,6 +144,11 @@ import {
   askEmployerSponsorship,
   requestSponsorTransfer,
   renewCurrentPermit,
+  claimAsylum,
+  appealAsylumRefusal,
+  leaveVoluntarily,
+  appealEntryBan,
+  applyTravelDocument,
   withdrawVisaApplication
 } from './systems/visaMigrationEngine.js';
 import {
@@ -369,6 +375,8 @@ import {
 import { startApprenticeship } from './systems/tradesPostgrad.js';
 import { donateToCharity, foundFoundation, addToFoundation, volunteerShift } from './systems/givingLife.js';
 import { doCpd, renewLicence, buyMalpracticeCover, applyReinstatement } from './systems/professionalStanding.js';
+import { cureMortgageArrears, agreeMortgageForbearance, agreeRentArrearsPlan, applySocialHousing, acceptSocialHousing, enterShelter, buySharedOwnership, staircaseSharedOwnership } from './systems/housingDistress.js';
+import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { recordFuneralWish, buyPrepaidFuneralPlan, cancelPrepaidFuneralPlan, buyGravePlot, registerOrganDonor, tellFamilyOrganDonor, withdrawOrganDonor, recordAdvanceDirective, arrangeFuneralFor, claimBereavementLeave } from './systems/funeralWishes.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS, sellOffPlan, resolveBuildDelay } from './systems/propertyDev.js';
@@ -2175,6 +2183,16 @@ if (typeof document !== 'undefined') {
       handleActionResult(claimChildBenefit(S));
       return;
     }
+    if (action === 'join-union') { handleActionResult(joinUnion(S)); return; }
+    if (action === 'leave-union') { handleActionResult(leaveUnion(S)); return; }
+    if (action === 'call-strike') { handleActionResult(callStrike(S)); return; }
+    if (action === 'file-tribunal') { handleActionResult(fileTribunalClaim(S)); return; }
+    if (action === 'challenge-noncompete') { handleActionResult(challengeNonCompete(S)); return; }
+    if (action === 'buyout-noncompete') { handleActionResult(buyOutNonCompete(S)); return; }
+    if (action === 'request-remote') { handleActionResult(requestRemoteWork(S)); return; }
+    if (action === 'end-remote') { handleActionResult(endRemoteWork(S)); return; }
+    if (action === 'work-abroad') { handleActionResult(workFromAbroad(S, Number(btn.dataset.months) || 3)); return; }
+    if (action === 'demand-wages') { handleActionResult(demandWages(S)); return; }
     if (action === 'cancel-placement') {
       handleActionResult(cancelPlacementApplication(S));
       return;
@@ -2194,6 +2212,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'old-age-care') {
       handleActionResult(chooseOldAgeCare(S, btn.dataset.kind));
+      return;
+    }
+
+    if (action === 'preventive') {
+      handleActionResult(preventiveAction(S, btn.dataset.kind, btn.dataset.id));
       return;
     }
 
@@ -2991,6 +3014,14 @@ if (typeof document !== 'undefined') {
       return;
     }
     if(action==='pay-player-rent-arrears'){handleActionResult(payPlayerRentArrears(S));return;}
+    if(action==='cure-mortgage-arrears'){handleActionResult(cureMortgageArrears(S,btn.dataset.id));return;}
+    if(action==='mortgage-forbearance'){handleActionResult(agreeMortgageForbearance(S,btn.dataset.id));return;}
+    if(action==='rent-arrears-plan'){handleActionResult(agreeRentArrearsPlan(S));return;}
+    if(action==='apply-social-housing'){handleActionResult(applySocialHousing(S));return;}
+    if(action==='accept-social-housing'){handleActionResult(acceptSocialHousing(S));return;}
+    if(action==='enter-shelter'){handleActionResult(enterShelter(S));return;}
+    if(action==='buy-shared-ownership'){handleActionResult(buySharedOwnership(S,btn.dataset.id,25));return;}
+    if(action==='staircase-shared'){handleActionResult(staircaseSharedOwnership(S,btn.dataset.id,10));return;}
     if(action==='repair-player-rental'){handleActionResult(repairPlayerRentalDamage(S,btn.dataset.id));return;}
     if (action === 'rent-home') {
       handleActionResult(rentHousingUnit(S, btn.dataset.id));
@@ -3554,6 +3585,31 @@ if (typeof document !== 'undefined') {
 
     if (action === 'renew-permit') {
       handleActionResult(renewCurrentPermit(S));
+      return;
+    }
+
+    if (action === 'claim-asylum') {
+      handleActionResult(claimAsylum(S));
+      return;
+    }
+
+    if (action === 'appeal-asylum') {
+      handleActionResult(appealAsylumRefusal(S));
+      return;
+    }
+
+    if (action === 'voluntary-departure') {
+      handleActionResult(leaveVoluntarily(S));
+      return;
+    }
+
+    if (action === 'appeal-entry-ban') {
+      handleActionResult(appealEntryBan(S, btn.dataset.country));
+      return;
+    }
+
+    if (action === 'travel-document') {
+      handleActionResult(applyTravelDocument(S));
       return;
     }
 

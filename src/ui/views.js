@@ -70,6 +70,8 @@ import { plotSpecArt } from './plotSpecArt.js';
 import { CHAPTER_WORDS, CHAPTER_ACCENTS } from './chapterWording.js';
 /* The pet ink silhouettes live in petArt.js; imported back by identity. */
 import { PET_ART } from './petArt.js';
+/* The medicine-bottle art lives in medicineBottleArt.js; imported back by identity. */
+import { medBottleArt } from './medicineBottleArt.js';
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
 import{peopleRequestAmount,peopleRequestLine}from '../systems/peopleAutonomy.js';
@@ -175,6 +177,7 @@ import {
   investmentTaxRateFor, isCryptoAsset, cryptoBanNote, cryptoTradeFeeRate
 } from '../data/megaFinanceAndMarkets.js';
 import { GIVING_CAUSES, donationQuote, foundationQuote, foundationAddQuote, volunteerQuote, givingSummary } from '../systems/givingLife.js';
+import { housingDistressSummary, sharedOwnershipQuote, mortgageForbearanceQuote } from '../systems/housingDistress.js';
 import { consumerSummary, warrantyClaimQuote, paidRepairQuote, coolingOffReturnQuote, chargebackQuote, recoveryQuote, freezeQuote, PROTECTION, protectionQuote, warrantyKindForCategory, warrantyMonthsFor, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote } from '../systems/consumerRights.js';
 import { FUNERAL_TIERS, CARE_WISHES, funeralQuote, prepaidPlanQuote, cancelPrepaidPlanQuote, gravePlotQuote, advanceDirectiveQuote, arrangeFuneralQuote, bereavementLeaveQuote, funeralWishesSummary } from '../systems/funeralWishes.js';
 import {
@@ -200,9 +203,11 @@ import { listAvailableJobs, listAllBusinessVentures, getMergedCareerTracks, jobE
 import { additionalSpousePath, marriageProfileForPlayer, marriageReadinessChecks, weddingCostQuote, engagementQuote, qaimaQuote, gehazCreditLocal, engagementConsentStanding, motherRecoveryMonthsLeft, proposalGate, adoptionQuote, familyGoalChildrenStanding, maritalHomeStanding, marriageNextStep, placementStanding, fertilityLegality, donorQuote, surrogacyStanding } from '../systems/marriageFamilyEngine.js';
 import { securitySummary, licenceStatus } from '../systems/careerActions.js';
 import { familyBenefitsStanding } from '../systems/parentalLeave.js';
+import { workplaceRightsStanding } from '../systems/workplaceRights.js';
 import { standingStatus } from '../systems/professionalStanding.js';
+import { renderPreventiveHtml } from '../systems/preventiveHealth.js'; /* Weak27-D */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
-import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted } from '../systems/visaMigrationEngine.js';
+import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted, asylumQuote, asylumAppealQuote, voluntaryDepartureQuote, banAppealQuote, travelDocumentQuote, familyReunificationQuote } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, diagnosticFeeLocal, buildLegacySummary, familyHomeKeepQuote, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
 /* v2.13 Worker 1 — progress system + stakes dashboard (Timeline panel). */
 import { getProgress, computeStakes } from '../systems/progressEngine.js';
@@ -484,6 +489,54 @@ function familyBenefitsCardHtml(S) {
   return `<div class="card" style="margin-top:10px"><strong>Parental leave and family benefits</strong>`
     + body + benefit + partTime
     + `<p class="muted">${esc(st.line)}</p></div>`;
+}
+
+/* Weak27-B: workplace rights card. Every button prints the engine
+   quote; blocked roads print their reason instead of a dead button. */
+function workplaceRightsCardHtml(S) {
+  if (S.player.age < 18) return '';
+  const st = workplaceRightsStanding(S);
+  const money = n => esc(formatMoney(n, S.country));
+  const row = (line, buttons = '') => `<p class="muted">${esc(line)}</p>`
+    + (buttons ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${buttons}</div>` : '');
+  /* Buttons are written out with literal data-action attributes (no
+     helper hiding the action name) so the dead-catalogue scan can see
+     every dispatched action is rendered. */
+  let body = '';
+  body += st.union.ok
+    ? row(st.union.line, st.union.member
+        ? `<button class="btn btn-sm" data-action="leave-union">Leave the union</button>`
+        : `<button class="btn btn-sm" data-action="join-union">Join the union · ${money(st.union.dues)} a month (modelled)</button>`)
+    : row(st.union.block);
+  body += st.strike.ok
+    ? row(st.strike.line, `<button class="btn btn-sm" data-action="call-strike">Strike for ${st.strike.days} days · ${money(st.strike.netCost)} in all (modelled)</button>`)
+    : row(st.strike.block);
+  body += row(st.injuryLine);
+  body += st.tribunal.ok
+    ? row(st.tribunal.line, `<button class="btn btn-sm" data-action="file-tribunal">File the tribunal claim · fee ${st.tribunal.fee > 0 ? money(st.tribunal.fee) : 'covered by the union'} (modelled)</button>`)
+    : row(st.tribunal.block);
+  body += st.nonCompete.ok
+    ? row(st.nonCompete.line,
+        `<button class="btn btn-sm" data-action="challenge-noncompete">Challenge it · ${money(st.nonCompete.fee)} in fees (modelled)</button>`
+        + `<button class="btn btn-sm" data-action="buyout-noncompete">Buy it out · ${money(st.nonCompete.buyout)} (modelled)</button>`)
+    : row(st.nonCompete.block);
+  body += st.remote.ok
+    ? row(st.remote.line, st.remote.remote
+        ? `<button class="btn btn-sm" data-action="end-remote">Back to the office</button>`
+          + (st.abroad3.ok ? `<button class="btn btn-sm" data-action="work-abroad" data-months="3">Work abroad 3 months · no modelled tax bill</button>` : '')
+          + (st.abroad7.ok ? `<button class="btn btn-sm" data-action="work-abroad" data-months="7">Work abroad 7 months · ${money(st.abroad7.tax)} modelled tax bill</button>` : '')
+        : `<button class="btn btn-sm" data-action="request-remote">Ask to work remotely (modelled)</button>`)
+    : row(st.remote.block);
+  if (st.remote.ok && st.remote.remote && !st.abroad3.ok) body += row(st.abroad3.block);
+  body += st.wages.ok
+    ? row(st.wages.line, `<button class="btn btn-sm" data-action="demand-wages">Demand the unpaid wages · ${money(st.wages.total)} in all (modelled)</button>`)
+    : row(st.wages.block);
+  /* Folded like the current-job and hiring sections on this page:
+     seven standing lines unfolded took the jobs page from 387 to
+     562 visible words. The fold opens itself when money is owed or
+     a claim is live, so an urgent road is never hidden. */
+  const urgent = st.wages.ok || st.tribunal.ok;
+  return `<details class="card tap-section" data-panel="workplace-rights" style="margin-top:10px"${urgent ? ' open' : ''}><summary><span>Workplace rights</span><span class="hud-pill">${st.union.member ? 'union member · ' : ''}tap to open</span></summary>${body}</details>`;
 }
 
 export function renderPeopleTabHtml(S, uiState = {}) {
@@ -2482,7 +2535,7 @@ function renderMarriageSubtabHtml(S) {
           ${recoveryLine ? `<span class="muted" style="font-size:0.82rem;align-self:center">${esc(recoveryLine)}</span>` : ''}
 
           <button class="btn btn-sm" data-action="cycle-split">Finances: ${S.marriage.householdSplit === 'traditional_provider' ? 'One pays for all' : S.marriage.householdSplit === 'shared_50_50' ? 'Shared 50/50' : 'Share by income'}</button>
-          ${spouses.some(sp => sp.residenceCountry !== S.country) ? `<button class="btn btn-navy btn-sm" data-action="reunify-family">Bring your family to live in ${esc(countryNameInSentence(S.country))}</button>` : ''}
+          ${spouses.some(sp => sp.residenceCountry !== S.country) ? (() => { const q = familyReunificationQuote(S); return `<button class="btn btn-navy btn-sm" data-action="reunify-family">Bring your family to live in ${esc(countryNameInSentence(S.country))} · ${esc(formatMoney(q.fee, S.country))} · decision in about ${q.waitMonths} months (modelled)</button>`; })() : ''}
           ${(S.player.gender === 'f' && prof.hasMahr && spouses.length === 1) ? `<button class="btn btn-sm" data-action="divorce" data-spouse="${spouses[0].id}" data-mode="khula">Ask for khula divorce</button>` : ''}
         </div>
       ` : ''}
@@ -3624,6 +3677,7 @@ function renderWorkTabInnerHtml(S, uiState = {}) {
     ${renderSecondLossNoteHtml(S)}
     ${renderRecruiterOfferHtml(S)}
     ${currentJobHtml}
+    ${workplaceRightsCardHtml(S)}
     ${S.career.employed ? '' : (() => { const h = renderProfessionalStandingHtml(S); return h ? `<div class="card">${h}</div>` : ''; })()}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Working on the ground, not flying</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
     ${renderRetirementCardHtml(S)}
@@ -4751,6 +4805,33 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
         </details>
       </div>
     ` : ''}
+    ${S.player.age >= 18 ? (() => { const hd = housingDistressSummary(S);
+      const sharedItem = getHousingFor(S.country, S.year)[0];
+      const sq = sharedItem ? sharedOwnershipQuote(S, sharedItem.id, 25) : null;
+      /* The card is distress help, not standing furniture on every
+         home screen: it renders only when a route is relevant or
+         actionable — arrears to cure, a rent plan, a shelter bed, a
+         social list joined/ready/eligible, a share to staircase, or
+         (for a non-owner) a shared-ownership buy. A settled owner
+         with nothing missed sees no modelled distress figures; the
+         labels stay wherever a figure is actually offered. */
+      const ownsHome = (S.housing.properties || []).length > 0;
+      const showSocial = hd.social.ok || hd.social.wait || hd.social.ready;
+      const showSharedBuy = !!(sq && sq.ok && !ownsHome);
+      const relevant = hd.arrearsProps.length > 0 || hd.rentCourt.ok || hd.shelter.ok
+        || hd.sharedProps.length > 0 || hd.social.wait || hd.social.ready
+        || (!ownsHome && (hd.social.ok || showSharedBuy));
+      if (!relevant) return '';
+      return `<div class="card"><div class="section-head"><h3>Housing help &amp; distress</h3><span class="muted">Modelled figures, named before you commit</span></div>
+      ${hd.arrearsProps.map(q => `<p>${esc(q.words)}</p><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"><button class="btn btn-sm" data-action="cure-mortgage-arrears" data-id="${esc(q.prop.id)}">Cure arrears · ${esc(formatMoney(q.totalLocal, S.country))} (modelled)</button>${(() => { const f = mortgageForbearanceQuote(S, q.prop.id); return f.ok ? `<button class="btn btn-sm" data-action="mortgage-forbearance" data-id="${esc(q.prop.id)}">Forbearance · ${f.holidayMonths} months, ${esc(formatMoney(f.feeLocal, S.country))} fee added to the debt (modelled)</button>` : `<span class="muted">${esc(f.words)}</span>`; })()}</div>`).join('')}
+      ${hd.rentCourt.ok ? `<p>${esc(hd.rentCourt.words)}</p><button class="btn btn-sm" data-action="rent-arrears-plan">Agree arrears plan · ${esc(formatMoney(hd.rentCourt.arrearsLocal, S.country))} over ${hd.rentCourt.planMonths} months at 0% (modelled)</button>` : ''}
+      ${showSocial ? `<p>${esc(hd.social.words)}</p>
+      ${hd.social.ready ? `<button class="btn btn-sm" data-action="accept-social-housing">Accept the offer · ${esc(formatMoney(hd.social.totalLocal, S.country))} to move in (modelled)</button>` : hd.social.ok && !hd.social.wait ? `<button class="btn btn-sm" data-action="apply-social-housing">Join the list · modelled wait about ${hd.social.waitMonths} months</button>` : ''}` : ''}
+      ${hd.shelter.ok ? `<p>${esc(hd.shelter.words)}</p>
+      <button class="btn btn-sm" data-action="enter-shelter">Take a shelter bed · ${esc(formatMoney(hd.shelter.monthlyLocal, S.country))} this month (modelled)</button>` : ''}
+      ${hd.sharedProps.map(q => `<p>${esc(q.words)}</p>${q.ok ? `<button class="btn btn-sm" data-action="staircase-shared" data-id="${esc(q.prop.id)}">Staircase to ${q.newSharePct}% · ${esc(formatMoney(q.totalLocal, S.country))} (modelled)</button>` : ''}`).join('')}
+      ${showSharedBuy ? `<p>${esc(sq.words)}</p><button class="btn btn-sm" data-action="buy-shared-ownership" data-id="${esc(sq.item.id)}">Buy ${sq.sharePct}% shared ownership · ${esc(formatMoney(sq.totalLocal, S.country))} in all (modelled)</button>` : ''}
+      </div>`; })() : ''}
     ${isMinor ? '' : renderParentsHomeGiftHtml(S)}
   `;
 }
@@ -7786,14 +7867,6 @@ function renderTravelAndHajjSubtabHtml(S, uiState) {
    - Wood and paper keep their light colours in both themes (a physical
      object), so every ink colour printed on them is explicit (v355 rule).
    ========================================================================== */
-const MED_CAP = { severe: '#B4412F', moderate: '#C08A2E', mild: '#4F6B3A' };
-const medBottleArt = (sev) => `<svg class="mcb-art" viewBox="0 0 48 64" aria-hidden="true" focusable="false">
-  <rect x="15" y="3" width="18" height="9" rx="2" fill="${MED_CAP[sev] || '#6B6459'}"/>
-  <rect x="18" y="12" width="12" height="4" fill="#B9B2A0"/>
-  <rect x="10" y="16" width="28" height="44" rx="5" fill="#F7F3EA" stroke="#2E2A20" stroke-width="2"/>
-  <rect x="14" y="31" width="20" height="19" rx="2" fill="#EFE9DA" stroke="#B9B2A0"/>
-  <path d="M17 37h14M17 42h14M17 47h9" stroke="#B9B2A0" stroke-width="1.6" stroke-linecap="round"/>
-</svg>`;
 
 export function renderMedicineCabinetHtml(S) {
   syncChronicCarePlans(S); /* a lapsed plan reads unmanaged here, not Managed for ever */
@@ -7916,6 +7989,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
       </div>
 
       ${(() => { const q = oldAgeCareQuote(S); if (!q.eligible && !S.oldAgeCare) return ''; const cur = S.oldAgeCare; return `<div class="card" style="margin:8px 0"><strong>Care in old age</strong><div class="muted ui-note-xs">${cur ? `Now: ${cur.kind==='family'?'family care':cur.kind==='home_carer'?'a home carer comes daily':'you live in a care home'}${cur.monthly?`, ${esc(formatMoney(cur.monthly,S.country))} a month`:''}.` : 'No care arranged. Choose who helps with meals, medicine and appointments.'}</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${q.family?`<button class="btn btn-sm" data-action="old-age-care" data-kind="family" ${cur?.kind==='family'?'disabled':''}>Family care, ${esc(q.family.name)} ${q.family.capacity==='part'?'helps part of the day, paid visits top up':'helps daily'} · ${q.family.monthly?esc(formatMoney(q.family.monthly,S.country))+'/mo':'free'}</button>`:q.familyBlocked?`<span class="hud-pill">${esc(q.familyBlocked.name)} cannot give daily care: ${esc(q.familyBlocked.reason)}</span>`:''}<button class="btn btn-sm" data-action="old-age-care" data-kind="home_carer" ${cur?.kind==='home_carer'?'disabled':''}>Home carer · ${esc(formatMoney(q.homeCarer.monthly,S.country))}/mo</button><button class="btn btn-sm" data-action="old-age-care" data-kind="care_home" ${cur?.kind==='care_home'?'disabled':''}>Care home · ${esc(formatMoney(q.careHome.monthly,S.country))}/mo</button>${cur?`<button class="btn btn-sm" data-action="old-age-care" data-kind="none">End care arrangement</button>`:''}</div><div class="muted ui-note-xs">Modelled from local standard rent, not a sourced care price. Home carer: ${q.homeCarer.breakdown.map(p=>`${esc(p.label)} ${esc(formatMoney(p.amount,S.country))}`).join(', ')}. Care home: ${q.careHome.breakdown.map(p=>`${esc(p.label)} ${esc(formatMoney(p.amount,S.country))}`).join(', ')}; the fee replaces your own rent, food and utilities while you live there alone.</div></div>`; })()}
+      ${renderPreventiveHtml(S, esc)}
       ${(S.medical.pendingResults||[]).map(r=>`<div class="muted ui-note-xs ui-mb-2">Awaiting result: <strong>${esc(r.label || 'Test not named')}</strong>, ${/^(ct_|mri_)/.test(r.id||'') || /\b(CT|MRI|scan)\b/i.test(r.label) ? 'scan done' : 'sample taken'} ${esc(medicalPeriodLabel(r.takenPeriod))}, result expected <strong>${esc(medicalPeriodLabel(r.duePeriod))}</strong>. Nothing to do until it lands; booking it again would only pay twice.</div>`).join('')}
       <details><summary>Tests (${V1_MED_TESTS.length}) and medicines for your illness (${medsShown.length}) <span title="Estimated effects, not medical advice." aria-label="Information">ⓘ</span></summary>
       <div class="ui-cluster">
@@ -8169,6 +8243,8 @@ function renderWorldTabInnerHtml(S, uiState = {}) {
         ${(S.legal.citizenships || []).map(c => { const q = passportRenewalQuote(S, c); const adj = getCountry(c).adjective; return `<button class="btn btn-navy btn-sm" data-action="renew-passport" data-country="${c}" ${q.alreadyRenewedThisYear ? 'disabled' : ''}>${q.alreadyRenewedThisYear ? `${esc(adj)} passport renewed this year · valid to ${q.currentExpiry}` : `Renew ${esc(adj)} ${(S.year >= 2008 ? 'new ' : '')}passport · ${esc(formatMoney(q.feeLocal, S.country))} · valid to ${q.newExpiry}${q.minor ? ' (your parents pay it)' : ''}`}</button>`; }).join('')}
         ${passportRenewalQuote(S).minor ? `<span class="muted">Your parents handle your passport until you are 18 and pay the fee from their savings, not your cash.</span>` : ''}
         ${(() => { const q = permitRenewalQuote(S); return q.ok ? `<button class="btn btn-sm btn-primary" data-action="renew-permit">Renew ${esc(q.permitName)} · ${esc(formatMoney(q.fee, S.country))} · ${q.years} more year${q.years === 1 ? '' : 's'}</button>` : ''; })()}
+        ${(() => { const q = travelDocumentQuote(S); return q.ok ? `<span class="muted">${esc(q.line)}</span><button class="btn btn-sm" data-action="travel-document" ${S.money.cash >= q.fee ? '' : 'disabled'}>Get the travel document · ${esc(formatMoney(q.fee, S.country))} (modelled)</button>` : ''; })()}
+        ${activeEntryBans(S).map(b => { const q = banAppealQuote(S, b.country); return q.ok ? `<span class="muted">${esc(q.line)}</span><button class="btn btn-sm" data-action="appeal-entry-ban" data-country="${b.country}" ${S.money.cash >= q.fee ? '' : 'disabled'}>Appeal the ${esc(getCountry(b.country).name)} entry ban · ${esc(formatMoney(q.fee, S.country))} (modelled)</button>` : `<span class="muted">${esc(q.block)}</span>`; }).join('')}
         ${S.country !== S.homeCountry ? (S.legal.travelBanInCountry === S.country
           ? `<button class="btn btn-sm" data-action="return-home" disabled>Move back for good to ${esc(countryNameInSentence(S.homeCountry))}</button>${lockReason('Debt travel ban', `You cannot leave ${esc(countryNameInSentence(S.country))} until the debts behind the ban are settled`)}`
           : `<button class="btn btn-sm" data-action="return-home">Move back for good to ${esc(countryNameInSentence(S.homeCountry))}</button>`) : ''}
@@ -8229,6 +8305,14 @@ function renderWorldTabInnerHtml(S, uiState = {}) {
           • <strong>You have no valid status in ${esc(countryNameInSentence(S.country))}.</strong> Formal work is closed; being caught can mean deportation and an entry ban. There is no sponsor-search window from undocumented status.<br>`}
           ${spouseHere ? `• <strong>Switch route:</strong> your spouse lives here, so a family/spouse route may be open from the marriage record. It needs its own application and decision date; it is not automatic.<br>` : `• <strong>Switch route:</strong> no spouse lives here, so no family route is open from your record. Study or skilled routes need their own application from a legal status.<br>`}
           ${S.country !== S.homeCountry ? `• <strong>Move back home to ${esc(countryNameInSentence(S.homeCountry))}</strong> with the button above: as a citizen there, work and pay are legal at once.` : `• <strong>You are in your home country</strong> without citizenship on record; regularising that record is the route out.`}
+          ${(() => { const q = asylumQuote(S); return q.ok ? `<br>• <strong>Protection:</strong> ${esc(q.line)}` : `<br>• <strong>Protection:</strong> ${esc(q.block)}`; })()}
+          ${(() => { const q = asylumAppealQuote(S); return q.ok ? `<br>• <strong>Appeal:</strong> ${esc(q.line)}` : ''; })()}
+          ${(() => { const q = voluntaryDepartureQuote(S); return q.ok ? `<br>• <strong>Leave on your own terms:</strong> ${esc(q.line)}` : ''; })()}
+        </div>
+        <div class="ui-cluster ui-cluster-loose" style="margin-top:8px">
+          ${(() => { const q = asylumQuote(S); return q.ok ? `<button class="btn btn-sm btn-primary" data-action="claim-asylum">Claim asylum / protection · no fee (modelled)</button>` : ''; })()}
+          ${(() => { const q = asylumAppealQuote(S); return q.ok ? `<button class="btn btn-sm" data-action="appeal-asylum" ${S.money.cash >= q.fee ? '' : 'disabled'}>Appeal the protection refusal · ${esc(formatMoney(q.fee, S.country))} (modelled)</button>` : ''; })()}
+          ${(() => { const q = voluntaryDepartureQuote(S); return q.ok ? `<button class="btn btn-sm" data-action="voluntary-departure" ${S.money.cash >= q.fee ? '' : 'disabled'}>Leave voluntarily for ${esc(countryNameInSentence(S.homeCountry))} · ${esc(formatMoney(q.fee, S.country))} · no entry ban (modelled)</button>` : ''; })()}
         </div>
       </div>`;
     })()}

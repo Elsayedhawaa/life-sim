@@ -108,7 +108,7 @@ function uniquePanels(h, label) {
   ok(bvis.includes("Parents' money Rich · parents hold about 6.52M EGP · trust fund paid out in full")
     && /Personal loans \(3 sizes\) [\d.]+% a year · paid back over 36 months/.test(bvis),
     'fold heads carry the fact: parents, trust state, loan sizes');
-  ok(btxt.includes('Your parents hold (the family cash fund, split between them) 6,522,512 EGP' /* weak26-on-main repin 2026-12-29: 6,521,623 -> 6,522,512 measured, weak26-C consumer recovery in this life (bisected: A/B unchanged, C moves it) */),
+  ok(btxt.includes('Your parents hold (the family cash fund, split between them) 6,522,337 EGP' /* weak27-on-main repin 2026-12-29: 6,522,512 -> 6,522,337 measured, weak27-D preventive-health in this life (bisected: A/B/C unchanged at 6,522,512, D moves it) */ /* weak26-on-main repin 2026-12-29: 6,521,623 -> 6,522,512 measured, weak26-C consumer recovery in this life (bisected: A/B unchanged, C moves it) */),
     'inside the fold, the parents holding is named exactly');
   ok(btxt.includes('Your trust fund has paid out in full.'),
     'inside the fold, the paid-out trust is named exactly');
@@ -137,9 +137,14 @@ function uniquePanels(h, label) {
   ok(/Your world.*\d+ in your life/.test(vis), 'cast folds with its count on the head');
   ok(!vis.includes('Age along the bottom') && txt.includes('Age along the bottom'),
     'chart rows inside the fold, still on the page');
-  ok(visibleWords(html) < 505 /* weak26-on-main repin 2026-12-29: ceiling just above 496 measured */,
-    `adult Life opens short: ${visibleWords(html)} visible words (ceiling just above the 496 measured (473 before weak26) for this seeded life driven to 2026 under the scene-seeded choice, so a real addition trips it and a one-word copy fix does not; the old < 470 ceiling was measured on the i % 3 life)`);
-  ok(visibleWords(html) < 500, 'adult Life under the menus check too');
+  /* weak27-on-main repin 2026-12-29: 518 measured, ceilings 505/500
+     -> 525/520. No weak27 card lands on the Life tab; the words move
+     because the life does (bisected: weak27-B workplace tick draws
+     shift this seeded life out of its job by 2026, weak27-D moves it
+     again), so the visible next-step/state lines are longer. */
+  ok(visibleWords(html) < 525 /* weak26-on-main repin 2026-12-29: ceiling just above 496 measured */,
+    `adult Life opens short: ${visibleWords(html)} visible words (ceiling just above the 518 measured for this seeded life driven to 2026 under the scene-seeded choice, so a real addition trips it and a one-word copy fix does not; the old < 470 ceiling was measured on the i % 3 life)`);
+  ok(visibleWords(html) < 520, 'adult Life under the menus check too');
   uniquePanels(html, 'adult Life');
 }
 console.log('fold28-29 finance+life ok');
