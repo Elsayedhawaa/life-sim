@@ -129,6 +129,9 @@ export { habitPanelRows, recoveryQuote, startRecovery, dependenceOf };
    decides eligibility, quotes and standing. Re-exported so the
    screens and main read the same predicates the presses enforce. */
 import { tickFoundationDecember } from './givingLife.js';
+import { tickProfessionalStandingMonthly } from './professionalStanding.js';
+import { registerConsumerPurchase, warrantyKindForCategory, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote, tickConsumerMonthly } from './consumerRights.js';
+import { tickFuneralWishesMonthly } from './funeralWishes.js';
 import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal, absenteeQuote, creatorPaperQuote, ensureCreatorPaper, sponsorWithholdReason, breachSponsorContract, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf, resignOfficeRecord, vacateOfficeRecord } from './civicLife.js';
 export { voteBlock, VOTE_PRIORITIES, campaignQuote, reputationOf, sponsorsPaused, absenteeQuote, creatorPaperQuote, sponsorWithholdReason, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf };
 /* Weak16-B: one activity list everywhere — the old 17 plus team
@@ -2409,6 +2412,12 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   const shelf = shopShelfRefusal(S, item);
   if (shelf) return { ok: false, msg: shelf };
   if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
+  /* Weak26-C: an online order is a channel, era-gated by country.
+     Before online shopping reaches here there is no online order
+     and so no cooling-off return on one. */
+  const channel = opts.channel === 'online' ? 'online' : 'store';
+  if (channel === 'online' && !onlineShoppingAvailable(S))
+    return { ok: false, msg: `Online shopping has not reached here yet in ${S.year} (modelled from ${onlineShoppingFrom(S.country)}), so this can only be bought in a shop, with no cooling-off return.` };
   /* A durable already in the inventory is owned, not buyable again off
      the same row. Consumables are used up and may be restocked. */
   if (!isConsumableItem(item) && (S.inventory || []).some(inv => inv.catalogId === item.id))
@@ -2419,29 +2428,36 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
 
   /* v413: one era-aware price for card, charge and quotes (economyEngine) */
   const priceLocal = eraPriceLocal(S, item);
+  /* Weak26-C: delivery rides on the same charge the button printed
+     (price + delivery); the item price alone is what a cooling-off
+     return refunds, less return postage. */
+  const deliveryLocal = channel === 'online' ? onlineDeliveryQuote(S, priceLocal) : 0;
+  let paidCardId = null;
+  const totalLocal = priceLocal + deliveryLocal;
 
   if (payMethod === 'cash') {
-    const paid = purchase(S, priceLocal, `Bought ${item.brand} ${item.name}`, 'cash', { category: 'lifestyle' });
+    const paid = purchase(S, totalLocal, `Bought ${item.brand} ${item.name}${channel === 'online' ? ' online, delivery included' : ''}`, 'cash', { category: 'lifestyle' });
     if (!paid.ok) return paid;
   } else if (payMethod === 'card') {
     /* v2.12 W6: opts.cardId pays with ONE named card (Cards tab); opts.perk
        applies that card's once-a-year perk discount and names the saving. */
     const card = opts.cardId
       ? S.creditCards.find(c => c.id === opts.cardId)
-      : S.creditCards.find(c => cardAvailableInPlayerMoney(S, c) >= priceLocal);
+      : S.creditCards.find(c => cardAvailableInPlayerMoney(S, c) >= totalLocal);
     if (!card) return { ok: false, msg: opts.cardId ? 'That card is no longer in your wallet.' : 'No active credit card has enough available limit!' };
-    let charge = priceLocal;
+    let charge = totalLocal;
     let saving = 0;
     let perkPct = 0;
     if (opts.perk) {
       if (card.perkUsedYear === S.year) return { ok: false, msg: `You already used the ${card.name} perk this year. It refreshes next year.` };
       perkPct = CARD_PERK_DISCOUNT_PCT[card.tier] ?? 5;
       saving = Math.round(priceLocal * perkPct / 100);
-      charge = priceLocal - saving;
+      charge = totalLocal - saving;
     }
     if ((card.limit - card.balance) < charge) return { ok: false, msg: `${card.name} has only ${formatMoney(card.limit - card.balance, S.country)} of limit left, need ${formatMoney(charge, S.country)}.` };
     const paid = purchase(S, charge, `Bought ${item.brand} ${item.name}${opts.perk ? ` (${card.name} perk −${perkPct}%)` : ''}`, 'card', { card, category: 'lifestyle' });
     if (!paid.ok) return paid;
+    paidCardId = card.id;
     if (opts.perk) card.perkUsedYear = S.year;
     /* The perk saving is real money back on the card: the charge above is
        already discounted, so record the saving explicitly for the verify. */
@@ -2450,12 +2466,13 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
     const bnpl = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
     if (S.year < bnpl.availableFrom) return { ok: false, msg: `${bnpl.name} did not exist in ${S.year}!` };
     if (S.bnplPlans.length >= 5) return { ok: false, msg: 'Too many active BNPL installment plans. Pay existing splits down first!' };
-    const paid = purchase(S, priceLocal, `${item.brand} ${item.name}`, 'bnpl', { bnpl: { providerName: bnpl.name, markup: bnpl.markup, months: bnpl.months }, category: 'lifestyle' });
+    const paid = purchase(S, totalLocal, `${item.brand} ${item.name}`, 'bnpl', { bnpl: { providerName: bnpl.name, markup: bnpl.markup, months: bnpl.months }, category: 'lifestyle' });
     if (!paid.ok) return paid;
   }
 
+  const invId = nextId(S, 'inv');
   S.inventory.unshift({
-    id: nextId(S, 'inv'),
+    id: invId,
     catalogId: item.id,
     name: `${item.brand} ${item.name}`,
     category: item.category,
@@ -2464,6 +2481,9 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
     valueLocal: item.appreciates ? priceLocal : Math.round(priceLocal * 0.6),
     appreciates: !!item.appreciates
   });
+  /* Weak26-C: the warranty / cooling-off / card record is stamped in
+     the one buy core, whichever pay method or channel was used. */
+  registerConsumerPurchase(S, { refId: invId, kind: warrantyKindForCategory(item.category), name: `${item.brand} ${item.name}`, priceLocal, channel, payMethod, cardId: paidCardId, deliveryLocal });
   // Owned assets are never silently deleted when the inventory grows.
 
   /* v405 revision: consumables deplete and get rebought, so their vitals
@@ -2499,8 +2519,8 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   const perkCard = opts.perk ? S.creditCards.find(c => c.id === opts.cardId) : null;
   const perkSaving = perkCard ? Math.round(priceLocal * (CARD_PERK_DISCOUNT_PCT[perkCard.tier] ?? 5) / 100) : 0;
 
-  recordJournal(S, `Purchased ${item.brand} ${item.name} (${formatMoney(priceLocal, S.country)} via ${payMethod.toUpperCase()}${perkSaving > 0 ? `, perk saved ${formatMoney(perkSaving, S.country)}` : ''}).`, 'lifestyle');
-  return { ok: true, msg: perkSaving > 0 ? `Bought ${item.brand} ${item.name} with the ${perkCard.name} perk, saved ${formatMoney(perkSaving, S.country)}!` : `Bought ${item.brand} ${item.name}!` };
+  recordJournal(S, `Purchased ${item.brand} ${item.name} (${formatMoney(priceLocal, S.country)}${deliveryLocal ? ` plus ${formatMoney(deliveryLocal, S.country)} delivery` : ''} via ${payMethod.toUpperCase()}${channel === 'online' ? ', ordered online' : ''}${perkSaving > 0 ? `, perk saved ${formatMoney(perkSaving, S.country)}` : ''}).`, 'lifestyle');
+  return { ok: true, msg: perkSaving > 0 ? `Bought ${item.brand} ${item.name} with the ${perkCard.name} perk, saved ${formatMoney(perkSaving, S.country)}!` : channel === 'online' ? `Ordered ${item.brand} ${item.name} online for ${formatMoney(totalLocal, S.country)} with delivery. You can send it back inside the cooling-off window (modelled 14 days) from Finance, under Consumer rights.` : `Bought ${item.brand} ${item.name}!` };
 }
 
 export function resellInventoryItem(S, invId) {
@@ -7093,6 +7113,13 @@ export function tickMegaSystemsMonthly(S) {
      the family/work drag run here, before the adult-only return so
      a young painkiller reliance is not frozen until 18. */
   tickHabitDependenceMonthly(S);
+  /* Weak26-B: licence lapse/grace/suspension warnings and the
+     negligence-claim roll for a practising professional. */
+  tickProfessionalStandingMonthly(S);
+  /* Weak26-C: protection subscriptions, warranty faults and scams. */
+  tickConsumerMonthly(S);
+  /* Weak26-D: prepaid funeral instalments and grave upkeep. */
+  tickFuneralWishesMonthly(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
   /* Weak20-C: an apprenticeship can start at 16, so its monthly tick
      runs before the adult-only return below. */

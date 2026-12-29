@@ -20,6 +20,7 @@ import{childFoodEquivalent,residentAdultChildren}from './custodyCosts.js';
 import { setPropertyValueLocal } from './propertyValue.js';
 import { setLandValueLocal } from '../data/megaRealEstate.js';
 import{flyingDutyStatus}from './dutyEligibility.js';
+import{practiceStatus}from './professionalStanding.js';
 import{settleUSRetirement}from './usRetirement.js';
 import { returnToWorkPartTime } from './parentRetirement.js';
 import {RURAL_CABIN} from '../data/ruralCabin.js';
@@ -29,6 +30,8 @@ import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses
 import { studentLoanDeferred } from './narrativeLoans.js';
 import { SUBSCRIPTION_KINDS } from './leisureLife.js';
 import { lifePolicy, settleDisabilityBenefit } from './insuranceCompletion.js';
+import { onFamilyLeave, settleFamilyBenefitsMonth } from './parentalLeave.js';
+import { registerConsumerPurchase, accountsFrozen } from './consumerRights.js';
 /* Weak17-D: reputation decay, sponsor pause and the council
    allowance read the one civic owner. */
 import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue, officePensionDue, officeLevelOf, officeLevelIdOf, ensureCreatorPaper, sponsorWithholdReason, tickSponsorContract } from './civicLife.js';
@@ -300,6 +303,9 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
     return { ok: true, paid: amt };
   }
   if (method === 'card') {
+    /* Weak26-C: a freeze after fraud blocks every card route through
+       this one core, not just the shop button. */
+    if (accountsFrozen(S)) return { ok: false, msg: 'Your accounts are frozen after fraud (modelled): cards will not work until new ones are issued. Pay cash, or wait for the freeze to lift.' };
     const card = opts.card;
     if (!card||(S.creditCards||[]).every(c=>c!==card)) return { ok: false, msg: 'Choose a card from your actual wallet.' };
     /* Full review A: the charge is converted into the card's own money
@@ -830,6 +836,10 @@ export function finalizeCarPurchase(S, car, opts = {}) {
   const carDim = nthCar === 0 ? 1 : nthCar === 1 ? 0.5 : 0.25;
   const carHapBoost = Math.max(1, Math.round((car.happinessBoost ?? 4) * carDim));
   S.cars.push(owned);
+  /* Weak26-C: a bought car carries its warranty on the consumer
+     record (new-car months, or the short used-car cover). Gifted and
+     inherited cars never pass through here, so they invent none. */
+  registerConsumerPurchase(S, { refId: owned.id, kind: 'car', name: owned.name, priceLocal: fullPrice, payMethod: loanRecord ? 'loan' : 'cash', used: (opts.usedValue > 0) || (owned.manufYear < S.year) });
   S.player.vitals.happiness = clamp(S.player.vitals.happiness + carHapBoost);
   if (car.tier === 'luxury' || car.tier === 'executive' || ['lux', 'exec', 'sport', 'hyper'].includes(car.class)) {
     emitFact(S, 'LUXURY_PURCHASE', { itemName: owned.name });
@@ -2356,7 +2366,9 @@ function settleHouseholdMonthRows(S) {
     recordJournal(S, `Your ${liveBizCount === 1 ? 'company is' : `${liveBizCount} companies are`} frozen: with no valid status in ${cObj.name} they cannot legally trade, so there are no sales and no running costs until your papers are fixed.`, 'visa');
   }
   if (legallyEmployed) S.money._bizFrozenNoted = false;
-  if (legallyEmployed && S.career.employed && S.career.job) {
+  /* Weak26-A: family-leave pay replaces salary in the settled month,
+     never beside it. The leave segment pays below at its locked quote. */
+  if (legallyEmployed && S.career.employed && S.career.job && !onFamilyLeave(S)) {
     const job = S.career.job;
     /* A dated statutory minimum wage (see STATUTORY_MIN_WAGE_ROWS) lifts any
        saved job paid below it. Only dated legal rows trigger this; the
@@ -2374,13 +2386,18 @@ function settleHouseholdMonthRows(S) {
     const duty=flyingDutyStatus(S);
     if(duty.grounded&&!job.groundedNoted){job.groundedNoted=true;recordJournal(S,'Flying duties suspended: renew the overdue medical and simulator checks under Train & Licences. Your employer puts you on temporary ground duty at 50% base pay, with no flying overtime.','career');}
     if(!duty.grounded)job.groundedNoted=false;
-    const overtimeGross = !duty.grounded&&job.workMode === 'overtime' ? computeOvertimePay(job, S.country) : 0;
+    /* Weak26-B: a suspended professional does non-practising work at
+       half base pay and no overtime; struck off, no practising pay.
+       Grace still practises at full pay. Modelled, journalled by the
+       standing tick when the status changes. */
+    const practice=practiceStatus(S);
+    const overtimeGross = !duty.grounded&&practice.canPractise&&job.workMode === 'overtime' ? computeOvertimePay(job, S.country) : 0;
     /* v2.15 W4 — a world event moves pay while it lasts: a crisis cuts it,
        an oil boom lifts it. The payslip still runs on the adjusted gross,
        so tax and social insurance follow the real pay. */
     const salaryMult = payMultiplierFor(S, job); /* v3.4: sector exposure scales the event cut */
     const firstFraction=(job.firstPayFraction&&job.startedAtAbs!=null&&S.year*12+S.month-job.startedAtAbs<=1)?job.firstPayFraction:1;
-    const gross = Math.round((job.monthlyGross*duty.payFraction*firstFraction + overtimeGross) * salaryMult);
+    const gross = Math.round((job.monthlyGross*duty.payFraction*practice.payFraction*firstFraction + overtimeGross) * salaryMult);
     if(firstFraction<1){job.firstPayFraction=null;recordJournalCapped(S,'first_pay_part_month',[`First pay from ${job.employer} is a part month (estimated mid-month start); full monthly pay starts next month.`],'money',3);}
     const isCit = isPensionCitizen(S); /* same citizen rule as the payslip and pension card */
     const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
@@ -2405,7 +2422,7 @@ function settleHouseholdMonthRows(S) {
           ? `, pay at ${payPercentFor(S, job)}% while ${listPhrase(wEff.activeNames)} lasts${crisisExposureNote(wEff.salary, job.track)}`
           : `, pay at ${payPercentFor(S, job)}% while these world events last: ${listPhrase(wEff.activeNames)}${crisisExposureNote(wEff.salary, job.track)}`)
         : '';
-      netDelta += addIncome(pay.net, `Pay from ${job.employer}, where you work as ${job.title}${duty.grounded?', on ground duty at half base pay':''}${salaryNote}`);
+      netDelta += addIncome(pay.net, `Pay from ${job.employer}, where you work as ${job.title}${duty.grounded?', on ground duty at half base pay':practice.status==='suspended'?', on non-practising duties at half base pay while your licence is suspended':practice.status==='struck_off'?', no practising pay while you are struck off':''}${salaryNote}`);
       summary.tax += (pay.incomeTax + pay.socialSecurity);
       summary.payrollDeductions += (pay.incomeTax + pay.socialSecurity);
       /* v2.15 W2 — pension: this month's contribution is taken from the
@@ -2815,6 +2832,15 @@ function settleHouseholdMonthRows(S) {
       gigGrossThisMonth: Math.round(Number(summary.gigGrossThisMonth) || 0),
     });
     if (payable > 0) netDelta += addIncome(payable, 'Disability benefit (modelled)');
+  }
+
+  /* 4d. FAMILY LEAVE PAY AND CHILD BENEFIT (Weak26-A) — the locked
+     quote from the claim, in place of salary above, never in a month
+     unemployment benefit paid. Child benefit is its own line. */
+  {
+    const fam = settleFamilyBenefitsMonth(S, { unemploymentPaidThisMonth });
+    if (fam.leavePay > 0) netDelta += addIncome(fam.leavePay, fam.leaveLabel);
+    if (fam.childBenefit > 0) netDelta += addIncome(fam.childBenefit, fam.childBenefitLabel);
   }
 
   /* 5. PARENTAL UNIVERSITY POCKET ALLOWANCE (Strictly ages out at 23 or graduation!) */

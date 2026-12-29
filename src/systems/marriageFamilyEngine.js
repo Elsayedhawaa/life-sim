@@ -27,6 +27,7 @@ import { rememberDeed, emitFact, closeMarriageWithoutCouple } from './soulEngine
 import { pickFirstName } from '../data/names.js';
 import { tickChildSchooling, creditEducationFund } from './educationFunding.js';
 import { saneJobTitleForAge, jobFitsAge } from '../core/stateTruth.js';
+import { nurserySubsidyFor, familyArrivalNote } from './parentalLeave.js';
 
 /* v2.12 — ONE place that decides whether meeting someone new would open
    an additional-spouse path. Read entirely from the country's own marriage
@@ -1507,7 +1508,7 @@ export function adoptChild(S) {
     recordJournal(S, app.kafala
       ? `${child.firstName} joined your family under kafala guardianship, aged ${child.age}. ${child.gender === 'f' ? 'She' : 'He'} keeps the family name ${child.familyName}; you raise ${child.gender === 'f' ? 'her' : 'him'} as your own, and ${child.gender === 'f' ? 'she' : 'he'} does not inherit from you as a child would. Fees were ${formatMoney(app.fee, app.country)} in all (modelled).`
       : `You adopted ${child.firstName}, aged ${child.age}. ${child.fullName} is your legal ${child.gender === 'f' ? 'daughter' : 'son'} now, with a child's place in inheritance. Fees were ${formatMoney(app.fee, app.country)} in all (modelled).`, 'family');
-    return { ok: true, msg: `${child.firstName} joined your family (${app.kafala ? 'kafala guardianship' : 'adoption'}, ${formatMoney(app.fee, app.country)} in all, modelled).`, child };
+    return { ok: true, msg: `${child.firstName} joined your family (${app.kafala ? 'kafala guardianship' : 'adoption'}, ${formatMoney(app.fee, app.country)} in all, modelled). ${familyArrivalNote(S)}`.trim(), child };
   }
   if (app)
     return { ok: false, msg: `A fostering application is already being assessed, ready in ${Math.max(0, app.readyAt - nowAt)} months (modelled). One application at a time.` };
@@ -1544,7 +1545,7 @@ export function fosterChildAction(S) {
     child.fosterAllowance = app.allowance;
     S.marriage.placementApplication = null;
     recordJournal(S, `${child.firstName}, aged ${child.age}, came to live with you as a foster child for about ${months} months (modelled). The allowance is ${formatMoney(app.allowance, app.country)} a month; ${child.gender === 'f' ? 'she' : 'he'} keeps the family name ${child.familyName} and is not your legal child.`, 'family');
-    return { ok: true, msg: `${child.firstName} is placed with you as a foster child for about ${months} months, allowance ${formatMoney(app.allowance, app.country)} a month (modelled).`, child };
+    return { ok: true, msg: `${child.firstName} is placed with you as a foster child for about ${months} months, allowance ${formatMoney(app.allowance, app.country)} a month (modelled). ${familyArrivalNote(S)}`.trim(), child };
   }
   if (app)
     return { ok: false, msg: `An ${app.kafala ? 'kafala' : 'adoption'} application is already being assessed. One application at a time (modelled).` };
@@ -2880,6 +2881,8 @@ function deliverNewbornChild(S, otherParent, babyCount = 1, motherId = null, car
       : `Your twins ${babies.map(b => b.fullName).join(' and ')} were born healthy in ${S.city}!${jusSoliNote}`,
     'milestone'
   );
+  const arrivalNote = familyArrivalNote(S);
+  if (arrivalNote) recordJournal(S, arrivalNote, 'family');
   const usedNames = Object.values(S.people).filter(x => x && x.alive !== false && !babies.includes(x)).map(x => x.firstName);
   const options = [];
   for (let i = 0; i < 3; i++) {
@@ -3031,14 +3034,18 @@ export function childProgramQuote(S, childId, kind, progId) {
     const nurs = (V1_CHILD_NURSERIES || []).find(n => n.id === progId) || V1_CHILD_NURSERIES[0];
     if (!nurs) return null;
     const tierMonths = { minimal: 1, standard: 2.5, premium: 6, luxury: 14, organic: 24 }[nurs.id] ?? 2.5;
-    const cost = Math.max(25, Math.round(eraLocalCost(
+    const fullCost = Math.max(25, Math.round(eraLocalCost(
       getCountry(S.country).monthlyBasket2026.rentStandard * tierMonths, S.country, S.year)));
+    /* Weak26-A: the subsidy is inside the one quote, so the button
+       price and the charge are the same figure. */
+    const subsidy = nurserySubsidyFor(S, ch);
+    const cost = Math.max(1, Math.round(fullCost * (100 - subsidy.pct) / 100));
     const eff = NURSERY_TIER_EFFECT[nurs.id] || NURSERY_TIER_EFFECT.standard;
     const repeat = (ch?.nurseryYears || 0) > 0;
     const smarts = repeat ? Math.ceil(eff.smarts / 2) : eff.smarts;
-    return { kind, id: nurs.id, label: nurs.label, cost, modelled: true,
+    return { kind, id: nurs.id, label: nurs.label, cost, fullCost, subsidyPct: subsidy.pct, modelled: true,
       effect: { smarts, happiness: eff.happiness },
-      effectLine: `Smarts +${smarts}, happiness +${eff.happiness} this year${repeat ? ' (later nursery years teach less that is new)' : ''}; covers the monthly childcare bill for this child this year` };
+      effectLine: `Smarts +${smarts}, happiness +${eff.happiness} this year${repeat ? ' (later nursery years teach less that is new)' : ''}; covers the monthly childcare bill for this child this year${subsidy.line ? '. ' + subsidy.line : ''}` };
   }
   const act = (V1_CHILD_ACTIVITIES || []).find(a => a.id === progId) || V1_CHILD_ACTIVITIES[0];
   if (!act) return null;

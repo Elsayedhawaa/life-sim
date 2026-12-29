@@ -21,6 +21,8 @@ import { getHospitalsFor, hospitalNameWithPlace } from '../data/institutions.js'
 import { listPhrase } from '../core/listPhrase.js';
 import { salaryCauseRows } from '../systems/causeChains.js';
 import { salaryNetFor } from '../systems/moneyTruth.js';
+import { standingSummary } from '../systems/professionalStanding.js';
+import { lockReason } from './lockReason.js';
 import { sectorIconHtml } from './jobIcons.js'; import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
 
 export function canApplyNote(age, edu) {
@@ -33,6 +35,47 @@ export function canApplyNote(age, edu) {
 /* v2.8 §3 — job actions. Every button prints its cost and consequence
    BEFORE the player takes it; the numbers come from actionPreviews(S),
    the same functions the handlers use, so the preview can never lie. */
+
+/* Weak26-B: licence standing & malpractice cover, priced by the same
+   quotes the charges use (professionalStanding). Rendered inside the
+   job actions for a regulated post, and on the Work tab when between
+   jobs so a struck-off professional still has the road back. */
+export function renderProfessionalStandingHtml(S) {
+  const sum = standingSummary(S);
+  if (!sum) return '';
+  const money = v => esc(formatMoney(v, S.country));
+  const statusLine = {
+    current: `Licence current until ${esc(sum.validUntilWords)} with ${esc(sum.regulator)} (modelled).`,
+    grace: `Your licence lapsed at the end of ${esc(sum.validUntilWords)}. You are in the grace period until ${esc(sum.graceEndsWords)} (modelled): you may still practise, but promotion is blocked, and after that you are suspended.`,
+    suspended: `Suspended by ${esc(sum.regulator)}: you may not practise as a ${esc(sum.label)} until you renew. Non-practising work pays half base pay and no overtime (modelled); promotion is blocked.`,
+    struck_off: `Struck off the ${esc(sum.label)} register by ${esc(sum.regulator)} until ${esc(sum.struckUntilWords || '')} (modelled). You may not practise and there is no practising pay. Restoration opens after that date.`,
+  }[sum.status];
+  const cpdLine = sum.cpdRequired > 0
+    ? `CPD: ${sum.cpdHours} of ${sum.cpdRequired} hours this cycle (modelled)${sum.cpdShort ? `, ${sum.cpdShort} still to do before renewal` : ', renewal requirement met'}.`
+    : `Formal CPD is not required here in ${S.year} (modelled: it starts in ${sum.cpdFrom}); renewal needs the fee only.`;
+  const coverLine = sum.insured
+    ? `Malpractice cover runs until ${esc(sum.insuranceUntilWords || '')}.`
+    : sum.coverRequired
+      ? `No malpractice cover. Cover has been compulsory here since ${sum.coverRequiredFrom} (modelled): one claim would come out of your own money.`
+      : 'No malpractice cover. It is not compulsory here yet (modelled), but one claim would come out of your own money.';
+  const claimsLine = sum.claimsCount
+    ? ` Claims on your record: ${sum.claimsCount}${sum.strikes ? `, strikes ${sum.strikes} of 3` : ''}. Last settled ${money(sum.claims[0].settlementLocal)}, you paid ${money(sum.claims[0].playerPaidLocal)}${sum.claims[0].insured ? ' excess' : ' uninsured'}.`
+    : ' No claims on your record.';
+  const r = sum.renewal, ins = sum.insurance, rein = sum.reinstatement;
+  return `
+    <div class="ui-mt-3"><strong>Licence &amp; malpractice cover</strong> <span class="muted">${esc(sum.label)} · ${esc(sum.status.replace('_', ' '))}</span></div>
+    <div class="muted ui-mt-1">${statusLine} ${cpdLine} ${coverLine}${claimsLine} Fees, hours and premiums are modelled.${sum.employerPaidTotal || sum.selfPaidTotal ? ` So far your employer paid ${money(sum.employerPaidTotal)} of these costs and you paid ${money(sum.selfPaidTotal)}.` : ''}</div>
+    <div class="ui-cluster ui-cluster-loose ui-mt-2">
+      ${sum.cpdCourses.map(q => `<button class="btn btn-sm" data-action="prof-cpd" data-id="${q.course.id}" ${q.ok ? '' : 'disabled'}>${esc(q.course.label)} · ${q.course.hours} CPD hours · ${money(q.fee)}</button>${q.ok ? '' : lockReason('Cannot do CPD now', esc(q.lock))}`).join('')}
+      <button class="btn btn-sm" data-action="prof-renew" ${r.ok ? '' : 'disabled'}>Renew licence · you pay ${money(r.selfPays)} of ${money(r.total)} · current until ${esc(r.newValidUntilWords || '')}</button>
+      ${r.ok ? '' : lockReason('Cannot renew now', esc(r.lock))}
+      <button class="btn btn-sm" data-action="prof-insurance" ${ins.ok ? '' : 'disabled'}>Malpractice cover for a year · you pay ${money(ins.selfPays)} of ${money(ins.premium)} premium · ${money(ins.excess)} excess</button>
+      ${ins.ok ? '' : lockReason('Cannot buy cover now', esc(ins.lock))}
+      ${sum.status === 'struck_off' || rein.ok ? `<button class="btn btn-sm" data-action="prof-reinstate" ${rein.ok ? '' : 'disabled'}>Apply to be restored to the register · ${money(rein.fee)}</button>${rein.ok ? '' : lockReason('Cannot be restored yet', esc(rein.lock))}` : ''}
+    </div>
+    <div class="muted ui-mt-1">Renewal: ${money(r.base)} fee${r.late ? `, ${money(r.late)} late fee` : ''}${r.revalidation ? `, ${money(r.revalidation)} revalidation` : ''} (modelled); ${esc(r.splitWhy)}. Cover: ${esc(ins.splitWhy)}${ins.loadingPct ? `; your premium carries a ${ins.loadingPct}% loading from past claims` : ''}.</div>`;
+}
+
 export function renderJobActionsHtml(S, job) {
   const act = actionPreviews(S);
   if (!act) return '';
@@ -67,6 +110,7 @@ export function renderJobActionsHtml(S, job) {
       ${act.train.map(t => `<button class="btn btn-sm" data-action="job-train" data-kind="${t.kind}" ${t.locked ? 'disabled title="'+esc(t.locked)+'"' : ''} ${t.id ? `data-id="${esc(t.id)}"` : ''}>${esc(t.label)}${t.locked ? ' · current' : ''}</button>`).join('')}
     </div>
     <div class="muted ui-mt-1">${act.train.map(t => `• <strong>${esc(t.label)}:</strong> ${esc(t.locked||t.preview)}`).join('<br>')}</div>
+    ${renderProfessionalStandingHtml(S)}
 
     <div class="ui-mt-3"><strong>Ask for more</strong> <span class="muted">A refusal always says why</span></div>
     <div class="ui-cluster ui-cluster-loose ui-mt-2">
@@ -82,7 +126,7 @@ export function renderJobActionsHtml(S, job) {
       <button class="btn btn-sm" data-action="job-leave" data-kind="vacation5">Take 5 Days’ Vacation</button>
       <button class="btn btn-sm" data-action="job-leave" data-kind="vacation10">Take 10 Days’ Vacation</button>
       <button class="btn btn-sm" data-action="job-leave" data-kind="sick">Sick Leave (3 Days)</button>
-      <button class="btn btn-sm" data-action="job-leave" data-kind="parental">Parental Leave (30 Days)</button>
+      <button class="btn btn-sm" data-action="job-leave" data-kind="parental">Family Leave for a New Child</button>
       <button class="btn btn-sm" data-action="job-leave" data-kind="unpaid">Unpaid Leave (5 Days)</button>
     </div>
     <div class="muted ui-mt-1">• <strong>5 days’ vacation:</strong> ${esc(act.leave.vacation5)}<br>• <strong>10 days’ vacation:</strong> ${esc(act.leave.vacation10)}<br>• <strong>Sick leave:</strong> ${esc(act.leave.sick)}<br>• <strong>Parental leave:</strong> ${esc(act.leave.parental)}<br>• <strong>Unpaid leave:</strong> ${esc(act.leave.unpaid)}</div>
