@@ -62,6 +62,7 @@ import { spouseOf } from './businessFate.js';
 import { firmTenureMonths, firmYearsService } from './careerSchedule.js';
 import { sponsoredJobEndedGrace } from './visaMigrationEngine.js';
 import { settleWageArrears } from './careerEducationEngine.js';
+import { recordDismissalCase } from './workplaceRights.js';
 
 /* ------------------------------------------------------------------ */
 /* Own RNG stream (see header).                                        */
@@ -359,6 +360,8 @@ export function makeRedundant(S, opts = {}) {
     }
   }
   settleWageArrears(S);
+  /* Weak27-B: redundancy opens a modelled tribunal window too. */
+  recordDismissalCase(S, { kind: 'redundant', employer, gross, tenureMonths: firmTenureMonths(job), warnings: 0, performance: job.performance });
   sponsoredJobEndedGrace(S, employer, 'being made redundant');
   shiftVitals(S, { stress: 10, happiness: -8 });
   const tenureMonths = Number(job.monthsAtFirm ?? job.monthsInRole) || 0;

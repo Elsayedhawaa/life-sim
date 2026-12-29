@@ -2543,7 +2543,7 @@ export function listAvailableJobs(S) {
 
 export function canLegallyWorkInCurrentCountry(S) {
   const res = S.legal.residency.kind;
-  if (['citizen', 'permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work'].includes(res)) {
+  if (['citizen', 'permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work', 'protection'].includes(res)) {
     return { allowed: true };
   }
   if (res === 'student_visa') {

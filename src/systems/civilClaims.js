@@ -12,7 +12,7 @@ export function recordCivilLoss(S,kind,amount,source,opts={}){
    claim; the card names this as the game's limit, not a statute. */
 export const CIVIL_CLAIM_WINDOW_MONTHS=72;
 export function civilClaimQuote(S,suitId){
- const kind={sue_scam_broker:'broker_fraud',sue_employer_wages:'unpaid_wages',sue_wrongful_dismissal:'wrongful_dismissal',sue_landlord_deposit:'deposit'}[suitId];
+ const kind={sue_scam_broker:'broker_fraud',sue_employer_wages:'unpaid_wages',sue_wrongful_dismissal:'wrongful_dismissal',sue_landlord_deposit:'deposit',sue_workplace_injury:'workplace_injury'}[suitId];
  const loss=(S.legal.civilLosses||[]).find(x=>x.kind===kind&&x.status==='open');
  const tooOld=!!loss&&Number.isFinite(loss.at)&&(S.year*12+S.month-loss.at)>CIVIL_CLAIM_WINDOW_MONTHS;
  if(tooOld)return{loss,available:false,tooOld:true,reason:'This loss is more than 6 years old, so the court will not take it now (modelled limit). Nothing is charged.',collectionAvailable:false,recoverableLocal:0,collectionNote:'',amount:Math.round(convertCurrency(loss.amount,loss.country,S.country,S.year))};

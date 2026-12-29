@@ -895,7 +895,7 @@ export function acceptHeadhunterOffer(S) {
     }
   }
   if (offer.city && offer.city !== oldCity) S.city = offer.city;
-  if (offer.hasNonCompete) m.nonCompete = { employer: oldEmployer, untilYear: S.year + 2 };
+  if (offer.hasNonCompete) m.nonCompete = { employer: oldEmployer, untilYear: S.year + 2, monthlyGross: oldGross }; /* Weak27-B: the old gross prices garden-leave pay, challenge and buyout */
   m.offer = null; clearRecruiterOfferScene(S);
   recordJournal(
     S,

@@ -49,6 +49,7 @@ import { rememberDeed, spawnManager } from './soulEngine.js';
 import { sitExamOrLicensingBoard } from './completeLifeSystems.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceRenewalFeeLocal, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, recognitionState, recognitionPapersFeeLocal } from './professionalLicences.js';
 import { standingStatus } from './professionalStanding.js';
+import { recordDismissalCase } from './workplaceRights.js';
 
 /* ------------------------------------------------------------------ */
 /* Job action state — lazy, so saves made before v2.8 keep working.   */
@@ -1308,6 +1309,8 @@ export function dismissForCause(S) {
     walletMove(S, noticePay, `Notice pay in lieu after being fired. ${employer} (${noticeMonths} month${noticeMonths === 1 ? '' : 's'}, ${source === 'law' ? 'by law' : 'usual practice'})`, 'career');
   }
   settleWageArrears(S);
+  /* Weak27-B: the dismissal opens a modelled tribunal window. */
+  recordDismissalCase(S, { kind: 'dismissed', employer, gross: job.monthlyGross, tenureMonths: Math.round(yearsService(S) * 12), warnings: 3, performance: job.performance });
   sponsoredJobEndedGrace(S, employer, 'being fired');
   recordJournal(S, `Dismissed from ${employer} after three formal warnings, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
 }

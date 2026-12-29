@@ -660,7 +660,7 @@ export function creatorWorkRightsBlock(S) {
   if (!S) return 'This life is over.';
   if (isCitizenHere(S)) return '';
   const res = S.legal?.residency?.kind;
-  if (['citizen', 'permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work'].includes(res))
+  if (['citizen', 'permanent_resident', 'work_visa', 'gulf_iqama', 'golden_visa', 'post_study_work', 'protection'].includes(res))
     return '';
   if (res === 'student_visa')
     return 'Your student visa allows part-time work for an employer, not self-employed brand deals. Sponsors cannot pay this channel while you study here.';

@@ -3423,6 +3423,11 @@ export const CIVIL_LAWSUITS = [
     "lawyerFeeUsd": 1200
   },
   {
+    "id": "sue_workplace_injury",
+    "label": "Workplace Injury Compensation Claim",
+    "lawyerFeeUsd": 700
+  },
+  {
     "id": "sue_landlord_deposit",
     "label": "Rental contract Deposit & Illegal Forcing out Claim",
     "lawyerFeeUsd": 450
