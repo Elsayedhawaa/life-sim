@@ -139,7 +139,7 @@ for (const f of files) if (!index.has(f)) strong(f);
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
 const leafScc = nontrivial.find(c => c.includes('src/systems/furnishingStyles.js'));
 assert.equal(leafScc, undefined, 'furnishingStyles.js is outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 134 /* weak28-on-main repin 2026-12-29: 132 -> 134 measured, coParenting/intellectualProperty joined the SCC */ /* weak27-on-main repin 2026-12-29: 129 -> 132 measured, housingDistress/preventiveHealth/workplaceRights joined the SCC */ /* weak26-on-main repin 2026-12-29: 125 -> 129 measured, parentalLeave/professionalStanding/consumerRights/funeralWishes joined the SCC */ /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 135 /* weak29-on-main repin 2026-12-30: 134 -> 135 measured, taxDepth joined the SCC */ /* weak28-on-main repin 2026-12-29: 132 -> 134 measured, coParenting/intellectualProperty joined the SCC */ /* weak27-on-main repin 2026-12-29: 129 -> 132 measured, housingDistress/preventiveHealth/workplaceRights joined the SCC */ /* weak26-on-main repin 2026-12-29: 125 -> 129 measured, parentalLeave/professionalStanding/consumerRights/funeralWishes joined the SCC */ /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
   'largest import SCC is 134 files (weak28 coParenting/intellectualProperty joined the 132 base)');
 assert.equal(adj.get('src/systems/furnishingStyles.js').size, 0,
   'furnishingStyles.js has zero outgoing import edges');

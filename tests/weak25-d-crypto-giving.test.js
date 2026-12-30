@@ -69,7 +69,10 @@ const asset = id => fin.GLOBAL_MARKET_ASSETS.find(a => a.id === id);
   S.investments = [{ assetId: 'cry_btc', name: 'Bitcoin (BTC) Digital Asset', kind: 'crypto', valueLocal: 100000, costBasisLocal: 80000, custody: 'exchange', lots: [{ principal: 80000, valueLocal: 100000, boughtAbs: 2020 * 12 }] }];
   const sold = cls.liquidateMarketAsset(S, 'cry_btc');
   assert.equal(sold.ok, true, 'an Egyptian holder can still sell to get out');
-  assert.equal(sold.msg, 'Sold Bitcoin (BTC) Digital Asset for 97,100 EGP after 1,000 EGP exchange fee and spread (modelled) and 1,900 EGP tax on the gain!',
+  /* Weak29-A repin: the gain tax is named 'capital gains tax
+     (modelled)', the same words every other sale uses, where it
+     read 'tax on the gain'. Amounts unchanged: 1,900 on the gain. */
+  assert.equal(sold.msg, 'Sold Bitcoin (BTC) Digital Asset for 97,100 EGP after 1,000 EGP exchange fee and spread (modelled) and 1,900 EGP capital gains tax (modelled)!',
     'the exit sale pays the modelled fee and the modelled gain tax');
 }
 

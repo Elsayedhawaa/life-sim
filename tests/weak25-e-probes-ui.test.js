@@ -75,15 +75,18 @@ const civic = await import('../src/systems/civicLife.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3413 /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */, `3101 balance probes (2994 base + 104 weak25-e + 3 integrated crypto rows), got ${probes.length}`);
+assert.equal(probes.length, 3517 /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */, `3101 balance probes (2994 base + 104 weak25-e + 3 integrated crypto rows), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
-const EXPECTED_FAILS = [ /* weak26-on-main repin 2026-12-29: 27 stack reds -> 2 measured, only cafe reds remain */
-  'leverage-cafe-settled|sau|2025',
+const EXPECTED_FAILS = [
+  /* Weak29-on-main repin 2026-12-30: VAT remittance fix restores
+     pre-VAT economics; measured failing exactly the 2 named cafe
+     reds (3517 probes, 3515 pass), bands untouched. */
   'cafe-exit-holding-3yr|deu|2025',
+  'leverage-cafe-settled|sau|2025',
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 2 named cafe reds fail; failing: ${JSON.stringify(failing)}`);
+  `only the 2 named cafe reds fail (weak29-on-main measured after VAT fix); failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'adoption-placement-settled', 'fertility-clinic-ladder-settled',
@@ -105,7 +108,7 @@ assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/chapterWordin
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { CHAPTER_WORDS, CHAPTER_ACCENTS } from './chapterWording.js';"),
   'views.js imports the chapter tables back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8946 /* weak28-on-main repin 2026-12-29: 8926 -> 8946 wc -l measured, weak28 cards/imports in, vitalBar leaf out */ /* weak27-on-main repin 2026-12-29: 8842 -> 8926 wc -l measured */ /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8969 /* weak29-on-main repin 2026-12-30: 8946 -> 8969 measured, wc -l views.js (8963 pre-cards-fold, +6) */ /* weak28-on-main repin 2026-12-29: 8926 -> 8946 wc -l measured, weak28 cards/imports in, vitalBar leaf out */ /* weak27-on-main repin 2026-12-29: 8842 -> 8926 wc -l measured */ /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */,
   'views.js is 8602 lines integrated (8519 before leaf, slices A-D added)');
 
 /* ---- UI sweep ---- */
@@ -362,7 +365,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2790, `${2790} renders swept, got ${renders}`);
-assert.equal(buttons, 96431 /* weak28-on-main repin 2026-12-29: 94909 -> 96431 measured, weak28 rendered controls */ /* weak27-on-main repin 2026-12-29: 93673 -> 94909 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 92256 -> 93673 measured, weak26 rendered controls */, `${94909} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 97415 /* weak29-on-main repin 2026-12-30: 96431 -> 97415 measured, weak29 rendered controls */ /* weak28-on-main repin 2026-12-29: 94909 -> 96431 measured, weak28 rendered controls */ /* weak27-on-main repin 2026-12-29: 93673 -> 94909 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 92256 -> 93673 measured, weak26 rendered controls */, `${97415} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1855, `${1855} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

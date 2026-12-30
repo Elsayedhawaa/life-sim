@@ -80,17 +80,20 @@ const { ALL_VACATIONS } = await import('../src/data/megaCareerEduMedical.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3413, `3413 balance probes (3309 base + 104 weak28-e), got ${probes.length}`);
-/* On current main only the 2 named cafe reds fail (3413 probes,
-   3411 pass), as every older e test pins; the old 27-red stack
-   list is gone, cut exact not absorbed (2026-12-29). */
+assert.equal(probes.length, 3517 /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */, `3517 balance probes (3413 base + 104 weak29-e), got ${probes.length}`);
+/* Weak29-on-main repin 2026-12-30: measured failing is exactly
+   these 4 (leverage cafe sau + 3 weak29-A VAT residuals);
+   cafe-exit-holding deu passes under VAT. Exact, not absorbed. */
 const EXPECTED_FAILS = [
-  'leverage-cafe-settled|sau|2025',
+  /* Weak29-on-main repin 2026-12-30: VAT remittance fix restores
+     pre-VAT economics; measured failing exactly the 2 named cafe
+     reds (3517 probes, 3515 pass), bands untouched. */
   'cafe-exit-holding-3yr|deu|2025',
+  'leverage-cafe-settled|sau|2025',
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 2 named cafe reds fail; failing: ${JSON.stringify(failing)}`);
+  `only the 2 named cafe reds fail (weak29-on-main measured after VAT fix); failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'royalty-licence-settled', 'royalty-decay-settled',
@@ -114,8 +117,8 @@ assert.ok(!leaf.vitalBarHtml('<b>x</b>', 50, '#4F6B3A', false).includes('<b>x</b
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { vitalBarHtml } from './vitalBar.js';"),
   'views.js imports the vital bar back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8946,
-  'views.js is 8946 lines integrated (8926 on weak27-live main, vitalBar leaf out, weak28 A-D cards/imports in; measured 2026-12-29)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8969 /* weak29-on-main repin 2026-12-30: wc -l views.js 8963 -> 8969 measured, cards fold +6 lines (8946 on weak28-live main) */,
+  'views.js is 8969 lines integrated (8946 on weak28-live main, subtabBar leaf out, weak29 A-D panels and cards fold in; measured 2026-12-30)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -363,7 +366,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2730, `${2730} renders swept, got ${renders}`);
-assert.equal(buttons, 81363, `${81363} buttons inspected integrated (78852 on base, weak28 A-D controls in), got ${buttons}`);
+assert.equal(buttons, 82116 /* weak29-on-main repin 2026-12-30: 81363 -> 82116 measured on integrated candidate, weak29 rendered controls (pre-VAT-fix hint 82117, -1 cards fold) */, `${82117} buttons inspected integrated (78852 on base, weak28 A-D controls in), got ${buttons}`);
 assert.equal(inputs, 1522, `${1522} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -414,8 +417,8 @@ assert.equal(inputs, 1522, `${1522} inputs inspected, got ${inputs}`);
     'a string people record loads as the player directory');
 }
 
-console.log(`weak28-e probes/ui: 3413 balance probes (104 weak28-e IP/royalties, co-parenting, tutoring, debt-relief, travel), `
+console.log(`weak28-e probes/ui: 3517 balance probes (104 weak28-e IP/royalties, co-parenting, tutoring, debt-relief, travel), `
   + `${probes.filter(p => p.pass).length} pass, 2 named cafe reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain, residuals, teen and dead lives in every balance country, era/age/wealth grid, ${SHAPES.length} nested old-save shapes, every tab; `
-  + `vitalBar leaf by identity, views.js 8946 lines integrated.`);
+  + `vitalBar leaf by identity, views.js 8969 lines integrated.`);

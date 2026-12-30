@@ -113,7 +113,12 @@ const mk = (country, opts = {}) => {
 {
   const S = mk('gbr');
   const q = hd.sharedOwnershipQuote(S, 'std_gbr_0', 25);
-  assert.equal(q.words, 'Buy 25% of Zone 3 Studio Flat for 70,475 GBP plus 8,457 GBP modelled closing costs, and rent the other 75% from the housing association at about 485 GBP a month (modelled 2.75%/yr of the unowned share). You can staircase up in 10% steps; at 100% the rent stops.');
+  /* Weak29-A repin: closing on the full 281,900 deed value was
+     8,457 (3% flat); first-home relief now waives the 2% stamp duty
+     for a buyer who owns no home under the modelled cap, leaving
+     the 1% conveyancing and legal fees, 2,819. Quote = charge
+     below still holds to the unit. */
+  assert.equal(q.words, 'Buy 25% of Zone 3 Studio Flat for 70,475 GBP plus 2,819 GBP modelled closing costs, and rent the other 75% from the housing association at about 485 GBP a month (modelled 2.75%/yr of the unowned share). You can staircase up in 10% steps; at 100% the rent stops.');
   const before = S.money.cash;
   const r = hd.buySharedOwnership(S, 'std_gbr_0', 25);
   assert.equal(r.ok, true, r.msg);

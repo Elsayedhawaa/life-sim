@@ -141,13 +141,13 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 /* weak17-on-main repin: Life-tab hashes re-measured on candidate (egy 8247ab69 -> 53f19195, gbr 88e5e706 -> 55ace649, usa a4eb2b62 -> 394e43de, jpn unchanged); weak17-d adds the Voting & community card to the adult Life tab, HUD unchanged. */
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
-    'e649d0ac0cc13cfbd820c94b9872cdcc1856e38e3d33f54952c1a09f448c6ebc' /* weak25 gate repin 2026-12-29: egy Life hash 17a7c01e -> e649d0ac measured; diff vs main is the intended weak25 office-ladder buttons/ladder line and Smoke-or-vape label */ /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */],
+    '132f333dccfb7bd1f1aea4ae600b2410ca14849e225f39a44f13eaae1afbc91b' /* weak29-on-main repin 2026-12-30: hash e649d0ac -> 132f333d measured, weak29 controls in */ /* weak25 gate repin 2026-12-29: egy Life hash 17a7c01e -> e649d0ac measured; diff vs main is the intended weak25 office-ladder buttons/ladder line and Smoke-or-vape label */ /* weak22-on-main repin: egy Life hash 872c3bb5 -> cc68c0c5 measured */],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
-    '7163a814a53be67ef7853f009f2201eaed6e3301b5216b5e5f0df5f4c1d17f4f' /* weak25 gate repin 2026-12-29: gbr Life hash b9197b0d -> 7163a814 measured; intended office-ladder buttons/line + Smoke-or-vape label, HUD/Work/Education unchanged */],
+    'cb61aae18173d88a5bfd71321b43edbb9ef640d42802cdfafe1a450e950c9b51' /* weak29-on-main repin 2026-12-30: hash 7163a814 -> cb61aae1 measured, weak29 controls in */ /* weak25 gate repin 2026-12-29: gbr Life hash b9197b0d -> 7163a814 measured; intended office-ladder buttons/line + Smoke-or-vape label, HUD/Work/Education unchanged */],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
-    'a136398a39ab198cc3801cff3227eb2dac7ee175689e1f8e1d2c8ae02126bf90' /* weak25 gate repin 2026-12-29: usa Life hash abd16926 -> a136398a measured; intended office-ladder buttons/line + Smoke-or-vape label, HUD/Work/Education unchanged */],
+    '8de32d3e45945b82005eec130275fca5426ad0df545b3532aa3c425ca5bcfa5e' /* weak29-on-main repin 2026-12-30: hash a136398a -> 8de32d3e measured, weak29 controls in */ /* weak25 gate repin 2026-12-29: usa Life hash abd16926 -> a136398a measured; intended office-ladder buttons/line + Smoke-or-vape label, HUD/Work/Education unchanged */],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
-    'eaf65e0bd301cbd50f53c70907a69f76af6cbcccecca543108a622ee8f923f45' /* weak25 gate repin 2026-12-29: jpn Life hash 659d8d81 -> eaf65e0b measured; diff vs main is one blank line from the habit panel, HUD/Work/Education unchanged */ /* weak19 jpn thin parity render */],
+    '50d507a59c65df93c2470b87525caa348b6e28a0394b4532264cf38eb7b4ab5c' /* weak29-on-main repin 2026-12-30: hash eaf65e0b -> 50d507a5 measured, weak29 controls in */ /* weak25 gate repin 2026-12-29: jpn Life hash 659d8d81 -> eaf65e0b measured; diff vs main is one blank line from the habit panel, HUD/Work/Education unchanged */ /* weak19 jpn thin parity render */],
 ];
 for (const [country, age, hudHash, lifeHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
@@ -223,7 +223,7 @@ assert.equal(nontrivial.find(c => c.includes('src/ui/viewHelpers.js')), undefine
   'viewHelpers.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 134 /* weak28-on-main repin 2026-12-29: 132 -> 134 measured, coParenting/intellectualProperty joined the SCC */ /* weak27-on-main repin 2026-12-29: 129 -> 132 measured, housingDistress/preventiveHealth/workplaceRights joined the SCC */ /* weak26-on-main repin 2026-12-29: 125 -> 129 measured, parentalLeave/professionalStanding/consumerRights/funeralWishes joined the SCC */ /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 135 /* weak29-on-main repin 2026-12-30: 134 -> 135 measured, taxDepth joined the SCC */ /* weak28-on-main repin 2026-12-29: 132 -> 134 measured, coParenting/intellectualProperty joined the SCC */ /* weak27-on-main repin 2026-12-29: 129 -> 132 measured, housingDistress/preventiveHealth/workplaceRights joined the SCC */ /* weak26-on-main repin 2026-12-29: 125 -> 129 measured, parentalLeave/professionalStanding/consumerRights/funeralWishes joined the SCC */ /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
   'largest import SCC is 134 files (weak28 coParenting/intellectualProperty joined the 132 base)');
 assert.deepEqual([...adj.get('src/ui/viewHelpers.js')].sort(),
   ['src/data/countries.js', 'src/data/institutions.js',

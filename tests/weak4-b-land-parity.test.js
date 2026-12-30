@@ -129,7 +129,12 @@ for (const [country, id] of [['fra', 'land_fra_exp_0'], ['jpn', 'land_jpn_w4_ner
   const r = purchaseLandPlot(s, id);
   assert.equal(r.ok, true, `${id}: ${r.msg}`);
   const expected = Math.round(eraLocalHouseCost(plot.ppm2026 * plot.minArea, country, 2026));
-  const closing = closingCostsQuote(s, eraLocalHouseCost(plot.ppm2026 * plot.minArea, country, 2026), country).native;
+  /* Weak29-A: land is not a first home, so the quote the screen and
+     the charge use passes firstHome: false — full stamp duty. This
+     test quoted without it, so a British first-home buyer read
+     legal fees only (4,560) while the charge took stamp duty too
+     (13,680 on the 456,000 Islington plot). Quote = charge again. */
+  const closing = closingCostsQuote(s, eraLocalHouseCost(plot.ppm2026 * plot.minArea, country, 2026), country, { firstHome: false }).native;
   assert.equal(cash0 - s.money.cash, expected + closing, `${id} cash taken equals the quote price plus closing costs`);
   assert.equal(s.housing.lands[0].closingCostsNative, closing, `${id} deed records the closing costs paid`);
   assert.equal(s.housing.lands[0].nativeValue, expected, `${id} deed value equals the price, not price plus fees`);

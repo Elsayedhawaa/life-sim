@@ -546,3 +546,8 @@ weak28-b-coparenting-stepfamily.test.js
 weak28-c-learning-support.test.js
 weak28-d-debt-relief-travel.test.js
 weak28-e-probes-ui.test.js
+weak29-a-tax-depth.test.js
+weak29-b-household-contracts.test.js
+weak29-c-protection-insurance.test.js
+weak29-d-credit-products.test.js
+weak29-e-probes-ui.test.js
