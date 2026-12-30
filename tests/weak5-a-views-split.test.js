@@ -38,11 +38,11 @@ const PUBLIC = ['esc', 'countWord', 'dedupeBy', 'cataloguePage',
 for (const name of PUBLIC) {
   assert.equal(views[name], leaf[name], `${name} re-export is identical`);
 }
-assert.equal(Object.keys(views).length, 93,
-  'views.js exports 93 names after weak10 deleted eraMortgageApr, one mortgage-rate owner'); /* weak10 repin */
+assert.equal(Object.keys(views).length, 94 /* weak30-on-main repin 2026-12-30: 93 -> 94 measured, weak30-A added getPersonSpendPending (views.js 8968 lines) */,
+  'views.js exports 94 names after weak30-A added getPersonSpendPending'); /* weak10 repin: eraMortgageApr deleted, one mortgage-rate owner */
 assert.equal(sha(Object.keys(views).sort().join(',')),
-  '4e8a34a5f7603033029b32610a7b9c5de62e5bf158d90cf033fce4b255c36154',
-  'views.js export surface is exactly the base surface');
+  'a3a4debad0a7306024b1a641648ea0dd37dba7c5cc6186454888578ab0915c81' /* weak30-on-main repin 2026-12-30: export-surface hash 4e8a34a5 -> a3a4deba measured, getPersonSpendPending added */,
+  'views.js export surface is exactly the weak30 surface');
 ok(true, 'all twelve names re-exported by identity; export surface unchanged');
 
 /* Formerly-private helpers stay private to views.js. */
@@ -223,8 +223,8 @@ assert.equal(nontrivial.find(c => c.includes('src/ui/viewHelpers.js')), undefine
   'viewHelpers.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 135 /* weak29-on-main repin 2026-12-30: 134 -> 135 measured, taxDepth joined the SCC */ /* weak28-on-main repin 2026-12-29: 132 -> 134 measured, coParenting/intellectualProperty joined the SCC */ /* weak27-on-main repin 2026-12-29: 129 -> 132 measured, housingDistress/preventiveHealth/workplaceRights joined the SCC */ /* weak26-on-main repin 2026-12-29: 125 -> 129 measured, parentalLeave/professionalStanding/consumerRights/funeralWishes joined the SCC */ /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
-  'largest import SCC is 134 files (weak28 coParenting/intellectualProperty joined the 132 base)');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 139 /* weak30-on-main repin 2026-12-30: 135 -> 139 measured, familyMoney/propertyTenure/studentLoanRepayment/workPatterns joined the SCC (src 375) */ /* weak29-on-main repin 2026-12-30: 134 -> 135 measured, taxDepth joined the SCC */ /* weak28-on-main repin 2026-12-29: 132 -> 134 measured, coParenting/intellectualProperty joined the SCC */ /* weak27-on-main repin 2026-12-29: 129 -> 132 measured, housingDistress/preventiveHealth/workplaceRights joined the SCC */ /* weak26-on-main repin 2026-12-29: 125 -> 129 measured, parentalLeave/professionalStanding/consumerRights/funeralWishes joined the SCC */ /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
+  'largest import SCC is 139 files (weak30 familyMoney/propertyTenure/studentLoanRepayment/workPatterns joined the 135 base)');
 assert.deepEqual([...adj.get('src/ui/viewHelpers.js')].sort(),
   ['src/data/countries.js', 'src/data/institutions.js',
    'src/systems/economyEngine.js', 'src/ui/countryArt.js',
@@ -232,6 +232,6 @@ assert.deepEqual([...adj.get('src/ui/viewHelpers.js')].sort(),
   'viewHelpers.js imports only modules views.js already imported');
 assert.ok(adj.get('src/ui/views.js').has('src/ui/viewHelpers.js'),
   'views.js imports the leaf');
-ok(true, `import closure: leaf and views.js acyclic, largest SCC 117, weak11 repin (${files.length} src files)`);
+ok(true, `import closure: leaf and views.js acyclic, largest SCC 139, weak30 repin (${files.length} src files)`);
 
 console.log('weak5-a views split: identity, behaviour, renders and import closure pass');

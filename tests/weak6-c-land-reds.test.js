@@ -109,9 +109,18 @@ for (const [id, hood, ratio] of [
   gbr.year = 2026; gbr.player.age = 30; gbr.money.cash = 0; gbr.education.university = { id: 'u1' };
   assert.equal(bookNarrativeLoan(gbr, 'student', 5000).ok, true, 'A British student loan books in 2026.');
   assert.equal(gbr.money.cash, 5000, 'The British student loan pays the 5,000 GBP out.');
+  /* weak30-on-main repin 2026-12-30: exact sentence re-measured.
+     Weak30-B replaced the flat 6%/60-payment student loan with
+     per-country repayment systems: bookNarrativeLoan
+     (src/systems/narrativeLoans.js) now takes studentLoanTerms /
+     studentLoanTermsWords (src/systems/studentLoanRepayment.js),
+     and a 2026 British loan is UK Plan 5 income-contingent
+     (9% above 25,000 GBP, 4.5% modelled interest, write-off
+     modelled at 30 years), so the journal line names those terms
+     whole instead of the old fixed schedule. */
   assert.equal(String(gbr.journal[0].text),
-    'You took 5,000 GBP as a student loan at 6% a year over 60 monthly payments. Payments start after you leave university.',
-    'The student loan journal line names the amount, the rate and the term in one sentence.');
+    'You took 5,000 GBP as a student loan. UK Plan 5 income-contingent loan (modelled; write-off modelled at 30 years): you repay 9% of income above 25,000 GBP a year (modelled threshold), nothing while you study or earn under it, interest 4.5% a year (modelled), and whatever is left is written off after 30 years of repayment. Payments and interest wait while you are enrolled in this degree, then start after you leave it.',
+    'The student loan journal line names the amount and the whole UK Plan 5 income-contingent terms exactly.');
 }
 
 /* --- family dismissal: three choices, the third a smaller role --- */

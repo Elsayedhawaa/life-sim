@@ -80,7 +80,7 @@ const utility = await import('../src/systems/utilityBills.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3517 /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */, `3413 balance probes (3309 through weak27-e + 104 weak28-e), got ${probes.length}`);
+assert.equal(probes.length, 3621 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */, `3413 balance probes (3309 through weak27-e + 104 weak28-e), got ${probes.length}`);
 /* weak27-on-main repin 2026-12-29: on the weak26-live base the 25
    overdraft/rent-arrears stack reds are cured; only the 2 named cafe
    reds fail (3413 probes, 3411 pass), as every older e test pins. */
@@ -119,7 +119,7 @@ assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/medicineBottl
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { medBottleArt } from './medicineBottleArt.js';"),
   'views.js imports the bottle art back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8969 /* weak29-on-main repin 2026-12-30: 8946 -> 8969 measured, wc -l views.js (8963 pre-cards-fold, +6) */ /* weak28-on-main repin 2026-12-29: 8926 -> 8946 wc -l measured, weak28 cards/imports in, vitalBar leaf out */ /* weak27 gate repin 2026-12-29: 8864 -> 8926 wc -l measured after distress-card gating and workplace fold */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8968 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: 8946 -> 8969 measured, wc -l views.js (8963 pre-cards-fold, +6) */ /* weak28-on-main repin 2026-12-29: 8926 -> 8946 wc -l measured, weak28 cards/imports in, vitalBar leaf out */ /* weak27 gate repin 2026-12-29: 8864 -> 8926 wc -l measured after distress-card gating and workplace fold */,
   'views.js is 8946 lines (8926 weak27-live base, vitalBar leaf out, weak28 cards in)');
 
 /* ---- UI sweep ---- */
@@ -353,7 +353,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2490, `${2490} renders swept, got ${renders}`);
-assert.equal(buttons, 85792 /* weak29-on-main repin 2026-12-30: 84904 -> 85792 measured, weak29 rendered controls */ /* weak28-on-main repin 2026-12-29: 84226 -> 84904 measured, weak28 rendered controls */, `${85792} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 87446 /* weak30-on-main repin 2026-12-30: 85792 -> 87446 measured, weak30 rendered controls */ /* weak29-on-main repin 2026-12-30: 84904 -> 85792 measured, weak29 rendered controls */ /* weak28-on-main repin 2026-12-29: 84226 -> 84904 measured, weak28 rendered controls */, `${87446} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1605, `${1605} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

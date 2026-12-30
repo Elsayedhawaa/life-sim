@@ -551,3 +551,8 @@ weak29-b-household-contracts.test.js
 weak29-c-protection-insurance.test.js
 weak29-d-credit-products.test.js
 weak29-e-probes-ui.test.js
+weak30-a-family-money.test.js
+weak30-b-student-loan-repayment.test.js
+weak30-c-work-patterns.test.js
+weak30-d-property-tenure.test.js
+weak30-e-probes-ui.test.js

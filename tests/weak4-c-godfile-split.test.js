@@ -140,13 +140,13 @@ assert.equal(nontrivial.find(c => c.includes('src/data/vacationCatalogue.js')), 
   'vacationCatalogue.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')), undefined,
   'megaCareerEduMedical.js is still outside every import cycle');
-assert.equal(Math.max(...nontrivial.map(c => c.length)), 135 /* weak29-on-main repin 2026-12-30: 134 -> 135 measured, taxDepth joined the SCC */ /* weak28-on-main repin 2026-12-29: 132 -> 134 measured, coParenting/intellectualProperty joined the SCC */ /* weak27-on-main repin 2026-12-29: 129 -> 132 measured, housingDistress/preventiveHealth/workplaceRights joined the SCC */ /* weak26-on-main repin 2026-12-29: 125 -> 129 measured, parentalLeave/professionalStanding/consumerRights/funeralWishes joined the SCC */ /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
-  'largest import SCC is 134 files (weak28 coParenting/intellectualProperty joined the 132 base)');
+assert.equal(Math.max(...nontrivial.map(c => c.length)), 139 /* weak30-on-main repin 2026-12-30: 135 -> 139 measured, familyMoney/propertyTenure/studentLoanRepayment/workPatterns joined the SCC (src 375) */ /* weak29-on-main repin 2026-12-30: 134 -> 135 measured, taxDepth joined the SCC */ /* weak28-on-main repin 2026-12-29: 132 -> 134 measured, coParenting/intellectualProperty joined the SCC */ /* weak27-on-main repin 2026-12-29: 129 -> 132 measured, housingDistress/preventiveHealth/workplaceRights joined the SCC */ /* weak26-on-main repin 2026-12-29: 125 -> 129 measured, parentalLeave/professionalStanding/consumerRights/funeralWishes joined the SCC */ /* weak25 gate repin 2026-12-29: 123 -> 125 measured, givingLife/habitDependence joined the SCC */ /* weak21-on-main repin: 121 -> 123 measured */,
+  'largest import SCC is 139 files (weak30 familyMoney/propertyTenure/studentLoanRepayment/workPatterns joined the 135 base)');
 assert.equal(adj.get('src/data/vacationCatalogue.js').size, 0,
   'vacationCatalogue.js has zero outgoing import edges');
 assert.deepEqual([...adj.get('src/data/megaCareerEduMedical.js')].sort(),
   ['src/data/v1CareerTracks.js', 'src/data/v1CompaniesByCountry.js', 'src/data/vacationCatalogue.js'],
   'megaCareerEduMedical.js outgoing edges are exactly the three extracted leaves'); /* weak7 repin */
-ok(true, `import closure: leaf acyclic, largest SCC 117, weak11 repin (${files.length} src files)`);
+ok(true, `import closure: leaf acyclic, largest SCC 139, weak30 repin (${files.length} src files)`);
 
 console.log('weak4-c god-file split: identity, hashes and import closure pass');

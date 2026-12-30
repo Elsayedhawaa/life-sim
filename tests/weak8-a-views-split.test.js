@@ -44,10 +44,10 @@ const PUBLIC = ['renderPayslipHtml', 'renderRetirementCardHtml'];
 for (const name of PUBLIC) {
   assert.equal(views[name], leaf[name], `${name} re-export is identical`);
 }
-assert.equal(Object.keys(views).length, 93,
-  'views.js exports 93 names after weak10 deleted eraMortgageApr, one mortgage-rate owner'); /* weak10 repin */
+assert.equal(Object.keys(views).length, 94 /* weak30-on-main repin 2026-12-30: +getPersonSpendPending */,
+  'views.js exports 94 names after weak10 deleted eraMortgageApr, one mortgage-rate owner'); /* weak10 repin */
 assert.equal(sha(Object.keys(views).sort().join(',')),
-  '4e8a34a5f7603033029b32610a7b9c5de62e5bf158d90cf033fce4b255c36154',
+  'a3a4debad0a7306024b1a641648ea0dd37dba7c5cc6186454888578ab0915c81',
   'views.js export surface is exactly the base surface');
 ok(true, 'both public names re-exported by identity; export surface unchanged');
 
@@ -55,13 +55,14 @@ ok(true, 'both public names re-exported by identity; export surface unchanged');
 const PRIVATE = ['canApplyNote', 'renderJobActionsHtml', 'jobReqIcon',
   'examCardHtml', 'gigShownLabel', 'renderMarketListingHtml',
   'renderJobContractHtml', 'renderJobLadderHtml', 'renderJobBenefitsHtml',
-  'renderSecondLossNoteHtml', 'renderProfessionalStandingHtml' /* weak26-B licence standing card in the leaf */];
+  'renderSecondLossNoteHtml', 'renderProfessionalStandingHtml' /* weak26-B licence standing card in the leaf */,
+  'renderWorkPatternsHtml' /* weak30-C work patterns card in the leaf */];
 for (const name of PRIVATE) {
   assert.equal(views[name], undefined, `${name} not newly exported by views.js`);
   assert.equal(typeof leaf[name], 'function', `${name} exported by the leaf for views.js`);
 }
 assert.deepEqual(Object.keys(leaf).sort(), [...PUBLIC, ...PRIVATE].sort(),
-  'leaf exports exactly the two public plus eleven private names');
+  'leaf exports exactly the two public plus twelve private names');
 ok(true, 'formerly-private helpers are not leaked through views.js');
 
 /* Moved source block is byte-identical to base lines 3206-3652 apart
@@ -70,17 +71,17 @@ ok(true, 'formerly-private helpers are not leaked through views.js');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const leafLines = fs.readFileSync(
   path.join(root, 'src/ui/jobCards.js'), 'utf8').split('\n');
-assert.equal(leafLines.length, 517 /* weak26-on-main repin 2026-12-29: 473 -> 517 measured, weak26-B standing card + imports */, 'leaf is 516 lines plus the trailing newline');
+assert.equal(leafLines.length, 576 /* weak30-on-main repin 2026-12-30: 517 -> 576 measured, weak30-C work patterns card */ /* weak26-on-main repin 2026-12-29: 473 -> 517 measured, weak26-B standing card + imports */, 'leaf is 575 lines plus the trailing newline');
 const block = leafLines.slice(25, 25 + 447).map(l => {
   const m = l.match(/^export function (\w+)/);
   return m && PRIVATE.includes(m[1]) ? l.slice('export '.length) : l;
 });
 assert.equal(sha(block.join('\n')),
-  'bbab5107a2c5af1a667ed5ad105289989487956d9f2c5665db23f28c0f11f5e3' /* weak29-on-main repin 2026-12-30: hash 2af513e4 -> bbab5107 measured, weak29 controls in */ /* weak27 gate repin 2026-12-29: block hash measured, decimal severance printed as 2.1x a month's pay in jobCards */ /* weak26-on-main repin 2026-12-29: weak26-B standing card inside the block slice */,
+  '0c6179cbf43122c44b62a74b98883cd3dc47a6ec288bc0c0cad64e0f694c4cb3' /* weak30-on-main repin 2026-12-30: block hash bbab5107 -> 0c6179cb measured, weak30-C work patterns card inside slice */ /* weak29-on-main repin 2026-12-30: hash 2af513e4 -> bbab5107 measured, weak29 controls in */ /* weak27 gate repin 2026-12-29: block hash measured, decimal severance printed as 2.1x a month's pay in jobCards */ /* weak26-on-main repin 2026-12-29: weak26-B standing card inside the block slice */,
   'moved block text is byte-identical to base');
 const viewsLines = fs.readFileSync(
   path.join(root, 'src/ui/views.js'), 'utf8').split('\n');
-assert.equal(viewsLines.length, 8970 /* weak29-on-main repin 2026-12-30: wc -l views.js 8963 -> 8969 measured, cards fold +6 lines */ /* weak28-on-main repin 2026-12-29: wc -l views.js 8946 measured (8926 base, weak28 cards/imports in, vitalBar leaf out, IP/debt-relief cards folded) */ /* weak27-on-main repin 2026-12-29: wc -l views.js 8926 measured (8842 base, weak27 cards in, distress card gated, workplace card folded) */ /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8551 -> 8530, wc -l 8529 measured, plotSpecArt leaf out net -21 */ /* weak23-on-main repin: 8552 -> 8551, wc -l 8550 measured, tabAgeGates leaf out net -1 */ /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
+assert.equal(viewsLines.length, 8969 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: wc -l views.js 8963 -> 8969 measured, cards fold +6 lines */ /* weak28-on-main repin 2026-12-29: wc -l views.js 8946 measured (8926 base, weak28 cards/imports in, vitalBar leaf out, IP/debt-relief cards folded) */ /* weak27-on-main repin 2026-12-29: wc -l views.js 8926 measured (8842 base, weak27 cards in, distress card gated, workplace card folded) */ /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8551 -> 8530, wc -l 8529 measured, plotSpecArt leaf out net -21 */ /* weak23-on-main repin: 8552 -> 8551, wc -l 8550 measured, tabAgeGates leaf out net -1 */ /* weak22-on-main repin: 8518 -> 8552, wc -l 8551 measured, weak22 views edits + milestoneWording leaf out net +34 */ /* weak21-on-main repin: 8521 -> 8518, wc -l 8517 measured, weak21 views edits + propertyWording leaf out net -3 */ /* weak20-on-main repin: 8520 -> 8521, wc -l 8520 measured, weak20 views edits + homeWording leaf out net +1 */ /* weak19-on-main repin: 8527 -> 8520, wc -l 8519 measured, shopCategory leaf out -7 */ /* weak16-on-main repin: 8540 -> 8490, wc -l 8489 measured, new-life art leaf out */,
   'views.js is 8,529 lines plus the trailing newline (base 9,102; weak24 plotSpecArt leaf out net -21)'); /* weak15-on-main repin: split length 8596 -> 8540, wc -l 8539 measured */
 ok(true, 'moved block byte-identical to base; views.js 9,102 -> 8,489 lines integrated');
 
@@ -123,15 +124,15 @@ const { createNewLifeState, ensureExtendedState } = await import('../src/core/sc
 const RENDERS = [
   ['egy', 30, '285d84696de3bda2c08099ee818e7753fa0367da7e0a467b4696823a0763c50f',
     '132f333dccfb7bd1f1aea4ae600b2410ca14849e225f39a44f13eaae1afbc91b' /* weak29-on-main repin 2026-12-30: hash e649d0ac -> 132f333d measured, weak29 controls in */ /* weak26-on-main repin 2026-12-29: egy Life hash 17a7c01e -> e649d0ac measured (weak25 office-ladder shape, stale pin restored) */,
-    'b3d7ac98727506aea891748f3a47b0aaed8ea196f89a1acc27487a53d7c3dfcf' /* weak29-on-main repin 2026-12-30: hash c168d1ce -> b3d7ac98 measured, weak29 controls in */ /* weak27-on-main repin 2026-12-29: egy/30 Work hash cdd66041 -> c168d1ce measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
+    '228eb758df316648143b57aec5efdf0176fa7b437ec674407f5f5111a451eb49' /* weak29-on-main repin 2026-12-30: hash c168d1ce -> b3d7ac98 measured, weak29 controls in */ /* weak27-on-main repin 2026-12-29: egy/30 Work hash cdd66041 -> c168d1ce measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
     '20ee909f3a2837ea55dad1152baa714bc7e2d592bd4f0ac85f4ac229e4aefae7'],
   ['gbr', 18, '4b83ac7099677b9099dab3b2a10646679d1a369236b4a368274a5303703b42ae',
     'cb61aae18173d88a5bfd71321b43edbb9ef640d42802cdfafe1a450e950c9b51' /* weak29-on-main repin 2026-12-30: hash 7163a814 -> cb61aae1 measured, weak29 controls in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
-    '47722fa58e01404b1aa20cf269845319945e007867cd5e405c71a05158d6078a' /* weak29-on-main repin 2026-12-30: hash 5d9a8fff -> 47722fa5 measured, weak29 controls in */ /* weak27-on-main repin 2026-12-29: gbr/18 Work hash 8aeaf394 -> 5d9a8fff measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
+    '710f3ee418cf71cb395ec16ccea39b605fc131f8165a7813450805b451d85292' /* weak29-on-main repin 2026-12-30: hash 5d9a8fff -> 47722fa5 measured, weak29 controls in */ /* weak27-on-main repin 2026-12-29: gbr/18 Work hash 8aeaf394 -> 5d9a8fff measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
     '495add8257b9b2ff039727227868ffe574c85a88b0be545f74a7a6f8cc15ac3f'],
   ['usa', 65, '81c3662c541dfa0ddd176cadac599933dfd32e56dbf3c3ddcdc47da35f3d38c7',
     '8de32d3e45945b82005eec130275fca5426ad0df545b3532aa3c425ca5bcfa5e' /* weak29-on-main repin 2026-12-30: hash a136398a -> 8de32d3e measured, weak29 controls in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
-    '150a252e43d8f27ba626cc673deb2cf0d0357c357d6cbc75bb428e9c8d8e9bac' /* weak27-on-main repin 2026-12-29: usa/65 Work hash 7364aabf -> 150a252e measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
+    '5ccd851fdf81b304a2ef4219c5315a08f2402b440a80c5b003a8bcd2931f285e' /* weak27-on-main repin 2026-12-29: usa/65 Work hash 7364aabf -> 150a252e measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
     '028314258f7f6ad53084f7c2e32e6171665b98043335ef48583412883b7088fe'],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     '50d507a59c65df93c2470b87525caa348b6e28a0394b4532264cf38eb7b4ab5c' /* weak29-on-main repin 2026-12-30: hash eaf65e0b -> 50d507a5 measured, weak29 controls in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
@@ -221,19 +222,19 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 369 /* weak29-on-main repin 2026-12-30: 367 -> 369 src files measured (+taxDepth/subtabBar) */ /* weak28-on-main repin 2026-12-29: 361 -> 367 src files measured (+intellectualProperty/coParenting/learningSupport/debtReliefTravel/debtReliefTravelData/vitalBar) */ /* weak27-on-main repin 2026-12-29: 356 -> 361 src files measured (+housingDistressData/housingDistress/preventiveHealth/workplaceRights/medicineBottleArt) */ /* weak26 prep repin: 348 -> 356 src files measured (+weak25 givingLife/habitDependence/chapterWording, +weak26 parentalLeave/professionalStanding/consumerRights/funeralWishes/petArt) */ /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 375 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: 367 -> 369 src files measured (+taxDepth/subtabBar) */ /* weak28-on-main repin 2026-12-29: 361 -> 367 src files measured (+intellectualProperty/coParenting/learningSupport/debtReliefTravel/debtReliefTravelData/vitalBar) */ /* weak27-on-main repin 2026-12-29: 356 -> 361 src files measured (+housingDistressData/housingDistress/preventiveHealth/workplaceRights/medicineBottleArt) */ /* weak26 prep repin: 348 -> 356 src files measured (+weak25 givingLife/habitDependence/chapterWording, +weak26 parentalLeave/professionalStanding/consumerRights/funeralWishes/petArt) */ /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/ui/jobCards.js')), undefined,
   'jobCards.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/ui/views.js')), undefined,
   'views.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [135, 2] /* weak29-on-main repin 2026-12-30: SCC 134 -> 135 measured, taxDepth joined */ /* weak28-on-main repin 2026-12-29: SCC 134 measured, coParenting/intellectualProperty joined */ /* weak27-on-main repin 2026-12-29: SCC 132 measured, housingDistress/preventiveHealth/workplaceRights joined */ /* weak26-on-main repin 2026-12-29: SCC 129 measured */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [139, 2] /* weak30-on-main repin 2026-12-30: SCC 135 -> 139, four weak30 modules joined */ /* weak29-on-main repin 2026-12-30: SCC 134 -> 135 measured, taxDepth joined */ /* weak28-on-main repin 2026-12-29: SCC 134 measured, coParenting/intellectualProperty joined */ /* weak27-on-main repin 2026-12-29: SCC 132 measured, housingDistress/preventiveHealth/workplaceRights joined */ /* weak26-on-main repin 2026-12-29: SCC 129 measured */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
   'non-trivial SCC sizes are 123 + 2 (weak21 childDevelopment/retirementMoney joined)');
 assert.deepEqual([...adj.get('src/ui/jobCards.js')].sort(),
   ['src/core/listPhrase.js', 'src/data/countries.js', 'src/data/economy.js',
    'src/data/gigEra.js', 'src/data/institutions.js', /* weak15-c gig era leaf */ 'src/systems/careerActions.js',
    'src/systems/careerConsequences.js',
    'src/systems/careerEducationEngine.js', 'src/systems/causeChains.js',
-   'src/systems/moneyTruth.js', 'src/systems/professionalStanding.js', /* weak26-B standing card */ 'src/systems/retirementMoney.js', 'src/ui/jobIcons.js', 'src/ui/lockReason.js', /* weak21-on-main: retirement decisions import */
+   'src/systems/moneyTruth.js', 'src/systems/professionalStanding.js', /* weak26-B standing card */ 'src/systems/retirementMoney.js', 'src/systems/workPatterns.js', /* weak30-C work patterns card */ 'src/ui/jobIcons.js', 'src/ui/lockReason.js', /* weak21-on-main: retirement decisions import */
    'src/ui/viewHelpers.js'],
   'jobCards.js imports only modules views.js already imported');
 assert.ok(adj.get('src/ui/views.js').has('src/ui/jobCards.js'),
