@@ -11,6 +11,7 @@ import { siblingCompanyLine } from '../systems/siblingCompanies.js';
 import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, siblingStakeLine, siblingAssetsLine, parentAssetsLine, siblingEmployerLine, parentsHoldLocal, familyTrustRecord, fortuneInPlayerMoney } from '../systems/familyFortune.js';
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
+import { renderFamilyMoneyCard, renderFamilyMoneyFinanceCard } from '../systems/familyMoney.js'; /* Weak30-A */
 import {courtshipMonthsApart,courtshipDateQuote,courtshipCompatibility} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,cardMinimumDue,balanceTransferQuote,arrangedOverdraftQuote,bnplQuote,rentToOwnQuote,pawnQuote,pawnRedeemDue,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote,carMonthlyUpkeepLocal}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
@@ -87,6 +88,7 @@ import {ABROAD_LEVELS,ABROAD_SUBJECTS,abroadUniversities,studyAbroadQuote} from 
 import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget,outdoorAreaSummary} from '../data/propertyAreas.js';
 import {familyCoversUniversity,childSchoolQuote,childCourseQuote,CHILD_DEGREES,childDegreeAvailable} from '../systems/educationFunding.js';
 import {studentLoanOpen} from '../systems/narrativeLoans.js';
+import {studentLoanTermsWords,studentLoanStatementWords,studentLoanOverpayQuote} from '../systems/studentLoanRepayment.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
 import {degreeProgramFor,programsForCountry} from '../data/degreePrograms.js';
 import {universitySectorLabel, canonicalUniversityName, majorLabelFor} from '../data/institutions.js';
@@ -212,6 +214,7 @@ import { standingStatus } from '../systems/professionalStanding.js';
 import { renderPreventiveHtml } from '../systems/preventiveHealth.js'; /* Weak27-D */
 import { renderIpHtml } from '../systems/intellectualProperty.js'; /* Weak28-A */
 import { renderTaxHtml } from '../systems/taxDepth.js'; /* Weak29-A */
+import { renderTenureHtml } from '../systems/propertyTenure.js'; /* Weak30-D */
 import { renderChildLearningHtml, renderPlayerLearningHtml } from '../systems/learningSupport.js'; /* Weak28-C */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted, asylumQuote, asylumAppealQuote, voluntaryDepartureQuote, banAppealQuote, travelDocumentQuote, familyReunificationQuote } from '../systems/visaMigrationEngine.js';
@@ -374,6 +377,7 @@ export {
 
 
 import { renderSubtabs } from './subtabBar.js';
+import { renderRoomDetailCardHtml } from './roomDetailCard.js';
 
 /* ONE CAREER STATE, ONE PLACE. The header pill reads this and nothing else decides it, so a man between jobs cannot read one
    state in the header and another on the Career tab, and a retired man is not still Founder of anything. The order is the
@@ -2798,6 +2802,7 @@ function renderPersonRequest(S,p){const m=personMind(S,p);if(!canContactPerson(S
    the pending choice lives in this module, not in the save, so a reload forgets it. */
 let personSpendPending = null;
 export function setPersonSpendPending(v) { personSpendPending = v; }
+export function getPersonSpendPending() { return personSpendPending; }
 
 
 /* Buy your parents a home: a property list, so it lives on Real Estate.
@@ -2873,6 +2878,7 @@ function renderNpcCardHtml(S, p) {
             ? `<button class="btn btn-sm btn-primary" data-action="fund-parent-retirement-confirm" data-id="${p.id}">Confirm ${esc(formatMoney(rq.monthlyPlayer, S.country))} a month</button> <button class="btn btn-sm" data-action="fund-parent-retirement-cancel">Cancel</button>`
             : `<button class="btn btn-sm ${S.money.cash >= rq.monthlyPlayer ? 'btn-primary' : ''}" data-action="fund-parent-retirement" data-id="${p.id}" ${S.money.cash >= rq.monthlyPlayer ? '' : 'disabled'}>Fund their retirement, ${esc(formatMoney(rq.monthlyPlayer, S.country))} a month</button>`}</div>`;
         })()}
+      ${renderFamilyMoneyCard(S, p, personSpendPending)}
       <div class="npc-meters">
         ${vitalBarHtml('Affection', p.rel.affection, '#C84B31')}
         ${vitalBarHtml('Respect', p.rel.respect, '#1D3557')}
@@ -3351,7 +3357,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
       const scholarshipOk=courseAff.short.startsWith('scholarship pays');
       const schPct=scholarshipOk?(edu.awardedScholarship?.coverage==='partial'?.5:1):0;
       const fundsButton=(kind,label,ok,why)=>`<button class="btn btn-sm ${ok&&gate?'btn-primary':''}" data-action="apply-university" data-uid="${u.id}" data-major="${m.id}" data-funding="${kind}" ${ok&&gate?'':'disabled'}>${esc(label)}</button>${!ok?`<small class="edu-funding-reason">${esc(why)}</small>`:''}`;
-      return `<div class="edu-programme"><div class="edu-programme-top"><strong>${esc(m.label)}</strong><span>${m.years} yrs</span></div><div class="edu-programme-meta">${esc(m.level)} · Entry index ${bar}/100 · ${esc(chanceLine)}</div><div class="edu-programme-price">${esc(formatMoney(fee,S.country))}<small> / year</small></div><div class="edu-funding">${esc(supported?courseAff.short:"Requires an earlier degree")}</div>${fee<=0?fundsButton('self','Enrol · no university fees',true,''):fundsButton('family','Ask parents to pay',familyOk,age>=30?'At your age this is your own bill.':'Your parents do not have enough estimated savings for the whole degree after an emergency buffer.')+fundsButton('self','Pay university fees myself',S.money.cash>=fee,'Needs a first-year cash buffer. Charged monthly.')+fundsButton('scholarship','Use awarded scholarship',scholarshipOk,'Apply under Scholarships first.')+fundsButton('loan',`Student loan (estimated): ${formatMoney(Math.round(fee*m.years*(1-schPct)),S.country)} at 6%, payments and interest wait while enrolled`,loanOk,studentLoanOpen(S)?'One student loan at a time.':`No student-loan product in ${getCountry(S.country).name} in ${S.year}.`)}<div class="edu-programme-meta">${!supported?'First degree required.':already?'Degree already held.':score<bar?'Your score is below the entry index.':''}</div>${!canApply ? lockReason(pendingStudyApplication(S) ? `Waiting on ${pendingStudyName(S)}` : age < 18 ? 'Applications open at 18' : edu.university ? `Already enrolled at ${edu.university.name}` : 'Finish secondary school first', pendingStudyApplication(S) ? 'Local enrolment opens once that decision lands' : age < 18 ? `You are ${age}` : edu.university ? 'Finish or leave your current degree first' : 'You need a secondary-school result first') : ''}</div>`;
+      return `<div class="edu-programme"><div class="edu-programme-top"><strong>${esc(m.label)}</strong><span>${m.years} yrs</span></div><div class="edu-programme-meta">${esc(m.level)} · Entry index ${bar}/100 · ${esc(chanceLine)}</div><div class="edu-programme-price">${esc(formatMoney(fee,S.country))}<small> / year</small></div><div class="edu-funding">${esc(supported?courseAff.short:"Requires an earlier degree")}</div>${fee<=0?fundsButton('self','Enrol · no university fees',true,''):fundsButton('family','Ask parents to pay',familyOk,age>=30?'At your age this is your own bill.':'Your parents do not have enough estimated savings for the whole degree after an emergency buffer.')+fundsButton('self','Pay university fees myself',S.money.cash>=fee,'Needs a first-year cash buffer. Charged monthly.')+fundsButton('scholarship','Use awarded scholarship',scholarshipOk,'Apply under Scholarships first.')+fundsButton('loan',`Student loan (estimated): ${formatMoney(Math.round(fee*m.years*(1-schPct)),S.country)}. ${studentLoanTermsWords(S)} Payments and interest wait while enrolled`,loanOk,studentLoanOpen(S)?'One student loan at a time.':`No student-loan product in ${getCountry(S.country).name} in ${S.year}.`)}<div class="edu-programme-meta">${!supported?'First degree required.':already?'Degree already held.':score<bar?'Your score is below the entry index.':''}</div>${!canApply ? lockReason(pendingStudyApplication(S) ? `Waiting on ${pendingStudyName(S)}` : age < 18 ? 'Applications open at 18' : edu.university ? `Already enrolled at ${edu.university.name}` : 'Finish secondary school first', pendingStudyApplication(S) ? 'Local enrolment opens once that decision lands' : age < 18 ? `You are ${age}` : edu.university ? 'Finish or leave your current degree first' : 'You need a secondary-school result first') : ''}</div>`;
     }).join('');
     return `
       <article class="edu-university">
@@ -3432,7 +3438,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
       </div>
     </div>
 
-    ${S.postgrad?.active?`<div class="card"><h3>Study after your first degree</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">University fees paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (6% a year, payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))} (modelled)`:''}. No money to live on.</p><p class="muted">Standing ${S.postgrad.active.standing ?? Math.round(edu.academicSkill ?? 55)}% (reviewed yearly; under 40% warns, then repeats a year, then ends the place). Research milestones passed: ${(S.postgrad.active.milestones || []).length ? esc(S.postgrad.active.milestones.join(', ')) : 'none yet'}.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research qualification, +9 smarts and a 42% pay bonus':'master’s qualification, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
+    ${S.postgrad?.active?`<div class="card"><h3>Study after your first degree</h3><p>${esc(S.postgrad.active.label)}</p><div class="edu-programme-top"><strong>${Math.max(0,S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft)} / ${S.postgrad.active.totalMonths} months</strong><span>${Math.round(100*(1-S.postgrad.active.monthsLeft/S.postgrad.active.totalMonths))}%</span></div><progress max="${S.postgrad.active.totalMonths}" value="${S.postgrad.active.totalMonths-S.postgrad.active.monthsLeft}" style="width:100%;accent-color:#285b50;height:12px;margin:12px 0"></progress><p class="muted">University fees paid upfront${S.postgrad.active.paidBy==="your parents"?" by your parents":S.postgrad.active.paidBy==="a student loan"?" by a student loan (payments and interest wait until you finish)":""}${S.postgrad.active.feePaid!=null?`: ${esc(formatMoney(S.postgrad.active.feePaid,S.country))} (modelled)`:''}. No money to live on.</p><p class="muted">Standing ${S.postgrad.active.standing ?? Math.round(edu.academicSkill ?? 55)}% (reviewed yearly; under 40% warns, then repeats a year, then ends the place). Research milestones passed: ${(S.postgrad.active.milestones || []).length ? esc(S.postgrad.active.milestones.join(', ')) : 'none yet'}.</p><p class="muted">Outcome: ${S.postgrad.active.tier==='fellowship_phd'?'research qualification, +9 smarts and a 42% pay bonus':'master’s qualification, +6 smarts and a 26% pay bonus'}.</p></div>`:''}
     ${(S.player.age>=18&&!edu.university&&!S.postgrad?.active&&(inSchool===false))?`<div class="card"><h3>Study abroad</h3><p class="muted">Bachelor, master's and PhD places in other countries, paid from your own money${S.player.age<30?`, ${esc(parentsWording(S, { possessive: true }))} savings,`:''} or a university fees award.</p><button class="btn btn-sm" data-action="open-study-abroad">Open study abroad (Passport)</button></div>`:''}
     ${edu.university?`<div class="card"><h3>Current degree</h3><p>${esc(edu.university.majorLabel)} at ${esc(edu.university.name)}</p><p>Year ${edu.university.yearInProgram} of ${edu.university.totalYears} · ${edu.university.elapsedMonths??((edu.university.yearInProgram-1)*12)} / ${edu.university.totalYears*12} months</p><details><summary>Leave this degree</summary><p>All progress is lost. Paid university fees are not refunded. Applying again starts from year one.</p><button class="btn" data-action="education-withdraw-confirm">Yes, leave this degree</button></details></div>`:''}
     ${edu.university||edu.degrees.length>0?`<details class="card edu-section"><summary>Education history</summary><p>${esc(edu.schoolName||'Secondary school')} · Secondary complete${edu.highSchoolScore!=null?` · Score ${edu.highSchoolScore}/100`:``}</p>${(edu.history||[]).map(h=>`<p>${esc(h.majorLabel)} at ${esc(h.name)} · Left in ${h.year}</p>`).join('')}${(S.postgrad?.completed||[]).map(p=>`<p>${esc(p.label)} · ${p.year}</p>`).join('')}</details>`:hasResult ? `
@@ -3502,7 +3508,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
    are re-exported here by identity so every importer of views.js
    is unchanged. The ten helpers above them are for this file only. */
 import {
-  canApplyNote, renderJobActionsHtml, renderProfessionalStandingHtml, jobReqIcon, examCardHtml,
+  canApplyNote, renderJobActionsHtml, renderProfessionalStandingHtml, renderWorkPatternsHtml, jobReqIcon, examCardHtml,
   gigShownLabel, renderMarketListingHtml, renderPayslipHtml,
   renderJobContractHtml, renderJobLadderHtml, renderJobBenefitsHtml,
   renderSecondLossNoteHtml, renderRetirementCardHtml
@@ -3681,6 +3687,7 @@ function renderWorkTabInnerHtml(S, uiState = {}) {
     ${currentJobHtml}
     ${workplaceRightsCardHtml(S)}
     ${S.career.employed ? '' : (() => { const h = renderProfessionalStandingHtml(S); return h ? `<div class="card">${h}</div>` : ''; })()}
+    ${S.career.employed ? '' : (() => { const h = renderWorkPatternsHtml(S); return h ? `<div class="card">${h}</div>` : ''; })()}
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Working on the ground, not flying</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
     ${renderRetirementCardHtml(S)}
     <div class="card">
@@ -3814,7 +3821,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
               ${pgDone('fellowship_phd') ? `✓ Holds ${esc(S.postgrad.completed.find(p => p.tier === 'fellowship_phd').label)}` : esc(pgQuote('fellowship_phd').feeLine)}
             </button>${pgDone('fellowship_phd')?lockReason('Doctorate already completed'):S.education.university?lockReason('Finish or withdraw from the current course first'):!pgDone('masters_mba')?lockReason('Complete a master’s first'):S.money.cash<pgQuote('fellowship_phd').fee?lockReason('Not enough cash for the doctorate fees',`Need ${esc(formatMoney(pgQuote('fellowship_phd').fee-S.money.cash,S.country))} more`):''}
           ${(!S.postgrad?.active&&!S.education.university)?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)&&postgradParentsCanPay(S,tr,pgQuote(tr).uniId,pgQuote(tr).majorId)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="family" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">Parents pay: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))}</button>`).join(''):''}
-          ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))} at 6%, 60 payments after you finish</button>`).join(''):''}
+          ${(!S.postgrad?.active&&!S.education.university&&S.education.degrees.length&&S.player.age>=18&&!S.money.loans.some(l=>l.narrativeKind==='student'))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm" data-action="enroll-postgrad" data-tier="${tr}" data-funding="loan" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">Student loan: ${tr==='masters_mba'?'master’s':'doctorate'} · ${esc(formatMoney(pgQuote(tr).fee,S.country))} — ${esc(studentLoanTermsWords(S))}</button>`).join(''):''}
           `}
           ${(!S.postgrad?.active&&!S.education.university&&postgradScholarshipAward(S))?['masters_mba','fellowship_phd'].filter(tr=>pgOpen(tr)).map(tr=>`<button class="btn btn-sm btn-primary" data-action="enroll-postgrad" data-tier="${tr}" data-funding="scholarship" data-uid="${esc(pgQuote(tr).uniId || '')}" data-subject="${esc(pgQuote(tr).majorId || '')}">${esc(postgradScholarshipAward(S).name)} pays: ${tr==='masters_mba'?'master’s':'doctorate'}</button>`).join(''):''}
           <p class="muted">University fees are paid once, by you or ${esc(parentsWording(S))}. Completing gives a pay bonus.</p>${pgOpen('masters_mba') ? `<p class="muted">Master’s: ${esc(pgQuote('masters_mba').standingLine)}</p>` : ''}${pgOpen('fellowship_phd') ? `<p class="muted">Doctorate: ${esc(pgQuote('fellowship_phd').standingLine)}</p>` : ''}${['masters_mba','fellowship_phd'].map(tr => postgradCooldownLine(S, tr)).filter(Boolean).map(line => `<p class="muted">${esc(line)}</p>`).join('')}
@@ -4760,6 +4767,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
       </div>
     ` : ''}
 
+    ${isMinor ? '' : renderTenureHtml(S, esc)}
     ${/* v2.15 W1, landlord cards (named tenants, deposits, leases,
       damage, market) live under the portfolio, same tab, no new tab. */ renderLandlordSectionHtml(S)}
 
@@ -5004,25 +5012,6 @@ function renderCompareTableHtml(S, uiState, keys) {
           ${items.map(it => `<div>${esc(r.val(it))}</div>`).join('')}
         `).join('')}
       </div>
-    </div>
-  `;
-}
-
-/* v2.12 item 4b — the room detail a floor-plan tap opens. A hallway,
-   guest toilet or open void is not a room you furnish, but tapping it
-   now opens its real record (number, name, size, floor, what it is)
-   instead of a bare info message — and the Close button dismisses it. */
-function renderRoomDetailCardHtml(uiState) {
-  const d = uiState.roomDetail;
-  if (!d) return '';
-  return `
-    <div class="card ui-mt-2">
-      <div class="section-head">
-        <h3>Room ${esc(d.no || '')}, ${esc(d.name || 'Space')}</h3>
-        <button class="btn btn-sm" data-action="close-room-detail">Close</button>
-      </div>
-      <p style="font-size:0.9rem;line-height:1.55;margin:6px 0">${esc(roomInfoMessage(d.key || '', d.no || ''))}</p>
-      <p class="muted ui-note ui-m0">${d.m2 ? `${d.m2} m²` : 'Size not listed on the plan'}${d.floor ? ` · ${esc(d.floor)}` : ''} · Part of your home's floor plan.</p>
     </div>
   `;
 }
@@ -5858,6 +5847,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       ` : ''}
     </details>
 
+    ${renderFamilyMoneyFinanceCard(S)}
     ${/* P4 - a tenant's rent debt is not a personal loan: it gets its own card, and the player can clear it. */ ''}
     ${(() => {
       /* v676cv - THE MONEY OWED IS ON FINANCE IN EVERY MONTH, NOT ONLY ONCE A RECEIVABLE RECORD EXISTS. This card listed receivable
@@ -6192,7 +6182,16 @@ ${/* v404 BANK CARDS. DESIGN CALLS (mine, disclosed): the savings, certificate a
         ${S.money.loans.length ? `<details class="tap-section" data-panel="fin-active-loans"><summary><span>${S.money.loans.length} active loan${S.money.loans.length === 1 ? '' : 's'}</span><span class="hud-pill">${esc(formatMoney(S.money.loans.reduce((n, l) => n + (Number(l.balance) || 0), 0), S.country))} remaining</span></summary>
         ${repairExitDebtLabels(S) && S.money.loans.map(l => `
           <div class="muted ui-mb-2">• <strong>${esc(l.label)}</strong>: ${esc(formatMoney(l.balance, S.country))} remaining (${esc(formatMoney(l.monthlyPayment, S.country))}/mo · ${l.deferredEducation&&S.education.university?'paused while you study, no interest':l.inCollections ? loanCollectionsWord(l) : `${l.remainingMonths} month${l.remainingMonths === 1 ? '' : 's'} left`})</div>
-        `).join('')}</details>` : `<p class="muted ui-note-sm" style="margin-top:0">0 active loans. No house or car held against a personal loan.</p>`}
+        `).join('')}
+        ${(() => { const sl = S.money.loans.find(l => l.narrativeKind === 'student'); if (!sl) return '';
+          const tenth = Math.max(1, Math.round(sl.balance * 0.1));
+          const settleQ = studentLoanOverpayQuote(S, sl, sl.balance);
+          return `<div class="muted ui-mb-2">${esc(studentLoanStatementWords(S, sl))}</div>
+          <button class="btn btn-sm" data-action="student-loan-overpay" data-amt="${tenth}">Pay extra ${esc(formatMoney(tenth, sl.country || S.country))} off the student loan</button>
+          <button class="btn btn-sm" data-action="student-loan-overpay" data-amt="${Math.round(sl.balance)}">Settle student loan in full (${esc(formatMoney(settleQ.cashDue, S.country))} cash)</button>
+          ${settleQ.warning ? `<div class="muted ui-mb-2">${esc(settleQ.warning)}</div>` : ''}
+          ${(sl.country || S.country) === 'usa' && sl.repaymentKind === 'fixed' && S.year >= 1994 ? `<button class="btn btn-sm" data-action="student-loan-idr">Move to income-driven repayment (modelled)</button>` : ''}`; })()}
+        </details>` : `<p class="muted ui-note-sm" style="margin-top:0">0 active loans. No house or car held against a personal loan.</p>`}
         <details class="tap-section" data-panel="fin-loans"><summary><span>Personal loans (3 sizes)</span><span class="hud-pill">${(personalLoanRate(S) * 100).toFixed(1)}% a year · paid back over 36 months</span></summary>
         <p class="muted ui-note-sm">No house or car held against it.</p>
         ${[3, 8, 18].map((mult, idx) => {
@@ -8513,7 +8512,7 @@ function renderStudyAbroadHtml(S,uiState){
  ${field('Funding','studyFunding',funding,[{id:'self',label:'My cash + savings'},{id:'parents',label:'My parents’ savings'},{id:'scholarship',label:'Help with university fees given'},{id:'loan',label:'Student loan'}])}</div>
  <p><strong>${q.years} year${q.years===1?'':'s'}</strong> · ${esc(formatMoney(q.annualDest,dest))}/year · ${esc(q.feeStatus)}</p><p class="muted">${q.visaRequired?`You need a ${esc(q.visaName)}: confirmation first, decision weeks later; stay until it lands.`:'You are a citizen there: no student visa, and no living-cost money held aside.'} </p>
  <p class="muted">${level==='bachelor'?'First year prepaid; later university fees billed monthly or renewed by parents.':'Full course university fees prepaid; no further monthly university fees.'} Living costs billed monthly · No money to live on</p>${q.standingLine?`<p class="muted">${esc(q.standingLine)}</p>`:''}
- <div style="background:#f7f3e7;padding:12px;border-radius:10px;font-size:.84rem;line-height:1.8">University fees due now: ${esc(formatMoney(q.tuitionDest,dest))}<br>Maintenance money held safely aside: ${esc(formatMoney(q.blockedDest,dest))}${q.blockedDest?' (released over 12 months)':''}<br>Travel and permit budget: ${esc(formatMoney(q.costsDest,dest))}<br><strong>${q.visaRequired?'Reserved when you apply':'Pay now'}: about ${esc(aboutMoney(q.totalPlayer,S.country))}</strong>${q.visaRequired?' (refundable until you move)':''}<br>Cash you must have in all: about ${esc(aboutMoney(q.requiredPlayer||Math.max(q.totalPlayer,q.proofPlayer),S.country))}${q.loanPrincipalPlayer?`<br>Estimated student loan: ${esc(formatMoney(q.loanPrincipalPlayer,S.country))} at 6%, deferred while studying`:''}<br>Selected source holds: ${esc(formatMoney(q.available,S.country))}</div>
+ <div style="background:#f7f3e7;padding:12px;border-radius:10px;font-size:.84rem;line-height:1.8">University fees due now: ${esc(formatMoney(q.tuitionDest,dest))}<br>Maintenance money held safely aside: ${esc(formatMoney(q.blockedDest,dest))}${q.blockedDest?' (released over 12 months)':''}<br>Travel and permit budget: ${esc(formatMoney(q.costsDest,dest))}<br><strong>${q.visaRequired?'Reserved when you apply':'Pay now'}: about ${esc(aboutMoney(q.totalPlayer,S.country))}</strong>${q.visaRequired?' (refundable until you move)':''}<br>Cash you must have in all: about ${esc(aboutMoney(q.requiredPlayer||Math.max(q.totalPlayer,q.proofPlayer),S.country))}${q.loanPrincipalPlayer?`<br>Estimated student loan: ${esc(formatMoney(q.loanPrincipalPlayer,S.country))}, deferred while studying. ${esc(studentLoanTermsWords(S))}`:''}<br>Selected source holds: ${esc(formatMoney(q.available,S.country))}</div>
 
  ${!q.ok?`<p class="text-bad">${esc(q.reason)}</p>`:''}
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="apply-study-abroad" data-dest="${dest}" data-uni="${uniId||''}" data-major="${majorId}" data-level="${level}" data-funding="${funding}" ${q.ok?'':'disabled'}>${pending?'Application already waiting':q.visaRequired?'Reserve fees and apply':'Pay and move to study'}</button>${q.ok?'':lockReason(q.reason)}

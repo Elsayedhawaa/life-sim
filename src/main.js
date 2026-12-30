@@ -45,13 +45,16 @@ import{answerPeopleDecision}from './systems/peopleAutonomy.js';
 import{answerSpouseDecision}from './systems/spouseAutonomy.js';
 import{relationshipAction,playerAffairAction}from './systems/relationshipProgression.js';
 import{enrollChildCourse,enrollChildSchoolYear,joinSchoolWaitingList,leaveSchoolWaitingList,settleLoanOnWithdrawal}from './systems/educationFunding.js';
+import{overpayStudentLoan,electIncomeRepayment}from './systems/studentLoanRepayment.js';
 import{requestSupportReview}from './systems/divorceModel.js';
 import{proposeSchedule,setHolidaySplit,requestRelocation,stepParentAction}from './systems/coParenting.js'; /* Weak28-B */
 import {buyRuralCabin} from './systems/economyEngine.js';
 import { buyParentsHomeGift } from './systems/parentHousing.js';
 import { fundParentRetirement, cancelParentRetirementSupport } from './systems/parentRetirement.js';
+import { takeFamilyLoan, forgiveFamilyLoan, askFamilyForgiveness, signGuarantee, refuseGuarantee, setFamilySupport, pauseFamilySupport, stopFamilySupport, openFamilyMoneyFor } from './systems/familyMoney.js'; /* Weak30-A */
 import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
 import { startFamilyLeave, endFamilyLeave, restoreFullTime, claimChildBenefit } from './systems/parentalLeave.js';
+import { startSecondJob, quitSecondJob, askSecondJobConsent, startSabbatical, endSabbatical, startDownshift, restoreFullTimeHours } from './systems/workPatterns.js'; /* Weak30-C */
 import { joinUnion, leaveUnion, callStrike, fileTribunalClaim, challengeNonCompete, buyOutNonCompete, requestRemoteWork, endRemoteWork, workFromAbroad, demandWages } from './systems/workplaceRights.js';
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
@@ -387,6 +390,7 @@ import { applyDebtRelief, buyTravelInsurance, settleFlightDisruption, debtRelief
 import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
 import { ipAction } from './systems/intellectualProperty.js'; /* Weak28-A */
 import { taxAction } from './systems/taxDepth.js'; /* Weak29-A */
+import { tenureAction } from './systems/propertyTenure.js'; /* Weak30-D */
 import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { recordFuneralWish, buyPrepaidFuneralPlan, cancelPrepaidFuneralPlan, buyGravePlot, registerOrganDonor, tellFamilyOrganDonor, withdrawOrganDonor, recordAdvanceDirective, arrangeFuneralFor, claimBereavementLeave } from './systems/funeralWishes.js';
@@ -446,7 +450,7 @@ import {
   /* v2.16 W1 — light/dark theme: the saved theme is the source of truth. */
   getSavedTheme,
   saveTheme,
-  setPersonSpendPending
+  setPersonSpendPending, getPersonSpendPending
 } from './ui/views.js';
 /* Turn result card: after every advance / decision, say what changed. */
 import { resetLifeScopedUi } from './ui/lifeScopedUi.js';
@@ -2195,6 +2199,18 @@ if (typeof document !== 'undefined') {
       handleActionResult(restoreFullTime(S));
       return;
     }
+    if (action === 'work-pattern') {
+      const k = btn.dataset.kind;
+      handleActionResult(
+        k === 'second-take' ? startSecondJob(S, btn.dataset.job)
+        : k === 'second-quit' ? quitSecondJob(S)
+        : k === 'consent-ask' ? askSecondJobConsent(S)
+        : k === 'sab-start' ? startSabbatical(S, Number(btn.dataset.months), btn.dataset.purpose)
+        : k === 'sab-end' ? endSabbatical(S, true)
+        : k === 'downshift' ? startDownshift(S)
+        : restoreFullTimeHours(S));
+      return;
+    }
     if (action === 'claim-child-benefit') {
       handleActionResult(claimChildBenefit(S));
       return;
@@ -2243,6 +2259,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'tax-file') {
       handleActionResult(taxAction(S, 'file'));
+      return;
+    }
+
+    if (action === 'tenure') {
+      handleActionResult(tenureAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
     }
 
@@ -3087,6 +3108,38 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    /* Weak30-A family money: two taps, the first names the amount or the
+       signature on the button, the second does it (the retirement-pledge
+       pattern). The quote is re-read at the second tap, so a price that
+       moved since the card rendered is refused, never charged stale. */
+    if (action === 'family-money-cancel') {
+      setPersonSpendPending(null);
+      renderApp();
+      return;
+    }
+    if (action === 'family-money') {
+      const op = btn.dataset.op, id = btn.dataset.id;
+      const key = `fam:${op}:${id}:${btn.dataset.amt || ''}:${btn.dataset.rate || ''}:${btn.dataset.kind || ''}`;
+      if (getPersonSpendPending() !== key) {
+        setPersonSpendPending(key);
+        renderApp();
+        return;
+      }
+      setPersonSpendPending(null);
+      const amt = Number(btn.dataset.amt || 0);
+      const open = openFamilyMoneyFor(S, id);
+      if (op === 'lend' || op === 'borrow')
+        handleActionResult(takeFamilyLoan(S, id, op, amt, { termMonths: 12, withInterest: btn.dataset.rate === 'interest' }));
+      else if (op === 'forgive') handleActionResult(open.loan ? forgiveFamilyLoan(S, open.loan.id) : { ok: false, msg: 'No open family loan to forgive.' });
+      else if (op === 'ask-forgive') handleActionResult(open.loan ? askFamilyForgiveness(S, open.loan.id) : { ok: false, msg: 'No open family loan to ask about.' });
+      else if (op === 'guarantee') handleActionResult(signGuarantee(S, id, btn.dataset.kind));
+      else if (op === 'refuse-guarantee') handleActionResult(refuseGuarantee(S, id));
+      else if (op === 'support-set') handleActionResult(setFamilySupport(S, id, amt));
+      else if (op === 'support-pause') handleActionResult(pauseFamilySupport(S, id));
+      else if (op === 'support-stop') handleActionResult(stopFamilySupport(S, id));
+      return;
+    }
+
     /* v619 - two taps: the first names the amount on the button, the second spends it. */
     if (action === 'buy-parents-home') {
       setPersonSpendPending(`home:${btn.dataset.id}`);
@@ -3204,6 +3257,15 @@ if (typeof document !== 'undefined') {
 
     if (action === 'take-loan') {
       handleActionResult(takePersonalLoan(S, Number(btn.dataset.amt || 0), 3));
+      return;
+    }
+
+    if (action === 'student-loan-overpay') {
+      handleActionResult(overpayStudentLoan(S, Number(btn.dataset.amt || 0)));
+      return;
+    }
+    if (action === 'student-loan-idr') {
+      handleActionResult(electIncomeRepayment(S));
       return;
     }
 
