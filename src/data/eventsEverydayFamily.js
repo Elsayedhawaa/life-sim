@@ -26,6 +26,7 @@ import { usdMonthlyPayToLocal } from '../systems/careerEducationEngine.js';
    through the ledger, and the item exists in the player's possessions after. */
 import { cheapestShopItem, shopItemPriceLocal, buyShopItemForEvent, modestCarQuote, buyModestCarOutright } from '../systems/economyEngine.js';
 import { utilityArrearsLocal, payUtilityArrears } from '../systems/utilityBills.js';
+import { CONTRACT_TERMS } from '../systems/leisureLife.js';
 
 /* Cheapest mobile phone on sale this year (landlines and pagers excluded). */
 function cheapestMobilePhone(S) {
@@ -72,9 +73,14 @@ function money(st, base2026) { return formatMoney(cost(st, base2026), st.country
    wearing a "/month" label. */
 function startMembership(st, kind, monthlyUsd) {
   st.leisureMemberships = st.leisureMemberships || {};
+  const now = st.year * 12 + st.month;
+  const terms = CONTRACT_TERMS[kind];
   st.leisureMemberships[kind] = { monthlyUsd, country: st.country,
-    sinceYear: st.year, sinceMonth: st.month,
-    paidThrough: st.year * 12 + st.month };
+    sinceYear: st.year, sinceMonth: st.month, paidThrough: now,
+    /* Weak29-B: a gym joined on a card is the same 12-month contract
+       as one joined on the panel, not a rolling back door. */
+    ...(terms ? { contract: { termMonths: terms.terms[0], startMonthIndex: now,
+      endsMonthIndex: now + terms.terms[0], frozenUntilMonthIndex: 0, freezeUsed: false } } : {}) };
 }
 function stopMembership(st, kind) {
   if (st.leisureMemberships) delete st.leisureMemberships[kind];
@@ -899,7 +905,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
       return {
         key: 'ev_life_gym_offer', category: 'life',
         title: 'A Gym Membership Offer',
-        text: `A gym near your work in your city is offering a founding-member rate: ${formatMoney(month, S.country)} a month, no joining fee, if you sign up this week. You have been meaning to get fitter for a year.`,
+        text: `A gym near your work in your city is offering a founding-member rate: ${formatMoney(month, S.country)} a month on a 12-month contract (modelled terms), no joining fee, if you sign up this week. Leaving early costs half the months left, capped at three months of payments. You have been meaning to get fitter for a year.`,
         choices: [
           { label: S.leisureMemberships?.gym ? 'You already belong to a gym; keep that one' : `Join the gym (${formatMoney(month, S.country)}/month)`, effect: (st) => {
               if (st.leisureMemberships?.gym) { recordJournal(st, `A gym near work made its offer, but you already belong to one.`, 'life'); return; }
@@ -908,7 +914,7 @@ export const EVENTS_EVERYDAY_FAMILY = [
               /* Weak16-B: joining is not training. Fitness comes from
                  sessions and charged months, not the signature. */
               st.player.vitals.happiness = clamp(st.player.vitals.happiness + 1);
-              recordJournal(st, `You joined a gym near work in ${st.city} for ${formatMoney(month, st.country)} a month.`, 'life');
+              recordJournal(st, `You joined a gym near work in ${st.city} for ${formatMoney(month, st.country)} a month on a 12-month contract (modelled terms).`, 'life');
           } },
           { label: 'Turn it down, you will exercise at home', effect: (st) => {
               st.player.vitals.health = clamp(st.player.vitals.health + 1);

@@ -23,7 +23,7 @@ import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
 import { normalizeLanguages, normalizeConditions } from './stateTruth.js';
 import { carValueInPlayerMoney } from '../systems/carResale.js';
-import { SUBSCRIPTIONS, seededLanguagePoints, LANGUAGE_NAMES } from '../systems/leisureLife.js';
+import { SUBSCRIPTIONS, seededLanguagePoints, LANGUAGE_NAMES, CONTRACT_TERMS } from '../systems/leisureLife.js';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -390,6 +390,10 @@ export function createNewLifeState(opts = {}) {
       remittedHomeEgpTotal: 0, // Lifetime total sent home to family, in EGP (v2.16 W2: helped_family) — recorded at each send, never backfilled
       lifestyleMode: 'comfortable', // frugal | comfortable | generous | lavish
       lastMonthSummary: { income: 0, tax: 0, housing: 0, living: 0, debt: 0, support: 0, net: 0 },
+      arrangedOverdraft: null, /* Weak29-D: { limitLocal, annualRate, country, agreedAbs, modelled } */
+      pawnTickets: [],     /* Weak29-D: { id, item, loanLocal, monthlyInterestLocal, dueAbs, country } */
+      rentToOwnPlans: [],  /* Weak29-D: { id, label, itemInvId, monthlyPay, balanceRemaining, totalLocal, cashPriceLocal } */
+      lastBalanceTransferAbs: null, /* Weak29-D: 12-month transfer cooldown */
       householdStatements: [], /* v676o - each closed month's household statement, as printed; see systems/householdStatements.js */
       householdStatementFailures: 0
     },
@@ -1857,6 +1861,10 @@ export function netWorthLines(S) {
   { let mahr = 0; for (const c of S.marriage?.couples || []) { if (c.stage === 'married' && (c.partners || []).includes('player') && S.player.gender === 'm') mahr += Math.max(0, (Number(c.money?.mahrDeferred) || 0) - (Number(c.money?.mahrDeferredPaid) || 0)); } put('mahrDeferred', 'Deferred mahr you owe', -mahr); }
   { let arrears = 0; for (const biz of (S.career?.businesses || [])) { if (biz.dead) continue; const book = biz.figuresCurrency || biz.country || S.country; arrears += Math.max(0, Math.round(convertCurrency(Math.max(0, Number(biz.tech?.arrears) || 0) + Math.max(0, Number(biz.enterprise?.arrears) || 0), book, S.country, S.year))); } put('businessArrears', 'Business bills unpaid', -arrears); }
   put('instalments', 'Buy-now-pay-later', -(S.bnplPlans || []).reduce((n, plan) => n + Math.max(0, Math.round(convertCurrency(Number(plan.balanceRemaining??plan.monthlyPay*plan.monthsLeft)||0, plan.country || S.country, S.country, S.year))), 0));
+  /* Weak29-D: rent-to-own still owed is debt; a pawned item counts
+     only for the share over loan plus interest to collect it. */
+  put('rentToOwn', 'Rent-to-own still owed', -(S.money.rentToOwnPlans || []).reduce((n, p) => n + Math.max(0, Math.round(convertCurrency(Number(p.balanceRemaining) || 0, p.country || S.country, S.country, S.year))), 0));
+  put('pawnEquity', 'Pawned items, your share', (S.money.pawnTickets || []).reduce((n, t) => { const held = Math.max(1, Math.min(3, (S.year * 12 + S.month) - (Number(t.startAbs) || 0))); const equity = Math.max(0, (Number(t.valueLocal) || 0) - (Number(t.loanLocal) || 0) - (Number(t.monthlyInterestLocal) || 0) * held); return n + Math.round(convertCurrency(equity, t.country || S.country, S.country, S.year)); }, 0));
   return lines;
 }
 
@@ -1879,7 +1887,7 @@ export function netWorthComponentOf(id) {
   if (key === 'savings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold') return 'savings';
   if (key === 'receivables') return 'owedToYou';
   if (key === 'gamiya') return 'gamiya';
-  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears') return 'debt';
+  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentToOwn' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears') return 'debt';
   if (key === 'deposit' || key === 'collectibles' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:')) return 'property';
   if (key === 'familyStake' || key.startsWith('company:') || key.startsWith('trust:')) return 'companies';
   return 'everythingElse';
@@ -2858,7 +2866,7 @@ function ensureExtendedStateInner(S, opts) {
       parentalAllowanceActive: age < 18, remittanceMonthlyLocal: 0,
       lifestyleMode: 'comfortable'
     });
-    arrays(money, ['certificates', 'loans', 'repaidLoans', 'householdStatements']);
+    arrays(money, ['certificates', 'loans', 'repaidLoans', 'householdStatements', 'pawnTickets', 'rentToOwnPlans']);
     for (const k of ['cash', 'savings', 'goldGrams21k', 'missedRentMonths', 'bankruptUntilYear', 'remittanceMonthlyLocal'])
       finite(money, k, 0);
     finite(money, 'creditScore', 680);
@@ -2887,8 +2895,11 @@ function ensureExtendedStateInner(S, opts) {
     arrays(career, ['businesses', 'jobHistory', 'redundancies', 'promotions']);
     /* Weak27-E: a string job record threw on the life and work
        tabs and in settlement; it carries no title, employer or
-       pay to repair, so it loads as no job, never an invented one. */
-    if (career.job && (typeof career.job !== 'object' || Array.isArray(career.job))) {
+       pay to repair, so it loads as no job, never an invented one.
+       Weak29-E: a bare job entry rendered "undefined" on the work
+       tab for the same reason and loads the same way. */
+    if (career.job && (typeof career.job !== 'object' || Array.isArray(career.job)
+        || (!career.job.title && !career.job.employer))) {
       career.job = null; career.employed = false;
     }
     if (!career.trackExperience || typeof career.trackExperience !== 'object' || Array.isArray(career.trackExperience))
@@ -3421,6 +3432,29 @@ function ensureExtendedStateInner(S, opts) {
     if (!SUBSCRIPTIONS[kind] || !rec || typeof rec !== 'object') { delete S.leisureMemberships[kind]; continue; }
     rec.monthlyUsd = SUBSCRIPTIONS[kind].monthlyUsd;
     if (!Number.isFinite(Number(rec.paidThrough))) rec.paidThrough = 0;
+    /* Weak29-B: a contract record heals to finite month indexes; a
+       junk one drops back to the rolling membership it was sold as,
+       never to an invented term. */
+    if (rec.contract) {
+      const c = rec.contract;
+      if (!CONTRACT_TERMS[kind] || typeof c !== 'object'
+          || !Number.isFinite(Number(c.startMonthIndex))
+          || !Number.isFinite(Number(c.endsMonthIndex))
+          || Number(c.endsMonthIndex) < Number(c.startMonthIndex)) delete rec.contract;
+      else {
+        c.startMonthIndex = Math.round(Number(c.startMonthIndex));
+        c.endsMonthIndex = Math.round(Number(c.endsMonthIndex));
+        c.termMonths = Math.max(1, Math.round(Number(c.termMonths) || (c.endsMonthIndex - c.startMonthIndex)));
+        c.frozenUntilMonthIndex = Number.isFinite(Number(c.frozenUntilMonthIndex)) ? Math.round(Number(c.frozenUntilMonthIndex)) : 0;
+        c.freezeUsed = !!c.freezeUsed;
+      }
+    }
+  }
+  if (!S.leisureContractHistory || typeof S.leisureContractHistory !== 'object' || Array.isArray(S.leisureContractHistory))
+    S.leisureContractHistory = {};
+  for (const [kind, rec] of Object.entries(S.leisureContractHistory)) {
+    if (!CONTRACT_TERMS[kind] || !rec || !Number.isFinite(Number(rec.lastEarlyExitMonthIndex)))
+      delete S.leisureContractHistory[kind];
   }
   /* Weak25-B old saves: the dependence record starts empty rather
      than invented from past sessions, and a malformed record heals
@@ -3586,6 +3620,18 @@ function ensureExtendedStateInner(S, opts) {
     S.previousGenerationJournal = S.previousGenerationJournal.filter(x => x && typeof x === 'object');
   if (S.lifeInsurancePayout && (typeof S.lifeInsurancePayout !== 'object' || Array.isArray(S.lifeInsurancePayout)))
     S.lifeInsurancePayout = null;
+  /* Weak29-C old-save shapes: protection policies and payouts that
+     are not records are no policy and no payout, never a crash in
+     the settlement or the estate record. */
+  if (S.deathInServicePayout && (typeof S.deathInServicePayout !== 'object' || Array.isArray(S.deathInServicePayout)))
+    S.deathInServicePayout = null;
+  if (S.incomeProtectionClaim && (typeof S.incomeProtectionClaim !== 'object' || Array.isArray(S.incomeProtectionClaim)))
+    S.incomeProtectionClaim = null;
+  if (S.insurance && typeof S.insurance === 'object') {
+    for (const key of ['life', 'critical', 'income'])
+      if (S.insurance[key] && (typeof S.insurance[key] !== 'object' || Array.isArray(S.insurance[key])))
+        S.insurance[key] = null;
+  }
   if (S.estateSettlement && (typeof S.estateSettlement !== 'object' || Array.isArray(S.estateSettlement)))
     S.estateSettlement = null;
   if (S.generation != null && (!Number.isFinite(Number(S.generation)) || Number(S.generation) < 1))

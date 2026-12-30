@@ -104,6 +104,13 @@ export function businessCostLines(pl) {
   push('benefits', 'Benefits on the wages', pl?.benefits || 0);
   push('manager', 'Manager', pl?.manager || 0);
   push('employerCosts', 'Employer payroll costs', pl?.employerCosts || 0, 'social insurance and payroll charges on the wages');
+  /* Weak29-A, corrected: no VAT line here. These rows are the month's
+     trading costs and they add up to pl.costs; VAT paid over is tax
+     collected from customers on top of the month's net-of-VAT prices,
+     less the tax on what the business buys, held for the tax office.
+     Printing it as a cost counted it twice and left costs larger
+     than the sum of the lines the month names. It is carried on the
+     month as pl.vat and shown on the Tax panel, modelled. */
   push('goods', 'Goods', pl?.goods || 0, 'what the items sold cost');
   /* v559 - A SOFTWARE COMPANY'S BILLS HAVE NAMES TOO. Hosting and the platform fee sat inside one lump called other costs,
      so a studio with a 3,015 cloud bill read as 3,158 of nothing in particular. */
