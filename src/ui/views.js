@@ -12,6 +12,8 @@ import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, sibl
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import { renderFamilyMoneyCard, renderFamilyMoneyFinanceCard } from '../systems/familyMoney.js'; /* Weak30-A */
+import { islamicOpen, islamicLockWords, halalSavingsQuote, halalSavingsWithdrawQuote, halalSavingsStarterLocal, takafulFamilyQuote, takafulFamilyPolicy, takafulMotorWords, takafulHomeWords, takafulContributionFor, islamicHomeQuote } from '../systems/islamicFinance.js'; /* Weak31-A */
+import { renderEstateDepthCard } from '../systems/estateSettlementDepth.js'; /* Weak31-D */
 import {courtshipMonthsApart,courtshipDateQuote,courtshipCompatibility} from '../systems/courtshipLife.js';
 import{personalLoanGates,loanMonthlyPayment,personalLoanRate,cardMinimumDue,balanceTransferQuote,arrangedOverdraftQuote,bnplQuote,rentToOwnQuote,pawnQuote,pawnRedeemDue,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote,carMonthlyUpkeepLocal}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
@@ -212,6 +214,7 @@ import { familyBenefitsStanding } from '../systems/parentalLeave.js';
 import { workplaceRightsStanding } from '../systems/workplaceRights.js';
 import { standingStatus } from '../systems/professionalStanding.js';
 import { renderPreventiveHtml } from '../systems/preventiveHealth.js'; /* Weak27-D */
+import { renderCareFundingHtml } from '../systems/careFunding.js'; /* Weak31-B */
 import { renderIpHtml } from '../systems/intellectualProperty.js'; /* Weak28-A */
 import { renderTaxHtml } from '../systems/taxDepth.js'; /* Weak29-A */
 import { renderTenureHtml } from '../systems/propertyTenure.js'; /* Weak30-D */
@@ -251,7 +254,7 @@ import { businessUsingProperty, renderBusinessPremisesSection, businessLevelCap 
 /* v2.15 W1 — landlord cards (named tenants, deposits, leases, damage,
    market) on the Real Estate tab. */
 import { renderLandlordSectionHtml } from './propertyLandlord.js';
-import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, holidayGuestsQuote, flatPhrase, shopOfferFor, propertyChargesForMonth, allLettableHomes, insuranceClaimFor, normalizePropertyInsurance, penthouseConversionQuote, coOwnerBlocker, coOwnerConsentQuote } from '../systems/propertyLandlord.js';/* v2.15 W3 — social energy meter + drift warnings on the People tab. */
+import { homeSaleQuote, saleEstimate, saleRangeWords, roundSaleMoney, tenantArrearsLocal, tenancyArrearsPaceLocal, tenancyArrearsReceivable, migrateBuildingUnits, buildingMonthlyIncomeLocal, effectiveMonthlyRentLocal, effectiveMonthlyRentNative, holidayGuestsQuote, flatPhrase, shopOfferFor, propertyChargesForMonth, propertyCoverPremiumLocal, allLettableHomes, insuranceClaimFor, normalizePropertyInsurance, penthouseConversionQuote, coOwnerBlocker, coOwnerConsentQuote } from '../systems/propertyLandlord.js';/* v2.15 W3 — social energy meter + drift warnings on the People tab. */
 import { renderSocialEnergyHtml, renderDriftWarningHtml, socialEnergyCostLabel } from './socialEnergy.js';
 /* Weak9-A: the family tree by generation, recorded state only. */
 import { renderFamilyTreeHtml } from './familyTree.js';
@@ -379,32 +382,8 @@ export {
 import { renderSubtabs } from './subtabBar.js';
 import { renderRoomDetailCardHtml } from './roomDetailCard.js';
 
-/* ONE CAREER STATE, ONE PLACE. The header pill reads this and nothing else decides it, so a man between jobs cannot read one
-   state in the header and another on the Career tab, and a retired man is not still Founder of anything. The order is the
-   order of the world: prison, a soldier, a man in work is his post, a retired man is retired even if the company he founded
-   still trades under his name, and only then a founder, a student, a schoolchild, and a man looking for work. */
-/* v223 - "Seeking Work" is the stored title that logic keys on; the player reads the same wording as his own chip. Display only. */
-export function workTitleWord(title) { return title === 'Seeking Work' ? 'No work right now' : title; }
-export function careerStatusWord(S) {
-  const c = S?.career || {};
-  if (isInJail(S)) return `In prison until ${S.legal.jail.untilYear}`;
-  if (S?.legal?.military?.status === 'active_duty') return `Military Service (${S.legal.military.monthsRemaining}m left)`;
-  /* Weak13-E: a bare old-save job read "undefined · undefined" in
-     the header. Only the recorded words print. */
-  if (c.employed && c.job) return [c.job.title, c.job.employer].filter(Boolean).join(' · ') || 'In work';
-  if (c.retired) return 'Retired';
-  /* v223 T10 - A FOUNDER OF A BUSINESS THAT TRADES. career.business keeps pointing at the first company he ever opened, so the
-     header read "Founder · Hawaa Tech" for a company that closed for want of funding while the Businesses list showed
-     only Specialty and its branches. The header reads the same live top-level list the Businesses screen draws. */
-  const liveBiz = Array.isArray(c.businesses) && c.businesses.length
-    ? c.businesses.find(b => b && !b.isBranch && !b.dead)
-    : (c.business && !c.business.dead ? c.business : null);
-  if (liveBiz) return liveBiz.name ? `Founder · ${liveBiz.name}` : 'Founder';
-  if (S?.education?.university) return S.education.university.name ? `Student · ${S.education.university.name}` : 'Student';
-  if (Number(S?.player?.age) < 18) return Number(S?.player?.age) < 6 ? 'Before school' : `${S.education.schoolName || 'School Student'}`;
-  /* v223 S14 - one wording for an adult with no work: the Today card says "No work right now", so the chip says the same. */
-  return 'No work right now';
-}
+import { workTitleWord, careerStatusWord } from './careerStatusWord.js';
+export { workTitleWord, careerStatusWord };
 
 /* Weak8-E UI sweep: a finished life reads every tab, it does not act
    in it. Finance already disabled its controls after death; the
@@ -996,6 +975,7 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
               return `<button type="button" class="btn btn-sm" data-action="join-leisure" data-kind="${kind}" data-term="${term ?? ''}" ${tq.ok && (S.money?.cash ?? 0) >= tq.monthlyLocal ? '' : 'disabled'} title="${esc(tq.contractNote || tq.note)}">${esc(tq.label)}${term ? ` (${term} months)` : ''} · ${esc(formatMoney(tq.monthlyLocal, S.country))}/mo${tq.lock ? lockReason(tq.lock, '') : (S.money?.cash ?? 0) < tq.monthlyLocal ? lockReason(`Needs ${formatMoney(tq.monthlyLocal, S.country)} for the first month`, '') : ''}</button>`; }).join(''); }).join('')}
         </div>
         ${SUBSCRIPTION_KINDS.filter(k => S.leisureMemberships?.[k] && contractOf(S, k)).map(k => `<div class="muted" style="font-size:0.78rem;margin-top:4px">${esc(contractPanelLine(S, k, (n) => formatMoney(n, S.country), MONTH_NAMES))}</div>`).join('')}
+        ${renderProSportHtml(S)}
         <p class="muted" style="font-size:0.76rem;margin:6px 0 0">Rolling subscriptions charge monthly until cancelled, at the modelled price shown. Gym, broadband and mobile are contracts: the term, exit cost and renewal price are on the button and the line above. Sessions a subscription covers are not charged again.</p>
       </details>
 
@@ -1828,6 +1808,11 @@ export function renderLegacyScreenHtml(S) {
           return `<p class="lp-fineprint">${esc(faraidSentence(st))}</p>`;
         })()}
       </div>
+      ${/* Weak31-D settlement detail (tax reliefs, probate, contest,
+           missing heir, digital legacy) folds below the colophon, so
+           the heir column and the estate total read once, in order;
+           the modelled marks stay on the lines inside. */''}
+      ${(sum.estate?.depthLines || []).length ? `<details class="lp-estate-detail"><summary>Estate settlement detail (${sum.estate.depthLines.length} line${sum.estate.depthLines.length === 1 ? '' : 's'})</summary>${sum.estate.depthLines.map(line => `<div class="lp-line"><span>${esc(String(line))}</span><span class="figs"></span></div>`).join('')}</details>` : ''}
       ${sum.estate && sum.estate.ok === false ? `
         <p class="muted lp-no-heir">${esc(sum.estate.reason || 'This estate cannot be divided, so the life cannot continue.')}</p>
       ` : sum.livingChildren.length > 0 ? `
@@ -3508,7 +3493,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
    are re-exported here by identity so every importer of views.js
    is unchanged. The ten helpers above them are for this file only. */
 import {
-  canApplyNote, renderJobActionsHtml, renderProfessionalStandingHtml, renderWorkPatternsHtml, jobReqIcon, examCardHtml,
+  canApplyNote, renderJobActionsHtml, renderProfessionalStandingHtml, renderWorkPatternsHtml, renderProSportHtml, jobReqIcon, examCardHtml,
   gigShownLabel, renderMarketListingHtml, renderPayslipHtml,
   renderJobContractHtml, renderJobLadderHtml, renderJobBenefitsHtml,
   renderSecondLossNoteHtml, renderRetirementCardHtml
@@ -3688,6 +3673,7 @@ function renderWorkTabInnerHtml(S, uiState = {}) {
     ${workplaceRightsCardHtml(S)}
     ${S.career.employed ? '' : (() => { const h = renderProfessionalStandingHtml(S); return h ? `<div class="card">${h}</div>` : ''; })()}
     ${S.career.employed ? '' : (() => { const h = renderWorkPatternsHtml(S); return h ? `<div class="card">${h}</div>` : ''; })()}
+    ${(() => { const h = renderProSportHtml(S); return h ? `<div class="card">${h}</div>` : ''; })()} /* Weak31-C */
     ${flyingDutyStatus(S).grounded?'<div class="card"><strong>Working on the ground, not flying</strong> <span title="Employer pay estimate." aria-label="Information">ⓘ</span><p>Base pay 50% · Overtime unavailable</p><p>Renew medical & simulator checks</p></div>':''}
     ${renderRetirementCardHtml(S)}
     <div class="card">
@@ -4915,12 +4901,23 @@ function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
     const nativeMonthly = monthlyMortgagePayment(rawNative - Math.round(rawNative * downPct), selPlan.years, rate);
     monthlyPlayer = Math.round(convertCurrency(nativeMonthly, propMarket, S.country, S.year));
   }
+  /* Weak31-A: an Islamic plan quotes through the one Islamic quote,
+     the same function the booking charges. */
+  let islamicWords = '';
+  if (selPlan.years > 0 && selPlan.islamicKind) {
+    const iq = islamicHomeQuote(S, { kind: selPlan.islamicKind, country: propMarket,
+      cashPriceNative: rawNative, downNative: Math.round(rawNative * downPct), years: selPlan.years });
+    if (iq.ok) {
+      monthlyPlayer = Math.round(convertCurrency(iq.monthlyNative, propMarket, S.country, S.year));
+      islamicWords = iq.words;
+    } else islamicWords = iq.words;
+  }
   const grantPlayer = Math.round(convertCurrency(grant.grantNative, propMarket, S.country, S.year));
   /* Playtest: Social Housing total 139,934, deposit needed 144,050. The
      cash plan's first payment is price plus closing, so the total the
      card prints is that sum; a deposit can never exceed its own total. */
   const totalPlayer = fullPlayer + closingPlayer;
-  return { fullPlayer, totalPlayer, downPlayer, closingPlayer, monthlyPlayer, areaM2: selUnit.area, grantNative: grant.grantNative, grantPlayer, grantLabel: grant.label, marketNative };
+  return { fullPlayer, totalPlayer, downPlayer, closingPlayer, monthlyPlayer, areaM2: selUnit.area, grantNative: grant.grantNative, grantPlayer, grantLabel: grant.label, marketNative, islamicWords };
 }
 
 /* Weak10-A: eraMortgageApr is gone — mortgageRateFor (worldEvents) is
@@ -5017,7 +5014,9 @@ function renderCompareTableHtml(S, uiState, keys) {
 }
 
 export function visiblePaymentPlans(country, year) {
-  const plans = PAYMENT_PLANS.slice(0, 16).filter(p => paymentPlanOnMarket(p, country, year));
+  /* Weak31-A: Islamic plans join the list where a window is modelled. */
+  const plans = [...PAYMENT_PLANS.slice(0, 16), ...PAYMENT_PLANS.filter(p => p.islamicKind)]
+    .filter(p => paymentPlanOnMarket(p, country, year));
   const cash = plans.filter(p => Number(p.years) === 0);
   const bestCash = cash.length ? cash.reduce((a,b) => (Number(a.totalMarkup ?? 1) <= Number(b.totalMarkup ?? 1) ? a : b)) : null;
   return plans.filter(p => Number(p.years) !== 0 || p === bestCash);
@@ -5140,7 +5139,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
             deposits within funding range" and the list stopped at 28, so the count named deposits that were not on the page
             and 75 of them could not be reached at all. Every listing is printed now, so the count and the cards are one list. */''}
       ${orderedDevs.map(dev => {
-        const { fullPlayer, totalPlayer, downPlayer, closingPlayer, monthlyPlayer, grantPlayer, grantLabel } = priceOf(dev);
+        const { fullPlayer, totalPlayer, downPlayer, closingPlayer, monthlyPlayer, grantPlayer, grantLabel, islamicWords } = priceOf(dev);
         const programBlock = compoundProgramBlock(S, dev, propMarket); /* v676m - the same predicate the engine refuses with */
         const canSign = S.player.age >= 18 && S.money.cash >= downPlayer && !programBlock;
         const compareKey = `compound:${dev.id}`;
@@ -5157,12 +5156,13 @@ function renderCompoundsSubtabHtml(S, uiState) {
                 ${grantPlayer > 0 ? `<span class="text-good">The ${esc(grantLabel)} takes ${esc(formatMoney(grantPlayer, S.country, true))} off this price; the total above is after the grant.</span>` : ''}
                 ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Garden cost about ${esc(aboutMoney(up,S.country))} a year` : ''}</span>`; })()}
                 ${saving ? `<span class="text-good">You are saving for this. See Life Goals on the Timeline tab.</span>` : ''}
+                ${islamicWords ? `<span class="ui-block">${esc(islamicWords)}</span>` : ''}
                 ${propertyPaymentBudgetHtml(S,monthlyPlayer)}
               </div>
             </div>
             <div class="ui-cluster ui-cluster-tight">
               <button class="btn btn-sm ${canSign ? 'btn-primary' : ''}" data-action="buy-compound-unit" data-unit="${selUnit.id}" data-dev="${dev.id}" data-country="${propMarket}" data-plan="${selPlan.id}" data-finish="${selFinish.id}" ${canSign ? '' : 'disabled'}>
-                ${selPlan.years > 0 ? (isArabMarket(propMarket) ? 'Sign Aqsat' : 'Pay in monthly parts') : 'Buy with cash'}
+                ${selPlan.islamicKind ? `Sign ${selPlan.islamicKind === 'musharaka' ? 'musharaka' : 'murabaha'}` : selPlan.years > 0 ? (isArabMarket(propMarket) ? 'Sign Aqsat' : 'Pay in monthly parts') : 'Buy with cash'}
               </button>
               ${canSign ? '' : lockReason(S.player.age < 18 ? `You must be 18 to buy (you are ${S.player.age})` : programBlock || `${formatMoney(downPlayer - S.money.cash, S.country)} short of the ${formatMoney(downPlayer, S.country)} ${selPlan.years > 0 ? 'deposit' : 'needed at signing'}`, '')}
               <button class="btn btn-sm" data-action="save-for-listing" data-kind="compound" data-ref="${dev.id}" data-name="${esc(dev.name)}" data-full="${fullPlayer}" data-down="${downPlayer}">Save for the full price</button>
@@ -5980,6 +5980,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         </div>
       </details>
 
+      ${renderIslamicFinanceHtml(S)}
+
       ${/* v2.27 GAME DESIGN (mine, unsourced): Wasiyyah/Sadaqah wording only for Muslim players in Sharia-explainer countries */ ''}
       <details class="card tap-section" data-panel="fin-insurance-will">
         <summary><span>Insurance Policies &amp; Estate Will${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? ' / Wasiyyah' : ''}</span>
@@ -6041,7 +6043,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
               </button>
             `).join('')}
           </div>
-          ${renderWillHeirSection(S, minorCustodyNoteHtml(S))}${renderEstateRecord(S)}${renderCompanyTrusts(S)}${renderNpcCompanyEstates(S)}${renderEstateReviews(S)}${renderNpcCompanyControls(S)}
+          ${renderWillHeirSection(S, minorCustodyNoteHtml(S))}${renderEstateDepthCard(S)}${renderEstateRecord(S)}${renderCompanyTrusts(S)}${renderNpcCompanyEstates(S)}${renderEstateReviews(S)}${renderNpcCompanyControls(S)}
         </div>
       </details>
       ${renderGivingCardHtml(S, cObj)}
@@ -6356,6 +6358,69 @@ function gamiyaButtonFigures(S, tier, slot) {
 /* Weak25-D: giving read back whole — donations, the foundation and
    volunteering hours — with every button priced by the same quote
    the charge uses (givingLife). Modelled figures say so. */
+
+/* Weak31-A: Islamic & ethical finance panel. Every figure is the
+   quote the charge uses (islamicFinance); where no window is modelled
+   the panel prints the lock sentence instead of selling anything.
+   Home finance itself is chosen on Real Estate, where the murabaha
+   and musharaka plans sit beside the mortgage plans. */
+function renderIslamicFinanceHtml(S) {
+  const open = islamicOpen(S);
+  const deeds = (S.housing?.properties || []).filter(pr => pr.bankLoan?.islamic);
+  const deedLines = deeds.map(pr => {
+    const isl = pr.bankLoan.islamic;
+    const charity = Number(isl.charityDueNative) > 0
+      ? ` Late-payment charity of ${esc(formatMoney(Math.round(convertCurrency(isl.charityDueNative, pr.country || S.country, S.country, S.year)), S.country))} is owed to charity, not the bank.` : '';
+    return `<div class="muted">${esc(pr.name)}: ${isl.kind === 'musharaka' ? 'diminishing musharaka' : 'murabaha'} (modelled), ${pr.monthsLeft} monthly payment${pr.monthsLeft === 1 ? '' : 's'} left, ${esc(formatMoney(Math.round(convertCurrency(pr.nativeMonthlyInstallment || 0, pr.country || S.country, S.country, S.year)), S.country))} a month${isl.kind === 'musharaka' ? ' and falling as the bank share falls' : ', fixed'}.${charity}</div>`;
+  }).join('');
+  if (!open) return `
+      <details class="card tap-section" data-panel="fin-islamic">
+        <summary><span>Islamic &amp; ethical finance</span><span class="hud-pill">not sold here</span></summary>
+        <p class="muted">${esc(islamicLockWords(S))}</p>
+        ${deedLines}
+      </details>`;
+  const sq = halalSavingsQuote(S);
+  const starter = halalSavingsStarterLocal(S);
+  const withdrawQ = halalSavingsWithdrawQuote(S);
+  const fam = takafulFamilyPolicy(S);
+  const famQ = takafulFamilyQuote(S, 'standard');
+  const motorOn = !!S.insurance?.takafulMotor;
+  const motorBase = monthlyAutoInsurancePremium(S, 'compreh');
+  const homes = (S.housing?.properties || []).filter(pr => !pr.units?.length && !pr.ruralCabin);
+  const sukukHeld = (S.investments || []).filter(i => ['sukuk_sovereign', 'idx_islamic_world', 'idx_egx33_sharia'].includes(i.assetId));
+  return `
+      <details class="card tap-section" data-panel="fin-islamic">
+        <summary><span>Islamic &amp; ethical finance</span>
+          <span class="hud-pill">${sq.balance > 0 ? `profit-share savings ${esc(formatMoney(sq.balance, S.country))}` : 'modelled figures'}</span>
+        </summary>
+        <div class="muted ui-mb-2">Murabaha and diminishing musharaka home finance are chosen on the Real Estate tab, beside the mortgage plans, with the total cost named against a conventional mortgage. A late payment goes to charity, not to the bank. Sukuk and the screened fund are bought on the Markets subtab${sukukHeld.length ? `; you hold ${sukukHeld.map(i => `${esc(i.name)} at ${esc(formatMoney(i.valueLocal, S.country))}`).join(', ')}` : ''}.</div>
+        ${deedLines}
+        <div class="muted ui-mb-2">${esc(sq.words)} Balance ${esc(formatMoney(sq.balance, S.country))}.</div>
+        <div class="ui-cluster ui-mb-2">
+          <button class="btn btn-sm" data-action="islamic-savings-deposit" data-amt="${starter}" ${S.money.cash >= starter ? '' : 'disabled'}>Put in ${esc(formatMoney(starter, S.country))}</button>
+          ${S.money.cash < starter ? lockReason('Not enough cash', `Need ${esc(formatMoney(Math.round(starter - S.money.cash), S.country))} more`) : ''}
+          <button class="btn btn-sm" data-action="islamic-savings-withdraw" ${sq.balance > 0 ? '' : 'disabled'}>Take out all · ${esc(formatMoney(withdrawQ.net, S.country))}${withdrawQ.fee > 0 ? ` after ${esc(formatMoney(withdrawQ.fee, S.country))} early fee` : ''}</button>
+          ${sq.balance > 0 ? '' : lockReason('Nothing invested yet', 'Put money in first')}
+        </div>
+        <div class="muted ui-mb-2">${esc(famQ.words)}</div>
+        <div class="ui-cluster ui-mb-2">
+          ${fam
+            ? `<span class="muted">Family takaful held: ${esc(formatMoney(fam.sumAssured, S.country))} of cover for ${esc(formatMoney(fam.monthlyContribution, S.country))} a month (modelled).</span><button class="btn btn-sm" data-action="islamic-takaful-family" data-tier="none">Cancel family takaful</button>`
+            : ['basic', 'standard', 'large'].map(tier => { const q = takafulFamilyQuote(S, tier); return `<button class="btn btn-sm" data-action="islamic-takaful-family" data-tier="${tier}" ${S.insurance?.life ? 'disabled' : ''}>Family takaful ${tier} · ${esc(formatMoney(q.sumAssured, S.country))} cover, ${esc(formatMoney(q.monthlyContribution, S.country))}/mo</button>`; }).join('')
+              + (S.insurance?.life ? lockReason('Life insurance held', 'Cancel it first: the same death is never paid twice') : '')}
+        </div>
+        ${(S.cars || []).length ? `<div class="muted ui-mb-2">${esc(takafulMotorWords(S, motorBase))}</div>
+        <div class="ui-cluster ui-mb-2">
+          <button class="btn btn-sm ${motorOn ? 'btn-navy' : ''}" data-action="islamic-takaful-motor" data-on="${motorOn ? '0' : '1'}">${motorOn ? '✓ Motor takaful held · cancel' : `Join motor takaful · ${esc(formatMoney(takafulContributionFor(motorBase), S.country))}/mo`}</button>
+        </div>` : ''}
+        ${homes.map(pr => {
+          const on = !!pr.insurance?.takaful;
+          const base = propertyCoverPremiumLocal(S, pr, 'full');
+          return `<div class="muted ui-mb-2">${esc(pr.name)}: ${esc(takafulHomeWords(S, base))}</div><div class="ui-cluster ui-mb-2"><button class="btn btn-sm ${on ? 'btn-navy' : ''}" data-action="islamic-takaful-home" data-id="${esc(pr.id)}" data-on="${on ? '0' : '1'}">${on ? '✓ Home takaful held · cancel' : `Join home takaful · ${esc(formatMoney(takafulContributionFor(base), S.country))}/mo`}</button></div>`;
+        }).join('')}
+      </details>`;
+}
+
 function renderGivingCardHtml(S, cObj) {
   const sum = givingSummary(S);
   const ticket = Math.max(50, Math.round(eraLocalCost(cObj.monthlyBasket2026.foodAdult, S.country, S.year)));
@@ -8032,6 +8097,7 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
 
       ${(() => { const q = oldAgeCareQuote(S); if (!q.eligible && !S.oldAgeCare) return ''; const cur = S.oldAgeCare; return `<div class="card" style="margin:8px 0"><strong>Care in old age</strong><div class="muted ui-note-xs">${cur ? `Now: ${cur.kind==='family'?'family care':cur.kind==='home_carer'?'a home carer comes daily':'you live in a care home'}${cur.monthly?`, ${esc(formatMoney(cur.monthly,S.country))} a month`:''}.` : 'No care arranged. Choose who helps with meals, medicine and appointments.'}</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${q.family?`<button class="btn btn-sm" data-action="old-age-care" data-kind="family" ${cur?.kind==='family'?'disabled':''}>Family care, ${esc(q.family.name)} ${q.family.capacity==='part'?'helps part of the day, paid visits top up':'helps daily'} · ${q.family.monthly?esc(formatMoney(q.family.monthly,S.country))+'/mo':'free'}</button>`:q.familyBlocked?`<span class="hud-pill">${esc(q.familyBlocked.name)} cannot give daily care: ${esc(q.familyBlocked.reason)}</span>`:''}<button class="btn btn-sm" data-action="old-age-care" data-kind="home_carer" ${cur?.kind==='home_carer'?'disabled':''}>Home carer · ${esc(formatMoney(q.homeCarer.monthly,S.country))}/mo</button><button class="btn btn-sm" data-action="old-age-care" data-kind="care_home" ${cur?.kind==='care_home'?'disabled':''}>Care home · ${esc(formatMoney(q.careHome.monthly,S.country))}/mo</button>${cur?`<button class="btn btn-sm" data-action="old-age-care" data-kind="none">End care arrangement</button>`:''}</div><div class="muted ui-note-xs">Modelled from local standard rent, not a sourced care price. Home carer: ${q.homeCarer.breakdown.map(p=>`${esc(p.label)} ${esc(formatMoney(p.amount,S.country))}`).join(', ')}. Care home: ${q.careHome.breakdown.map(p=>`${esc(p.label)} ${esc(formatMoney(p.amount,S.country))}`).join(', ')}; the fee replaces your own rent, food and utilities while you live there alone.</div></div>`; })()}
       ${renderPreventiveHtml(S, esc)}
+      ${renderCareFundingHtml(S, esc)}
       ${(S.medical.pendingResults||[]).map(r=>`<div class="muted ui-note-xs ui-mb-2">Awaiting result: <strong>${esc(r.label || 'Test not named')}</strong>, ${/^(ct_|mri_)/.test(r.id||'') || /\b(CT|MRI|scan)\b/i.test(r.label) ? 'scan done' : 'sample taken'} ${esc(medicalPeriodLabel(r.takenPeriod))}, result expected <strong>${esc(medicalPeriodLabel(r.duePeriod))}</strong>. Nothing to do until it lands; booking it again would only pay twice.</div>`).join('')}
       <details><summary>Tests (${V1_MED_TESTS.length}) and medicines for your illness (${medsShown.length}) <span title="Estimated effects, not medical advice." aria-label="Information">ⓘ</span></summary>
       <div class="ui-cluster">

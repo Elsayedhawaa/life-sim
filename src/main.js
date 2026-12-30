@@ -52,9 +52,11 @@ import {buyRuralCabin} from './systems/economyEngine.js';
 import { buyParentsHomeGift } from './systems/parentHousing.js';
 import { fundParentRetirement, cancelParentRetirementSupport } from './systems/parentRetirement.js';
 import { takeFamilyLoan, forgiveFamilyLoan, askFamilyForgiveness, signGuarantee, refuseGuarantee, setFamilySupport, pauseFamilySupport, stopFamilySupport, openFamilyMoneyFor } from './systems/familyMoney.js'; /* Weak30-A */
+import { chooseProbateRoute, recordDigitalWishes, recordRecoveryInstruction, recordLetterOfWishes, chooseContestRoute, chooseMissingSearch, traceDormant } from './systems/estateSettlementDepth.js'; /* Weak31-D */
 import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
 import { startFamilyLeave, endFamilyLeave, restoreFullTime, claimChildBenefit } from './systems/parentalLeave.js';
 import { startSecondJob, quitSecondJob, askSecondJobConsent, startSabbatical, endSabbatical, startDownshift, restoreFullTimeHours } from './systems/workPatterns.js'; /* Weak30-C */
+import { enterAcademy, seekContract, signContract, declineOffer, setTrainingLoad, setDopingStance, retireFromSport, startPostCareer, normalizeProSport } from './systems/proSport.js'; /* Weak31-C */
 import { joinUnion, leaveUnion, callStrike, fileTribunalClaim, challengeNonCompete, buyOutNonCompete, requestRemoteWork, endRemoteWork, workFromAbroad, demandWages } from './systems/workplaceRights.js';
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
@@ -100,8 +102,10 @@ import {
   arrangeOverdraft,
   pawnItem,
   redeemPawn,
-  settleRentToOwnEarly
+  settleRentToOwnEarly,
+  setTakafulMotor
 } from './systems/economyEngine.js';
+import { depositHalalSavings, withdrawHalalSavings, setTakafulFamily } from './systems/islamicFinance.js'; /* Weak31-A */
 import { setTransportMode } from './systems/transportMobility.js'; /* weak20-B */
 import {
   enrollInUniversity,
@@ -291,6 +295,7 @@ import {
   renewLease,
   maintainProperty,
   setPropertyInsurance,
+  setPropertyTakaful,
   fixDamage,
   settleDeposit,
   endTenancy,
@@ -388,6 +393,7 @@ import { doCpd, renewLicence, buyMalpracticeCover, applyReinstatement } from './
 import { cureMortgageArrears, agreeMortgageForbearance, agreeRentArrearsPlan, applySocialHousing, acceptSocialHousing, enterShelter, buySharedOwnership, staircaseSharedOwnership } from './systems/housingDistress.js';
 import { applyDebtRelief, buyTravelInsurance, settleFlightDisruption, debtReliefTravelSummary } from './systems/debtReliefTravel.js'; /* Weak28-D */
 import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
+import { careFundingAction } from './systems/careFunding.js'; /* Weak31-B */
 import { ipAction } from './systems/intellectualProperty.js'; /* Weak28-A */
 import { taxAction } from './systems/taxDepth.js'; /* Weak29-A */
 import { tenureAction } from './systems/propertyTenure.js'; /* Weak30-D */
@@ -1621,6 +1627,38 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    /* Weak31-D estate settlement depth: probate route, digital
+       legacy, letter of wishes, contest and missing-heir
+       instructions, dormant tracing. */
+    if (action === 'estate-probate-route') {
+      handleActionResult(chooseProbateRoute(S, btn.dataset.route));
+      return;
+    }
+    if (action === 'estate-digital-social') {
+      handleActionResult(recordDigitalWishes(S, btn.dataset.social));
+      return;
+    }
+    if (action === 'estate-digital-recovery') {
+      handleActionResult(recordRecoveryInstruction(S));
+      return;
+    }
+    if (action === 'estate-letter') {
+      handleActionResult(recordLetterOfWishes(S));
+      return;
+    }
+    if (action === 'estate-contest-choice') {
+      handleActionResult(chooseContestRoute(S, btn.dataset.choice));
+      return;
+    }
+    if (action === 'estate-missing-search') {
+      handleActionResult(chooseMissingSearch(S));
+      return;
+    }
+    if (action === 'estate-dormant-trace') {
+      handleActionResult(traceDormant(S, btn.dataset.id));
+      return;
+    }
+
     /* v2.14 — manager, decisions, buying, branches, exits, cash. */
     if (action === 'biz-hire-manager') {
       const biz = findBusiness(S, btn.dataset.biz);
@@ -1839,6 +1877,28 @@ if (typeof document !== 'undefined') {
 
     if (action === 'join-gamiya') {
       handleActionResult(joinGamiyaCircle(S, btn.dataset.tier || 'standard', btn.dataset.slot || 'early'));
+      return;
+    }
+
+    /* Weak31-A: Islamic finance panel actions. */
+    if (action === 'islamic-savings-deposit') {
+      handleActionResult(depositHalalSavings(S, Number(btn.dataset.amt || 0)));
+      return;
+    }
+    if (action === 'islamic-savings-withdraw') {
+      handleActionResult(withdrawHalalSavings(S));
+      return;
+    }
+    if (action === 'islamic-takaful-family') {
+      handleActionResult(setTakafulFamily(S, btn.dataset.tier || 'standard'));
+      return;
+    }
+    if (action === 'islamic-takaful-motor') {
+      handleActionResult(setTakafulMotor(S, btn.dataset.on === '1'));
+      return;
+    }
+    if (action === 'islamic-takaful-home') {
+      handleActionResult(setPropertyTakaful(S, btn.dataset.id, btn.dataset.on === '1'));
       return;
     }
 
@@ -2211,6 +2271,19 @@ if (typeof document !== 'undefined') {
         : restoreFullTimeHours(S));
       return;
     }
+    if (action === 'pro-sport') {
+      const k = btn.dataset.kind;
+      handleActionResult(
+        k === 'academy' ? enterAcademy(S, btn.dataset.track)
+        : k === 'trial' ? seekContract(S, btn.dataset.track)
+        : k === 'sign' ? signContract(S)
+        : k === 'decline' ? declineOffer(S)
+        : k === 'load' ? setTrainingLoad(S, btn.dataset.load)
+        : k === 'doping' ? setDopingStance(S, normalizeProSport(S).dopingStance === 'clean' ? 'shortcut' : 'clean')
+        : k === 'retire' ? retireFromSport(S)
+        : startPostCareer(S, btn.dataset.post));
+      return;
+    }
     if (action === 'claim-child-benefit') {
       handleActionResult(claimChildBenefit(S));
       return;
@@ -2249,6 +2322,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'preventive') {
       handleActionResult(preventiveAction(S, btn.dataset.kind, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'care-funding') {
+      handleActionResult(careFundingAction(S, btn.dataset.kind));
       return;
     }
 
