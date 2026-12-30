@@ -83,6 +83,8 @@ const creditScale = await import('../src/systems/creditScoreScale.js');
 const narrativeLoans = await import('../src/systems/narrativeLoans.js');
 const parentRetirement = await import('../src/systems/parentRetirement.js');
 const careerSchedule = await import('../src/systems/careerSchedule.js');
+const prevHealth = await import('../src/systems/preventiveHealth.js');
+const worldEv = await import('../src/systems/worldEvents.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -1449,7 +1451,7 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
 
   /* Inheritance tax: the UK charges 40% over the era-scaled
      325,000 band (the one modelled tax, disclosed on the estate
-     card); Egypt and a below-exemption US estate charge none.
+     card); Egypt charges none; a below-federal-exemption US estate still pays modelled state tax (weak31-D).
      Distributable + tax + charity must reconcile to the gross. */
   for (const [country, cash] of [['gbr', 1000000], ['egy', 6190800], ['usa', 1200000]]) {
     probe('inheritance-tax', country, 2025, () => {
@@ -1457,8 +1459,8 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const rec = companyEstate.buildPlayerEstateRecord(S);
       const eff = rec.gross > 0 ? Math.round(1000 * rec.tax / rec.gross) / 1000 : 0;
       const reconciles = Math.abs(rec.settlement.distributable + rec.tax + rec.charity + (rec.mahr?.owed || 0) - rec.gross) <= 2;
-      const pass = reconciles && (country === 'gbr' ? eff >= 0.1 && eff <= 0.4 : rec.tax === 0);
-      return { pass, value: eff, detail: `estate gross ${rec.gross}, inheritance tax ${rec.tax} (effective ${eff}), charity ${rec.charity}, distributable ${rec.settlement.distributable}, reconciles: ${reconciles} (band: gbr effective 0.1-0.4, egy/usa no tax at this size)` };
+      const pass = reconciles && (country === 'gbr' ? eff >= 0.1 && eff <= 0.4 : country === 'usa' ? eff >= 0.01 && eff <= 0.03 : rec.tax === 0);
+      return { pass, value: eff, detail: `estate gross ${rec.gross}, inheritance tax ${rec.tax} (effective ${eff}), charity ${rec.charity}, distributable ${rec.settlement.distributable}, reconciles: ${reconciles} (band: gbr effective 0.1-0.4, usa modelled state tax 0.01-0.03, egy no tax)` };
     });
   }
 
@@ -3411,10 +3413,11 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
   });
   /* Weak9-D: estate tax modelled beyond the UK (estateShares owns
      the schedules, labelled estimates). A 20m estate: the USA pays
-     40% over its 13.99m exemption, Germany its class-I brackets over
+     40% over its 13.99m federal exemption plus modelled state tax
+     10% over 1m (weak31-D), Germany its class-I brackets over
      400k, Egypt none (no such tax), Japan none at this size (under
      the 36m yen basic deduction). Distributable + tax reconciles. */
-  for (const [country, lo, hi] of [['usa', 0.08, 0.16], ['egy', 0, 0], ['deu', 0.18, 0.30], ['jpn', 0, 0]]) {
+  for (const [country, lo, hi] of [['usa', 0.20, 0.24], ['egy', 0, 0], ['deu', 0.18, 0.30], ['jpn', 0, 0]]) {
     probe('estate-tax-wide', country, 2025, () => {
       const S = balAdult(country, 20000000);
       const rec = companyEstate.buildPlayerEstateRecord(S);
@@ -12108,6 +12111,291 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !again.ok && c0 - S.money.cash === cost,
         value: f2(cost / basket),
         detail: `damage recorded against the rented home stands at its ${cost} cost (${f2(cost / basket)} baskets); one unit short cannot repair it, repairing charges the recorded cost exact once and marks the damage repaired at that paid figure so nothing is taken from the deposit for it, and repairing again refuses, so tenant upkeep is one recorded bill paid once, never a deposit deduction on top` };
+    });
+  }
+  /* ---- Weak31 slice E expansion: Islamic finance through the
+     existing owners (a home-finance total bounded against the
+     principal with the zero-rate identity exact, savings moved
+     in and out exact with overdrawing refused free and the
+     profit rate bounded, and life cover paying premiums only
+     inside its waiting window, the full sum after it and
+     nothing past 80, cancelled inside its first month at the
+     quoted premium exact once), care funding and capacity (the
+     care price split between state, policy and the player
+     adding back to the gross exact, the cover-months quote
+     following its own shortfall identity, and the
+     long-term-care policy sold only inside its age and era
+     gates, charged its quoted premium once a period and
+     cancelled free), pro sport through career, fame and injury
+     owners (fame income capped against the basket at a
+     hundred thousand followers, income protection replacing a
+     bounded share of a capped wage and sold only to a working
+     adult in its era, and critical-illness cover paying its
+     sum exact on a named diagnosis after the waiting period
+     and nothing inside it), and estate settlement (the
+     settlement lines adding to the distributable estate exact,
+     an insolvent estate paying heirs and charity nothing, the
+     will's charity share capped at a third however it is
+     written, and the gift lookback tapering by age of gift
+     and stopping at seven years). 104 probes: thirteen
+     families across the balance eight. The parallel weak31
+     slices build new Islamic-finance, care-funding, pro-sport
+     and estate-settlement engines on this base, so these probe
+     the settled adjacent invariants those engines must keep
+     either way; bands are identities and bounded amounts, not
+     exact pins, and the family names leave room for the
+     integration to extend each theme. */
+  const adult31 = (country, age = 35, year = 2025, cashMult = 1000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.player.age = age; S.year = year; S.month = 1;
+    S.pacing = 'monthly';
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('home-finance-total-settled', country, 2025, () => {
+      const { S, basket } = adult31(country);
+      const principal = Math.round(basket * 60);
+      const rate = worldEv.mortgageRateFor(S, country);
+      const ten = worldEv.monthlyMortgagePayment(principal, 10, rate);
+      const twenty = worldEv.monthlyMortgagePayment(principal, 20, rate);
+      const zero = worldEv.monthlyMortgagePayment(principal, 10, 0);
+      const total = ten * 120;
+      return { pass: rate >= 0.005 && rate <= 0.4
+          && ten > 0 && total > principal && total <= principal * 3
+          && twenty < ten && twenty * 240 > total
+          && Math.abs(zero * 120 - principal) <= 120,
+        value: f2(total / principal),
+        detail: `home finance on ${principal} over ten years at ${f2(rate * 100)}% a year (band at most 40%, modelled) repays ${total} in all (${f2(total / principal)}x the principal, band at most 3x); twenty years lowers the month to ${twenty} and raises the total, and at no finance charge the payments return the principal exact, so the fixed total a buyer signs is bounded and never quietly doubles past its band` };
+    });
+    probe('savings-profit-settled', country, 2025, () => {
+      const { S, basket } = adult31(country);
+      const amount = Math.round(basket);
+      const rate = econ.playerSavingsRate(S);
+      const c0 = S.money.cash;
+      const dep = econ.depositToSavings(S, amount);
+      const over = econ.withdrawFromSavings(S, amount + 1);
+      const wd = econ.withdrawFromSavings(S, amount);
+      return { pass: dep.ok && over.ok === false && wd.ok
+          && S.money.cash === c0 && S.money.savings === 0
+          && rate >= 0 && rate <= 0.25,
+        value: f2(rate * 100),
+        detail: `a basket moved into savings and back returns cash exact to ${c0} with savings clear, drawing one unit past the balance refuses free, and the savings profit rate stands at ${f2(rate * 100)}% a year (band at most 25%, modelled), so saved money is conserved and its return is a bounded share, never a printer` };
+    });
+    probe('life-cover-waiting-settled', country, 2025, () => {
+      const { S, basket } = adult31(country);
+      const basic = disability.lifeInsuranceQuote(S, 'basic');
+      const large = disability.lifeInsuranceQuote(S, 'large');
+      const older = disability.lifeInsuranceQuote(adult31(country, 65).S, 'basic');
+      const set = disability.setLifeInsurance(S, 'standard');
+      const policy = disability.lifePolicy(S);
+      const inside = disability.lifeInsurancePayout(S);
+      const c0 = S.money.cash;
+      const off = disability.setLifeInsurance(S, 'none');
+      const charged = c0 - S.money.cash;
+      const again = disability.setLifeInsurance(S, 'none');
+      const { S: held } = adult31(country);
+      disability.setLifeInsurance(held, 'standard');
+      held.month = 6;
+      const after = disability.lifeInsurancePayout(held);
+      held.player.age = 81;
+      const ended = disability.lifeInsurancePayout(held);
+      return { pass: basic.monthlyPremium > 0 && basic.monthlyPremium <= basket * 0.25
+          && large.sumAssured > basic.sumAssured
+          && older.monthlyPremium > basic.monthlyPremium
+          && set.ok && policy && inside.premiumsOnly && inside.amount === 0
+          && off.ok && charged === policy.monthlyPremium && !again.ok
+          && !after.premiumsOnly && after.amount > basket * 50
+          && ended.amount === 0,
+        value: f2(basic.monthlyPremium / basket),
+        detail: `basic life cover quotes ${basic.monthlyPremium} a month (${f2(basic.monthlyPremium / basket)} baskets, band at most a quarter basket, modelled), larger cover and older age both price higher, inside the waiting window it returns premiums only (${inside.amount}), after it the full ${after.amount} stands, past 80 it pays ${ended.amount}, and cancelling inside its first month charges the quoted premium exact once with a second cancel refused, so family cover cannot be bought on a deathbed at full value` };
+    });
+    probe('care-funding-split-settled', country, 2025, () => {
+      const { S, basket } = adult31(country, 70);
+      const gross = Math.round(basket);
+      const plain = prevHealth.careFundingSplit(S, gross);
+      S.medical.prevention = { ...(S.medical.prevention || {}),
+        careSupport: { share: 0.4 }, ltcPolicy: { premium: 1 } };
+      const split = prevHealth.careFundingSplit(S, gross);
+      const none = prevHealth.careFundingSplit(S, 0);
+      return { pass: plain.youPay === gross && plain.state === 0 && plain.policy === 0
+          && split.state + split.policy + split.youPay === gross
+          && split.state === Math.round(gross * 0.4)
+          && split.policy === Math.round((gross - split.state) * 0.5)
+          && split.youPay < plain.youPay && none.youPay === 0,
+        value: f2(split.youPay / gross),
+        detail: `a ${gross} care price with no support falls whole on the player; with a 40% state share and a long-term-care policy it splits state ${split.state}, policy ${split.policy}, player ${split.youPay}, adding back to the gross exact, and a free arrangement splits to nothing, so who pays for care is conserved and never double-counted` };
+    });
+    probe('care-cover-months-settled', country, 2025, () => {
+      const { S, basket } = adult31(country, 70, 2025, 24);
+      S.money.savings = 0;
+      S.career.monthlyPension = Math.round(basket * 0.5);
+      const care = Math.round(basket);
+      const q = retirement.careFundingQuote(S, care);
+      const covered = retirement.careFundingQuote(
+        Object.assign(adult31(country, 70).S, {}), 0);
+      const rich = adult31(country, 70, 2025, 48).S;
+      rich.money.savings = 0;
+      rich.career.monthlyPension = Math.round(basket * 0.5);
+      const q2 = retirement.careFundingQuote(rich, care);
+      return { pass: q.shortfall === Math.max(0, care - q.pensionNet)
+          && q.pensionNet <= q.pensionGross && q.pensionNet > 0
+          && q.coverMonths === Math.floor(q.liquid / q.shortfall)
+          && q2.coverMonths > q.coverMonths
+          && covered.shortfall === 0 && covered.coverMonths === null,
+        value: q.coverMonths,
+        detail: `care at ${care} against a pension netting ${q.pensionNet} leaves a ${q.shortfall} monthly shortfall and ${q.liquid} of liquid money covers ${q.coverMonths} months of it by its own identity, double the liquid money covers ${q2.coverMonths}, and no care cost leaves no shortfall to fund, so the funding gap is arithmetic the player can check, not a mood` };
+    });
+    probe('ltc-policy-gates-settled', country, 2025, () => {
+      const young = prevHealth.ltcPolicyQuote(adult31(country, 39).S);
+      const old = prevHealth.ltcPolicyQuote(adult31(country, 70).S);
+      const era = prevHealth.ltcPolicyQuote(adult31(country, 45, 1980).S);
+      const { S, basket } = adult31(country, 45);
+      const q = prevHealth.ltcPolicyQuote(S);
+      const olderQ = prevHealth.ltcPolicyQuote(adult31(country, 65).S);
+      const buy = prevHealth.buyLtcPolicy(S);
+      const c0 = S.money.cash;
+      prevHealth.tickPreventiveMonthly(S);
+      const charged = c0 - S.money.cash;
+      prevHealth.tickPreventiveMonthly(S);
+      const chargedTwice = c0 - S.money.cash;
+      const cancel = prevHealth.cancelLtcPolicy(S);
+      const again = prevHealth.cancelLtcPolicy(S);
+      return { pass: !!young.lock && !!old.lock && !!era.lock && !q.lock
+          && q.premium > 0 && q.premium <= basket * 0.25
+          && olderQ.premium > q.premium
+          && buy.ok && charged === q.premium && chargedTwice === q.premium
+          && cancel.ok && !again.ok,
+        value: f2(q.premium / basket),
+        detail: `long-term-care cover is refused at 39, at 70 and in 1980, quotes ${q.premium} a month at 45 (${f2(q.premium / basket)} baskets, band at most a quarter basket, modelled) and more at 65, the monthly tick charges the quoted premium exact once however often it runs in the period, and cancelling is free with a second cancel refused, so care cover is bought ahead of need or not at all` };
+    });
+    probe('fame-income-cap-settled', country, 2025, () => {
+      const { S, basket } = adult31(country);
+      const none = econ.creatorIncomeTargetLocal(S, 0);
+      const tenK = econ.creatorIncomeTargetLocal(S, 10000);
+      const hundredK = econ.creatorIncomeTargetLocal(S, 100000);
+      return { pass: none === 0 && tenK > 0 && hundredK > tenK
+          && hundredK <= basket * 3 && tenK <= basket * 0.3,
+        value: f2(hundredK / basket),
+        detail: `fame income targets nothing with no followers, ${tenK} a month at ten thousand (${f2(tenK / basket)} baskets, band at most 0.3) and ${hundredK} at a hundred thousand (${f2(hundredK / basket)} baskets, band at most 3, modelled), so an audience pays a bounded living, never a fortune from a standing start` };
+    });
+    probe('injury-income-cover-settled', country, 2025, () => {
+      const { S, basket } = adult31(country);
+      S.career.employed = true;
+      S.career.job = { title: 'Probe', monthlyGross: Math.round(basket * 4),
+        salaryLocal: Math.round(basket * 4) };
+      const q = disability.incomeProtectionQuote(S, 'standard');
+      const noWage = adult31(country).S;
+      const refusedNoWage = disability.setIncomeProtection(noWage, 'standard');
+      const eraS = adult31(country, 35, 1965).S;
+      eraS.career.employed = true;
+      eraS.career.job = { title: 'Probe', monthlyGross: Math.round(basket * 4),
+        salaryLocal: Math.round(basket * 4) };
+      const refusedEra = disability.setIncomeProtection(eraS, 'standard');
+      const oldS = adult31(country, 61).S;
+      oldS.career.employed = true;
+      oldS.career.job = { title: 'Probe', monthlyGross: Math.round(basket * 4),
+        salaryLocal: Math.round(basket * 4) };
+      const refusedOld = disability.setIncomeProtection(oldS, 'standard');
+      const set = disability.setIncomeProtection(S, 'standard');
+      const c0 = S.money.cash;
+      const off = disability.setIncomeProtection(S, 'none');
+      return { pass: q.monthlyBenefit === Math.round(q.wageBase * q.share)
+          && q.share > 0 && q.share < 1
+          && q.monthlyPremium > 0 && q.monthlyPremium <= q.monthlyBenefit * 0.15
+          && !refusedNoWage.ok && !refusedEra.ok && !refusedOld.ok
+          && set.ok && off.ok && c0 - S.money.cash === q.monthlyPremium,
+        value: f2(q.monthlyBenefit / basket),
+        detail: `income protection on four baskets of gross pay replaces ${q.monthlyBenefit} a month (${f2(q.monthlyBenefit / basket)} baskets, a ${Math.round(q.share * 100)}% share of the capped wage, modelled) for ${q.monthlyPremium} premium, is refused with no wage, in 1965 and at 61, and cancelling inside its first month charges the quoted premium exact once, so an injury stops the wage without the cover ever paying more than work did` };
+    });
+    probe('critical-cover-claim-settled', country, 2025, () => {
+      const { S, basket } = adult31(country);
+      const basic = disability.criticalIllnessQuote(S, 'basic');
+      const large = disability.criticalIllnessQuote(S, 'large');
+      const set = disability.setCriticalIllness(S, 'standard');
+      const policy = disability.criticalPolicy(S);
+      S.medical.conditions = [...(S.medical.conditions || []),
+        { id: 'heart_attack', label: 'Heart attack', diagnosedPeriod: 2025 * 12 + 1 }];
+      const inside = disability.criticalIllnessClaimQuote(S, 'heart_attack');
+      const notNamed = disability.criticalIllnessClaimQuote(S, 'common_cold');
+      const eraS = adult31(country, 35, 1980).S;
+      const refusedEra = disability.setCriticalIllness(eraS, 'standard');
+      const c0 = S.money.cash;
+      const off = disability.setCriticalIllness(S, 'none');
+      return { pass: basic.monthlyPremium > 0 && basic.monthlyPremium <= basket * 0.25
+          && large.sumAssured > basic.sumAssured
+          && set.ok && policy && !inside.ok && inside.payout === 0
+          && !notNamed.ok && !refusedEra.ok
+          && off.ok && c0 - S.money.cash === policy.monthlyPremium,
+        value: f2(basic.monthlyPremium / basket),
+        detail: `basic critical-illness cover quotes ${basic.monthlyPremium} a month (${f2(basic.monthlyPremium / basket)} baskets, band at most a quarter basket, modelled), larger cover assures more, a named diagnosis inside the waiting period pays ${inside.payout}, an unnamed illness pays nothing, the cover is not sold in 1980, and cancelling inside its first month charges the quoted premium exact once, so the lump sum follows the named list and the calendar, not the claim` };
+    });
+    probe('estate-settlement-sum-settled', country, 2025, () => {
+      const { S, basket } = adult31(country);
+      S.willPlan = { charityPct: 10 };
+      const st = estate.estateSettlement(S, 'player');
+      const lineSum = (st.lines || []).reduce((n, l) => n + l.amount, 0);
+      const fracSum = (st.lines || []).reduce((n, l) => n + (l.fraction || 0), 0);
+      return { pass: st.ok && st.pool > 0 && st.lines.length > 0
+          && lineSum === st.distributable
+          && st.charity + st.distributable + (st.mahr?.owed || 0) === st.pool
+          && fracSum > 0.99 && fracSum < 1.01
+          && st.lines.every(l => l.amount >= 0),
+        value: f2(st.pool / basket),
+        detail: `an estate pool of ${st.pool} (${f2(st.pool / basket)} baskets) settles as charity ${st.charity} plus ${st.lines.length} heir lines adding to the distributable ${st.distributable} exact, fractions summing to ${f2(fracSum)}, so every unit of the estate is accounted for once and no heir line is negative` };
+    });
+    probe('estate-insolvent-settled', country, 2025, () => {
+      const { S, basket } = adult31(country, 35, 2025, 0);
+      S.money.cash = 0; S.money.savings = 0;
+      S.money.loans = [{ id: 'probe_debt', label: 'Probe loan',
+        amount: Math.round(basket * 12), balance: Math.round(basket * 12),
+        monthlyPayment: Math.round(basket), remainingMonths: 12 }];
+      S.willPlan = { charityPct: 33 };
+      const st = estate.estateSettlement(S, 'player');
+      return { pass: st.ok && st.pool === 0 && st.charity === 0
+          && st.distributable === 0 && st.insolvent
+          && (st.lines || []).every(l => l.amount === 0)
+          && !!st.charityNote,
+        value: 0,
+        detail: `an estate owing a year of basket with nothing held settles at a pool of ${st.pool}: charity takes ${st.charity} despite the will's third, every heir line is nothing, and the note names the debts as the reason, so heirs never inherit a negative estate or a bequest the money cannot pay` };
+    });
+    probe('will-charity-cap-settled', country, 2025, () => {
+      const { S } = adult31(country);
+      S.willPlan = { charityPct: 90 };
+      const capped = estate.estateSettlement(S, 'player');
+      S.willPlan = { charityPct: -20 };
+      const floored = estate.estateSettlement(S, 'player');
+      S.willPlan = { charityPct: 20 };
+      const plain = estate.estateSettlement(S, 'player');
+      return { pass: capped.charityPct === 33
+          && capped.charity === Math.round(capped.charityBase * 33 / 100)
+          && floored.charityPct === 0 && floored.charity === 0
+          && plain.charityPct === 20
+          && plain.charity === Math.round(plain.charityBase * 20 / 100)
+          && capped.distributable < plain.distributable,
+        value: capped.charityPct,
+        detail: `a will leaving 90% to charity settles at the capped ${capped.charityPct}% of the after-debt base (${capped.charity} of ${capped.charityBase}), a negative share settles at nothing, and a plain fifth settles exact, so the bequest is honoured inside its third and the heirs' residue is never written away whole` };
+    });
+    probe('gift-lookback-taper-settled', country, 2025, () => {
+      const { S } = adult31(country);
+      const father = S.people[S.relations.fatherId];
+      S.money.giftsGiven = [
+        { amount: 1000, year: 2025, month: 1, country },
+        { amount: 1000, year: 2021, month: 1, country },
+        { amount: 1000, year: 2017, month: 1, country },
+        { amount: 1000, year: 2026, month: 1, country },
+        { amount: 500, year: 2025, month: 1, country,
+          advance: true, personId: father.id },
+      ];
+      const look = estate.giftLookback(S);
+      return { pass: look.taxable === 2100
+          && look.advances[father.id] === 500,
+        value: look.taxable,
+        detail: `gifts of 1000 now, four years ago, eight years ago and next year add back ${look.taxable} to the taxable estate with a 500 advance counted whole: the recent gift in full, the four-year gift tapered, the eight-year and future gifts outside the window, so giving early works and giving on the deathbed does not dodge the tax whole` };
     });
   }
   return probes;

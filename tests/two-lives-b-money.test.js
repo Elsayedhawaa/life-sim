@@ -60,7 +60,10 @@ function adult(country = 'deu', seed = 7) {
   S.money.goldGrams21k = 0; S.investments = [{ valueLocal: 10000 }];
   S.money.loans = [{ id: 'l1', label: 'Loan', balance: 30000, country: 'uae' }];
   const z = computeZakatDueLocal(S);
-  assert.deepEqual(z.basis, { cash: 200000, savings: 50000, certificates: 40000, gold: 0, investments: 10000 });
+  /* Weak31-A: profit-share (Islamic) savings join the zakat basis;
+     none held here, so the exact shape carries islamicSavings: 0 and
+     the zakatable total below is unchanged. */
+  assert.deepEqual(z.basis, { cash: 200000, savings: 50000, islamicSavings: 0, certificates: 40000, gold: 0, investments: 10000 });
   assert.equal(z.debts, 30000);
   assert.equal(z.zakatable, 270000);
   assert.equal(z.due, 6750);
