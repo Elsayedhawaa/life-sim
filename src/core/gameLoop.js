@@ -46,6 +46,7 @@ import { restoreKeysScene, restoreHomeScene, districtPpmFor } from '../systems/f
 import { offerJobRecordRepair, restoreJobRecordRepairScene } from '../systems/jobRecordRepair.js';
 import { tickFamilyFortuneYearly, tickFamilyFortuneMonthly } from '../systems/familyFortune.js';
 import { settleHouseholdMonth, settleChildAllowanceYear, tickAssetsAnnually, redenominateTurkishLiraAt2005, migrateTurLiraOldUnits } from '../systems/economyEngine.js';
+import { tickProSportYear } from '../systems/proSport.js'; /* Weak31-C */
 import { migrateEgyptDistrictRentV760, migratePremisesValueNative } from '../systems/businessPremises.js';
 import { tickCompaniesMonthly, findOrCreateCompany } from '../systems/npcCompanies.js';
 import { tickWorld } from '../systems/worldRoster.js';
@@ -864,6 +865,7 @@ export function advanceSingleTurn(S) {
     tickHealthAndMortalityYearly(S);
     tickFamilyFortuneYearly(S); /* v2.21 — childhood years also revalue the fortune and fund the trust */
     settleChildAllowanceYear(S); // v2.7: named pocket money from parents (ages 6–17)
+    tickProSportYear(S); /* Weak31-C: academy year settles on the yearly childhood turn */
     tickJail(S, 12); /* weak23-D: a minor's sentence serves inside childhood, not at 18 */
     tickLegalRecord(S);
     tickLegalCases(S);

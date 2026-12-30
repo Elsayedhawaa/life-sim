@@ -59,6 +59,7 @@ import { specType, specHouseholds, SHOP_TRADES, districtStanding, PERMIT_MODEL, 
 import { setPropertyValueLocal } from './propertyValue.js';
 import { closePlayerLease } from './playerTenancy.js';
 import { propertyGainQuote, settleCapitalGain } from './taxDepth.js'; /* Weak29-A */
+import { islamicOpen, islamicLockWords, takafulContributionFor, takafulHomeWords } from './islamicFinance.js'; /* Weak31-A */
 import {
   evictionLawFor, leaseNoticeMonthsFor, rentRaiseCapPct, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
 } from '../data/propertyLandlordData.js';
@@ -246,8 +247,23 @@ export function propertyChargesForMonth(S, prop) {
        Cover always costs something, and full always costs more
        than basic, by at least one whole unit a month. */
     premiumLocal = Math.max(ins.cover === 'full' ? 2 : 1, premiumLocal);
+    /* Weak31-A: home takaful is this same full cover through a pool;
+       the charge is the contribution (premium plus the modelled
+       wakala loading), one line, never premium and contribution. */
+    if (ins.takaful) premiumLocal = takafulContributionFor(premiumLocal);
   }
-  return { taxLocal, premiumLocal, cover: ins.cover, taxRate };
+  return { taxLocal, premiumLocal, cover: ins.cover, taxRate, takaful: !!ins.takaful };
+}
+/* Weak31-A: the conventional premium for a named cover level on this
+   home, read without changing the cover held — the base the takaful
+   contribution is quoted from, even when no cover stands yet. */
+export function propertyCoverPremiumLocal(S, prop, cover) {
+  const ins = normalizePropertyInsurance(S, prop);
+  const heldCover = ins.cover, heldTakaful = ins.takaful;
+  ins.cover = cover; ins.takaful = false;
+  const premium = propertyChargesForMonth(S, prop).premiumLocal;
+  ins.cover = heldCover; ins.takaful = heldTakaful;
+  return premium;
 }
 export function setPropertyInsurance(S, propId, cover) {
   ensureExtendedState(S);
@@ -312,6 +328,9 @@ export function setPropertyInsurance(S, propId, cover) {
       heldPremiumNote = ` The premium for the month ${HOME_COVER[ins.cover].label.toLowerCase()} was held, ${formatMoney(due, S.country)}, is charged now.`;
     }
   }
+  /* Weak31-A: choosing conventional cover by hand ends home takaful
+     on this home; the two never bill together. */
+  if (ins.takaful && cover !== 'full') ins.takaful = false;
   ins.cover = cover;
   ins.sinceYear = S.year; ins.sinceMonth = S.month; ins.lapsed = false;
   ins.migratedFromFlat = false;
@@ -338,6 +357,55 @@ export function setPropertyInsurance(S, propId, cover) {
     ? `Insurance cancelled on ${prop.name}. New damage there is now your bill alone.${heldPremiumNote}${openNote}`
     : `${HOME_COVER[cover].label} on ${prop.name}: ${formatMoney(q.premiumLocal, S.country)} a month. It pays ${Math.round(HOME_COVER[cover].paysShare * 100)}% of a proper repair when something breaks (not damage your tenant caused).${riskNote}${heldPremiumNote}${openNote}`;
   recordJournal(S, msg, 'housing');
+  return { ok: true, msg };
+}
+/* Weak31-A: home takaful on/off for one home. On means full cover
+   through the pool on this home's existing cover record: claim share
+   and excess are full cover's, the monthly charge becomes the
+   contribution, and a claim-free year can return surplus in
+   December (islamicFinance tick). Off keeps conventional full cover
+   until changed; cancelling inside the month it started charges
+   that month, the weak12-B rule. */
+export function setPropertyTakaful(S, propId, on) {
+  ensureExtendedState(S);
+  const prop = findPropertyOrUnit(S, propId);
+  if (!prop) return { ok: false, msg: 'Property not found.' };
+  if (Array.isArray(prop.units) && prop.units.length)
+    return { ok: false, msg: `Home takaful on ${prop.name} is chosen per flat. Open a flat's row and choose it there. Nothing was sold and no contribution is charged.` };
+  const ins = normalizePropertyInsurance(S, prop);
+  if (!on) {
+    if (!ins.takaful) return { ok: false, msg: `${prop.name} holds no home takaful to cancel.` };
+    const monthIdx = S.year * 12 + S.month;
+    let note = '';
+    if (Number(ins.takafulSinceIdx) === monthIdx && Number(ins.lastPremiumIdx || 0) < monthIdx) {
+      const due = propertyChargesForMonth(S, prop).premiumLocal;
+      if (due > 0) {
+        walletMove(S, -due, `Home takaful contribution for the month cover was held: ${prop.name}`, 'housing');
+        ins.premiumsPaidLocal = (Number(ins.premiumsPaidLocal) || 0) + due;
+        ins.paidThroughIdx = monthIdx;
+        ins.lastPremiumIdx = monthIdx;
+        ins.lastPremiumPaidLocal = due;
+        note = ` The contribution for the month cover was held, ${formatMoney(due, S.country)}, is charged now.`;
+      }
+    }
+    ins.takaful = false;
+    recordJournal(S, `Cancelled home takaful on ${prop.name} (modelled). Conventional full cover stays on until you change it.${note}`, 'housing');
+    return { ok: true, msg: `Home takaful on ${prop.name}: off.${note}` };
+  }
+  if (!islamicOpen(S)) return { ok: false, msg: islamicLockWords(S) };
+  if (S.player.age < 18) return { ok: false, msg: 'Adults 18+ only.' };
+  if (ins.takaful) return { ok: false, msg: `${prop.name} already has home takaful (modelled).` };
+  const raised = ins.cover !== 'full';
+  const set = setPropertyInsurance(S, propId, 'full');
+  if (!set.ok && raised) return set;
+  const ins2 = normalizePropertyInsurance(S, prop);
+  ins2.takaful = true;
+  ins2.takafulSinceIdx = S.year * 12 + S.month;
+  ins2.contributionsThisYear = 0;
+  ins2.contributionsYear = S.year;
+  const base = propertyCoverPremiumLocal(S, prop, 'full');
+  const msg = takafulHomeWords(S, base);
+  recordJournal(S, `Joined home takaful on ${prop.name} (modelled): full cover through the pool for ${formatMoney(propertyChargesForMonth(S, prop).premiumLocal, S.country)} a month.`, 'housing');
   return { ok: true, msg };
 }
 /* What the insurer pays toward a proper fix of this damage, in the
@@ -393,7 +461,8 @@ export function insuranceClaimWords(S, prop, dmg) {
       return `Cover had lapsed when this happened, so insurance pays nothing and a proper fix is your bill in full.`;
     return '';
   }
-  return `${b.coverLabel} pays ${b.sharePct}% after the first ${formatMoney(b.excessLocal, S.country)} you pay yourself (the excess): insurance pays ${formatMoney(b.claimLocal, S.country)}, you pay ${formatMoney(b.yourShareLocal, S.country)}.`;
+  const payer = prop?.insurance?.takaful ? 'the takaful pool pays' : 'insurance pays';
+  return `${b.coverLabel} pays ${b.sharePct}% after the first ${formatMoney(b.excessLocal, S.country)} you pay yourself (the excess): ${payer} ${formatMoney(b.claimLocal, S.country)}, you pay ${formatMoney(b.yourShareLocal, S.country)}.`;
 }
 
 /* ------------------------------------------------------------------ *

@@ -23,6 +23,7 @@ import { salaryCauseRows } from '../systems/causeChains.js';
 import { salaryNetFor } from '../systems/moneyTruth.js';
 import { standingSummary } from '../systems/professionalStanding.js';
 import { workPatternsStanding, SAB_PURPOSES, sabbaticalQuote, workPatternRule } from '../systems/workPatterns.js'; /* Weak30-C */
+import { proSportStanding, PRO_SPORT_LEVEL_WORDS, POST_CAREER_KINDS } from '../systems/proSport.js'; /* Weak31-C */
 import { lockReason } from './lockReason.js';
 import { sectorIconHtml } from './jobIcons.js'; import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
 
@@ -572,4 +573,70 @@ export function renderRetirementCardHtml(S) { /* Weak21-D decisions via retireme
         const statePart = Math.max(0, Math.min(total, Number(S.career.statePensionMonthly) || 0));
         const pot = Math.max(0, total - statePart);
         return 'Next pension: '+esc(formatMoney(total,S.country))+'/mo before income tax'+(pot>0?`<br><span class="muted">${esc(formatMoney(statePart,S.country))} from the state and ${esc(formatMoney(pot,S.country))} from your pot</span>`:''); })():(S.country==='usa'?'State pension: age 62 · 40 credits':'Pension depends on work history')}</p>${!S.career.retired && !early?.eligible?'<button class="btn" data-action="retire">Retire</button>':''}${retirementDecisionsHtml(S, esc, early)}</div>`;
+}
+
+/* Weak31-C: professional sport panel. Every button prints the quote
+   figure behind it; a blocked road prints its reason in the standing
+   line instead of a dead button. Reachable from the Work tab and,
+   for academy ages, the Life tab hobbies fold. */
+export function renderProSportHtml(S) {
+  const st = proSportStanding(S);
+  const money = v => esc(formatMoney(Math.round(v), S.country));
+  const btn = (kind, label, extra = '') =>
+    `<button class="btn btn-sm" data-action="pro-sport" data-kind="${kind}" ${extra}>${esc(label)}</button>`;
+  const p = st.record;
+  let body = '';
+  if (p && st.track) {
+    const stageWord = { academy: 'in the academy', contract: 'under contract',
+      free_agent: 'a free agent', released: 'released', retired: 'retired' }[st.stage] || st.stage;
+    body += `<div class="muted ui-mt-1">${esc(st.track.label)}: ${esc(stageWord)}${st.contract ? ` at ${esc(PRO_SPORT_LEVEL_WORDS[st.contract.level])} level, ${money(st.contract.monthlyGross)} gross a month, ${st.contract.monthsLeft} month${st.contract.monthsLeft === 1 ? '' : 's'} left, agent ${st.contract.agentPct}%` : ''}${p.banMonthsLeft > 0 ? `, banned for ${p.banMonthsLeft} more months` : ''}. Form ${Math.round(p.form || 0)}/100, talent reads ${p.talent >= 84 ? 'rare' : p.talent >= 72 ? 'strong' : p.talent >= 60 ? 'useful' : 'ordinary'}, clean record ${p.cleanMonths || 0} months${p.bans ? `, ${p.bans} ban${p.bans === 1 ? '' : 's'} on record` : ''}, transition fund ${money(p.transitionFund || 0)} (modelled).</div>`;
+    if (st.offer) {
+      body += `<div class="muted ui-mt-1">${esc(st.offer.line)}</div>`
+        + `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+        + btn('sign', `Sign: ${PRO_SPORT_LEVEL_WORDS[st.offer.level]} ${st.track.label.toLowerCase()} · ${formatMoney(st.offer.netMonthly, S.country)} a month in hand${st.offer.bonusNet > 0 ? ` · bonus ${formatMoney(st.offer.bonusNet, S.country)} lands` : ''}`)
+        + btn('decline', 'Decline the offer') + `</div>`;
+    }
+    if (['academy', 'contract', 'free_agent'].includes(st.stage) && !(p.banMonthsLeft > 0)) {
+      body += `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+        + ['light', 'normal', 'hard'].map(l => btn('load',
+            `${l === 'hard' ? 'Hard training · injury risk up' : l === 'light' ? 'Light training' : 'Normal training'}${p.trainingLoad === l ? ' · current' : ''}`,
+            `data-load="${l}"`)).join('')
+        + (p.dopingStance === 'clean'
+          ? btn('doping', 'Take a banned shortcut · form up, ban and clawback if caught')
+          : btn('doping', 'Stop the shortcut and go clean'))
+        + (st.stage !== 'academy' ? btn('retire', 'Retire from the sport') : '')
+        + `</div>`;
+    }
+  }
+  if (st.academyOffers.length) {
+    body += st.academyOffers.map(q =>
+      `<div class="muted ui-mt-1">${esc(q.line)}</div>`).join('')
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+      + st.academyOffers.map(q => btn('academy',
+          `Trial: ${q.track} academy · ${formatMoney(q.trialFee, S.country)} fee · then ${formatMoney(q.trainingMonthly, S.country)} a month`,
+          `data-track="${q.track}"`)).join('') + `</div>`;
+  }
+  if (st.trialQuotes.length && !st.offer) {
+    body += st.trialQuotes.map(q =>
+      `<div class="muted ui-mt-1">${esc(q.line)}</div>`).join('')
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+      + st.trialQuotes.map(q => btn('trial',
+          `Contract trial: ${q.track} · ${formatMoney(q.trialFee, S.country)} fee`,
+          `data-track="${q.track}"`)).join('') + `</div>`;
+  }
+  if (st.postCareerQuotes.length) {
+    body += st.postCareerQuotes.map(q => q.ok
+      ? `<div class="muted ui-mt-1">${esc(q.line)}</div>`
+      : `<div class="muted ui-mt-1">${esc(POST_CAREER_KINDS[q.kind].label)}: ${esc(q.block)}</div>`).join('')
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+      + st.postCareerQuotes.filter(q => q.ok).map(q => btn('post',
+          `${POST_CAREER_KINDS[q.kind].label} · licence ${formatMoney(q.fee, S.country)} · ${formatMoney(q.netMonthly, S.country)} a month after tax`,
+          `data-post="${q.kind}"`)).join('') + `</div>`;
+  }
+  if (p?.postCareer) {
+    body += `<div class="muted ui-mt-1">Post-career: ${esc(POST_CAREER_KINDS[p.postCareer.kind].label.toLowerCase())}, ${money(p.postCareer.monthlyGross)} gross a month, taxed monthly (modelled)${p.transitionMonthsLeft > 0 ? `, plus transition fund ${money(p.transitionMonthly)} gross a month for ${p.transitionMonthsLeft} more months` : ''}.</div>`;
+  }
+  if (!body) return '';
+  const open = st.offer || st.contract || (p && p.banMonthsLeft > 0) ? ' open' : '';
+  return `<details class="tap-section" data-panel="pro-sport"${open}><summary><span>Professional sport</span><span class="hud-pill">${esc(st.stage ? st.stage.replace('_', ' ') : 'modelled')}</span></summary><div class="muted ui-mt-1">${esc(st.line)}</div>${body}</details>`;
 }

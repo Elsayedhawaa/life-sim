@@ -1779,6 +1779,7 @@ export function netWorthLines(S) {
   const put = (id, label, amount) => { const v = Math.round(Number(amount) || 0); if (v !== 0) lines.push({ id, label, value: v }); };
   put('cash', 'Cash', Number(S.money.cash) || 0);
   put('savings', 'Savings', Number(S.money.savings) || 0);
+  put('islamicSavings', 'Profit-share savings', Number(S.money.islamic?.savingsBalance) || 0); /* Weak31-A */
   put('deposit', 'Rental contract deposit held', playerDepositValue(S));
   put('rentArrears', 'Rent you owe', -Math.max(0,Number(S.housing?.playerLease?.rentArrears)||0));
   /* P4 - A FORMER TENANT'S RENT DEBT IS COUNTED UP TO WHAT THEY ACTUALLY HOLD. Collection is already capped by the borrower's own
@@ -1847,6 +1848,10 @@ export function netWorthLines(S) {
      his own; the liability makes the cash and the debt cancel, and it leaves when the deposit is returned or kept. */
   { let heldDeposits = 0; for (const prop of (S.housing?.properties || []).flatMap(x => x?.units?.length ? x.units : [x])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += Number(dep.amountLocal); /* amountLocal is already in the player's currency (findTenant converts it at signing): converting it again counted a UK deposit at the pound rate twice */ } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
   put('loans', 'Loans owed', -S.money.loans.reduce((n, loan) => n + Math.max(0, Number(loan.balance) || 0), 0));
+  /* Weak31-B: a deferred care charge is owed against the home; this
+     one negative line is how net worth and the estate deduct it
+     once (careFunding owns the balance, this only reads it). */
+  put('careDeferred', 'Deferred care charge on your home', -Math.max(0, Math.round(Number(S.careFunding?.deferred?.balance) || 0)));
   /* Weak30-A: family money is real money in net worth — what kin owe you
      (including a guarantee recovery claim) counts for you, what you owe kin
      or their estate counts against you, each converted from the money the
@@ -1900,7 +1905,7 @@ export const NET_WORTH_COMPONENTS = [
 export function netWorthComponentOf(id) {
   const key = String(id == null ? '' : id);
   if (key === 'cash' || key === 'blockedAccount') return 'cash';
-  if (key === 'savings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold') return 'savings';
+  if (key === 'savings' || key === 'islamicSavings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold') return 'savings';
   if (key === 'receivables') return 'owedToYou';
   if (key === 'gamiya') return 'gamiya';
   if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentToOwn' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears') return 'debt';
@@ -3386,6 +3391,16 @@ function ensureExtendedStateInner(S, opts) {
      new life starts with, never invent an enrolment or a circle. */
   if (!S.gamiya || typeof S.gamiya !== 'object'
     || (S.gamiya.active && !Number.isFinite(Number(S.gamiya.monthlyContribution)))) S.gamiya = null;
+  /* Weak31-A old saves: the Islamic finance record starts empty,
+     never invented; a malformed balance heals to the shell, a real
+     balance is kept exact (islamicFinance.ensureIslamicFinance is
+     the same repair at every door that reads it). */
+  if (S.money && typeof S.money === 'object') {
+    if (!S.money.islamic || typeof S.money.islamic !== 'object' || Array.isArray(S.money.islamic))
+      S.money.islamic = { savingsBalance: 0, savingsProfitTotal: 0, savingsOpenedIdx: null, savingsLastProfitIdx: null, charityPaidTotal: 0 };
+    for (const k of ['savingsBalance', 'savingsProfitTotal', 'charityPaidTotal'])
+      S.money.islamic[k] = Number.isFinite(Number(S.money.islamic[k])) ? Math.max(0, Math.round(Number(S.money.islamic[k]) * 100) / 100) : 0;
+  }
   if (!S.syndicate) S.syndicate = { registered: false, name: null, joinedYear: null };
   if (!S.postgrad || typeof S.postgrad !== 'object' || Array.isArray(S.postgrad))
     S.postgrad = { active: null, completed: [] };
@@ -3650,6 +3665,22 @@ function ensureExtendedStateInner(S, opts) {
   }
   if (S.estateSettlement && (typeof S.estateSettlement !== 'object' || Array.isArray(S.estateSettlement)))
     S.estateSettlement = null;
+  /* Weak31-D old-save shape: no estate-depth record means no probate
+     route, no digital wish and no dormant record was ever made; it
+     loads empty and nothing is invented for the years before. */
+  if (!S.estateDepth || typeof S.estateDepth !== 'object' || Array.isArray(S.estateDepth))
+    S.estateDepth = { probateRoute: null, contestChoice: 'settle', letterOfWishes: false,
+      missingSearch: false, digital: { social: null, recoveryInstruction: false, feePaid: 0 },
+      dormant: [], tracedPensionAbs: null, dormantReclaimedTotal: 0 };
+  else {
+    if (!['diy', 'solicitor'].includes(S.estateDepth.probateRoute)) S.estateDepth.probateRoute = null;
+    if (!['settle', 'court'].includes(S.estateDepth.contestChoice)) S.estateDepth.contestChoice = 'settle';
+    if (!S.estateDepth.digital || typeof S.estateDepth.digital !== 'object' || Array.isArray(S.estateDepth.digital))
+      S.estateDepth.digital = { social: null, recoveryInstruction: false, feePaid: 0 };
+    if (!Array.isArray(S.estateDepth.dormant)) S.estateDepth.dormant = [];
+    S.estateDepth.dormant = S.estateDepth.dormant.filter(r => r && typeof r === 'object'
+      && ['bank', 'pension'].includes(r.kind) && Number(r.amount) > 0);
+  }
   if (S.generation != null && (!Number.isFinite(Number(S.generation)) || Number(S.generation) < 1))
     S.generation = 1;
   else if (S.generation != null) S.generation = Math.round(Number(S.generation));
