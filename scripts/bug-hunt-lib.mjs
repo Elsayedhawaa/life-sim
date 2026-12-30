@@ -9,7 +9,7 @@ globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setI
 const { createNewLifeState, ensureExtendedState, computeNetWorthLocal, netWorthLines, netWorthComponents } = await import('../src/core/schema.js');
 const { advanceSingleTurn, resolveActiveSceneChoice } = await import('../src/core/gameLoop.js');
 const { discretionaryLock } = await import('../src/core/discretionary.js');
-const { COUNTRY_IDS, cityBelongsToCountry } = await import('../src/data/countries.js');
+const { COUNTRY_IDS, cityBelongsToCountry, getCountry } = await import('../src/data/countries.js');
 const visa = await import('../src/systems/visaMigrationEngine.js');
 const econ = await import('../src/systems/economyEngine.js');
 const cls = await import('../src/systems/completeLifeSystems.js');
@@ -29,8 +29,8 @@ const bizLoans = await import('../src/systems/businessLoans.js');
 const studyAbroad = await import('../src/systems/studyAbroadPlanning.js');
 const { GLOBAL_MARKET_ASSETS, marketAssetYield, V1_CREDIT_CARDS } = await import('../src/data/megaFinanceAndMarkets.js');
 const { cardsOnOffer } = await import('../src/data/cardEra.js');
-const { childSupportQuote } = await import('../src/data/childSupportTables.js');
-const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost } = await import('../src/data/economy.js');
+const { childSupportQuote, supportEligible, supportAgeLimit } = await import('../src/data/childSupportTables.js');
+const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost, eraLocalCost } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS, V1_MED_TESTS, V1_MED_MEDICATIONS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES, V1_FERTILITY_TREATMENTS, LANGUAGE_EXAMS } = await import('../src/data/megaCareerEduMedical.js');
 const profLicences = await import('../src/systems/professionalLicences.js');
@@ -78,6 +78,7 @@ const retirement = await import('../src/systems/retirementMoney.js');
 const propDev = await import('../src/systems/propertyDev.js');
 const playerTenancy = await import('../src/systems/playerTenancy.js');
 const utilityBills = await import('../src/systems/utilityBills.js');
+const collectionsDebt = await import('../src/systems/collectionsDebt.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -9396,6 +9397,12 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const satAgain = cls.sitExamOrLicensingBoard(S, 'language', 'goethe_b2');
       const cert = (S.credentials.languageCerts || []).find(c => c.id === 'goethe_b2');
       const rust = clone(S);
+      /* Weak28 integration: a passed sitting seeds B2 (75) from the
+         certificate, which would mask rust entirely. The rust clone
+         measures the practice record alone, so the certificate and
+         held-language seed come off it first. */
+      if (rust.credentials) rust.credentials.languageCerts = [];
+      rust.education.languages = (rust.education.languages || []).filter(l => !/^German\b/i.test(l));
       rust.languageLearning = { german: { points: 50, sessions: 12, lastMonthIndex: 2025 * 12 + 1 } };
       for (let m = 2; m <= 9; m++) { rust.year = 2025; rust.month = m; econ.settleHouseholdMonth(rust); }
       const rustPoints = leisure.languageProgressOf(rust, 'german');
@@ -11156,6 +11163,348 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !again.ok && S.money.cash === c1 && !!eraLock,
         value: f2(fee / basket),
         detail: `a blood-pressure screening quotes ${fee} (${f2(fee / basket)} baskets, band at most 1, modelled) and charges it exact, recording the screening month against the hypertension on file while leaving it unmanaged, because screening alone does not treat; repeating it in the month refuses free, and an MRI in 1970 is era-locked before clinics have one` };
+    });
+  }
+
+  /* ---- Weak28 slice E expansion: IP and royalties (a brand
+     licence royalty at its stated rate with the fee held in the
+     business, never personal cash, capped at three licensees,
+     and a bad licensee decaying repeat custom with revocation
+     recovering only part of it at once while the royalty stops
+     exact), co-parenting (support quoted bounded by the payer's
+     income with shared care under sole and equal shared care at
+     equal incomes transferring nothing, arrears recorded and
+     cleared exact, and nights with each parent splitting the
+     child's food cost by the same fraction with support ending
+     at the country's age limit), SEN and tutoring (the fee
+     era-priced and charged exact once, the effect bounded and
+     expiring with the paid school year), debt relief (the
+     overdrawn balance discharged exact with the credit record
+     cut and blocked for seven years and other debts untouched,
+     and a collections plan quoted inside its term with
+     duplicates folding at their sum, nothing forgiven), travel
+     compensation (weather disruption priced at a tenth of the
+     trip inside the quote before the tap, pilgrimage never
+     disrupted, and planning or cancelling moving no money
+     while the taken trip charges its quote exact), and the
+     general money identities (net worth the sum of its lines,
+     and the settled month's net the sum of its statement
+     lines). 104 probes: thirteen families across the balance
+     eight. The parallel weak28 slices build new IP, co-parenting,
+     SEN, debt-relief and travel-compensation engines on this
+     base, so these probe the settled invariants those engines
+     must keep either way; bands are identities and bounded
+     amounts, not exact pins. */
+  const adult28 = (country, cashMult = 100) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.pacing = 'monthly';
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  const licensedBiz28 = (S, basket) => {
+    const biz = { id: 'b1', name: 'Probe Cafe', level: 3, repeatRate: 0.7,
+      brandValue: 5000, monthlyRev: Math.round(basket * 10),
+      retainedCash: 0, franchisees: [],
+      history: Array.from({ length: 12 }, () => ({ net: 1000 })),
+      foundedYear: 2023, foundedMonth: 1 };
+    S.career.businesses = [biz];
+    return biz;
+  };
+  const supportOrder28 = (S, country, basket) => {
+    S.people.ex1 = { id: 'ex1', firstName: 'Ex', familyName: 'Probe',
+      fullName: 'Ex Probe', age: 34, alive: true, gender: 'f',
+      residenceCountry: country, nationality: country,
+      citizenships: [country], city: S.city, role: 'ex_spouse',
+      rel: { affection: 40, trust: 40 },
+      vitals: { health: 85, happiness: 70, smarts: 70 }, traits: {},
+      career: { savingsLocal: 0, monthlyIncomeNative: 0 },
+      education: { degrees: [] } };
+    S.people.kid1 = { id: 'kid1', firstName: 'Kid', familyName: 'Probe',
+      fullName: 'Kid Probe', age: 9, alive: true, gender: 'f',
+      residenceCountry: country, nationality: country,
+      citizenships: [country], city: S.city, role: 'child',
+      parentIds: ['player', 'ex1'], householdWith: 'ex1',
+      custody: { orderId: 'o1', arrangement: 'spouse',
+        otherParentId: 'ex1', playerNightsPer14: 3 },
+      rel: { affection: 80, trust: 80 },
+      vitals: { health: 90, happiness: 80, smarts: 70 }, traits: {},
+      career: {}, education: {} };
+    S.relations.childIds = ['kid1'];
+    const monthly = Math.round(basket * 0.5);
+    S.marriage.divorceOrders = [{ id: 'o1', spouseId: 'ex1', year: 2025,
+      month: 1, country, custody: 'spouse', childIds: ['kid1'],
+      payer: 'player', monthlySupport: monthly, arrears: 0,
+      supportAgeLimit: supportAgeLimit(country) }];
+    return monthly;
+  };
+  const teen28 = (country, basket) => {
+    const S = createNewLifeState({ country, birthYear: 2010, seed: 99,
+      wealthClass: 'rich' });
+    ensureExtendedState(S);
+    S.player.age = 15; S.year = 2025; S.month = 1; S.pacing = 'monthly';
+    S.housing.mode = 'parents'; S.housing.monthlyRent = 0;
+    S.education.stage = 'high';
+    S.money.cash = basket * 100; S.money.savings = 0;
+    for (const id of [S.relations.fatherId, S.relations.motherId])
+      if (S.people[id]) S.people[id].absent = true;
+    return S;
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('royalty-licence-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      const biz = licensedBiz28(S, basket);
+      const c0 = S.money.cash;
+      const r = bizExits.franchiseBusiness(S, 'b1', { name: 'Licensee One' });
+      bizExits.franchiseBusiness(S, 'b1', { name: 'Licensee Two' });
+      bizExits.franchiseBusiness(S, 'b1', { name: 'Licensee Three' });
+      const fourth = bizExits.franchiseBusiness(S, 'b1', { name: 'Licensee Four' });
+      const income = bizExits.franchiseIncome(S, biz);
+      return { pass: r.ok && r.monthlyRoyalty === Math.max(100, Math.round(biz.monthlyRev * 0.05))
+          && r.fee === Math.max(10000, biz.monthlyRev * 3)
+          && S.money.cash === c0 && biz.retainedCash === r.fee * 3
+          && biz.franchisees.length === 3 && !fourth.ok
+          && income === r.monthlyRoyalty * 3,
+        value: f2(r.monthlyRoyalty / basket),
+        detail: `licensing the brand on ${biz.monthlyRev} of monthly takings pays a ${r.monthlyRoyalty} royalty (${f2(r.monthlyRoyalty / basket)} baskets, 5% of takings) and a ${r.fee} fee held in the business's retained cash, personal cash untouched; three licensees stand at ${income} a month combined and a fourth refuses, so the royalty stream is a bounded share of real takings, never a printer` };
+    });
+    probe('royalty-decay-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      const biz = licensedBiz28(S, basket);
+      const r = bizExits.franchiseBusiness(S, 'b1', { name: 'Licensee One' });
+      const repeat0 = biz.repeatRate;
+      bizExits.franchiseeGoesBad(S, 'b1', r.franchisee.id);
+      const repeatBad = biz.repeatRate;
+      const rev = bizExits.revokeFranchise(S, 'b1', r.franchisee.id);
+      const unproven = clone(S);
+      const ub = licensedBiz28(unproven, basket);
+      ub.level = 1; ub.brandValue = 1000; ub.repeatRate = 0.4; ub.history = [];
+      const uc = unproven.money.cash;
+      const refused = bizExits.franchiseBusiness(unproven, 'b1', { name: 'Nobody' });
+      return { pass: repeatBad < repeat0 && repeat0 - repeatBad <= 0.07
+          && rev.ok && rev.incomeBefore === r.monthlyRoyalty && rev.incomeAfter === 0
+          && biz.repeatRate > repeatBad && biz.repeatRate < repeat0
+          && !refused.ok && unproven.money.cash === uc
+          && ub.franchisees.length === 0,
+        value: f2(repeat0 - biz.repeatRate),
+        detail: `a licensee gone bad decays repeat custom ${repeat0} to ${f2(repeatBad)}; revoking stops the ${r.monthlyRoyalty} royalty exact to nothing and wins back only part of the repeat custom at once (${f2(biz.repeatRate)}, still under the ${repeat0} it started at), so brand damage is real and slow to heal; an unproven business licenses nobody and charges nothing` };
+    });
+    probe('support-quote-settled', country, 2025, () => {
+      const { basket } = adult28(country);
+      const payer = basket * 4;
+      const q = (children, custody, p, r) => childSupportQuote(
+        { country, year: 2025, children, custody, payerIncome: p, recipientIncome: r }).monthly;
+      const one = q(1, 'spouse', payer, basket);
+      const two = q(2, 'spouse', payer, basket);
+      const shared = q(1, 'shared', payer, basket);
+      const equalShared = q(1, 'shared', payer, payer);
+      return { pass: one > 0 && one <= payer * 0.5
+          && two >= one && two < one * 2
+          && shared < one && equalShared === 0
+          && q(0, 'spouse', payer, 0) === 0
+          && q(1, 'spouse', 0, basket) === 0,
+        value: f2(one / basket),
+        detail: `support for one child on four baskets of payer income quotes ${one} (${f2(one / basket)} baskets, band at most half the payer's income); two children quote ${two}, more but never double; shared care quotes ${shared}, under sole custody, and equal shared care at equal incomes transfers ${equalShared}; no child or no payer income quotes nothing, so support follows the child and the income gap, never a flat payment` };
+    });
+    probe('coparent-arrears-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      const monthly = supportOrder28(S, country, basket);
+      const part = Math.round(monthly * 0.4);
+      const r1 = divorceModel.settleChildSupportMonth(S, part);
+      const arrears = S.marriage.divorceOrders[0].arrears;
+      const exSavings = S.people.ex1.career.savingsLocal;
+      S.month = 2;
+      const r2 = divorceModel.settleChildSupportMonth(S, monthly + arrears);
+      return { pass: r1.outgoing === part && arrears === monthly - part
+          && exSavings === part
+          && r2.outgoing === monthly + arrears
+          && S.marriage.divorceOrders[0].arrears === 0
+          && S.people.ex1.career.savingsLocal === monthly * 2,
+        value: f2(monthly / basket),
+        detail: `a ${monthly} support month (${f2(monthly / basket)} baskets) with ${part} available pays ${part} to the other parent and records ${arrears} of arrears exact, paid plus arrears summing to the month due; the next month collects the new month and the arrears together and clears them to nothing, the other parent holding ${monthly * 2} in all, so late support is a record with one price, never forgiven in silence or charged twice` };
+    });
+    probe('coparent-nights-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      supportOrder28(S, country, basket);
+      const nights = n => { S.people.kid1.custody.playerNightsPer14 = n;
+        return custodyCosts.childFoodEquivalent(S); };
+      const none = nights(0), half = nights(7), all = nights(14), over = nights(99);
+      const limit = supportAgeLimit(country);
+      const eligible = age => supportEligible(country,
+        { alive: true, age, education: {} }, { year: 2025, month: 1 });
+      return { pass: none === 0 && half > 0 && Math.abs(half * 2 - all) < 0.001
+          && over === all && all <= 1
+          && eligible(limit - 1) && !eligible(limit)
+          && !supportEligible(country, { alive: false, age: 5 }, { year: 2025, month: 1 }),
+        value: limit,
+        detail: `the child's food cost splits by nights with each parent: no nights ${none}, seven of fourteen ${half}, every night ${all}, and a record claiming more nights than a fortnight holds counts as every night, never more; support eligibility runs to age ${limit} here and ends at the limit, and a child who has died is never eligible, so co-parenting shares sum to the one child` };
+    });
+    probe('tutoring-fee-settled', country, 2025, () => {
+      const { basket } = adult28(country);
+      const fee = eraLocalCost(
+        (getCountry(country).examSystem.tutoringMonthly2026 || 0) * 3, country, 2025);
+      const fee65 = eraLocalCost(
+        (getCountry(country).examSystem.tutoringMonthly2026 || 0) * 3, country, 1965);
+      const T = teen28(country, basket);
+      const c0 = T.money.cash;
+      const r = career.hireTutor(T);
+      const charged = c0 - T.money.cash;
+      const c1 = T.money.cash;
+      const again = career.hireTutor(T);
+      const poor = teen28(country, basket);
+      poor.money.cash = fee - 1;
+      const refused = career.hireTutor(poor);
+      const { S: grown } = adult28(country);
+      const adultRefused = career.hireTutor(grown);
+      return { pass: fee > 0 && fee <= basket * 3 && fee65 > 0 && fee65 < fee
+          && r.ok && charged === fee && T.education.privateTutoring === true
+          && !again.ok && T.money.cash === c1
+          && !refused.ok && poor.money.cash === fee - 1
+          && !adultRefused.ok,
+        value: f2(fee / basket),
+        detail: `a school year of private tutoring quotes ${fee} (${f2(fee / basket)} baskets, band at most 3, modelled) and ${fee65} in 1965 money, so the fee is era-priced; with no parent to cover it the pupil pays the fee exact once, a second tutor refuses free, one unit short refuses free, and a grown adult is refused outright, so tutoring is bought once a school year at the quoted price` };
+    });
+    probe('tutoring-effect-settled', country, 2025, () => {
+      const { basket } = adult28(country);
+      const T = teen28(country, basket);
+      T.education.academicSkill = 60;
+      const proj0 = career.examProjection(T);
+      career.hireTutor(T);
+      const proj1 = career.examProjection(T);
+      const capped = teen28(country, basket);
+      capped.education.academicSkill = 98;
+      career.hireTutor(capped);
+      T.year = 2026; T.player.age = 16;
+      career.tickEducationYearly(T);
+      return { pass: T.education.academicSkill >= 60
+          && capped.education.academicSkill <= 100
+          && proj1 > proj0 && proj1 - proj0 <= 6 && proj1 <= 99
+          && career.examProjection(capped) <= 99
+          && T.education.privateTutoring === false,
+        value: proj1 - proj0,
+        detail: `tutoring lifts the projected leaving-exam score ${proj0} to ${proj1} (a bounded lift of ${proj1 - proj0}, band at most 6, never past 99) and a pupil already near the top caps at ${capped.education.academicSkill} of skill, not past 100; when the paid school year ends the tutoring ends with it until renewed, so paid help moves the odds, never buys the grade` };
+    });
+    probe('debt-relief-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      const overdrawn = Math.round(basket * 2);
+      S.money.cash = -overdrawn; S.money.creditScore = 700;
+      S.money.loans = [{ id: 'l1', label: 'Probe loan',
+        balance: Math.round(basket), monthlyPayment: 100,
+        remainingMonths: 12, country }];
+      const r = econ.applyCashShortfallRelief(S);
+      const again = econ.applyCashShortfallRelief(S);
+      const blocked = clone(S);
+      blocked.money.cash = -overdrawn;
+      const secondSpell = econ.applyCashShortfallRelief(blocked);
+      return { pass: r.ok && r.receipt.amount === overdrawn && S.money.cash === 0
+          && S.money.creditScore <= 410 && S.money.bankruptUntilYear === 2032
+          && S.money.loans[0].balance === Math.round(basket)
+          && !again.ok && !secondSpell.ok && blocked.money.cash === -overdrawn,
+        value: f2(overdrawn / basket),
+        detail: `debt relief discharges the ${overdrawn} overdrawn balance exact to nothing (${f2(overdrawn / basket)} baskets) and records it, cutting the credit score to ${S.money.creditScore} with new credit blocked to ${S.money.bankruptUntilYear}; the standing loan is untouched, relief with nothing overdrawn refuses, and a second discharge inside the blocked spell refuses, so relief is a recorded last resort, never a repeatable wipe` };
+    });
+    probe('collections-plan-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      const amount = Math.round(basket * 3);
+      const q = collectionsDebt.collectionsPlanQuote(S, amount);
+      S.money.loans = [1, 2].map(i => ({ id: 'p' + i,
+        label: 'Collections repayment plan',
+        purpose: 'overdraft_collections', inCollections: true,
+        balance: amount, monthlyPayment: Math.ceil(amount / 60),
+        remainingMonths: 60, country }));
+      const merged = collectionsDebt.collectionsPlanQuote(S, 0);
+      const keeper = collectionsDebt.consolidateOverdraftCollectionsPlans(S);
+      return { pass: q.balance === amount && q.remainingMonths <= 60
+          && q.monthlyPayment * q.remainingMonths >= amount
+          && q.creditHit === -120
+          && merged.balance === amount * 2 && merged.creditHit === 0
+          && keeper.balance === amount * 2
+          && collectionsDebt.liveOverdraftCollectionsPlans(S).length === 1,
+        value: q.remainingMonths,
+        detail: `an overdraft of ${amount} on a collections plan quotes ${q.monthlyPayment} a month over ${q.remainingMonths} months (band at most 60), the payments covering the balance with one credit hit of ${q.creditHit}; two standing duplicate plans fold into one at their exact sum ${amount * 2} with no second hit and nothing forgiven, so the plan collects the debt once at the quoted pace` };
+    });
+    probe('travel-compensation-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      let found = null;
+      for (let m = 1; m <= 12 && !found; m++) {
+        S.month = m;
+        for (const d of ALL_VACATIONS.filter(v => !v.pilgrimage)) {
+          const dis = cls.tripWeatherDisruption(S, d);
+          if (dis) { found = { d, dis, month: m }; break; }
+        }
+      }
+      const pilgrim = ALL_VACATIONS.find(v => v.pilgrimage);
+      const pilgrimDis = pilgrim ? cls.tripWeatherDisruption(S, pilgrim) : null;
+      if (!found) return { pass: false, value: null,
+        detail: 'no disrupted trip found in any month to price' };
+      S.month = found.month;
+      const dest = cls.vacationFor(S, found.d);
+      const cost = cls.tripCostLocal(S, dest);
+      const quote = cls.tripExecutionQuote(S, dest);
+      return { pass: found.dis.feeLocal === Math.round(cost * 0.10)
+          && found.dis.feeLocal > 0 && found.dis.feeLocal <= basket * 5
+          && !pilgrimDis
+          && quote.weather && quote.weather.feeLocal === found.dis.feeLocal
+          && quote.total === cost + found.dis.feeLocal,
+        value: f2(found.dis.feeLocal / basket),
+        detail: `weather disrupting the trip to ${dest.name} prices rebooking at ${found.dis.feeLocal} (${f2(found.dis.feeLocal / basket)} baskets, a tenth of the ${cost} trip, modelled) and the quote carries it in the total before the tap, ${quote.total} in all, so the disruption is compensated at the stated share and never billed after the fact; a pilgrimage package is never disrupted` };
+    });
+    probe('travel-plan-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      const dest = ALL_VACATIONS.find(v => !v.pilgrimage
+        && cls.tripExecutionQuote(S, cls.vacationFor(S, v)).ok);
+      if (!dest) return { pass: false, value: null,
+        detail: 'no bookable trip found to plan' };
+      const quote = cls.tripExecutionQuote(S, cls.vacationFor(S, dest));
+      const c0 = S.money.cash;
+      const plan = cls.planTrip(S, dest.id);
+      const planAgain = cls.planTrip(S, dest.id);
+      const cancel = cls.cancelTripPlan(S, dest.id);
+      const cancelAgain = cls.cancelTripPlan(S, dest.id);
+      const plannedCash = S.money.cash;
+      const poor = clone(S);
+      poor.money.cash = quote.total - 1;
+      const refused = cls.takeVacationOrPilgrimage(poor, dest.id);
+      const trip = cls.takeVacationOrPilgrimage(S, dest.id);
+      const charged = c0 - S.money.cash;
+      return { pass: plan.ok && !planAgain.ok && cancel.ok && !cancelAgain.ok
+          && plannedCash === c0
+          && !refused.ok && poor.money.cash === quote.total - 1
+          && trip.ok && charged === quote.total,
+        value: f2(quote.total / basket),
+        detail: `planning the trip to ${dest.name} and cancelling the plan move no money either way, a second plan and a second cancellation both refusing, because planning never took money so nothing is refunded; taking the trip charges its ${quote.total} quote exact (${f2(quote.total / basket)} baskets) and one unit short refuses free` };
+    });
+    probe('net-worth-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      S.money.savings = basket * 10;
+      S.money.loans = [{ id: 'l1', label: 'Probe loan',
+        balance: Math.round(basket * 5), monthlyPayment: 100,
+        remainingMonths: 12, country }];
+      const lines = netWorthComponents(S);
+      const sum = lines.reduce((n, x) => n + x.value, 0);
+      const worth = computeNetWorthLocal(S);
+      const debtLine = lines.find(x => x.id === 'debt');
+      return { pass: Math.abs(sum - worth) <= 1
+          && debtLine && debtLine.value === -Math.round(basket * 5)
+          && worth === Math.round(S.money.cash + S.money.savings - basket * 5),
+        value: f2(worth / basket),
+        detail: `net worth stands at ${Math.round(worth)} (${f2(worth / basket)} baskets) and its statement lines sum to the same figure, the loan standing as a ${debtLine ? debtLine.value : 0} debt line against cash and savings, so the headline number is the sum of its parts and a debt never hides inside it` };
+    });
+    probe('settlement-identity-settled', country, 2025, () => {
+      const { S, basket } = adult28(country);
+      hireAtMultiple(S, 4);
+      S.month = 2;
+      econ.settleHouseholdMonth(S);
+      const sm = S.money.lastMonthSummary;
+      const identity = sm.income - (sm.tax - sm.payrollDeductions)
+        - sm.housing - sm.living - sm.debt - sm.support - sm.sinkTotal;
+      return { pass: !!S.career.job && sm.income > 0
+          && Math.abs(identity - sm.net) <= 1,
+        value: f2(sm.net / basket),
+        detail: `the settled month on four baskets of gross pay nets ${sm.net} (${f2(sm.net / basket)} baskets) and the statement lines sum to it exact: income ${sm.income} less tax beyond payroll deductions, housing ${sm.housing}, living ${sm.living}, debt ${sm.debt}, support ${sm.support} and sinks ${sm.sinkTotal}, so the month's money is accounted line by line` };
     });
   }
 
