@@ -749,8 +749,13 @@ function willSharesHtml(S) {
   const st = record.settlement;
   const money = (v) => formatMoney(v, S.country);
   if (!st.ok) return `<div class="muted"><strong>If you died today:</strong> your estate is ${esc(money(record.gross || 0))}. ${esc(st.reason || '')} The shares cannot be divided until the save holds the heirs.</div>`;
+  /* Weak29-C: a part label ending '(modelled)' (death in service,
+     life insurance, the chosen funeral) nested inside this list's
+     own brackets — '(... falling into the estate (modelled)).'
+     Inside the list the label reads ', modelled'; the death page
+     prints the same part as its own line, brackets and all. */
   const parts = st.estate.parts.filter(x => x.label !== 'inheritance tax paid')
-    .map(x => `${esc(money(x.amount))} in ${esc(x.label)}`).join(', ');
+    .map(x => `${esc(money(x.amount))} in ${esc(String(x.label).replace(/ \(modelled\)$/, ', modelled'))}`).join(', ');
   /* Every figure follows from the one above it: the estate, the deferred
      mahr paid first, the charity share of what is left, the tax, and
      what is divided. The record already takes them in that order. */

@@ -76,6 +76,7 @@ import { managementCapacityInfo, businessIsManaged, unmanagedRevenueMult, tickBu
    so this import cannot cycle. */
 import { staffingRequirement, playerHoldsRole } from './businessSafety.js';
 import { holdsDegree } from './qualifications.js';
+import { vatQuote, settleCapitalGain } from './taxDepth.js'; /* Weak29-A */
 import { shopPayrollV780, businessLevelCap, homeAllowedForType, launchRotaCapacity, listCommercialPremises, ensurePremisesSize, rentBusinessPremises, familyOfUnitId, houseBusiness, unitFamiliesFor, placeBusinessInUnit, launchOpeningRoster, isCounterTrade, launchUnitFor, catalogReferenceUnit, unitStreet } from './businessPremises.js';
 import { applyShopCeiling } from './shopDemand.js';
 /* v2.20 I3 — the manager wage estimate on the launch screen comes from
@@ -2882,11 +2883,22 @@ export function sellBusiness(S, bizRef) {
   const exit = settleBusinessExitDebt(S, biz, valuation,businessValuation({...biz,equityOwned:100}, S));
   const bName = biz.name;
   const equityPct = Math.round(biz.equityOwned ?? 100);
+  /* Weak29-A: capital gains tax on the gain over what you put in plus
+     profit already taxed and kept in the business, so retained profit
+     is not taxed twice. No recorded capital, no invented gain. */
+  const bookCur = biz.figuresCurrency || biz.country || S.country;
+  const basisBook = Math.max(0, Math.round(Number(biz.totalCapitalIn ?? biz.capitalInvested) || 0))
+    + Math.max(0, Math.round(Number(biz.retainedEarnings) || 0));
+  const basisLocal = basisBook > 0 ? Math.round(convertCurrency(basisBook, bookCur, S.country, S.year)) : 0;
+  const cgt = basisLocal > 0
+    ? settleCapitalGain(S, { country: biz.country || S.country, gainLocal: exit.proceeds - basisLocal })
+    : { taxLocal: 0 };
+  const paidLocal = exit.proceeds - cgt.taxLocal;
   S.career.businesses = (S.career.businesses || []).filter(b => b.id !== biz.id);
   syncBusinessMirror(S);
-  walletMove(S, exit.proceeds, `Exited & sold ${bName}, after unpaid bills`, 'business');
-  recordJournal(S, `Sold ${bName} to a buyer: ${formatMoney(Math.round(convertCurrency(valuation, biz.figuresCurrency || biz.country || S.country, S.country, S.year)), S.country)} gross for your ${equityPct}% share, ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${formatMoney(exit.proceeds, S.country)} paid to you.`, 'milestone');
-  return { ok: true, msg: `Sold ${bName}: ${formatMoney(exit.proceeds, S.country)} paid to you after ${formatMoney(exit.debtPaid, S.country)} of bills${exit.shortfall ? `; ${formatMoney(exit.shortfall, S.country)} still owed in collections` : ''}.`, ...exit };
+  walletMove(S, paidLocal, `Exited & sold ${bName}, after unpaid bills${cgt.taxLocal > 0 ? ' and capital gains tax (modelled)' : ''}`, 'business');
+  recordJournal(S, `Sold ${bName} to a buyer: ${formatMoney(Math.round(convertCurrency(valuation, bookCur, S.country, S.year)), S.country)} gross for your ${equityPct}% share, ${exit.debtPaid > 0 ? `${formatMoney(exit.debtPaid, S.country)} went to its unpaid bills, ` : ''}${cgt.taxLocal > 0 ? `${formatMoney(cgt.taxLocal, S.country)} capital gains tax on the gain over what you put in (modelled), ` : ''}${formatMoney(paidLocal, S.country)} paid to you.`, 'milestone');
+  return { ok: true, msg: `Sold ${bName}: ${formatMoney(paidLocal, S.country)} paid to you after ${formatMoney(exit.debtPaid, S.country)} of bills${cgt.taxLocal > 0 ? ` and ${formatMoney(cgt.taxLocal, S.country)} capital gains tax (modelled)` : ''}${exit.shortfall ? `; ${formatMoney(exit.shortfall, S.country)} still owed in collections` : ''}.`, ...exit, proceeds: paidLocal, capitalGainsTax: cgt.taxLocal };
 }
 
 /* Weak9-D: a closure card was a one-choice notice even when the
@@ -3733,9 +3745,24 @@ export function computeBusinessMonth(S, biz, opts = {}) {
   const folded = opts.staffFold === false
     ? { costs: baseCosts, other, staffSavings: 0 }
     : applyStaffSavingsFold(biz, { revenue, costs: baseCosts, other, recordedTotalWins });
-  const costs = folded.costs;
+  const foldedCosts = folded.costs;
   other = folded.other;
   const staffSavings = Math.round(Number(folded.staffSavings) || 0);
+  /* Weak29-A, corrected: the preview month carries the same VAT
+     registration and amount paid over as the settled month
+     (businessMonthly), so the two cannot disagree. It is NOT added to
+     costs. This month's takings and costs are the trade's own
+     net-of-VAT figures - the catalogue prices, the recorded row
+     totals and the sourced margins are all on that basis - and the
+     VAT a registered business pays over is tax it collects from
+     customers on top of those prices, less the tax on what it buys:
+     money held for the tax office, not a cost of the trade. Charging
+     the remittance in costs without the collection it came from
+     counted the tax twice, once in the calibrated prices and costs
+     and again as a cost line, which is what pushed every sourced
+     margin band and every recorded cost total under water. */
+  const vq = vatQuote(S, biz, { revenue, costs: foldedCosts, other, rent });
+  const costs = foldedCosts;
   const profit = revenue - costs;
   const taxInfo = computeBusinessTax(S, profit, biz.country || S.country, biz.figuresCurrency || biz.country || S.country);
   const tax = taxInfo.tax;
@@ -3760,7 +3787,7 @@ export function computeBusinessMonth(S, biz, opts = {}) {
     pricedBy: cat ? 'ledger' : 'legacy',
     year: S.year, month: S.month, name: biz.name, typeId: biz.typeId, blockedRole: biz.blockedRole || null, blockedRoster: biz.blockedRoster || false, blockedOwnerQualified: biz.blockedOwnerQualified || false,
     revenue, floorCapacity, turnedAway, unitCapacity: (biz.floorCapacityV687 === true && !settlesFromCatalog(biz.typeId)) ? shopCapacityV782(S, biz) : null, rent, wages, other, courier, tradeCost: tradeCostOut, goods: cat && cat.cogs != null ? cat.cogs : (stockLine || null), stockShare, spoilage: cat && cat.spoilage != null ? cat.spoilage : null, overheads: overheadLines, remote: remoteCost, manager: managerWage, staffWages, benefits, employerCosts, staffSavings, costs, profit, tax, recordedTotalWins, recordedCostTotal, recordedCostRevenue, namedInsideCost,
-    taxLabel: taxInfo.label, net, wave: Number(wave.toFixed(3)),
+    taxLabel: taxInfo.label, vat: vq.vatLocal, vatName: vq.name, vatLabel: vq.label, vatRegistered: vq.registered, net, wave: Number(wave.toFixed(3)),
     /* v614 - what the year and the sky did to this month, named, so the screen can price each one */
     variance: { causes: [...variance.causes, ...((mishaps && mishaps.causes) || [])], mult: variance.mult, capped: !!variance.capped }
   };

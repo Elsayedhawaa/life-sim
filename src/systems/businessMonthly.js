@@ -11,6 +11,7 @@ import{computeTechMonth}from './techStartup.js';
 import{createBusiness,launchPreviewState,registerLaunchQuote,registerMonthRunner,evaluateBusinessLaunchLight,licensedHandsCap,migrateBusinesses,memoisedPricing}from './businessEngine.js';
 import{tickBusinessSafety,robberyRisk}from './businessSafety.js';
 import{businessCostTotal}from './businessCostLines.js';
+import{vatQuote}from './taxDepth.js'; /* Weak29-A */
 import{tradeGrossMarginV840}from'../data/ventureCatalog.js';
 import{OVERHEAD,businessOverheads}from './businessOverheads.js';
 import{worldEventEffects}from './worldEvents.js';
@@ -763,6 +764,26 @@ function computeBusinessMonthOperating(S, biz, opts = {}) {
        already settles inside it and this would charge it twice. */
     const base = (Array.isArray(pl.overheads) ? pl.overheads : []).reduce((n, o) => n + Math.max(0, Number(o.amount) || 0), 0);
     pl.standingCostDelta = Math.round(base * standingLevers.costShare);
+  }
+  /* Weak29-A, corrected: VAT/GST/sales-tax registration. Over the
+     modelled yearly threshold the business pays over the tax it
+     collects from customers on top of its prices, less the tax on
+     what it buys (taxDepth owns the table). The month's takings and
+     costs are net-of-VAT trading figures, so the remittance is money
+     held for the tax office, not a cost of the trade: it stays off
+     costs, profit, profit tax and net, and is carried on the month
+     (pl.vat) and the Tax panel instead. Adding it to costs counted
+     the tax twice - the catalogue prices, recorded row totals and
+     sourced margins already sit on the net basis - and broke the
+     margin bands, the recorded totals and the delivery charge. */
+  {
+    const vq = vatQuote(S, biz, pl);
+    pl.vat = vq.vatLocal; pl.vatName = vq.name; pl.vatLabel = vq.label;
+    pl.vatRegistered = vq.registered;
+    if (vq.registered && !biz.vatRegistered && !alreadyFoldedThisMonth) {
+      biz.vatRegistered = { year: S.year, month: S.month, country: vq.country };
+      recordJournal(S, `${biz.name} is now registered for ${vq.name}: its takings are over the modelled ${formatMoney(vq.thresholdNative, vq.country)} a year threshold, so the ${vq.name} it collects from customers on top of its prices is paid over each month, less the tax on what it buys, and does not come out of its profit.`, 'money');
+    }
   }
   pl.costs = Math.max(0, Math.round(businessCostTotal(pl)));
   /* v813 - AND THE SAME FLOOR ON THE TOTAL THE MONTH BOOKS, so no assembly of lines can put the month below the money it pays. */

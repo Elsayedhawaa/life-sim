@@ -1,4 +1,5 @@
 import { egyptHouseholdFor } from '../data/economy.js';
+import { deathInServiceQuote } from './insuranceCompletion.js'; /* Weak29-C */
 import { recordJobStart, recordJobEnd, recordPromotion, recordGraduation } from './deedRecords.js';
 import { findOrCreateCompany, liveEmployerNames } from './npcCompanies.js';
 import{employerFoundedYear,employerDisplayName,employerEraFrom,isPlaceholderEmployer,employerHasRenameChain}from'../data/employerFounded.js';
@@ -3732,6 +3733,11 @@ export function describeJobOffer(S, job) {
         { kind: 'leave', label: 'Annual leave', value: `${vacDays} days` },
         { kind: 'sick', label: 'Sick leave', value: `${contract.sickDaysPaid} paid days` },
         { kind: 'pension', label: 'Pension', value: S.country === 'usa' ? '401(k) optional' : `${formatMoney(slip.pensionContribution, S.country)} a month${slip.employerPension > 0 ? `, employer adds ${formatMoney(slip.employerPension, S.country)}` : ''}` },
+        /* Weak29-C: death in service, priced off this listing's own
+           salary by its owner, so the chip and the death settlement
+           can never disagree. */
+        ...(() => { const dq = deathInServiceQuote(S, job);
+          return dq ? [{ kind: 'death', label: 'Death in service', value: `${dq.multiple} time${dq.multiple === 1 ? '' : 's'} annual salary, ${formatMoney(dq.amount, S.country)} to your family (modelled)` }] : []; })(),
       ];
       const ind = track.industry || '';
       if (ind === 'aviation' || hasStaffTravel(job)) chips.push({ kind: 'perk', label: 'Perk', value: 'Staff flights at 10% of the fare' });

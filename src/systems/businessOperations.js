@@ -1364,6 +1364,6 @@ export function renderCashSectionHtml(S, biz, extras = {}) {
     ${extras.loanHtml || ''}
     ${extras.exitsHtml || ''}
     ${extras.groupCashHtml || ''}
-    <div style="margin-top:8px;"><button class="btn btn-sm" data-action="sell-business" data-biz="${escHtml(biz.id)}">Sell ${escHtml(biz.name)} now (about ${aboutMoney(Math.max(0, valuation - (Number(biz.debtLocal) || 0)), getBookCurrency() || S.country)} after unpaid bills)</button></div>
+    <div style="margin-top:8px;"><button class="btn btn-sm" data-action="sell-business" data-biz="${escHtml(biz.id)}">Sell ${escHtml(biz.name)} now (about ${aboutMoney(Math.max(0, valuation - (Number(biz.debtLocal) || 0)), getBookCurrency() || S.country)} after unpaid bills, before capital gains tax on the gain over what you put in, modelled)</button></div>
   </details>`;
 }

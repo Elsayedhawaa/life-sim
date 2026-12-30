@@ -11,7 +11,7 @@ import{businessValuation}from'../data/businessValuation.js';
 import{convertCurrency,eraLocalCost}from'../data/economy.js';
 import{estateSettlement,deferredMahrDebt,estateTaxLocal,estateTaxLabel,giftLookback}from'./estateShares.js';
 import{formatMoney,aboutMoney}from'../data/countries.js';
-import{lifeInsurancePayout}from'./insuranceCompletion.js';
+import{lifeInsurancePayout,deathInServiceQuote}from'./insuranceCompletion.js';
 import{settleFuneralAtDeath}from'./funeralWishes.js';
 import{esc}from'../core/htmlEscape.js';
 export function inheritedCompanyValue(S,b){return Math.max(0,Math.round(convertCurrency(Math.max(0,ownedCompanyNetValue(b,businessValuation({...b,equityOwned:100}))),b.figuresCurrency||b.country||S.country,S.country,S.year)));}
@@ -209,9 +209,25 @@ export function buildPlayerEstateRecord(S) {
             beneficiaryName: p.beneficiary ? (p.beneficiary.fullName || p.beneficiary.firstName) : null,
             premiumsOnly: !!p.premiumsOnly } : null; })();
   const lifeToEstate = lifePay && !lifePay.beneficiaryId ? lifePay.amount : 0;
-  const cashGross = base + soldValue + stakeValue + lifeToEstate;
+  /* Weak29-C: death in service prints beside the estate on the same
+     terms — beneficiary's money outside it, estate pool only with
+     no living spouse or child, once. While the player lives and is
+     employed this previews the same figure the job card prints. */
+  const disPay = S.deathInServicePayout
+    ? { amount: S.deathInServicePayout.amount, beneficiaryId: S.deathInServicePayout.beneficiaryId,
+        beneficiaryName: S.deathInServicePayout.beneficiaryName, multiple: S.deathInServicePayout.multiple }
+    : (() => { const q = (S.gameOver || S.player.alive === false) ? null : deathInServiceQuote(S);
+        if (!q) return null;
+        const spouse = (S.relations?.spouseIds || []).map(id => S.people?.[id]).find(x => x?.alive);
+        const kids = (S.relations?.childIds || []).map(id => S.people?.[id]).filter(x => x?.alive)
+          .sort((a, b) => (b.age || 0) - (a.age || 0));
+        const ben = spouse || kids[0] || null;
+        return { amount: q.amount, beneficiaryId: ben?.id || null,
+          beneficiaryName: ben ? (ben.fullName || ben.firstName) : null, multiple: q.multiple }; })();
+  const disToEstate = disPay && !disPay.beneficiaryId ? disPay.amount : 0;
+  const cashGross = base + soldValue + stakeValue + lifeToEstate + disToEstate;
   const netEstate = cashGross + namedValue;
-  const grossAssets = baseLines.filter(l=>l.value>0).reduce((n,l)=>n+l.value,0) + soldValue + stakeValue + namedValue + lifeToEstate;
+  const grossAssets = baseLines.filter(l=>l.value>0).reduce((n,l)=>n+l.value,0) + soldValue + stakeValue + namedValue + lifeToEstate + disToEstate;
   const estateDebts = -baseLines.filter(l=>l.value<0).reduce((n,l)=>n+l.value,0);
   const gross = Math.max(0, netEstate);
   const mahr = deferredMahrDebt(S, 'player');
@@ -257,6 +273,7 @@ export function buildPlayerEstateRecord(S) {
   if (stakeValue > 0) parts.push({ label: 'your stake in ' + f.company.name + ', sold', amount: stakeValue });
   for (const x of named) parts.push({ label: x.biz.name + ', passing to ' + (x.heir.fullName || x.heir.firstName), amount: x.value });
   if (lifeToEstate > 0) parts.push({ label: 'life insurance with no living beneficiary, falling into the estate (modelled)', amount: lifeToEstate });
+  if (disToEstate > 0) parts.push({ label: 'death in service with no living spouse or child, falling into the estate (modelled)', amount: disToEstate });
   if (tax > 0) parts.push({ label: 'inheritance tax paid', amount: -tax });
   if (funeral && funeral.total > 0) parts.push({ label: `the ${funeral.tier} ${funeral.kind} you chose${funeral.covered > 0 ? `, ${formatMoney(funeral.covered, S.country)} covered by your prepaid plan` : ''} (modelled)`, amount: -funeralPaid });
   const wifeLines = cashLines.filter(l => l.relation === 'wife'); /* Phase A: both wives count */
@@ -271,6 +288,7 @@ export function buildPlayerEstateRecord(S) {
     mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
     widowTotal: mahrPaid + wifeLines.reduce((n, l) => n + l.amount, 0),
     lifeInsurance: lifePay ? { ...lifePay, toEstate: lifeToEstate > 0, modelled: true } : null,
+    deathInService: disPay ? { ...disPay, toEstate: disToEstate > 0, modelled: true } : null,
     primaryHeirName: split.primaryHeirName || null,
     closedExcluded: closedExcluded.map(x => x.name),
     lifeInterest: split.lifeInterest || null
