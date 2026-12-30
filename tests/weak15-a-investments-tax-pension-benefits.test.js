@@ -98,8 +98,12 @@ const life = (country = 'egy', year = 2026, month = 6, age = 36) => {
   const cash1 = S.money.cash;
   const r = liquidateMarketAsset(S, 'idx_sp500');
   assert.equal(r.ok, true);
-  assert.equal(S.money.cash - cash1, 90000, 'the gain over cost basis is withheld at 25%');
-  assert.match(r.msg, /after .* tax on the gain!$/);
+  /* Weak29-A repin: the 40,000 gain is withheld at 25% after the
+     modelled 1,000 yearly allowance, so tax is 9,750 and 90,250
+     lands, where 90,000 landed with no allowance. The sentence
+     names the capital gains tax (modelled) whole. */
+  assert.equal(S.money.cash - cash1, 90250, 'the gain over cost basis is withheld at 25% after the modelled allowance');
+  assert.equal(r.msg, 'Sold S&P 500 US Index ETF (SPY) for 90,250 EUR after 9,750 EUR capital gains tax (modelled)!');
   assert.equal(investmentTaxRateFor('uae', 2026), 0, 'no personal investment tax in the UAE');
   assert.equal(investmentTaxRateFor('egy', 2010), 0, 'Egyptian dividend tax dates from 2014');
   assert.equal(investmentTaxRateFor('egy', 2026, 'tbill_egy'), 0.20);

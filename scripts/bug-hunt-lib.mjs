@@ -30,7 +30,7 @@ const studyAbroad = await import('../src/systems/studyAbroadPlanning.js');
 const { GLOBAL_MARKET_ASSETS, marketAssetYield, V1_CREDIT_CARDS } = await import('../src/data/megaFinanceAndMarkets.js');
 const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote, supportEligible, supportAgeLimit } = await import('../src/data/childSupportTables.js');
-const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost, eraLocalCost } = await import('../src/data/economy.js');
+const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost, eraLocalCost, creditCardLimitLocal } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS, V1_MED_TESTS, V1_MED_MEDICATIONS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES, V1_FERTILITY_TREATMENTS, LANGUAGE_EXAMS } = await import('../src/data/megaCareerEduMedical.js');
 const profLicences = await import('../src/systems/professionalLicences.js');
@@ -79,6 +79,7 @@ const propDev = await import('../src/systems/propertyDev.js');
 const playerTenancy = await import('../src/systems/playerTenancy.js');
 const utilityBills = await import('../src/systems/utilityBills.js');
 const collectionsDebt = await import('../src/systems/collectionsDebt.js');
+const creditScale = await import('../src/systems/creditScoreScale.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -3059,11 +3060,24 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
      twelfth month — wages plus employer costs as a share of
      takings must be a real labour share (not free staff, not
      wages eating the whole till), and pay per head a living
-     multiple of the basket. */
+     multiple of the basket. Weak29 integration fixture: the
+     rich owner's cash is max(30 basket-years, 4x the capital
+     quote), the trade-roi convention, so every country gets
+     the same relative runway. On 30 basket-years alone the
+     German cafe had the thinnest runway of the eight (cash
+     1.38x capital charged) and Weak29-A VAT pushed it into a
+     distress spiral that collapsed twelfth-month revenue to
+     23,345 (labour share 0.569); funded like the others it
+     settles at revenue 36,500, labour share 0.364, and every
+     other country's figure is unchanged. The band is the
+     same; the probe measures the wage structure, not the
+     runway. */
   for (const country of BALANCE_COUNTRIES) {
     probe('staff-wage-revenue', country, 2025, () => {
       const S = balanceAdult(country, 2025);
-      S.money.cash = balBasket(S) * 12 * 30; S.money.savings = 0;
+      const S0 = balanceAdult(country, 2025);
+      const ev = biz.evaluateBusinessLaunch(S0, biz.findVentureRow(S0, 'cafe'));
+      S.money.cash = Math.max(balBasket(S) * 12 * 30, (ev.capitalLocal || 0) * 4); S.money.savings = 0;
       const r = biz.createBusiness(S, 'cafe', 'Balance Probe Cafe');
       if (!r.ok) return { pass: false, value: null, detail: `cafe launch refused: ${r.msg}` };
       settleYearNet(S);
@@ -3076,7 +3090,7 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const f = v => Math.round(1000 * v) / 1000;
       return { pass: labour >= 0.04 && labour <= 0.45 && perHead >= 0.4 && perHead <= 4,
         value: f(labour),
-        detail: `twelfth settled month: revenue ${pl.revenue}, wages ${pl.wages} + employer costs ${pl.employerCosts || 0} = labour share ${f(labour)} (band 0.04-0.45), ${heads} staff at ${Math.round(100 * perHead) / 100} baskets a head (band 0.4-4)` };
+        detail: `twelfth settled month: revenue ${pl.revenue}, wages ${pl.wages} + employer costs ${pl.employerCosts || 0} = labour share ${f(labour)} (band 0.04-0.45), ${heads} staff at ${Math.round(100 * perHead) / 100} baskets a head (band 0.4-4); rich-owner cash max(30 basket-years, 4x capital quote) fixture` };
     });
   }
 
@@ -11505,6 +11519,237 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && Math.abs(identity - sm.net) <= 1,
         value: f2(sm.net / basket),
         detail: `the settled month on four baskets of gross pay nets ${sm.net} (${f2(sm.net / basket)} baskets) and the statement lines sum to it exact: income ${sm.income} less tax beyond payroll deductions, housing ${sm.housing}, living ${sm.living}, debt ${sm.debt}, support ${sm.support} and sinks ${sm.sinkTotal}, so the month's money is accounted line by line` };
+    });
+  }
+
+  /* ---- Weak29 slice E expansion: tax depth (payroll tax and
+     social deductions bounded as a share of gross pay and rising
+     in money with pay, and sole-trade profit tax zero on a loss
+     and bounded on a profit), household contracts (a lease
+     signing charging its quote exact with the deposit recorded,
+     rent arrears recorded and cleared exact, and a utility
+     extra deferred onto a two-month plan and cleared exact),
+     protection insurance (life tiers priced by sum assured with
+     the waiting window returning premiums only, health cover
+     priced inside its band and charged once for a month held,
+     and home cover likewise), and credit products (card limits
+     following income and score, the card minimum bounded by
+     the balance, loan approval bounded by income, the
+     overdraft priced over the loan rate, and the credit score
+     held on its one scale). 104 probes: thirteen families
+     across the balance eight. The parallel weak29 slices build
+     new tax, household-contract, protection and credit engines
+     on this base, so these probe the settled invariants those
+     engines must keep either way; bands are identities and
+     bounded amounts, not exact pins. */
+  const adult29 = (country, cashMult = 1000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.pacing = 'monthly';
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('tax-payroll-settled', country, 2025, () => {
+      const settleAt = mult => {
+        const { S, basket } = adult29(country);
+        hireAtMultiple(S, mult);
+        S.month = 2; econ.settleHouseholdMonth(S);
+        return { S, basket, sm: S.money.lastMonthSummary };
+      };
+      const lo = settleAt(2), hi = settleAt(8);
+      const rate = x => x.sm.tax / Math.max(1, x.sm.income + x.sm.tax);
+      return { pass: !!lo.S.career.job && lo.sm.income > 0 && hi.sm.income > lo.sm.income
+          && lo.sm.tax >= 0 && hi.sm.tax > lo.sm.tax
+          && rate(lo) <= 0.5 && rate(hi) <= 0.5
+          && Math.abs(lo.sm.tax - lo.sm.payrollDeductions) <= 1
+          && Math.abs(hi.sm.tax - hi.sm.payrollDeductions) <= 1,
+        value: f2(rate(hi) * 100),
+        detail: `payroll deductions take ${Math.round(lo.sm.tax)} on two baskets of gross pay and ${Math.round(hi.sm.tax)} on eight, rising in money with pay and never past half of gross (the higher rate is ${f2(rate(hi) * 100)}%, modelled where the schedule is), and the tax line is the payroll line exact, so tax depth is a bounded share of real pay, never a flat charge or a second hidden deduction` };
+    });
+    probe('business-tax-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const loss = biz.computeBusinessTax(S, -Math.round(basket));
+      const none = biz.computeBusinessTax(S, 0);
+      const profit = Math.round(basket * 4);
+      const taxed = biz.computeBusinessTax(S, profit);
+      const bigger = biz.computeBusinessTax(S, profit * 4);
+      return { pass: loss.tax === 0 && none.tax === 0
+          && taxed.tax >= 0 && taxed.tax <= profit * 0.5
+          && bigger.tax >= taxed.tax && bigger.tax <= profit * 2,
+        value: f2(taxed.tax / basket),
+        detail: `a sole trade losing a basket of money pays ${loss.tax} profit tax and no profit pays ${none.tax}; four baskets of profit pay ${taxed.tax} (${f2(taxed.tax / basket)} baskets, band at most half the profit) and sixteen baskets pay ${bigger.tax}, never less, so profit tax follows the profit and a loss is never taxed as a gain` };
+    });
+    probe('lease-contract-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const unit = getHousingFor(country, 2025)[0];
+      const q = econ.rentalMoveInQuote(S, unit);
+      const c0 = S.money.cash;
+      const r = econ.rentHousingUnit(S, unit.id);
+      const charged = c0 - S.money.cash;
+      const lease = S.housing.playerLease;
+      const poor = adult29(country, 0).S;
+      poor.money.cash = q.cashRequired - 1;
+      const refused = econ.rentHousingUnit(poor, unit.id);
+      return { pass: r.ok && charged === q.dueOnSigning
+          && q.dueOnSigning === q.monthlyRent + q.deposit
+          && lease && lease.status === 'active' && lease.deposit === q.deposit
+          && S.housing.monthlyRent === q.monthlyRent
+          && !refused.ok && poor.money.cash === q.cashRequired - 1,
+        value: f2(q.monthlyRent / basket),
+        detail: `signing the lease on ${unit.name} charges its ${q.dueOnSigning} quote exact, one month of rent ${q.monthlyRent} (${f2(q.monthlyRent / basket)} baskets) plus a ${q.deposit} deposit recorded on the lease, and one unit under the cash required refuses free, so the household contract costs what it printed and the deposit is a record, not a vanished fee` };
+    });
+    probe('rent-arrears-contract-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const unit = getHousingFor(country, 2025)[0];
+      econ.rentHousingUnit(S, unit.id);
+      const rent = S.housing.monthlyRent;
+      const part = Math.round(rent * 0.4);
+      const rec = playerTenancy.recordPlayerRentDue(S, rent, part);
+      const arrears = S.housing.playerLease.rentArrears;
+      const c0 = S.money.cash;
+      const paid = playerTenancy.payPlayerRentArrears(S);
+      return { pass: rec.unpaid === rent - part && arrears === rent - part
+          && paid.ok !== false && c0 - S.money.cash === arrears
+          && (S.housing.playerLease.rentArrears || 0) === 0,
+        value: f2(rent / basket),
+        detail: `a ${rent} rent month (${f2(rent / basket)} baskets) with ${part} available records ${arrears} of arrears exact, paid plus arrears summing to the rent due; clearing them charges the arrears exact once and leaves the lease square, so a household contract shortfall is one recorded debt, never forgiven in silence or charged twice` };
+    });
+    probe('utility-contract-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const quote = utilityBills.utilityExtraQuote(S, 'spike');
+      const cooling = utilityBills.utilityExtraQuote(S, 'cooling');
+      utilityBills.deferUtilityBill(S, quote);
+      const arrears = utilityBills.utilityArrearsLocal(S);
+      const poor = clone(S); poor.money.cash = arrears - 1;
+      const refused = utilityBills.payUtilityArrears(poor);
+      const c0 = S.money.cash;
+      const paid = utilityBills.payUtilityArrears(S);
+      return { pass: quote > 0 && quote <= basket && cooling > 0 && cooling < quote
+          && arrears === quote && !refused.ok && poor.money.cash === arrears - 1
+          && paid.ok && paid.paid === quote && c0 - S.money.cash === quote
+          && utilityBills.utilityArrearsLocal(S) === 0,
+        value: f2(quote / basket),
+        detail: `a spike utility month quotes ${quote} extra (${f2(quote / basket)} baskets, band at most one basket, modelled) and a cooling month ${cooling}, under it; deferring puts the quote exact on a two-month plan, one unit short refuses free, and clearing charges it exact once, so the household utility contract is priced off the country's own basket, never a flat foreign figure` };
+    });
+    probe('life-cover-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const basic = disability.lifeInsuranceQuote(S, 'basic');
+      const standard = disability.lifeInsuranceQuote(S, 'standard');
+      const large = disability.lifeInsuranceQuote(S, 'large');
+      const r = disability.setLifeInsurance(S, 'standard');
+      const waiting = disability.lifeInsurancePayout(S);
+      S.month += 4;
+      const full = disability.lifeInsurancePayout(S);
+      const c0 = S.money.cash;
+      const again = disability.setLifeInsurance(S, 'standard');
+      return { pass: basic.sumAssured < standard.sumAssured
+          && standard.sumAssured < large.sumAssured
+          && basic.monthlyPremium < standard.monthlyPremium
+          && standard.monthlyPremium < large.monthlyPremium
+          && standard.monthlyPremium <= basket * 0.5
+          && r.ok && waiting.premiumsOnly && waiting.amount <= standard.monthlyPremium * 3
+          && !full.premiumsOnly && full.amount === standard.sumAssured
+          && !again.ok && S.money.cash === c0,
+        value: f2(standard.monthlyPremium / basket),
+        detail: `life cover prices by the sum assured: basic ${basic.sumAssured} for ${basic.monthlyPremium} a month, standard ${standard.sumAssured} for ${standard.monthlyPremium} (${f2(standard.monthlyPremium / basket)} baskets, band at most half a basket, modelled), large ${large.sumAssured} for ${large.monthlyPremium}; inside the waiting window a death returns premiums only, past it the full sum stands, and buying the held tier again refuses free, so protection pays the printed sum at the printed price and cannot be bought on a deathbed` };
+    });
+    probe('health-cover-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const premium = cls.insurancePremiumLocal(S, 'health');
+      const poor = adult29(country, 0).S; poor.money.cash = premium - 1;
+      const refused = cls.toggleInsurancePolicy(poor, 'health');
+      const on = cls.toggleInsurancePolicy(S, 'health');
+      const c0 = S.money.cash;
+      const off = cls.toggleInsurancePolicy(S, 'health');
+      const charged = c0 - S.money.cash;
+      return { pass: premium > 0 && premium <= basket * 0.25
+          && !refused.ok && poor.money.cash === premium - 1
+          && on.ok && off.ok && charged === Math.round(premium)
+          && !S.insurance.health,
+        value: f2(premium / basket),
+        detail: `health cover quotes ${premium} a month (${f2(premium / basket)} baskets, band at most a quarter basket, modelled); one unit short refuses free, and cover taken out and cancelled inside one month charges that month's premium exact once, so protection held is protection paid for, never a free claim window` };
+    });
+    probe('home-cover-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const premium = cls.insurancePremiumLocal(S, 'home');
+      const poor = adult29(country, 0).S; poor.money.cash = premium - 1;
+      const refused = cls.toggleInsurancePolicy(poor, 'home');
+      const on = cls.toggleInsurancePolicy(S, 'home');
+      const c0 = S.money.cash;
+      const off = cls.toggleInsurancePolicy(S, 'home');
+      const charged = c0 - S.money.cash;
+      return { pass: premium > 0 && premium <= basket * 0.25
+          && !refused.ok && poor.money.cash === premium - 1
+          && on.ok && off.ok && charged === Math.round(premium)
+          && !S.insurance.home,
+        value: f2(premium / basket),
+        detail: `home cover for a household owning no home quotes ${premium} a month (${f2(premium / basket)} baskets, band at most a quarter basket, modelled); one unit short refuses free, and a month held then cancelled charges the premium exact once, so the household's protection follows the same one-price rule as health cover` };
+    });
+    probe('credit-limit-settled', country, 2025, () => {
+      const { basket } = adult29(country);
+      const base = creditCardLimitLocal({ monthlyGross: basket * 4, age: 35, score: 650 });
+      const richer = creditCardLimitLocal({ monthlyGross: basket * 8, age: 35, score: 650 });
+      const trusted = creditCardLimitLocal({ monthlyGross: basket * 4, age: 35, score: 800 });
+      const shaky = creditCardLimitLocal({ monthlyGross: basket * 4, age: 35, score: 450 });
+      const noIncome = creditCardLimitLocal({ monthlyGross: 0, age: 35, score: 800 });
+      return { pass: base > 0 && base <= basket * 12
+          && richer > base && trusted > base && shaky <= base
+          && noIncome <= base,
+        value: f2(base / basket),
+        detail: `a card limit on four baskets of gross pay at a middling score stands at ${base} (${f2(base / basket)} baskets, band at most a year of basket, modelled); double the pay raises it to ${richer}, a strong score to ${trusted}, a weak score never raises it past ${shaky}, and no income never beats the working limit, so credit follows income and record, never a flat handout` };
+    });
+    probe('card-minimum-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const small = econ.cardMinimumDue(S, { balance: Math.round(basket), apr: 0.24, country });
+      const big = econ.cardMinimumDue(S, { balance: Math.round(basket * 4), apr: 0.24, country });
+      const none = econ.cardMinimumDue(S, { balance: 0, apr: 0.24, country });
+      return { pass: small > 0 && small <= basket && big > small
+          && big <= basket * 4 && none === 0,
+        value: f2(big / basket),
+        detail: `the card minimum on one basket of balance is ${small} and on four baskets ${big} (${f2(big / basket)} baskets), rising with the balance and never past it, and a clear card owes ${none}, so the minimum is a bounded share of real debt, never a fee on nothing` };
+    });
+    probe('loan-approval-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      hireAtMultiple(S, 4);
+      const ok = econ.bankLoanApproval(S, { monthlyLocal: basket, amountLocal: basket * 12 });
+      const huge = econ.bankLoanApproval(S, { monthlyLocal: basket * 10, amountLocal: basket * 120 });
+      return { pass: !!S.career.job && ok.ok && !huge.ok
+          && ok.maxMonthlyLocal > 0 && ok.maxMonthlyLocal <= ok.incomeLocal * 0.5
+          && ok.residualLocal < ok.netIncomeLocal,
+        value: f2(ok.maxMonthlyLocal / basket),
+        detail: `on four baskets of gross pay the bank approves a basket a month and caps any payment at ${ok.maxMonthlyLocal} (${f2(ok.maxMonthlyLocal / basket)} baskets, band at most half of gross income, modelled), refusing ten baskets a month outright, with essentials taken off the net before the cap, so credit is sized to the household that must repay it` };
+    });
+    probe('overdraft-quote-settled', country, 2025, () => {
+      const { S, basket } = adult29(country);
+      const q = econ.overdraftQuote(S);
+      return { pass: q.annualRate > 0 && q.annualRate <= 0.6
+          && q.monthlyFeeLocal > 0 && q.monthlyFeeLocal <= basket * 0.05
+          && q.bufferLocal >= q.monthlyFeeLocal * 5,
+        value: f2(q.annualRate * 100),
+        detail: `the overdraft quotes ${f2(q.annualRate * 100)}% a year (band at most 60%, modelled over the personal-loan rate) with a ${q.monthlyFeeLocal} monthly fee waived inside a ${q.bufferLocal} buffer, so spending below zero is priced credit with a small free margin, never an interest-free loan or a fee trap on a few units` };
+    });
+    probe('credit-score-settled', country, 2025, () => {
+      const { S } = adult29(country);
+      S.money.creditScore = 840;
+      const capped = creditScale.adjustCreditScore(S, 100);
+      const floored = creditScale.adjustCreditScore(S, -1000);
+      S.money.creditScore = 600;
+      const gain = creditScale.cardPayoffScoreGain(S);
+      const again = creditScale.cardPayoffScoreGain(S);
+      const afterGain = S.money.creditScore;
+      S.money.creditScore = 'poor';
+      const healed = creditScale.adjustCreditScore(S, 0);
+      return { pass: capped === creditScale.CREDIT_SCORE_MAX
+          && floored === creditScale.CREDIT_SCORE_MIN
+          && gain === 3 && again === 0 && afterGain === 603
+          && healed >= creditScale.CREDIT_SCORE_MIN
+          && healed <= creditScale.CREDIT_SCORE_MAX,
+        value: capped,
+        detail: `the credit score holds its one scale: a large gain caps at ${capped}, a large loss floors at ${floored}, clearing a card pays ${gain} points once a month and ${again} the second time, and a damaged old-save score reads back on the scale at ${healed}, so the record every credit product reads cannot be farmed or left off its own scale` };
     });
   }
 

@@ -47,7 +47,10 @@ function offersInMonths(askingMult, seeds = 40) {
 }
 { const S = life(3); const est = saleEstimate(S, S.housing.properties[0]);
   const res = sellOwnedProperty(S, 'h1', { asking: est.market });
-  ok(res.ok && /asking about/.test(res.msg) && /sell for about/.test(res.msg) && /2.5% closing fee and seller taxes/.test(res.msg), 'listing msg plain: ' + res.msg);
+  /* Weak29-A repin: the listing now names the tax it actually
+     charges — 'any capital gains tax (modelled)' — where it used to
+     claim the 2.5% fee covered unnamed 'seller taxes'. */
+  ok(res.ok && /asking about/.test(res.msg) && /sell for about/.test(res.msg) && /2.5% closing fee and any capital gains tax \(modelled\)/.test(res.msg), 'listing msg plain: ' + res.msg);
   ok(!S.housing.properties[0].salePending.accepted && S.housing.properties[0].salePending.grossSale === 0, 'not sold at listing, no fixed price');
   for (let m = 0; m < 12 && !S.housing.properties[0].salePending.bestOffer; m++) { S.month++; tickSaleOffers(S); }
   const offer = S.housing.properties[0].salePending.bestOffer;

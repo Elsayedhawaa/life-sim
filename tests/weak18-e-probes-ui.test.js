@@ -70,22 +70,17 @@ const turnResult = await import('../src/ui/turnResult.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3413 /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2250 base + 96 weak18-e), got ${probes.length}`);
+assert.equal(probes.length, 3517 /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2250 base + 96 weak18-e), got ${probes.length}`);
 const EXPECTED_FAILS = [
-  /* Weak18-on-main measured 2026-12-27 on main dc69071a + weak18:
-     2346 probes, 2344 pass. The 25 overdraft/rent-arrears stack reds
-     are fixed on live main (weak15/16-on-main). Weak18-d request/
-     deadline windows move cafe settled trajectories: gbr leverage
-     (main's declared 1.089x red) now passes; sau leverage trails by
-     -0.145x borrowed (band 0..0.8) and deu cafe-exit annualises
-     -0.48 (band -0.35..0.65). Named failing probes, not absorbed;
-     repin ruling needed, bands untouched. */
-  'leverage-cafe-settled|sau|2025',
+  /* Weak29-on-main repin 2026-12-30: VAT remittance fix restores
+     pre-VAT economics; measured failing exactly the 2 named cafe
+     reds (3517 probes, 3515 pass), bands untouched. */
   'cafe-exit-holding-3yr|deu|2025',
+  'leverage-cafe-settled|sau|2025',
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 2 named cafe reds fail; failing: ${JSON.stringify(failing)}`);
+  `only the 2 named cafe reds fail (weak29-on-main measured after VAT fix); failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'copy-death-disease-labels', 'copy-relation-labels',
@@ -222,7 +217,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1140, `1140 renders swept, got ${renders}`);
-assert.equal(buttons, 43913 /* weak28-on-main repin 2026-12-29: 43684 -> 43913 measured, weak28 rendered controls */ /* weak27-on-main repin 2026-12-29: 43111 -> 43684 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 41795 -> 43111 measured, weak26 rendered controls */ /* weak23-on-main repin: 41312 -> 41795 measured */ /* weak22-on-main repin: 41238 -> 41312 measured */ /* weak20-on-main repin: 40560 -> 41238 measured, weak20 rendered controls */ /* weak19-on-main repin: 40379 -> 40560 measured, +181 weak19 rendered controls in this sweep */, `43684 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 44369 /* weak29-on-main repin 2026-12-30: 43913 -> 44369 measured, weak29 rendered controls */ /* weak28-on-main repin 2026-12-29: 43684 -> 43913 measured, weak28 rendered controls */ /* weak27-on-main repin 2026-12-29: 43111 -> 43684 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 41795 -> 43111 measured, weak26 rendered controls */ /* weak23-on-main repin: 41312 -> 41795 measured */ /* weak22-on-main repin: 41238 -> 41312 measured */ /* weak20-on-main repin: 40560 -> 41238 measured, weak20 rendered controls */ /* weak19-on-main repin: 40379 -> 40560 measured, +181 weak19 rendered controls in this sweep */, `43684 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 862, `862 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
