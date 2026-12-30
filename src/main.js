@@ -46,6 +46,7 @@ import{answerSpouseDecision}from './systems/spouseAutonomy.js';
 import{relationshipAction,playerAffairAction}from './systems/relationshipProgression.js';
 import{enrollChildCourse,enrollChildSchoolYear,joinSchoolWaitingList,leaveSchoolWaitingList,settleLoanOnWithdrawal}from './systems/educationFunding.js';
 import{requestSupportReview}from './systems/divorceModel.js';
+import{proposeSchedule,setHolidaySplit,requestRelocation,stepParentAction}from './systems/coParenting.js'; /* Weak28-B */
 import {buyRuralCabin} from './systems/economyEngine.js';
 import { buyParentsHomeGift } from './systems/parentHousing.js';
 import { fundParentRetirement, cancelParentRetirementSupport } from './systems/parentRetirement.js';
@@ -376,7 +377,10 @@ import { startApprenticeship } from './systems/tradesPostgrad.js';
 import { donateToCharity, foundFoundation, addToFoundation, volunteerShift } from './systems/givingLife.js';
 import { doCpd, renewLicence, buyMalpracticeCover, applyReinstatement } from './systems/professionalStanding.js';
 import { cureMortgageArrears, agreeMortgageForbearance, agreeRentArrearsPlan, applySocialHousing, acceptSocialHousing, enterShelter, buySharedOwnership, staircaseSharedOwnership } from './systems/housingDistress.js';
+import { applyDebtRelief, buyTravelInsurance, settleFlightDisruption, debtReliefTravelSummary } from './systems/debtReliefTravel.js'; /* Weak28-D */
 import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
+import { ipAction } from './systems/intellectualProperty.js'; /* Weak28-A */
+import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { recordFuneralWish, buyPrepaidFuneralPlan, cancelPrepaidFuneralPlan, buyGravePlot, registerOrganDonor, tellFamilyOrganDonor, withdrawOrganDonor, recordAdvanceDirective, arrangeFuneralFor, claimBereavementLeave } from './systems/funeralWishes.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS, sellOffPlan, resolveBuildDelay } from './systems/propertyDev.js';
@@ -2220,6 +2224,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'ip') {
+      handleActionResult(ipAction(S, btn.dataset.kind, btn.dataset.id));
+      return;
+    }
+
     if (action === 'cycle-split') {
       cycleHouseholdSplit(S);
       saveGameToStorage(S);
@@ -2300,6 +2309,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'hire-tutor') {
       handleActionResult(hireTutor(S));
+      return;
+    }
+
+    if (action === 'learning') {
+      handleActionResult(learningAction(S, btn.dataset.kind, btn.dataset.cid, { subject: btn.dataset.subject, hours: btn.dataset.hours }));
       return;
     }
 
@@ -2535,6 +2549,10 @@ if (typeof document !== 'undefined') {
     if(action==='child-school-waitlist-leave'){handleActionResult(leaveSchoolWaitingList(S,btn.dataset.cid));return;}
     if(action==='child-course'){const sel=document.querySelector(`[data-child-degree="${btn.dataset.cid}"]`);handleActionResult(enrollChildCourse(S,btn.dataset.cid,sel?sel.value:null));return;}
     if(action==='support-review'){handleActionResult(requestSupportReview(S,btn.dataset.id));return;}
+    if(action==='coparent-schedule'){handleActionResult(proposeSchedule(S,btn.dataset.id,Number(btn.dataset.nights),btn.dataset.via||'agree'));return;}
+    if(action==='coparent-holiday'){handleActionResult(setHolidaySplit(S,btn.dataset.id,btn.dataset.plan||'alternate'));return;}
+    if(action==='coparent-relocate'){handleActionResult(requestRelocation(S,btn.dataset.id,{mover:'player',via:'agree'}));return;}
+    if(action==='stepparent'){handleActionResult(stepParentAction(S,btn.dataset.cid,btn.dataset.kind||'bond'));return;}
     if(action==='buy-rural-cabin'){handleActionResult(buyRuralCabin(S));return;}
     if (action === 'buy-compound-unit') {
       handleActionResult(buyCompoundOrDistrictUnit(S, {
@@ -3014,6 +3032,9 @@ if (typeof document !== 'undefined') {
       return;
     }
     if(action==='pay-player-rent-arrears'){handleActionResult(payPlayerRentArrears(S));return;}
+    if(action==='debt-relief-apply'){handleActionResult(applyDebtRelief(S,btn.dataset.id));return;}
+    if(action==='travel-insurance-buy'){const dr=debtReliefTravelSummary(S);handleActionResult(buyTravelInsurance(S,{tripCostLocal:dr.insurance.tripCostLocal,tier:dr.insurance.tier}));return;}
+    if(action==='flight-disruption-settle'){const pd=S.travelProtection?.pendingDisruption;handleActionResult(pd?settleFlightDisruption(S,pd,btn.dataset.id):{ok:false,msg:'No disrupted flight is waiting.'});return;}
     if(action==='cure-mortgage-arrears'){handleActionResult(cureMortgageArrears(S,btn.dataset.id));return;}
     if(action==='mortgage-forbearance'){handleActionResult(agreeMortgageForbearance(S,btn.dataset.id));return;}
     if(action==='rent-arrears-plan'){handleActionResult(agreeRentArrearsPlan(S));return;}

@@ -72,6 +72,8 @@ import { CHAPTER_WORDS, CHAPTER_ACCENTS } from './chapterWording.js';
 import { PET_ART } from './petArt.js';
 /* The medicine-bottle art lives in medicineBottleArt.js; imported back by identity. */
 import { medBottleArt } from './medicineBottleArt.js';
+/* The HUD vital bar lives in vitalBar.js; imported back by identity. */
+import { vitalBarHtml } from './vitalBar.js';
 import{civilClaimQuote}from '../systems/civilClaims.js';
 import{retirementIncomePreview}from '../systems/usRetirement.js';
 import{peopleRequestAmount,peopleRequestLine}from '../systems/peopleAutonomy.js';
@@ -100,6 +102,7 @@ import { JOURNAL_KEEP, MONTH_NAMES, FAMILY_TIERS, WEALTH_CLASSES, WEALTH_CLASS_O
 import { fitBannerToCountry, bannerFitsCountry, bannerFitsCity, cityBannerFor, MED_PLACES } from './countryArt.js';
 import { COUNTRIES, COUNTRY_IDS, getCountry, countryNameInSentence, formatMoney, aboutMoney, cashHoldWords, isArabMarket, instalmentsWord, savingsCircleWord, savingsCircleTierName, currencyUnitWord, cityLabel, missingCountry } from '../data/countries.js';
 import { supportEligible, supportDurationText } from '../data/childSupportTables.js';
+import { coparentSummary, scheduleQuote, holidayQuote, relocationQuote, stepchildrenOf, stepParentQuote, blendedHouseholdQuote, stepBond } from '../systems/coParenting.js'; /* Weak28-B */
 import { renderDevelopSubtabHtml } from './propertyDevView.js';
 import { renderSiteTabHtml, renderPropertyCompaniesHtml } from './companyConstructionView.js';
 import { isConstructionCompany, isPropertyCompany } from '../systems/companyConstruction.js';
@@ -178,6 +181,7 @@ import {
 } from '../data/megaFinanceAndMarkets.js';
 import { GIVING_CAUSES, donationQuote, foundationQuote, foundationAddQuote, volunteerQuote, givingSummary } from '../systems/givingLife.js';
 import { housingDistressSummary, sharedOwnershipQuote, mortgageForbearanceQuote } from '../systems/housingDistress.js';
+import { debtReliefTravelSummary } from '../systems/debtReliefTravel.js';
 import { consumerSummary, warrantyClaimQuote, paidRepairQuote, coolingOffReturnQuote, chargebackQuote, recoveryQuote, freezeQuote, PROTECTION, protectionQuote, warrantyKindForCategory, warrantyMonthsFor, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote } from '../systems/consumerRights.js';
 import { FUNERAL_TIERS, CARE_WISHES, funeralQuote, prepaidPlanQuote, cancelPrepaidPlanQuote, gravePlotQuote, advanceDirectiveQuote, arrangeFuneralQuote, bereavementLeaveQuote, funeralWishesSummary } from '../systems/funeralWishes.js';
 import {
@@ -206,6 +210,8 @@ import { familyBenefitsStanding } from '../systems/parentalLeave.js';
 import { workplaceRightsStanding } from '../systems/workplaceRights.js';
 import { standingStatus } from '../systems/professionalStanding.js';
 import { renderPreventiveHtml } from '../systems/preventiveHealth.js'; /* Weak27-D */
+import { renderIpHtml } from '../systems/intellectualProperty.js'; /* Weak28-A */
+import { renderChildLearningHtml, renderPlayerLearningHtml } from '../systems/learningSupport.js'; /* Weak28-C */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted, asylumQuote, asylumAppealQuote, voluntaryDepartureQuote, banAppealQuote, travelDocumentQuote, familyReunificationQuote } from '../systems/visaMigrationEngine.js';
 import { medicalPeriodLabel, diagnosticLock, diagnosticEraLock, diagnosticFeeLocal, buildLegacySummary, familyHomeKeepQuote, computeLiveLegacyScore, legacyScoreReasons, prescriptionDeskRows, hospitalVisitCost, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
@@ -619,15 +625,6 @@ export function renderHudHtml(S, flashKeys) {
   `;
 }
 
-function vitalBarHtml(label, val, color, flash) {
-  const v = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
-  return `
-    <div class="vital-item${flash ? ' vital-flash' : ''}">
-      <div class="vital-head"><span>${esc(label)}</span><span class="figs">${v}%</span></div>
-      <div class="vital-track"><div class="vital-fill" style="width:${v}%;background:${color}"></div></div>
-    </div>
-  `;
-}
 
 export function renderNavTabsHtml(S, activeTab) {
   ensureExtendedState(S);
@@ -2591,6 +2588,16 @@ function divorceSummaryHtml(S){
       <p class="settle-who">${esc(S.people[o.spouseId]?.fullName||'Former spouse')}</p>
       <div class="settle-list">${mainRows}</div>
       ${o.id?`<button class="btn btn-sm" data-action="support-review" data-id="${esc(o.id)}" ${o.reviewPending||exDead?'disabled':''}>${exDead?'Support ended':o.reviewPending?'Review pending':'Review support'}</button>`:''}
+      ${!exDead&&o.id&&kids?(()=>{const sum=coparentSummary(S,o);const nights=sum?.nights??7;const more=scheduleQuote(S,o.id,Math.min(14,nights+2),'agree');const fewer=scheduleQuote(S,o.id,Math.max(0,nights-2),'agree');const court=scheduleQuote(S,o.id,Math.min(14,nights+2),'court');const hol=holidayQuote(S,o.id,'alternate');const rel=relocationQuote(S,o.id,{mover:'player',via:'agree'});return `<p class="settle-note">${esc(sum?.line||'')}</p>
+      <div class="ui-cluster">
+        <button class="btn btn-sm" data-action="coparent-schedule" data-id="${esc(o.id)}" data-nights="${Math.min(14,nights+2)}" data-via="agree" ${nights>=14?'disabled':''}>Ask for ${Math.min(14,nights+2)} of 14 nights</button>
+        <button class="btn btn-sm" data-action="coparent-schedule" data-id="${esc(o.id)}" data-nights="${Math.max(0,nights-2)}" data-via="agree" ${nights<=0?'disabled':''}>Offer ${Math.max(0,nights-2)} of 14 nights</button>
+        <button class="btn btn-sm" data-action="coparent-schedule" data-id="${esc(o.id)}" data-nights="${Math.min(14,nights+2)}" data-via="court" ${nights>=14?'disabled':''}>Court for ${Math.min(14,nights+2)} nights · ${esc(formatMoney(court.fee||0,S.country))} fee (modelled)</button>
+        <button class="btn btn-sm" data-action="coparent-holiday" data-id="${esc(o.id)}" data-plan="alternate">Holidays alternate by year</button>
+        <button class="btn btn-sm" data-action="coparent-holiday" data-id="${esc(o.id)}" data-plan="half">Holidays half and half</button>
+        <button class="btn btn-sm" data-action="coparent-relocate" data-id="${esc(o.id)}">Ask to move town with the children</button>
+      </div>
+      <p class="settle-note">${esc(more.ok?more.line:'')} ${esc(hol.ok?hol.line:'')} ${esc(rel.ok?rel.line:'')}</p>`;})():''}
       <details class="settle-details"><summary>Agreement details</summary><div class="settle-list">${detailRows}</div></details>
       <p class="settle-note">${esc(o.supportBasisLabel?`Simplified; real rules vary by country. How the support was worked out: ${o.supportBasisLabel}, ${supportDurationText(o)}.`:'Simplified; real rules vary by country.')}</p>
     </div>`;
@@ -2704,6 +2711,7 @@ function renderChildrenSubtabHtml(S) {
       ${kids.length === 0 ? renderChildrenReadinessHtml(S) : ''}
       ${(() => { const sp = S.relations.spouseIds.map(id => S.people[id]).find(p => p?.alive && p.gender !== S.player.gender); const left = sp && !S.marriage.pregnancy ? motherRecoveryMonthsLeft(S, S.player.gender === 'f' ? 'player' : sp.id) : 0; return left > 0 ? `<p class="muted">${esc(S.player.gender === 'f' ? 'You are' : `${sp.firstName} is`)} still recovering from the last birth, so the chance starts again in ${left} month${left === 1 ? '' : 's'}.</p>` : ''; })()}
       ${(() => { const gkids = Object.values(S.people || {}).filter(p => p && p.alive && (p.role === 'grandchild' || (p.parentIds || []).some(pid => S.relations.childIds.includes(pid)) || S.relations.childIds.some(cid => (S.people[cid]?.childIds || []).includes(p.id)))); return gkids.length ? `<div class="card" style="margin-bottom:10px"><h3>Grandchildren (${gkids.length})</h3>${gkids.map(g => `<div class="muted">${esc(g.fullName)} · Age ${g.age} · ${g.gender === 'f' ? 'Granddaughter' : 'Grandson'}${(() => { const par = (g.parentIds || []).map(id => S.people[id]).find(x => x && S.relations.childIds.includes(x.id)); return par ? `, child of ${esc(par.firstName)}` : ''; })()}</div>`).join('')}</div>` : ''; })()}
+      ${(()=>{const steps=stepchildrenOf(S);if(!steps.length)return '';const blended=blendedHouseholdQuote(S);return `<div class="card" style="margin-bottom:10px"><h3>Stepchildren</h3><div class="muted">${esc(blended.line)}</div>${steps.map(ch=>{const bond=stepParentQuote(S,ch.id,'bond');const adopt=stepParentQuote(S,ch.id,'adopt');return `<div class="muted">${esc(ch.fullName)} · Age ${ch.age} · ${ch.gender==='f'?'Stepdaughter':'Stepson'} · bond ${stepBond(S,ch.id)} of 100. No legal support duty unless you adopt.</div><div class="ui-cluster"><button class="btn btn-sm" data-action="stepparent" data-cid="${esc(ch.id)}" data-kind="bond">Time together · ${esc(formatMoney(bond.cost||0,S.country))} (modelled)</button><button class="btn btn-sm" data-action="stepparent" data-cid="${esc(ch.id)}" data-kind="adopt">Adopt · ${esc(formatMoney(adopt.cost||0,S.country))} (modelled)</button></div><div class="muted">${esc(adopt.ok?adopt.line:'')}</div>`;}).join('')}</div>`;})()}
       ${kids.map(ch => `
         <div class="npc-card ui-mb-2">
           <div class="npc-top">
@@ -2736,7 +2744,7 @@ function renderChildrenSubtabHtml(S) {
                   if (!open && !covered) return `${closedNote}<div class="ui-mt-2"><button class="btn btn-sm" data-action="child-school-waitlist" data-cid="${ch.id}" data-tier="standard">Join the waiting list for ${esc(it.monthName)} ${it.year}</button></div>${feeNote}`;
                   return openNote + feeNote;
                 })()}`:''}
-              ${childCourseQuote(S,ch.id)?(()=>{const q=childCourseQuote(S,ch.id);return `<p>Course tuition: ${esc(formatMoney(q.monthly,q.country))}/mo · 48 months <span class="muted">${esc(MODELLED_MARK)}</span></p>${ch.parentFundedCourse?`<p class="muted ui-note-sm">Degree on record: ${esc(ch.parentFundedCourse.degree||q.degree)}${ch.parentFundedCourse.university?' at '+esc(ch.parentFundedCourse.university):''}.</p>`:`<label class="muted ui-note-sm">Degree for ${esc(ch.firstName)} <select data-child-degree="${ch.id}">${CHILD_DEGREES.filter(d=>childDegreeAvailable(S,d)).map(d=>`<option value="${esc(d)}" ${d===q.degree?'selected':''}>${esc(d)}</option>`).join('')}</select></label><p class="muted ui-note-sm">Quoted for ${esc(q.degree)}${q.university?' at '+esc(q.university):''}; the degree chosen here is the degree recorded.</p>`}<button class="btn btn-sm" data-action="child-course" data-cid="${ch.id}" ${ch.parentFundedCourse?'disabled':''}>${ch.parentFundedCourse?(ch.parentFundedCourse.completed?'Course completed':ch.parentFundedCourse.paused?'Course paused, insufficient funds':ch.parentFundedCourse.monthsRemaining+' months remaining'):'Enroll and fund child course'}</button>`;})():''}
+              ${childCourseQuote(S,ch.id)?(()=>{const q=childCourseQuote(S,ch.id);return `<p>Course tuition: ${esc(formatMoney(q.monthly,q.country))}/mo · 48 months <span class="muted">${esc(MODELLED_MARK)}</span></p>${ch.parentFundedCourse?`<p class="muted ui-note-sm">Degree on record: ${esc(ch.parentFundedCourse.degree||q.degree)}${ch.parentFundedCourse.university?' at '+esc(ch.parentFundedCourse.university):''}.</p>`:`<label class="muted ui-note-sm">Degree for ${esc(ch.firstName)} <select data-child-degree="${ch.id}">${CHILD_DEGREES.filter(d=>childDegreeAvailable(S,d)).map(d=>`<option value="${esc(d)}" ${d===q.degree?'selected':''}>${esc(d)}</option>`).join('')}</select></label><p class="muted ui-note-sm">Quoted for ${esc(q.degree)}${q.university?' at '+esc(q.university):''}; the degree chosen here is the degree recorded.</p>`}<button class="btn btn-sm" data-action="child-course" data-cid="${ch.id}" ${ch.parentFundedCourse?'disabled':''}>${ch.parentFundedCourse?(ch.parentFundedCourse.completed?'Course completed':ch.parentFundedCourse.paused?'Course paused, insufficient funds':ch.parentFundedCourse.monthsRemaining+' months remaining'):'Enroll and fund child course'}</button>`;})():''}${renderChildLearningHtml(S, ch, esc)}
               <div class="muted">Smarts: <strong>${Math.round(ch.vitals.smarts)}%</strong> · Health: <strong>${Math.round(ch.vitals.health)}%</strong> · Happiness: <strong>${Math.round(ch.vitals.happiness)}%</strong></div>
               ${/* Weak21-C: the development record, visible: exam standing
                     feeds the first job offer, part-time work is the
@@ -3471,7 +3479,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
       </div>
     </details>`:''}
 
-    ${inSchool||edu.university?`    <details class="card edu-section" ${inSchool||edu.university?'open':''}><summary>Clubs</summary>
+    ${renderPlayerLearningHtml(S, esc)}${inSchool||edu.university?`    <details class="card edu-section" ${inSchool||edu.university?'open':''}><summary>Clubs</summary>
       ${inSchool ? `<p class="muted">School clubs (ages 6-17):</p>${clubRows('school')}` : ''}
       ${edu.university ? `<p class="muted ui-mt-2">University clubs at ${esc(edu.university.name)}:</p>${clubRows('university')}` : '<p class="muted ui-mt-2">University clubs open once you enrol.</p>'}
     </details>`:''}
@@ -4122,6 +4130,7 @@ function renderSideGigsSubtabHtml(S, uiState = {}) {
         </div>
       </div>
     ` : ''}
+    ${renderIpHtml(S, esc)}
     ${/* Batch25: the part-time list folds — 33 cards straight was the page. */''}
     ${S.player.age < 18 && ptAll.concat(cashAll).filter(ev => ev.available).length === 0 ? `<div class="card"><p class="muted" style="margin:0">Nothing is open to you yet at ${S.player.age}. Each gig below lists the age it opens at, and full-time careers open at 18. School is the job for now.</p></div>` : ''}
     <div class="tap-bar">
@@ -5791,6 +5800,17 @@ export function renderFinanceTabHtml(S, uiState = {}) {
     ${finBanner}
     ${nav}
     ${renderFamilyLedgerCardHtml(S)}
+    ${S.player.age >= 18 ? (() => { const dr = debtReliefTravelSummary(S);
+      return `<details class="card tap-section" data-panel="fin-debt-relief"${dr.active || dr.pendingDisruption ? ' open' : ''}><summary><span>Debt relief &amp; travel protection</span><span class="hud-pill">${dr.active ? esc(dr.active.kind) + ' running' : dr.pendingDisruption ? 'flight claim waiting' : 'modelled figures'} · tap to open</span></summary>
+      ${dr.active ? `<p>Running: ${esc(dr.active.kind)} (modelled), ${esc(formatMoney(dr.active.paidLocal, S.country))} paid of ${esc(formatMoney(dr.active.totalDueLocal, S.country))} due${dr.active.dischargedLocal ? `, ${esc(formatMoney(dr.active.dischargedLocal, S.country))} to be discharged` : ''}.</p>` : ''}
+      ${dr.jobBar ? `<p>${esc(dr.jobBar)}</p>` : ''}
+      ${dr.routes.map(q => `<p>${esc(q.words)}</p>${q.ok ? `<button class="btn btn-sm" data-action="debt-relief-apply" data-id="${esc(q.kind)}">Start ${esc(q.name)} · fee ${esc(formatMoney(q.feeLocal, S.country))} (modelled)</button>` : ''}`).join('')}
+      <p>${esc(dr.rights.words)}</p>
+      ${dr.pendingDisruption ? `<p>Your flight was disrupted (modelled): ${esc(dr.pendingDisruption.words || '')}</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn btn-sm" data-action="flight-disruption-settle" data-id="refund">Take cash refund + compensation (modelled)</button><button class="btn btn-sm" data-action="flight-disruption-settle" data-id="voucher">Take voucher + compensation (modelled)</button></div>` : ''}
+      <p>${esc(dr.insurance.words)}</p>
+      ${dr.policy ? `<p>Policy standing: ${esc(dr.policy.tier)} (modelled), premium ${esc(formatMoney(dr.policy.premiumLocal, S.country))} paid.</p>` : `<button class="btn btn-sm" data-action="travel-insurance-buy">Buy travel insurance · ${esc(formatMoney(dr.insurance.premiumLocal, S.country))} (modelled)</button>`}
+      ${dr.creditLocal ? `<p>Travel voucher credit: ${esc(formatMoney(dr.creditLocal, S.country))} (modelled).</p>` : ''}
+      </details>`; })() : ''}
     ${divorceSummaryHtml(S)}
     ${S.housing.mode==='parents'&&S.player.age>=24&&(S.people[S.relations.fatherId]?.alive||S.people[S.relations.motherId]?.alive)?`<div class="card"><strong>What you pay your parents to live at home</strong><p>${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentModest*.35,S.country,S.year),S.country))}/mo</p></div>`:''}
     <details class="card card-elevated tap-section" data-panel="fin-statement">
