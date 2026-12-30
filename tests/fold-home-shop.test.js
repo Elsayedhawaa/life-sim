@@ -106,7 +106,17 @@ function play(country, birth, tier, seed, stopYear) {
     '6. Build an extra wing', 'Staff for this home', 'Rental leases']) {
     ok(vis.includes(head), `fold head on the open page: ${head}`);
   }
-  ok(visibleWords(html) < 990 && visibleButtons(html) < 28,
+  /* weak30-on-main repin 2026-12-30: 1,083 words / 27 buttons
+     measured on this same fixture (seeded life driven to 2026),
+     word ceiling 990 -> 1,090 (just above measured, never
+     equality); button ceiling 28 unchanged. The growth is one
+     named addition, not drift: weak30-D renderTenureHtml
+     (src/systems/propertyTenure.js, called from views.js) puts an
+     open "Tenure and building charges" card on the page — freehold
+     truth, lift/facade major-works quotes with vote buttons, noise
+     line — +175 words / +4 buttons over the 908 / 23 this fixture
+     measured on main 91bbc8bd. */
+  ok(visibleWords(html) < 1090 && visibleButtons(html) < 28,
     `my home opens shorter: ${visibleWords(html)} visible words, ${visibleButtons(html)} buttons (was about 1,255 and 62)`);
   uniquePanels(html, 'my home');
   ok(!/\b1 (destinations|homes|rooms|items)\b/.test(vis), 'no singular-count slips on my home');

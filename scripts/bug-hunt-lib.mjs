@@ -30,7 +30,7 @@ const studyAbroad = await import('../src/systems/studyAbroadPlanning.js');
 const { GLOBAL_MARKET_ASSETS, marketAssetYield, V1_CREDIT_CARDS } = await import('../src/data/megaFinanceAndMarkets.js');
 const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote, supportEligible, supportAgeLimit } = await import('../src/data/childSupportTables.js');
-const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost, eraLocalCost, creditCardLimitLocal } = await import('../src/data/economy.js');
+const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost, eraLocalCost, creditCardLimitLocal, computeMonthlyNetPay, contractRuleFor } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS, V1_MED_TESTS, V1_MED_MEDICATIONS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES, V1_FERTILITY_TREATMENTS, LANGUAGE_EXAMS } = await import('../src/data/megaCareerEduMedical.js');
 const profLicences = await import('../src/systems/professionalLicences.js');
@@ -80,6 +80,9 @@ const playerTenancy = await import('../src/systems/playerTenancy.js');
 const utilityBills = await import('../src/systems/utilityBills.js');
 const collectionsDebt = await import('../src/systems/collectionsDebt.js');
 const creditScale = await import('../src/systems/creditScoreScale.js');
+const narrativeLoans = await import('../src/systems/narrativeLoans.js');
+const parentRetirement = await import('../src/systems/parentRetirement.js');
+const careerSchedule = await import('../src/systems/careerSchedule.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -11753,6 +11756,360 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
     });
   }
 
+  /* ---- Weak30 slice E expansion: family money (a kin gift
+     charged and credited exact and recorded, a kin loan lent
+     once and repaid exact after its due month, a remittance
+     charged its quote with the fee inside the amount and the
+     received sum credited exact, and a parent-retirement
+     pledge quoted at the pension top-up share, promised free,
+     cancelled once), student-loan repayment (the loan product
+     open only where and when it exists and amortising inside
+     its band, repayment exact in part and in full with the
+     record kept, and withdrawal returning the unused years),
+     work patterns (contract hours by pace with the part-time
+     cap, settled pay unchanged on hard and coast and rising
+     only on overtime, and net pay rising with gross at a
+     bounded marginal keep), and property tenure (monthly
+     property charges by cover with no home premium on a shop,
+     the service charge the same owner-occupied or let out and
+     charged every month, and rental damage repaired at its
+     recorded cost once). 104 probes: thirteen families across
+     the balance eight. The parallel weak30 slices build new
+     family-money, student-loan, work-pattern and
+     property-tenure engines on this base, so these probe the
+     settled adjacent invariants those engines must keep
+     either way; bands are identities and bounded amounts, not
+     exact pins, and the family names leave room for the
+     integration to extend each theme. */
+  const adult30 = (country, cashMult = 1000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.pacing = 'monthly';
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('kin-gift-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      const father = S.people[S.relations.fatherId];
+      const amt = Math.round(basket);
+      const sav0 = father.career?.savingsLocal || 0;
+      const c0 = S.money.cash;
+      const gift = recv.givePersonalMoney(S, father.id, amt);
+      const again = recv.givePersonalMoney(S, father.id, amt);
+      const poor = clone(S); poor.money.cash = amt - 1;
+      const refused = recv.givePersonalMoney(poor, father.id, amt);
+      const dead = clone(S); dead.people[father.id].alive = false;
+      const deadCash = dead.money.cash;
+      const toDead = recv.givePersonalMoney(dead, father.id, amt);
+      return { pass: gift.ok && again.ok && c0 - S.money.cash === amt * 2
+          && (father.career.savingsLocal || 0) - sav0 === amt * 2
+          && (S.money.giftsGiven || []).length === 2
+          && S.money.giftsGiven.every(g => g.amount === amt && g.personId === father.id)
+          && !refused.ok && poor.money.cash === amt - 1
+          && !toDead.ok && dead.money.cash === deadCash,
+        value: f2(amt / basket),
+        detail: `a gift of one basket (${amt}) to the father charges the player exact and credits the father's own savings exact, twice over when given twice, with both gifts on the record at their amount; one unit short refuses free and a gift to a dead parent refuses free, so family money moves once, to a living person, and leaves a record the estate can read` };
+    });
+    probe('kin-loan-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      const father = S.people[S.relations.fatherId];
+      const amt = Math.round(basket);
+      const sav0 = father.career?.savingsLocal || 0;
+      const c0 = S.money.cash;
+      const lent = recv.lendPersonalMoney(S, father.id, amt);
+      const second = recv.lendPersonalMoney(S, father.id, amt);
+      const early = recv.settlePersonalReceivable(S, lent.loan?.id, 1);
+      S.month = 3;
+      const c1 = S.money.cash;
+      const settled = recv.settlePersonalReceivable(S, lent.loan?.id, 1);
+      const again = recv.settlePersonalReceivable(S, lent.loan?.id, 1);
+      return { pass: lent.ok && c0 - c1 === amt && !second.ok
+          && (father.career.savingsLocal || 0) - sav0 >= 0
+          && !early.ok && settled.ok && settled.paid === amt
+          && S.money.cash - c1 === amt
+          && lent.loan.status === 'settled' && lent.loan.balance === 0
+          && !again.ok && S.money.cash - c1 === amt,
+        value: f2(amt / basket),
+        detail: `lending the father one basket (${amt}) charges exact once and a second open loan to the same person refuses; collecting before the due month refuses, and after it the repayment returns the principal exact once, the record settled at zero, so a family loan is a debt with a date, never a gift that quietly comes back twice` };
+    });
+    probe('kin-remittance-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      const father = S.people[S.relations.fatherId];
+      father.residenceCountry = country === 'egy' ? 'sau' : 'egy';
+      father.age = 60;
+      const amt = Math.round(basket);
+      const swift = cls.remittanceQuote(S, 'swift_wire', amt, father.id);
+      const exchange = cls.remittanceQuote(S, 'exchange_house', amt, father.id);
+      const sav0 = father.career?.savingsLocal || 0;
+      const c0 = S.money.cash;
+      const sent = cls.sendInternationalRemittance(S, 'swift_wire', amt, father.id);
+      const poor = clone(S); poor.money.cash = amt - 1;
+      const refused = cls.remittanceQuote(poor, 'swift_wire', amt, father.id);
+      return { pass: swift.ok && exchange.ok && swift.fee > 0
+          && swift.fee <= amt * 0.05 && exchange.fee < swift.fee
+          && swift.received > 0 && sent.ok
+          && c0 - S.money.cash === amt
+          && (father.career.savingsLocal || 0) - sav0 === swift.received
+          && (S.money.remittanceHistory || []).length === 1
+          && S.money.remittanceHistory[0].status === 'delivered'
+          && !refused.ok,
+        value: f2(swift.fee / amt * 100),
+        detail: `sending one basket (${amt}) to the father in ${father.residenceCountry} quotes a SWIFT fee of ${Math.round(swift.fee)} (${f2(swift.fee / amt * 100)}% of the amount, band at most 5%, modelled) inside the amount sent, the exchange house under it at ${Math.round(exchange.fee)}; the send charges the quoted amount exact and credits the father the quoted ${swift.received} in his own money exact, recorded delivered, and one unit short cannot quote, so the fee is priced before the tap and never taken twice` };
+    });
+    probe('parent-pledge-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      const father = S.people[S.relations.fatherId];
+      father.age = 62;
+      father.career = { ...(father.career || {}), title: 'Clerk',
+        monthlyIncomeNative: Math.round(basket * 2), savingsLocal: 0 };
+      delete father.career.retiredYear;
+      delete father.career.retirementSupport;
+      const q = parentRetirement.retirementSupportQuote(S, father.id);
+      const c0 = S.money.cash;
+      const fund = parentRetirement.fundParentRetirement(S, father.id);
+      const requote = parentRetirement.retirementSupportQuote(S, father.id);
+      const cancel = parentRetirement.cancelParentRetirementSupport(S, father.id);
+      const cancelAgain = parentRetirement.cancelParentRetirementSupport(S, father.id);
+      const after = parentRetirement.retirementSupportQuote(S, father.id);
+      return { pass: q.ok && q.monthlyNative === Math.round(Math.round(basket * 2) * 0.48)
+          && q.monthlyPlayer === q.monthlyNative
+          && q.pledgePercent === 48 && q.pensionPercent === 52
+          && q.monthlyNative <= basket
+          && fund.ok && S.money.cash === c0 && !requote.ok
+          && cancel.ok && !cancelAgain.ok && after.ok,
+        value: f2(q.monthlyNative / basket),
+        detail: `funding the father's retirement on two baskets of pay quotes ${q.monthlyNative} a month (${f2(q.monthlyNative / basket)} baskets, band at most 1), the 48% the pension does not replace, so pension and pledge sum to the salary and no more; promising charges nothing on the click, a second promise while one runs refuses, cancelling ends it once and the quote opens again after, so family support is a bounded promise with one running record` };
+    });
+    probe('student-loan-quote-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      const principal = Math.round(basket * 12);
+      const open = narrativeLoans.studentLoanOpen(S);
+      const q = narrativeLoans.narrativeLoanQuote(S, 'student', principal);
+      const era = clone(S); era.year = 1960;
+      const eraQuote = narrativeLoans.narrativeLoanQuote(era, 'student', principal);
+      const total = q ? q.monthlyPayment * q.remainingMonths : 0;
+      // Weak30-B truth: repayment follows the country's own system —
+      // income-contingent plans quote no fixed payment (a share of income
+      // above a threshold, write-off term named), fixed plans amortise.
+      const planOk = !q ? false : q.repaymentKind === 'income'
+        ? q.monthlyPayment === 0 && q.thresholdAnnual2026 > 0 && q.rateAbove > 0
+          && q.remainingMonths >= 180 && q.annualRate >= 0 && q.annualRate <= 0.08
+        : q.repaymentKind === 'fixed' && q.monthlyPayment > 0
+          && q.remainingMonths >= 60 && q.annualRate >= 0 && q.annualRate <= 0.08
+          && total >= principal && total <= principal * 1.6;
+      return { pass: eraQuote === null
+          && (open
+            ? !!q && q.amount === principal && q.balance === principal && planOk
+            : q === null),
+        value: q ? f2(total / principal) : 0,
+        detail: open
+          ? q.repaymentKind === 'income'
+            ? `a student loan of twelve baskets (${principal}) quotes the ${q.planName} terms: no fixed monthly payment, ${Math.round(q.rateAbove * 100)}% of income above the modelled threshold, interest ${Math.round(q.annualRate * 1000) / 10}% a year, left written off after ${q.remainingMonths / 12} years of repayment, the balance starting at the amount borrowed and no more; in 1960 the same quote does not exist here, so the product belongs to its place and era and repayment follows earnings, never a fixed trap`
+            : `a student loan of twelve baskets (${principal}) quotes ${q.monthlyPayment} a month over ${q.remainingMonths} payments at ${Math.round(q.annualRate * 1000) / 10}% a year under ${q.planName}, ${f2(total / principal)} times the principal in all (band 1 to 1.6, modelled), the balance starting at the amount borrowed and no more; in 1960 the same quote does not exist here, so the product belongs to its place and era and its repayment is bounded interest, never a printer or a trap`
+          : `no student-loan product is offered here in 2025 or in 1960, so the quote is null both times and a degree is paid from cash, family or a scholarship, never from a loan the country does not sell` };
+    });
+    probe('student-loan-repay-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      const principal = Math.round(basket * 12);
+      S.money.loans = [{ id: 'probe_student_loan', label: 'Student loan, 6% annual',
+        amount: principal, balance: principal,
+        monthlyPayment: narrativeLoans.studentLoanMonthlyPayment(principal),
+        remainingMonths: 60, annualRate: 0.06, country,
+        narrativeKind: 'student', missedMonths: 0 }];
+      const half = Math.ceil(principal * 0.5);
+      const c0 = S.money.cash;
+      const part = narrativeLoans.payNarrativeLoan(S, 'probe_student_loan', 0.5);
+      const rest = S.money.loans[0]?.balance;
+      const poor = clone(S); poor.money.cash = rest - 1;
+      const refused = narrativeLoans.payNarrativeLoan(poor, 'probe_student_loan', 1);
+      const full = narrativeLoans.payNarrativeLoan(S, 'probe_student_loan', 1);
+      const again = narrativeLoans.payNarrativeLoan(S, 'probe_student_loan', 1);
+      return { pass: part.ok && rest === principal - half
+          && !refused.ok && poor.money.cash === rest - 1
+          && full.ok && c0 - S.money.cash === principal
+          && S.money.loans.length === 0
+          && (S.money.narrativeLoanHistory || []).length === 1
+          && S.money.narrativeLoanHistory[0].settled
+          && !again.ok && c0 - S.money.cash === principal,
+        value: f2(principal / basket),
+        detail: `repaying half of a twelve-basket student loan (${principal}) charges ${half} exact and leaves ${rest} owed; one unit short of the rest refuses free, paying the rest charges the principal exact in all, the loan leaves the books with a settled record kept, and paying again refuses, so repayment is exact money against a real balance, never a discount or a double charge` };
+    });
+    probe('student-loan-withdrawal-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      const annual = Math.round(basket * 6);
+      const u = { id: 'probe_uni', name: 'Probe University', majorId: 'business',
+        enrolledMonth: 2025 * 12 + 1, totalYears: 4, annualTuition: annual,
+        elapsedMonths: 3, fundingSource: 'loan', country, scholarshipPct: 0 };
+      S.education.university = u;
+      S.money.loans = [{ id: 'probe_student_loan', label: 'Student loan, 6% annual',
+        amount: annual * 4, balance: annual * 4,
+        monthlyPayment: narrativeLoans.studentLoanMonthlyPayment(annual * 4),
+        remainingMonths: 60, annualRate: 0.06, country,
+        narrativeKind: 'student', missedMonths: 0,
+        deferredFor: narrativeLoans.enrolmentKey(u), loanStartElapsed: 0,
+        deferredEducation: true }];
+      const deferred = narrativeLoans.studentLoanDeferred(S, S.money.loans[0]);
+      const returned = eduFund.settleLoanOnWithdrawal(S, u);
+      const again = eduFund.settleLoanOnWithdrawal(S, u);
+      const selfFunded = clone(S);
+      const noReturn = eduFund.settleLoanOnWithdrawal(selfFunded,
+        { ...u, fundingSource: 'self' });
+      return { pass: deferred && returned === annual * 3
+          && S.money.loans[0].balance === annual
+          && S.money.loans[0].monthlyPayment
+            === narrativeLoans.studentLoanMonthlyPayment(annual)
+          && again === 0 && noReturn === 0,
+        value: f2(returned / basket),
+        detail: `a four-year loan-funded degree at ${annual} a year defers while the student is enrolled in that degree; leaving after three months returns the three unused years (${returned}, ${f2(returned / basket)} baskets) to the lender, one started year stays owed with its payment repriced to that balance, and settling again or settling a self-funded degree returns nothing, so nobody owes for teaching never received and nobody is refunded twice` };
+    });
+    probe('work-hours-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      hireAtMultiple(S, 4);
+      const hours = m => careerSchedule.careerHours(S, m);
+      const rule = contractRuleFor(country);
+      const pt = clone(S);
+      pt.career.job.employmentFraction = 0.45;
+      pt.career.job.title = 'Part-time clerk';
+      const ptHard = cact.setWorkMode(pt, 'hard');
+      const ptOver = cact.setWorkMode(pt, 'overtime');
+      const ptCoast = cact.setWorkMode(pt, 'coast');
+      const jobless = clone(S);
+      jobless.career.employed = false; jobless.career.job = null;
+      return { pass: !!S.career.job
+          && hours('coast') < hours('normal')
+          && hours('normal') < hours('hard')
+          && hours('hard') < hours('overtime')
+          && hours('normal') >= 35 && hours('normal') <= 48
+          && hours('hard') === hours('normal') + 10
+          && hours('overtime') === hours('normal') + 20
+          && careerSchedule.careerHours(pt, 'normal') === 20
+          && careerSchedule.careerHours(pt, 'coast') === 16
+          && !ptHard.ok && !ptOver.ok && ptCoast.ok
+          && careerSchedule.careerHours(jobless, 'normal') === 0,
+        value: hours('normal'),
+        detail: `the contract week here is ${hours('normal')} hours (the country's rule says ${rule.weeklyHours}, band 35 to 48); coasting works ${hours('coast')}, working hard ${hours('hard')} and overtime ${hours('overtime')}, ten and twenty over the contract; a part-time contract is capped at 20 hours, hard and overtime refuse on it while coasting is allowed, and no job means no hours, so the work pattern is the contract's hours moved by the pace, never invented per screen` };
+    });
+    probe('work-mode-pay-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      hireAtMultiple(S, 4);
+      const settled = mode => {
+        const X = clone(S);
+        cact.setWorkMode(X, mode);
+        X.month = 2; econ.settleHouseholdMonth(X);
+        return X.money.lastMonthSummary;
+      };
+      const normal = settled('normal'), hard = settled('hard');
+      const coast = settled('coast'), over = settled('overtime');
+      const extraIncome = over.income - normal.income;
+      const extraNet = over.net - normal.net;
+      return { pass: !!S.career.job && normal.income > 0
+          && hard.income === normal.income && hard.tax === normal.tax
+          && coast.income === normal.income && coast.tax === normal.tax
+          && extraIncome > 0 && extraIncome <= basket
+          && over.tax > normal.tax
+          && extraNet > 0 && extraNet <= extraIncome + 1,
+        value: f2(extraNet / basket),
+        detail: `the settled month pays the same income and tax on a balanced pace, working hard and coasting (${normal.income} income), because salaried extra hours and eased hours move standing, not pay; overtime alone pays ${extraIncome} more on the income line (band at most one basket, the line already net of payroll deductions) with the tax line rising from ${Math.round(normal.tax)} to ${Math.round(over.tax)} on the extra hours, netting ${extraNet} more (${f2(extraNet / basket)} baskets) and never more than the income rise, so the only pace that pays is the one selling extra hours, and tax takes its share of those too` };
+    });
+    probe('pay-tax-marginal-settled', country, 2025, () => {
+      const { basket } = adult30(country);
+      const at = mult => computeMonthlyNetPay(basket * mult, country, 2025, true);
+      const lo = at(2), mid = at(4), hi = at(8);
+      const keep = (hi.net - mid.net) / (basket * 4);
+      const rate = (x, mult) => 1 - x.net / (basket * mult);
+      return { pass: lo.net > 0 && lo.net < basket * 2
+          && mid.net > lo.net && mid.net < basket * 4
+          && hi.net > mid.net && hi.net < basket * 8
+          && keep >= 0.4 && keep <= 0.95
+          && rate(hi, 8) >= rate(lo, 2) - 0.001
+          && Math.abs((basket * 4 - mid.net)
+            - (mid.incomeTax + mid.socialSecurity)) <= 1,
+        value: f2(keep * 100),
+        detail: `net pay rises with gross and stays under it: ${Math.round(lo.net)} kept of two baskets of gross, ${Math.round(mid.net)} of four and ${Math.round(hi.net)} of eight; doubling from four baskets to eight keeps ${f2(keep * 100)}% of the extra gross (band 40 to 95%, modelled where the schedule is), the deduction rate never falls as pay rises, and income tax plus social deductions sum to the gap exact, so earning more always pays and the tax line is the whole deduction, never a second hidden one` };
+    });
+    probe('property-charges-settled', country, 2025, () => {
+      const { S, basket } = adult30(country, 0);
+      const unit = [...getHousingFor(country, 2025)]
+        .sort((a, b) => a.price2026 - b.price2026)[0];
+      S.money.cash = unit.price2026 * 3;
+      const buy = econ.buyProperty(S, unit.id, country, false, true);
+      if (!buy.ok) return { pass: false, value: null,
+        detail: `home buy refused: ${buy.msg}` };
+      const charges = cover => {
+        const X = clone(S);
+        const p = X.housing.properties[0];
+        p.insurance = { ...(p.insurance || {}), cover };
+        return landlord.propertyChargesForMonth(X, p);
+      };
+      const none = charges('none'), basic = charges('basic'), full = charges('full');
+      const shopX = clone(S);
+      const shop = shopX.housing.properties[0];
+      shop.kind = 'shop';
+      shop.insurance = { ...(shop.insurance || {}), cover: 'full' };
+      const shopCharges = landlord.propertyChargesForMonth(shopX, shop);
+      const value = S.housing.properties[0].valueInPlayerMoney || unit.price2026;
+      return { pass: none.premiumLocal === 0
+          && basic.premiumLocal > 0 && full.premiumLocal > basic.premiumLocal
+          && none.taxLocal === basic.taxLocal && basic.taxLocal === full.taxLocal
+          && shopCharges.premiumLocal === 0
+          && shopCharges.taxLocal === full.taxLocal
+          && (full.taxLocal + full.premiumLocal) * 12 <= value * 0.03,
+        value: f2((full.taxLocal + full.premiumLocal) / basket),
+        detail: `the cheapest home carries ${full.taxLocal} a month of property tax whatever the cover, no premium with no cover, ${basic.premiumLocal} on basic and ${full.premiumLocal} on full, more cover always costing more; tax and full premium together are ${f2((full.taxLocal + full.premiumLocal) / basket)} baskets a month and under 3% of the home's value a year (modelled rates), and the same record as a shop pays the tax with no home premium, so tenure charges follow the cover chosen and the use of the place` };
+    });
+    probe('service-charge-tenure-settled', country, 2025, () => {
+      const { S, basket } = adult30(country, 0);
+      const unit = [...getHousingFor(country, 2025)]
+        .sort((a, b) => a.price2026 - b.price2026)[0];
+      S.money.cash = unit.price2026 * 3;
+      const buy = econ.buyProperty(S, unit.id, country, false, true);
+      if (!buy.ok) return { pass: false, value: null,
+        detail: `home buy refused: ${buy.msg}` };
+      const settled = rentedOut => {
+        const X = clone(S);
+        const p = X.housing.properties[0];
+        p.rentedOut = rentedOut; p.ownerOccupied = !rentedOut;
+        X.month = 6; econ.settleHouseholdMonth(X);
+        const first = { ...X.money.lastMonthSummary };
+        X.month = 7; econ.settleHouseholdMonth(X);
+        return { first, second: X.money.lastMonthSummary };
+      };
+      const own = settled(false), letOut = settled(true);
+      return { pass: own.first.service > 0
+          && own.first.service <= basket * 0.1
+          && letOut.first.service === own.first.service
+          && letOut.first.propTax === own.first.propTax
+          && own.second.service === own.first.service
+          && letOut.second.service === own.first.service,
+        value: f2(own.first.service / basket),
+        detail: `the building service charge settles at ${own.first.service} a month (${f2(own.first.service / basket)} baskets, band at most a tenth of a basket, modelled from the catalogue figure), the same owner-occupied or let out to a tenant because the owner carries the building's charge either way, and the same again the next month, so upkeep is a standing monthly cost of owning, never a one-off or a cost that vanishes when a tenant moves in` };
+    });
+    probe('rental-damage-repair-settled', country, 2025, () => {
+      const { S, basket } = adult30(country);
+      const unit = getHousingFor(country, 2025)[0];
+      const rent = econ.rentHousingUnit(S, unit.id);
+      const cost = Math.max(1, Math.round(basket * 0.1));
+      playerTenancy.recordRentalDamage(S, 'Broken cupboard door', cost);
+      const dmg = (S.housing.playerLease.damage || [])
+        .find(d => d.status === 'open');
+      const poor = clone(S); poor.money.cash = cost - 1;
+      const refused = playerTenancy.repairPlayerRentalDamage(poor, dmg?.id);
+      const c0 = S.money.cash;
+      const fixed = playerTenancy.repairPlayerRentalDamage(S, dmg?.id);
+      const again = playerTenancy.repairPlayerRentalDamage(S, dmg?.id);
+      return { pass: rent.ok && !!dmg && dmg.cost === cost
+          && !refused.ok && poor.money.cash === cost - 1
+          && fixed.ok && c0 - S.money.cash === cost
+          && dmg.status === 'repaired' && dmg.paid === cost
+          && !again.ok && c0 - S.money.cash === cost,
+        value: f2(cost / basket),
+        detail: `damage recorded against the rented home stands at its ${cost} cost (${f2(cost / basket)} baskets); one unit short cannot repair it, repairing charges the recorded cost exact once and marks the damage repaired at that paid figure so nothing is taken from the deposit for it, and repairing again refuses, so tenant upkeep is one recorded bill paid once, never a deposit deduction on top` };
+    });
+  }
   return probes;
 }
 export function balanceMarkdown(probes) {
