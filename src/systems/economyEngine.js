@@ -28,8 +28,8 @@ import {shapeForKind} from '../data/propertyShape.js';
 import {settleChildSupportMonth} from './divorceModel.js';
 import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses,settleMusicLessons } from './educationFunding.js';
 import { studentLoanDeferred } from './narrativeLoans.js';
-import { SUBSCRIPTION_KINDS } from './leisureLife.js';
-import { lifePolicy, settleDisabilityBenefit } from './insuranceCompletion.js';
+import { SUBSCRIPTION_KINDS, contractMonthlyLocal, contractFrozen, contractOf, contractMonthsLeft, CONTRACT_TERMS } from './leisureLife.js';
+import { lifePolicy, settleDisabilityBenefit, criticalPolicy, incomePolicy, petPolicy, settleCriticalIllness, settleIncomeProtection } from './insuranceCompletion.js';
 import { onFamilyLeave, settleFamilyBenefitsMonth } from './parentalLeave.js';
 import { registerConsumerPurchase, accountsFrozen } from './consumerRights.js';
 import { tickDebtReliefMonth } from './debtReliefTravel.js';
@@ -69,7 +69,7 @@ import {
   hasHousePriceSeries,
 } from '../data/economy.js';
 import { getHousingFor, getCarsForYear, getBanksFor } from '../data/institutions.js';
-import { SHOP_MEGA_CATALOG, CARS_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw, carInsuranceLawSentence, fuelPriceUsd2026PerLitre, shopAvailableIn, brandStockedIn } from '../data/megaCarsAndShop.js';
+import { BNPL_PROVIDERS, SHOP_MEGA_CATALOG, CARS_MEGA_CATALOG, CAR_INSURANCE_TIERS, CAR_CLASSES, carInsuranceLaw, carInsuranceLawSentence, fuelPriceUsd2026PerLitre, shopAvailableIn, brandStockedIn } from '../data/megaCarsAndShop.js';
 import { GULF_SPONSOR_ARCHETYPES } from '../data/visasAndMarriage.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './businessEngine.js';
@@ -102,7 +102,8 @@ import { taxiMonthly } from './commute.js';
 import { registrationRenewalQuote, registrationLapsedYears, parkingMonthlyQuote, transportPassActive, transportPassMonthly } from './transportMobility.js'; /* weak20-B */
 import { carUsable } from './carBreakdowns.js';
 import { isInJail } from './jail.js';
-import { tickUtilityArrearsMonthly } from './utilityBills.js';
+import { tickUtilityArrearsMonthly, energyTariffFactor } from './utilityBills.js';
+import { stampDutyQuote, capitalGainsQuote, settleCapitalGain, recordSelfTaxMonth, tickSelfTax } from './taxDepth.js'; /* Weak29-A */
 
 const LIFESTYLE_MULTS = {
   frugal: 0.74,
@@ -163,6 +164,10 @@ export function livingBasketParts(S, mode) {
       ? cObj.monthlyBasket2026.utilities * (1 + 0.25 * Math.max(0, adults - 2) + 0.1 * childEq)
     : (S.housing?.mode === 'parents' ? cObj.monthlyBasket2026.utilities * 0.5
       : cObj.monthlyBasket2026.utilities * utilScale);
+  /* Weak29-B: the chosen energy tariff is a modelled factor on the
+     utilities part of the real basket bill (1 with no deal, so old
+     saves do not move). The saving can never exceed the bill. */
+  const utilTariff2026 = util2026 * energyTariffFactor(S);
   const commuteMode = S.career?.employed ? S.career?.job?.commute?.mode : null;
   const usableCarHere = (S.cars || []).some(car => car.moveDecision !== 'store'
     && (!car.country || car.country === S.country) && carUsable(S, car));
@@ -199,8 +204,8 @@ export function livingBasketParts(S, mode) {
      split out of that same figure and scaled back onto it, so adding them up returns the
      number this household pays today, to the pound. Splitting the basket must not change
      what the basket costs. */
-  const flat = Math.round(eraLocalCost((food2026 + util2026 + trans2026 + phone2026) * mult, S.country, S.year));
-  const rawFood = food2026 * mult, rawUtil = util2026 * mult, rawTrans = trans2026 * mult, rawPhone = phone2026 * mult;
+  const flat = Math.round(eraLocalCost((food2026 + utilTariff2026 + trans2026 + phone2026) * mult, S.country, S.year));
+  const rawFood = food2026 * mult, rawUtil = utilTariff2026 * mult, rawTrans = trans2026 * mult, rawPhone = phone2026 * mult;
   const rawSum = rawFood + rawUtil + rawTrans + rawPhone;
   const scale = rawSum > 0 ? flat / rawSum : 0;
   const schoolAgeChildren = (S.relations?.childIds || [])
@@ -233,7 +238,11 @@ export function livingBasketPreview(S, mode) {
 export function leisureMembershipMonthlyLocal(S, kind) {
   const rec = S.leisureMemberships?.[kind];
   if (!rec || !(Number(rec.monthlyUsd) > 0)) return 0;
-  return Math.round(eraUsdCost(Number(rec.monthlyUsd), S.country, S.year));
+  /* Weak29-B: a frozen gym month charges nothing; a contract month
+     charges the contract price (mid-contract rise and the dearer
+     out-of-contract price included) — the panel prints this figure. */
+  if (contractFrozen(S, kind)) return 0;
+  return contractMonthlyLocal(S, kind);
 }
 /* Weak23-C: a care-home resident living alone no longer runs the
    empty home. Weak20-D took rent, food and utilities out; the car
@@ -332,8 +341,13 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
     const bnpl = opts.bnpl; // { providerName, markup, months }
     if (!bnpl) return { ok: false, msg: 'No BNPL provider.' };
     if(!Number.isFinite(bnpl.markup??1)||(bnpl.markup??1)<1||!Number.isInteger(bnpl.months??4)||(bnpl.months??4)<2||(bnpl.months??4)>60)return{ok:false,msg:'Invalid installment terms.'};
+    /* Weak29-D: the era gate and the affordability cap live at this
+       one choke point, so no route stacks splits past income. */
+    if (bnpl.availableFrom != null && S.year < bnpl.availableFrom) return { ok: false, msg: `${bnpl.providerName} did not exist in ${S.year} (modelled from ${bnpl.availableFrom}).` };
     const totalFinanced = Math.round(amt * (bnpl.markup || 1.0));
     const firstSplit = Math.round(totalFinanced / (bnpl.months || 4));
+    const afford = instalmentAffordability(S, firstSplit, totalFinanced - firstSplit);
+    if (!afford.ok) return { ok: false, msg: afford.words };
     if (S.money.cash < firstSplit) return { ok: false, msg: `Need first split (${formatMoney(firstSplit, S.country)}).` };
     walletMove(S, -firstSplit, `First ${bnpl.providerName} split: ${label}`, opts.category || 'lifestyle');
     const plan = {
@@ -343,7 +357,8 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
       monthlyPay: firstSplit,
       monthsLeft: (bnpl.months || 4) - 1,
       balanceRemaining: totalFinanced - firstSplit,
-      missedMonths: 0
+      missedMonths: 0,
+      everMissed: false
     };
     S.bnplPlans.push(plan);
     recordLedgerEntry(S, totalFinanced, `${label} (BNPL ${bnpl.providerName}, ${bnpl.months || 4} splits)`, opts.category || 'lifestyle', 'bnpl', plan.balanceRemaining);
@@ -387,6 +402,10 @@ export function scaleStoredTurkishLira(S, f) {
     }
     for (const car of S.cars || []) { if (car.moveDecision === 'store' && car.country !== 'tur') continue; car.valueLocal = r(car.valueLocal); if (car.nativeValue != null) car.nativeValue = car.valueLocal; car.monthlyUpkeep = r(car.monthlyUpkeep); }
     for (const plan of S.bnplPlans || []) { plan.balanceRemaining = r(plan.balanceRemaining); plan.monthlyPay = r(plan.monthlyPay); }
+    /* Weak29-D: pawn, rent-to-own and the agreed limit are lira too. */
+    for (const t of S.money.pawnTickets || []) { t.loanLocal = r(t.loanLocal); t.monthlyInterestLocal = r(t.monthlyInterestLocal); t.valueLocal = r(t.valueLocal); if (t.item) t.item.valueLocal = r(t.item.valueLocal); }
+    for (const p of S.money.rentToOwnPlans || []) { p.balanceRemaining = r(p.balanceRemaining); p.monthlyPay = r(p.monthlyPay); p.paidLocal = r(p.paidLocal); p.totalLocal = r(p.totalLocal); p.cashPriceLocal = r(p.cashPriceLocal); }
+    if (S.money.arrangedOverdraft?.country === 'tur') S.money.arrangedOverdraft.limitLocal = r(S.money.arrangedOverdraft.limitLocal);
     for (const couple of S.marriage?.couples || []) for (const key of ['mahrPrompt', 'mahrPromptPaid', 'mahrDeferred', 'mahrDeferredPaid', 'qaimaValueLocal']) if (Number.isFinite(couple.money?.[key])) couple.money[key] = r(couple.money[key]);
     for (const contract of S.marriage?.contracts || []) for (const key of ['mahrPrompt', 'mahrPromptPaid', 'mahrDeferred', 'mahrDeferredPaid', 'qaimaValueLocal']) if (Number.isFinite(contract[key])) contract[key] = r(contract[key]);
   }
@@ -399,6 +418,7 @@ export function scaleStoredTurkishLira(S, f) {
      scales, wherever the player now lives. */
   for (const cc of S.creditCards || []) if ((cc.country || S.country) === 'tur') {
     cc.balance = r(cc.balance); cc.limit = r(cc.limit);
+    if (cc.transferBalance != null) cc.transferBalance = r(cc.transferBalance);
     if (cc.limitFloor != null) cc.limitFloor = r(cc.limitFloor);
     if (cc.limitCap != null) cc.limitCap = r(cc.limitCap);
   }
@@ -992,7 +1012,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
   const closing = opts.gift ? { native: 0, pct: 0 } : closingCostsQuote(S, spec.nativeValue, spec.country);
   const closingInPlayer = Math.round(convertCurrency(closing.native, spec.country, S.country, S.year));
   if (!opts.gift && S.money.cash < downInPlayer + closingInPlayer) {
-    return { ok: false, msg: `Need ${formatMoney(downInPlayer + closingInPlayer, S.country)} in cash: ${formatMoney(downInPlayer, S.country)} ${plan ? 'down payment' : 'price'} plus ${formatMoney(closingInPlayer, S.country)} closing costs (notary, transfer tax and registration, modelled).` };
+    return { ok: false, msg: `Need ${formatMoney(downInPlayer + closingInPlayer, S.country)} in cash: ${formatMoney(downInPlayer, S.country)} ${plan ? 'down payment' : 'price'} plus ${formatMoney(closingInPlayer, S.country)} closing costs (${closing.words}).` };
   }
   /* opts.gift: the family hands over a finished asset (the caller journals it and moved the value out of the estate): no player payment. */
   const paid = opts.gift ? { ok: true } : (downInPlayer > 0
@@ -1000,7 +1020,7 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     : { ok: true });
   if (!paid.ok) return paid;
   if (closingInPlayer > 0) {
-    const closingPaid = purchase(S, closingInPlayer, `Closing costs on ${spec.name} (notary, transfer tax, registration, modelled)`, 'cash', { category: 'housing' });
+    const closingPaid = purchase(S, closingInPlayer, `Closing costs on ${spec.name} (${closing.words})`, 'cash', { category: 'housing' });
     if (!closingPaid.ok) {
       /* A refused completion leaves no phantom home and no kept money:
          the down payment comes back in full. */
@@ -1039,6 +1059,10 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     boughtYear: opts.gift ? null : S.year, boughtMonth: opts.gift ? null : S.month,
     nativeMonthlyRent: spec.nativeMonthlyRent || 0,
     closingCostsNative: closing.native, closingCostsPaidLocal: closingInPlayer, closingCostsModelled: !opts.gift,
+    /* Weak29-A: what you paid, price plus closing costs in your money,
+       stamped once so a later sale taxes the real gain. A gift's basis
+       is its value when it arrived (modelled step-up). */
+    taxBasisLocal: Math.round(convertCurrency(spec.nativeValue, spec.country, S.country, S.year)) + closingInPlayer,
     rentedOut: !(opts.moveIn !== false && spec.country === S.country),
     nativeInstallmentRemaining: plan ? plan.nativeRemaining : 0,
     installmentRemaining: plan ? Math.round(convertCurrency(plan.nativeRemaining, spec.country, S.country, S.year)) : 0,
@@ -1201,7 +1225,7 @@ export function cardMinimumDue(S, cc, opts = {}) {
   const balance = Math.max(0, Number(cc?.balance) || 0);
   const interest = opts.interest != null
     ? Math.max(0, Math.round(Number(opts.interest) || 0))
-    : Math.round(balance * ((cc?.apr || 0.24) / 12));
+    : cardMonthlyInterest(S, cc); /* Weak29-D: promo part priced at promo rate */
   const settled = opts.settledBalance != null
     ? Math.max(0, Number(opts.settledBalance) || 0)
     : balance + interest;
@@ -1232,6 +1256,322 @@ export function overdraftQuote(S) {
        in a cheap era; the buffer stays a multiple of the fee */
     bufferLocal: Math.max(feeFloorLocal(S, S.country, 50), feeFloorLocal(S, S.country, 5) * 5),
   };
+}
+
+
+/* =====================================================================
+   Weak29-D: credit products depth. Balance transfer, arranged
+   overdraft, BNPL affordability, pawn and rent-to-own were missing or
+   thin (grep: no balance transfer, no arranged limit, no pawn, no
+   rent-to-own anywhere; BNPL had splits and a late fee but no
+   affordability cap and its fee/score effects were never named before
+   signing). One owner here, one ledger: every quote below is the
+   charge, every figure is modelled and says so, and each product is
+   priced so looping it loses money (transfer fee + cooldown, pawn
+   loan under item value, rent-to-own total over cash price, BNPL
+   splits capped by income). Simple English on every line the player
+   reads. Era gates: balance transfers from 1990, BNPL from each
+   provider's own year, rent-to-own from 1980, pawn and arranged
+   overdraft in every era the bank itself exists. All 18 countries
+   read the same rules in their own money.
+   ===================================================================== */
+export const BALANCE_TRANSFER_FROM_YEAR = 1990;
+export const RENT_TO_OWN_FROM_YEAR = 1980;
+const absMonthOf = S => S.year * 12 + S.month;
+export function creditIncomeLocal(S) {
+  return Math.max(0, Math.round((Number(S.career?.job?.monthlyGross ?? S.career?.job?.salaryLocal) || 0)
+    + (Number(S.career?.monthlyPension) || 0)));
+}
+/* Instalments already promised each month, in the player's money:
+   BNPL splits plus rent-to-own payments, one affordability read. */
+export function instalmentMonthlyLocal(S) {
+  return Math.round((S.bnplPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.monthlyPay) || 0, p.country || S.country), 0)
+    + (S.money?.rentToOwnPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.monthlyPay) || 0, p.country || S.country), 0));
+}
+export function instalmentBalanceLocal(S) {
+  return Math.round((S.bnplPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.balanceRemaining) || 0, p.country || S.country), 0)
+    + (S.money?.rentToOwnPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.balanceRemaining) || 0, p.country || S.country), 0));
+}
+/* No stacking farm: new instalments must fit inside a modelled 25%
+   of monthly income, unless cash in hand could pay every instalment
+   off today. The same test guards BNPL and rent-to-own. */
+export function instalmentAffordability(S, newMonthlyLocal, newBalanceLocal) {
+  const income = creditIncomeLocal(S);
+  const capMonthly = Math.floor(income * 0.25);
+  const monthlyAfter = instalmentMonthlyLocal(S) + Math.round(Number(newMonthlyLocal) || 0);
+  const balanceAfter = instalmentBalanceLocal(S) + Math.round(Number(newBalanceLocal) || 0);
+  const cash = Math.max(0, Math.round(Number(S.money.cash) || 0));
+  const ok = monthlyAfter <= capMonthly || balanceAfter <= cash;
+  return { ok, income, capMonthly, monthlyAfter, balanceAfter, cash,
+    words: ok ? '' : `That would make your instalments ${formatMoney(monthlyAfter, S.country)} a month. The modelled limit is 25% of your income, ${formatMoney(capMonthly, S.country)} a month on income of ${formatMoney(income, S.country)}, unless your cash could pay every instalment off today. Pay a plan down first.` };
+}
+
+/* ---- Balance transfer ---- */
+export function balanceTransferTerms(score) {
+  if (score >= 740) return { feePct: 0.03, promoMonths: 12, promoApr: 0 };
+  if (score >= 680) return { feePct: 0.04, promoMonths: 9, promoApr: 0 };
+  if (score >= 620) return { feePct: 0.05, promoMonths: 6, promoApr: 0.049 };
+  return null;
+}
+/* Interest for one month on a card: the transferred part pays the
+   promo rate until the promo ends, the rest pays the card APR. The
+   settlement, the minimum quote and the button all read this. */
+export function cardMonthlyInterest(S, cc) {
+  const balance = Math.max(0, Number(cc?.balance) || 0);
+  const transfer = Math.min(balance, Math.max(0, Number(cc?.transferBalance) || 0));
+  const promoApr = (cc?.transferPromoEndsAbs != null && absMonthOf(S) < cc.transferPromoEndsAbs)
+    ? (Number(cc.transferPromoApr) || 0) : (cc?.apr || 0.24);
+  return Math.round((balance - transfer) * ((cc?.apr || 0.24) / 12) + transfer * (promoApr / 12));
+}
+/* Payments pay the dear part first (modelled, named in the quote):
+   the non-promo balance falls before the transferred balance. */
+export function applyCardPayment(cc, payCard) {
+  const pay = Math.max(0, Math.round(Number(payCard) || 0));
+  const before = Math.max(0, Number(cc.balance) || 0);
+  cc.balance = Math.max(0, before - pay);
+  const nonTransfer = Math.max(0, before - Math.max(0, Number(cc.transferBalance) || 0));
+  const toTransfer = Math.max(0, pay - nonTransfer);
+  cc.transferBalance = Math.max(0, Math.min(cc.balance, (Number(cc.transferBalance) || 0) - toTransfer));
+  if (cc.balance === 0) { cc.transferBalance = 0; cc.transferPromoEndsAbs = null; }
+  return cc.balance;
+}
+export function balanceTransferQuote(S, fromId, toId, amountLocal) {
+  const from = (S.creditCards || []).find(c => c.id === fromId);
+  const to = (S.creditCards || []).find(c => c.id === toId);
+  const base = { modelled: true, ok: false };
+  if (!from || !to) return { ...base, words: 'Choose two cards from your own wallet.' };
+  if (from === to) return { ...base, words: 'A balance cannot move to the same card.' };
+  const fromCountry = stampRecordCountry(S, from), toCountry = stampRecordCountry(S, to);
+  if (fromCountry !== toCountry) return { ...base, words: `These cards are in different money (${from.name} and ${to.name}). A balance transfer only moves between cards in the same money, so nothing was charged.` };
+  if (S.year < BALANCE_TRANSFER_FROM_YEAR) return { ...base, words: `Balance transfers do not exist yet in ${S.year} (modelled from ${BALANCE_TRANSFER_FROM_YEAR}). Pay the card down, or take a bank loan.` };
+  if (S.player.age < 18) return { ...base, words: 'Credit products need an adult.' };
+  if (!hasValidResidenceForBanking(S)) return { ...base, words: 'The bank needs a valid residence status first. Regularise your visa, then ask again.' };
+  if (S.year <= (S.money.bankruptUntilYear ?? -1)) return { ...base, words: `No new credit while the debt-relief block stands, until ${S.money.bankruptUntilYear}.` };
+  if (accountsFrozen(S)) return { ...base, words: 'Your accounts are frozen after fraud (modelled): cards will not work until new ones are issued.' };
+  const score = creditScore(S);
+  const terms = balanceTransferTerms(score);
+  if (!terms) return { ...base, words: `The bank said no: a balance transfer needs a credit score of 620 or more (modelled) and yours is ${score}. Pay on time and ask again.` };
+  if ((from.missedMonths || 0) > 0 || (to.missedMonths || 0) > 0) return { ...base, words: 'A card with a missed payment cannot send or receive a balance transfer. Bring both cards up to date first.' };
+  const sinceLast = S.money.lastBalanceTransferAbs != null ? absMonthOf(S) - S.money.lastBalanceTransferAbs : 99;
+  if (sinceLast < 12) return { ...base, words: `You moved a balance ${sinceLast} month${sinceLast === 1 ? '' : 's'} ago. The next transfer opens after 12 months (modelled), so balances cannot be shuffled from card to card.` };
+  const headroom = Math.max(0, (Number(to.limit) || 0) - (Number(to.balance) || 0));
+  const maxAmount = Math.min(Math.max(0, Number(from.balance) || 0), Math.floor(headroom / (1 + terms.feePct)));
+  const amount = amountLocal != null ? Math.round(Number(amountLocal) || 0) : maxAmount;
+  if (!(amount > 0)) return { ...base, words: `${from.name} has nothing to move, or ${to.name} has no room left on its limit.` };
+  if (amount > Math.max(0, Number(from.balance) || 0)) return { ...base, words: `${from.name} owes ${formatMoney(from.balance, fromCountry)}, so ${formatMoney(amount, fromCountry)} cannot move from it.` };
+  const fee = Math.round(amount * terms.feePct);
+  if (amount + fee > headroom) return { ...base, words: `${to.name} has ${formatMoney(headroom, toCountry)} of limit left. Moving ${formatMoney(amount, toCountry)} plus the ${formatMoney(fee, toCountry)} fee needs ${formatMoney(amount + fee, toCountry)}. Move less.` };
+  const revertApr = to.apr || 0.24;
+  const probe = { ...to, balance: (Number(to.balance) || 0) + amount + fee,
+    transferBalance: (Number(to.transferBalance) || 0) + amount,
+    transferPromoApr: terms.promoApr, transferPromoEndsAbs: absMonthOf(S) + terms.promoMonths };
+  const minDue = cardMinimumDue(S, probe, { country: toCountry });
+  return { ...base, ok: true, fromId, toId, country: toCountry, amountLocal: amount, feeLocal: fee,
+    feePct: terms.feePct, promoMonths: terms.promoMonths, promoApr: terms.promoApr, revertApr,
+    minDueLocal: minDue, score,
+    words: `Move ${formatMoney(amount, toCountry)} from ${from.name} to ${to.name}. Fee ${(terms.feePct * 100).toFixed(0)}% = ${formatMoney(fee, toCountry)}, added to ${to.name} (modelled). The moved money pays ${terms.promoApr === 0 ? '0% interest' : `${(terms.promoApr * 100).toFixed(1)}% a year`} for ${terms.promoMonths} months, then ${(revertApr * 100).toFixed(1)}% a year, the normal ${to.name} rate. The minimum payment still falls due every month, about ${formatMoney(minDue, toCountry)} first. Payments pay the dear part of the balance first. One transfer every 12 months.` };
+}
+export function doBalanceTransfer(S, fromId, toId, amountLocal) {
+  const q = balanceTransferQuote(S, fromId, toId, amountLocal);
+  if (!q.ok) return { ok: false, msg: q.words };
+  const from = S.creditCards.find(c => c.id === fromId), to = S.creditCards.find(c => c.id === toId);
+  applyCardPayment(from, q.amountLocal);
+  to.balance = Math.round((Number(to.balance) || 0) + q.amountLocal + q.feeLocal);
+  to.transferBalance = Math.round((Number(to.transferBalance) || 0) + q.amountLocal);
+  to.transferPromoApr = q.promoApr;
+  to.transferPromoEndsAbs = absMonthOf(S) + q.promoMonths;
+  S.money.lastBalanceTransferAbs = absMonthOf(S);
+  recordLedgerEntry(S, householdAmount(S, q.amountLocal, q.country), `Balance moved from ${from.name} to ${to.name} (modelled)`, 'bank', 'card', householdAmount(S, to.balance, q.country));
+  recordLedgerEntry(S, householdAmount(S, q.feeLocal, q.country), `Balance transfer fee, ${to.name} (${(q.feePct * 100).toFixed(0)}%, modelled)`, 'bank', 'card', householdAmount(S, to.balance, q.country));
+  recordJournal(S, `Moved ${formatMoney(q.amountLocal, q.country)} from ${from.name} to ${to.name}. The fee was ${formatMoney(q.feeLocal, q.country)}. The moved money pays ${q.promoApr === 0 ? 'no interest' : `${(q.promoApr * 100).toFixed(1)}% a year`} for ${q.promoMonths} months, then ${(q.revertApr * 100).toFixed(1)}% a year. The minimum payment still falls due every month.`, 'money');
+  return { ok: true, msg: `Moved ${formatMoney(q.amountLocal, q.country)} to ${to.name}. Fee ${formatMoney(q.feeLocal, q.country)} (modelled).`, quote: q };
+}
+
+/* ---- Arranged overdraft ---- */
+/* The agreed limit the bank offers today, from income and score
+   (modelled): a month of income at the top, a quarter at the floor,
+   never over a modelled 5,000-dollar ceiling at local prices. */
+export function arrangedOverdraftOffer(S) {
+  const income = creditIncomeLocal(S), score = creditScore(S);
+  const share = score >= 740 ? 1 : score >= 680 ? 0.75 : score >= 620 ? 0.5 : score >= 560 ? 0.25 : 0;
+  const limit = Math.min(Math.floor(income * share), feeFloorLocal(S, S.country, 5000));
+  return { income, score, share, limitLocal: share > 0 ? limit : 0,
+    annualRate: Math.round((personalLoanRate(S) + 0.04) * 10000) / 10000, modelled: true };
+}
+export function arrangedOverdraftQuote(S) {
+  const offer = arrangedOverdraftOffer(S);
+  const cur = S.money.arrangedOverdraft || null;
+  const curHere = cur && cur.country === S.country ? cur : null;
+  const unarrangedRate = overdraftQuote(S).annualRate;
+  const fee = overdraftQuote(S).monthlyFeeLocal;
+  let words;
+  if (S.player.age < 18) words = 'An arranged overdraft needs an adult bank account.';
+  else if (S.year <= (S.money.bankruptUntilYear ?? -1)) words = `No arranged overdraft while the debt-relief block stands, until ${S.money.bankruptUntilYear}.`;
+  else if (!hasValidResidenceForBanking(S)) words = 'The bank needs a valid residence status first. Regularise your visa, then ask again.';
+  else if (!(offer.limitLocal > 0)) words = `The bank will not agree an overdraft today: it reads your income (${formatMoney(offer.income, S.country)} a month) and credit score (${offer.score}), and one of them is too low (modelled). Going below zero without an agreement costs ${(unarrangedRate * 100).toFixed(1)}% a year plus a ${formatMoney(fee, S.country)} monthly fee past a small buffer (modelled).`;
+  else words = `The bank will agree an overdraft of ${formatMoney(offer.limitLocal, S.country)} (modelled, from income of ${formatMoney(offer.income, S.country)} a month and score ${offer.score}). Interest ${(offer.annualRate * 100).toFixed(1)}% a year, charged only on the part you use, and no monthly fee inside the limit. Past the limit it is unarranged: ${(unarrangedRate * 100).toFixed(1)}% a year plus a ${formatMoney(fee, S.country)} monthly fee past a small buffer (modelled).${curHere ? ` Your agreed limit today is ${formatMoney(curHere.limitLocal, S.country)} at ${(curHere.annualRate * 100).toFixed(1)}% a year.` : ''}${cur && !curHere ? ' Your old agreement was in another country and does not travel with you.' : ''}`;
+  return { modelled: true, ok: offer.limitLocal > 0 && S.player.age >= 18
+      && S.year > (S.money.bankruptUntilYear ?? -1) && hasValidResidenceForBanking(S),
+    ...offer, current: curHere, unarrangedRate, unarrangedFeeLocal: fee, words };
+}
+export function arrangeOverdraft(S) {
+  const q = arrangedOverdraftQuote(S);
+  if (!q.ok) return { ok: false, msg: q.words };
+  S.money.arrangedOverdraft = { limitLocal: q.limitLocal, annualRate: q.annualRate,
+    country: S.country, agreedAbs: absMonthOf(S), modelled: true };
+  recordJournal(S, `The bank agreed an overdraft of ${formatMoney(q.limitLocal, S.country)} at ${(q.annualRate * 100).toFixed(1)}% a year on the part you use, with no monthly fee inside the limit (modelled). Past the limit, interest and the monthly fee are higher.`, 'money');
+  return { ok: true, msg: `Arranged overdraft agreed: ${formatMoney(q.limitLocal, S.country)} at ${(q.annualRate * 100).toFixed(1)}% a year on what you use (modelled).`, quote: q };
+}
+/* One charge formula for quote and settlement: interest only on the
+   used part, the arranged part at the agreed rate with no fee, the
+   unarranged part at the weak10 rate with the bounded monthly fee. */
+export function overdraftChargeFor(S, overdrawnLocal) {
+  const q = overdraftQuote(S);
+  const overdrawn = Math.max(0, Math.round(Number(overdrawnLocal) || 0));
+  const cur = S.money?.arrangedOverdraft;
+  const limit = cur && cur.country === S.country ? Math.max(0, Number(cur.limitLocal) || 0) : 0;
+  const arrangedUsed = Math.min(overdrawn, limit);
+  const unarranged = overdrawn - arrangedUsed;
+  const arrangedRate = limit > 0 ? (Number(cur.annualRate) || q.annualRate) : q.annualRate;
+  const arrangedInterest = Math.round(arrangedUsed * arrangedRate / 12);
+  const unarrangedInterest = Math.round(unarranged * q.annualRate / 12);
+  const fee = unarranged > q.bufferLocal ? q.monthlyFeeLocal : 0;
+  return { overdrawn, arrangedLimitLocal: limit, arrangedUsed, unarranged,
+    arrangedRate, unarrangedRate: q.annualRate, arrangedInterest, unarrangedInterest,
+    interest: arrangedInterest + unarrangedInterest, fee, bufferLocal: q.bufferLocal, modelled: true };
+}
+
+/* ---- BNPL: named fee, named score effect, affordability ---- */
+export function bnplLateFeeLocal(S, plan) {
+  return Math.max(feeFloorLocal(S, plan?.country || S.country, 10), Math.round((Number(plan?.monthlyPay) || 0) * 0.10));
+}
+export function bnplQuote(S, amountLocal) {
+  const bnpl = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
+  const amt = Math.max(0, Math.round(Number(amountLocal) || 0));
+  const total = Math.round(amt * (bnpl.markup || 1));
+  const split = bnpl.months > 0 ? Math.round(total / bnpl.months) : total;
+  const lateFee = bnplLateFeeLocal(S, { monthlyPay: split, country: S.country });
+  const afford = instalmentAffordability(S, split, total - split);
+  const eraOk = S.year >= Number(bnpl.availableFrom || 0);
+  return { modelled: true, providerName: bnpl.name, months: bnpl.months, markup: bnpl.markup,
+    availableFrom: bnpl.availableFrom, totalLocal: total, splitLocal: split, lateFeeLocal: lateFee,
+    ok: eraOk && afford.ok && (S.bnplPlans || []).length < 5,
+    words: !eraOk ? `${bnpl.name} did not exist in ${S.year} (modelled from ${bnpl.availableFrom}).`
+      : `${bnpl.name}: ${bnpl.months} payments of about ${formatMoney(split, S.country)}, ${formatMoney(total, S.country)} in all for a ${formatMoney(amt, S.country)} cash price (modelled). A missed split adds a ${formatMoney(lateFee, S.country)} late fee and takes 12 points off your credit score; paying every split on time adds 4 points at the end (modelled). Three missed splits cancel the plan and send the rest to collections.${afford.ok ? '' : ' ' + afford.words}` };
+}
+
+/* ---- Pawn ---- */
+export const PAWN_TERM_MONTHS = 3;
+export const PAWN_MONTHLY_RATE = 0.03;
+export function pawnQuote(S, invId) {
+  const inv = (S.inventory || []).find(i => i.id === invId);
+  const base = { modelled: true, ok: false };
+  if (!inv) return { ...base, words: 'That item is not in your possessions.' };
+  if (inv.rtoPlanId) return { ...base, words: `${inv.name} is not yours yet. It belongs to the rent-to-own shop until the last payment, so it cannot be pawned.` };
+  const cat = SHOP_MEGA_CATALOG.find(i => i.id === inv.catalogId);
+  if (cat && (cat.consumable || cat.subcat === 'consumables')) return { ...base, words: `${inv.name} is used up, not pawned. A pawn shop lends against things it can sell.` };
+  if (S.player.age < 18) return { ...base, words: 'A pawn shop lends to adults only.' };
+  const value = Math.max(0, Math.round(Number(inv.valueLocal) || 0));
+  const loan = Math.floor(value * 0.5);
+  if (!(loan > 0)) return { ...base, words: `${inv.name} is worth too little for a pawn loan.` };
+  const monthlyInterest = Math.max(1, Math.round(loan * PAWN_MONTHLY_RATE));
+  const redeemAtTerm = loan + monthlyInterest * PAWN_TERM_MONTHS;
+  return { ...base, ok: true, invId, itemName: inv.name, valueLocal: value, loanLocal: loan,
+    monthlyInterestLocal: monthlyInterest, termMonths: PAWN_TERM_MONTHS, redeemAtTermLocal: redeemAtTerm,
+    words: `Pawn ${inv.name}: the shop lends ${formatMoney(loan, S.country)} against an item worth about ${formatMoney(value, S.country)} (modelled, half its value). Interest ${formatMoney(monthlyInterest, S.country)} a month. Bring back ${formatMoney(redeemAtTerm, S.country)} within ${PAWN_TERM_MONTHS} months and the item is yours again. Miss the date and the shop keeps and sells it, payments and all, and you owe nothing more. Your credit score is not touched either way.` };
+}
+export function pawnItem(S, invId) {
+  const q = pawnQuote(S, invId);
+  if (!q.ok) return { ok: false, msg: q.words };
+  const idx = S.inventory.findIndex(i => i.id === invId);
+  const [inv] = S.inventory.splice(idx, 1);
+  S.money.pawnTickets = S.money.pawnTickets || [];
+  const ticket = { id: nextId(S, 'pawn'), item: inv, itemName: inv.name, country: S.country,
+    valueLocal: q.valueLocal, loanLocal: q.loanLocal, monthlyInterestLocal: q.monthlyInterestLocal,
+    startAbs: absMonthOf(S), dueAbs: absMonthOf(S) + PAWN_TERM_MONTHS, modelled: true };
+  S.money.pawnTickets.push(ticket);
+  walletMove(S, q.loanLocal, `Pawn loan on ${inv.name} (modelled)`, 'bank');
+  recordJournal(S, `Pawned ${inv.name} for ${formatMoney(q.loanLocal, S.country)}. Bring back ${formatMoney(q.redeemAtTermLocal, S.country)} within ${PAWN_TERM_MONTHS} months or the shop keeps and sells it, and you owe nothing more.`, 'money');
+  return { ok: true, msg: `Pawned ${inv.name} for ${formatMoney(q.loanLocal, S.country)} (modelled).`, ticket, quote: q };
+}
+export function pawnRedeemDue(S, ticket) {
+  const monthsHeld = Math.max(1, Math.min(PAWN_TERM_MONTHS, absMonthOf(S) - (Number(ticket.startAbs) || absMonthOf(S))));
+  return { monthsHeld, dueLocal: (Number(ticket.loanLocal) || 0) + (Number(ticket.monthlyInterestLocal) || 0) * monthsHeld };
+}
+export function redeemPawn(S, ticketId) {
+  const tickets = S.money.pawnTickets || [];
+  const idx = tickets.findIndex(t => t.id === ticketId);
+  if (idx < 0) return { ok: false, msg: 'That pawn ticket is gone. The item was already collected or sold.' };
+  const ticket = tickets[idx];
+  if (absMonthOf(S) > ticket.dueAbs) return { ok: false, msg: `Too late: the ${PAWN_TERM_MONTHS} months ran out and the shop can sell ${ticket.itemName}. You owe nothing more.` };
+  const { dueLocal, monthsHeld } = pawnRedeemDue(S, ticket);
+  if ((Number(S.money.cash) || 0) < dueLocal) return { ok: false, msg: `Collecting ${ticket.itemName} needs ${formatMoney(dueLocal, S.country)} in cash (${formatMoney(ticket.loanLocal, S.country)} loan plus ${monthsHeld} month${monthsHeld === 1 ? '' : 's'} of interest) and you hold ${formatMoney(Math.max(0, Math.round(S.money.cash)), S.country)}.` };
+  walletMove(S, -dueLocal, `Collected pawned ${ticket.itemName} (modelled)`, 'bank');
+  tickets.splice(idx, 1);
+  S.inventory.unshift(ticket.item);
+  recordJournal(S, `Collected ${ticket.itemName} from the pawn shop for ${formatMoney(dueLocal, S.country)}. It is back in your possessions.`, 'money');
+  return { ok: true, msg: `Collected ${ticket.itemName} for ${formatMoney(dueLocal, S.country)}.`, chargedLocal: dueLocal };
+}
+/* Expired tickets: the shop sells the item, the debt ends there.
+   No money moves, so this runs outside the settlement accounting. */
+export function tickPawnMonth(S) {
+  const tickets = S.money?.pawnTickets || [];
+  if (!tickets.length) return;
+  const keep = [];
+  for (const t of tickets) {
+    if (absMonthOf(S) > t.dueAbs) {
+      recordJournal(S, `The pawn date ran out. The shop kept and sold ${t.itemName}; the ${formatMoney(t.loanLocal, t.country || S.country)} loan is closed and you owe nothing more.`, 'money');
+    } else keep.push(t);
+  }
+  S.money.pawnTickets = keep;
+}
+
+/* ---- Rent-to-own ---- */
+export const RENT_TO_OWN_MONTHS = 24;
+export const RENT_TO_OWN_TOTAL_SHARE = 1.8;
+export function rentToOwnQuote(S, priceLocal) {
+  const price = Math.max(0, Math.round(Number(priceLocal) || 0));
+  const monthly = Math.max(1, Math.ceil(price * RENT_TO_OWN_TOTAL_SHARE / RENT_TO_OWN_MONTHS));
+  const total = monthly * RENT_TO_OWN_MONTHS;
+  const lateFee = bnplLateFeeLocal(S, { monthlyPay: monthly, country: S.country });
+  const afford = instalmentAffordability(S, monthly, total - monthly);
+  const eraOk = S.year >= RENT_TO_OWN_FROM_YEAR;
+  return { modelled: true, cashPriceLocal: price, monthlyLocal: monthly, months: RENT_TO_OWN_MONTHS,
+    totalLocal: total, lateFeeLocal: lateFee, ok: eraOk && afford.ok && price > 0,
+    words: !eraOk ? `Rent-to-own shops do not exist yet in ${S.year} (modelled from ${RENT_TO_OWN_FROM_YEAR}).`
+      : `Rent to own: ${RENT_TO_OWN_MONTHS} payments of ${formatMoney(monthly, S.country)}, ${formatMoney(total, S.country)} in all, against a cash price of ${formatMoney(price, S.country)} (modelled). The first payment is today. The item is the shop's until the last payment: miss one and a ${formatMoney(lateFee, S.country)} late fee lands and your score falls 12 points; miss two and the shop takes it back and keeps every payment you made.${afford.ok ? '' : ' ' + afford.words}` };
+}
+export function startRentToOwn(S, { label, priceLocal, itemInvId }) {
+  const q = rentToOwnQuote(S, priceLocal);
+  if (!q.ok) return { ok: false, msg: q.words };
+  if (S.player.age < 18) return { ok: false, msg: 'Rent-to-own contracts need an adult.' };
+  if ((Number(S.money.cash) || 0) < q.monthlyLocal) return { ok: false, msg: `The first rent-to-own payment is ${formatMoney(q.monthlyLocal, S.country)} today and you hold ${formatMoney(Math.max(0, Math.round(S.money.cash)), S.country)} in cash.` };
+  S.money.rentToOwnPlans = S.money.rentToOwnPlans || [];
+  const plan = { id: nextId(S, 'rto'), label, itemInvId, country: S.country,
+    monthlyPay: q.monthlyLocal, monthsLeft: q.months - 1, balanceRemaining: q.totalLocal - q.monthlyLocal,
+    paidLocal: q.monthlyLocal, totalLocal: q.totalLocal, cashPriceLocal: q.cashPriceLocal,
+    missedMonths: 0, everMissed: false, modelled: true };
+  S.money.rentToOwnPlans.push(plan);
+  const inv = (S.inventory || []).find(i => i.id === itemInvId);
+  if (inv) inv.rtoPlanId = plan.id;
+  walletMove(S, -q.monthlyLocal, `First rent-to-own payment: ${label} (modelled)`, 'lifestyle');
+  recordLedgerEntry(S, q.totalLocal, `${label} (rent-to-own, ${q.months} payments, modelled)`, 'lifestyle', 'bnpl', plan.balanceRemaining);
+  recordJournal(S, `Rent to own: ${label}. ${q.months} payments of ${formatMoney(q.monthlyLocal, S.country)}, ${formatMoney(q.totalLocal, S.country)} in all against a cash price of ${formatMoney(q.cashPriceLocal, S.country)}. The shop owns it until the last payment; miss two and it goes back with every payment kept.`, 'money');
+  return { ok: true, msg: `Rent to own started: ${formatMoney(q.monthlyLocal, S.country)} a month for ${q.months} months, ${formatMoney(q.totalLocal, S.country)} in all (modelled).`, plan, quote: q };
+}
+export function settleRentToOwnEarly(S, planId) {
+  const plans = S.money.rentToOwnPlans || [];
+  const idx = plans.findIndex(p => p.id === planId);
+  if (idx < 0) return { ok: false, msg: 'That rent-to-own plan is already closed.' };
+  const plan = plans[idx];
+  const dueHousehold = householdAmount(S, plan.balanceRemaining, plan.country || S.country);
+  if ((Number(S.money.cash) || 0) < dueHousehold) return { ok: false, msg: `Owning ${plan.label} today needs the ${formatMoney(dueHousehold, S.country)} still owed, in cash. There is no early-settlement discount (modelled).` };
+  walletMove(S, -dueHousehold, `Rent-to-own settled early: ${plan.label} (modelled)`, 'debt');
+  plans.splice(idx, 1);
+  const inv = (S.inventory || []).find(i => i.id === plan.itemInvId);
+  if (inv) delete inv.rtoPlanId;
+  recordJournal(S, `Paid the last ${formatMoney(dueHousehold, S.country)} on ${plan.label}. It is yours now, ${formatMoney(plan.totalLocal, plan.country || S.country)} paid in all against a cash price of ${formatMoney(plan.cashPriceLocal, plan.country || S.country)}.`, 'money');
+  return { ok: true, msg: `${plan.label} is yours now.`, chargedLocal: dueHousehold };
 }
 
 /* Weak18-D: declining a debt warning is a decision with a record, not
@@ -1288,7 +1628,7 @@ function payDebtWarningTarget(st,key,which){
  const rec=t.rec;
  if(t.kind==='loan'){rec.balance=Math.max(0,Math.round(rec.balance-native));rec.missedMonths=0;
   if(rec.balance<=0){st.money.loans=st.money.loans.filter(l=>l!==rec);if(rec.inCollections)closeCollectionsDebt(st,rec,{journal:false});else{recordRepaidLoan(st,rec);adjustCreditScore(st,10);}}}
- else if(t.kind==='card'){rec.balance=Math.max(0,Math.round(rec.balance-native));rec.missedMonths=0;
+ else if(t.kind==='card'){applyCardPayment(rec,native);rec.missedMonths=0;
   if(rec.balance<=0)adjustCreditScore(st,8);}
  else if(t.kind==='bnpl'){rec.balanceRemaining=Math.max(0,Math.round(rec.balanceRemaining-native));rec.missedMonths=0;
   rec.monthsLeft=rec.balanceRemaining>0?Math.max(1,Math.ceil(rec.balanceRemaining/Math.max(1,rec.monthlyPay||1))):0;
@@ -1342,7 +1682,7 @@ export function buildDebtWarningScene(S,q){
  if(t&&partialHousehold>0&&partialHousehold<householdAmount(S,Math.round(t.arrears),t.country)){
   choices.splice(1,0,{label:`Pay what you can now · ${formatMoney(partialHousehold,S.country)}`,
    available:st=>{const now=debtWarningTarget(st,q.key);return !!now&&now.full>0&&(Number(st.money.cash)||0)>0;},
-   effect:st=>{const now=debtWarningTarget(st,q.key);if(!now)return;const payHousehold=Math.min(Math.max(0,Math.round(Number(st.money.cash)||0)),householdAmount(st,Math.round(now.arrears),now.country));if(!(payHousehold>0))return;const native=Math.min(Math.round(now.full),Math.round(convertCurrency(payHousehold,st.country,now.country,st.year)));if(!(native>0))return;if(now.kind==='biz'){repayBusinessDebt(st,now.rec.id,payHousehold);}else{walletMove(st,-payHousehold,`Paid what you could: ${now.name}`,'debt');const rec=now.rec;if(now.kind==='loan')rec.balance=Math.max(0,Math.round(rec.balance-native));else if(now.kind==='card')rec.balance=Math.max(0,Math.round(rec.balance-native));else if(now.kind==='bnpl'){rec.balanceRemaining=Math.max(0,Math.round(rec.balanceRemaining-native));rec.monthsLeft=rec.balanceRemaining>0?Math.max(1,Math.ceil(rec.balanceRemaining/Math.max(1,rec.monthlyPay||1))):0;}else{rec.nativeInstallmentRemaining=Math.max(0,Math.round(rec.nativeInstallmentRemaining-native));rec.installmentRemaining=Math.round(convertCurrency(rec.nativeInstallmentRemaining,now.country,st.country,st.year));}}recordJournal(st,`You paid what you could on ${now.name}: ${formatMoney(payHousehold,st.country)}. It does not clear the missed payments, and the bank knows the difference, but the balance is smaller.`,'money');}});
+   effect:st=>{const now=debtWarningTarget(st,q.key);if(!now)return;const payHousehold=Math.min(Math.max(0,Math.round(Number(st.money.cash)||0)),householdAmount(st,Math.round(now.arrears),now.country));if(!(payHousehold>0))return;const native=Math.min(Math.round(now.full),Math.round(convertCurrency(payHousehold,st.country,now.country,st.year)));if(!(native>0))return;if(now.kind==='biz'){repayBusinessDebt(st,now.rec.id,payHousehold);}else{walletMove(st,-payHousehold,`Paid what you could: ${now.name}`,'debt');const rec=now.rec;if(now.kind==='loan')rec.balance=Math.max(0,Math.round(rec.balance-native));else if(now.kind==='card')applyCardPayment(rec,native);else if(now.kind==='bnpl'){rec.balanceRemaining=Math.max(0,Math.round(rec.balanceRemaining-native));rec.monthsLeft=rec.balanceRemaining>0?Math.max(1,Math.ceil(rec.balanceRemaining/Math.max(1,rec.monthlyPay||1))):0;}else{rec.nativeInstallmentRemaining=Math.max(0,Math.round(rec.nativeInstallmentRemaining-native));rec.installmentRemaining=Math.round(convertCurrency(rec.nativeInstallmentRemaining,now.country,st.country,st.year));}}recordJournal(st,`You paid what you could on ${now.name}: ${formatMoney(payHousehold,st.country)}. It does not clear the missed payments, and the bank knows the difference, but the balance is smaller.`,'money');}});
  }
  return{key:q.key,category:'money',title:q.title,text:q.text,debtWarningSnapshot:q,choices};
 }
@@ -1690,6 +2030,8 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         if (creatorTax > 0) summary.incomeParts.push({ label: 'Tax on creator channel income', amount: -creatorTax });
       }
       if (creatorTax > 0) summary.tax += creatorTax;
+      summary.creatorGrossThisMonth = (summary.creatorGrossThisMonth || 0) + S.creatorChannel.monthlyIncomeLocal; /* Weak29-A: the yearly return reads it */
+      summary.creatorTaxThisMonth = (summary.creatorTaxThisMonth || 0) + creatorTax;
       d += S.creatorChannel.monthlyIncomeLocal - creatorTax;
       S.creatorChannel.sponsorWithholdJournalled = null;
     } else if (tick.pausedReason && S.creatorChannel.monthlyIncomeLocal > 0
@@ -1792,6 +2134,41 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   } else if (lifePol && S.player.age > 80 && !lifePol.endedNoted) {
     lifePol.endedNoted = true;
     recordJournal(S, 'Your life cover (modelled) has ended at 80, as the policy said. No premium is charged from here and no payout stands.', 'money');
+  }
+  /* Weak29-C: critical illness and income protection bill like life
+     cover — the locked premium the quote printed, one grace month,
+     then lapse. Critical cover stops billing past its end age;
+     income protection stops at 65. Pet cover bills per animal. */
+  const critPol = criticalPolicy(S);
+  if (critPol && S.player.age <= critPol.endsAge) {
+    const paid = premiumStep('critical', 'critical illness insurance', critPol.monthlyPremium, () => {
+      S.insurance.critical = null;
+    }, () => { critPol.paidThroughIdx = S.year * 12 + S.month;
+      critPol.premiumsPaid = (Number(critPol.premiumsPaid) || 0) + critPol.monthlyPremium; });
+    summary.living += paid; d -= paid;
+  } else if (critPol && S.player.age > critPol.endsAge && !critPol.endedNoted) {
+    critPol.endedNoted = true;
+    recordJournal(S, `Your critical illness cover (modelled) has ended at ${critPol.endsAge}, as the policy said. No premium is charged from here and no payout stands.`, 'money');
+  }
+  const incPol = incomePolicy(S);
+  if (incPol && S.player.age < 65) {
+    const paid = premiumStep('income', 'income protection', incPol.monthlyPremium, () => {
+      S.insurance.income = null;
+    }, () => { incPol.paidThroughIdx = S.year * 12 + S.month;
+      incPol.premiumsPaid = (Number(incPol.premiumsPaid) || 0) + incPol.monthlyPremium; });
+    summary.living += paid; d -= paid;
+  } else if (incPol && S.player.age >= 65 && !incPol.endedNoted) {
+    incPol.endedNoted = true;
+    recordJournal(S, 'Your income protection (modelled) has ended at 65, as the policy said. No premium is charged from here and no payout stands.', 'money');
+  }
+  for (const pt of S.pets || []) {
+    const petPol = petPolicy(pt);
+    if (!petPol) continue;
+    const paid = premiumStep(`pet_${pt.id}`, `pet insurance for ${pt.name}`, petPol.monthlyPremium, () => {
+      pt.insurance = null;
+    }, () => { petPol.paidThroughIdx = S.year * 12 + S.month;
+      petPol.premiumsPaid = (Number(petPol.premiumsPaid) || 0) + petPol.monthlyPremium; });
+    summary.living += paid; d -= paid;
   }
   /* Batch13: once the player owns a home, home cover is per home
      (prop.insurance, charged in the settlement below) and this old
@@ -1943,9 +2320,11 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       plan.monthsLeft -= 1;
       plan.missedMonths = 0;
       if(plan.balanceRemaining>0){plan.monthsLeft=Math.max(1,plan.monthsLeft);activeBnpl.push(plan);}
+      else if (!plan.everMissed) { adjustCreditScore(S, 4); recordJournal(S, `${plan.label} is paid off, every split on time. Your credit score rose 4 points (modelled).`, 'money'); }
     } else {
       plan.missedMonths += 1;
-      const fee = Math.max(feeFloorLocal(S, planCountry, 10), Math.round(plan.monthlyPay * 0.10));
+      plan.everMissed = true;
+      const fee = bnplLateFeeLocal(S, plan); /* Weak29-D: quote and charge share this */
       plan.balanceRemaining = Math.round(plan.balanceRemaining + fee);
       recordLedgerEntry(S, householdAmount(S, fee, planCountry), `Late fee on ${plan.label} (miss ${plan.missedMonths})`, 'debt', 'bnpl', householdAmount(S, plan.balanceRemaining, planCountry));
       adjustCreditScore(S, -12);
@@ -1966,6 +2345,49 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     }
   }
   S.bnplPlans = activeBnpl;
+
+  /* Weak29-D: rent-to-own payments ride the same missed chain;
+     miss two and the shop takes the item back, payments kept. */
+  {
+    const keepRto = [];
+    for (const plan of (S.money.rentToOwnPlans || [])) {
+      if (!(plan.balanceRemaining > 0)) continue;
+      const planCountry = stampRecordCountry(S, plan);
+      const due = Math.min(plan.balanceRemaining, plan.monthlyPay);
+      const dueHousehold = householdAmount(S, due, planCountry);
+      if (avail() >= dueHousehold) {
+        summary.debt += dueHousehold;
+        d -= dueHousehold;
+        plan.balanceRemaining = Math.max(0, plan.balanceRemaining - due);
+        plan.paidLocal = (Number(plan.paidLocal) || 0) + due;
+        plan.monthsLeft = Math.max(0, (Number(plan.monthsLeft) || 1) - 1);
+        plan.missedMonths = 0;
+        if (plan.balanceRemaining > 0) keepRto.push(plan);
+        else {
+          const inv = (S.inventory || []).find(i => i.id === plan.itemInvId);
+          if (inv) delete inv.rtoPlanId;
+          if (!plan.everMissed) adjustCreditScore(S, 4);
+          recordJournal(S, `Last rent-to-own payment on ${plan.label}. It is yours now: ${formatMoney(plan.totalLocal, planCountry)} paid in all against a cash price of ${formatMoney(plan.cashPriceLocal, planCountry)} (modelled).`, 'money');
+        }
+      } else {
+        plan.missedMonths = (Number(plan.missedMonths) || 0) + 1;
+        plan.everMissed = true;
+        const fee = bnplLateFeeLocal(S, plan);
+        plan.balanceRemaining = Math.round(plan.balanceRemaining + fee);
+        recordLedgerEntry(S, householdAmount(S, fee, planCountry), `Late fee on rent-to-own ${plan.label} (miss ${plan.missedMonths})`, 'debt', 'bnpl', householdAmount(S, plan.balanceRemaining, planCountry));
+        adjustCreditScore(S, -12);
+        if (plan.missedMonths >= 2) {
+          S.inventory = (S.inventory || []).filter(i => i.id !== plan.itemInvId);
+          recordJournal(S, `Two rent-to-own payments missed. The shop took ${plan.label} back and kept the ${formatMoney(plan.paidLocal, planCountry)} you had paid. Nothing more is owed on it.`, 'money');
+        } else {
+          recordJournal(S, `You missed a rent-to-own payment on ${plan.label}. A ${formatMoney(fee, planCountry)} late fee landed and your credit score fell 12 points. Miss one more and the shop takes it back and keeps every payment.`, 'money');
+          keepRto.push(plan);
+        }
+      }
+    }
+    S.money.rentToOwnPlans = keepRto;
+    tickPawnMonth(S);
+  }
 
   /* Credit cards — interest is now a ledger line (was a silent balance
      mutation); a missed minimum runs the same fee/score/warning/limit-cut
@@ -1989,8 +2411,9 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       }
     }
     if (cc.balance > 0) {
+      if ((Number(cc.transferBalance) || 0) > cc.balance) cc.transferBalance = cc.balance;
       const cardCountry = stampRecordCountry(S, cc);
-      const interest = Math.round(cc.balance * ((cc.apr || 0.24) / 12));
+      const interest = cardMonthlyInterest(S, cc); /* Weak29-D: promo part at promo rate */
       if (interest > 0) {
         cc.balance += interest;
         recordLedgerEntry(S, householdAmount(S, interest, cardCountry), `Card interest (${cc.name})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
@@ -2004,7 +2427,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       if (avail() >= minHousehold) {
         summary.debt += minHousehold;
         d -= minHousehold;
-        cc.balance = Math.max(0, cc.balance - minDue);
+        applyCardPayment(cc, minDue); /* Weak29-D: dear part paid first */
         cc.missedMonths = 0;
         if (cc.balance === 0) cardPayoffScoreGain(S);
       } else {
@@ -2412,6 +2835,7 @@ function settleHouseholdMonthRows(S) {
     if(firstFraction<1){job.firstPayFraction=null;recordJournalCapped(S,'first_pay_part_month',[`First pay from ${job.employer} is a part month (estimated mid-month start); full monthly pay starts next month.`],'money',3);}
     const isCit = isPensionCitizen(S); /* same citizen rule as the payslip and pension card */
     const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
+    summary.wageGrossThisMonth = (summary.wageGrossThisMonth || 0) + gross; /* Weak29-A: stacking base for the yearly return, not taxed again */
 
     /* Check Exploitative Gulf Sponsor delayed wage risk */
     let paidThisMonth = true;
@@ -2612,6 +3036,7 @@ function settleHouseholdMonthRows(S) {
            posted, so the statement's tax line and the money that left his account are one figure. */
         summary.tax += toHome(pl.tax);
         summary.businessTax += toHome(pl.tax);
+        summary.businessProfitThisMonth = (summary.businessProfitThisMonth || 0) + toHome(pl.profit); /* Weak29-A */
         bizSettleCosts += toHome(pl.costs);
         bizSettlePLs.push(pl);
         bizReserveCapById[biz.id] = toHome(Math.max(0, Number(pl.ownerCash ?? pl.householdPaid) || 0));
@@ -2656,6 +3081,7 @@ function settleHouseholdMonthRows(S) {
           summary.bizLiving += toHome(pl.costs);
           summary.tax += toHome(pl.tax);
           summary.businessTax += toHome(pl.tax);
+        summary.businessProfitThisMonth = (summary.businessProfitThisMonth || 0) + toHome(pl.profit); /* Weak29-A */
           bizSettleCosts += toHome(pl.costs);
           bizSettlePLs.push(pl);
           /* v2.20 I3 — a covered losing month does NOT reset the miss
@@ -2803,6 +3229,7 @@ function settleHouseholdMonthRows(S) {
      not retired; re-employment (hireIntoJob) and retirement end it. */
   const ub = S.career.unemployment;
   let unemploymentPaidThisMonth = false;
+  let unemploymentAmountThisMonth = 0; /* Weak29-C: income protection offsets the amount, not just the fact */
   if (ub && ub.monthsLeft > 0) {
     if (S.career.retired) {
       S.career.unemployment = null;
@@ -2819,7 +3246,7 @@ function settleHouseholdMonthRows(S) {
         + (Number(S.creatorChannel?.monthlyIncomeLocal) || 0)));
       const disregard = Math.round(ub.monthlyBenefit * 0.10);
       const payable = Math.max(0, ub.monthlyBenefit - Math.max(0, otherEarnings - disregard));
-      if (payable > 0) unemploymentPaidThisMonth = true;
+      if (payable > 0) { unemploymentPaidThisMonth = true; unemploymentAmountThisMonth = payable; }
       if (payable > 0) netDelta += addIncome(payable,
         payable < ub.monthlyBenefit
           ? `Pay while you have no job, reduced by your other earnings this month (${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left)`
@@ -2843,6 +3270,21 @@ function settleHouseholdMonthRows(S) {
       gigGrossThisMonth: Math.round(Number(summary.gigGrossThisMonth) || 0),
     });
     if (payable > 0) netDelta += addIncome(payable, 'Disability benefit (modelled)');
+    /* Weak29-C: income protection settles after the disability
+       benefit so that figure, and unemployment benefit, come off
+       it — it tops income up to its share of the wage and never
+       pays in full beside full pay. Critical illness settles its
+       one named-diagnosis claim here too; its payout lands in cash
+       by its owner's walletMove, so it is not added again. */
+    const ipPayable = settleIncomeProtection(S, {
+      disabilityPaidThisMonth: payable,
+      unemploymentPaidThisMonth: unemploymentAmountThisMonth,
+      gigGrossThisMonth: Math.round(Number(summary.gigGrossThisMonth) || 0),
+    });
+    if (ipPayable > 0) netDelta += addIncome(ipPayable, 'Income protection (modelled)');
+    const ciPayout = settleCriticalIllness(S);
+    if (ciPayout > 0) { summary.income += ciPayout;
+      summary.incomeParts.push({ label: 'Critical illness payout (modelled)', amount: ciPayout }); }
   }
 
   /* 4d. FAMILY LEAVE PAY AND CHILD BENEFIT (Weak26-A) — the locked
@@ -2937,6 +3379,7 @@ function settleHouseholdMonthRows(S) {
       if (ll) {
         if (ll.amount > 0) netDelta += addIncome(ll.amount, ll.label);
         if (ll.arrearsPaid > 0) netDelta += addIncome(ll.arrearsPaid, ll.arrearsLabel);
+        summary.rentalGrossThisMonth = (summary.rentalGrossThisMonth || 0) + Math.max(0, Math.round(ll.amount || 0)) + Math.max(0, Math.round(ll.arrearsPaid || 0)); /* Weak29-A: rent lands gross; the yearly return taxes it */
         if (ll.voidCost > 0) {
           netDelta -= ll.voidCost;
           addHousingPart(summary, `Empty-home costs, ${home.name || 'a home you let'}`, ll.voidCost);
@@ -2959,6 +3402,7 @@ function settleHouseholdMonthRows(S) {
       } else {
         const rentInLocal = rentNetOfManagement(S, home).net;
         netDelta += addIncome(rentInLocal, `Rent from ${home.name}${rentLineCurrencyNote(S, home, rentInLocal)}`);
+        summary.rentalGrossThisMonth = (summary.rentalGrossThisMonth || 0) + Math.max(0, Math.round(rentInLocal || 0)); /* Weak29-A */
       }
     }
     }
@@ -3286,8 +3730,27 @@ function settleHouseholdMonthRows(S) {
          resident, the same list the quoted monthly total reads. */
       if (careHomeSoloHousehold(S) && CARE_HOME_PAUSED_SUBSCRIPTIONS.includes(kind)) continue;
       if ((Number(rec.paidThrough) || 0) >= monthIndex) continue;
+      /* Weak29-B: a frozen month is not charged and does not stamp
+         paidThrough, so billing resumes cleanly after the freeze. */
+      if (contractFrozen(S, kind)) continue;
       leisure += leisureMembershipMonthlyLocal(S, kind);
       rec.paidThrough = monthIndex;
+      /* Weak29-B: the named mid-contract rise and the out-of-contract
+         price are journalled once, when first charged. */
+      const contract = contractOf(S, kind);
+      if (contract) {
+        const terms = CONTRACT_TERMS[kind];
+        if (terms?.midRise && !contract.riseNoted
+            && monthIndex - Number(contract.startMonthIndex || monthIndex) >= 12
+            && contractMonthsLeft(S, kind) > 0) {
+          contract.riseNoted = true;
+          recordJournal(S, `Your ${kind === 'mobile' ? 'mobile phone contract' : 'fast home internet'} price rose ${terms.midRise * 100}% after month 12, as the contract said (modelled terms). It is now ${formatMoney(leisureMembershipMonthlyLocal(S, kind), S.country)} a month.`, 'money');
+        }
+        if (!contract.outNoted && contractMonthsLeft(S, kind) <= 0) {
+          contract.outNoted = true;
+          recordJournal(S, `Your ${kind === 'gym' ? 'gym membership' : kind === 'sports_club' ? 'sports club membership' : kind === 'mobile' ? 'mobile phone contract' : 'fast home internet'} contract has ended, so it now rolls on at ${formatMoney(leisureMembershipMonthlyLocal(S, kind), S.country)} a month (modelled out-of-contract price). Renew for the contract price, or cancel free.`, 'money');
+        }
+      }
       const injured = Number(S.medical?.sportInjury?.untilMonthIndex) >= monthIndex;
       if (kind === 'gym' && !isInJail(S) && !injured && S.player.age < 70
           && (S.player.vitals.health ?? 70) >= 25 && (S.skills?.fitness ?? 50) < 90)
@@ -3629,6 +4092,7 @@ function settleHouseholdMonthRows(S) {
   summary.bizHomeMoney = true;
   summary.livingBusiness = Math.round(Number(summary.bizLiving) || 0);
   summary.livingHousehold = Math.round((Number(summary.living) || 0) - summary.livingBusiness);
+  recordSelfTaxMonth(S, summary); /* Weak29-A: the year's self-employed income, before the summary is stored */
   S.money.lastMonthSummary = summary;
 
   /* Overdraft buffer from bank savings before going negative */
@@ -3705,6 +4169,7 @@ function settleHouseholdMonthRows(S) {
      whose lines have left the 400-row ledger); the running total stands in then, exactly as before. */
   const postedNet = settlementCashNet(S, S.month, S.year);
   if (postedNet != null) summary.net = Math.round(postedNet);
+  tickSelfTax(S); /* Weak29-A: January reminder; an August assessment for an unfiled return, its own ledger line */
 
   settleCompanyTrusts(S);
   settleNpcCompanyHoldings(S);
@@ -3794,13 +4259,18 @@ function settleHouseholdMonthRows(S) {
     if (S.money.cash < 0 && S.year > (S.money.bankruptUntilYear ?? -1)) {
       const q = overdraftQuote(S);
       const overdrawn = -S.money.cash;
-      const interest = Math.round(overdrawn * q.annualRate / 12);
-      const fee = overdrawn > q.bufferLocal ? q.monthlyFeeLocal : 0;
-      if (interest > 0) walletMove(S, -interest, `Overdraft interest (modelled ${(q.annualRate * 100).toFixed(1)}% a year) (${S.month}/${S.year})`, 'bank');
+      /* Weak29-D: arranged part at the agreed rate, no fee inside the
+         limit; unarranged part at the weak10 rate plus bounded fee.
+         With no arrangement this is exactly the old charge. */
+      const charge = overdraftChargeFor(S, overdrawn);
+      const interest = charge.interest;
+      const fee = charge.fee;
+      if (charge.arrangedInterest > 0) walletMove(S, -charge.arrangedInterest, `Arranged overdraft interest (modelled ${(charge.arrangedRate * 100).toFixed(1)}% a year on ${formatMoney(charge.arrangedUsed, S.country)} used) (${S.month}/${S.year})`, 'bank');
+      if (charge.unarrangedInterest > 0) walletMove(S, -charge.unarrangedInterest, charge.arrangedUsed > 0 ? `Unarranged overdraft interest (modelled ${(q.annualRate * 100).toFixed(1)}% a year past your agreed limit) (${S.month}/${S.year})` : `Overdraft interest (modelled ${(q.annualRate * 100).toFixed(1)}% a year) (${S.month}/${S.year})`, 'bank');
       if (fee > 0) walletMove(S, -fee, `Overdraft fee (modelled) (${S.month}/${S.year})`, 'bank');
       if (interest + fee > 0) {
         S.money.overdraftChargesOwed = Math.max(0, Number(S.money.overdraftChargesOwed) || 0) + interest + fee;
-        summary.overdraftCharge = { interest, fee, annualRate: q.annualRate, modelled: true };
+        summary.overdraftCharge = { interest, fee, annualRate: q.annualRate, arrangedUsed: charge.arrangedUsed, unarranged: charge.unarranged, modelled: true };
         recordJournalCapped(S, 'overdraft_charge', [
           `Your cash is ${formatMoney(-S.money.cash, S.country)} below zero, and the overdraft is not free: interest at ${(q.annualRate * 100).toFixed(1)}% a year${fee > 0 ? ` plus a ${formatMoney(fee, S.country)} monthly fee` : ''} was charged this month. Clear it, or deep months in the red become a collections plan.`,
           `Still overdrawn by ${formatMoney(-S.money.cash, S.country)}: overdraft interest at ${(q.annualRate * 100).toFixed(1)}% a year${fee > 0 ? ` and the ${formatMoney(fee, S.country)} fee` : ''} landed again. Earning or selling something is what stops it.`,
@@ -4331,6 +4801,11 @@ export function buyGold21k(S, grams) {
   if (!(totalCost > 0) || S.money.cash < totalCost) return { ok: false, msg: `Need ${formatMoney(totalCost, S.country)} for ${g}g of 21K gold.` };
   walletMove(S, -totalCost, `Purchased ${g}g of 21K gold (${formatMoney(pricePerG, S.country)}/g)`, 'investment');
   S.money.goldGrams21k = Math.round((goldGramsHeld(S) + g) * 10) / 10;
+  /* Weak29-A: the basis record, so a later sale taxes the real gain.
+     Grams that arrived another way (shabka, an old save) carry no
+     basis and are not taxed on an invented gain. */
+  S.money.goldBasisGrams = Math.round(((Number(S.money.goldBasisGrams) || 0) + g) * 10) / 10;
+  S.money.goldBasisLocal = round2((Number(S.money.goldBasisLocal) || 0) + totalCost);
   recordJournal(S, `Bought ${g}g of 21K gold for ${formatMoney(totalCost, S.country)} as an inflation & currency hedge.`, 'money');
   return { ok: true, msg: `Bought ${g}g 21K gold.` };
 }
@@ -4346,8 +4821,20 @@ export function goldSaleQuote(S, grams) {
   /* The spread survives rounding and a sale can never print: proceeds
      sit at least one piastre/cent under the gross whenever the gross
      can carry it. */
-  const proceeds = gross > 0.01 ? Math.min(round2(gross * 0.985), round2(gross - 0.01)) : 0;
-  return { grams: g, pricePerG, gross, spread: round2(gross - proceeds), proceeds };
+  const grossProceeds = gross > 0.01 ? Math.min(round2(gross * 0.985), round2(gross - 0.01)) : 0;
+  /* Weak29-A: capital gains tax on the gain over what the grams with a
+     recorded basis cost, inside the quote, so the button prints what
+     lands. Grams with no recorded basis pay none. */
+  const basisGrams = Math.min(g, Math.max(0, Number(S.money?.goldBasisGrams) || 0));
+  const basisShare = basisGrams > 0 && Number(S.money?.goldBasisGrams) > 0
+    ? round2((Number(S.money.goldBasisLocal) || 0) * basisGrams / Number(S.money.goldBasisGrams)) : 0;
+  const gainLocal = basisGrams > 0 ? round2(grossProceeds * basisGrams / Math.max(g, 0.1) - basisShare) : 0;
+  const cgt = basisGrams > 0
+    ? capitalGainsQuote(S, { country: S.country, gainLocal }) : null;
+  const capitalGainsTax = cgt ? cgt.taxLocal : 0;
+  const proceeds = round2(grossProceeds - capitalGainsTax);
+  return { grams: g, pricePerG, gross, spread: round2(gross - grossProceeds),
+    grossProceeds, capitalGainsTax, gainLocal, basisGrams, basisShare, proceeds };
 }
 export function sellGold21k(S, grams) {
   const asked = Math.round((Number(grams) || 0) * 10) / 10;
@@ -4357,9 +4844,15 @@ export function sellGold21k(S, grams) {
   if (g > goldGramsHeld(S)) return { ok: false, msg: 'Not enough gold for this order.' };
   const { pricePerG, proceeds } = q; // 1.5% dealer spread, in the quote the button printed
   S.money.goldGrams21k = Math.round((goldGramsHeld(S) - g) * 10) / 10;
+  if (q.basisGrams > 0) {
+    settleCapitalGain(S, { country: S.country, gainLocal: q.gainLocal });
+    S.money.goldBasisGrams = Math.round(Math.max(0, (Number(S.money.goldBasisGrams) || 0) - q.basisGrams) * 10) / 10;
+    S.money.goldBasisLocal = round2(Math.max(0, (Number(S.money.goldBasisLocal) || 0) - q.basisShare));
+  }
   walletMove(S, proceeds, `Sold ${g}g of 21K gold`, 'investment');
-  recordJournal(S, `Sold ${g}g of 21K gold at ${formatMoney(pricePerG, S.country)}/g less the dealer's 1.5% spread, for ${formatMoney(proceeds, S.country)}.`, 'money');
-  return { ok: true, msg: `Sold ${g}g for ${formatMoney(proceeds, S.country)}.` };
+  const taxNote = q.capitalGainsTax > 0 ? ` Capital gains tax of ${formatMoney(q.capitalGainsTax, S.country)} came off the gain (modelled).` : '';
+  recordJournal(S, `Sold ${g}g of 21K gold at ${formatMoney(pricePerG, S.country)}/g less the dealer's 1.5% spread, for ${formatMoney(proceeds, S.country)}.${taxNote}`, 'money');
+  return { ok: true, msg: `Sold ${g}g for ${formatMoney(proceeds, S.country)}.${taxNote}` };
 }
 
 /* v2.12 — the gates every personal loan passes (staff or standard): the
@@ -5484,13 +5977,19 @@ export function foreignerOwnershipBlock(S, country, dev = null) {
   return '';
 }
 
-export function closingCostsQuote(S, nativePrice, country) {
+export function closingCostsQuote(S, nativePrice, country, opts = {}) {
   const citizen = (S.legal.citizenships || []).includes(country);
-  const pct = { egy: 0.025, sau: 0.05, uae: 0.04, gbr: 0.03, usa: 0.02, deu: 0.065 }[country] ?? 0.03;
-  /* Phase A: closing costs (notary, transfer tax, registration) are paid
-     by citizens too, and every quote that names a first payment includes
-     them, so the button never enables for a player who cannot pay. */
-  return { pct, citizen, modelled: true, native: Math.round(nativePrice * pct) };
+  /* Phase A: closing costs are paid by citizens too, and every quote
+     that names a first payment includes them, so the button never
+     enables for a player who cannot pay. Weak29-A: the one flat
+     percentage is now its real parts — stamp duty / transfer tax plus
+     conveyancing and legal fees, with first-home relief where that is
+     real (taxDepth owns the modelled table). The native total is the
+     sum of the parts, quoted and charged here, once. */
+  const q = stampDutyQuote(S, nativePrice, country, opts);
+  return { pct: nativePrice > 0 ? q.native / nativePrice : 0, citizen, modelled: true,
+    native: q.native, stampNative: q.stampNative, legalNative: q.legalNative,
+    reliefNative: q.reliefNative, firstHome: q.firstHome, words: q.words };
 }
 
 /* Weak11-B/C: ONE ownership gate for every deed route — catalogue,

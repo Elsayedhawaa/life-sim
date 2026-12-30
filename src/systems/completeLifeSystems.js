@@ -102,8 +102,8 @@ import {
 import { getEmployersFor, getUniversitiesFor, universityCity, MAJORS, majorLabelFor } from '../data/institutions.js';
 import { annualUniversityBudget } from '../data/universityCosts.js';
 import { hasCertifiedEnglish, canLegallyWorkInCurrentCountry, syncHealthCover, hasStaffTravel, degreeLabel, staffTreatmentEligible } from './careerEducationEngine.js';
-import { healthCoverShareFor, lifeInsuranceQuote, lifePolicy, setLifeInsurance, LIFE_TIERS, disabilityBenefitQuote } from './insuranceCompletion.js';
-export { lifeInsuranceQuote, lifePolicy, LIFE_TIERS, disabilityBenefitQuote };
+import { healthCoverShareFor, lifeInsuranceQuote, lifePolicy, setLifeInsurance, LIFE_TIERS, disabilityBenefitQuote, criticalIllnessQuote, criticalPolicy, setCriticalIllness, CRITICAL_TIERS, incomeProtectionQuote, incomePolicy, setIncomeProtection, INCOME_TIERS, incomeProtectionQuoteMonth, deathInServiceQuote, petInsuranceQuote, petPolicy, setPetInsurance, PET_TIERS, petInsuranceClaimQuote, claimPetInsurance } from './insuranceCompletion.js';
+export { lifeInsuranceQuote, lifePolicy, LIFE_TIERS, disabilityBenefitQuote, criticalIllnessQuote, criticalPolicy, CRITICAL_TIERS, incomeProtectionQuote, incomePolicy, INCOME_TIERS, incomeProtectionQuoteMonth, deathInServiceQuote, petInsuranceQuote, petPolicy, PET_TIERS };
 import { runBusinessOp } from './businessEngine.js';
 import { emitFact, rememberDeed } from './soulEngine.js';
 import { tickHardLife } from '../data/eventsHardLife.js';
@@ -118,13 +118,14 @@ import { flightDisruptionQuote, ensureDebtRelief } from './debtReliefTravel.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
-import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal, carUpkeepQuoteLocal, creatorIncomeTargetLocal } from './economyEngine.js';
+import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, applyCardPayment, rentToOwnQuote, startRentToOwn, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal, carUpkeepQuoteLocal, creatorIncomeTargetLocal } from './economyEngine.js';
 import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
-import { LEISURE_ACTIVITIES, HABIT_SKILL, SKILL_LABEL, PHYSICAL_ACTIVITIES, activityLabelFor, hobbySkillOf, hobbyLevelWord, hobbyGain, injuryChance, activeInjury, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, languageGain, languageExamPassChance, EXAM_LANGUAGE_CODE, subscriptionQuote, subscriptionCovers, leisureActivityUsd } from './leisureLife.js';
+import { LEISURE_ACTIVITIES, HABIT_SKILL, SKILL_LABEL, PHYSICAL_ACTIVITIES, activityLabelFor, hobbySkillOf, hobbyLevelWord, hobbyGain, injuryChance, activeInjury, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, languageGain, languageExamPassChance, EXAM_LANGUAGE_CODE, subscriptionQuote, subscriptionCovers, leisureActivityUsd, CONTRACT_TERMS, contractOf, contractMonthsLeft, contractExitFeeLocal, contractFrozen, contractMonthIndex } from './leisureLife.js';
 export { subscriptionQuote, activityLabelFor };
 /* Weak25-B: dependence has one owner (habitDependence); the activity
    press notes a use and reads tolerance, the monthly tick charges
    the standing spend, and the panel prints the same quotes. */
+import { capitalGainsQuote, settleCapitalGain } from './taxDepth.js'; /* Weak29-A */
 import { habitKindFor, toleranceFactor, noteHabitUse, tickHabitDependenceMonthly, habitPanelRows, recoveryQuote, startRecovery, dependenceOf } from './habitDependence.js';
 export { habitPanelRows, recoveryQuote, startRecovery, dependenceOf };
 /* Weak17-D: reputation and civic rules have one owner (civicLife);
@@ -1821,7 +1822,7 @@ export function purchaseLandPlot(S, landId) {
   const area = plot.minArea || 400;
   const nativeCost = eraLocalHouseCost(plot.ppm2026 * area, plot.country, S.year); // v2.45: land scales with house prices, not CPI
   const costInPlayer = Math.round(convertCurrency(nativeCost, plot.country, S.country, S.year));
-  const closingNative = closingCostsQuote(S, nativeCost, plot.country).native;
+  const closingNative = closingCostsQuote(S, nativeCost, plot.country, { firstHome: false }).native; /* Weak29-A: land is not a first home */
   const closingInPlayer = Math.round(convertCurrency(closingNative, plot.country, S.country, S.year));
   if (S.money.cash < costInPlayer + closingInPlayer) return { ok: false, msg: `Need ${formatMoney(costInPlayer + closingInPlayer, S.country)} to buy ${plot.name} (${area} m²): ${formatMoney(costInPlayer, S.country)} price plus ${formatMoney(closingInPlayer, S.country)} closing costs (notary, transfer tax and registration, modelled).` };
 
@@ -2414,7 +2415,7 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
      stale button or a direct call cannot buy what the shop does not stock. */
   const shelf = shopShelfRefusal(S, item);
   if (shelf) return { ok: false, msg: shelf };
-  if(!['cash','card','bnpl'].includes(payMethod))return {ok:false,msg:'Choose cash, card or BNPL.'};
+  if(!['cash','card','bnpl','rto'].includes(payMethod))return {ok:false,msg:'Choose cash, card, BNPL or rent-to-own.'};
   /* Weak26-C: an online order is a channel, era-gated by country.
      Before online shopping reaches here there is no online order
      and so no cooling-off return on one. */
@@ -2469,8 +2470,14 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
     const bnpl = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
     if (S.year < bnpl.availableFrom) return { ok: false, msg: `${bnpl.name} did not exist in ${S.year}!` };
     if (S.bnplPlans.length >= 5) return { ok: false, msg: 'Too many active BNPL installment plans. Pay existing splits down first!' };
-    const paid = purchase(S, totalLocal, `${item.brand} ${item.name}`, 'bnpl', { bnpl: { providerName: bnpl.name, markup: bnpl.markup, months: bnpl.months }, category: 'lifestyle' });
+    const paid = purchase(S, totalLocal, `${item.brand} ${item.name}`, 'bnpl', { bnpl: { providerName: bnpl.name, markup: bnpl.markup, months: bnpl.months, availableFrom: bnpl.availableFrom }, category: 'lifestyle' });
     if (!paid.ok) return paid;
+  } else if (payMethod === 'rto') {
+    /* Weak29-D: rent-to-own, quoted before signing; the plan starts
+       once the item record exists so repossession finds it. */
+    const q = rentToOwnQuote(S, totalLocal);
+    if (!q.ok) return { ok: false, msg: q.words };
+    if (S.money.cash < q.monthlyLocal) return { ok: false, msg: `The first rent-to-own payment is ${formatMoney(q.monthlyLocal, S.country)} today and you hold ${formatMoney(Math.max(0, Math.round(S.money.cash)), S.country)} in cash.` };
   }
 
   const invId = nextId(S, 'inv');
@@ -2487,6 +2494,10 @@ export function purchaseShopCatalogItem(S, itemId, payMethod = 'cash', opts = {}
   /* Weak26-C: the warranty / cooling-off / card record is stamped in
      the one buy core, whichever pay method or channel was used. */
   registerConsumerPurchase(S, { refId: invId, kind: warrantyKindForCategory(item.category), name: `${item.brand} ${item.name}`, priceLocal, channel, payMethod, cardId: paidCardId, deliveryLocal });
+  if (payMethod === 'rto') {
+    const started = startRentToOwn(S, { label: `${item.brand} ${item.name}`, priceLocal: totalLocal, itemInvId: invId });
+    if (!started.ok) { S.inventory = S.inventory.filter(i => i.id !== invId); return started; }
+  }
   // Owned assets are never silently deleted when the inventory grows.
 
   /* v405 revision: consumables deplete and get rebought, so their vitals
@@ -2533,6 +2544,7 @@ export function resellInventoryItem(S, invId) {
   /* v405 revision: consumables have no second-hand market - refuse here, at
      the function door, not only via a zero quote (used soap is thrown out by
      the depletion tick, never sold). */
+  if (S.inventory[idx].rtoPlanId) return { ok: false, msg: `${S.inventory[idx].name} is not yours yet. It belongs to the rent-to-own shop until the last payment, so it cannot be sold.` };
   const catEntry = SHOP_MEGA_CATALOG.find(i => i.id === S.inventory[idx].catalogId);
   if (isConsumableItem(catEntry)) return { ok: false, msg: `${S.inventory[idx].name} is a consumable - nobody buys a used one. It gets used up and thrown out.` };
   const [it] = S.inventory.splice(idx, 1);
@@ -2836,7 +2848,7 @@ export function payCreditCard(S, ccId, full = true) {
   if (pay <= 0) return { ok: false, msg: 'Not enough cash to pay this bill.' };
   const payCard = Math.min(cc.balance, Math.round(convertCurrency(pay, S.country, cardCountry, S.year)));
   walletMove(S, -pay, `Credit card payment: ${cc.name}`, 'bank');
-  cc.balance = Math.max(0, Math.round(cc.balance - payCard));
+  applyCardPayment(cc, payCard); /* Weak29-D: dear part first, promo part last */
   if (cc.balance === 0) cardPayoffScoreGain(S);
   /* Weak10-A: cash short of the minimum is a part payment, and the
      message says so instead of calling it the minimum. */
@@ -2949,7 +2961,8 @@ export function settleBondMaturities(S){
    /* Weak15-A: a gain over the lot's principal is investment income
       like any other and is withheld at the country's modelled rate;
       the principal itself comes back whole. */
-   const gainTax=Math.round(Math.max(0,grossProceeds-(lot.principal||grossProceeds))*investmentTaxRateFor(S.country,S.year,pos.assetId));
+   const bondGain=grossProceeds-(lot.principal||grossProceeds);
+   const gainTax=settleCapitalGain(S,{country:S.country,gainLocal:bondGain,rate:investmentTaxRateFor(S.country,S.year,pos.assetId)}).taxLocal; /* Weak29-A: allowance and losses carried forward apply, as on a sale */
    const proceeds=grossProceeds-gainTax;
    pos.lots.splice(pos.lots.indexOf(lot),1);
    pos.valueLocal=Math.max(0,Math.round(pos.valueLocal-grossProceeds));
@@ -2981,10 +2994,17 @@ export function marketSellQuote(S, assetId) {
   if (!pos) return { ok: false, msg: 'Holding not found.' };
   const gross = Math.max(0, Math.round(pos.valueLocal));
   const fee = Math.round(gross * cryptoTradeFeeRate(assetId));
-  const gainTax = Math.round(Math.max(0, gross - fee - Math.max(0, Math.round(pos.costBasisLocal || 0)))
-    * investmentTaxRateFor(S.country, S.year, assetId));
+  /* Weak29-A: the gain is taxed after the modelled yearly allowance
+     and any losses carried forward; a loss on this sale is carried
+     forward at completion (liquidateMarketAsset), except Indian
+     crypto, whose losses shelter nothing (the Weak25-D rule). */
+  const gainLocal = gross - fee - Math.max(0, Math.round(pos.costBasisLocal || 0));
+  const noLossRelief = S.country === 'ind' && String(assetId || '').startsWith('cry_') && S.year >= 2022;
+  const cgt = capitalGainsQuote(S, { country: S.country, gainLocal,
+    rate: investmentTaxRateFor(S.country, S.year, assetId), noLossRelief });
+  const gainTax = cgt.taxLocal;
   return { ok: true, pos, gross, fee, feeRate: cryptoTradeFeeRate(assetId),
-    gainTax, proceeds: gross - fee - gainTax };
+    gainLocal, gainTax, gainWords: cgt.words, noLossRelief, proceeds: gross - fee - gainTax };
 }
 /* Moving coins between an exchange and your own wallet (modelled
    network/withdrawal fee 0.5% of the holding, paid in cash). The
@@ -3093,8 +3113,10 @@ export function liquidateMarketAsset(S, assetId) {
      Weak25-D: a crypto sale pays the modelled exchange fee first,
      and the tax is struck on what is left over the basis. */
   const { fee, gainTax, proceeds } = quote;
+  settleCapitalGain(S, { country: S.country, gainLocal: quote.gainLocal,
+    rate: investmentTaxRateFor(S.country, S.year, assetId), noLossRelief: quote.noLossRelief });
   const deductions = [fee > 0 ? `${formatMoney(fee, S.country)} exchange fee and spread (modelled)` : '',
-    gainTax > 0 ? `${formatMoney(gainTax, S.country)} tax on the gain` : ''].filter(Boolean).join(' and ');
+    gainTax > 0 ? `${formatMoney(gainTax, S.country)} capital gains tax (modelled)` : ''].filter(Boolean).join(' and ');
   walletMove(S, proceeds, `Sold position in ${marketPositionName(S, pos)}${deductions ? ` (after ${deductions})` : ''}`, 'investment');
   recordJournal(S, `Closed ${marketPositionName(S, pos)} position for ${formatMoney(proceeds, S.country)}${deductions ? ` after ${deductions}` : ''} (cost basis ${formatMoney(pos.costBasisLocal, S.country)}).`, 'money');
   return { ok: true, msg: `Sold ${marketPositionName(S, pos)} for ${formatMoney(proceeds, S.country)}${deductions ? ` after ${deductions}` : ''}!` };
@@ -4345,24 +4367,83 @@ export function doDailyActivity(S, actId) {
 /* Weak16-B subscriptions: join at the printed quote (first month
    paid now, settlement charges later months at the same figure),
    cancel any time. Era/country/age locks are the quote's own. */
-export function joinLeisureSubscription(S, kind) {
+export function joinLeisureSubscription(S, kind, termMonths = null) {
   ensureExtendedState(S);
-  const q = subscriptionQuote(S, kind);
+  const q = subscriptionQuote(S, kind, termMonths);
   if (!q.ok) return { ok: false, msg: q.lock };
   if (isInJail(S)) return { ok: false, msg: 'Not available while you are inside.' };
   if ((S.money?.cash ?? 0) < q.monthlyLocal)
     return { ok: false, msg: `Need ${formatMoney(q.monthlyLocal, S.country)} for the first month. You hold ${formatMoney(Math.round(S.money?.cash ?? 0), S.country)}.` };
   walletMove(S, -q.monthlyLocal, `First month: ${q.label}`, 'lifestyle');
+  const now = contractMonthIndex(S);
   S.leisureMemberships[kind] = { monthlyUsd: q.monthlyUsd, country: S.country,
-    sinceYear: S.year, sinceMonth: S.month, paidThrough: S.year * 12 + S.month };
+    sinceYear: S.year, sinceMonth: S.month, paidThrough: now,
+    /* Weak29-B: contract kinds carry their term record; rolling
+       subscriptions carry none and cancel free, as before. */
+    ...(q.contract ? { contract: { termMonths: q.termMonths, startMonthIndex: now,
+      endsMonthIndex: now + q.termMonths, frozenUntilMonthIndex: 0, freezeUsed: false } } : {}) };
+  if (q.contract) {
+    recordJournal(S, `You started ${q.label.toLowerCase()} at ${formatMoney(q.monthlyLocal, S.country)} a month (modelled price) on a ${q.termMonths}-month contract. ${q.contractNote}`, 'life');
+    return { ok: true, msg: `${q.label} started: ${formatMoney(q.monthlyLocal, S.country)}/month (modelled) on a ${q.termMonths}-month contract. ${q.contractNote}` };
+  }
   recordJournal(S, `You started ${q.label.toLowerCase()} at ${formatMoney(q.monthlyLocal, S.country)} a month (modelled price). It renews monthly until you cancel.`, 'life');
   return { ok: true, msg: `${q.label} started: ${formatMoney(q.monthlyLocal, S.country)}/month (modelled), charged monthly until you cancel.` };
 }
 export function cancelLeisureSubscription(S, kind) {
   const q = subscriptionQuote(S, kind);
   if (!S.leisureMemberships?.[kind]) return { ok: false, msg: 'That subscription is not running.' };
+  /* Weak29-B: leaving a contract early charges exactly the printed
+     exit fee; without the cash the contract stays. Out of contract
+     (and every old rolling record) cancels free. */
+  const fee = contractExitFeeLocal(S, kind);
+  if (fee > 0 && (S.money?.cash ?? 0) < fee)
+    return { ok: false, msg: `Leaving this contract now costs ${formatMoney(fee, S.country)}. You hold ${formatMoney(Math.round(S.money?.cash ?? 0), S.country)}, so the contract stays.` };
+  if (fee > 0) {
+    walletMove(S, -fee, `Early exit: ${q.label}`, 'lifestyle');
+    S.leisureContractHistory = S.leisureContractHistory || {};
+    S.leisureContractHistory[kind] = { lastEarlyExitMonthIndex: contractMonthIndex(S) };
+  }
   delete S.leisureMemberships[kind];
-  return { ok: true, msg: `${q.label || 'Subscription'} cancelled. No further monthly charge.` };
+  if (fee > 0) {
+    recordJournal(S, `You left ${q.label.toLowerCase()} early and paid the ${formatMoney(fee, S.country)} exit fee (modelled terms). No further monthly charge.`, 'life');
+    return { ok: true, exitFeeLocal: fee, msg: `${q.label} cancelled early. Exit fee paid: ${formatMoney(fee, S.country)}. No further monthly charge.` };
+  }
+  return { ok: true, exitFeeLocal: 0, msg: `${q.label || 'Subscription'} cancelled. No further monthly charge.` };
+}
+/* Weak29-B gym freeze: once per term, up to three months, no charge
+   while frozen and the end date moves by the frozen months. */
+export function freezeLeisureSubscription(S, kind, months = 2) {
+  const q = subscriptionQuote(S, kind);
+  const terms = CONTRACT_TERMS[kind];
+  const c = contractOf(S, kind);
+  if (!S.leisureMemberships?.[kind] || !c) return { ok: false, msg: 'That contract is not running.' };
+  if (!terms?.freezable) return { ok: false, msg: `${q.label} cannot be frozen. Only a gym or sports club membership can.` };
+  if (contractFrozen(S, kind)) return { ok: false, msg: `${q.label} is already frozen.` };
+  if (c.freezeUsed) return { ok: false, msg: `You already froze this ${q.label.toLowerCase()} term once. One freeze per term (modelled terms).` };
+  if (contractMonthsLeft(S, kind) <= 0) return { ok: false, msg: `${q.label} is out of contract. Renew it first, or cancel free.` };
+  const n = Math.max(1, Math.min(3, Math.round(Number(months) || 2)));
+  const now = contractMonthIndex(S);
+  c.freezeUsed = true;
+  c.frozenUntilMonthIndex = now + n - 1;
+  c.endsMonthIndex = Number(c.endsMonthIndex) + n;
+  recordJournal(S, `You froze ${q.label.toLowerCase()} for ${n} month${n === 1 ? '' : 's'} (modelled terms): no charge while frozen, and the contract end moved ${n} month${n === 1 ? '' : 's'} later.`, 'life');
+  return { ok: true, msg: `${q.label} frozen for ${n} month${n === 1 ? '' : 's'}: no charge while frozen, and the contract end moved ${n} month${n === 1 ? '' : 's'} later.` };
+}
+/* Weak29-B renewal: near or past the end date, a fresh term at the
+   contract price replaces the dearer out-of-contract price. */
+export function renewLeisureContract(S, kind, termMonths = null) {
+  const q = subscriptionQuote(S, kind, termMonths);
+  const terms = CONTRACT_TERMS[kind];
+  const c = contractOf(S, kind);
+  if (!S.leisureMemberships?.[kind] || !c || !terms) return { ok: false, msg: 'That contract is not running.' };
+  if (contractMonthsLeft(S, kind) > 2)
+    return { ok: false, msg: `${q.label} still has ${contractMonthsLeft(S, kind)} months left. You can renew in the last two months, or after it ends.` };
+  const now = contractMonthIndex(S);
+  const term = terms.terms.includes(Number(termMonths)) ? Number(termMonths) : terms.terms[terms.terms.length - 1];
+  S.leisureMemberships[kind].contract = { termMonths: term, startMonthIndex: now,
+    endsMonthIndex: now + term, frozenUntilMonthIndex: 0, freezeUsed: false };
+  recordJournal(S, `You renewed ${q.label.toLowerCase()} for ${term} months at ${formatMoney(q.monthlyLocal, S.country)} a month (modelled price). ${q.contractNote}`, 'life');
+  return { ok: true, msg: `${q.label} renewed for ${term} months: ${formatMoney(q.monthlyLocal, S.country)}/month (modelled). ${q.contractNote}` };
 }
 
 export function launchCivilLawsuit(S, suitId) {
@@ -5012,6 +5093,7 @@ function gigRiskLines(S, gig, kind, hoursPerWeek, expenses = 0) {
   if (employed) risks.push('Your manager may hear you are working a second job. It can count against you at review time.');
   if (inSchool && gig.affectsGrades !== false && hoursPerWeek >= 20) risks.push('These hours eat into study time. Your grades will slip if you keep this up.');
   if (employed && hoursPerWeek + careerHours(S) > 60) risks.push('60+ hour weeks will hurt your health and your job performance.');
+  if (kind !== 'cash') risks.push('Gig pay lands gross, with no tax taken off. It goes on your yearly tax return, due by the end of April (modelled).');
   if (kind === 'cash') {
     const rl = Number(gig.riskLevel) || 0;
     if (rl === 0) risks.push('Low risk, honest cash work, but no contract and no protection if you are hurt.');
@@ -6252,14 +6334,23 @@ export function takePetToVet(S, petId) {
   petStats(pt);
   if (pt.health >= 95) return { ok: false, msg: `${pt.name} is in perfect health. No vet visit needed.` };
   const cost = petVetCostLocal(S, pt);
-  if (S.money.cash < cost) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
+  /* Weak29-C: the pet policy's claim is quoted off this bill before
+     money moves, so the player needs only their own share in cash
+     (the home-repair shape) and the settlement pays the quote. A
+     refused claim — waiting period, claims used up — is named in
+     the message, never silently dropped. */
+  const claimQ = petPolicy(pt) ? petInsuranceClaimQuote(S, pt, cost) : null;
+  const claimPays = claimQ?.ok ? claimQ.payout : 0;
+  if (S.money.cash < cost - claimPays) return { ok: false, msg: `A vet visit for ${pt.name} costs ${formatMoney(cost, S.country)}${claimPays ? `, ${formatMoney(cost - claimPays, S.country)} of it yours after the pet insurance claim` : ''}. ${cashHoldWords(S.money.cash, S.country, true)}.` };
   const usedVet = petOncePerTurn(S, `pet_vet_${pt.id}`, pt);
   if (usedVet) return { ok: false, msg: usedVet };
   walletMove(S, -cost, `Vet visit for ${pt.name} (${pt.species})`, 'health');
+  pt.lastVetBill = { idx: S.year * 12 + S.month, amount: cost, claimed: false };
+  const claim = petPolicy(pt) ? claimPetInsurance(S, pt) : null;
   pt.health = clamp(pt.health + 20);
   pt.happiness = clamp(pt.happiness + 3);
   recordJournal(S, `Took ${pt.name} to the vet, checkup, treatment, and a clean bill of health (${formatMoney(cost, S.country)}).`, 'health');
-  return { ok: true, msg: `Vet visit for ${pt.name} (+20 Health)!` };
+  return { ok: true, msg: `Vet visit for ${pt.name} (+20 Health)!${claim ? ` ${claim.msg}` : ''}` };
 }
 
 /* Weak20-D: rehoming/surrender. There was no way to give an animal
@@ -6288,6 +6379,16 @@ export function rehomePet(S, petId) {
   return { ok: true, msg: `${pt.name} surrendered to the shelter for rehoming (${formatMoney(fee, S.country)} fee).` };
 }
 
+/* Weak29-C: pet cover rides its own door because it is per animal;
+   pressing the held tier again cancels, another tier switches. */
+export function togglePetInsurance(S, petId, tierKey) {
+  ensureExtendedState(S);
+  const pt = findPet(S, petId);
+  if (!pt) return { ok: false, msg: 'Pet not found.' };
+  if (petPolicy(pt)?.tier === tierKey) return setPetInsurance(S, pt, 'none');
+  return setPetInsurance(S, pt, tierKey);
+}
+
 /* Batch18: one owner for the monthly premium (the settlement's own figures),
    so the Finance button locks with the figure and the engine refuses the
    same way. Turning cover off is always free. */
@@ -6297,6 +6398,10 @@ export function insurancePremiumLocal(S, policyKey) {
   if (policyKey === 'home') return eraLocalCost(basket.utilities * 0.28, S.country, S.year);
   if (policyKey === 'life') return lifePolicy(S)?.monthlyPremium || 0;
   if (policyKey.startsWith('life_')) return lifeInsuranceQuote(S, policyKey.slice(5))?.monthlyPremium || 0;
+  if (policyKey === 'critical') return criticalPolicy(S)?.monthlyPremium || 0;
+  if (policyKey.startsWith('critical_')) return criticalIllnessQuote(S, policyKey.slice(9))?.monthlyPremium || 0;
+  if (policyKey === 'income') return incomePolicy(S)?.monthlyPremium || 0;
+  if (policyKey.startsWith('income_')) return incomeProtectionQuote(S, policyKey.slice(7))?.monthlyPremium || 0;
   return 0;
 }
 export function toggleInsurancePolicy(S, policyKey) {
@@ -6308,6 +6413,18 @@ export function toggleInsurancePolicy(S, policyKey) {
     const tier = policyKey === 'life' ? 'none' : policyKey.slice(5);
     if (tier !== 'none' && lifePolicy(S)?.tier === tier) return setLifeInsurance(S, 'none');
     return setLifeInsurance(S, tier);
+  }
+  /* Weak29-C: critical illness and income protection ride the same
+     toggle door, same press-again-to-cancel rule. */
+  if (policyKey === 'critical' || policyKey.startsWith('critical_')) {
+    const tier = policyKey === 'critical' ? 'none' : policyKey.slice(9);
+    if (tier !== 'none' && criticalPolicy(S)?.tier === tier) return setCriticalIllness(S, 'none');
+    return setCriticalIllness(S, tier);
+  }
+  if (policyKey === 'income' || policyKey.startsWith('income_')) {
+    const tier = policyKey === 'income' ? 'none' : policyKey.slice(7);
+    if (tier !== 'none' && incomePolicy(S)?.tier === tier) return setIncomeProtection(S, 'none');
+    return setIncomeProtection(S, tier);
   }
   if (!['health', 'auto', 'home'].includes(policyKey)) return { ok: false, msg: 'Invalid policy.' };
   /* Batch13: an owner chooses cover per home on the Real Estate tab;
@@ -6520,10 +6637,11 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
       ? ` ${tenants.length} tenant${tenants.length===1?'':'s'} stay${tenants.length===1?'s':''}: the new owner takes over ${tenants.length===1?'the contract and deposit':'their contracts and deposits'}, so rented flats and shops are priced about 10% less.`
       : '';
     const offerNote=cancelledOffers.length?` ${cancelledOffers.map(o=>`${o.name} wanted to rent ${o.label} and open ${/^[aeiou]/i.test(o.trade) ? 'an' : 'a'} ${o.trade}`).join('; ')}; ${cancelledOffers.length===1?'that offer is':'those offers are'} ended, nothing was signed.`:'';
-    const est=saleEstimate(S,prop,grossSale);const negEq=negativeEquityQuote(S,prop);return{ok:true,msg:`Listed for sale, asking about ${aboutMoney(prop.salePending.asking, S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} ${est.netHigh<0?`this home is in negative equity: the shortfall of about ${formatMoney(-est.netHigh,S.country)} to ${formatMoney(-est.netLow,S.country)} becomes a modelled loan at ${Math.round(negEq.annualRate*100)}%/yr over ${negEq.months} months when it closes; the debt does not vanish with the deed`:`you would keep roughly ${aboutMoney(roundSaleMoney(est.netLow), S.country)} to ${aboutMoney(roundSaleMoney(est.netHigh),S.country)}`}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
+    const est=saleEstimate(S,prop,grossSale);const negEq=negativeEquityQuote(S,prop);return{ok:true,msg:`Listed for sale, asking about ${aboutMoney(prop.salePending.asking, S.country)}. ${saleLikeWords(prop)} sell for ${saleRangeWords(S,est)} (${est.factors.join(', ')}). After the 2.5% closing fee and any capital gains tax (modelled)${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} ${est.netHigh<0?`this home is in negative equity: the shortfall of about ${formatMoney(-est.netHigh,S.country)} to ${formatMoney(-est.netLow,S.country)} becomes a modelled loan at ${Math.round(negEq.annualRate*100)}%/yr over ${negEq.months} months when it closes; the debt does not vanish with the deed`:`you would keep roughly ${aboutMoney(roundSaleMoney(est.netLow), S.country)} to ${aboutMoney(roundSaleMoney(est.netHigh),S.country)}`}. Buyers offer over the coming months; asking above the market slows them. Rent and loan payments continue until closing.${tenantNote}${offerNote}`};
   }
 
-  const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop);
+  const saleQ = homeSaleQuote(S, prop);
+  const { grossSale, closingFee, debtPayoff, netProceeds } = saleQ;
 
   /* Weak27-C: a negative-equity sale closes; the shortfall the
      seller cannot cover in cash becomes the modelled loan the
@@ -6577,6 +6695,7 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
     }
   }
 
+  if (saleQ.basisKnown) settleCapitalGain(S, { country: prop.country || S.country, gainLocal: saleQ.gainLocal, mainHome: saleQ.mainHome }); /* Weak29-A: losses used or added, exactly as quoted */
   const split = coOwnerSaleSplit(prop, netProceeds);
   if (shortfallLoan && !split.others.length) {
     S.money.loans.push({ id: nextId(S, 'negEq'), label: `Negative equity shortfall: ${prop.name}`,
@@ -6590,7 +6709,7 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
   const splitNote = split.others.length ? ` Your ${Math.round(split.playerSharePct)}% share is ${formatMoney(split.playerNet, S.country)}; ${split.others.map(o => `${o.name} got ${formatMoney(o.amount, S.country)} for their ${Math.round(o.sharePct)}%`).join(', ')}.` : '';
   recordJournal(
     S,
-    `Closed the sale of ${prop.name} at ${formatMoney(grossSale, S.country)}, netting ${formatMoney(netProceeds, S.country)} cash after 2.5% transfer fees${debtPayoff > 0 ? ` and ${formatMoney(debtPayoff, S.country)} ${instalmentsWord(S.country)} settlement` : ''}${depNote}.${splitNote}${shortfallLoan && !split.others.length ? ` The ${formatMoney(shortfallLoan.shortfallLocal, S.country)} negative-equity shortfall became a modelled loan at ${Math.round(shortfallLoan.annualRate * 100)}%/yr over ${shortfallLoan.months} months; it did not vanish with the deed.` : ''}`,
+    `Closed the sale of ${prop.name} at ${formatMoney(grossSale, S.country)}, netting ${formatMoney(netProceeds, S.country)} cash after 2.5% transfer fees${saleQ.capitalGainsTax > 0 ? ` and ${formatMoney(saleQ.capitalGainsTax, S.country)} capital gains tax (modelled)` : ''}${debtPayoff > 0 ? ` and ${formatMoney(debtPayoff, S.country)} ${instalmentsWord(S.country)} settlement` : ''}${depNote}.${splitNote}${shortfallLoan && !split.others.length ? ` The ${formatMoney(shortfallLoan.shortfallLocal, S.country)} negative-equity shortfall became a modelled loan at ${Math.round(shortfallLoan.annualRate * 100)}%/yr over ${shortfallLoan.months} months; it did not vanish with the deed.` : ''}`,
     'milestone'
   );
   return { ok: true, msg: shortfallLoan && !split.others.length ? `Sold ${prop.name}. The ${formatMoney(shortfallLoan.shortfallLocal, S.country)} negative-equity shortfall is now a modelled loan at ${Math.round(shortfallLoan.annualRate * 100)}%/yr over ${shortfallLoan.months} months.` : `Sold ${prop.name}! Netted ${formatMoney(split.playerNet, S.country)}.${splitNote}` };

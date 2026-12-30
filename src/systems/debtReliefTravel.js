@@ -357,7 +357,7 @@ export function travelInsuranceQuote(S, { tripCostLocal = 0, tier = 'standard', 
   const excessLocal = Math.round(rm * t.excessRent);
   return { ok: num(tripCostLocal) > 0, tier, tripCostLocal: Math.round(num(tripCostLocal)), days,
     premiumLocal, caps, excessLocal, basis: 'modelled',
-    words: `Travel insurance, ${tier} (modelled): premium ${formatMoney(premiumLocal, S.country)} for a ${formatMoney(Math.round(num(tripCostLocal)), S.country)} trip${ageFactor > 1 ? `, age loading included` : ''}. Covers medical up to ${formatMoney(caps.medical, S.country)}, baggage up to ${formatMoney(caps.baggage, S.country)}, cancellation up to ${formatMoney(caps.cancel, S.country)}${excessLocal ? `, excess ${formatMoney(excessLocal, S.country)} per claim` : ', no excess'}. One claim per kind per policy.` };
+    words: `Travel insurance, ${tier} (modelled): premium ${formatMoney(premiumLocal, S.country)} for a ${formatMoney(Math.round(num(tripCostLocal)), S.country)} trip${ageFactor > 1 ? `, age loading included` : ''}. Covers medical up to ${formatMoney(caps.medical, S.country)}, baggage up to ${formatMoney(caps.baggage, S.country)}, cancellation up to ${formatMoney(caps.cancel, S.country)}${excessLocal ? `, excess ${formatMoney(excessLocal, S.country)} per claim` : ', no excess'}. One claim per kind per policy. Medical claims for a condition already on your record when you buy are excluded as pre-existing, and claims close two months after cover ends.` };
 }
 export function buyTravelInsurance(S, opts = {}) {
   const q = travelInsuranceQuote(S, opts);
@@ -365,28 +365,63 @@ export function buyTravelInsurance(S, opts = {}) {
   if (S.money.cash < q.premiumLocal)
     return { ok: false, msg: `The premium is ${formatMoney(q.premiumLocal, S.country)} (modelled). You have ${formatMoney(Math.round(S.money.cash), S.country)}. Nothing was bought.` };
   walletMove(S, -q.premiumLocal, `Travel insurance premium, ${q.tier} (modelled)`, 'lifestyle');
+  /* Weak29-C: conditions on the record at purchase are stamped as
+     pre-existing, so a medical claim for one is refused by name
+     instead of paid as if it began on the trip. */
+  const preExisting = (S.medical?.conditions || []).map(c => ({ id: c.id, label: c.label || c.id }));
   S.travelProtection.policy = { tier: q.tier, premiumLocal: q.premiumLocal, caps: q.caps,
     excessLocal: q.excessLocal, tripCostLocal: q.tripCostLocal,
-    boughtAbs: absMonth(S), expiresAbs: absMonth(S) + 3, claimsUsed: [] };
-  const msg = `Bought ${q.tier} travel insurance for ${formatMoney(q.premiumLocal, S.country)} (modelled premium, exactly as quoted): medical to ${formatMoney(q.caps.medical, S.country)}, baggage to ${formatMoney(q.caps.baggage, S.country)}, cancellation to ${formatMoney(q.caps.cancel, S.country)}.`;
+    boughtAbs: absMonth(S), expiresAbs: absMonth(S) + 3, claimsUsed: [],
+    preExistingIds: preExisting.map(c => c.id) };
+  const excludedWords = preExisting.length
+    ? ` Medical claims for ${preExisting.map(c => String(c.label).toLowerCase()).join(' and ')}, already on your record, are excluded as pre-existing.`
+    : '';
+  const msg = `Bought ${q.tier} travel insurance for ${formatMoney(q.premiumLocal, S.country)} (modelled premium, exactly as quoted): medical to ${formatMoney(q.caps.medical, S.country)}, baggage to ${formatMoney(q.caps.baggage, S.country)}, cancellation to ${formatMoney(q.caps.cancel, S.country)}.${excludedWords}`;
   recordJournal(S, msg, 'lifestyle');
   return { ok: true, msg, chargedLocal: q.premiumLocal };
 }
-export function claimTravelInsurance(S, kind, amountLocal) {
+/* Weak29-C: the one claim quote. Cover runs three months; a loss
+   inside that window can be claimed until two months after cover
+   ends, and after that the claim is late, plainly. A loss before
+   the policy started or after cover ended was never covered. A
+   medical claim naming a condition stamped pre-existing at
+   purchase is refused by name. Pure read: quoting settles nothing. */
+export const TRAVEL_CLAIM_DEADLINE_MONTHS = 2;
+export function travelInsuranceClaimQuote(S, kind, amountLocal, opts = {}) {
   ensureDebtRelief(S);
   const p = S.travelProtection.policy;
-  if (!p) return { ok: false, msg: 'No travel insurance policy stands; there is nothing to claim on.' };
-  if (absMonth(S) > p.expiresAbs) return { ok: false, msg: 'That travel policy has expired (modelled 3-month cover window).' };
-  if (!['medical', 'baggage', 'cancel'].includes(kind)) return { ok: false, msg: 'Claims are medical, baggage or cancellation.' };
-  if (p.claimsUsed.includes(kind)) return { ok: false, msg: `The ${kind} claim on this policy was already used; one per kind (modelled).` };
+  if (!p) return { ok: false, payoutLocal: 0, msg: 'No travel insurance policy stands; there is nothing to claim on.' };
+  if (!['medical', 'baggage', 'cancel'].includes(kind)) return { ok: false, payoutLocal: 0, msg: 'Claims are medical, baggage or cancellation.' };
+  const lossAbs = opts.lossAbs == null ? absMonth(S) : Math.round(Number(opts.lossAbs));
+  if (absMonth(S) > p.expiresAbs + TRAVEL_CLAIM_DEADLINE_MONTHS)
+    return { ok: false, payoutLocal: 0, late: true,
+      msg: `Claim refused: claims on this policy closed ${TRAVEL_CLAIM_DEADLINE_MONTHS} months after cover ended, so this claim is late (modelled).` };
+  if (lossAbs < p.boughtAbs)
+    return { ok: false, payoutLocal: 0, msg: 'Claim refused: that loss was before this policy started, so it was never covered (modelled).' };
+  if (lossAbs > p.expiresAbs)
+    return { ok: false, payoutLocal: 0, msg: 'Claim refused: that loss was after this policy ended, so it was never covered (modelled 3-month cover window).' };
+  if (kind === 'medical' && opts.conditionId && (p.preExistingIds || []).includes(opts.conditionId)) {
+    const cond = (S.medical?.conditions || []).find(c => c.id === opts.conditionId);
+    return { ok: false, payoutLocal: 0, preExisting: true,
+      msg: `Claim refused: ${String(cond?.label || opts.conditionId).toLowerCase()} was already on your record when you bought this policy, so medical claims for it are excluded as pre-existing (modelled).` };
+  }
+  if ((p.claimsUsed || []).includes(kind)) return { ok: false, payoutLocal: 0, msg: `The ${kind} claim on this policy was already used; one per kind (modelled).` };
   const loss = Math.round(num(amountLocal));
-  if (!loss) return { ok: false, msg: 'Name the loss first.' };
+  if (!loss) return { ok: false, payoutLocal: 0, msg: 'Name the loss first.' };
   const payoutLocal = Math.max(0, Math.min(p.caps[kind], loss) - p.excessLocal);
+  return { ok: true, kind, loss, cap: p.caps[kind], excessLocal: p.excessLocal,
+    payoutLocal, basis: 'modelled',
+    msg: `Travel insurance ${kind} claim (modelled): loss ${formatMoney(loss, S.country)}, cap ${formatMoney(p.caps[kind], S.country)}${p.excessLocal ? `, excess ${formatMoney(p.excessLocal, S.country)}` : ''}, paid ${formatMoney(payoutLocal, S.country)} exactly.` };
+}
+export function claimTravelInsurance(S, kind, amountLocal, opts = {}) {
+  const q = travelInsuranceClaimQuote(S, kind, amountLocal, opts);
+  if (!q.ok) return q;
+  const p = S.travelProtection.policy;
+  p.claimsUsed = p.claimsUsed || [];
   p.claimsUsed.push(kind);
-  if (payoutLocal > 0) walletMove(S, payoutLocal, `Travel insurance ${kind} claim (modelled)`, 'lifestyle');
-  const msg = `Travel insurance ${kind} claim (modelled): loss ${formatMoney(loss, S.country)}, cap ${formatMoney(p.caps[kind], S.country)}${p.excessLocal ? `, excess ${formatMoney(p.excessLocal, S.country)}` : ''}, paid ${formatMoney(payoutLocal, S.country)} exactly.`;
-  recordJournal(S, msg, 'lifestyle');
-  return { ok: true, msg, payoutLocal };
+  if (q.payoutLocal > 0) walletMove(S, q.payoutLocal, `Travel insurance ${kind} claim (modelled)`, 'lifestyle');
+  recordJournal(S, q.msg, 'lifestyle');
+  return { ok: true, msg: q.msg, payoutLocal: q.payoutLocal };
 }
 
 export function debtReliefTravelSummary(S) {
