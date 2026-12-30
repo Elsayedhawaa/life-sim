@@ -32,6 +32,7 @@ import { pruneMemories } from './npcMemory.js';
 import { npcReactionLine, npcMoneyAskMakesSense } from './npcReaction.js';
 import { tickNpcHealthLife } from './npcHealthLife.js';
 import { settleShopUncleEstate } from './familyLoans.js';
+import { settleFamilyMoneyOnDeath } from './familyMoney.js'; /* Weak30-A */
 import { ensureDevelopment, inheritNewborn, schoolStandingBand, tickChildDevelopmentYear, supportGainScale, grandchildAccessGate } from './childDevelopment.js';
 
 export function getAllKnownLivingPeople(S) {
@@ -2070,6 +2071,12 @@ export function handleNpcDeath(S, person) {
      here in the same death that closes his record — never left for a
      follow-up scene that can no longer name a living uncle. */
   settleShopUncleEstate(S, person);
+
+  /* Weak30-A: family money settles in the same death — a loan they owed
+     you is paid from their savings or written off in plain words, a loan
+     you owed them is owed to their estate, standing support stops, and a
+     guarantee on them is called against their savings first. */
+  settleFamilyMoneyOnDeath(S, person);
 }
 
 /* Helper wired cleanly onto S helper or imported directly */

@@ -3378,7 +3378,11 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
      for the share not owned, at the same gross the buyer pays. */
   const unownedShareLocal = prop.sharedOwnership
     ? Math.round(grossSale * (1 - Math.max(0, Math.min(100, Number(prop.sharedOwnership.sharePct) || 0)) / 100)) : 0;
-  const debtPayoff = unownedShareLocal + propertyDebtPrincipalLocal(prop)
+  /* Weak30-D: unpaid building arrears (ground rent, levy
+     instalments) are taken from the price, like any debt on it. */
+  const buildingArrearsLocal = Math.max(0, Math.round(Number(prop.tenure?.arrearsLocal) || 0))
+    + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + Math.max(0, Math.round(Number(u.tenure?.arrearsLocal) || 0)), 0) : 0);
+  const debtPayoff = unownedShareLocal + buildingArrearsLocal + propertyDebtPrincipalLocal(prop)
     + Math.max(0, Math.round(Number(prop.equityRelease?.balance) || 0)) /* Weak21-D: equity release is repaid from the sale */
     + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + propertyDebtPrincipalLocal(u) + Math.max(0, Math.round(Number(u.equityRelease?.balance) || 0)), 0) : 0);
   return { grossSale, closingFee, capitalGainsTax, gainLocal: gainQ.gainLocal,

@@ -8,7 +8,8 @@ import {endTenancy, clearLivedInMarks, homeSaleQuote, coOwnerSaleSplit, handDepo
 import{recordCivilLoss}from './civilClaims.js';
 import {studyAbroadQuote,studyAwardKey,abroadLanguageReady} from './studyAbroadPlanning.js';
 import {chargeFamilyEducation,refundFamilyEducation,settleLoanOnWithdrawal,settlePostgradLoanOnWithdrawal} from './educationFunding.js';
-import {narrativeLoanQuote,enrolmentKey,postgradKey,studentLoanMonthlyPayment} from './narrativeLoans.js';
+import {narrativeLoanQuote,enrolmentKey,postgradKey} from './narrativeLoans.js';
+import {refreshStudentLoanPayment} from './studentLoanRepayment.js';
 import {nextId} from '../core/schema.js';
 /* ============================================================================
    World Life 2.0 — Passports, Visas, Study Abroad, Gulf Kafala & Migration
@@ -280,7 +281,7 @@ export function refundReservedStudyMoney(S, app, why = 'the application did not 
         S.money.loans = S.money.loans.filter(l => l !== loan);
         recordJournal(S, `The reserved ${formatMoney(reserved, from)} went back to the lender: ${why}. The student loan is cleared${ownShare > 0 ? ` and your own ${formatMoney(ownShare, S.country)} share came back to your cash` : ''}; none of the borrowed money is yours to spend.`, 'education');
       } else {
-        loan.monthlyPayment = studentLoanMonthlyPayment(loan.balance);
+        loan.monthlyPayment = refreshStudentLoanPayment(S,loan);
         recordJournal(S, `The reserved ${formatMoney(reserved, from)} went back to the lender: ${why}. ${formatMoney(loan.balance, loanCountry)} of the student loan is still owed and payments now begin, because there is no course for it to wait for${ownShare > 0 ? `; your own ${formatMoney(ownShare, S.country)} share came back to your cash` : ''}.`, 'education');
       }
       return back;
@@ -1129,7 +1130,7 @@ export function applyStudyAbroad(S,destCountry,majorId='cs',opts={}){
     if(!chargeFamilyEducation(S,q.totalPlayer))return {ok:false,msg:'Parent savings changed.'};
   }else if(q.funding==='loan'){
     const lq=narrativeLoanQuote(S,'student',q.loanPrincipalPlayer);if(!lq)return {ok:false,msg:'The estimated student loan could not be quoted.'};
-    S.money.loans.push({...lq,id:nextId(S,'narrloan'),label:'Student loan, 6% annual (estimated)',country:S.country,narrativeKind:'student',missedMonths:0,deferredPendingStudy:true});
+    S.money.loans.push({...lq,id:nextId(S,'narrloan'),label:lq.label,country:S.country,narrativeKind:'student',missedMonths:0,deferredPendingStudy:true});
     walletMove(S,q.loanPrincipalPlayer,'Estimated student loan disbursement for study abroad','bank');
     walletMove(S,-q.totalPlayer,'International university fees, living-cost money held aside and estimated relocation budget (reserved while the student visa is decided)','education');
   }else{

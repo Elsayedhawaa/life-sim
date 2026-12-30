@@ -15,6 +15,7 @@
    come through here.
    ============================================================================ */
 import { convertCurrency, housePriceFactor } from '../data/economy.js';
+import { tenureValueFactor } from '../data/propertyTenureData.js'; /* Weak30-D */
 
 /* What this home is worth in the player's money, this year. */
 export function propertyValueLocal(S, prop) {
@@ -26,7 +27,11 @@ export function propertyValueLocal(S, prop) {
   const from = Number(prop.valueYear) || S.year;
   const factor = from === S.year ? 1 : (housePriceFactor(cid, S.year) || 1) / (housePriceFactor(cid, from) || 1);
   const market = Math.round(native * factor);
-  return Math.round(convertCurrency(market + improvements, cid, S.country, S.year));
+  /* Weak30-D: a short lease drags the value on the modelled curve
+     (propertyTenureData). A long lease, a freehold and a home with
+     no tenure record yet all read factor 1, so nothing else moves. */
+  return Math.round(convertCurrency(market + improvements, cid, S.country, S.year)
+    * tenureValueFactor(prop, S.year));
 }
 
 /* v766 - THE OLD NAME IS MOVED ACROSS ONCE, AND THE FIGURE CONVERTS NOWHERE (parent ruling, 6 Dec 2026). A home's value is what

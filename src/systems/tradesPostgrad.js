@@ -17,7 +17,7 @@ import { eraSalary, convertCurrency } from '../data/economy.js';
 import { registerCertificate } from './professionalLicences.js';
 import { careerHours } from './careerSchedule.js';
 import { chargeFamilyEducation } from './educationFunding.js';
-import { studentLoanMonthlyPayment } from './narrativeLoans.js';
+import { refreshStudentLoanPayment } from './studentLoanRepayment.js';
 
 /* ------------------------------------------------------------------ */
 /* Trades catalogue                                                    */
@@ -368,7 +368,7 @@ function chargePostgradFee(S, p, feeInProgrammeMoney, label) {
     const extra = Math.round(convertCurrency(feeInProgrammeMoney, from, loan.country || S.country, S.year));
     loan.balance += extra;
     loan.amount = (loan.amount || 0) + extra;
-    loan.monthlyPayment = studentLoanMonthlyPayment(loan.balance);
+    loan.monthlyPayment = refreshStudentLoanPayment(S,loan);
     return ` The ${label === 'repeated year' ? "repeated year's" : label} fees (${formatMoney(extra, loan.country || S.country)}) were added to your student loan.`;
   }
   const charge = Math.round(convertCurrency(feeInProgrammeMoney, from, S.country, S.year));
