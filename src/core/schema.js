@@ -18,6 +18,7 @@ import { pickFirstName, pickFamilyName, NAME_POOLS } from '../data/names.js';
 import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCountry, monthlyBasketWithRentLocal } from '../data/economy.js';
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
 import { shapeForKind } from '../data/propertyShape.js';
+import { ensureTenureRecord } from '../data/propertyTenureData.js'; /* Weak30-D */
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
@@ -395,7 +396,8 @@ export function createNewLifeState(opts = {}) {
       rentToOwnPlans: [],  /* Weak29-D: { id, label, itemInvId, monthlyPay, balanceRemaining, totalLocal, cashPriceLocal } */
       lastBalanceTransferAbs: null, /* Weak29-D: 12-month transfer cooldown */
       householdStatements: [], /* v676o - each closed month's household statement, as printed; see systems/householdStatements.js */
-      householdStatementFailures: 0
+      householdStatementFailures: 0,
+      familyMoney: { loans: [], guarantees: [], support: [], lastClosedAbsByPerson: {}, lastBadAbsByPerson: {}, refusedGuaranteeAbsByPerson: {}, lastTickAbs: null } /* Weak30-A: family loans, guarantees, standing support; see systems/familyMoney.js */
     },
 
     housing: {
@@ -1845,6 +1847,20 @@ export function netWorthLines(S) {
      his own; the liability makes the cash and the debt cancel, and it leaves when the deposit is returned or kept. */
   { let heldDeposits = 0; for (const prop of (S.housing?.properties || []).flatMap(x => x?.units?.length ? x.units : [x])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += Number(dep.amountLocal); /* amountLocal is already in the player's currency (findTenant converts it at signing): converting it again counted a UK deposit at the pound rate twice */ } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
   put('loans', 'Loans owed', -S.money.loans.reduce((n, loan) => n + Math.max(0, Number(loan.balance) || 0), 0));
+  /* Weak30-A: family money is real money in net worth — what kin owe you
+     (including a guarantee recovery claim) counts for you, what you owe kin
+     or their estate counts against you, each converted from the money the
+     balance is counted in. A guarantee not yet called is a risk, not a
+     balance, so it is named on the Finance card and not counted here. */
+  { const fm = S.money.familyMoney || {};
+    let toYou = 0, youOwe = 0;
+    for (const l of fm.loans || []) {
+      if (!l || l.status === 'closed') continue;
+      const v = Math.round(convertCurrency(Math.max(0, Number(l.balance) || 0), l.country || S.country, S.country, S.year));
+      if (l.direction === 'owed_to_player') toYou += v; else youOwe += v;
+    }
+    put('familyOwedToYou', 'Family money owed to you', toYou);
+    put('familyYouOwe', 'Family money you owe', -youOwe); }
   /* The stake you own in the family company (service shares or inheritance) is yours; siblings' and parents' stakes are not, so nothing is counted twice. */
   { const ff = S.familyFortune; if (ff && ff.own && ff.company && !ff.company.sold) put('familyStake', 'Family company stake', Math.max(0, Math.round(convertCurrency((Number(ff.companyLocal) || 0) * (Number(ff.own.player) || 0) / 100, ff.currency || S.homeCountry || S.country, S.country, S.year)))); }
   const businesses = S.career?.businesses?.length ? S.career.businesses : S.career?.business ? [S.career.business] : [];
@@ -3702,6 +3718,17 @@ function ensureExtendedStateInner(S, opts) {
   if (S.money && typeof S.money === 'object') {
     if (!Array.isArray(S.money.personalReceivables)) S.money.personalReceivables = [];
     S.money.personalReceivables = S.money.personalReceivables.filter(l => l && typeof l === 'object');
+    /* Weak30-A: an old save has no family-money record; it starts empty and
+       no loan, guarantee or support is invented for the years before. */
+    if (!S.money.familyMoney || typeof S.money.familyMoney !== 'object' || Array.isArray(S.money.familyMoney))
+      S.money.familyMoney = { loans: [], guarantees: [], support: [], lastClosedAbsByPerson: {}, lastBadAbsByPerson: {}, refusedGuaranteeAbsByPerson: {}, lastTickAbs: null };
+    for (const k of ['loans', 'guarantees', 'support']) {
+      if (!Array.isArray(S.money.familyMoney[k])) S.money.familyMoney[k] = [];
+      S.money.familyMoney[k] = S.money.familyMoney[k].filter(r => r && typeof r === 'object');
+    }
+    for (const k of ['lastClosedAbsByPerson', 'lastBadAbsByPerson', 'refusedGuaranteeAbsByPerson'])
+      if (!S.money.familyMoney[k] || typeof S.money.familyMoney[k] !== 'object' || Array.isArray(S.money.familyMoney[k]))
+        S.money.familyMoney[k] = {};
     if (S.money.personalGiftCounts
       && (typeof S.money.personalGiftCounts !== 'object' || Array.isArray(S.money.personalGiftCounts)))
       S.money.personalGiftCounts = {};
@@ -3815,17 +3842,28 @@ function ensureExtendedStateInner(S, opts) {
     if (!Number.isFinite(Number(pr.conditionPct))) pr.conditionPct = 100;
     if (!pr.furnishedRooms || typeof pr.furnishedRooms !== 'object') pr.furnishedRooms = {};
     if (!pr.tenantMode) pr.tenantMode = 'long_term';
+    /* Weak30-D: tenure truth on every home. A plausible existing
+       record is kept exactly; a migrated leasehold is assumed long
+       so loading an old life never cuts a value overnight. */
+    ensureTenureRecord(pr, S.year, { country: pr.country });
     /* A tenant's name is the tenant person's name, one record: a stale
        landlord copy must not rename Dana into someone else. */
     const tenantPerson = pr.landlord?.tenant?.personId ? S.people?.[pr.landlord.tenant.personId] : null;
     if (tenantPerson && pr.landlord.tenant.name !== tenantPerson.fullName) pr.landlord.tenant.name = tenantPerson.fullName;
+    /* Weak30-E: a string unit list crashed the real-estate and
+       people tabs and settlement (units.some/find on a string).
+       A home whose units are not a list is a single home, which
+       every reader already handles as the absent case. */
+    if (pr.units !== undefined && !Array.isArray(pr.units)) delete pr.units;
     if (Array.isArray(pr.units)) {
       pr.units = pr.units.filter(u => u && typeof u === 'object');
       for (const u of pr.units) {
+        if (u.units !== undefined && !Array.isArray(u.units)) delete u.units;
         if (!COUNTRIES[u.country]) u.country = pr.country;
         if (!u.city) u.city = pr.city;
         if (!u.name) u.name = u.unitLabel || pr.name;
         if (!Number.isFinite(Number(u.conditionPct))) u.conditionPct = pr.conditionPct;
+        ensureTenureRecord(u, S.year, { country: u.country }); /* Weak30-D */
       }
     }
   }

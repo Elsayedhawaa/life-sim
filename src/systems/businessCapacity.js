@@ -1,4 +1,4 @@
-import{careerHours}from'./careerSchedule.js';
+import{careerHours,secondJobHoursFor}from'./careerSchedule.js';
 /* ============================================================================
    World Life 2.0 — Business Capacity (v2.14 §1, Worker 1)
    The hard 3-business cap is gone. The real limit is TIME and MONEY:
@@ -178,7 +178,7 @@ export function ownerHoursForBusiness(S, biz) {
   /* Hand the hours out in portfolio order, skipping businesses that
      got nothing themselves: an earlier business that did not fit
      costs 0, so it must not eat the hours of the ones behind it. */
-  let remaining = OWNER_WEEKLY_HOURS_MAX - jobHoursFor(S);
+  let remaining = OWNER_WEEKLY_HOURS_MAX - jobHoursFor(S) - secondJobHoursFor(S); /* Weak30-C: the second job's hours are spoken for before a business is handed any */
   for (let i = 0; i < idx; i++) {
     const other = list[i];
     if (!other || other.manager || other.ownerManaged === false) continue;
@@ -255,9 +255,10 @@ export function managementCapacityInfo(S) {
     if (biz.atRisk) atRiskList.push(biz);
   }
   const jobHours = jobHoursFor(S);
-  const workloadHours = jobHours + ownerHoursUsed;
+  const secondJobHours = secondJobHoursFor(S); /* Weak30-C: counted once, here, so the stretched line and the free hours read the same week */
+  const workloadHours = jobHours + secondJobHours + ownerHoursUsed;
   const ownerHoursFree = Math.max(0, OWNER_WEEKLY_HOURS_MAX - workloadHours);
-  return { ownerHoursUsed, ownerHoursFree, jobHours, workloadHours, uncoveredHours, uncoveredNames, managedCount, unmanagedCount, unmanagedNames, claimingCount, atRiskList };
+  return { ownerHoursUsed, ownerHoursFree, jobHours, secondJobHours, workloadHours, uncoveredHours, uncoveredNames, managedCount, unmanagedCount, unmanagedNames, claimingCount, atRiskList };
 }
 
 /* Revenue multiplier for the business's current unmanaged state:

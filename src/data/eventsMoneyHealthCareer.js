@@ -12,6 +12,7 @@ import{lendPersonalMoney,settlePersonalReceivable,givePersonalMoney}from'../syst
 import{eraDepositRates}from'./economy.js';
 import{worldEventEffects}from'../systems/worldEvents.js';
 import{bookNarrativeLoan,narrativeLoanQuote,payNarrativeLoan}from'../systems/narrativeLoans.js';
+import{studentLoanTermsWords}from'../systems/studentLoanRepayment.js';
 import{recordRepaidLoan}from'../systems/deedRecords.js';
 import{closeCollectionsDebt}from'../systems/collectionsDebt.js';
 import{householdAmount,recordAmount,stampRecordCountry}from'../systems/recordCountry.js';
@@ -9835,7 +9836,7 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
     build: (S, ctx) => {
       if(!S.education.university||S.money.loans.some(l=>l.narrativeKind==='student'))return null;
       const A=eraUsdCost(15000, S.country, S.year),B=eraUsdCost(7000, S.country, S.year);
-      return{key:'ev_uni_student_loan',category:'school',title:'The Student Loan Decision',text:`One help with university fees, paid out, not an annual grant: ${formatMoney(A,S.country)} or ${formatMoney(B,S.country)}. 6% annual interest over 60 monthly payments. Payments and interest wait while enrolled, then start the first monthly turn after leaving university. University fees remains a separate bill.`,choices:[{label:'Take the larger student loan',effect:st=>bookNarrativeLoan(st,'student',A)},{label:'Take the smaller student loan',effect:st=>bookNarrativeLoan(st,'student',B)},{label:'Refuse the loan',effect:st=>{}}]};
+      return{key:'ev_uni_student_loan',category:'school',title:'The Student Loan Decision',text:`One help with university fees, paid out, not an annual grant: ${formatMoney(A,S.country)} or ${formatMoney(B,S.country)}. ${studentLoanTermsWords(S)} Payments and interest wait while enrolled, then start the first monthly turn after leaving university. University fees remains a separate bill.`,choices:[{label:'Take the larger student loan',effect:st=>bookNarrativeLoan(st,'student',A)},{label:'Take the smaller student loan',effect:st=>bookNarrativeLoan(st,'student',B)},{label:'Refuse the loan',effect:st=>{}}]};
     },
   },
   {
