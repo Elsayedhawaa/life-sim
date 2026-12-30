@@ -22,6 +22,7 @@ import { clamp } from '../core/rng.js';
 import { recordJournal } from '../core/schema.js';
 import { getCountry, formatMoney } from '../data/countries.js';
 import { eraSalary } from '../data/economy.js';
+import { learningEveningsTaken, childLearningYearEffect } from './learningSupport.js'; /* Weak28-C */
 
 export function ensureDevelopment(ch) {
   if (!ch.development || typeof ch.development !== 'object') ch.development = {};
@@ -47,8 +48,12 @@ export const PARENTING_SESSIONS_PER_MONTH = 4;
 function attentionPeriod(S) { return (Number(S.year) || 0) * 12 + (Number(S.month) || 1); }
 export function parentingAttentionLeft(S) {
   const a = S.parentingAttention;
-  if (!a || a.period !== attentionPeriod(S)) return PARENTING_SESSIONS_PER_MONTH;
-  return Math.max(0, PARENTING_SESSIONS_PER_MONTH - (a.used || 0));
+  /* Weak28-C: a running support plan and heavy tutoring take evenings
+     too — meetings, therapy trips, lifts — so the pool shrinks by what
+     the learning record already spends (capped inside the helper). */
+  const taken = learningEveningsTaken(S);
+  if (!a || a.period !== attentionPeriod(S)) return Math.max(0, PARENTING_SESSIONS_PER_MONTH - taken);
+  return Math.max(0, PARENTING_SESSIONS_PER_MONTH - taken - (a.used || 0));
 }
 
 /* The child is a person: a teenager who resents you does not sit for
@@ -277,6 +282,9 @@ export function tickChildDevelopmentYear(S, ch) {
       ch.traits.warmth = clamp(Math.min(95, (ch.traits.warmth || 50) + 1));
     }
   }
+  /* Weak28-C: recorded need, support and subject tutoring move exam
+     standing and wellbeing once a year, bounded either way. */
+  childLearningYearEffect(S, ch);
   tickTeenPartTimeYear(S, ch, d);
 }
 

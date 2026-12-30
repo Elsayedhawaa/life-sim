@@ -62,9 +62,11 @@ import {
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
 import { tickWorkplaceRightsMonthly } from '../systems/workplaceRights.js';
+import { tickCoParentingMonthly } from '../systems/coParenting.js'; /* Weak28-B */
 import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene,restoreChildrenStanceScene,restoreBabyNamingScene,restoreAdultChildDisagreementScene,restoreNpcProposalScene,restoreWeddingCardScene } from '../systems/marriageFamilyEngine.js';
 import { tickHealthAndMortalityYearly, tickClimateHealth, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
 import { tickPreventiveMonthly } from '../systems/preventiveHealth.js'; /* Weak27-D */
+import { tickIpMonthly } from '../systems/intellectualProperty.js'; /* Weak28-A */
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly, tickLegalCases } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -942,6 +944,7 @@ export function advanceSingleTurn(S) {
       offerJobRecordRepair(S); /* old placeholder job record: the player decides, nothing is rewritten for them */
       tickFamilyFortuneMonthly(S); /* v2.21 — seeds the fortune the first time, releases the trust at 18/21/25 */
       settleHouseholdMonth(S);
+      tickCoParentingMonthly(S); // Weak28-B: arrears garnishment, review triggers, blended costs, holiday split
       tickCompaniesMonthly(S); /* v2.47 — employer firms drift with the world, warn, shed staff, fold */
       tickWorld(S); /* v3 S1 — the world roster stays in sync; entities act in S4 */
       tickHomeLandlord(S); /* v3 S4b — the home landlord reviews rent, ages, dies; the heir inherits */
@@ -950,6 +953,7 @@ export function advanceSingleTurn(S) {
       tickMegaSystemsMonthly(S);
       tickClimateHealth(S); /* Weak16-D: the month's weather reaches the body, once */
       tickPreventiveMonthly(S); /* Weak27-D: exposure, rehab, LTC premium, senses, invitations */
+      tickIpMonthly(S); /* Weak28-A: royalties/licences settle taxed, rights decisions, claims */
       advancePropertyDevelopment(S); /* v492 — construction instalments, completions and rent from finished units */
       finalizeCompanyMonths(S); /* v585 — the build has paid, so the month's closing balance is the account itself */
       tickShopWearOut(S); /* v405 — one 'your item is failing' scene a month, repair or replace is the player's call */

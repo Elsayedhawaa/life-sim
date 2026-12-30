@@ -117,7 +117,7 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   const payer=result==='player'?'spouse':result==='spouse'?'player':playerIncome>=spouseIncome?'player':'spouse';
   const support=childSupportQuote({country:S.country,year:S.year,children:children.length,custody:result,payerIncome:payer==='player'?playerIncome:spouseIncome,recipientIncome:payer==='player'?spouseIncome:playerIncome});
   const monthly=support.monthly;
-  const order={id:nextId(S,'divorce'),spouseId:spouse.id,year:S.year,month:S.month,country:S.country,legalFees:fee,spouseAward,soldAssets:sold,keptAssets:kept,financialTransfers,assetMode,custody:result,childIds:children.map(c=>c.id),payer,monthlySupport:monthly,arrears:0,contested,baselineKnown:!!baseline,supportBasis:support.basis,supportLaw:support.law,supportLabel:support.label,supportSource:support.source,supportDerivation:support.derivation,supportAgeLimit:support.ageLimit,supportEducationExtensionToAge:support.educationExtensionToAge,supportTier:support.tier,supportBasisLabel:support.basisLabel};
+  const order={id:nextId(S,'divorce'),spouseId:spouse.id,year:S.year,month:S.month,country:S.country,legalFees:fee,spouseAward,soldAssets:sold,keptAssets:kept,financialTransfers,assetMode,custody:result,childIds:children.map(c=>c.id),payer,monthlySupport:monthly,arrears:0,contested,baselineKnown:!!baseline,supportBasis:support.basis,supportLaw:support.law,supportLabel:support.label,supportSource:support.source,supportDerivation:support.derivation,supportAgeLimit:support.ageLimit,supportEducationExtensionToAge:support.educationExtensionToAge,supportTier:support.tier,supportBasisLabel:support.basisLabel,pricedIncomes:{player:playerIncome,ex:spouseIncome},pricedOtherChildren:Object.values(S.people||{}).filter(x=>x?.alive&&x.age<18&&!children.some(c=>c.id===x.id)&&((x.parentIds||[]).includes('player')||(x.parentIds||[]).includes(spouse.id))).length,schedule:{playerNightsPer14:result==='shared'?7:result==='player'?11:3,pricedByNights:false,how:'divorce-order'}};
   S.marriage.divorceOrders.push(order);
   if(couple)couple.divorceSettledAt={year:S.year,month:S.month,orderId:order.id};
   for(const ch of children){ch.custody={orderId:order.id,arrangement:result,otherParentId:spouse.id,playerNightsPer14:result==='shared'?7:result==='player'?11:3};ch.householdWith=result==='spouse'?spouse.id:'player';}
@@ -235,11 +235,28 @@ export function completeSupportReviews(S){
   const ex=S.people[o.spouseId];const exIncome=Math.max(0,convertCurrency(Number(ex?.career?.monthlyIncomeNative)||0,ex?.residenceCountry||S.country,S.country,S.year));
   const payer=o.custody==='player'?'spouse':o.custody==='spouse'?'player':player>=exIncome?'player':'spouse';
   if(payer!==o.payer&&o.arrears>0){o.reviewPending=null;o.lastReviewAt=now;recordJournal(S,'Support review requires a separate late payments settlement before changing payer here. Existing late payments and order preserved.','family');continue;}
-  const quote=childSupportQuote({country:o.country,year:S.year,children:count,custody:o.custody,payerIncome:convertCurrency(payer==='player'?player:exIncome,S.country,o.country,S.year),recipientIncome:convertCurrency(payer==='player'?exIncome:player,S.country,o.country,S.year)});
+  /* Weak28-B: an order priced by an exact nights schedule is reviewed
+     by the same nights, both directions; other orders keep the binary
+     arrangement pricing exactly. Other minor children reduce assessed
+     income (modelled); a new spouse's income is never counted. */
+  let quote,payerFinal=payer;
+  if(o.schedule?.pricedByNights){
+    const nights=o.schedule.playerNightsPer14??7;
+    const others=who=>Object.values(S.people||{}).filter(x=>x?.alive&&x.age<18&&!(o.childIds||[]).includes(x.id)&&(x.parentIds||[]).includes(who)).length;
+    const assessed=(inc,who)=>convertCurrency(inc,S.country,o.country,S.year)*Math.pow(.88,Math.min(3,others(who)));
+    const mine=childSupportQuote({country:o.country,year:S.year,children:count,custody:'shared',payerIncome:assessed(player,'player'),recipientIncome:assessed(exIncome,o.spouseId),payerCareShare:nights/14});
+    const theirs=childSupportQuote({country:o.country,year:S.year,children:count,custody:'shared',payerIncome:assessed(exIncome,o.spouseId),recipientIncome:assessed(player,'player'),payerCareShare:(14-nights)/14});
+    const signed=mine.monthly-theirs.monthly;
+    payerFinal=signed>0?'player':signed<0?'spouse':o.payer;
+    quote={...mine,monthly:Math.abs(signed)};
+    if(payerFinal!==o.payer&&o.arrears>0){o.reviewPending=null;o.lastReviewAt=now;recordJournal(S,'Support review requires a separate late payments settlement before changing payer here. Existing late payments and order preserved.','family');continue;}
+  }else{
+    quote=childSupportQuote({country:o.country,year:S.year,children:count,custody:o.custody,payerIncome:convertCurrency(payer==='player'?player:exIncome,S.country,o.country,S.year),recipientIncome:convertCurrency(payer==='player'?exIncome:player,S.country,o.country,S.year)});
+  }
   const monthly=quote.monthly;o.supportBasis=quote.basis;o.supportLaw=quote.law;o.supportLabel=quote.label;o.supportSource=quote.source;o.supportDerivation=quote.derivation;o.supportAgeLimit=quote.ageLimit;o.supportEducationExtensionToAge=quote.educationExtensionToAge;o.supportTier=quote.tier;o.supportBasisLabel=quote.basisLabel;
-  const old=o.monthlySupport;o.monthlySupport=monthly*(o.childIds.length/Math.max(1,count));o.payer=payer;o.lastReviewAt=now;o.reviewPending=null;
+  const old=o.monthlySupport;o.monthlySupport=monthly*(o.childIds.length/Math.max(1,count));o.payer=payerFinal;o.pricedIncomes={player,ex:exIncome};o.reviewDue=null;o.lastReviewAt=now;o.reviewPending=null;
   o.reviews??=[];o.reviews.push({at:now,oldMonthly:old,newMonthly:o.monthlySupport,arrearsPreserved:o.arrears||0});
-  recordJournal(S,`Support review completed: prospective order ${formatMoney(monthly,o.country)}/month from ${payer}. Prior late payments are unchanged. Basis: ${quote.basisLabel}.`,'family');
+  recordJournal(S,`Support review completed: prospective order ${formatMoney(monthly,o.country)}/month from ${payerFinal}. Prior late payments are unchanged. Basis: ${quote.basisLabel}.`,'family');
  }
 }
 

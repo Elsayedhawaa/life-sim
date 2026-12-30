@@ -250,11 +250,26 @@ export function familyTreeRows(S) {
   const childIds = new Set(rel.childIds || []);
   const children = all.filter(p => childIds.has(p.id)
     || (p.parentIds || []).includes('player')
-    || ['child', 'son', 'daughter', 'stepchild'].includes(p.role));
+    || (['child', 'son', 'daughter', 'stepchild'].includes(p.role)
+      /* Weak28-B: a spouse's child by someone else is a stepchild
+         below, not a daughter or son here. */
+      && !((p.parentIds || []).some(id => (rel.spouseIds || []).includes(id))
+        && !(p.parentIds || []).includes('player'))));
   addUnits('children', children,
     p => (/^(step[-\s]?)?(son|daughter)$/i.test(recordedLabel(p)) ? recordedLabel(p)
+      : p.adoptedByStepParent ? (p.gender === 'f' ? 'Daughter (adopted)' : p.gender === 'm' ? 'Son (adopted)' : 'Child (adopted)')
       : p.role === 'stepchild' ? (p.gender === 'f' ? 'Stepdaughter' : 'Stepson')
       : p.gender === 'f' ? 'Daughter' : p.gender === 'm' ? 'Son' : 'Child'),
+    partner => (partner.gender === 'f' ? 'Daughter-in-law' : 'Son-in-law'));
+  /* Weak28-B: a current spouse's child who is not the player's child
+     is a stepchild, shown as one — never as a son or daughter, and
+     with no legal duty implied. An adopted stepchild carries the
+     player's parentage on the record and reads as adopted. */
+  const stepchildren = all.filter(p => p.alive !== false && p.age < 18
+    && !(p.parentIds || []).includes('player')
+    && (p.parentIds || []).some(id => (rel.spouseIds || []).includes(id)));
+  addUnits('children', stepchildren,
+    p => (p.gender === 'f' ? 'Stepdaughter' : p.gender === 'm' ? 'Stepson' : 'Stepchild'),
     partner => (partner.gender === 'f' ? 'Daughter-in-law' : 'Son-in-law'));
   const nephewsNieces = all.filter(p => ['nephew', 'niece'].includes(p.role));
   addUnits('children', nephewsNieces,

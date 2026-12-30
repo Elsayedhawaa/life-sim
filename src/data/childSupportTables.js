@@ -125,20 +125,28 @@ export function supportDurationText(rowOrOrder){
 /* Quote in the order country's local money. payerCareShare is the share of
    nights the child is with the payer (0 sole custody with recipient,
    0.5 equal shared). Incomes are monthly, already in order-country money. */
-export function childSupportQuote({country,year,children,custody,payerIncome,recipientIncome}){
+export function childSupportQuote({country,year,children,custody,payerIncome,recipientIncome,payerCareShare=null}){
   const row=childSupportRow(country);
   const n=Math.max(0,Math.floor(children)||0);
   const payer=Math.max(0,Number(payerIncome)||0);
   const recipient=Math.max(0,Number(recipientIncome)||0);
-  const careShare=custody==='shared'?.5:0;
+  /* Weak28-B: an exact custody schedule prices by nights. payerCareShare
+     is the share of nights with the payer (0-1); without it the old
+     binary shared/sole pricing stands exactly, so orders made at
+     divorce keep their amount until a schedule is agreed or ordered.
+     With it, this quote is one parent's obligation only — the caller
+     nets both parents, so money can flow either way. Modelled. */
+  const pricedByNights=payerCareShare!=null&&Number.isFinite(Number(payerCareShare));
+  const careShare=pricedByNights?Math.max(0,Math.min(1,Number(payerCareShare))):custody==='shared'?.5:0;
   let monthly=0,tier=null,assessedWeeklyIncome=null,basicThresholdWeekly=null,capWeekly=null,capped=false;
   if(n&&payer>0){
     if(row.legacy){
-      const rate=Math.min(row.legacy.cap,(custody==='shared'?row.legacy.shared:row.legacy.sole)+Math.max(0,n-1)*row.legacy.perExtra);
+      const baseRate=pricedByNights?row.legacy.sole*(1-careShare):custody==='shared'?row.legacy.shared:row.legacy.sole;
+      const rate=Math.min(row.legacy.cap,baseRate+Math.max(0,n-1)*row.legacy.perExtra*(pricedByNights?1-careShare:1));
       /* Six-lives: equal shared care with equal incomes transfers
          nothing. The recipient's own would-be obligation offsets the
          payer's; only the income gap moves money. */
-      monthly=custody==='shared'?Math.max(0,(payer-recipient)*rate):payer*rate;
+      monthly=pricedByNights?payer*rate:custody==='shared'?Math.max(0,(payer-recipient)*rate):payer*rate;
     }else if(row.rates&&row.higherRates){
       /* UK CMS tiers on gross WEEKLY income: basic rate on the first
          £800/week, basic-plus rate on the slice to the £3,000/week cap,
@@ -154,25 +162,25 @@ export function childSupportQuote({country,year,children,custody,payerIncome,rec
       tier=capped?'capped':assessedWeeklyIncome>basicThresholdWeekly?'basic-plus':'basic';
       const weeklyAmount=row.rates[idx]*Math.min(assessedWeeklyIncome,basicThresholdWeekly)
         +row.higherRates[idx]*Math.max(0,assessedWeeklyIncome-basicThresholdWeekly);
-      monthly=weeklyAmount*52/12*(custody==='shared'?row.sharedFactor:1);
-      if(custody==='shared'&&recipient>0){const rWeekly=Math.min(recipient*12/52,capWeekly);const rAmount=(row.rates[idx]*Math.min(rWeekly,basicThresholdWeekly)+row.higherRates[idx]*Math.max(0,rWeekly-basicThresholdWeekly))*52/12*row.sharedFactor;monthly=Math.max(0,monthly-rAmount);}
+      monthly=weeklyAmount*52/12*(pricedByNights?Math.max(0,1-careShare):custody==='shared'?row.sharedFactor:1);
+      if(!pricedByNights&&custody==='shared'&&recipient>0){const rWeekly=Math.min(recipient*12/52,capWeekly);const rAmount=(row.rates[idx]*Math.min(rWeekly,basicThresholdWeekly)+row.higherRates[idx]*Math.max(0,rWeekly-basicThresholdWeekly))*52/12*row.sharedFactor;monthly=Math.max(0,monthly-rAmount);}
     }else if(row.rates){
       const rate=row.rates[Math.min(n,row.rates.length)-1];
-      monthly=custody==='shared'?Math.max(0,(payer-recipient)*rate*row.sharedFactor):payer*rate;
+      monthly=pricedByNights?payer*rate*Math.max(0,1-careShare):custody==='shared'?Math.max(0,(payer-recipient)*rate*row.sharedFactor):payer*rate;
     }else{
       const pool=row.basis==='income-share'
         ?(payer+recipient)*row.poolRate*childPoolScale(n)
         :eraLocalCost(childNeedPool2026(country,n),country,year);
       const incomeShare=(payer+recipient)>0?payer/(payer+recipient):1;
       monthly=pool*Math.max(0,incomeShare-careShare);
-      if(row.floorShare&&custody!=='shared')monthly=Math.max(monthly,pool*row.floorShare);
+      if(row.floorShare&&careShare<=3/14)monthly=Math.max(monthly,pool*row.floorShare);
       monthly=Math.min(monthly,payer*(row.capRate??.4));
     }
   }
   return{monthly:Math.round(monthly),basis:row.basis,law:row.law,label:row.label,
     source:row.source||null,derivation:row.derivation||null,ageLimit:row.ageLimit,
     educationExtensionToAge:row.educationExtensionToAge||null,
-    tier,assessedWeeklyIncome,basicThresholdWeekly,capWeekly,capped,
+    tier,assessedWeeklyIncome,basicThresholdWeekly,capWeekly,capped,careShare,pricedByNights,
     sharedAdjustment:row.sharedAdjustment,
     basisLabel:row.sourcedParts
       ?`${row.law} (sourced: ${row.sourcedParts}; modelled: ${row.modelledParts})`

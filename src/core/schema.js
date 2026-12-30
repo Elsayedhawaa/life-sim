@@ -1829,6 +1829,14 @@ export function netWorthLines(S) {
      cars itself. A car's id is its own; a duplicate id (two gifts in one year share 'car_gift_<year>') takes its position. */
   { const seenCar = new Set(); (S.cars || []).forEach((car, i) => { let id = 'car:' + (car.id != null ? car.id : i); if (seenCar.has(id)) id += '#' + i; seenCar.add(id); put(id, car.name || 'A car', carValueInPlayerMoney(S, car)); }); }
   put('collectibles', 'Collectibles', (S.inventory || []).reduce((n, item) => n + (item.appreciates ? Math.max(0, Number(item.valueLocal) || 0) : 0), 0));
+  /* Weak28-A: the catalogue of works, granted patents, trademarks and
+     live licences is an estate asset like a home or a car. The values
+     are stored on the records by intellectualProperty (the one owner
+     of the pricing), so this list sums them and never reprices. */
+  { const ip = S.ip || {}; const ipValue = ['works', 'patents', 'trademarks'].reduce((n, k) =>
+      n + (Array.isArray(ip[k]) ? ip[k] : []).reduce((m, r) => m + Math.max(0, Number(r?.valueLocal) || 0), 0), 0)
+      + Math.max(0, Number(ip.licenceValueLocal) || 0);
+    put('ipCatalogue', 'Catalogue of works and rights', ipValue); }
   /* P4 item 4 - MONEY HELD FOR A TENANT IS NOT THE PLAYER'S. The deposit sits in cash, so without this line net worth counted it as
      his own; the liability makes the cash and the debt cancel, and it leaves when the deposit is returned or kept. */
   { let heldDeposits = 0; for (const prop of (S.housing?.properties || []).flatMap(x => x?.units?.length ? x.units : [x])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += Number(dep.amountLocal); /* amountLocal is already in the player's currency (findTenant converts it at signing): converting it again counted a UK deposit at the pound rate twice */ } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
@@ -3076,6 +3084,17 @@ function ensureExtendedStateInner(S, opts) {
     };
   }
   if (!Array.isArray(S.marriage.divorceOrders)) S.marriage.divorceOrders = [];
+  /* Weak28-E: a string divorce-order entry, or one whose child
+     list is not a list, threw in support settlement. Drop only
+     non-object entries where the shell is ensured; a bare object
+     order stays and renders honestly (weak12-e: end year not
+     recorded), its fields healed below. */
+  S.marriage.divorceOrders = S.marriage.divorceOrders.filter(o => o && typeof o === 'object');
+  for (const o of S.marriage.divorceOrders) {
+    if (!Array.isArray(o.childIds)) o.childIds = [];
+    if (!Number.isFinite(Number(o.arrears))) o.arrears = 0;
+    if (!Number.isFinite(Number(o.monthlySupport))) o.monthlySupport = 0;
+  }
   if (!S.homeCountry) S.homeCountry = S.country;
   if (!S.city) S.city = S.player?.city || (S.country && COUNTRIES[S.country] ? citiesInYear(S.country, S.year)[0] : null) || S.homeCity || null;
   if (!S.homeCity) S.homeCity = S.city;
@@ -3107,7 +3126,7 @@ function ensureExtendedStateInner(S, opts) {
   }
   // ONE Person directory: the player pointer and the directory entry are one object.
   if (S.player) {
-    if (!S.people) S.people = {};
+    if (!S.people || typeof S.people !== 'object' || Array.isArray(S.people)) S.people = {}; /* Weak28-E: a string people record threw on load */
     S.people['player'] = S.player;
   }
   /* v650 — every other person's career, rel and relationshipProgress, filled once (see repairPersonRecords). */
@@ -3243,7 +3262,8 @@ function ensureExtendedStateInner(S, opts) {
   if (!Array.isArray(S.shopWishlist)) S.shopWishlist = []; // v2.12 W6: saved-for-later shop items { id, catalogId, name, priceLocal, addedYear }
   S.shopWishlist = S.shopWishlist.filter(it => it && typeof it === 'object' && it.catalogId);
   for (const it of S.shopWishlist) { if (!it.id) it.id = nextId(S, 'wish'); if (!it.name) it.name = 'Saved item'; }
-  if (!S.tripPlans) S.tripPlans = []; // v2.12 W6: planned trips { id, destId, name, country, costLocal, days, departYear, departMonth, papers, visaNeeded, visaLabel, status }
+  if (!Array.isArray(S.tripPlans)) S.tripPlans = []; /* Weak28-E: a string trip-plans record threw on the travel tab */
+  S.tripPlans = S.tripPlans.filter(p => p && typeof p === 'object'); // v2.12 W6: planned trips { id, destId, name, country, costLocal, days, departYear, departMonth, papers, visaNeeded, visaLabel, status }
   if (S.shopLastCompare === undefined) S.shopLastCompare = null; // v2.12 W6: last shop comparison { a, b, cheaperId, year }
   if (S.tripLastCompare === undefined) S.tripLastCompare = null; // v2.12 W6: last destination comparison { a, b, cheaperId, year }
   if (!S.creditCards) S.creditCards = [];
@@ -3362,6 +3382,14 @@ function ensureExtendedStateInner(S, opts) {
      on the string shape weak16-e sweeps. */
   if (!S.creatorChannel || typeof S.creatorChannel !== 'object' || Array.isArray(S.creatorChannel))
     S.creatorChannel = { niche: null, followers: 0, monthlyIncomeLocal: 0 };
+  /* Weak28-A old saves: the rights record starts empty, never invented
+     for a life that made nothing; malformed lists heal to empty. */
+  if (!S.ip || typeof S.ip !== 'object' || Array.isArray(S.ip))
+    S.ip = { works: [], patents: [], trademarks: [], licences: [], claims: [] };
+  for (const k of ['works', 'patents', 'trademarks', 'licences', 'claims']) {
+    if (!Array.isArray(S.ip[k])) S.ip[k] = [];
+    S.ip[k] = S.ip[k].filter(r => r && typeof r === 'object');
+  }
   /* Weak16-B old saves: hobby skills and language progress start
      empty, language progress seeded from languages already held so a
      B2 holder does not restart from zero. Subscription records are

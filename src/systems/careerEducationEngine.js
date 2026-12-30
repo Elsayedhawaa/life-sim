@@ -52,6 +52,7 @@ import { payFreezeSentence } from './moneyTruth.js';
 import { licenceById, licenceLabel, licenceLock, licencePayBoost, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, degreeCountryFor, uaeTier1Exempt, egyptSyndicateFor, practiceLicenceFor, recognitionState, licenceCountsHere } from './professionalLicences.js';
 import { ensureTeacherRecord, writeSchoolReview, closeTeacherRecord, schoolReviewJournalLine } from './schoolReview.js';
 import { tradeQualificationBlock } from './tradesPostgrad.js';
+import { playerNeedGrowthAdj, playerTutoringGrowthAdj, playerExamAccommodationAdj, playerTutoringExamAdj, playerUniversityAccommodationAdj } from './learningSupport.js'; /* Weak28-C */
 /* v2.18 W1 (§1) — real work inside the job: one piece of work a month,
    resolved by the player's choice. The ONLY call the engine makes in. */
 import { maybeAssignCareerWork } from './careerWork.js';
@@ -344,7 +345,12 @@ export function tickEducationYearly(S) {
   if (['primary', 'middle', 'high'].includes(edu.stage)) {
     const schoolBoost = schoolYearlyBoost(S, getSchoolsFor(S.country, S.year).find(sc => sc.id === edu.schoolId));
     const effortBoost = edu.studyEffort === 'hard' ? 2.2 : edu.studyEffort === 'normal' ? 0.8 : -1.6; /* Slice E: normal effort holds roughly steady; coasting really falls behind */
-    const tutorBoost = edu.privateTutoring ? 1.2 : 0;
+    /* Weak28-C: subject tutoring and a recorded learning need join the
+       same growth line, bounded: tutoring of both kinds together caps
+       at 1.6 a year, an unsupported recorded need drags at most 1.2,
+       support lifts 0.4. No record, no change. */
+    const tutorBoost = Math.min(1.6, (edu.privateTutoring ? 1.2 : 0) + playerTutoringGrowthAdj(S));
+    const learningAdj = playerNeedGrowthAdj(S);
     /* Marks slow down near the top and can fall when coasting. The slow-down
        starts late on purpose: with the old curve even a tutored pupil who
        worked hard at a top school for twelve years scored about 90, under
@@ -363,7 +369,7 @@ export function tickEducationYearly(S) {
     const smartsCap = Math.min(99, 82 + age);
     if (S.player.vitals.smarts > smartsCap) S.player.vitals.smarts = smartsCap;
     const catchUp = Math.max(0, (S.player.vitals.smarts - 18) - edu.academicSkill) * 0.05;
-    const rawGain = schoolBoost + effortBoost + tutorBoost + (S.player.vitals.smarts - 55) * 0.03 + catchUp;
+    const rawGain = schoolBoost + effortBoost + tutorBoost + learningAdj + (S.player.vitals.smarts - 55) * 0.03 + catchUp;
     const gain = rawGain > 0 ? rawGain * clamp((115 - edu.academicSkill) / 60, 0.25, 1) : rawGain;
     edu.academicSkill = clamp(edu.academicSkill + gain, 20, 97);
     if (edu.studyEffort === 'hard') {
@@ -404,7 +410,9 @@ export function tickEducationYearly(S) {
       pp.issuedYear = issued;
       pp.expiresYear = issued + valid;
     }
-    const rawScore = edu.academicSkill * 0.74 + S.player.vitals.smarts * 0.26 + (edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -4 : 0) + (edu.privateTutoring ? 2 : 0) + randInt(S, -3, 5);
+    /* Weak28-C: exam accommodation (extra time etc.) and subject
+       tutoring join the score, tutoring of both kinds capped at +3. */
+    const rawScore = edu.academicSkill * 0.74 + S.player.vitals.smarts * 0.26 + (edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -4 : 0) + Math.min(3, (edu.privateTutoring ? 2 : 0) + playerTutoringExamAdj(S)) + playerExamAccommodationAdj(S) + randInt(S, -3, 5);
     const finalScore = clamp(Math.round(rawScore), 30, 99);
     edu.examFailed = finalScore < 45;
     edu.highSchoolScore = finalScore;
@@ -449,7 +457,7 @@ export function tickEducationYearly(S) {
   if ((age === 19 || age === 20) && edu.stage === 'graduated_high' && edu.examFailed && !edu.university) {
     edu.examAttempts = (edu.examAttempts || 1) + 1;
     edu.academicSkill = clamp(edu.academicSkill + (edu.studyEffort === 'hard' ? 7 : edu.studyEffort === 'coasting' ? -2 : 4) + (edu.privateTutoring ? 3 : 0), 20, 97);
-    const resit = clamp(Math.round(edu.academicSkill * 0.74 + S.player.vitals.smarts * 0.26 + randInt(S, -5, 5)), 30, 99);
+    const resit = clamp(Math.round(edu.academicSkill * 0.74 + S.player.vitals.smarts * 0.26 + playerExamAccommodationAdj(S) + randInt(S, -5, 5)), 30, 99);
     edu.highSchoolScore = resit;
     edu.examFailed = resit < 45;
     recordJournal(S, edu.examFailed
@@ -519,7 +527,7 @@ export function examProjection(S) {
   const skill = edu.academicSkill || 0;
   const smarts = S.player.vitals.smarts || 55;
   const effortAdj = edu.studyEffort === 'hard' ? 3 : edu.studyEffort === 'coasting' ? -4 : 0;
-  const tutorAdj = edu.privateTutoring ? 2 : 0;
+  const tutorAdj = Math.min(3, (edu.privateTutoring ? 2 : 0) + playerTutoringExamAdj(S)) + playerExamAccommodationAdj(S);
   return clamp(Math.round(skill * 0.74 + smarts * 0.26 + effortAdj + tutorAdj), 30, 99);
 }
 
@@ -1244,7 +1252,10 @@ export function hireTutor(S) {
   if (!familyPays && fee > 0) {walletMove(S, -fee, `Private tutoring (${cObj.examSystem.tutoringLabel})`, 'education');}
   edu.tutorPaidYear=S.year;
   edu.privateTutoring = true;
-  edu.academicSkill = clamp(edu.academicSkill + 4);
+  /* Weak28-C residual: hiring paid out +4 academic skill on the click,
+     the same instant-farm shape weak13-A removed from effort and clubs.
+     The tutor's help is the yearly growth and the exam line, over the
+     school year that was paid for. */
   recordJournal(S, `You started ${cObj.examSystem.tutoringLabel}${familyPays ? ' (family covers the fees)' : ` (you paid ${formatMoney(fee, S.country)} for this school year)`}.`, 'career');
   return { ok: true, msg: familyPays ? 'Tutor hired, your family covers the fees.' : `Tutor hired, you paid ${formatMoney(fee, S.country)} for this school year.` };
 }
@@ -1511,7 +1522,9 @@ export function tickUniversityAndConscriptionMonthly(S) {
     const edu=S.education;
     const hours=careerHours(S);
     const workDrag=hours>=35?3:hours>=20?1:0;
-    const delta=(edu.studyEffort==='hard'?3:edu.studyEffort==='coasting'?-4:1)-workDrag;
+    /* Weak28-C: a written transition plan's accommodations lift the
+       university year by a bounded point. */
+    const delta=(edu.studyEffort==='hard'?3:edu.studyEffort==='coasting'?-4:1)-workDrag+playerUniversityAccommodationAdj(S);
     edu.academicSkill=clamp((edu.academicSkill??55)+delta,20,97);
     if(edu.studyEffort==='hard')S.player.vitals.stress=clamp(S.player.vitals.stress+2);
     const standing=Math.round(edu.academicSkill);
