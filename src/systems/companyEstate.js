@@ -9,10 +9,12 @@ import{computeBusinessMonthFull}from './businessMonthly.js';
 import{migrateBusinesses}from './businessEngine.js';
 import{businessValuation}from'../data/businessValuation.js';
 import{convertCurrency,eraLocalCost}from'../data/economy.js';
-import{estateSettlement,deferredMahrDebt,estateTaxLocal,estateTaxLabel,giftLookback}from'./estateShares.js';
+import{estateSettlement,deferredMahrDebt,estateTaxLocal,estateTaxLabel,estateTaxDetail,giftLookback,heirsOf}from'./estateShares.js';
+import{ensureEstateDepth,probateQuote,contestResolution,missingHeirs,missingHeirPlan,digitalEstatePlan}from'./estateSettlementDepth.js'; /* Weak31-D */
 import{formatMoney,aboutMoney}from'../data/countries.js';
 import{lifeInsurancePayout,deathInServiceQuote}from'./insuranceCompletion.js';
 import{settleFuneralAtDeath}from'./funeralWishes.js';
+import{settleDeferredAtDeath}from'./careFunding.js'; /* Weak31-B */
 import{esc}from'../core/htmlEscape.js';
 export function inheritedCompanyValue(S,b){return Math.max(0,Math.round(convertCurrency(Math.max(0,ownedCompanyNetValue(b,businessValuation({...b,equityOwned:100}))),b.figuresCurrency||b.country||S.country,S.country,S.year)));}
 export function estateChargePlan(S,cashEstate,inherited=[]){const named=inherited.map(x=>({...x,value:inheritedCompanyValue(S,x.biz)})),namedValue=named.reduce((n,x)=>n+x.value,0),gross=Math.max(0,Math.round(cashEstate))+namedValue,charity=Math.round(gross*Math.max(0,Math.min(33,Number(S.willPlan?.charityPct)||0))/100),after=gross-charity,tax=estateTaxLocal(S.country,after,S.year),charges=charity+tax,rate=gross?charges/gross:0;let assigned=0,seen=0;for(const x of named){seen+=x.value;const target=Math.round(seen*rate);x.charge=target-assigned;assigned=target;}const cashCharge=Math.max(0,charges-assigned);return{gross,charity,tax,charges,named,namedValue,cashCharge,cashPool:Math.max(0,Math.round(cashEstate)-cashCharge)};}
@@ -241,14 +243,81 @@ export function buildPlayerEstateRecord(S) {
   const funeralDue = funeralQ.applies ? Math.max(0, Math.round(funeralQ.due || 0)) : 0;
   const funeralPaid = Math.min(funeralDue, Math.max(0, gross - mahrPaid));
   const funeral = funeralQ.applies ? { kind: funeralQ.kind, tier: funeralQ.tier, total: Math.round(funeralQ.total || 0), covered: Math.round(funeralQ.covered || 0), due: funeralDue, paid: funeralPaid, unpaid: funeralDue - funeralPaid, modelled: true } : null;
+  /* Weak31-B: the deferred care charge already sits in the base as
+     the negative careDeferred net-worth line, so it is deducted
+     once in gross; this only stamps and prints it. */
+  const deferredQ = settleDeferredAtDeath(S);
+  const deferredCare = deferredQ.applies ? { due: Math.round(deferredQ.due || 0), homeName: deferredQ.homeName || null, interestPaid: Math.round(deferredQ.interestPaid || 0), modelled: true } : null;
+  /* Weak31-D: unreachable self-custody crypto leaves the divided
+     estate before charity and tax, named as lost; it is in the gross
+     assets, so conservation counts it once as lost, never as a share. */
+  const depth = ensureEstateDepth(S);
+  const digital = digitalEstatePlan(S);
+  const digitalLost = Math.min(digital.lost, Math.max(0, gross - mahrPaid - funeralPaid));
+  const available = Math.max(0, gross - mahrPaid - funeralPaid - digitalLost);
   const charityPct = Math.max(0, Math.min(33, Number(S.willPlan?.charityPct) || 0));
-  const charity = Math.round(Math.max(0, gross - mahrPaid - funeralPaid) * charityPct / 100);
+  const charity = Math.round(available * charityPct / 100);
   /* Weak21-D: gifts inside seven years are added back to the taxable
      base (modelled taper, estateShares owns it); the tax still comes
-     out of the estate that is actually here. */
+     out of the estate that is actually here. Weak31-D: the tax is the
+     full detail — spouse and charity exemption, residence band,
+     charity rate, business and agricultural relief, US state tax —
+     struck once here, before shares, capped at what the estate holds
+     with any shortfall named, never invented from the heirs. */
   const lookback = giftLookback(S);
-  const tax = estateTaxLocal(S.country, gross - mahrPaid - funeralPaid - charity + lookback.taxable, S.year);
-  const charges = charity + tax + funeralPaid;
+  const provisional = estateSettlement(S, 'player', { pool: Math.max(0, available - charity), chargesApplied: true, mahrApplied: true });
+  const spouseFraction = provisional.ok && available - charity > 0
+    ? provisional.lines.filter(l => l.relation === 'wife' || l.relation === 'husband')
+        .reduce((n, l) => n + l.amount, 0) / (available - charity) : 0;
+  const residenceValue = baseLines.filter(l => String(l.id).startsWith('home:') && l.value > 0)
+    .reduce((n, l) => n + l.value, 0);
+  const agriculturalValue = baseLines.filter(l => String(l.id).startsWith('land:') && l.value > 0)
+    .reduce((n, l) => n + l.value, 0);
+  const taxDetail = estateTaxDetail(S.country, {
+    taxableEstate: available - charity + lookback.taxable, charity, netEstate: available,
+    spouseFraction, residenceValue,
+    residenceToDescendants: (heirsOf(S, 'player')?.children || []).length > 0,
+    businessValue: namedValue + soldValue + stakeValue, agriculturalValue, year: S.year });
+  const tax = Math.min(taxDetail.tax, Math.max(0, available - charity));
+  const taxUnpaid = taxDetail.tax - tax;
+  /* Weak31-D probate, contest and missing-heir money, in that order,
+     each capped at what is left so the divided pool never goes below
+     zero and every shortfall is named on its own line. */
+  let remaining = Math.max(0, available - charity - tax);
+  const probateQ = depth.probateRoute ? probateQuote(S, gross)[depth.probateRoute] : null;
+  const probateFee = probateQ ? Math.min(probateQ.fee, remaining) : 0;
+  remaining -= probateFee;
+  const contest = contestResolution(S, gross);
+  const contestCost = Math.min(contest.cost || 0, remaining);
+  remaining -= contestCost;
+  const contestAward = Math.min(contest.award || 0, remaining);
+  remaining -= contestAward;
+  const missingPlans = [];
+  let missingHeld = 0, missingFoundAmount = 0, missingSearchFees = 0;
+  for (const person of missingHeirs(S)) {
+    /* Their provisional share on a shadow where they are present, so
+       everyone else's relative share does not move. */
+    let fraction = 0;
+    if (remaining > 0) {
+      person.absent = false;
+      try {
+        const shadow = estateSettlement(S, 'player', { pool: remaining, chargesApplied: true, mahrApplied: true });
+        const line = shadow.ok ? shadow.lines.find(l => l.id === person.id) : null;
+        fraction = line && remaining > 0 ? line.amount / remaining : 0;
+      } finally { person.absent = true; }
+    }
+    const share = Math.min(remaining, Math.round(remaining * fraction));
+    const plan = missingHeirPlan(S, person, share);
+    const searchFee = Math.min(plan.searchFee || 0, Math.max(0, remaining - share));
+    plan.searchFee = searchFee;
+    missingSearchFees += searchFee;
+    if (plan.found) missingFoundAmount += plan.paidToHeir || 0;
+    else missingHeld += plan.held || 0;
+    remaining -= share + searchFee;
+    missingPlans.push(plan);
+  }
+  const fees = probateFee + contestCost + missingSearchFees;
+  const charges = charity + tax + funeralPaid + fees + digitalLost + missingHeld + missingFoundAmount + contestAward;
   const rate = gross > 0 ? charges / gross : 0;
   let assigned = 0, seen = 0;
   for (const x of named) { seen += x.value; const target = Math.round(seen * rate); x.charge = target - assigned; assigned = target; }
@@ -256,6 +325,25 @@ export function buildPlayerEstateRecord(S) {
   const distributableCash = Math.max(0, cashGross - mahrPaid - cashCharge);
   const split = estateSettlement(S, 'player', { pool: distributableCash, chargesApplied: true, mahrApplied: true });
   const cashLines = split.ok ? split.lines.map(l => ({ ...l, kind: 'cash' })) : [];
+  /* Weak31-D: a contest award and a found missing heir are paid lines
+     of the settlement, so the column the player reads is the money
+     that moves. Relationship damage from a contest lands once, at
+     death, never on an alive preview. */
+  if (contestAward > 0) cashLines.push({ id: contest.contestantId, name: contest.contestantName,
+    relation: contest.outcome === 'settled' ? 'contest settlement' : 'contest award',
+    kind: 'cash', amount: contestAward, fraction: 0 });
+  for (const plan of missingPlans) if (plan.found && plan.paidToHeir > 0)
+    cashLines.push({ id: plan.personId, name: plan.name, relation: 'missing heir, found',
+      kind: 'cash', amount: plan.paidToHeir, fraction: 0 });
+  if ((S.gameOver || S.player.alive === false) && contest.applies && !depth.contestAppliedAbs) {
+    depth.contestAppliedAbs = S.year * 12 + S.month;
+    const person = S.people?.[contest.contestantId];
+    if (person?.rel) {
+      person.rel.affection = Math.max(0, (Number(person.rel.affection) || 0) + (contest.relationshipDamage?.affection || 0));
+      person.rel.trust = Math.max(0, (Number(person.rel.trust) || 0) + (contest.relationshipDamage?.trust || 0));
+      person.rel.resentment = Math.min(100, (Number(person.rel.resentment) || 0) + 20);
+    }
+  }
   const companyLines = named.map(x => ({
     id: x.heir.id, name: x.heir.fullName || x.heir.firstName, relation: x.biz.name + ' (company, in kind)',
     kind: 'company', bizId: x.biz.id, value: x.value, charge: x.charge,
@@ -275,15 +363,54 @@ export function buildPlayerEstateRecord(S) {
   if (lifeToEstate > 0) parts.push({ label: 'life insurance with no living beneficiary, falling into the estate (modelled)', amount: lifeToEstate });
   if (disToEstate > 0) parts.push({ label: 'death in service with no living spouse or child, falling into the estate (modelled)', amount: disToEstate });
   if (tax > 0) parts.push({ label: 'inheritance tax paid', amount: -tax });
+  if (probateFee > 0) parts.push({ label: 'probate fee paid', amount: -probateFee });
+  if (contestCost > 0) parts.push({ label: 'contest court costs paid', amount: -contestCost });
+  if (missingSearchFees > 0) parts.push({ label: 'missing heir search fee paid', amount: -missingSearchFees });
+  if (digitalLost > 0) parts.push({ label: 'self-custody crypto unreachable, key lost', amount: -digitalLost });
+  if (missingHeld > 0) parts.push({ label: 'missing heir share held unclaimed', amount: -missingHeld });
   if (funeral && funeral.total > 0) parts.push({ label: `the ${funeral.tier} ${funeral.kind} you chose${funeral.covered > 0 ? `, ${formatMoney(funeral.covered, S.country)} covered by your prepaid plan` : ''} (modelled)`, amount: -funeralPaid });
   const wifeLines = cashLines.filter(l => l.relation === 'wife'); /* Phase A: both wives count */
+  /* Weak31-D death lines: each fact once, singular counts. The tax
+     total itself is on the tax line; these name the reliefs, the
+     grant, the contest, the missing heir and the digital estate. */
+  const depthLines = [
+    ...taxDetail.lines,
+    ...(taxUnpaid > 0 ? [`The estate cannot pay the last ${formatMoney(taxUnpaid, S.country)} of the modelled estate tax.`] : []),
+    ...(lookback.giftLines || []).map(g => g.words),
+    probateQ
+      ? `Probate by ${depth.probateRoute === 'diy' ? 'the executor alone' : 'a solicitor'}: ${formatMoney(probateFee, S.country)} fee${probateFee < probateQ.fee ? ` of the ${formatMoney(probateQ.fee, S.country)} quoted, all the estate holds` : ''}, about ${probateQ.waitMonths} months to the ${probateQuote(S, gross).grant} (modelled).`
+      : null,
+    ...contest.lines,
+    ...missingPlans.flatMap(plan => plan.lines),
+    ...digital.lines,
+  ].filter(Boolean);
+  const partsSum = parts.reduce((n, x) => n + x.amount, 0);
+  /* Conservation, exact: shares (heir, company, contest and found
+     lines, plus capital held for a life interest) + charity + tax +
+     fees + funeral + mahr + debts paid + lost crypto + held missing
+     share = gross assets. Debts beyond the assets are unpaid, named. */
+  const conservation = {
+    grossAssets, debts: estateDebts,
+    debtsPaid: Math.min(estateDebts, grossAssets),
+    debtsUnpaid: Math.max(0, estateDebts - grossAssets),
+    mahr: mahrPaid, funeral: funeralPaid, charity, tax, fees,
+    probateFee, contestCost, missingSearchFees, contestAward,
+    digitalLost, missingHeld, missingFoundAmount,
+    shares: distributable + held,
+    total: distributable + held + charity + tax + fees + funeralPaid + mahrPaid
+      + Math.min(estateDebts, grossAssets) + digitalLost + missingHeld,
+    balanced: false,
+  };
+  conservation.balanced = conservation.total === grossAssets;
   const settlement = {
     ok: !!split.ok, reason: split.ok ? null : (split.reason || null),
     law: split.law || null, lawLabel: split.lawLabel || null,
-    estate: { total: netEstate - tax, gross: grossAssets, debts: estateDebts, net: netEstate - tax, parts, country: S.country, insolvent: netEstate <= 0 },
+    estate: { total: partsSum, gross: grossAssets, debts: estateDebts, net: partsSum, parts, country: S.country, insolvent: netEstate <= 0 },
     insolvent: netEstate <= 0, charityWilledPct: charityPct,
     charityNote: charityPct > 0 && charity === 0 && netEstate <= 0 ? `The will leaves ${charityPct}% to charity, but the debts are larger than the estate, so there is nothing for charity or the heirs to take.` : null,
-    charity, charityPct, charityBase: Math.max(0, gross - mahrPaid - funeralPaid), tax, estateTax: tax, giftsLookback: lookback, funeral,
+    charity, charityPct, charityBase: available, tax, estateTax: tax, taxDetail, taxUnpaid, giftsLookback: lookback, funeral, deferredCare,
+    probate: probateQ ? { route: depth.probateRoute, fee: probateFee, quotedFee: probateQ.fee, waitMonths: probateQ.waitMonths, grant: probateQuote(S, gross).grant } : null,
+    contest, missing: missingPlans, digital, depthLines, conservation, fees,
     distributable, distributableCash, lines: [...cashLines, ...companyLines], cashLines, companyLines,
     mahr: { ...mahr, owed: mahrPaid, owedFull: mahr.owed || 0, unpaid: Math.max(0, (mahr.owed || 0) - mahrPaid) },
     widowTotal: mahrPaid + wifeLines.reduce((n, l) => n + l.amount, 0),
@@ -295,7 +422,7 @@ export function buildPlayerEstateRecord(S) {
   };
   const record = {
     deathYear: S.year, deathMonth: S.month, country: S.country,
-    gross, netEstate, grossAssets, estateDebts, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax, funeral,
+    gross, netEstate, grossAssets, estateDebts, cashGross, namedValue, soldValue, stakeValue, charity, charityPct, tax, taxDetail, funeral, deferredCare, fees, conservation, depthLines,
     cashCharge, distributableCash, named, sold, closedExcluded: closedExcluded.map(x => x.name), closedExcludedBusinesses: closedExcluded, settlement,
     companies: named.map(x => ({ id: x.biz.id, name: x.biz.name, heirId: x.heir.id, heirName: x.heir.fullName || x.heir.firstName, equity: x.biz.equityOwned ?? 100, value: x.value, charge: x.charge }))
   };

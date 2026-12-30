@@ -120,6 +120,7 @@ import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
 import { finalizePropertyPurchase, finalizeCarPurchase, hasValidResidenceForBanking, purchase, eraPriceLocal, loanMonthlyPayment, personalLoanRate, personalLoanGates, bankLoanApproval, cardMinimumDue, applyCardPayment, rentToOwnQuote, startRentToOwn, licenceValidIn, licenceCountryOf, foreignerOwnershipBlock, propertyOwnershipBlock, autoLoanTerms, carRegistrationQuote, closingCostsQuote, getAutoInsuranceTier, setAutoInsuranceTier, healthInsurancePremiumLocal, petUpkeepLocal, carUpkeepQuoteLocal, creatorIncomeTargetLocal } from './economyEngine.js';
 import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
+import { islamicHomeQuote, islamicHomePlan } from './islamicFinance.js'; /* Weak31-A */
 import { LEISURE_ACTIVITIES, HABIT_SKILL, SKILL_LABEL, PHYSICAL_ACTIVITIES, activityLabelFor, hobbySkillOf, hobbyLevelWord, hobbyGain, injuryChance, activeInjury, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, languageGain, languageExamPassChance, EXAM_LANGUAGE_CODE, subscriptionQuote, subscriptionCovers, leisureActivityUsd, CONTRACT_TERMS, contractOf, contractMonthsLeft, contractExitFeeLocal, contractFrozen, contractMonthIndex } from './leisureLife.js';
 export { subscriptionQuote, activityLabelFor };
 /* Weak25-B: dependence has one owner (habitDependence); the activity
@@ -136,6 +137,7 @@ import { tickFoundationDecember } from './givingLife.js';
 import { tickProfessionalStandingMonthly } from './professionalStanding.js';
 import { registerConsumerPurchase, warrantyKindForCategory, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote, tickConsumerMonthly } from './consumerRights.js';
 import { tickFuneralWishesMonthly } from './funeralWishes.js';
+import { tickCareFundingMonthly, recordCareFundingMonth, attorneyHomeSaleGate, settleDeferredOnSale } from './careFunding.js'; /* Weak31-B */
 import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal, absenteeQuote, creatorPaperQuote, ensureCreatorPaper, sponsorWithholdReason, breachSponsorContract, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf, resignOfficeRecord, vacateOfficeRecord } from './civicLife.js';
 export { voteBlock, VOTE_PRIORITIES, campaignQuote, reputationOf, sponsorsPaused, absenteeQuote, creatorPaperQuote, sponsorWithholdReason, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf };
 /* Weak16-B: one activity list everywhere — the old 17 plus team
@@ -283,6 +285,18 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     nativeMonthlyInst = Math.round(monthlyMortgagePayment(rawNativePrice - nativeDown, plan.years, mortgageRate));
     nativeRem = Math.round(nativeMonthlyInst * months);
   }
+  /* Weak31-A: murabaha/musharaka plans price through the one Islamic
+     quote on the cash price (totalMarkup is 1 on these plans, so
+     rawNativePrice is the cash price after any grant). The listing
+     quotes the same function, so quote and charge agree. */
+  let islamicQuote = null;
+  if (months > 0 && plan.islamicKind) {
+    islamicQuote = islamicHomeQuote(S, { kind: plan.islamicKind, country: targetCountry,
+      cashPriceNative: rawNativePrice, downNative: nativeDown, years: plan.years });
+    if (!islamicQuote.ok) return { ok: false, msg: islamicQuote.words };
+    nativeMonthlyInst = islamicQuote.monthlyNative;
+    nativeRem = islamicQuote.totalNative - nativeDown;
+  }
   /* GAME DESIGN: an instalment plan's mark-up is the cost of credit, not a bigger house. The home is worth its cash price (the plan's mark-up removed); only the debt carries the mark-up. Cash discounts are unchanged. buyProperty already works this way. */
   const marketNative = (plan.totalMarkup || 1) > 1 ? Math.round(rawNativePrice / plan.totalMarkup) : rawNativePrice;
   /* v2.45: for an amortised mortgage the interest share of the debt is
@@ -300,7 +314,7 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     approval = bankLoanApproval(S, {
       monthlyLocal: Math.round(convertCurrency(nativeMonthlyInst, targetCountry, S.country, S.year)),
       amountLocal: Math.round(convertCurrency(rawNativePrice - nativeDown, targetCountry, S.country, S.year)) });
-    if (!approval.ok && !plan.aprModel) {
+    if (!approval.ok && !plan.aprModel && !plan.islamicKind) { /* Weak31-A: Islamic bank finance keeps the bank income rule */
       /* A developer/builder plan is also affordable when the money
          already held covers every remaining instalment after the
          first payment: the builder is secured by the title, and a
@@ -340,7 +354,8 @@ export function buyCompoundOrDistrictUnit(S, opts = {}) {
     nativeMonthlyRent: 0, /* v646 - set below from effectiveMonthlyRentNative, the one rent owner (it was a typed yield x the finish) */
     downInPlayerLocal: downInPlayer, dev,
     happinessBoost: Math.max(2, finish.hap + 4)
-  }, months > 0 ? { months, nativeRemaining: nativeRem, nativeMonthlyInst, planKind: plan.aprModel ? `${plan.label} at ${(mortgageRate * 100).toFixed(1)}%/yr` : plan.label, markupShare: plan.aprModel ? mortgageInterestShare : (nativeRem > 0 ? Math.min(0.9, Math.max(0, (rawNativePrice - marketNative) / nativeRem)) : 0), approval, bankKind: plan.aprModel ? 'mortgage' : 'developer', lender: plan.aprModel ? 'Bank' : 'Developer', annualRate: mortgageRate } : null,
+  }, months > 0 ? (islamicQuote ? islamicHomePlan(S, islamicQuote, approval)
+    : { months, nativeRemaining: nativeRem, nativeMonthlyInst, planKind: plan.aprModel ? `${plan.label} at ${(mortgageRate * 100).toFixed(1)}%/yr` : plan.label, markupShare: plan.aprModel ? mortgageInterestShare : (nativeRem > 0 ? Math.min(0.9, Math.max(0, (rawNativePrice - marketNative) / nativeRem)) : 0), approval, bankKind: plan.aprModel ? 'mortgage' : 'developer', lender: plan.aprModel ? 'Bank' : 'Developer', annualRate: mortgageRate }) : null,
   { moveIn: finish.canLive && opts.moveIn !== false });
   if (!res.ok) return res;
   const prop = res.prop;
@@ -3225,6 +3240,7 @@ export function computeZakatDueLocal(S) {
   const basis = {
     cash: Math.round(Math.max(0, Number(S.money.cash) || 0)),
     savings: Math.round(Math.max(0, Number(S.money.savings) || 0)),
+    islamicSavings: Math.round(Math.max(0, Number(S.money.islamic?.savingsBalance) || 0)), /* Weak31-A */
     certificates: Math.round((S.money.certificates || []).reduce((n, cd) => n + Math.max(0, Number(cd.principal) || 0), 0)),
     gold: Math.round(Math.max(0, Number(S.money.goldGrams21k) || 0) * goldPricePerGram(S.country, S.year, 21)),
     investments: Math.round((S.investments || []).reduce((sum, i) => sum + Math.max(0, Number(i.valueLocal) || 0), 0)),
@@ -3234,7 +3250,7 @@ export function computeZakatDueLocal(S) {
     + (S.money.creditCards || []).reduce((n, c) => n + Math.max(0, convertCurrency(Number(c.balance) || 0, c.country || S.country, S.country, S.year)), 0)
     + (S.money.instalments || []).reduce((n, i) => n + Math.max(0, convertCurrency(Number(i.remaining) || 0, i.country || S.country, S.country, S.year)), 0)
     + Math.max(0, Number(S.housing?.rentArrears) || 0));
-  const zakatable = Math.max(0, basis.cash + basis.savings + basis.certificates + basis.gold + basis.investments - debts);
+  const zakatable = Math.max(0, basis.cash + basis.savings + basis.islamicSavings + basis.certificates + basis.gold + basis.investments - debts);
   const paidThisYear = S.credentials?.zakatLastYearPaid === S.year;
   /* Weak5-B: part of this year's estimate may already be paid. The
      remainder is what is still due; the part paid is never charged
@@ -3247,7 +3263,7 @@ export function computeZakatDueLocal(S) {
 export function zakatBasisLine(S, z = computeZakatDueLocal(S)) {
   const m = n => formatMoney(n, S.country);
   const partialLine = z.partialPaid > 0 ? ` ${m(z.partialPaid)} was already paid toward this year, so ${m(z.due)} remains due.` : '';
-  return `Basis: cash ${m(z.basis.cash)}, savings ${m(z.basis.savings)}, certificates ${m(z.basis.certificates)}, gold ${m(z.basis.gold)}, investments ${m(z.basis.investments)}, less debts owed ${m(z.debts)} = ${m(z.zakatable)} zakatable; nisab ${m(z.nisabLocal)} (85g of 24K gold); 2.5% is ${m(z.fullDue ?? z.due)}. Paid once a calendar year, in any month you choose${z.paidThisYear ? `; paid for ${S.year}, next due in ${z.nextDueYear}` : ''}. The game does not track how long each amount has been held, so this is an estimate, not a personal ruling.${partialLine}`;
+  return `Basis: cash ${m(z.basis.cash)}, savings ${m(z.basis.savings)}${z.basis.islamicSavings > 0 ? `, profit-share savings ${m(z.basis.islamicSavings)}` : ''}, certificates ${m(z.basis.certificates)}, gold ${m(z.basis.gold)}, investments ${m(z.basis.investments)}, less debts owed ${m(z.debts)} = ${m(z.zakatable)} zakatable; nisab ${m(z.nisabLocal)} (85g of 24K gold); 2.5% is ${m(z.fullDue ?? z.due)}. Paid once a calendar year, in any month you choose${z.paidThisYear ? `; paid for ${S.year}, next due in ${z.nextDueYear}` : ''}. The game does not track how long each amount has been held, so this is an estimate, not a personal ruling.${partialLine}`;
 }
 
 /* Weak14-D: the card and the event already show zakat only to an adult
@@ -6202,6 +6218,7 @@ export function tickOldAgeCareMonthly(S) {
         : `${carer.firstName || 'Your family carer'} can give full daily care again (${capacity.reason}), so the paid top-up has ended.`, 'health');
     }
     if (topUpSplit.youPay > 0) walletMove(S, -topUpSplit.youPay, 'Paid visits topping up family care', 'health');
+    recordCareFundingMonth(S, topUpSplit); /* Weak31-B: family top-up / deferred accrual, once */
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 1);
     return;
   }
@@ -6230,6 +6247,7 @@ export function tickOldAgeCareMonthly(S) {
     return;
   }
   if (split.youPay > 0) walletMove(S, -split.youPay, care.kind === 'care_home' ? 'Care home, room meals and nursing' : 'Home carer, daily visits', 'health');
+  recordCareFundingMonth(S, split); /* Weak31-B: family top-up / deferred accrual, once */
   S.player.vitals.health = clamp(S.player.vitals.health + 1);
   S.player.vitals.stress = clamp(S.player.vitals.stress - 1);
 }
@@ -6616,6 +6634,7 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
   if(!complete){
     if(prop.salePending)return{ok:false,msg:prop.salePending.accepted?`${prop.name} is already sold and closes next month. It cannot be sold twice.`:`${prop.name} is already listed for sale. It cannot be sold twice.`};
     const coBlock=coOwnerBlocker(prop,'sell'); if(coBlock)return{ok:false,msg:coBlock};
+    const attBlock=attorneyHomeSaleGate(S,prop.id); if(attBlock)return{ok:false,msg:attBlock}; /* Weak31-B */
     if(prop.penthouseConversion){const ml=Math.max(1,Math.round(Number(prop.penthouseConversion.monthsLeft)||1));return{ok:false,msg:`The top floor of ${prop.name} is being made into a penthouse, about ${ml} month${ml===1?'':'s'} left. Let that finish, then list the building with its penthouse.`};}
     const hadUnits=!!stored?.units?.length;
     migrateBuildingUnits(S);
@@ -6705,6 +6724,7 @@ export function sellOwnedProperty(S, propId, {complete=false,asking}={}) {
   } else {
     walletMove(S, split.playerNet, `Sold real estate deed: ${prop.name}`, 'housing');
   }
+  settleDeferredOnSale(S, prop.id, split.playerNet); /* Weak31-B: exact charge out of the proceeds, once */
   S.skills.financialIq = clamp((S.skills.financialIq || 40) + 3);
   const splitNote = split.others.length ? ` Your ${Math.round(split.playerSharePct)}% share is ${formatMoney(split.playerNet, S.country)}; ${split.others.map(o => `${o.name} got ${formatMoney(o.amount, S.country)} for their ${Math.round(o.sharePct)}%`).join(', ')}.` : '';
   recordJournal(
@@ -7269,6 +7289,7 @@ export function tickMegaSystemsMonthly(S) {
   /* Weak26-C: protection subscriptions, warranty faults and scams. */
   tickConsumerMonthly(S);
   /* Weak26-D: prepaid funeral instalments and grave upkeep. */
+  tickCareFundingMonthly(S); /* Weak31-B: capacity, attorney bills, assessments, deferred interest — before the care bill */
   tickFuneralWishesMonthly(S);
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
   /* Weak20-C: an apprenticeship can start at 16, so its monthly tick

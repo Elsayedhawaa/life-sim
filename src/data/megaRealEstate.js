@@ -1,4 +1,5 @@
 import { missingCountry } from './countries.js';
+import { islamicWindowOpen } from './islamicBankingBasis.js'; /* Weak31-A */
 import {LOCAL_PROPERTY_STYLES} from './localPropertyStyles.js';
 import { eraLocalHouseCost, convertCurrency } from './economy.js';
 import { landFor } from './propertyMarket.js';
@@ -470,6 +471,11 @@ export function paymentPlanOnMarket(plan, country, year) {
   if (Array.isArray(plan.countries) && plan.countries.length && country && !plan.countries.includes(country)) return false;
   if (plan.launchYear && year && year < plan.launchYear) return false;
   if (plan.aprModel && country === 'egy' && year < EGY_MORTGAGE_LAW_YEAR) return false;
+  /* Weak31-A: an Islamic plan is on the market only where and when a
+     retail Islamic window is modelled (islamicBankingBasis). Egypt
+     murabaha predates the 2001 conventional mortgage law on purpose:
+     the bank buys and resells, it does not lend. */
+  if (plan.islamicKind && country && year && !islamicWindowOpen(country, year)) return false;
   return true;
 }
 /* The one down-payment share a plan is charged and shown at. A plan that discloses its own figure (FHA: 3.5%) is charged
@@ -7571,6 +7577,38 @@ export const PAYMENT_PLANS = [
     "years": 12,
     "totalMarkup": 1.24,
     "program": "offplan_long"
+  },
+  {
+    "id": "murabaha_15",
+    "label": "Murabaha home finance, 15 years (modelled)",
+    "downPct": 0.2,
+    "years": 15,
+    "totalMarkup": 1,
+    "islamicKind": "murabaha"
+  },
+  {
+    "id": "murabaha_20",
+    "label": "Murabaha home finance, 20 years (modelled)",
+    "downPct": 0.2,
+    "years": 20,
+    "totalMarkup": 1,
+    "islamicKind": "murabaha"
+  },
+  {
+    "id": "musharaka_20",
+    "label": "Diminishing musharaka, 20 years (modelled)",
+    "downPct": 0.2,
+    "years": 20,
+    "totalMarkup": 1,
+    "islamicKind": "musharaka"
+  },
+  {
+    "id": "musharaka_25",
+    "label": "Diminishing musharaka, 25 years (modelled)",
+    "downPct": 0.15,
+    "years": 25,
+    "totalMarkup": 1,
+    "islamicKind": "musharaka"
   }
 ];
 export const HOME_UPGRADES = [

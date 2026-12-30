@@ -5670,7 +5670,11 @@ export function marketAssetName(a, year) {
 /* v424 (design call mine): who can buy what. Home-market assets are offered only in their own country (GCC sukuk and the Islamic ETF across the Gulf and Egypt);
    widely held cross-border assets are offered everywhere. ANCHORED: Al Rajhi shares listed 1 Dec 1988 (Saudi Exchange listing date); the bank was renamed Al Rajhi Bank in 2006. */
 export const MARKET_ASSET_EVERYWHERE = ['idx_sp500', 'idx_nasdaq100', 'idx_msci_world', 'reit_global', 'bond_ust10', 'cry_btc', 'cry_eth', 'cry_stable', 'cry_alt', 'cry_meme'];
-export const MARKET_ASSET_COUNTRIES = { sukuk_sovereign: ['sau', 'uae'], idx_islamic_world: ['sau', 'uae', 'egy'] };
+/* Weak31-A: sukuk and the screened fund are offered wherever a retail
+   Islamic window is modelled (islamicBankingBasis), from each asset's
+   own availableFrom year; the market row's return and volatility are
+   unchanged, so widening the shelf creates no new yield. */
+export const MARKET_ASSET_COUNTRIES = { sukuk_sovereign: ['sau', 'uae', 'egy', 'tur', 'gbr', 'usa', 'sgp', 'deu', 'fra', 'can', 'aus', 'nld', 'che'], idx_islamic_world: ['sau', 'uae', 'egy', 'tur', 'gbr', 'usa', 'sgp', 'deu', 'fra', 'can', 'aus', 'nld', 'che'] };
 /* Weak25-D crypto rules (modelled, labelled on screen; not legal
    advice). Before this slice crypto was two rows offered in every
    country at a flat +28%/+24% mean forever, no fee, no custody risk

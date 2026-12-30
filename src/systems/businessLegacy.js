@@ -749,12 +749,11 @@ function willSharesHtml(S) {
   const st = record.settlement;
   const money = (v) => formatMoney(v, S.country);
   if (!st.ok) return `<div class="muted"><strong>If you died today:</strong> your estate is ${esc(money(record.gross || 0))}. ${esc(st.reason || '')} The shares cannot be divided until the save holds the heirs.</div>`;
-  /* Weak29-C: a part label ending '(modelled)' (death in service,
-     life insurance, the chosen funeral) nested inside this list's
-     own brackets — '(... falling into the estate (modelled)).'
-     Inside the list the label reads ', modelled'; the death page
-     prints the same part as its own line, brackets and all. */
-  const parts = st.estate.parts.filter(x => x.label !== 'inheritance tax paid')
+  /* Weak29-C: a part label ending '(modelled)' nested inside this
+     list's own brackets reads ', modelled' here; the death page
+     prints the same part as its own line, brackets and all.
+     Weak31-D: settlement fees/losses are their own rows, not parts. */
+  const parts = st.estate.parts.filter(x => !['inheritance tax paid', 'probate fee paid', 'contest court costs paid', 'missing heir search fee paid', 'self-custody crypto unreachable, key lost', 'missing heir share held unclaimed'].includes(x.label))
     .map(x => `${esc(money(x.amount))} in ${esc(String(x.label).replace(/ \(modelled\)$/, ', modelled'))}`).join(', ');
   /* Every figure follows from the one above it: the estate, the deferred
      mahr paid first, the charity share of what is left, the tax, and
@@ -776,7 +775,7 @@ function willSharesHtml(S) {
     ? `<li><span>Held for the children, the income of it to the survivor for life; the capital is not paid now</span><span class="figs">${esc(money(held))}</span></li>`
     : '';
   return `<div class="muted" style="margin-bottom:6px"><strong>If you died today:</strong> the estate is ${esc(money(record.gross))}${parts ? ` (${parts})` : ''}.</div>
-        ${mahrRow}${charity}${taxRow}
+        ${mahrRow}${charity}${taxRow}${(st.depthLines || []).map(line => `<div class="muted">${esc(line)}</div>`).join('')}
         <ul class="trc-lines">${st.lines.map(l => `<li><span>${esc(l.name)}, ${esc(l.relation)}${l.amount > 0 && l.fraction > 0 ? ' (' + (l.fraction * 100).toFixed(2) + '%)' : ' (no share: the debts are larger than the estate)'}${l.charge > 0 ? `, after an estate charge of ${esc(money(l.charge))}` : ''}</span><span class="figs">${esc(money(l.amount))}</span></li>`).join('')}${lifeRow}</ul>
 `;
 }
