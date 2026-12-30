@@ -340,9 +340,10 @@ export function renderBusinessesScreen(S, listed, totals) {
   const week = figures.length ? managementCapacityInfo(S) : null;
   const weekLine = (() => {
     if (!week) return '';
-    const total = week.ownerHoursUsed + week.jobHours + week.ownerHoursFree;
+    const total = week.ownerHoursUsed + week.jobHours + (week.secondJobHours || 0) + week.ownerHoursFree;
     const parts = [];
     if (week.jobHours > 0) parts.push(`${num(week.jobHours)}h at your job`);
+    if (week.secondJobHours > 0) parts.push(`${num(week.secondJobHours)}h at your second job`);
     if (week.claimingCount > 0) parts.push(`${num(week.ownerHoursUsed)}h claimed by ${week.claimingCount === 1 ? 'one business' : `${week.claimingCount} businesses`}`);
     parts.push(`${num(week.ownerHoursFree)}h free`);
     const none = week.unmanagedCount === 0 ? ''

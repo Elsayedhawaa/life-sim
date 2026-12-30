@@ -22,6 +22,7 @@ import { listPhrase } from '../core/listPhrase.js';
 import { salaryCauseRows } from '../systems/causeChains.js';
 import { salaryNetFor } from '../systems/moneyTruth.js';
 import { standingSummary } from '../systems/professionalStanding.js';
+import { workPatternsStanding, SAB_PURPOSES, sabbaticalQuote, workPatternRule } from '../systems/workPatterns.js'; /* Weak30-C */
 import { lockReason } from './lockReason.js';
 import { sectorIconHtml } from './jobIcons.js'; import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
 
@@ -74,6 +75,63 @@ export function renderProfessionalStandingHtml(S) {
       ${sum.status === 'struck_off' || rein.ok ? `<button class="btn btn-sm" data-action="prof-reinstate" ${rein.ok ? '' : 'disabled'}>Apply to be restored to the register · ${money(rein.fee)}</button>${rein.ok ? '' : lockReason('Cannot be restored yet', esc(rein.lock))}` : ''}
     </div>
     <div class="muted ui-mt-1">Renewal: ${money(r.base)} fee${r.late ? `, ${money(r.late)} late fee` : ''}${r.revalidation ? `, ${money(r.revalidation)} revalidation` : ''} (modelled); ${esc(r.splitWhy)}. Cover: ${esc(ins.splitWhy)}${ins.loadingPct ? `; your premium carries a ${ins.loadingPct}% loading from past claims` : ''}.</div>`;
+}
+
+
+/* Weak30-C: second job, sabbatical and part-time hours, where the
+   job lives. Every button prints the engine quote figure it will
+   charge or pay; a blocked road prints its reason instead. */
+export function renderWorkPatternsHtml(S) {
+  const st = workPatternsStanding(S);
+  if (!st) return '';
+  const money = v => esc(formatMoney(v, S.country));
+  const btn = (kind, label, extra = '') =>
+    `<button class="btn btn-sm" data-action="work-pattern" data-kind="${kind}" ${extra}>${esc(label)}</button>`;
+  let body = '';
+  if (st.secondJob) {
+    const sj = st.secondJob;
+    body += `<div class="muted ui-mt-1">Second job: ${esc(sj.label)}, ${sj.hoursPerWeek} hours a week, ${money(sj.monthlyNet)} a month after ${money(sj.marginalTax)} marginal tax (modelled)${st.secondJobPaused ? '. Paused while you are away from the main job: no pay and no hours' : ''}${sj.consented ? '' : '. Your main employer has not consented, so discovery is a monthly risk'}.</div>`
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">${btn('second-quit', 'Quit the second job')}</div>`;
+  } else if (st.secondJobOffers.length) {
+    body += st.secondJobOffers.map(q =>
+      `<div class="muted ui-mt-1">${esc(q.line)}</div>`).join('')
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+      + (st.consent.needed && !st.consented ? btn('consent-ask', 'Ask my employer for consent first') : '')
+      + st.secondJobOffers.map(q => btn('second-take',
+          `${q.consented ? 'Take' : 'Take without consent'}: ${q.label} · ${q.hours}h/week · ${formatMoney(q.monthlyNet, S.country)} net a month`,
+          `data-job="${q.kind}"`)).join('')
+      + `</div>`;
+  }
+  if (st.sabbatical) {
+    const sab = st.sabbatical;
+    body += `<div class="muted ui-mt-1">On sabbatical for ${esc(SAB_PURPOSES[sab.purpose].label.toLowerCase())}: ${sab.monthsLeft} month${sab.monthsLeft === 1 ? '' : 's'} left, ${sab.payPct > 0 ? `${money(sab.monthlyNet)} net a month` : 'unpaid'} (modelled). Your job at ${esc(sab.employer)} is held for ${sab.holdMonths} month${sab.holdMonths === 1 ? '' : 's'} of the break.</div>`
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">${btn('sab-end', 'Come back from the sabbatical now')}</div>`;
+  } else if (st.sabbaticalQuotes.length) {
+    const max = workPatternRule(S).sabMax;
+    const six = Math.min(6, max);
+    body += `<div class="muted ui-mt-1">${esc(st.sabbaticalQuotes[0].line)}</div>`
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+      + Object.entries(SAB_PURPOSES).map(([purpose, def]) => {
+          const q = sabbaticalQuote(S, six, purpose);
+          return q.ok ? btn('sab-start',
+            `Sabbatical ${six} months · ${def.label} · ${q.payPct > 0 ? `${formatMoney(q.monthlyNet, S.country)} net a month` : 'unpaid'}`,
+            `data-months="${six}" data-purpose="${purpose}"`) : '';
+        }).join('')
+      + (max >= 12 ? btn('sab-start', `Sabbatical 12 months · Travel · ${st.sabbaticalQuotes.at(-1).payPct > 0 ? `${formatMoney(st.sabbaticalQuotes.at(-1).monthlyNet, S.country)} net a month` : 'unpaid'}`, 'data-months="12" data-purpose="travel"') : '')
+      + `</div>`;
+  } else if (st.sabbaticalBlock) {
+    body += `<div class="muted ui-mt-1">${esc(st.sabbaticalBlock)}</div>`;
+  }
+  if (st.downshift) {
+    body += `<div class="muted ui-mt-1">Part-time hours since the downshift (modelled). Full-time hours return after 3 months part-time.</div>`
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">${btn('restore-hours', 'Back to full-time hours')}</div>`;
+  } else if (st.downshiftQuote) {
+    body += st.downshiftQuote.ok
+      ? `<div class="muted ui-mt-1">${esc(st.downshiftQuote.line)}</div>`
+        + `<div class="ui-cluster ui-cluster-loose ui-mt-2">${btn('downshift', `Move to part-time hours · ${formatMoney(st.downshiftQuote.partNet, S.country)} net a month`)}</div>`
+      : `<div class="muted ui-mt-1">${esc(st.downshiftQuote.block)}</div>`;
+  }
+  return `<div class="ui-mt-3"><strong>Work patterns</strong> <span class="muted">Second job, sabbatical, part-time hours. ${esc(st.line)}</span></div>${body}`;
 }
 
 export function renderJobActionsHtml(S, job) {
@@ -131,6 +189,7 @@ export function renderJobActionsHtml(S, job) {
     </div>
     <div class="muted ui-mt-1">• <strong>5 days’ vacation:</strong> ${esc(act.leave.vacation5)}<br>• <strong>10 days’ vacation:</strong> ${esc(act.leave.vacation10)}<br>• <strong>Sick leave:</strong> ${esc(act.leave.sick)}<br>• <strong>Parental leave:</strong> ${esc(act.leave.parental)}<br>• <strong>Unpaid leave:</strong> ${esc(act.leave.unpaid)}</div>
     ${act.leaveLog.length ? `<div class="muted ui-mt-1">Recent leave: ${act.leaveLog.map(l => `${esc(l.kind)} ${l.days}d, ${l.approved ? 'approved' : 'refused'} (${esc(l.reason || '')})`).join(' · ')}</div>` : ''}
+    ${renderWorkPatternsHtml(S)}
 
     <div class="ui-mt-3"><strong>People at work</strong> <span class="muted"></span></div>
     ${act.people.map(p => `
