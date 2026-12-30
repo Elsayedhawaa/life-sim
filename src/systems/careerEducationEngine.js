@@ -28,7 +28,8 @@ import {canonicalUniversityId,canonicalUniversityName,universitySectorLabel,univ
 import { presentAbroadDestinations, studyAbroadOpen, restoreAbroadDecision } from './studyAbroadScenes.js';
 import { stageSchoolFits, schoolGenderFits, normalizeLanguages } from '../core/stateTruth.js';
 import { familyCoversUniversity,chargeFamilyEducation,recordEducationFeeCharge,heldScholarshipLive,settleLoanOnWithdrawal,reviewScholarshipRenewal } from './educationFunding.js';
-import { narrativeLoanQuote,studentLoanOpen,enrolmentKey,studentLoanMonthlyPayment } from './narrativeLoans.js';
+import { narrativeLoanQuote,studentLoanOpen,enrolmentKey } from './narrativeLoans.js';
+import { studentLoanTermsWords, refreshStudentLoanPayment } from './studentLoanRepayment.js';
 import { rand, randInt, pick, chance, clamp } from '../core/rng.js';
 import { nextId, recordJournal, recordJournalCapped, walletMove, moveBalance, queueScene, clearScenesByKey, ensureExtendedState, studentDefermentLapsed, privateHealthCoverActive } from '../core/schema.js';
 import { isInJail, recordInterviewPenalty, recordJobBar } from './jail.js';
@@ -996,7 +997,7 @@ export function universityAffordability(S, uni,majorId=null) {
   }
   paths.push('A full scholarship, see Named Scholarships below; winning one pays university fees in full.');
   paths.push(studentLoanOpen(S)
-    ? `An estimated student loan can cover the degree at 6% a year; payments and interest wait while you are enrolled in that degree, then 60 monthly payments; one student loan at a time.`
+    ? `An estimated student loan can cover the degree. ${studentLoanTermsWords(S)} Payments and interest wait while you are enrolled in that degree; one student loan at a time.`
     : `There is no student-loan product in ${countryNameInSentence(S.country)} in ${S.year}, so a loan cannot cover these fees.`);
   paths.push('Work for a year first, save, then reapply.');
   if (cash >= annualTuition) {
@@ -1456,8 +1457,8 @@ export function applyToUniversity(S, uniId, majorId,funding='auto') {
   if(loanPaysTuition){
     if(heldPct>0){edu.university.scholarshipPct=heldPct;
       recordEducationFeeCharge(S,{amount:Math.round(annualTuition*heldPct),payer:'scholarship',institution:uni.name,period:`university year ${S.year}`});}
-    S.money.loans.push({...loanQuote,id:nextId(S,'narrloan'),label:'Student loan, 6% annual (estimated)',country:S.country,narrativeKind:'student',missedMonths:0,deferredFor:enrolmentKey(edu.university),loanStartElapsed:0});
-    recordJournal(S,`You took a student loan of ${formatMoney(loanPrincipal,S.country)} for ${uni.name}: 6% a year, payments and interest wait while you are enrolled in this degree, then 60 monthly payments.`,'money');
+    S.money.loans.push({...loanQuote,id:nextId(S,'narrloan'),label:loanQuote.label,country:S.country,narrativeKind:'student',missedMonths:0,deferredFor:enrolmentKey(edu.university),loanStartElapsed:0});
+    recordJournal(S,`You took a modelled student loan of ${formatMoney(loanPrincipal,S.country)} for ${uni.name}. ${studentLoanTermsWords(S)} Payments and interest wait while you are enrolled in this degree.`,'money');
   }
   if(familyPaysTuition){edu.university.familyMonthsRemaining=12;edu.university.familyPaidTotal=annualTuition;
     recordEducationFeeCharge(S, { amount: annualTuition, payer: 'family', institution: uni.name, period: `university year ${S.year}` });}
@@ -1551,7 +1552,7 @@ export function tickUniversityAndConscriptionMonthly(S) {
           const loan=(S.money.loans||[]).find(l=>l.narrativeKind==='student'&&l.deferredFor===enrolmentKey(activeUni));
           if(loan){
             const extra=Math.round(convertCurrency((Number(activeUni.annualTuition)||0)*(1-(activeUni.scholarshipPct||0)),activeUni.country||S.country,loan.country||S.country,S.year));
-            if(extra>0){loan.balance+=extra;loan.amount=(loan.amount||0)+extra;loan.monthlyPayment=studentLoanMonthlyPayment(loan.balance);
+            if(extra>0){loan.balance+=extra;loan.amount=(loan.amount||0)+extra;refreshStudentLoanPayment(S,loan);
               loanNote=` The repeated year's fees (${formatMoney(extra,loan.country||S.country)}) were added to your student loan.`;}
           }
         }

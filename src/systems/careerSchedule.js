@@ -10,3 +10,8 @@ export function careerHours(S,mode=S.career?.job?.workMode||'normal'){if(!S.care
    monthsAtFirm carries only monthsInRole, which is then the best record. */
 export function firmTenureMonths(job){if(!job)return 0;return Math.max(0,Number(job.monthsAtFirm)||0,Number(job.monthsInRole)||0);}
 export function firmYearsService(job){return Math.floor(firmTenureMonths(job)/12);}
+/* Weak30-C: the standing second job's hours, read raw so the hours
+   ledger (businessCapacity) and the owner (workPatterns) share one
+   figure with no import cycle. Paused on sabbatical and family
+   leave, when the second job neither pays nor takes hours. */
+export function secondJobHoursFor(S){const sj=S?.workPatterns?.secondJob;if(!sj||typeof sj!=='object')return 0;if(S.workPatterns.sabbatical||S.familyBenefits?.leave)return 0;const h=Number(sj.hoursPerWeek);return Number.isFinite(h)&&h>0?h:0;}

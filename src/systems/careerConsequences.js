@@ -1,6 +1,7 @@
 import { monthIndex as monthIndexOfYearMonth, stateMonthIndexOrZero } from '../core/monthIndex.js';
 import { egyptHouseholdFor } from '../data/economy.js';
 import { jobProtectedByLeave } from './parentalLeave.js';
+import { sabbaticalJobHeld } from './workPatterns.js'; /* Weak30-C */
 import { recordRedundancy } from './deedRecords.js';
 /* ============================================================================
    World Life 2.0 — v2.18 Worker 2: Career consequences (spec §3).
@@ -302,6 +303,9 @@ export function makeRedundant(S, opts = {}) {
   /* Weak26-A: job protection on family leave is real in the engine,
      not only on the card. */
   if (jobProtectedByLeave(S)) return { ok: false, msg: 'Your job is protected while family leave runs (modelled). You cannot be made redundant in that time.' };
+  /* Weak30-C: a sabbatical holds the job for its modelled months;
+     past them the job is at risk and this road opens again. */
+  if (sabbaticalJobHeld(S)) return { ok: false, msg: 'Your job is held while your sabbatical runs (modelled). You cannot be made redundant in the held months.' };
   ensureCareerConsequenceState(S);
   const job = S?.career?.job;
   if (!S?.career?.employed || !job) return { ok: false, msg: 'You are not employed.' };

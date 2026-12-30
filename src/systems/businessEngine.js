@@ -1871,7 +1871,7 @@ export function computeWorkload(S) {
     ownerRunCount += 1;
   }
   return {
-    jobHours, businessHours, totalHours,
+    jobHours, businessHours, secondJobHours: cap.secondJobHours || 0, totalHours,
     stretched: totalHours > BUSINESS_STRETCHED_HOURS,
     partTimeWithJob: jobHours > 0 && (S.career.businesses || []).some(b => !b.manager && b.ownerManaged !== false && b.mode === 'part_time'),
     ownerRunCount,
@@ -1933,7 +1933,10 @@ export function applyWorkloadMonth(S) {
       S.career._stretchedNoted = true;
       /* Weak18-E: a long job alone is stretched too, and the line must
          not invent businesses the player does not run. */
-      const load = w.businessHours > 0 && w.jobHours > 0
+      const load = w.secondJobHours > 0 && w.businessHours > 0
+        ? 'across your job, your second job and the businesses you run yourself'
+        : w.secondJobHours > 0 ? 'across your job and your second job'
+        : w.businessHours > 0 && w.jobHours > 0
         ? 'across your job and the businesses you run yourself'
         : w.businessHours > 0 ? 'running your businesses yourself' : 'at your job';
       recordJournal(S, `You are stretched thin: ${w.totalHours} hours a week ${load}, over the 50-hour line. Stress rises each month until the load drops.`, 'work');

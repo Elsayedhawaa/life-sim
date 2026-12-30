@@ -1,5 +1,6 @@
 import { egyptHouseholdFor } from '../data/economy.js';
 import { leaveQuote, startFamilyLeave, onFamilyLeave } from './parentalLeave.js';
+import { onSabbatical } from './workPatterns.js'; /* Weak30-C */
 import{careerHours,partTimeJob,firmYearsService}from'./careerSchedule.js';
 /* ============================================================================
    World Life 2.0 — Career actions (v2.8 §3)
@@ -750,6 +751,7 @@ export function requestLeave(S, kindKey) {
   if(def.kind==='sick'&&st.sickLeavePeriod===period)return {ok:false,msg:'You already took the sick-leave allowance this month.'};
   if(def.kind==='unpaid'&&st.unpaidLeavePeriod===period)return {ok:false,msg:'You already took this unpaid-leave block this month.'};
   if(def.kind!=='parental'&&onFamilyLeave(S))return {ok:false,msg:'You are on family leave. Sick, vacation and unpaid leave do not run on top of it, and leave pay never doubles with sick pay (modelled).'};
+  if(onSabbatical(S))return {ok:false,msg:'You are on a sabbatical. Sick, vacation, unpaid and family leave do not run on top of it (modelled). Come back from the break first.'};
   const { boss, bossRespect, score } = bossScore(S);
   const bossName = boss ? boss.firstName : 'Management';
   const log = (approved, reason) => {
