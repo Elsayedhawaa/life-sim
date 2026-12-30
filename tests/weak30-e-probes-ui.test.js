@@ -86,9 +86,11 @@ const { getHousingFor } = await import('../src/data/institutions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3621, `3621 balance probes (3517 base + 104 weak30-e), got ${probes.length}`);
+assert.equal(probes.length, 3725 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */, `3725 balance probes (3621 through weak30-e + 104 weak31-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
+  /* Weak31-on-weak30 repin 2026-12-30: measured again exact 2
+     cafe reds (3725 probes, 3723 pass), bands untouched. */
   /* Exact 2 named cafe reds on landed weak29 main (91bbc8bd):
      the weak29 landing VAT fix (remittance is collected tax,
      not a trading cost) cleared the 26 stack reds and the 3
@@ -98,7 +100,7 @@ const EXPECTED_FAILS = [
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 2 named cafe reds fail; failing: ${JSON.stringify(failing)}`);
+  `only the exact 2 named cafe reds fail; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'kin-gift-settled', 'kin-loan-settled',
@@ -119,8 +121,8 @@ assert.equal(leaf.renderRoomDetailCardHtml({}), '', 'no room detail, no card');
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { renderRoomDetailCardHtml } from './roomDetailCard.js';"),
   'views.js imports the room detail card back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8968,
-  'views.js is 8968 lines integrated on weak29 main (8969 base, roomDetailCard leaf out, weak30-a/b/c/d panel wiring in)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9034 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */,
+  'views.js is 9034 lines integrated (weak31-on-weak30 repin 2026-12-30, measured)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -376,7 +378,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2820, `${2820} renders swept, got ${renders}`);
-assert.equal(buttons, 92307 /* weak30-on-main repin 2026-12-30: 92329 -> 92307 measured, weak30 rendered controls */, `${92307} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 93592 /* weak31-on-weak30 repin 2026-12-30: 92307 -> 93592 measured, weak31 rendered controls */ /* weak30-on-main repin 2026-12-30: 92329 -> 92307 measured, weak30 rendered controls */, `${93592} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1814, `${1814} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -416,8 +418,8 @@ assert.equal(inputs, 1814, `${1814} inputs inspected, got ${inputs}`);
     'a string unit list loads as a single home');
 }
 
-console.log(`weak30-e probes/ui: 3621 balance probes (104 weak30-e family money, student loans, work patterns, property tenure), `
-  + `${probes.filter(p => p.pass).length} pass, 2 named cafe reds; `
+console.log(`weak30-e probes/ui: 3725 balance probes (104 weak30-e family money, student loans, work patterns, property tenure), `
+  + `${probes.filter(p => p.pass).length} pass, exact 2 named cafe reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain, residuals, teen and dead lives in every balance country, era/age/wealth grid, ${SHAPES.length} nested old-save shapes, every tab; `
-  + `roomDetailCard leaf by identity, views.js 8968 lines integrated.`);
+  + `roomDetailCard leaf by identity, views.js 9034 lines integrated.`);

@@ -70,8 +70,10 @@ const turnResult = await import('../src/ui/turnResult.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3621 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2250 base + 96 weak18-e), got ${probes.length}`);
+assert.equal(probes.length, 3725 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */ /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `3725 balance probes (3621 through weak30-e + 104 weak31-e), got ${probes.length}`);
 const EXPECTED_FAILS = [
+  /* Weak31-on-weak30 repin 2026-12-30: measured again exact 2
+     cafe reds (3725 probes, 3723 pass), bands untouched. */
   /* Weak29-on-main repin 2026-12-30: VAT remittance fix restores
      pre-VAT economics; measured failing exactly the 2 named cafe
      reds (3517 probes, 3515 pass), bands untouched. */
@@ -80,7 +82,7 @@ const EXPECTED_FAILS = [
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 2 named cafe reds fail (weak29-on-main measured after VAT fix); failing: ${JSON.stringify(failing)}`);
+  `only the exact 2 named cafe reds fail; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'copy-death-disease-labels', 'copy-relation-labels',
@@ -217,7 +219,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1140, `1140 renders swept, got ${renders}`);
-assert.equal(buttons, 45679 /* weak30-on-main repin 2026-12-30: 44369 -> 45679 measured, weak30 rendered controls */ /* weak29-on-main repin 2026-12-30: 43913 -> 44369 measured, weak29 rendered controls */ /* weak28-on-main repin 2026-12-29: 43684 -> 43913 measured, weak28 rendered controls */ /* weak27-on-main repin 2026-12-29: 43111 -> 43684 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 41795 -> 43111 measured, weak26 rendered controls */ /* weak23-on-main repin: 41312 -> 41795 measured */ /* weak22-on-main repin: 41238 -> 41312 measured */ /* weak20-on-main repin: 40560 -> 41238 measured, weak20 rendered controls */ /* weak19-on-main repin: 40379 -> 40560 measured, +181 weak19 rendered controls in this sweep */, `43684 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 46613 /* weak31-on-weak30 repin 2026-12-30: 45679 -> 46613 measured, weak31 rendered controls */ /* weak30-on-main repin 2026-12-30: 44369 -> 45679 measured, weak30 rendered controls */ /* weak29-on-main repin 2026-12-30: 43913 -> 44369 measured, weak29 rendered controls */ /* weak28-on-main repin 2026-12-29: 43684 -> 43913 measured, weak28 rendered controls */ /* weak27-on-main repin 2026-12-29: 43111 -> 43684 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 41795 -> 43111 measured, weak26 rendered controls */ /* weak23-on-main repin: 41312 -> 41795 measured */ /* weak22-on-main repin: 41238 -> 41312 measured */ /* weak20-on-main repin: 40560 -> 41238 measured, weak20 rendered controls */ /* weak19-on-main repin: 40379 -> 40560 measured, +181 weak19 rendered controls in this sweep */, `46613 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 862, `862 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -259,7 +261,7 @@ assert.equal(mortality.diseaseInSentence('Heart Disease'), 'heart disease', 'ord
   assert.ok(poorSummer && !/chalet/.test(poorSummer.choices.map(c => c.label).join(' ')), 'poor summer keeps its own offers');
 }
 
-console.log(`weak18-e probes/ui: 2570 balance probes (96 weak18-e copy, stretched, housing, residue, launch, rich childhood), `
-  + `${probes.filter(p => p.pass).length} pass, 2 named cafe reds (sau leverage -0.145x, deu cafe-exit -0.48/yr; not absorbed); `
+console.log(`weak18-e probes/ui: 3725 balance probes (96 weak18-e copy, stretched, housing, residue, launch, rich childhood), `
+  + `${probes.filter(p => p.pass).length} pass, exact 2 named cafe reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain lives in every balance country, 30 nested old-save shapes, every tab.`);

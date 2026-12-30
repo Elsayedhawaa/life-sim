@@ -77,9 +77,11 @@ const dec = await import('../src/systems/businessDecisions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3621 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (2458 base + 112 weak20-e), got ${probes.length}`);
+assert.equal(probes.length, 3725 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */ /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `3725 balance probes (3621 through weak30-e + 104 weak31-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
+  /* Weak31-on-weak30 repin 2026-12-30: measured again exact 2
+     cafe reds (3725 probes, 3723 pass), bands untouched. */
   /* Weak29-on-main repin 2026-12-30: VAT remittance fix restores
      pre-VAT economics; measured failing exactly the 2 named cafe
      reds (3517 probes, 3515 pass), bands untouched. */
@@ -88,7 +90,7 @@ const EXPECTED_FAILS = [
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 2 named cafe reds fail (weak29-on-main measured after VAT fix); failing: ${JSON.stringify(failing)}`);
+  `only the exact 2 named cafe reds fail; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'insurance-tier-ladder-settled', 'insurance-held-month-settled',
@@ -111,8 +113,8 @@ assert.equal(leaf.homeNameFor({ housing: { currentHomeName: 'Family Home', evict
   'Family Home (After Forcing out)', 'leaf adds the suffix only from the record');
 assert.ok(!/^import/m.test(fs.readFileSync(path.join(ROOT, 'src/ui/homeWording.js'), 'utf8')),
   'homeWording leaf imports nothing');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8968 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: 8946 -> 8969 measured, wc -l views.js (8963 pre-cards-fold, +6) */ /* weak28-on-main repin 2026-12-29: 8926 -> 8946 wc -l measured, weak28 cards/imports in, vitalBar leaf out */ /* weak27-on-main repin 2026-12-29: 8842 -> 8926 wc -l measured */ /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8550 -> 8529 measured */ /* weak23-on-main repin: 8551 -> 8550 measured */ /* weak22-on-main repin: 8517 -> 8551 measured */,
-  'views.js is 8529 lines after weak23 (wc -l measured)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9034 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */ /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: 8946 -> 8969 measured, wc -l views.js (8963 pre-cards-fold, +6) */ /* weak28-on-main repin 2026-12-29: 8926 -> 8946 wc -l measured, weak28 cards/imports in, vitalBar leaf out */ /* weak27-on-main repin 2026-12-29: 8842 -> 8926 wc -l measured */ /* weak26-on-main repin 2026-12-29: wc -l views.js 8842 measured on fdc988d6 base (weak25 markets fold +18 over prep) */ /* weak24-on-main repin: 8550 -> 8529 measured */ /* weak23-on-main repin: 8551 -> 8550 measured */ /* weak22-on-main repin: 8517 -> 8551 measured */,
+  'views.js is 9034 lines integrated (weak31-on-weak30 repin 2026-12-30, measured)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -274,7 +276,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 1380, `1380 renders swept, got ${renders}`);
-assert.equal(buttons, 57968 /* weak30-on-main repin 2026-12-30: 56679 -> 57968 measured, weak30 rendered controls */ /* weak29-on-main repin 2026-12-30: 55848 -> 56679 measured, weak29 rendered controls */ /* weak28-on-main repin 2026-12-29: 55540 -> 55848 measured, weak28 rendered controls */ /* weak27-on-main repin 2026-12-29: 54765 -> 55540 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 52872 -> 54765 measured, weak26 rendered controls */ /* weak23-on-main repin: 52289 -> 52872 measured */ /* weak22-on-main repin: 52382 -> 52289 measured */, `56679 buttons inspected, got ${buttons}`);
+assert.equal(buttons, 58739 /* weak31-on-weak30 repin 2026-12-30: 57968 -> 58739 measured, weak31 rendered controls */ /* weak30-on-main repin 2026-12-30: 56679 -> 57968 measured, weak30 rendered controls */ /* weak29-on-main repin 2026-12-30: 55848 -> 56679 measured, weak29 rendered controls */ /* weak28-on-main repin 2026-12-29: 55540 -> 55848 measured, weak28 rendered controls */ /* weak27-on-main repin 2026-12-29: 54765 -> 55540 measured, weak27 rendered controls */ /* weak26-on-main repin 2026-12-29: 52872 -> 54765 measured, weak26 rendered controls */ /* weak23-on-main repin: 52289 -> 52872 measured */ /* weak22-on-main repin: 52382 -> 52289 measured */, `58739 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1030, `1030 inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -302,8 +304,8 @@ assert.equal(inputs, 1030, `1030 inputs inspected, got ${inputs}`);
   assert.ok(Number.isFinite(D.money.cash), 'string crash, ledger and decision records settle');
 }
 
-console.log(`weak20-e probes/ui: 2570 balance probes (112 weak20-e insurance, transport, trades, eldercare), `
-  + `${probes.filter(p => p.pass).length} pass, 27 named reds (pre-existing stack); `
+console.log(`weak20-e probes/ui: 3725 balance probes (112 weak20-e insurance, transport, trades, eldercare), `
+  + `${probes.filter(p => p.pass).length} pass, exact 2 named cafe reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain and elder lives in every balance country, 30 nested old-save shapes, every tab; `
   + `homeWording leaf by identity, views.js 8509 -> 8510 integrated lines.`);

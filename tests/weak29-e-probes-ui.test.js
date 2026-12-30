@@ -95,9 +95,11 @@ const { V1_CREDIT_CARDS } = await import('../src/data/megaFinanceAndMarkets.js')
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3621 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */ , `3621 balance probes (3413 base + 104 weak29-e), got ${probes.length}`);
+assert.equal(probes.length, 3725 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */ /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */ , `3725 balance probes (3621 through weak30-e + 104 weak31-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
+  /* Weak31-on-weak30 repin 2026-12-30: measured again exact 2
+     cafe reds (3725 probes, 3723 pass), bands untouched. */
   /* Weak29-on-main repin 2026-12-30: VAT remittance fix restores
      pre-VAT economics; measured failing exactly the 2 named cafe
      reds (3517 probes, 3515 pass), bands untouched. */
@@ -106,7 +108,7 @@ const EXPECTED_FAILS = [
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the 2 named cafe reds fail (weak29-on-main measured after VAT fix); failing: ${JSON.stringify(failing)}`);
+  `only the exact 2 named cafe reds fail; failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'tax-payroll-settled', 'business-tax-settled',
@@ -126,8 +128,8 @@ assert.ok(!bar.includes('<b>Kids</b>'), 'the subtab label is escaped');
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { renderSubtabs } from './subtabBar.js';"),
   'views.js imports the subtab bar back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 8968 /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: wc -l views.js 8969 measured, cards fold +6 */,
-  'views.js is 8968 lines integrated (8946 on weak28-live main, subtabBar leaf out, weak29 A-D panels and cards fold in; measured 2026-12-30)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9034 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */ /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: wc -l views.js 8969 measured, cards fold +6 */,
+  'views.js is 9034 lines integrated (weak31-on-weak30 repin 2026-12-30, measured)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -332,7 +334,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2730, `${2730} renders swept, got ${renders}`);
-assert.equal(buttons, 89512 /* weak30-on-main repin 2026-12-30: 87730 -> 89512 measured, weak30 rendered controls */, `${89512} buttons inspected integrated (86827 on the E slice, +903 weak29 A-D controls across the sweep states), got ${buttons}`);
+assert.equal(buttons, 90694 /* weak31-on-weak30 repin 2026-12-30: 89512 -> 90694 measured, weak31 rendered controls */ /* weak30-on-main repin 2026-12-30: 87730 -> 89512 measured, weak30 rendered controls */, `${90694} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1625, `${1625} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -359,8 +361,8 @@ assert.equal(inputs, 1625, `${1625} inputs inspected, got ${inputs}`);
   assert.equal(S.career.employed, false, 'a bare job entry loads as not employed');
 }
 
-console.log(`weak29-e probes/ui: 3621 balance probes (104 weak29-e tax, household contracts, protection, credit), `
-  + `${probes.filter(p => p.pass).length} pass, 2 named cafe reds; `
+console.log(`weak29-e probes/ui: 3725 balance probes (104 weak29-e tax, household contracts, protection, credit), `
+  + `${probes.filter(p => p.pass).length} pass, exact 2 named cafe reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain, residuals, teen and dead lives in every balance country, era/age/wealth grid, ${SHAPES.length} nested old-save shapes, every tab; `
-  + `subtabBar leaf by identity, views.js 8968 lines integrated.`);
+  + `subtabBar leaf by identity, views.js 9034 lines integrated.`);
