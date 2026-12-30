@@ -35,8 +35,8 @@ import { formatMoney } from '../data/countries.js';
    Sweden) pay none here either; Switzerland is cantonal and direct
    heirs are exempt in most cantons, modelled as none. */
 const ESTATE_TAX_MODEL = {
-  gbr: { allowance: 325000, brackets: [[Infinity, 0.40]], label: 'UK inheritance tax, modelled: 40% above a 325,000 pound band, scaled to the era' },
-  usa: { allowance: 13990000, brackets: [[Infinity, 0.40]], label: 'US federal estate tax, modelled: 40% above a 13,990,000 dollar exemption, scaled to the era (state taxes not modelled)' },
+  gbr: { allowance: 325000, brackets: [[Infinity, 0.40]], label: 'UK inheritance tax, modelled: 40% above a 325,000 pound nil-rate band plus a residence band where the home passes to children, spouse and charity exempt, 36% where at least a tenth goes to charity, scaled to the era' },
+  usa: { allowance: 13990000, brackets: [[Infinity, 0.40]], label: 'US estate tax, modelled: federal 40% above a 13,990,000 dollar exemption plus a modelled state tax of 10% above 1,000,000 dollars, spouse and charity exempt, scaled to the era' },
   deu: { allowance: 400000, brackets: [[75000, 0.07], [300000, 0.11], [600000, 0.15], [6000000, 0.19], [13000000, 0.23], [26000000, 0.27], [Infinity, 0.30]], label: 'German inheritance tax, modelled: class-I brackets of 7-30% above a 400,000 euro allowance, scaled to the era' },
   jpn: { allowance: 36000000, brackets: [[10000000, 0.10], [30000000, 0.15], [50000000, 0.20], [100000000, 0.30], [200000000, 0.40], [300000000, 0.45], [600000000, 0.50], [Infinity, 0.55]], label: 'Japanese inheritance tax, modelled: 10-55% brackets above a 36,000,000 yen basic deduction (one statutory heir), scaled to the era' },
   fra: { allowance: 100000, brackets: [[8072, 0.05], [12109, 0.10], [15932, 0.15], [552324, 0.20], [902838, 0.30], [1805677, 0.40], [Infinity, 0.45]], label: 'French inheritance tax, modelled: direct-line brackets of 5-45% above a 100,000 euro allowance, scaled to the era' },
@@ -79,6 +79,119 @@ export function estateTaxLocal(country, taxableAfterCharity, year) {
   return Math.round(tax);
 }
 
+
+/* Weak31-D: the settlement tax, in full. estateTaxLocal above stays the
+   bare schedule (its old readers keep their figures); this is the one
+   the player's estate record charges, so the reliefs a real estate
+   would claim are in the money, not only in the words:
+   - spouse exemption: the share passing to a spouse is exempt where
+     the modelled system exempts it (UK, USA and France in full;
+     Japan modelled at half, its spouse deduction simplified);
+   - charity exemption: the charity bequest is already out of the
+     taxable base before this is called, and is named, never taxed;
+   - UK residence band: from 2017, up to an era-scaled 175,000 pounds
+     of the home where it passes to children, tapered away over an
+     era-scaled 2,000,000 pound estate;
+   - UK charity rate: 36% instead of 40% where at least a tenth of
+     the net estate goes to charity (modelled baseline);
+   - USA state tax: a modelled 10% above an era-scaled 1,000,000
+     dollar state exemption, beside the federal tax (some states
+     charge none and some charge more; one modelled line);
+   - business and agricultural relief, modelled per country below.
+     The UK relief is whole before 2026 and, from 2026, whole on the
+     first era-scaled 1,000,000 pounds of qualifying value and half
+     above it (modelled reform shape).
+   Egypt, Saudi Arabia and the UAE have no estate tax and say so
+   plainly; the other no-tax countries keep their existing lines.
+   Tax is struck once, on the base handed in, before shares. */
+const ESTATE_RELIEF_MODEL = {
+  gbr: { spouseExempt: 1, business: 1, agricultural: 1 },
+  usa: { spouseExempt: 1, business: 0, agricultural: 0 },
+  deu: { spouseExempt: 0, business: 0.85, agricultural: 0.85 },
+  fra: { spouseExempt: 1, business: 0.75, agricultural: 0.75 },
+  nld: { spouseExempt: 0, business: 0.83, agricultural: 0.83 },
+  ita: { spouseExempt: 0, business: 1, agricultural: 0.5 },
+  jpn: { spouseExempt: 0.5, business: 0, agricultural: 0 },
+  bra: { spouseExempt: 0, business: 0, agricultural: 0 },
+  tur: { spouseExempt: 0, business: 0, agricultural: 0 },
+};
+export function estateTaxDetail(country, opts = {}) {
+  const year = Number(opts.year) || 2025;
+  const base = Math.max(0, Math.round(Number(opts.taxableEstate) || 0));
+  const charity = Math.max(0, Math.round(Number(opts.charity) || 0));
+  const model = ESTATE_TAX_MODEL[country];
+  const money = (v) => formatMoney(Math.round(v), country);
+  if (!model) {
+    return { tax: 0, nationalTax: 0, stateTax: 0, allowance: 0, residenceBand: 0,
+      spouseExempt: 0, charityExempt: charity, businessRelief: 0, agriculturalRelief: 0,
+      taxableAfterReliefs: 0, rate: 0, charityRateApplied: false, basis: 'modelled',
+      label: estateTaxLabel(country),
+      lines: [`${estateTaxLabel(country).replace(/^./, c => c.toUpperCase())}.`] };
+  }
+  const relief = ESTATE_RELIEF_MODEL[country] || { spouseExempt: 0, business: 0, agricultural: 0 };
+  const spouseFraction = Math.max(0, Math.min(1, Number(opts.spouseFraction) || 0));
+  const spouseExempt = Math.min(base, Math.round(base * spouseFraction * relief.spouseExempt));
+  const businessValue = Math.max(0, Math.round(Number(opts.businessValue) || 0));
+  const agriculturalValue = Math.max(0, Math.round(Number(opts.agriculturalValue) || 0));
+  let businessRelief = Math.round(businessValue * relief.business);
+  let agriculturalRelief = Math.round(agriculturalValue * relief.agricultural);
+  if (country === 'gbr' && year >= 2026) {
+    const cap = eraLocalCost(1000000, country, year);
+    const qualifying = businessValue + agriculturalValue;
+    const relieved = Math.min(qualifying, cap) + Math.round(Math.max(0, qualifying - cap) / 2);
+    const total = businessRelief + agriculturalRelief;
+    if (total > relieved && total > 0) {
+      businessRelief = Math.round(businessRelief * relieved / total);
+      agriculturalRelief = relieved - businessRelief;
+    }
+  }
+  const afterReliefs = Math.max(0, base - spouseExempt - businessRelief - agriculturalRelief);
+  const allowance = model.allowance > 0 ? eraLocalCost(model.allowance, country, year) : 0;
+  let residenceBand = 0;
+  if (country === 'gbr' && year >= 2017 && opts.residenceToDescendants) {
+    const home = Math.max(0, Math.round(Number(opts.residenceValue) || 0));
+    residenceBand = Math.min(home, eraLocalCost(175000, country, year));
+    const taperFrom = eraLocalCost(2000000, country, year);
+    if (base + charity > taperFrom) {
+      residenceBand = Math.max(0, residenceBand - Math.round((base + charity - taperFrom) / 2));
+    }
+  }
+  let rest = Math.max(0, afterReliefs - allowance - residenceBand);
+  const netEstate = Math.max(0, Math.round(Number(opts.netEstate) || (base + charity)));
+  const charityRateApplied = country === 'gbr' && charity > 0 && netEstate > 0
+    && charity >= Math.round(netEstate * 0.10);
+  let nationalTax = 0, floor = 0, topRate = 0;
+  for (const [cap2026, rate0] of model.brackets) {
+    const rate = charityRateApplied && rate0 === 0.40 ? 0.36 : rate0;
+    const cap = cap2026 === Infinity ? Infinity : eraLocalCost(cap2026, country, year);
+    const slice = Math.min(rest, Math.max(0, cap - floor));
+    if (slice > 0) topRate = rate;
+    nationalTax += slice * rate;
+    rest -= slice;
+    floor = cap;
+    if (rest <= 0) break;
+  }
+  nationalTax = Math.round(nationalTax);
+  let stateTax = 0;
+  if (country === 'usa') {
+    const stateExemption = eraLocalCost(1000000, country, year);
+    stateTax = Math.round(Math.max(0, afterReliefs - stateExemption) * 0.10);
+  }
+  const lines = [];
+  if (spouseExempt > 0) lines.push(`The spouse share of ${money(spouseExempt)} is exempt from estate tax (modelled).`);
+  if (charity > 0) lines.push('The charity bequest is exempt and is not taxed (modelled).');
+  if (businessRelief > 0) lines.push(`Business relief takes ${money(businessRelief)} of the business value out of the taxable estate (modelled).`);
+  if (agriculturalRelief > 0) lines.push(`Agricultural relief takes ${money(agriculturalRelief)} of the farm or land value out of the taxable estate (modelled).`);
+  if (residenceBand > 0) lines.push(`The residence band covers ${money(residenceBand)} of the home passing to children (modelled).`);
+  if (allowance > 0) lines.push(`The tax-free allowance is ${money(allowance)} (modelled, scaled to the era).`);
+  if (charityRateApplied) lines.push('At least a tenth of the net estate goes to charity, so the modelled UK rate is 36%, not 40%.');
+  if (stateTax > 0) lines.push(`Modelled state estate tax is ${money(stateTax)}, beside the federal tax.`);
+  return { tax: nationalTax + stateTax, nationalTax, stateTax, allowance, residenceBand,
+    spouseExempt, charityExempt: charity, businessRelief, agriculturalRelief,
+    taxableAfterReliefs: afterReliefs, rate: topRate, charityRateApplied,
+    basis: 'modelled', label: model.label, lines };
+}
+
 /* Weak21-D: modelled gift lookback. Gifts in the seven years before
    death are added back to the taxable estate with a taper (full
    inside three years, then 80/60/40/20%), the shape of the UK
@@ -90,7 +203,7 @@ export function estateTaxLocal(country, taxableAfterCharity, year) {
    lines to name. Old saves have no gift record and read as none. */
 export function giftLookback(S) {
   const now = (Number(S?.year) || 0) * 12 + (Number(S?.month) || 1);
-  let taxable = 0; const advances = {};
+  let taxable = 0; const advances = {}; const giftLines = [];
   for (const g of S?.money?.giftsGiven || []) {
     const amount = Math.max(0, Math.round(Number(g?.amount) || 0));
     if (!amount) continue;
@@ -99,11 +212,20 @@ export function giftLookback(S) {
     const monthsAgo = now - ((Number(g.year) || 0) * 12 + (Number(g.month) || 1));
     if (monthsAgo >= 0 && monthsAgo < 84) {
       const taper = monthsAgo < 36 ? 1 : monthsAgo < 48 ? 0.8 : monthsAgo < 60 ? 0.6 : monthsAgo < 72 ? 0.4 : 0.2;
-      taxable += Math.round(converted * taper);
+      const counted = Math.round(converted * taper);
+      taxable += counted;
+      /* Weak31-D: each recorded gift is named once with its taper, so
+         the lookback can be checked gift by gift. No gift record on an
+         old save means no line and no invented gift. */
+      const who = g.personId && S.people?.[g.personId]
+        ? (S.people[g.personId].fullName || S.people[g.personId].firstName) : 'a recorded gift';
+      giftLines.push({ personId: g.personId || null, amount: converted, monthsAgo,
+        taperPct: Math.round(taper * 100), counted,
+        words: `Gift to ${who} ${monthsAgo} month${monthsAgo === 1 ? '' : 's'} ago: ${converted.toLocaleString('en-US')} given, ${Math.round(taper * 100)}% counted after the modelled taper, ${counted.toLocaleString('en-US')} added back.` });
     }
     if (g.advance && g.personId) advances[g.personId] = (advances[g.personId] || 0) + converted;
   }
-  return { taxable, advances, basis: 'modelled',
+  return { taxable, advances, giftLines, basis: 'modelled',
     words: taxable > 0 ? `Gifts in the last seven years add ${taxable.toLocaleString('en-US')} back to the taxable estate after the modelled taper.` : 'No gifts in the last seven years are added back to the taxable estate (modelled lookback).' };
 }
 

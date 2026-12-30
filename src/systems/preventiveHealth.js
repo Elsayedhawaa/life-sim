@@ -33,6 +33,7 @@ import { getCountry, formatMoney } from '../data/countries.js';
 import { eraUsdCost } from '../data/economy.js';
 import { healthCoverShareFor } from './insuranceCompletion.js';
 import { isInJail } from './jail.js';
+import { careFundingLayer, careLayerWords } from './careFunding.js'; /* Weak31-B */
 
 const periodOf = S => (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -65,8 +66,11 @@ const feeWords = (S, q) => q.fee <= 0 ? 'free'
   : `${formatMoney(q.fee, S.country)}${q.publicShare > 0 ? ` after the public share (modelled)` : q.policyShare > 0 ? ' after your health cover (modelled)' : ' (modelled)'}`;
 
 export function ensurePrevention(S) {
-  if (!S.medical) S.medical = { conditions: [] };
-  if (!S.medical.prevention) {
+  if (!S.medical || typeof S.medical !== 'object') S.medical = { conditions: [] };
+  /* Weak31-E: a string prevention record on an old save is no
+     record; it loads as the absent record every reader handles,
+     instead of crashing the medical tab on its missing fields. */
+  if (!S.medical.prevention || typeof S.medical.prevention !== 'object') {
     const age = Number(S.player?.age) || 0;
     /* Senses on an old save start where age alone puts them, never at
        a young person's 100 and never invented worse than age says. */
@@ -84,6 +88,10 @@ export function ensurePrevention(S) {
       ltcPolicy: null, careSupport: null, lastTickPeriod: null
     };
   }
+  for (const key of ['vaccinations', 'screening', 'notifiedDue', 'exposure',
+    'compClaims', 'rehabDone', 'senses'])
+    if (!S.medical.prevention[key] || typeof S.medical.prevention[key] !== 'object')
+      S.medical.prevention[key] = {};
   return S.medical.prevention;
 }
 const adultLock = S => (S.player?.age ?? 0) < 18
@@ -512,10 +520,17 @@ export function careFundingSplit(S, grossMonthly) {
   const gross = Math.max(0, Math.round(Number(grossMonthly) || 0));
   const P = S.medical?.prevention;
   const stateShare = P?.careSupport?.share || 0;
-  const state = Math.round(gross * stateShare);
-  const policy = P?.ltcPolicy ? Math.round((gross - state) * 0.5) : 0;
-  const youPay = Math.max(0, gross - state - policy);
-  return { gross, state, policy, youPay, stateShare,
+  /* Weak31-B: means test / full funding / family top-up / deferred
+     charge layer over this split. The means assessment replaces the
+     claimed scheme share (never both), full funding pays the whole
+     price, and with none of them arranged the split is exactly the
+     weak27-D figure and words. */
+  const layer = careFundingLayer(S, gross, { schemeState: Math.round(gross * stateShare), hasPolicy: !!P?.ltcPolicy });
+  if (layer.active) return { gross, state: layer.state, policy: layer.policy, family: layer.family,
+    deferred: layer.deferred, youPay: layer.youPay, stateShare, chc: layer.chc, means: layer.means,
+    words: gross <= 0 ? '' : careLayerWords(S, gross, layer) };
+  const state = layer.state, policy = layer.policy, youPay = layer.youPay;
+  return { gross, state, policy, family: 0, deferred: 0, youPay, stateShare,
     words: gross <= 0 ? '' : state || policy
       ? `Of the ${formatMoney(gross, S.country)} care price, ${state ? `the state pays ${formatMoney(state, S.country)}` : ''}${state && policy ? ' and ' : ''}${policy ? `your long-term-care policy pays ${formatMoney(policy, S.country)}` : ''}; you pay ${formatMoney(youPay, S.country)} a month (modelled).`
       : `You pay the whole ${formatMoney(gross, S.country)} care price yourself (modelled); no state support is assessed and no long-term-care policy is running.` };

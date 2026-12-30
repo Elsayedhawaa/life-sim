@@ -149,6 +149,8 @@ export function setLifeInsurance(S, tierKey, beneficiaryId = null) {
     recordJournal(S, `Cancelled ${current.label.toLowerCase()} (modelled). No payout stands behind your family from it now.${note}`, 'money');
     return { ok: true, msg: `Life cover: off.${note}` };
   }
+  if (S.insurance.takafulFamily)
+    return { ok: false, msg: 'You already hold family takaful. Cancel it first: life cover and family takaful cannot both pay for the same death.' };
   const quote = lifeInsuranceQuote(S, tierKey);
   if (!quote) return { ok: false, msg: 'Unknown life cover level.' };
   if (current?.tier === tierKey && (!beneficiaryId || beneficiaryId === current.beneficiaryId))
@@ -181,7 +183,21 @@ export function setLifeInsurance(S, tierKey, beneficiaryId = null) {
    past 80 the cover has ended; a lapsed policy is no policy. */
 export function lifeInsurancePayout(S) {
   const p = lifePolicy(S);
-  if (!p) return null;
+  /* Weak31-A: family takaful pays through this same door when no
+     life policy stands (the two cannot be held together), with the
+     same waiting window returning contributions only. */
+  if (!p) {
+    const tk = S.insurance?.takafulFamily;
+    if (!tk || typeof tk !== 'object' || !LIFE_TIERS[tk.tier]) return null;
+    if ((Number(S.player?.age) || 0) > 80)
+      return { amount: 0, ended: true, beneficiary: null, reason: 'cover ended at 80', takaful: true };
+    const heldMonths = periodOf(S) - (Number(tk.sinceIdx) || periodOf(S));
+    const beneficiary = familyBeneficiary(S);
+    if (heldMonths < LIFE_WAITING_MONTHS)
+      return { amount: Math.max(0, Math.round(tk.contributionsPaid || 0)), premiumsOnly: true,
+        beneficiary, heldMonths, takaful: true };
+    return { amount: Math.round(tk.sumAssured), premiumsOnly: false, beneficiary, heldMonths, takaful: true };
+  }
   if ((Number(S.player?.age) || 0) > 80)
     return { amount: 0, ended: true, beneficiary: null, reason: 'cover ended at 80' };
   const heldMonths = periodOf(S) - (Number(p.sinceIdx) || periodOf(S));
@@ -198,12 +214,14 @@ export function settleLifeInsuranceAtDeath(S) {
   const pay = lifeInsurancePayout(S);
   if (!pay || !(pay.amount > 0)) return null;
   const ben = pay.beneficiary;
-  S.lifeInsurancePayout = { amount: pay.amount, premiumsOnly: !!pay.premiumsOnly,
+  S.lifeInsurancePayout = { amount: pay.amount, premiumsOnly: !!pay.premiumsOnly, takaful: !!pay.takaful,
     beneficiaryId: ben?.id || null, beneficiaryName: ben ? (ben.fullName || ben.firstName) : null,
     country: S.country, year: S.year, month: S.month, modelled: true };
+  const coverName = pay.takaful ? 'Family takaful' : 'Life insurance';
+  const backWords = pay.takaful ? 'contributions returned only because the cover was inside its first three months' : 'premiums returned only because the policy was inside its first three months';
   recordJournal(S, ben
-    ? `Life insurance (modelled) pays ${formatMoney(pay.amount, S.country)} to ${S.lifeInsurancePayout.beneficiaryName}${pay.premiumsOnly ? ', premiums returned only because the policy was inside its first three months' : ''}. It is the beneficiary's money, outside the estate the will divides.`
-    : `Life insurance (modelled) pays ${formatMoney(pay.amount, S.country)}${pay.premiumsOnly ? ', premiums returned only because the policy was inside its first three months' : ''}. No living beneficiary is recorded, so it falls into the estate.`, 'money');
+    ? `${coverName} (modelled) pays ${formatMoney(pay.amount, S.country)} to ${S.lifeInsurancePayout.beneficiaryName}${pay.premiumsOnly ? `, ${backWords}` : ''}. It is the beneficiary's money, outside the estate the will divides.`
+    : `${coverName} (modelled) pays ${formatMoney(pay.amount, S.country)}${pay.premiumsOnly ? `, ${backWords}` : ''}. No living beneficiary is recorded, so it falls into the estate.`, 'money');
   return S.lifeInsurancePayout;
 }
 

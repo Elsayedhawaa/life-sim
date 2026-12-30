@@ -34,6 +34,7 @@ import { SUBSCRIPTION_KINDS, contractMonthlyLocal, contractFrozen, contractOf, c
 import { lifePolicy, settleDisabilityBenefit, criticalPolicy, incomePolicy, petPolicy, settleCriticalIllness, settleIncomeProtection } from './insuranceCompletion.js';
 import { onFamilyLeave, settleFamilyBenefitsMonth } from './parentalLeave.js';
 import { onSabbatical, settleWorkPatternsMonth } from './workPatterns.js'; /* Weak30-C */
+import { settleProSportMonth, proSportFullTime } from './proSport.js'; /* Weak31-C */
 import { registerConsumerPurchase, accountsFrozen } from './consumerRights.js';
 import { tickDebtReliefMonth } from './debtReliefTravel.js';
 /* Weak17-D: reputation decay, sponsor pause and the council
@@ -108,6 +109,7 @@ import { isInJail } from './jail.js';
 import { tickUtilityArrearsMonthly, energyTariffFactor } from './utilityBills.js';
 import { stampDutyQuote, capitalGainsQuote, settleCapitalGain, recordSelfTaxMonth, tickSelfTax } from './taxDepth.js'; /* Weak29-A */
 import { ensureTenure, tenureServiceMonth, tickTenureAfterSettlement, mortgageLeaseQuote } from './propertyTenure.js'; /* Weak30-D */
+import { islamicHomeQuote, islamicHomePlan, islamicInstalmentDueNative, islamicOpen, islamicLockWords, takafulFamilyPolicy, takafulContributionFor, takafulMotorWords, tickIslamicFinanceMonth, convertIslamicOnMove, ensureIslamicFinance } from './islamicFinance.js'; /* Weak31-A */
 
 const LIFESTYLE_MULTS = {
   frugal: 0.74,
@@ -544,6 +546,9 @@ export function setAutoInsuranceTier(S, tier) {
     }
   }
   if (CAR_INSURANCE_TIERS[tier].mult > CAR_INSURANCE_TIERS[heldTier].mult) S.insurance.autoSinceIdx = period;
+  /* Weak31-A: choosing a conventional tier by hand ends motor
+     takaful; the two never bill together. */
+  if (S.insurance.takafulMotor && tier !== 'compreh') S.insurance.takafulMotor = null;
   S.insurance.autoTier = tier;
   S.insurance.auto = tier !== 'none'; /* legacy mirror, see getAutoInsuranceTier */
   const t = CAR_INSURANCE_TIERS[tier];
@@ -552,6 +557,50 @@ export function setAutoInsuranceTier(S, tier) {
     ? ` Warning: driving uninsured is illegal in ${countryNameInSentence(S.country)} since ${law.from}, checkpoints can fine you.` : '';
   recordJournal(S, `Car insurance set to: ${t.label}.${heldNote}${warn}`, 'money');
   return { ok: true, msg: `Car insurance: ${t.label}.${heldNote}${warn}` };
+}
+
+/* Weak31-A: motor takaful on/off. On means comprehensive cover
+   through the pool: the tier, compulsory-cover law and the 15% claim
+   share are the comprehensive ones already modelled; only the
+   monthly charge becomes the takaful contribution (premium plus the
+   modelled wakala loading), billed in the same settlement line.
+   Cancelling inside the month it started charges that month, the
+   weak12-B rule every other cover carries. */
+export function setTakafulMotor(S, on) {
+  ensureExtendedState(S);
+  S.insurance = S.insurance || {};
+  if (!on) {
+    if (!S.insurance.takafulMotor) return { ok: false, msg: 'You hold no motor takaful to cancel.' };
+    const period = S.year * 12 + S.month;
+    let note = '';
+    if (Number(S.insurance.takafulMotor.sinceIdx) === period && Number(S.insurance.autoPaidThroughIdx || 0) < period) {
+      const due = takafulContributionFor(monthlyAutoInsurancePremium(S, 'compreh'));
+      if (due > 0) {
+        walletMove(S, -due, 'Motor takaful contribution for the month cover was held', 'money');
+        note = ` The contribution for the month cover was held, ${formatMoney(due, S.country)}, is charged now.`;
+      }
+    }
+    S.insurance.takafulMotor = null;
+    recordJournal(S, `Cancelled motor takaful (modelled). Conventional comprehensive cover stays on until you change it.${note}`, 'money');
+    return { ok: true, msg: `Motor takaful: off.${note}` };
+  }
+  if (!islamicOpen(S)) return { ok: false, msg: islamicLockWords(S) };
+  if (S.player.age < 18) return { ok: false, msg: 'Adults 18+ only.' };
+  if (!(S.cars || []).length) return { ok: false, msg: 'Motor takaful covers a car you own. Buy a car first; nothing was charged.' };
+  if (S.insurance.takafulMotor) return { ok: false, msg: 'You already hold motor takaful on comprehensive cover (modelled).' };
+  const base = monthlyAutoInsurancePremium(S, 'compreh');
+  const contribution = takafulContributionFor(base);
+  if ((Number(S.money.cash) || 0) < contribution)
+    return { ok: false, msg: `Motor takaful costs ${formatMoney(contribution, S.country)} a month (modelled). You hold ${formatMoney(Math.max(0, Math.floor(S.money.cash)), S.country)} in cash.` };
+  const raised = getAutoInsuranceTier(S) !== 'compreh';
+  if (raised) S.insurance.autoSinceIdx = S.year * 12 + S.month;
+  S.insurance.autoTier = 'compreh';
+  S.insurance.auto = true;
+  S.insurance.takafulMotor = { sinceIdx: S.year * 12 + S.month, monthlyContribution: contribution,
+    contributionsThisYear: 0, contributionsYear: S.year, modelled: true };
+  const msg = takafulMotorWords(S, base);
+  recordJournal(S, `Joined motor takaful (modelled): comprehensive cover through the pool for ${formatMoney(contribution, S.country)} a month.`, 'money');
+  return { ok: true, msg };
 }
 
 /* v325 — monthly premium across the household's cars: annual premium is the
@@ -1091,7 +1140,10 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
       monthlyNative: plan.nativeMonthlyInst, titleHeld: true,
       approvedYear: S.year, approvedMonth: S.month,
       incomeAtApprovalLocal: plan.approval?.incomeLocal ?? null,
-      creditAtApproval: plan.approval?.creditScore ?? null } : null
+      creditAtApproval: plan.approval?.creditScore ?? null,
+      /* Weak31-A: murabaha/musharaka terms ride the deed's bank
+         record; billing still reads the instalment fields above. */
+      ...(plan.islamic ? { islamic: plan.islamic } : {}) } : null
   };
   /* Weak30-D: the deed carries its tenure from day one — leasehold
      years counting down where that is the system, an honest
@@ -1115,6 +1167,14 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     emitFact(S, 'LUXURY_PURCHASE', { itemName: prop.name });
   }
   if (opts.gift) return { ok: true, msg: `Received ${prop.name}.`, prop };
+  if (plan && plan.islamic) {
+    const isl = plan.islamic;
+    const monthlyLocal = Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year));
+    recordJournal(S, isl.kind === 'musharaka'
+      ? `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down${closingInPlayer ? ` plus ${formatMoney(closingInPlayer, S.country)} closing costs` : ''}. You and the Islamic bank own it together; each month you buy part of the bank's share and pay rent on the rest, starting at ${formatMoney(monthlyLocal, S.country)} a month and falling as the bank's share falls, for ${plan.months} months. Total paid ${formatMoney(Math.round(convertCurrency(isl.totalNative, spec.country, S.country, S.year)), S.country)} against a cash price of ${formatMoney(Math.round(convertCurrency(isl.cashPriceNative, spec.country, S.country, S.year)), S.country)} (modelled). A late payment goes to charity, not to the bank, and never grows the bank's share; after three missed payments the bank can take and auction the home.`
+      : `Signed a ${plan.planKind} on ${prop.name}: the Islamic bank bought it for ${formatMoney(Math.round(convertCurrency(isl.cashPriceNative, spec.country, S.country, S.year)), S.country)} and sold it to you for a fixed ${formatMoney(Math.round(convertCurrency(isl.salePriceNative, spec.country, S.country, S.year)), S.country)} (modelled). You paid ${formatMoney(downInPlayer, S.country)} down${closingInPlayer ? ` plus ${formatMoney(closingInPlayer, S.country)} closing costs` : ''} and owe ${formatMoney(monthlyLocal, S.country)}/mo for ${plan.months} months; the total never changes. A late payment goes to charity, not to the bank, and never grows the price; after three missed payments the bank can take and auction the home.`, 'milestone');
+    return { ok: true, msg: `Signed ${plan.planKind} for ${prop.name}!`, prop, closingCostsLocal: closingInPlayer };
+  }
   if (plan) {
     const lenderWords = plan.bankKind === 'developer' ? 'The developer holds the title' : 'The bank holds the title';
     recordJournal(S, `Signed a ${plan.planKind} on ${prop.name}: ${formatMoney(downInPlayer, S.country)} down${closingInPlayer ? ` plus ${formatMoney(closingInPlayer, S.country)} closing costs` : ''}${depositRefund?.refundedLocal > 0 ? `, and your old rental deposit of ${formatMoney(depositRefund.refundedLocal, S.country)} was refunded to your cash` : ''}, ${formatMoney(Math.round(convertCurrency(plan.nativeMonthlyInst, spec.country, S.country, S.year)), S.country)}/mo for ${plan.months} months. ${lenderWords} until the last payment. Miss payments and there is a late fee, your credit score falls, and after three missed payments ${plan.bankKind === 'developer' ? 'the developer' : 'the bank'} can take and auction the home.`, 'milestone');
@@ -2154,6 +2214,22 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     lifePol.endedNoted = true;
     recordJournal(S, 'Your life cover (modelled) has ended at 80, as the policy said. No premium is charged from here and no payout stands.', 'money');
   }
+  /* Weak31-A: family takaful bills like life cover — the locked
+     contribution the quote printed, one grace month, then lapse.
+     It cannot stand beside life cover, so this never double-bills. */
+  const takFam = takafulFamilyPolicy(S);
+  if (takFam && S.player.age <= 80) {
+    const paid = premiumStep('takafulFamily', 'family takaful', takFam.monthlyContribution, () => {
+      S.insurance.takafulFamily = null;
+    }, () => { takFam.paidThroughIdx = S.year * 12 + S.month;
+      takFam.contributionsPaid = (Number(takFam.contributionsPaid) || 0) + takFam.monthlyContribution;
+      if (takFam.contributionsYear !== S.year) { takFam.contributionsYear = S.year; takFam.contributionsThisYear = 0; }
+      takFam.contributionsThisYear = (Number(takFam.contributionsThisYear) || 0) + takFam.monthlyContribution; });
+    summary.living += paid; d -= paid;
+  } else if (takFam && S.player.age > 80 && !takFam.endedNoted) {
+    takFam.endedNoted = true;
+    recordJournal(S, 'Your family takaful (modelled) has ended at 80, as the cover said. No contribution is charged from here and no payout stands.', 'money');
+  }
   /* Weak29-C: critical illness and income protection bill like life
      cover — the locked premium the quote printed, one grace month,
      then lapse. Critical cover stops billing past its end age;
@@ -2207,15 +2283,28 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   }
   /* v325 — car insurance bills per car from the cover tier and the
      car's real value. Own bucket + own recap line. */
-  const autoInsMonth = monthlyAutoInsurancePremium(S);
+  /* Weak31-A: motor takaful rides the comprehensive tier (law and
+     claim share unchanged) and bills its contribution instead of the
+     premium — one charge, never both. */
+  const motorTakaful = S.insurance?.takafulMotor && getAutoInsuranceTier(S) === 'compreh'
+    ? S.insurance.takafulMotor : null;
+  const autoInsMonth = motorTakaful
+    ? takafulContributionFor(monthlyAutoInsurancePremium(S))
+    : monthlyAutoInsurancePremium(S);
   if (autoInsMonth > 0) {
-    const paid = premiumStep('auto', 'car insurance', autoInsMonth, () => {
+    const paid = premiumStep('auto', motorTakaful ? 'motor takaful' : 'car insurance', autoInsMonth, () => {
       /* The insurer cancels for non-payment; this is not the player
          cancelling compulsory cover, so it bypasses that guard and the
          compulsory-cover rules then read the true state: no cover. */
       S.insurance.autoTier = 'none';
       S.insurance.auto = false;
-    }, () => { S.insurance.autoPaidThroughIdx = S.year * 12 + S.month; });
+      S.insurance.takafulMotor = null;
+    }, () => { S.insurance.autoPaidThroughIdx = S.year * 12 + S.month;
+      if (motorTakaful) {
+        if (motorTakaful.contributionsYear !== S.year) { motorTakaful.contributionsYear = S.year; motorTakaful.contributionsThisYear = 0; }
+        motorTakaful.contributionsThisYear = (Number(motorTakaful.contributionsThisYear) || 0) + autoInsMonth;
+        motorTakaful.monthlyContribution = autoInsMonth;
+      } });
     summary.autoIns += paid; d -= paid;
   }
   /* v325 — driving uninsured where third-party cover is compulsory carries
@@ -2469,6 +2558,9 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       }
     }
   }
+  /* Weak31-A: profit-share profit and December takaful surplus, once,
+     inside this same settlement. */
+  d += tickIslamicFinanceMonth(S, summary);
   return d;
 }
 
@@ -3249,7 +3341,7 @@ function settleHouseholdMonthRows(S) {
   const ub = S.career.unemployment;
   let unemploymentPaidThisMonth = false;
   let unemploymentAmountThisMonth = 0; /* Weak29-C: income protection offsets the amount, not just the fact */
-  if (ub && ub.monthsLeft > 0) {
+  if (ub && ub.monthsLeft > 0 && !proSportFullTime(S)) { /* Weak31-C: no unemployment pay beside a full-time contract */
     if (S.career.retired) {
       S.career.unemployment = null;
     } else if (!S.career.employed) {
@@ -3326,6 +3418,18 @@ function settleHouseholdMonthRows(S) {
       pensionAccrual = pensionSlipFor(wp.sabbaticalGross, S.country, S.year, pensionCitizenFor(S), egyptHouseholdFor(S));
     if (wp.secondJobPay > 0) netDelta += addIncome(wp.secondJobPay, wp.secondJobLabel);
     summary.wageGrossThisMonth = (summary.wageGrossThisMonth || 0) + wp.sabbaticalGross;
+  }
+  /* 4f. PROFESSIONAL SPORT (Weak31-C) — contract/prize/sponsorship/
+     post-career pay net of tax, agent and transition contribution,
+     each named on the line; training and treatment shares the
+     player carries land as named costs. Never beside unemployment
+     pay (the owner withholds and journals it). */
+  {
+    const ps = settleProSportMonth(S, { unemploymentPaidThisMonth });
+    if (ps.pay > 0) netDelta += addIncome(ps.pay, ps.label);
+    for (const c of ps.costs) { netDelta -= c.amount; summary.income -= c.amount;
+      summary.incomeParts.push({ label: c.label, amount: -c.amount }); }
+    summary.wageGrossThisMonth = (summary.wageGrossThisMonth || 0) + ps.grossThisMonth;
   }
 
   /* 5. PARENTAL UNIVERSITY POCKET ALLOWANCE (Strictly ages out at 23 or graduation!) */
@@ -3445,7 +3549,10 @@ function settleHouseholdMonthRows(S) {
           ? Math.round(convertCurrency(prop.installmentRemaining,S.country,prop.country,S.year))
           : prop.nativeMonthlyInstallment*prop.monthsLeft;
       }
-      const nativeDue = Math.min(prop.nativeMonthlyInstallment, Math.max(0,prop.nativeInstallmentRemaining));
+      /* Weak31-A: a musharaka payment falls with the bank's share;
+         murabaha is fixed. islamicInstalmentDueNative is the one read. */
+      const nativeDue = prop.bankLoan?.islamic ? islamicInstalmentDueNative(prop)
+        : Math.min(prop.nativeMonthlyInstallment, Math.max(0,prop.nativeInstallmentRemaining));
       const instLocal = Math.round(convertCurrency(nativeDue, prop.country, S.country, S.year));
       /* v2.18 W2 — a payment holiday granted by the bank after a job
          loss (careerConsequences: prop.paymentHolidayUntil, a month
@@ -3458,18 +3565,46 @@ function settleHouseholdMonthRows(S) {
            untouched — the term simply runs longer. */
       } else if (debtCanPay(S, netDelta, instLocal)) {
         netDelta -= instLocal;
-        addHousingPart(summary, `${prop.bankLoan?.kind === 'construction' ? 'Construction loan' : 'Mortgage'} instalment, ${prop.name || 'your home'}`, instLocal);
+        addHousingPart(summary, prop.bankLoan?.islamic
+          ? `${prop.bankLoan.islamic.kind === 'musharaka' ? 'Musharaka payment (buyout and rent)' : 'Murabaha instalment'}, ${prop.name || 'your home'}`
+          : `${prop.bankLoan?.kind === 'construction' ? 'Construction loan' : 'Mortgage'} instalment, ${prop.name || 'your home'}`, instLocal);
+        /* Weak31-A: late money owed to charity is collected in a month
+           the instalment itself is paid, as its own named line; it
+           never entered the debt and never paid the bank. */
+        const islRec = prop.bankLoan?.islamic;
+        if (islRec && Number(islRec.charityDueNative) > 0) {
+          const charityLocal = Math.round(convertCurrency(islRec.charityDueNative, prop.country, S.country, S.year));
+          if (debtCanPay(S, netDelta, charityLocal)) {
+            netDelta -= charityLocal;
+            addHousingPart(summary, `Late-payment charity on ${prop.name || 'your home'} (to charity, not the bank)`, charityLocal);
+            ensureIslamicFinance(S).charityPaidTotal += charityLocal;
+            islRec.charityDueNative = 0;
+            recordJournal(S, `Paid ${formatMoney(charityLocal, S.country)} of late-payment charity on ${prop.name} (modelled). It went to charity, not to the Islamic bank, and the price you owe did not grow by it.`, 'money');
+          }
+        }
+        if (islRec?.kind === 'musharaka') {
+          islRec.bankShareNative = Math.max(0, (Number(islRec.bankShareNative) || 0) - Math.min(Number(islRec.buyoutNative) || 0, Number(islRec.bankShareNative) || 0));
+        }
         prop.monthsLeft -= 1;
         /* Weak27-C: one paid month cures one missed month; it does not wipe two misses and the arrears behind them. */
         prop.missedMonths = Math.max(0, (Number(prop.missedMonths) || 0) - 1);
         prop.nativeInstallmentRemaining = Math.max(0, prop.nativeInstallmentRemaining - nativeDue);
         prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining, prop.country, S.country, S.year));
+        if (prop.bankLoan?.islamic?.kind === 'musharaka' && prop.nativeInstallmentRemaining > 0) {
+          /* Principal in net worth is the bank's remaining share, exact:
+             the unaccrued-rent share is restated each month. */
+          const shareNative = Math.max(0, Number(prop.bankLoan.islamic.bankShareNative) || 0);
+          prop.installmentMarkupShare = Math.min(0.9, Math.max(0,
+            (prop.nativeInstallmentRemaining - shareNative) / prop.nativeInstallmentRemaining));
+        }
         if (prop.nativeInstallmentRemaining <= 0) {
           prop.monthsLeft = 0;
           prop.nativeInstallmentRemaining = 0;
           prop.installmentRemaining = 0;
           if (prop.bankLoan) prop.bankLoan.titleHeld = false;
-          recordJournal(S, `Paid off the final installment on ${prop.name}! The bank released the title. You now hold clear 100% title.`, 'milestone');
+          recordJournal(S, prop.bankLoan?.islamic
+            ? `Paid the final ${prop.bankLoan.islamic.kind === 'musharaka' ? 'musharaka payment' : 'murabaha instalment'} on ${prop.name}! The home is wholly yours; the Islamic bank holds no share and no price remains.`
+            : `Paid off the final installment on ${prop.name}! The bank released the title. You now hold clear 100% title.`, 'milestone');
         } else {
           prop.monthsLeft = Math.max(1,prop.monthsLeft);
         }
@@ -3479,9 +3614,20 @@ function settleHouseholdMonthRows(S) {
         prop.missedMonths = (prop.missedMonths || 0) + 1;
         const feeLocal = Math.max(feeFloorLocal(S, S.country, 10), Math.round(instLocal * 0.05));
         const feeNative = Math.round(convertCurrency(feeLocal, S.country, prop.country, S.year));
-        prop.nativeInstallmentRemaining = (prop.nativeInstallmentRemaining || 0) + feeNative;
-        prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining, prop.country, S.country, S.year));
-        recordLedgerEntry(S, feeLocal, `Late fee on ${prop.name} instalment (miss ${prop.missedMonths})`, 'debt', 'loan', prop.installmentRemaining);
+        if (prop.bankLoan?.islamic) {
+          /* Weak31-A: the late amount is owed to charity. It is not
+             added to the price or the bank's share, does not compound,
+             and is collected in a later month the instalment is paid.
+             The credit hit, warning and foreclosure path are the same
+             as a mortgage's: charity wording is not a softer default. */
+          prop.bankLoan.islamic.charityDueNative = (Number(prop.bankLoan.islamic.charityDueNative) || 0) + feeNative;
+          recordLedgerEntry(S, feeLocal, `Late-payment charity owed on ${prop.name} (miss ${prop.missedMonths}, to charity not the bank)`, 'debt', 'loan', prop.installmentRemaining);
+          recordJournal(S, `Missed the ${prop.bankLoan.islamic.kind === 'musharaka' ? 'musharaka payment' : 'murabaha instalment'} on ${prop.name}. A modelled ${formatMoney(feeLocal, S.country)} late amount is owed to charity, not to the bank; the price you owe did not grow. It is collected in a month the instalment is paid.`, 'money');
+        } else {
+          prop.nativeInstallmentRemaining = (prop.nativeInstallmentRemaining || 0) + feeNative;
+          prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining, prop.country, S.country, S.year));
+          recordLedgerEntry(S, feeLocal, `Late fee on ${prop.name} instalment (miss ${prop.missedMonths})`, 'debt', 'loan', prop.installmentRemaining);
+        }
         adjustCreditScore(S, -12);
         if (prop.missedMonths === 2) {
           debtMissedWarning(S, `missed_inst_${prop.id}`, `Second Missed Instalment, ${prop.name}`,
@@ -3512,7 +3658,10 @@ function settleHouseholdMonthRows(S) {
           }
           if (surplus > 0) walletMove(S, surplus, `Foreclosure auction surplus: ${prop.name}`, 'housing');
           if (shortfall > 0) {
-            S.money.loans.push({ id: nextId(S, 'loan'), label: `Foreclosure shortfall: ${prop.name}`, balance: shortfall, monthlyPayment: Math.max(10, Math.round(shortfall / 24)), annualRate: 0.18, remainingMonths: 24, country: S.country, missedMonths: 0 });
+            /* Weak31-A: an Islamic shortfall is a plain debt with no
+               interest on it; a conventional one keeps its rate. */
+            const islShort = !!prop.bankLoan?.islamic;
+            S.money.loans.push({ id: nextId(S, 'loan'), label: `Foreclosure shortfall: ${prop.name}`, balance: shortfall, monthlyPayment: Math.max(10, Math.round(shortfall / 24)), annualRate: islShort ? 0 : 0.18, remainingMonths: 24, country: S.country, missedMonths: 0 });
           }
           recordJournal(S, `The lender foreclosed on ${prop.name} after 3 missed instalments and auctioned it for ${formatMoney(auctionValue, S.country)} (modelled ${Math.round(auctionPct * 100)}% of value here).${shortfall > 0 ? ` The ${formatMoney(shortfall, S.country)} shortfall became a court debt.` : ''}${S.housing.mode === 'homeless' ? ' You have no home now; the shelter and social housing routes are on the Home tab.' : ''}`, 'money');
         }
@@ -3700,6 +3849,11 @@ function settleHouseholdMonthRows(S) {
             netDelta -= q.premiumLocal; summary.propIns += q.premiumLocal;
             ins.premiumsPaidLocal = (Number(ins.premiumsPaidLocal) || 0) + q.premiumLocal;
             ins.paidThroughIdx = monthIdx;
+            if (ins.takaful) { /* Weak31-A surplus record */
+              if (ins.contributionsYear !== S.year) { ins.contributionsYear = S.year; ins.contributionsThisYear = 0; }
+              ins.contributionsThisYear = (Number(ins.contributionsThisYear) || 0) + q.premiumLocal;
+              ins.monthlyContribution = q.premiumLocal;
+            }
             ins.lastPremiumIdx = monthIdx;
             ins.lastPremiumPaidLocal = q.premiumLocal;
             if (ins.lapsed) {
@@ -5153,7 +5307,9 @@ export function rentHousingUnit(S, catalogId) {
   return { ok: true, msg: `Moved into ${item.name}!` };
 }
 
-export function buyProperty(S, catalogId, countryId = S.country, useInstallments = false, moveIn = true) {
+/* Weak31-A: opts.finance 'murabaha' | 'musharaka' books Islamic home
+   finance through the same deed core; opts.years picks the term. */
+export function buyProperty(S, catalogId, countryId = S.country, useInstallments = false, moveIn = true, opts = {}) {
   const targetCountry = countryId || S.country;
   /* Review B: this route skipped the gates the compound route
      enforces — a 12-year-old could buy, and an Egyptian citizen
@@ -5194,8 +5350,14 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     }, null, { moveIn });
   }
 
+  const islamicKind = ['murabaha', 'musharaka'].includes(opts.finance) ? opts.finance : null;
+  if (islamicKind && item.offPlanAvailable)
+    return { ok: false, msg: 'That home is sold on the builder\'s own instalment plan, not through a bank, so murabaha and musharaka are not offered on it. Nothing was bought and nothing was charged.' };
+  if (islamicKind && !islamicOpen(S, targetCountry))
+    return { ok: false, msg: `${islamicLockWords(S, targetCountry)} Nothing was bought and nothing was charged.` };
   const downPct = item.offPlanAvailable ? (item.downPaymentPct || 0.10) : 0.20;
-  const years = item.offPlanAvailable ? (item.installmentYears || 7) : 15;
+  const years = islamicKind ? Math.max(5, Math.min(30, Math.round(opts.years) || 15))
+    : item.offPlanAvailable ? (item.installmentYears || 7) : 15;
   const nativeDown = Math.round(nativePrice * downPct);
   const downInPlayerLocal = Math.round(convertCurrency(nativeDown, targetCountry, S.country, S.year));
   const months = years * 12;
@@ -5207,7 +5369,20 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
   let nativeMonthlyInst;
   let planKind;
   let annualRate = null;
-  if (item.offPlanAvailable) {
+  let islamicQuote = null;
+  if (islamicKind) {
+    /* Weak31-A: priced by the one Islamic quote (profit/rent rate off
+       this borrower's conventional rate plus the modelled spread, so
+       the total sits above the conventional total it names). Egypt
+       murabaha is open before the 2001 conventional mortgage law:
+       the bank buys and resells, it does not lend. */
+    islamicQuote = islamicHomeQuote(S, { kind: islamicKind, country: targetCountry,
+      cashPriceNative: nativePrice, downNative: nativeDown, years });
+    if (!islamicQuote.ok) return { ok: false, msg: islamicQuote.words };
+    nativeMonthlyInst = islamicQuote.monthlyNative;
+    nativeRemaining = islamicQuote.totalNative - nativeDown;
+    planKind = `${years}-year ${islamicKind === 'musharaka' ? 'diminishing musharaka' : 'murabaha'} (modelled)`;
+  } else if (item.offPlanAvailable) {
     /* Total repayments are the price at the term's modelled mark-up,
        less the down payment already paid — the compound plans'
        arithmetic, so both builder routes price credit the same. */
@@ -5257,7 +5432,8 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     leaseYearsRemaining: item.leaseYearsRemaining || null, /* Weak30-D */
     downInPlayerLocal,
     happinessBoost: item.happinessBoost + 4
-  }, { months, nativeRemaining, nativeMonthlyInst, planKind, annualRate, approval, bankKind: item.offPlanAvailable ? 'developer' : 'mortgage', lender: item.offPlanAvailable ? 'Developer' : 'Bank',
+  }, islamicQuote ? islamicHomePlan(S, islamicQuote, approval)
+    : { months, nativeRemaining, nativeMonthlyInst, planKind, annualRate, approval, bankKind: item.offPlanAvailable ? 'developer' : 'mortgage', lender: item.offPlanAvailable ? 'Developer' : 'Bank',
     /* Weak7-E: this route never passed markupShare, so the deed read
        the whole instalment total (future interest included) as
        principal: net-worth equity understated and early repayment
@@ -5556,18 +5732,40 @@ export function repayPropertyDebtEarly(S, propId, amountLocal = null) {
   const instalmentsBefore = Math.max(0, Math.round(Number(prop.installmentRemaining) || 0));
   const cleared = asked >= principal;
   const instalmentsAfter = cleared ? 0 : Math.max(0, instalmentsBefore - Math.round(asked / (1 - share)));
-  walletMove(S, -asked, `Early repayment of principal, ${prop.name || 'home loan'}`, 'housing');
+  const isl = prop.bankLoan?.islamic || null;
+  walletMove(S, -asked, isl
+    ? `Early settlement of ${isl.kind === 'musharaka' ? 'the bank\'s share' : 'murabaha price'}, ${prop.name || 'your home'}`
+    : `Early repayment of principal, ${prop.name || 'home loan'}`, 'housing');
   prop.installmentRemaining = instalmentsAfter;
   if (prop.nativeInstallmentRemaining != null)
     prop.nativeInstallmentRemaining = Math.round(convertCurrency(instalmentsAfter, S.country, prop.country || S.country, S.year));
-  if (cleared) { prop.monthsLeft = 0; if (prop.bankLoan) prop.bankLoan = null; }
+  if (isl?.kind === 'musharaka')
+    isl.bankShareNative = cleared ? 0 : Math.max(0, Math.round(convertCurrency(propertyDebtPrincipalLocal(prop), S.country, prop.country || S.country, S.year)));
+  if (cleared) { prop.monthsLeft = 0;
+    /* Charity already owed survives settlement: the record stays
+       until the settlement collects it for charity. */
+    if (prop.bankLoan && !(Number(prop.bankLoan.islamic?.charityDueNative) > 0)) prop.bankLoan = null;
+    else if (prop.bankLoan) prop.bankLoan.titleHeld = false; }
   else if (Number(prop.nativeMonthlyInstallment) > 0 && prop.nativeInstallmentRemaining != null)
     prop.monthsLeft = Math.max(1, Math.ceil(prop.nativeInstallmentRemaining / prop.nativeMonthlyInstallment));
-  recordJournal(S, cleared
-    ? `You repaid the last ${formatMoney(asked, S.country)} of principal on ${prop.name || 'your home'} early. The loan is cleared and the title is yours; the interest that would have run on it is never charged.`
-    : `You repaid ${formatMoney(asked, S.country)} of principal on ${prop.name || 'your home'} early. Principal still owed: ${formatMoney(propertyDebtPrincipalLocal(prop), S.country)}; instalments still to pay fell from ${formatMoney(instalmentsBefore, S.country)} to ${formatMoney(instalmentsAfter, S.country)}, so the interest on the repaid part is never charged.`, 'money');
-  return { ok: true, paid: asked, principalLeft: propertyDebtPrincipalLocal(prop), instalmentsLeft: instalmentsAfter, cleared,
-    msg: cleared ? `Home loan on ${prop.name || 'your home'} cleared in full.` : `Paid ${formatMoney(asked, S.country)} of principal early; ${formatMoney(propertyDebtPrincipalLocal(prop), S.country)} still owed.` };
+  /* Weak31-A: early settlement of murabaha earns a modelled rebate
+     (ibra') of the profit not yet due — the same arithmetic the
+     mortgage path calls interest never charged, named honestly.
+     Charity already owed stays owed to charity. */
+  const rebate = Math.max(0, instalmentsBefore - instalmentsAfter - asked);
+  const charityNote = isl && Number(isl.charityDueNative) > 0
+    ? ` Late-payment charity of ${formatMoney(Math.round(convertCurrency(isl.charityDueNative, prop.country || S.country, S.country, S.year)), S.country)} is still owed to charity.` : '';
+  recordJournal(S, isl
+    ? (cleared
+      ? `You settled ${prop.name || 'your home'} early for ${formatMoney(asked, S.country)}. The modelled rebate of profit not yet due was ${formatMoney(rebate, S.country)}, so the fixed price fell by that much and the home is wholly yours.${charityNote}`
+      : `You paid ${formatMoney(asked, S.country)} early on ${prop.name || 'your home'}. Instalments still to pay fell from ${formatMoney(instalmentsBefore, S.country)} to ${formatMoney(instalmentsAfter, S.country)}: a modelled rebate of ${formatMoney(rebate, S.country)} of profit not yet due.${charityNote}`)
+    : (cleared
+      ? `You repaid the last ${formatMoney(asked, S.country)} of principal on ${prop.name || 'your home'} early. The loan is cleared and the title is yours; the interest that would have run on it is never charged.`
+      : `You repaid ${formatMoney(asked, S.country)} of principal on ${prop.name || 'your home'} early. Principal still owed: ${formatMoney(propertyDebtPrincipalLocal(prop), S.country)}; instalments still to pay fell from ${formatMoney(instalmentsBefore, S.country)} to ${formatMoney(instalmentsAfter, S.country)}, so the interest on the repaid part is never charged.`), 'money');
+  return { ok: true, paid: asked, principalLeft: propertyDebtPrincipalLocal(prop), instalmentsLeft: instalmentsAfter, cleared, rebateLocal: isl ? rebate : 0,
+    msg: isl
+      ? (cleared ? `${prop.name || 'Your home'} settled in full, with a modelled rebate of ${formatMoney(rebate, S.country)}.` : `Paid ${formatMoney(asked, S.country)} early; modelled rebate ${formatMoney(rebate, S.country)}.`)
+      : (cleared ? `Home loan on ${prop.name || 'your home'} cleared in full.` : `Paid ${formatMoney(asked, S.country)} of principal early; ${formatMoney(propertyDebtPrincipalLocal(prop), S.country)} still owed.`) };
 }
 
 export function sellVehicle(S, carId) {
@@ -5865,6 +6063,7 @@ export function convertFinancesOnCountryMove(S, fromCountry, toCountry) {
     for(const row of S.gamiya.contributionHistory||[])for(const key of ['due','paid'])row[key]=Math.round(convertCurrency(row[key],fromCountry,toCountry,S.year));
     S.gamiya.potTotal = Math.max(50, Math.round(convertCurrency(S.gamiya.potTotal, fromCountry, toCountry, S.year)));
   }
+  convertIslamicOnMove(S, fromCountry, toCountry); /* Weak31-A */
   if (S.creatorChannel && S.creatorChannel.monthlyIncomeLocal > 0) {
     S.creatorChannel.monthlyIncomeLocal = Math.max(5, Math.round(convertCurrency(S.creatorChannel.monthlyIncomeLocal, fromCountry, toCountry, S.year)));
   }
