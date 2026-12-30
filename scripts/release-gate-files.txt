@@ -541,3 +541,8 @@ weak27-b-workplace-rights.test.js
 weak27-c-housing-distress.test.js
 weak27-d-preventive-occupational.test.js
 weak27-e-probes-ui.test.js
+weak28-a-intellectual-property.test.js
+weak28-b-coparenting-stepfamily.test.js
+weak28-c-learning-support.test.js
+weak28-d-debt-relief-travel.test.js
+weak28-e-probes-ui.test.js

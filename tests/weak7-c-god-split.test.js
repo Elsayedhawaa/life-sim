@@ -105,7 +105,7 @@ const RENDERS = [
     '5d9a8fff5d6eac0771e4af02b7c7a6bc967e0410d7e94c8fd4c6e25952a30464' /* weak27-on-main repin 2026-12-29: gbr/18 Work hash 8aeaf394 -> 5d9a8fff measured, workplace rights card folded in */ /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */],
   ['jpn', 15, '96f21ef1cf1c21ff0c443343dc5539d10030aed6b1e2eea314aaa59f2dc4cee8',
     'eaf65e0bd301cbd50f53c70907a69f76af6cbcccecca543108a622ee8f923f45' /* weak26-on-main repin 2026-12-29: render hash measured, weak26-B standing card */,
-    'b9ec89ed1804e4447e8514366cec265b34512a2971075d02c19ae6bdfb7e0954' /* weak18-on-main repin: jpn/15 Work tab gains weak18-C IELTS signpost sentence twice */],
+    '9278779dc801914a466a21e4c14cf0769c4bf16938f1b855ae4534805d3e389e' /* weak28-on-main repin 2026-12-29: jpn/15 Work tab gains weak28-C learning-support card */ /* weak18-on-main repin: jpn/15 Work tab gains weak18-C IELTS signpost sentence twice */],
 ];
 for (const [country, age, hudHash, lifeHash, workHash] of RENDERS) {
   const s = createNewLifeState({ country, seed: 77, birthYear: 2026 - age });
@@ -179,12 +179,12 @@ for (const start of files) {
   }
 }
 const nontrivial = sccs.filter(c => c.length > 1 || adj.get(c[0]).has(c[0]));
-assert.equal(files.length, 361 /* weak27-on-main repin 2026-12-29: 356 -> 361 src files measured (+housingDistressData/housingDistress/preventiveHealth/workplaceRights/medicineBottleArt) */ /* weak26 prep repin: 348 -> 356 src files measured (+weak25 givingLife/habitDependence/chapterWording, +weak26 parentalLeave/professionalStanding/consumerRights/funeralWishes/petArt) */ /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
+assert.equal(files.length, 367 /* weak28-on-main repin 2026-12-29: 361 -> 367 src files measured (+intellectualProperty/coParenting/learningSupport/debtReliefTravel/debtReliefTravelData/vitalBar) */ /* weak27-on-main repin 2026-12-29: 356 -> 361 src files measured (+housingDistressData/housingDistress/preventiveHealth/workplaceRights/medicineBottleArt) */ /* weak26 prep repin: 348 -> 356 src files measured (+weak25 givingLife/habitDependence/chapterWording, +weak26 parentalLeave/professionalStanding/consumerRights/funeralWishes/petArt) */ /* weak24-on-main repin: 347 -> 348, +plotSpecArt */ /* weak23-on-main repin: 346 -> 347, +tabAgeGates */ /* weak22-on-main repin: 345 -> 346, +milestoneWording */ /* weak21-on-main repin: 342 -> 345, +childDevelopment/retirementMoney/propertyWording */ /* weak20-on-main repin: 338 -> 342, +insuranceCompletion/transportMobility/tradesPostgrad/homeWording */, '348 src files (347 on weak23 + weak24 plotSpecArt)'); /* weak15-on-main repin: 329 -> 331, measured walk of src */
 assert.equal(nontrivial.find(c => c.includes('src/data/v1CareerTracks.js')),
   undefined, 'v1CareerTracks.js is outside every import cycle');
 assert.equal(nontrivial.find(c => c.includes('src/data/megaCareerEduMedical.js')),
   undefined, 'megaCareerEduMedical.js is still outside every import cycle');
-assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [132, 2] /* weak27-on-main repin 2026-12-29: SCC 132 measured, housingDistress/preventiveHealth/workplaceRights joined */ /* weak26-on-main repin 2026-12-29: SCC 129 measured */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
+assert.deepEqual(nontrivial.map(c => c.length).sort((a, b) => b - a), [134, 2] /* weak28-on-main repin 2026-12-29: SCC 134 measured, coParenting/intellectualProperty joined */ /* weak27-on-main repin 2026-12-29: SCC 132 measured, housingDistress/preventiveHealth/workplaceRights joined */ /* weak26-on-main repin 2026-12-29: SCC 129 measured */ /* weak21-on-main repin: 121 -> 123, childDevelopment/retirementMoney joined; propertyWording leaf */ /* weak20-on-main repin: 118 -> 121, insurance/transport/trades joined */,
   'non-trivial SCC sizes are 123 + 2 (weak21 childDevelopment/retirementMoney joined)');
 assert.deepEqual([...adj.get('src/data/v1CareerTracks.js')], [],
   'leaf has no outgoing import edges');
