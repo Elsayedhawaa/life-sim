@@ -114,6 +114,7 @@ import { tickCarBreakdowns } from './carBreakdowns.js';
    tenant's deposit the same way "Sell with tenant in place" does. */
 import { settleDepositOnSale, handDepositToNewOwner, notifyTenantOfSale, syncTenantName, coOwnerBlocker, homeSaleQuote, effectiveMonthlyRentNative, effectiveMonthlyRentLocal, writeStoredRent, ensureBuildingUnits, migrateBuildingUnits, syncBuildingTotals, completeUnitSale, tickPenthouseConversions, coOwnerSaleSplit, saleEstimate, saleRangeWords, saleLikeWords, makeSaleListing, tickSaleOffers, roundSaleMoney, saleStatePhrase, soldPlaceRefusal, convertingPlaceRefusal } from './propertyLandlord.js';
 import { negativeEquityQuote } from './housingDistress.js';
+import { flightDisruptionQuote, ensureDebtRelief } from './debtReliefTravel.js';
 import { neighbourWorksQuote, startNeighbourWorks, tickNeighbourWorks } from './plotNeighbours.js';
 import { FURNISHABLE_KEYS, layoutRoomsForHome } from '../ui/planRoomLookup.js';
 import { executeCountryRelocation, checkCanCrossBorder, transitionResidency, grantGameGraduatePermit, needsTouristVisaFor, hasValidPassport, lodgeWaitingApplication, visaApplicationBlock, decisionDateWords, consularVisaFor, entryBanFor } from './visaMigrationEngine.js';
@@ -3941,6 +3942,22 @@ export function takeVacationOrPilgrimage(S, destId) {
   const execution=tripExecutionQuote(S,dest);if(!execution.ok)return{ok:false,msg:execution.reason};
   S.travelCalendar={at:execution.at,daysUsed:(S.travelCalendar?.at===execution.at?S.travelCalendar.daysUsed:0)+execution.days};
   walletMove(S, -totalCostLocal, `Trip: ${eraTripName(dest.name, S.year)}`, 'lifestyle');
+  /* Weak28-D: a deterministic share of flights are disrupted; the
+     record waits on Finance for the refund/voucher/compensation
+     choice. No cash moves until the player chooses. */
+  if (!dest.pilgrimage && dest.country !== S.country) {
+    ensureDebtRelief(S);
+    const h = Math.abs(Math.sin((Number(S.seed) || 1) * 7919 + S.year * 131 + S.month * 17 + dest.id.length * 31) * 10000) % 1;
+    if (h < 0.22 && !S.travelProtection.pendingDisruption) {
+      const cancelled = h < 0.07;
+      const pd = { country: dest.country, cancelled, delayHours: cancelled ? 0 : 3 + Math.floor(h * 40),
+        distanceKm: dest.country === S.country ? 800 : 2400, fareLocal: Math.round(totalCostLocal * 0.45),
+        overnight: h >= 0.15 };
+      pd.words = flightDisruptionQuote(S, pd).words;
+      S.travelProtection.pendingDisruption = pd;
+      recordJournal(S, `Your flight to ${eraTripName(dest.name, S.year)} was ${cancelled ? 'cancelled' : `delayed ${pd.delayHours} hours`} (modelled). Compensation, refund or voucher waits on the Finance tab; nothing is paid until you choose.`, 'lifestyle');
+    }
+  }
   const weatherFee = execution.weather ? execution.weather.feeLocal : 0;
   if (weatherFee > 0)
     walletMove(S, -weatherFee, `Weather rebooking (${execution.weather.label.toLowerCase()}): ${eraTripName(dest.name, S.year)}`, 'lifestyle');

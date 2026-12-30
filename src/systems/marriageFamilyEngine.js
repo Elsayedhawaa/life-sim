@@ -26,6 +26,7 @@ import { V1_CHILD_NURSERIES, V1_CHILD_ACTIVITIES } from '../data/megaCareerEduMe
 import { rememberDeed, emitFact, closeMarriageWithoutCouple } from './soulEngine.js';
 import { pickFirstName } from '../data/names.js';
 import { tickChildSchooling, creditEducationFund } from './educationFunding.js';
+import { tickLearningSupportMonthly } from './learningSupport.js'; /* Weak28-C */
 import { saneJobTitleForAge, jobFitsAge } from '../core/stateTruth.js';
 import { nurserySubsidyFor, familyArrivalNote } from './parentalLeave.js';
 
@@ -2597,6 +2598,7 @@ export function tickMarriageAndFamilyMonthly(S) {
   tickCourtship(S);
   tickSpouseAutonomy(S);
   tickChildSchooling(S);
+  tickLearningSupportMonthly(S); /* Weak28-C: assessments land, support/tutoring charge or pause */
   tickAdultChildDisagreement(S);
   for(const c of tickRelationshipProgression(S)){if(S.people[c.spouseId]?.relationshipProgress?.courtCase)delete S.people[c.spouseId].relationshipProgress.courtCase;const result=initiateDivorce(S,c.spouseId,c.mode,c.options);if(!result.ok)recordJournal(S,'Court settlement postponed: '+result.msg,'family');}
 

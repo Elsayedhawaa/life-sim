@@ -32,6 +32,7 @@ import { SUBSCRIPTION_KINDS } from './leisureLife.js';
 import { lifePolicy, settleDisabilityBenefit } from './insuranceCompletion.js';
 import { onFamilyLeave, settleFamilyBenefitsMonth } from './parentalLeave.js';
 import { registerConsumerPurchase, accountsFrozen } from './consumerRights.js';
+import { tickDebtReliefMonth } from './debtReliefTravel.js';
 /* Weak17-D: reputation decay, sponsor pause and the council
    allowance read the one civic owner. */
 import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue, officePensionDue, officeLevelOf, officeLevelIdOf, ensureCreatorPaper, sponsorWithholdReason, tickSponsorContract } from './civicLife.js';
@@ -1678,9 +1679,18 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       recordJournal(S, `Your sponsor contract for the ${niche} ran out while payments were paused and was not renewed (modelled).`, 'career');
     }
     if (tick.payable && S.creatorChannel.monthlyIncomeLocal > 0) {
-      summary.income += S.creatorChannel.monthlyIncomeLocal;
-      if (Array.isArray(summary.incomeParts)) summary.incomeParts.push({ label: 'Creator channel income', amount: S.creatorChannel.monthlyIncomeLocal });
-      d += S.creatorChannel.monthlyIncomeLocal;
+      /* Weak28-A residual: sponsorship landed gross, untaxed, beside a
+         taxed wage. It is self-employed income: the same profit-tax
+         path a sole trader's profit uses takes its share here, named
+         as its own line so the payslip adds up. */
+      const creatorTax = Math.round(computeMonthlyNetPay(S.creatorChannel.monthlyIncomeLocal, S.country, S.year, true, null, { profitTax: true }).incomeTax);
+      summary.income += S.creatorChannel.monthlyIncomeLocal - creatorTax;
+      if (Array.isArray(summary.incomeParts)) {
+        summary.incomeParts.push({ label: 'Creator channel income', amount: S.creatorChannel.monthlyIncomeLocal });
+        if (creatorTax > 0) summary.incomeParts.push({ label: 'Tax on creator channel income', amount: -creatorTax });
+      }
+      if (creatorTax > 0) summary.tax += creatorTax;
+      d += S.creatorChannel.monthlyIncomeLocal - creatorTax;
       S.creatorChannel.sponsorWithholdJournalled = null;
     } else if (tick.pausedReason && S.creatorChannel.monthlyIncomeLocal > 0
         && !sponsorsPaused(S)
@@ -3943,6 +3953,9 @@ function settleHouseholdMonthRows(S) {
     }
   }
 
+  /* Weak28-D: income payment order / discharge tick. */
+  tickDebtReliefMonth(S);
+
   /* Recovery, the other half of the floor: with no standing hardship this
      month (not in the red, no arrears, no crowding, not going without),
      happiness drifts back up 2 a month toward a resting 50, the mirror of
@@ -4445,7 +4458,8 @@ function bookLoanAtRate(S, amount, years, annualRate, label) {
     remainingMonths: months,
     amortizedTerm:true,
     country: S.country,
-    missedMonths: 0
+    missedMonths: 0,
+    takenAbs: S.year * 12 + S.month /* Weak28-D: recent-debt guard for debt relief */
   });
   S.money.lastPersonalLoanAbs=S.year*12+S.month;
   walletMove(S, amt, `Loan money paid out (${S.money.bankName || 'Bank'})`, 'bank');
