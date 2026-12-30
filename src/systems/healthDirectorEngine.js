@@ -36,7 +36,7 @@ import {
   onsetWeight
 } from './mortalityModel.js';
 import { adjustCreditScore } from './creditScoreScale.js';
-import { healthCoverShareFor, settleLifeInsuranceAtDeath } from './insuranceCompletion.js';
+import { healthCoverShareFor, settleLifeInsuranceAtDeath, settleDeathInServiceAtDeath } from './insuranceCompletion.js';
 import { preventionOnsetFactor } from './preventiveHealth.js'; /* Weak27-D */
 import { climateMonth } from '../data/seasonCalendar.js';
 import { recordConviction } from './jail.js';
@@ -840,6 +840,7 @@ export function triggerPlayerDeath(S, causeText = 'peacefully of natural causes'
     recordJournal(S, outcome.text, 'milestone');
   }
   settleLifeInsuranceAtDeath(S); /* Weak20-A: stamped before the estate freezes, so the record prints the payout */
+  settleDeathInServiceAtDeath(S); /* Weak29-C: the employer benefit stamps beside it, same reason */
   buildPlayerEstateRecord(S); /* frozen: the death page and the hand-over read this one record */
 }
 
@@ -1039,11 +1040,16 @@ export function continueAsChild(S, childId, opts = {}) {
      the estate cash pool on the record, so it is never paid twice. */
   const lifePay = S.lifeInsurancePayout;
   const childLifeShare = lifePay?.beneficiaryId === childId ? lifePay.amount : 0;
+  /* Weak29-C: death in service follows the life payout's road —
+     the continuing child if named, else credited to the named
+     person below, else already in the estate pool. */
+  const disPay = S.deathInServicePayout;
+  const childDisShare = disPay?.beneficiaryId === childId ? disPay.amount : 0;
   /* Weak24-D: keeping the home takes its equity out of the cash
      share (the buyout shortfall becomes a loan below); the life
      payout is outside the estate and is not touched. */
   const childEstateCash = keepQuote ? keepQuote.cashAfter : perChildCashShare;
-  const childCashInDest = Math.round(convertCurrency(childEstateCash + childLifeShare, S.country, child.residenceCountry, S.year));
+  const childCashInDest = Math.round(convertCurrency(childEstateCash + childLifeShare + childDisShare, S.country, child.residenceCountry, S.year));
 
   const nextGenHistory = [
     ...(S.dynastyHistory || []),
@@ -1669,6 +1675,17 @@ export function continueAsChild(S, childId, opts = {}) {
   }
   if (childLifeShare > 0)
     recordJournal(nextS, `Life insurance (modelled) paid ${formatMoney(childLifeShare, S.country)} to you as the named beneficiary, outside the estate shares.`, 'money');
+  if (disPay?.beneficiaryId && disPay.beneficiaryId !== childId) {
+    const ben = nextS.people[remap(disPay.beneficiaryId)];
+    if (ben) {
+      ben.career ??= {};
+      ben.career.savingsLocal = (ben.career.savingsLocal || 0)
+        + convertCurrency(disPay.amount, S.country, ben.residenceCountry || nextS.country, S.year);
+      recordJournal(nextS, `Death in service (modelled) paid ${formatMoney(disPay.amount, S.country)} to ${disPay.beneficiaryName}, outside the estate shares.`, 'money');
+    }
+  }
+  if (childDisShare > 0)
+    recordJournal(nextS, `Death in service (modelled) paid ${formatMoney(childDisShare, S.country)} to you, outside the estate shares.`, 'money');
   for (const line of settlementLines) {
     if (!line || line.id === childId) continue;
     const owner = nextS.people[remap(line.id)];

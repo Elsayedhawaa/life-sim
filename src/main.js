@@ -92,7 +92,12 @@ import {
   payCarInsurance,
   payCarService,
   repairCar,
-  setAutoInsuranceTier
+  setAutoInsuranceTier,
+  doBalanceTransfer,
+  arrangeOverdraft,
+  pawnItem,
+  redeemPawn,
+  settleRentToOwnEarly
 } from './systems/economyEngine.js';
 import { setTransportMode } from './systems/transportMobility.js'; /* weak20-B */
 import {
@@ -345,7 +350,7 @@ import {
   applyGermanChancenkarte,
   undergoSurgeryOrFertility,
   takeVacationOrPilgrimage,
-  doDailyActivity, joinLeisureSubscription, cancelLeisureSubscription, startRecovery,
+  doDailyActivity, joinLeisureSubscription, cancelLeisureSubscription, freezeLeisureSubscription, renewLeisureContract, startRecovery,
   launchCivilLawsuit,
   commitRiskyCrime,
   takeSideOrStudentGig,
@@ -359,7 +364,7 @@ import {
   playWithPet,
   trainPet,
   takePetToVet,
-  rehomePet,
+  rehomePet, togglePetInsurance,
   toggleInsurancePolicy,
   setEstateWillPlan,
   renovateProperty,
@@ -373,6 +378,7 @@ import {
   expandPropertyFootprint,
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
+import { switchEnergyTariff } from './systems/utilityBills.js';
 import { startApprenticeship } from './systems/tradesPostgrad.js';
 import { donateToCharity, foundFoundation, addToFoundation, volunteerShift } from './systems/givingLife.js';
 import { doCpd, renewLicence, buyMalpracticeCover, applyReinstatement } from './systems/professionalStanding.js';
@@ -380,6 +386,7 @@ import { cureMortgageArrears, agreeMortgageForbearance, agreeRentArrearsPlan, ap
 import { applyDebtRelief, buyTravelInsurance, settleFlightDisruption, debtReliefTravelSummary } from './systems/debtReliefTravel.js'; /* Weak28-D */
 import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
 import { ipAction } from './systems/intellectualProperty.js'; /* Weak28-A */
+import { taxAction } from './systems/taxDepth.js'; /* Weak29-A */
 import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { recordFuneralWish, buyPrepaidFuneralPlan, cancelPrepaidFuneralPlan, buyGravePlot, registerOrganDonor, tellFamilyOrganDonor, withdrawOrganDonor, recordAdvanceDirective, arrangeFuneralFor, claimBereavementLeave } from './systems/funeralWishes.js';
@@ -1554,6 +1561,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'pet-insurance') {
+      handleActionResult(togglePetInsurance(S, btn.dataset.id, btn.dataset.tier));
+      return;
+    }
+
     if (action === 'toggle-hard-life') {
       toggleHardLifeEvents(S); /* v414: writes the save, so the choice survives a reload */
       renderApp();
@@ -2226,6 +2238,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'ip') {
       handleActionResult(ipAction(S, btn.dataset.kind, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'tax-file') {
+      handleActionResult(taxAction(S, 'file'));
       return;
     }
 
@@ -3118,7 +3135,20 @@ if (typeof document !== 'undefined') {
       return;
     }
     if (action === 'join-leisure') {
-      handleActionResult(joinLeisureSubscription(S, btn.dataset.kind));
+      handleActionResult(joinLeisureSubscription(S, btn.dataset.kind,
+        btn.dataset.term ? Number(btn.dataset.term) : null));
+      return;
+    }
+    if (action === 'freeze-leisure') {
+      handleActionResult(freezeLeisureSubscription(S, btn.dataset.kind, 2));
+      return;
+    }
+    if (action === 'renew-leisure') {
+      handleActionResult(renewLeisureContract(S, btn.dataset.kind));
+      return;
+    }
+    if (action === 'switch-energy') {
+      handleActionResult(switchEnergyTariff(S, btn.dataset.kind));
       return;
     }
     if (action === 'start-recovery') {
@@ -3192,6 +3222,31 @@ if (typeof document !== 'undefined') {
 
     if (action === 'open-card') {
       handleActionResult(openCreditCard(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'balance-transfer') {
+      handleActionResult(doBalanceTransfer(S, btn.dataset.from, btn.dataset.to));
+      return;
+    }
+
+    if (action === 'arrange-overdraft') {
+      handleActionResult(arrangeOverdraft(S));
+      return;
+    }
+
+    if (action === 'pawn-item') {
+      handleActionResult(pawnItem(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'redeem-pawn') {
+      handleActionResult(redeemPawn(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'settle-rto') {
+      handleActionResult(settleRentToOwnEarly(S, btn.dataset.id));
       return;
     }
 

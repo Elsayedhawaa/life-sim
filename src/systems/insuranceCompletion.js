@@ -36,7 +36,7 @@
 import { recordJournal, walletMove, privateHealthCoverActive } from '../core/schema.js';
 import { hashSeed } from '../core/rng.js';
 import { getCountry, formatMoney } from '../data/countries.js';
-import { eraSalary, eraLocalCost, convertCurrency } from '../data/economy.js';
+import { eraSalary, eraLocalCost, eraUsdCost, convertCurrency } from '../data/economy.js';
 import { businessOverheads } from './businessOverheads.js';
 import { MEDICAL_CONDITIONS } from '../data/institutions.js';
 
@@ -111,18 +111,24 @@ export function lifePolicy(S) {
   const p = S.insurance?.life;
   return p && typeof p === 'object' && LIFE_TIERS[p.tier] ? p : null;
 }
-/* The beneficiary on the policy, else the living spouse, else the
-   eldest living child — the order the purchase message prints. */
-export function lifeBeneficiary(S) {
-  const p = lifePolicy(S);
-  if (!p) return null;
-  const named = p.beneficiaryId && S.people?.[p.beneficiaryId];
-  if (named?.alive) return named;
+/* The living spouse, else the eldest living child — the family order
+   every death payout in this file prints (Weak29-C: death-in-service
+   reads the same order, so the two payouts cannot name different
+   people by different rules). */
+export function familyBeneficiary(S) {
   const spouse = (S.relations?.spouseIds || []).map(id => S.people?.[id]).find(x => x?.alive);
   if (spouse) return spouse;
   const kids = (S.relations?.childIds || []).map(id => S.people?.[id]).filter(x => x?.alive);
   kids.sort((a, b) => (b.age || 0) - (a.age || 0));
   return kids[0] || null;
+}
+/* The beneficiary on the policy, else the family order above. */
+export function lifeBeneficiary(S) {
+  const p = lifePolicy(S);
+  if (!p) return null;
+  const named = p.beneficiaryId && S.people?.[p.beneficiaryId];
+  if (named?.alive) return named;
+  return familyBeneficiary(S);
 }
 export function setLifeInsurance(S, tierKey, beneficiaryId = null) {
   S.insurance = S.insurance || {};
@@ -352,7 +358,25 @@ const severityOf = c => c?.severity || MEDICAL_CONDITIONS.find(x => x.id === c?.
    condition (severe depression and bipolar disorder included — mental
    incapacity is incapacity), unmanaged or with poor recorded health;
    or a recent injury crash with poor recorded health. A managed
-   condition with fair health opens nothing. */
+   condition with fair health opens nothing. Weak29-C: one read for
+   the state disability benefit and the private income-protection
+   policy, so the two can never disagree about whether the record
+   stops work; their gates (country scheme vs bought policy) stay
+   their own. */
+export function incapacityRecord(S) {
+  const health = Number(S.player?.vitals?.health ?? 70);
+  const incapacity = (S.medical?.conditions || []).find(c =>
+    (SERIOUS_IDS.has(c.id) || ['severe', 'critical'].includes(severityOf(c)))
+    && ((!c.managed && c.treatmentStatus !== 'treated') || health < 45)) || null;
+  const now = periodOf(S);
+  const injury = (S.carCrashes || []).some(c => c.injury
+    && now - ((Number(c.year) || 0) * 12 + (Number(c.month) || 0)) <= 6) && health < 60;
+  return { incapacity, injury,
+    episodeKey: incapacity ? `cond:${incapacity.id}:${incapacity.sinceYear || S.year}`
+      : injury ? 'injury' : null,
+    reason: incapacity ? String(incapacity.label || incapacity.id).toLowerCase()
+      : injury ? 'your crash injuries' : null };
+}
 export function disabilityEligibility(S) {
   if ((Number(S.player?.age) || 0) < 18 || (Number(S.player?.age) || 0) >= 67) return null;
   if (S.career?.retired) return null;
@@ -362,13 +386,7 @@ export function disabilityEligibility(S) {
   if (rule.citizenOnly && !(S.legal?.citizenships || []).includes(S.country)) return null;
   const workMonths = recordedWorkMonths(S);
   if (rule.basis === 'contributory' && workMonths < DISABILITY_CONTRIBUTION_MONTHS) return null;
-  const health = Number(S.player?.vitals?.health ?? 70);
-  const incapacity = (S.medical?.conditions || []).find(c =>
-    (SERIOUS_IDS.has(c.id) || ['severe', 'critical'].includes(severityOf(c)))
-    && ((!c.managed && c.treatmentStatus !== 'treated') || health < 45));
-  const now = periodOf(S);
-  const injury = (S.carCrashes || []).some(c => c.injury
-    && now - ((Number(c.year) || 0) * 12 + (Number(c.month) || 0)) <= 6) && health < 60;
+  const { incapacity, injury } = incapacityRecord(S);
   if (!incapacity && !injury) return null;
   const midMonthly = eraSalary(getCountry(S.country).annualSalaryTiers2026.mid / 12, S.country, S.year);
   /* The wage base is the wage on record — the current job, else the
@@ -467,3 +485,560 @@ export function settleDisabilityBenefit(S, opts = {}) {
   return quote.payable;
 }
 export { convertCurrency };
+
+/* ================================================================== *
+   Weak29-C — protection insurance completion. Audited on weak28
+   (d4424b0a) before building: life, business and disability cover
+   stand above (weak20), health/car/home claims stand (weak15), and
+   travel insurance stands in debtReliefTravel (weak28) — but there
+   was no critical-illness product, no private income protection, no
+   death-in-service employer benefit, and no pet insurance at all.
+   Everything here is MODELLED, labelled modelled wherever printed,
+   and priced by ONE quote function per product: the button, the
+   refusal and the settlement read the same figure, so quote =
+   charge and quote = settlement by construction.
+
+   No money printer, by design:
+   - Critical illness: a named diagnosis recorded before purchase is
+     excluded by name on the policy; an unmanaged serious condition
+     is declined outright (the life rule); a diagnosis first seen
+     inside the three-month waiting period pays nothing and is then
+     excluded; one payout ends the policy. Cancelling inside the
+     month cover started charges that month, and two missed premiums
+     lapse it (the settlement's premiumStep, shared with life).
+   - Income protection: sold only against a recorded wage, the
+     benefit is locked to that wage, an incapacity episode already
+     running at purchase is excluded, the deferred period is unpaid,
+     and the month's wage, sick pay, disability benefit and
+     unemployment benefit all come off it — it tops income up to its
+     share of the wage, it never pays in full beside full pay.
+   - Death in service: not bought, so nothing to farm; it stands
+     only while employed, at a modelled multiple of the recorded
+     salary, and pays the family order the life policy prints.
+   - Pet insurance: one recorded vet bill is the only claim there
+     is, excess and yearly limit and two claims a year cap it, a
+     waiting month (six where the animal was already unwell at
+     purchase) stands first, and the premium bills monthly or the
+     policy lapses like every other. */
+
+/* ------------------------------------------------------------------ *
+   Critical illness cover. The sum is a multiple of the country's
+   mid annual salary in the era's money (the life shape); the
+   premium is that sum times a modelled annual rate that rises with
+   age, with the term bought and with recorded health, locked at
+   purchase. The product is modelled as reaching these markets in
+   1985 — before that it is not sold, plainly — and the 1985-99
+   market is thin, so it prices higher. Cover ends at the term or
+   at 70, whichever comes first. */
+export const CRITICAL_TIERS = {
+  basic: { label: 'Basic critical illness cover', salaryMultiple: 1, termYears: 10 },
+  standard: { label: 'Standard critical illness cover', salaryMultiple: 2, termYears: 20 },
+  large: { label: 'Large critical illness cover', salaryMultiple: 4, termYears: 25 },
+};
+export const CRITICAL_WAITING_MONTHS = 3;
+export const CRITICAL_FROM_YEAR = 1985;
+/* The named diagnoses, read off the medical record's own condition
+   ids: the cancers, a heart attack, a stroke, kidney failure. A
+   condition not named here never pays, however serious it is. */
+export const CRITICAL_CONDITION_IDS = ['breast_cancer', 'lung_cancer', 'colon_cancer',
+  'cervical_cancer', 'prostate_cancer', 'leukemia', 'heart_attack', 'stroke_recovery', 'ckd'];
+const CRITICAL_IDS = new Set(CRITICAL_CONDITION_IDS);
+export function criticalIllnessQuote(S, tierKey) {
+  const tier = CRITICAL_TIERS[tierKey];
+  if (!tier) return null;
+  const age = Number(S.player?.age) || 0;
+  const midAnnual = eraSalary(getCountry(S.country).annualSalaryTiers2026.mid, S.country, S.year);
+  const sumAssured = Math.round(midAnnual * tier.salaryMultiple);
+  /* Modelled annual rate per unit of cover: 0.35% at 25, compounding
+     7% a year of age, capped at 6%; a longer term locks the price
+     for longer, so it prices higher; the thin 1985-99 market and a
+     managed serious condition and poor recorded health load it. */
+  let rate = Math.min(0.06, 0.0035 * Math.pow(1.07, Math.max(0, age - 25)));
+  rate *= 1 + (tier.termYears - 10) * 0.015;
+  if (S.year < 2000) rate *= 1.2;
+  const managedSerious = (S.medical?.conditions || []).some(c => SERIOUS_IDS.has(c.id)
+    && (c.managed || c.treatmentStatus === 'treated'));
+  if (managedSerious) rate *= 1.3;
+  const health = Number(S.player?.vitals?.health ?? 70);
+  if (health < 50) rate *= 1.4;
+  const monthlyPremium = Math.max(1, Math.round(sumAssured * rate / 12));
+  const endsAge = Math.min(70, age + tier.termYears);
+  return { tier: tierKey, label: tier.label, sumAssured, monthlyPremium,
+    termYears: tier.termYears, endsAge,
+    annualRatePct: Math.round(rate * 10000) / 100, modelled: true };
+}
+export function criticalPolicy(S) {
+  const p = S.insurance?.critical;
+  return p && typeof p === 'object' && CRITICAL_TIERS[p.tier] ? p : null;
+}
+export function setCriticalIllness(S, tierKey) {
+  S.insurance = S.insurance || {};
+  const age = Number(S.player?.age) || 0;
+  if (age < 18) return { ok: false, msg: 'Critical illness cover is for an adult. Your parents hold what is yours until you are 18.' };
+  const current = criticalPolicy(S);
+  if (tierKey === 'none' || tierKey === null) {
+    if (!current) return { ok: false, msg: 'You hold no critical illness cover to cancel.' };
+    let note = '';
+    if (current.sinceIdx === periodOf(S) && Number(current.paidThroughIdx || 0) < periodOf(S)) {
+      walletMove(S, -current.monthlyPremium, 'Critical illness premium for the month cover was held', 'money');
+      current.paidThroughIdx = periodOf(S);
+      note = ` The premium for the month cover was held, ${formatMoney(current.monthlyPremium, S.country)}, is charged now.`;
+    }
+    S.insurance.critical = null;
+    recordJournal(S, `Cancelled ${current.label.toLowerCase()} (modelled). No payout stands behind a serious diagnosis now.${note}`, 'money');
+    return { ok: true, msg: `Critical illness cover: off.${note}` };
+  }
+  const quote = criticalIllnessQuote(S, tierKey);
+  if (!quote) return { ok: false, msg: 'Unknown critical illness cover level.' };
+  if (current?.tier === tierKey)
+    return { ok: false, msg: `You already hold ${quote.label.toLowerCase()}: ${formatMoney(current.sumAssured, S.country)} on a named serious diagnosis for ${formatMoney(current.monthlyPremium, S.country)} a month (modelled).` };
+  if (S.year < CRITICAL_FROM_YEAR)
+    return { ok: false, msg: `Critical illness cover is not sold here in ${S.year}; in this modelled market it arrives in ${CRITICAL_FROM_YEAR}.` };
+  if (age > 60) return { ok: false, msg: `New critical illness cover is not sold past 60 in this modelled market; you are ${age}. Cover bought earlier runs to its term or 70.` };
+  const serious = unmanagedSeriousCondition(S);
+  if (serious) return { ok: false, msg: `The insurer declined: ${String(serious.label || serious.id).toLowerCase()} is recorded and not under treatment, so new critical illness cover is not sold against it (modelled underwriting). Treatment first, then apply again.` };
+  if (S.money.cash < quote.monthlyPremium)
+    return { ok: false, msg: `${quote.label} costs ${formatMoney(quote.monthlyPremium, S.country)} a month (modelled). You hold ${formatMoney(Math.max(0, S.money.cash), S.country)} in cash.` };
+  /* A named diagnosis already on the record is excluded by name: the
+     policy can still be bought for the other named illnesses, and
+     the exclusion is printed before the money moves. Raising cover
+     is a new purchase: the waiting period and the exclusions are
+     read again from today. */
+  const excluded = (S.medical?.conditions || []).filter(c => CRITICAL_IDS.has(c.id));
+  S.insurance.critical = { tier: tierKey, label: quote.label, sumAssured: quote.sumAssured,
+    monthlyPremium: quote.monthlyPremium, termYears: quote.termYears, endsAge: quote.endsAge,
+    sinceIdx: periodOf(S), paidThroughIdx: current?.paidThroughIdx || 0,
+    premiumsPaid: current?.premiumsPaid || 0,
+    excludedIds: excluded.map(c => c.id), seenDiagnoses: {}, paidClaim: null, modelled: true };
+  const excludedWords = excluded.length
+    ? ` ${excluded.map(c => String(c.label || c.id).toLowerCase()).join(' and ')} ${excluded.length === 1 ? 'is' : 'are'} already on your record, so ${excluded.length === 1 ? 'it is' : 'they are'} excluded: this policy never pays for ${excluded.length === 1 ? 'it' : 'them'}.`
+    : '';
+  const msg = `${quote.label}: ${formatMoney(quote.sumAssured, S.country)} paid to you on a named serious diagnosis — a cancer, a heart attack, a stroke or kidney failure — for ${formatMoney(quote.monthlyPremium, S.country)} a month (modelled, priced for age ${age} and a ${quote.termYears}-year term in ${S.year}). A diagnosis in the first ${CRITICAL_WAITING_MONTHS} months pays nothing.${excludedWords} One payout ends the policy. Cover runs to age ${quote.endsAge}.`;
+  recordJournal(S, `Took out ${quote.label.toLowerCase()} (modelled): ${formatMoney(quote.sumAssured, S.country)} for ${formatMoney(quote.monthlyPremium, S.country)} a month.${excludedWords}`, 'money');
+  return { ok: true, msg };
+}
+/* The one claim quote: what the panel would print and what the
+   settlement pays are this figure, and every refusal is plain.
+   Pure read — quoting never stamps, pays or ends anything. The
+   diagnosis month is the month the settlement first saw the
+   condition on the record (seenDiagnoses), or this month where it
+   has not been seen yet. */
+export function criticalIllnessClaimQuote(S, conditionId) {
+  const p = criticalPolicy(S);
+  if (!p) return { ok: false, payout: 0, msg: 'You hold no critical illness cover; there is nothing to claim on.' };
+  const cond = (S.medical?.conditions || []).find(c => c.id === conditionId);
+  const label = String(cond?.label || conditionId).toLowerCase();
+  if (!CRITICAL_IDS.has(conditionId))
+    return { ok: false, payout: 0, msg: `${label} is not one of the named illnesses on this policy (modelled), so it pays nothing. The named illnesses are the cancers, a heart attack, a stroke and kidney failure.` };
+  if (!cond)
+    return { ok: false, payout: 0, msg: `${label} is not on your medical record, so there is no diagnosis to claim on.` };
+  if (p.paidClaim)
+    return { ok: false, payout: 0, msg: 'This policy already paid its one claim and ended (modelled).' };
+  if ((Number(S.player?.age) || 0) > p.endsAge)
+    return { ok: false, payout: 0, msg: `This cover ended at age ${p.endsAge} (modelled), so a diagnosis now pays nothing.` };
+  if ((p.excludedIds || []).includes(conditionId))
+    return { ok: false, payout: 0, preExisting: true,
+      msg: `Claim refused: ${label} was already on your record when this policy started, so it is excluded as pre-existing (modelled). The policy still stands for the other named illnesses.` };
+  const seenIdx = Number(p.seenDiagnoses?.[conditionId]);
+  const diagnosisIdx = Number.isFinite(seenIdx) && seenIdx > 0 ? seenIdx : periodOf(S);
+  const heldAtDiagnosis = diagnosisIdx - (Number(p.sinceIdx) || periodOf(S));
+  if (heldAtDiagnosis < CRITICAL_WAITING_MONTHS)
+    return { ok: false, payout: 0, waiting: true, heldAtDiagnosis,
+      msg: `Claim refused: ${label} was diagnosed inside the first ${CRITICAL_WAITING_MONTHS} months of this policy, the waiting period, so it pays nothing and is excluded from here (modelled). The policy still stands for the other named illnesses.` };
+  return { ok: true, payout: Math.round(p.sumAssured), conditionId, label, modelled: true,
+    msg: `Critical illness claim (modelled): ${label} is a named illness diagnosed after the waiting period, so the policy pays ${formatMoney(p.sumAssured, S.country)} and ends.` };
+}
+/* Monthly settlement: stamp each named diagnosis the first month it
+   is seen, refuse a waiting-period diagnosis once and exclude it,
+   and pay the one claim the quote allows. A diagnosis the record
+   held before purchase was excluded at purchase and is never
+   re-read here. */
+export function settleCriticalIllness(S) {
+  const p = criticalPolicy(S);
+  if (!p || p.paidClaim) return 0;
+  if ((Number(S.player?.age) || 0) > p.endsAge) return 0;
+  p.seenDiagnoses = p.seenDiagnoses || {};
+  p.excludedIds = p.excludedIds || [];
+  for (const cond of S.medical?.conditions || []) {
+    if (!CRITICAL_IDS.has(cond.id) || p.excludedIds.includes(cond.id)) continue;
+    if (!p.seenDiagnoses[cond.id]) p.seenDiagnoses[cond.id] = periodOf(S);
+    const q = criticalIllnessClaimQuote(S, cond.id);
+    if (q.waiting) {
+      p.excludedIds.push(cond.id);
+      recordJournal(S, q.msg, 'money');
+      continue;
+    }
+    if (q.ok) {
+      p.paidClaim = { conditionId: cond.id, amount: q.payout, year: S.year, month: S.month };
+      walletMove(S, q.payout, `Critical illness payout, ${q.label} (modelled)`, 'money');
+      recordJournal(S, q.msg, 'money');
+      S.insurance.critical = null;
+      return q.payout;
+    }
+  }
+  return 0;
+}
+
+/* ------------------------------------------------------------------ *
+   Income protection: a private policy that replaces a share of the
+   recorded wage while a recorded condition stops work, after a
+   deferred period. The benefit is locked to the wage at purchase
+   (capped at twice the country's mid monthly salary, the disability
+   wage-base shape); the premium is a modelled share of that benefit
+   rising with age, cheaper for a longer deferred period. Modelled
+   as reaching these markets in 1970. Cover runs to 65. */
+export const INCOME_TIERS = {
+  basic: { label: 'Basic income protection', share: 0.50, deferredMonths: 3 },
+  standard: { label: 'Standard income protection', share: 0.60, deferredMonths: 1 },
+  large: { label: 'Large income protection', share: 0.70, deferredMonths: 1 },
+};
+export const INCOME_FROM_YEAR = 1970;
+export const INCOME_EPISODE_CAP_MONTHS = 24;
+export function incomeProtectionQuote(S, tierKey) {
+  const tier = INCOME_TIERS[tierKey];
+  if (!tier) return null;
+  const age = Number(S.player?.age) || 0;
+  const wage = Math.round(Number(S.career?.job?.monthlyGross) || 0);
+  const midMonthly = eraSalary(getCountry(S.country).annualSalaryTiers2026.mid / 12, S.country, S.year);
+  const wageBase = Math.min(wage, Math.round(midMonthly * 2));
+  const monthlyBenefit = Math.round(wageBase * tier.share);
+  /* Modelled premium: 2.2% of the monthly benefit at 30, compounding
+     4% a year of age, capped at 12%; a three-month deferred period
+     prices at 55% of a one-month one; poor recorded health loads. */
+  let rate = Math.min(0.12, 0.022 * Math.pow(1.04, Math.max(0, age - 30)));
+  if (tier.deferredMonths >= 3) rate *= 0.55;
+  const health = Number(S.player?.vitals?.health ?? 70);
+  if (health < 50) rate *= 1.4;
+  const monthlyPremium = Math.max(1, Math.round(monthlyBenefit * rate));
+  return { tier: tierKey, label: tier.label, share: tier.share,
+    deferredMonths: tier.deferredMonths, wageBase, monthlyBenefit,
+    monthlyPremium, premiumRatePct: Math.round(rate * 10000) / 100, modelled: true };
+}
+export function incomePolicy(S) {
+  const p = S.insurance?.income;
+  return p && typeof p === 'object' && INCOME_TIERS[p.tier] ? p : null;
+}
+export function setIncomeProtection(S, tierKey) {
+  S.insurance = S.insurance || {};
+  const age = Number(S.player?.age) || 0;
+  if (age < 18) return { ok: false, msg: 'Income protection is for an adult with a wage. Your parents hold what is yours until you are 18.' };
+  const current = incomePolicy(S);
+  if (tierKey === 'none' || tierKey === null) {
+    if (!current) return { ok: false, msg: 'You hold no income protection to cancel.' };
+    let note = '';
+    if (current.sinceIdx === periodOf(S) && Number(current.paidThroughIdx || 0) < periodOf(S)) {
+      walletMove(S, -current.monthlyPremium, 'Income protection premium for the month cover was held', 'money');
+      current.paidThroughIdx = periodOf(S);
+      note = ` The premium for the month cover was held, ${formatMoney(current.monthlyPremium, S.country)}, is charged now.`;
+    }
+    S.insurance.income = null;
+    recordJournal(S, `Cancelled ${current.label.toLowerCase()} (modelled). No private pay stands behind a condition that stops you working now.${note}`, 'money');
+    return { ok: true, msg: `Income protection: off.${note}` };
+  }
+  const quote = incomeProtectionQuote(S, tierKey);
+  if (!quote) return { ok: false, msg: 'Unknown income protection level.' };
+  if (current?.tier === tierKey)
+    return { ok: false, msg: `You already hold ${quote.label.toLowerCase()}: ${formatMoney(current.monthlyBenefit, S.country)} a month after ${current.deferredMonths} deferred month${current.deferredMonths === 1 ? '' : 's'} for ${formatMoney(current.monthlyPremium, S.country)} a month (modelled).` };
+  if (S.year < INCOME_FROM_YEAR)
+    return { ok: false, msg: `Income protection is not sold here in ${S.year}; in this modelled market it arrives in ${INCOME_FROM_YEAR}.` };
+  if (age > 60) return { ok: false, msg: `New income protection is not sold past 60 in this modelled market; you are ${age}. Cover bought earlier runs to 65.` };
+  if (!S.career?.employed || !(quote.wageBase > 0))
+    return { ok: false, msg: 'Income protection replaces a recorded wage, and no wage is on your record. It is sold while you are employed.' };
+  if (S.money.cash < quote.monthlyPremium)
+    return { ok: false, msg: `${quote.label} costs ${formatMoney(quote.monthlyPremium, S.country)} a month (modelled). You hold ${formatMoney(Math.max(0, S.money.cash), S.country)} in cash.` };
+  /* An incapacity episode already running is excluded by its key:
+     cover bought after the condition stopped work never pays for
+     that episode, and the exclusion is printed before money moves. */
+  const running = incapacityRecord(S);
+  S.insurance.income = { tier: tierKey, label: quote.label, share: quote.share,
+    deferredMonths: quote.deferredMonths, wageBase: quote.wageBase,
+    monthlyBenefit: quote.monthlyBenefit, monthlyPremium: quote.monthlyPremium,
+    sinceIdx: periodOf(S), paidThroughIdx: current?.paidThroughIdx || 0,
+    premiumsPaid: current?.premiumsPaid || 0,
+    excludedEpisodeKey: running.episodeKey, modelled: true };
+  const excludedWords = running.episodeKey
+    ? ` ${running.reason} already stops you working, so that episode is excluded: this policy never pays for it.`
+    : '';
+  const msg = `${quote.label}: ${formatMoney(quote.monthlyBenefit, S.country)} a month, ${Math.round(quote.share * 100)}% of your recorded wage, after ${quote.deferredMonths} deferred month${quote.deferredMonths === 1 ? '' : 's'} unable to work, for ${formatMoney(quote.monthlyPremium, S.country)} a month (modelled, priced for age ${age} in ${S.year}). Wages, sick pay, disability benefit and unemployment benefit come off it, so it never pays in full beside full pay.${excludedWords} Cover runs to 65.`;
+  recordJournal(S, `Took out ${quote.label.toLowerCase()} (modelled): ${formatMoney(quote.monthlyBenefit, S.country)} a month after ${quote.deferredMonths} deferred month${quote.deferredMonths === 1 ? '' : 's'}, for ${formatMoney(quote.monthlyPremium, S.country)} a month.${excludedWords}`, 'money');
+  return { ok: true, msg };
+}
+/* The one quote for this month: the panel prints it and the
+   settlement pays it. Pure read — the episode state it reads is
+   stamped by the settlement, never by quoting. The offsets are the
+   honest interaction: this month's earnings above a tenth of the
+   benefit (the disability disregard shape — a wage still paid in
+   full, sick pay included, leaves nothing to top up), plus the
+   disability benefit and unemployment benefit the settlement paid,
+   come off pound for pound. */
+export function incomeProtectionQuoteMonth(S, opts = {}) {
+  const p = incomePolicy(S);
+  if (!p) return null;
+  const age = Number(S.player?.age) || 0;
+  const now = periodOf(S);
+  const rec = incapacityRecord(S);
+  const st = S.incomeProtectionClaim || {};
+  const sameEpisode = !!rec.episodeKey && st.episodeKey === rec.episodeKey
+    && now - (Number(st.lastIdx) || 0) <= 12;
+  const firstIdx = sameEpisode ? Number(st.firstIdx) : now;
+  const monthsUnable = rec.episodeKey ? now - firstIdx : 0;
+  const monthsPaid = sameEpisode ? (Number(st.monthsPaid) || 0) : 0;
+  const earnings = disabilityEarnings(S, opts.gigGrossThisMonth);
+  const earningsOffset = Math.max(0, earnings - Math.round(p.monthlyBenefit * 0.10));
+  const disabilityPaid = Math.max(0, Math.round(Number(opts.disabilityPaidThisMonth) || 0));
+  const unemploymentPaid = Math.max(0, Math.round(Number(opts.unemploymentPaidThisMonth) || 0));
+  const blockedBy = age >= 65 ? 'cover ended at 65'
+    : !rec.episodeKey ? 'no recorded condition stops you working'
+    : rec.episodeKey === p.excludedEpisodeKey ? 'pre-existing episode, excluded at purchase'
+    : monthsUnable < p.deferredMonths ? 'deferred period'
+    : monthsPaid >= INCOME_EPISODE_CAP_MONTHS ? 'episode cap'
+    : null;
+  const payable = blockedBy ? 0
+    : Math.max(0, p.monthlyBenefit - earningsOffset - disabilityPaid - unemploymentPaid);
+  return { monthlyBenefit: p.monthlyBenefit, deferredMonths: p.deferredMonths,
+    reason: rec.reason, episodeKey: rec.episodeKey, monthsUnable, monthsPaid,
+    earnings, earningsOffset, disabilityPaid, unemploymentPaid, blockedBy,
+    payable, modelled: true };
+}
+/* Monthly settlement, called after the disability benefit so its
+   figure can come off this one. The episode record is the
+   anti-printer: first month unable, months paid and the cap are
+   counted on the save, and an episode that ends and restarts
+   inside a year keeps its count. */
+export function settleIncomeProtection(S, opts = {}) {
+  const p = incomePolicy(S);
+  if (!p) return 0;
+  const now = periodOf(S);
+  const rec = incapacityRecord(S);
+  const st = S.incomeProtectionClaim = S.incomeProtectionClaim || {};
+  if (!rec.episodeKey) {
+    if (st.active) {
+      recordJournal(S, 'Your income protection (modelled) has stopped paying: the recorded condition no longer stops you working.', 'money');
+      st.active = false;
+    }
+    return 0;
+  }
+  if (st.episodeKey !== rec.episodeKey || now - (Number(st.lastIdx) || 0) > 12) {
+    st.episodeKey = rec.episodeKey;
+    st.firstIdx = Math.max(now, Number(p.sinceIdx) || now);
+    st.monthsPaid = 0;
+    st.capNoted = false;
+    st.deferredNoted = false;
+    st.active = true;
+    if (rec.episodeKey !== p.excludedEpisodeKey && (Number(S.player?.age) || 0) < 65)
+      recordJournal(S, `Income protection (modelled) opens for ${rec.reason}: ${p.deferredMonths} deferred month${p.deferredMonths === 1 ? '' : 's'} unpaid, then up to ${formatMoney(p.monthlyBenefit, S.country)} a month while the record holds, reduced by wages, sick pay, disability benefit and unemployment benefit.`, 'money');
+  }
+  st.lastIdx = now;
+  st.active = true;
+  const quote = incomeProtectionQuoteMonth(S, opts);
+  if (quote.blockedBy === 'episode cap' && !st.capNoted) {
+    st.capNoted = true;
+    recordJournal(S, `Your income protection (modelled) has reached its ${INCOME_EPISODE_CAP_MONTHS}-month episode cap and stops. The condition is still on your record; treatment is the road back.`, 'money');
+  }
+  if (quote.payable > 0) st.monthsPaid = (Number(st.monthsPaid) || 0) + 1;
+  return quote.payable;
+}
+
+/* ------------------------------------------------------------------ *
+   Death in service: the employer's benefit, not a bought policy.
+   A modelled multiple of the recorded annual salary, by country —
+   the shape of the scheme that country is known for (a pension
+   scheme's lump sum in the UK, basic group life in the USA,
+   prévoyance in France, end-of-service and death compensation in
+   the Gulf) — scaled down in earlier eras when schemes were
+   thinner. It stands only while employed, pays the family order
+   the life policy prints, and falls into the estate with no living
+   spouse or child. Every figure is modelled; no multiple here is
+   a sourced scheme rule. */
+export const DEATH_IN_SERVICE = {
+  egy: { multiple: 2, note: 'modelled on Egyptian social-insurance and employer death benefits' },
+  sau: { multiple: 2, note: 'modelled on Saudi GOSI and employer death compensation' },
+  uae: { multiple: 2, note: 'modelled on UAE employer death compensation' },
+  gbr: { multiple: 4, note: 'modelled on a UK pension scheme death-in-service lump sum' },
+  usa: { multiple: 1, note: 'modelled on basic US employer group life cover' },
+  deu: { multiple: 1, note: 'modelled on German employer death benefits' },
+  fra: { multiple: 3, note: 'modelled on French prévoyance death cover' },
+  nld: { multiple: 2, note: 'modelled on Dutch pension-scheme partner and death cover' },
+  che: { multiple: 2, note: 'modelled on Swiss pension-fund death benefits' },
+  swe: { multiple: 2, note: 'modelled on Swedish collectively agreed death cover' },
+  can: { multiple: 2, note: 'modelled on Canadian employer group life cover' },
+  aus: { multiple: 2, note: 'modelled on Australian superannuation death cover' },
+  jpn: { multiple: 2, note: 'modelled on Japanese employer and pension death benefits' },
+  ita: { multiple: 1, note: 'modelled on Italian employer death benefits' },
+  bra: { multiple: 2, note: 'modelled on Brazilian employer group life cover' },
+  ind: { multiple: 2, note: 'modelled on Indian employer and EDLI death cover' },
+  tur: { multiple: 2, note: 'modelled on Turkish social-security and employer death benefits' },
+  sgp: { multiple: 2, note: 'modelled on Singapore employer group term life cover' },
+};
+/* Era shape: schemes were thinner before 1970 and still building
+   through the 1970s and 1980s, so the multiple scales down. */
+export function deathInServiceEraFactor(year) {
+  return year < 1970 ? 0.5 : year < 1990 ? 0.75 : 1;
+}
+/* The one quote: the job card chip, the insurance panel and the
+   death settlement all read this figure. `job` lets a listing price
+   its own salary; without one it reads the current job, and only
+   while employed. */
+export function deathInServiceQuote(S, job = null) {
+  const rule = DEATH_IN_SERVICE[S.country];
+  if (!rule) return null;
+  const j = job || (S.career?.employed ? S.career?.job : null);
+  const monthlyGross = Math.round(Number(j?.monthlyGross) || 0);
+  if (!(monthlyGross > 0)) return null;
+  const eraFactor = deathInServiceEraFactor(S.year);
+  const amount = Math.round(monthlyGross * 12 * rule.multiple * eraFactor);
+  return { amount, multiple: rule.multiple, eraFactor, monthlyGross,
+    annualSalary: monthlyGross * 12, note: rule.note, modelled: true,
+    words: `Death in service (${rule.note}): ${rule.multiple} time${rule.multiple === 1 ? '' : 's'} annual salary${eraFactor < 1 ? ', scaled down for this era' : ''}, ${formatMoney(amount, S.country)} to your spouse or eldest child if you die while in this job.` }; /* Weak29 integration: singular count, 1 time not 1 times */
+}
+/* Stamped once at death, beside the life payout, so the estate
+   record and the hand-over pay the printed figure. */
+export function settleDeathInServiceAtDeath(S) {
+  if (S.deathInServicePayout) return S.deathInServicePayout;
+  const q = deathInServiceQuote(S);
+  if (!q || !(q.amount > 0)) return null;
+  const ben = familyBeneficiary(S);
+  S.deathInServicePayout = { amount: q.amount, multiple: q.multiple,
+    beneficiaryId: ben?.id || null,
+    beneficiaryName: ben ? (ben.fullName || ben.firstName) : null,
+    employer: S.career?.job?.employer || null,
+    country: S.country, year: S.year, month: S.month, modelled: true };
+  recordJournal(S, ben
+    ? `Death in service (modelled): your employer's benefit pays ${formatMoney(q.amount, S.country)}, ${q.multiple} time${q.multiple === 1 ? '' : 's'} your annual salary, to ${S.deathInServicePayout.beneficiaryName}. It is their money, outside the estate the will divides.`
+    : `Death in service (modelled): your employer's benefit pays ${formatMoney(q.amount, S.country)}, ${q.multiple} time${q.multiple === 1 ? '' : 's'} your annual salary. No living spouse or child is recorded, so it falls into the estate.`, 'money');
+  return S.deathInServicePayout;
+}
+
+/* ------------------------------------------------------------------ *
+   Pet insurance: a monthly policy on one animal. The premium, the
+   excess and the yearly limit all scale with the animal's recorded
+   upkeep (a horse is not priced like a cat) in the era's money, and
+   an older or already-unwell animal prices higher. Modelled as
+   reaching these markets in 1980. The only claim there is, is a
+   recorded vet bill: the vet stamps the bill on the animal, and
+   the claim reads that stamp — no stamp, no claim, and a bill
+   claimed more than a month after it was paid is late. */
+export const PET_TIERS = {
+  basic: { label: 'Basic pet insurance', paysShare: 0.70, premiumUpkeepShare: 0.35, limitUpkeepMonths: 40 },
+  standard: { label: 'Standard pet insurance', paysShare: 0.85, premiumUpkeepShare: 0.55, limitUpkeepMonths: 80 },
+};
+export const PET_FROM_YEAR = 1980;
+export const PET_CLAIMS_PER_YEAR = 2;
+export function petAgeApprox(S, pt) {
+  const adoptedYear = Number(pt?.adoptedYear) || S.year;
+  return Math.max(0, (Number(pt?.adoptedAgeYears) || 1) + Math.max(0, S.year - adoptedYear));
+}
+export function petInsuranceQuote(S, pt, tierKey) {
+  const tier = PET_TIERS[tierKey];
+  if (!tier || !pt) return null;
+  const upkeepUsd = Number(pt.upkeepUsd) || 25;
+  const ageYears = petAgeApprox(S, pt);
+  const health = Number(pt.health ?? 80);
+  let loading = ageYears >= 10 ? 2 : ageYears >= 7 ? 1.5 : 1;
+  if (health < 65) loading *= 1.3;
+  const monthlyPremium = Math.max(1, Math.round(eraUsdCost(upkeepUsd * tier.premiumUpkeepShare, S.country, S.year) * loading));
+  const excess = Math.max(1, Math.round(eraUsdCost(15 + upkeepUsd * 0.25, S.country, S.year)));
+  const annualLimit = Math.max(excess + 1, Math.round(eraUsdCost(upkeepUsd * tier.limitUpkeepMonths, S.country, S.year)));
+  return { tier: tierKey, label: tier.label, paysShare: tier.paysShare,
+    monthlyPremium, excess, annualLimit, ageYears, modelled: true };
+}
+export function petPolicy(pt) {
+  const p = pt?.insurance;
+  return p && typeof p === 'object' && PET_TIERS[p.tier] ? p : null;
+}
+export function setPetInsurance(S, pt, tierKey) {
+  if (!pt) return { ok: false, msg: 'Pet not found.' };
+  if ((Number(S.player?.age) || 0) < 18)
+    return { ok: false, msg: 'The family decides about a pet in their home until you are 18.' };
+  const current = petPolicy(pt);
+  if (tierKey === 'none' || tierKey === null) {
+    if (!current) return { ok: false, msg: `${pt.name} holds no pet insurance to cancel.` };
+    let note = '';
+    if (current.sinceIdx === periodOf(S) && Number(current.paidThroughIdx || 0) < periodOf(S)) {
+      walletMove(S, -current.monthlyPremium, `Pet insurance premium for ${pt.name}, the month cover was held`, 'money');
+      current.paidThroughIdx = periodOf(S);
+      note = ` The premium for the month cover was held, ${formatMoney(current.monthlyPremium, S.country)}, is charged now.`;
+    }
+    pt.insurance = null;
+    recordJournal(S, `Cancelled ${pt.name}'s pet insurance (modelled). The next vet bill is yours in full.${note}`, 'money');
+    return { ok: true, msg: `Pet insurance for ${pt.name}: off.${note}` };
+  }
+  const quote = petInsuranceQuote(S, pt, tierKey);
+  if (!quote) return { ok: false, msg: 'Unknown pet insurance level.' };
+  if (current?.tier === tierKey)
+    return { ok: false, msg: `${pt.name} already holds ${quote.label.toLowerCase()}: ${Math.round(current.paysShare * 100)}% of a vet bill after a ${formatMoney(current.excess, S.country)} excess, to ${formatMoney(current.annualLimit, S.country)} a year, for ${formatMoney(current.monthlyPremium, S.country)} a month (modelled).` };
+  if (S.year < PET_FROM_YEAR)
+    return { ok: false, msg: `Pet insurance is not sold here in ${S.year}; in this modelled market it arrives in ${PET_FROM_YEAR}.` };
+  if (quote.ageYears > 12)
+    return { ok: false, msg: `New pet insurance is not sold for an animal over 12 in this modelled market; ${pt.name} is about ${Math.round(quote.ageYears)}. Cover bought earlier runs on.` };
+  const health = Number(pt.health ?? 80);
+  if (health < 40)
+    return { ok: false, msg: `The insurer declined: ${pt.name}'s recorded health is ${Math.round(health)}%, so new pet insurance is not sold against an animal already this unwell (modelled underwriting). Vet care first, then apply again.` };
+  if (S.money.cash < quote.monthlyPremium)
+    return { ok: false, msg: `${quote.label} for ${pt.name} costs ${formatMoney(quote.monthlyPremium, S.country)} a month (modelled). You hold ${formatMoney(Math.max(0, S.money.cash), S.country)} in cash.` };
+  /* An animal already unwell at purchase carries a longer waiting
+     period, printed before the money moves: the signs already there
+     are the pre-existing condition, in the only words the record
+     keeps for an animal. */
+  const waitingMonths = health < 65 ? 6 : 1;
+  pt.insurance = { tier: tierKey, label: quote.label, paysShare: quote.paysShare,
+    monthlyPremium: quote.monthlyPremium, excess: quote.excess,
+    annualLimit: quote.annualLimit, sinceIdx: periodOf(S),
+    paidThroughIdx: current?.paidThroughIdx || 0,
+    premiumsPaid: current?.premiumsPaid || 0,
+    waitingMonths, claimsYear: S.year, claimsThisYear: 0, claimedThisYear: 0,
+    modelled: true };
+  const waitingWords = waitingMonths > 1
+    ? ` ${pt.name} is already unwell on the record, so the waiting period is ${waitingMonths} months: a vet bill before then pays nothing.`
+    : ` A vet bill in the first month pays nothing, the waiting period.`;
+  const msg = `${quote.label} for ${pt.name}: ${Math.round(quote.paysShare * 100)}% of a vet bill after a ${formatMoney(quote.excess, S.country)} excess, to ${formatMoney(quote.annualLimit, S.country)} a year and ${PET_CLAIMS_PER_YEAR} claims a year, for ${formatMoney(quote.monthlyPremium, S.country)} a month (modelled, priced for ${pt.name}'s upkeep and age in ${S.year}).${waitingWords}`;
+  recordJournal(S, `Took out ${quote.label.toLowerCase()} for ${pt.name} (modelled): ${formatMoney(quote.monthlyPremium, S.country)} a month.${waitingWords}`, 'money');
+  return { ok: true, msg };
+}
+/* The one claim quote, read off the vet bill stamped on the animal.
+   `billLocal` lets the vet price the claim before the bill is paid;
+   without it the stamp is the bill. Pure read. */
+export function petInsuranceClaimQuote(S, pt, billLocal = null) {
+  const p = petPolicy(pt);
+  if (!p) return { ok: false, payout: 0, msg: `${pt?.name || 'This animal'} holds no pet insurance; there is nothing to claim on.` };
+  const stamp = pt.lastVetBill || null;
+  const bill = billLocal == null ? Math.round(Number(stamp?.amount) || 0) : Math.round(Number(billLocal) || 0);
+  if (!(bill > 0))
+    return { ok: false, payout: 0, msg: `No vet bill is recorded for ${pt.name}, so there is nothing to claim. The claim reads the bill the vet charged.` };
+  if (billLocal == null && stamp) {
+    if (stamp.claimed)
+      return { ok: false, payout: 0, msg: `That vet bill for ${pt.name} was already claimed (modelled). One claim per bill.` };
+    if (periodOf(S) - (Number(stamp.idx) || periodOf(S)) > 1)
+      return { ok: false, payout: 0, late: true,
+        msg: `Claim refused: that vet bill for ${pt.name} was paid more than a month ago, so the claim is late (modelled). Claims are made with the bill, not months after it.` };
+  }
+  const heldMonths = periodOf(S) - (Number(p.sinceIdx) || periodOf(S));
+  if (heldMonths < (Number(p.waitingMonths) || 1))
+    return { ok: false, payout: 0, waiting: true,
+      msg: `Claim refused: this policy is inside its ${p.waitingMonths}-month waiting period, so ${pt.name}'s vet bill pays nothing yet (modelled).` };
+  const claimsThisYear = p.claimsYear === S.year ? (Number(p.claimsThisYear) || 0) : 0;
+  if (claimsThisYear >= PET_CLAIMS_PER_YEAR)
+    return { ok: false, payout: 0, msg: `Claim refused: ${pt.name}'s policy has paid its ${PET_CLAIMS_PER_YEAR} claims this year (modelled).` };
+  const claimedThisYear = p.claimsYear === S.year ? (Number(p.claimedThisYear) || 0) : 0;
+  const limitLeft = Math.max(0, p.annualLimit - claimedThisYear);
+  const payout = Math.max(0, Math.min(limitLeft,
+    Math.round(Math.max(0, bill - p.excess) * p.paysShare)));
+  return { ok: true, payout, bill, excess: p.excess, paysShare: p.paysShare,
+    limitLeft, modelled: true,
+    msg: payout > 0
+      ? `Pet insurance claim for ${pt.name} (modelled): vet bill ${formatMoney(bill, S.country)}, excess ${formatMoney(p.excess, S.country)}, the policy pays ${Math.round(p.paysShare * 100)}% of the rest, ${formatMoney(payout, S.country)} exactly.`
+      : `Pet insurance claim for ${pt.name} (modelled): the vet bill of ${formatMoney(bill, S.country)} does not pass the ${formatMoney(p.excess, S.country)} excess${limitLeft <= 0 ? ' and the yearly limit is used up' : ''}, so the policy pays nothing.` };
+}
+/* Settles the stamped bill's claim exactly as quoted, once. */
+export function claimPetInsurance(S, pt) {
+  const q = petInsuranceClaimQuote(S, pt);
+  if (!q.ok) return q;
+  const p = petPolicy(pt);
+  if (p.claimsYear !== S.year) { p.claimsYear = S.year; p.claimsThisYear = 0; p.claimedThisYear = 0; }
+  p.claimsThisYear = (Number(p.claimsThisYear) || 0) + 1;
+  p.claimedThisYear = (Number(p.claimedThisYear) || 0) + q.payout;
+  if (pt.lastVetBill) pt.lastVetBill.claimed = true;
+  if (q.payout > 0) walletMove(S, q.payout, `Pet insurance claim for ${pt.name} (modelled)`, 'money');
+  recordJournal(S, q.msg, 'money');
+  return { ok: true, msg: q.msg, payout: q.payout };
+}

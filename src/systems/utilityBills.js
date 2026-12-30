@@ -23,6 +23,9 @@ export function ensureUtilityAccount(S) {
   if (!Number.isFinite(Number(a.planMonthsLeft)) || a.planMonthsLeft < 0) a.planMonthsLeft = 0;
   if (!Number.isFinite(Number(a.missedMonths)) || a.missedMonths < 0) a.missedMonths = 0;
   a.disconnected = !!a.disconnected && a.arrearsLocal > 0;
+  /* Weak29-B: a junk tariff record heals to the standard price. */
+  if (a.tariff && (!['fixed', 'variable'].includes(a.tariff.kind)
+      || !Number.isFinite(Number(a.tariff.sinceMonthIndex)))) delete a.tariff;
   return a;
 }
 
@@ -107,4 +110,125 @@ export function tickUtilityArrearsMonthly(S, canPay) {
     recordJournal(S, `This month's utility arrears share of ${formatMoney(share, S.country)} could not be paid. One more missed month and the supply can be cut.`, 'money');
   }
   return 0;
+}
+
+/* ---- Weak29-B energy tariff choice. The living basket already
+   charges the household's real utilities month; a tariff deal is a
+   modelled factor on that utilities part only, never a second bill
+   and never a saving bigger than the bill itself. No record (every
+   old save) is the standard variable price at factor 1, so nothing
+   moves until the player switches. Fixed: 5% under standard for a
+   12-month term, shielded from price-rise years, exit fee if left
+   early. Variable deal: 8% under standard in an ordinary year, but
+   a modelled price-rise year pushes it over standard — capped where
+   a price cap applies in that country and era (modelled shape).
+   Switching has a six-month cooldown, so deals cannot be farmed. */
+export const ENERGY_TARIFFS = {
+  fixed: { label: 'Fixed energy tariff', factor: 0.95, termMonths: 12 },
+  variable: { label: 'Variable energy tariff', factor: 0.92, termMonths: 0 },
+};
+const tariffMonthIndex = (S) => (Number(S?.year) || 0) * 12 + (Number(S?.month) || 1);
+/* Modelled price-rise years (oil shocks, the 2022 energy shock):
+   broad era shape, disclosed as modelled, same for every country
+   except where a cap applies below. */
+export const ENERGY_RISE_YEARS = [1974, 1979, 1980, 1990, 2008, 2022, 2023];
+/* Modelled price-cap shape: the UK cap from 2019, France's regulated
+   tariff throughout, Spain's cap in the 2022 shock is not in the 18
+   countries. A cap limits the variable rise, it does not remove it. */
+export function energyPriceCapApplies(S) {
+  if (S.country === 'fra') return true;
+  if (S.country === 'gbr' && S.year >= 2019) return true;
+  if (S.country === 'deu' && (S.year === 2023)) return true;
+  return false;
+}
+export function energyTariffOf(S) {
+  const t = S?.utilityAccount?.tariff;
+  return t && ENERGY_TARIFFS[t.kind] ? t : null;
+}
+/* The factor the basket's utilities part is multiplied by. */
+export function energyTariffFactor(S) {
+  const t = energyTariffOf(S);
+  if (!t) return 1;
+  /* A tariff is with a supplier in one country; moving country
+     ends it rather than carrying the deal abroad. */
+  if (t.country && t.country !== S.country) return 1;
+  if (t.kind === 'fixed')
+    return tariffMonthIndex(S) < Number(t.endsMonthIndex || 0) ? ENERGY_TARIFFS.fixed.factor : 1;
+  if (ENERGY_RISE_YEARS.includes(S.year))
+    return energyPriceCapApplies(S) ? 1.03 : 1.10;
+  return ENERGY_TARIFFS.variable.factor;
+}
+export function energyTariffLine(S) {
+  const t = energyTariffOf(S);
+  const rise = ENERGY_RISE_YEARS.includes(S.year);
+  if (t && t.country && t.country !== S.country)
+    return 'Energy: standard variable price (modelled). Your old tariff ended when you moved country; switch here for a new deal.';
+  if (!t) return `Energy: standard variable price (modelled). A fixed deal is 5% under it for 12 months; a variable deal is 8% under it in an ordinary year and over it in a price-rise year${rise ? ` — ${S.year} is a modelled price-rise year` : ''}.`;
+  if (t.kind === 'fixed') {
+    const left = Math.max(0, Number(t.endsMonthIndex || 0) - tariffMonthIndex(S));
+    return left > 0
+      ? `Energy: fixed tariff (modelled), 5% under the standard price for ${left} more month${left === 1 ? '' : 's'}, shielded from price rises. Leaving early costs ${formatMoney(energyTariffExitFeeLocal(S), S.country)}.`
+      : 'Energy: your fixed tariff has ended, so you are back on the standard variable price (modelled). Switch again for a new deal.';
+  }
+  return rise
+    ? `Energy: variable tariff (modelled). ${S.year} is a price-rise year, so it runs ${energyPriceCapApplies(S) ? '3% over the standard price — a price cap here limits the rise (modelled)' : '10% over the standard price (modelled)'}.`
+    : 'Energy: variable tariff (modelled), 8% under the standard price this year. A price-rise year can push it over the standard price.';
+}
+/* The household's ordinary utilities month in local money — the
+   real bill a saving is measured against (same basis as the extra
+   quote above: the country's basket utilities, half at parents'). */
+export function energyBaseMonthlyLocal(S) {
+  if (['homeless', 'street', 'none'].includes(String(S.housing?.mode || ''))) return 0;
+  const basket = getCountry(S.country).monthlyBasket2026.utilities || 0;
+  const share = S.housing?.mode === 'parents' ? 0.5 : 1;
+  return Math.max(0, Math.round(eraLocalCost(basket * share, S.country, S.year)));
+}
+/* Leaving a fixed deal early: half of one ordinary utilities month,
+   modelled and capped by construction at that half month. The one
+   figure the panel prints and the switch charges. */
+export function energyTariffExitFeeLocal(S) {
+  const t = energyTariffOf(S);
+  if (!t || t.kind !== 'fixed') return 0;
+  if (tariffMonthIndex(S) >= Number(t.endsMonthIndex || 0)) return 0;
+  return Math.round(energyBaseMonthlyLocal(S) * 0.5);
+}
+export function energyTariffQuote(S, kind) {
+  const def = ENERGY_TARIFFS[kind];
+  if (!def) return { ok: false, kind, lock: 'Unknown energy tariff.' };
+  const base = energyBaseMonthlyLocal(S);
+  const factor = kind === 'fixed' ? def.factor
+    : ENERGY_RISE_YEARS.includes(S.year) ? (energyPriceCapApplies(S) ? 1.03 : 1.10) : def.factor;
+  const monthlyLocal = Math.round(base * factor);
+  const currentLocal = Math.round(base * energyTariffFactor(S));
+  const t = energyTariffOf(S);
+  let lock = null;
+  if (S.gameOver) lock = 'This life is over.';
+  else if ((S.player?.age ?? 0) < 18) lock = 'The energy account is in an adult name. From age 18.';
+  else if (base <= 0) lock = 'No home, so no energy bill to put on a tariff.';
+  else if (t && t.kind === kind && energyTariffFactor(S) !== 1) lock = 'You are already on this tariff.';
+  else if (t && (!t.country || t.country === S.country) && tariffMonthIndex(S) - Number(t.sinceMonthIndex || 0) < 6)
+    lock = `You switched recently. The next switch is in ${6 - (tariffMonthIndex(S) - Number(t.sinceMonthIndex || 0))} months (modelled cooldown, so deals cannot be farmed).`;
+  return { ok: !lock, kind, label: def.label, baseMonthlyLocal: base, monthlyLocal,
+    savingMonthlyLocal: currentLocal - monthlyLocal, exitFeeLocal: energyTariffExitFeeLocal(S),
+    termMonths: def.termMonths, lock };
+}
+export function switchEnergyTariff(S, kind) {
+  const q = energyTariffQuote(S, kind);
+  if (!q.ok) return { ok: false, msg: q.lock };
+  if ((Number(S.money?.cash) || 0) < q.exitFeeLocal)
+    return { ok: false, msg: `Need ${formatMoney(q.exitFeeLocal, S.country)} in cash for the exit fee to leave your fixed tariff early.` };
+  if (q.exitFeeLocal > 0)
+    walletMove(S, -q.exitFeeLocal, 'Energy tariff exit fee', 'money');
+  const a = ensureUtilityAccount(S);
+  const now = tariffMonthIndex(S);
+  a.tariff = { kind, country: S.country, sinceMonthIndex: now,
+    endsMonthIndex: kind === 'fixed' ? now + ENERGY_TARIFFS.fixed.termMonths : 0 };
+  const savingText = q.savingMonthlyLocal > 0
+    ? `about ${formatMoney(q.savingMonthlyLocal, S.country)} a month under what you pay now`
+    : q.savingMonthlyLocal < 0
+      ? `about ${formatMoney(-q.savingMonthlyLocal, S.country)} a month over what you pay now`
+      : 'the same as what you pay now';
+  recordJournal(S, `You switched to a ${kind} energy tariff (modelled): about ${formatMoney(q.monthlyLocal, S.country)} a month on an ordinary utilities month, ${savingText}.${q.exitFeeLocal > 0 ? ` Leaving the old fixed deal early cost ${formatMoney(q.exitFeeLocal, S.country)}.` : ''}`, 'money');
+  return { ok: true, exitFeeLocal: q.exitFeeLocal,
+    msg: `${q.label} started (modelled): about ${formatMoney(q.monthlyLocal, S.country)}/month on an ordinary utilities month, ${savingText}.${q.exitFeeLocal > 0 ? ` Exit fee paid: ${formatMoney(q.exitFeeLocal, S.country)}.` : ''}` };
 }

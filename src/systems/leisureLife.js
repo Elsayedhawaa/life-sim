@@ -220,6 +220,14 @@ export const SUBSCRIPTIONS = {
   newspaper: { label: 'Newspaper subscription', monthlyUsd: 12, from: fromMap(1960), note: 'Reading costs nothing extra while it runs.' },
   broadband: { label: 'Fast home internet', monthlyUsd: 45, note: 'On top of the phone and internet already in the living basket. Helps online language practice and a creator channel.',
     from: fromMap(2001, { egy: 2002, sau: 2004, uae: 2003, ind: 2004, tur: 2003, fra: 2001, ita: 2001, bra: 2001, jpn: 2001 }) },
+  /* Weak29-B: a mobile contract is a handset-and-plan deal on top of
+     the basic phone share already in the living basket (the same
+     shape as fast home internet). `from` is the modelled year a
+     contract mobile reached ordinary households in each country —
+     no mobile contract in 1960 anywhere, and later in Egypt/India
+     than in the USA/UK (broad shape, disclosed as modelled). */
+  mobile: { label: 'Mobile phone contract', monthlyUsd: 35, note: 'A handset-and-plan contract on top of the basic phone share in the living basket (modelled price).',
+    from: fromMap(1997, { usa: 1995, gbr: 1995, deu: 1996, nld: 1996, swe: 1996, che: 1996, fra: 1997, ita: 1997, jpn: 1997, can: 1997, aus: 1997, sgp: 1997, uae: 1998, sau: 1999, egy: 1999, tur: 1998, bra: 1998, ind: 2000 }) },
   streaming: { label: 'Streaming subscription', monthlyUsd: 18, note: 'Films and matches at home cost nothing extra while it runs.',
     from: fromMap(2014, { usa: 2007, can: 2010, bra: 2011, gbr: 2012, swe: 2012, nld: 2013, deu: 2014, fra: 2014, che: 2014, aus: 2015, ita: 2015, jpn: 2015, egy: 2016, sau: 2016, uae: 2016, sgp: 2016, ind: 2016, tur: 2016 }) },
   music_streaming: { label: 'Music streaming', monthlyUsd: 11, note: 'Music practice costs less while it runs.',
@@ -227,18 +235,114 @@ export const SUBSCRIPTIONS = {
 };
 export const SUBSCRIPTION_KINDS = Object.keys(SUBSCRIPTIONS);
 
-export function subscriptionQuote(S, kind) {
+export function subscriptionQuote(S, kind, termMonths = null) {
   const def = SUBSCRIPTIONS[kind];
   if (!def) return { ok: false, kind, lock: 'Unknown subscription.' };
   const monthlyLocal = Math.round(eraUsdCost(def.monthlyUsd, S.country, S.year));
   const from = def.from[S.country] ?? 9999;
+  const terms = CONTRACT_TERMS[kind] || null;
+  const term = terms ? (terms.terms.includes(Number(termMonths)) ? Number(termMonths) : terms.terms[terms.terms.length - 1]) : null;
   let lock = null;
   if (S.gameOver) lock = 'This life is over.';
   else if ((S.legal?.jail?.monthsLeft ?? 0) > 0) lock = 'Not available while you are inside.';
   else if ((S.player?.age ?? 0) < 18) lock = 'Subscriptions are in an adult name. From age 18.';
   else if (S.year < from) lock = `Not here yet in ${S.year}. This reaches ordinary households here from about ${from} (modelled).`;
   else if (S.leisureMemberships?.[kind]) lock = 'Already running. Cancel it first if you want to change.';
-  return { ok: !lock, kind, label: def.label, monthlyUsd: def.monthlyUsd, monthlyLocal, from, note: def.note, lock };
+  else if (terms && contractRejoinWaitMonths(S, kind) > 0)
+    lock = `You left this contract recently. The same deal can be joined again in ${contractRejoinWaitMonths(S, kind)} month${contractRejoinWaitMonths(S, kind) === 1 ? '' : 's'} (modelled cooling-off, so cancelling and rejoining cannot farm a fresh deal).`;
+  return { ok: !lock, kind, label: def.label, monthlyUsd: def.monthlyUsd, monthlyLocal, from, note: def.note, lock,
+    termMonths: term, contract: !!terms,
+    contractNote: terms ? `${term}-month contract (modelled terms). Leaving early costs ${terms.exitRate * 100}% of the months left, capped at ${terms.exitCapMonths} months of payments${terms.midRise ? `; the price rises ${terms.midRise * 100}% after month 12` : ''}; after the end date it rolls on at ${Math.round((terms.outFactor - 1) * 100)}% more unless you renew or cancel.` : null };
+}
+
+/* ---- Weak29-B household contracts. Gym/leisure, broadband and
+   mobile are contracts, not rolling subscriptions: a fixed term,
+   a named mid-contract rise (broadband/mobile), an early-exit fee
+   of the months left capped (modelled), a dearer out-of-contract
+   price, and — for the gym — one freeze per term. Old saves hold
+   memberships with no contract record: those stay rolling monthly
+   and cancel free, exactly as they were sold. Every figure here is
+   modelled and labelled so on screen. */
+export const CONTRACT_TERMS = {
+  gym: { terms: [12], exitCapMonths: 3, exitRate: 0.5, outFactor: 1.10, freezable: true },
+  sports_club: { terms: [12], exitCapMonths: 3, exitRate: 0.5, outFactor: 1.10, freezable: true },
+  broadband: { terms: [12, 24], exitCapMonths: 6, exitRate: 0.8, outFactor: 1.20, midRise: 0.05 },
+  mobile: { terms: [12, 24], exitCapMonths: 6, exitRate: 0.8, outFactor: 1.20, midRise: 0.05 },
+};
+export const contractMonthIndex = (S) => (Number(S?.year) || 0) * 12 + (Number(S?.month) || 1);
+export function contractOf(S, kind) {
+  const c = S?.leisureMemberships?.[kind]?.contract;
+  return c && Number.isFinite(Number(c.endsMonthIndex)) ? c : null;
+}
+export function contractMonthsLeft(S, kind) {
+  const c = contractOf(S, kind);
+  return c ? Math.max(0, Number(c.endsMonthIndex) - contractMonthIndex(S)) : 0;
+}
+export function contractFrozen(S, kind) {
+  const c = contractOf(S, kind);
+  return !!c && Number(c.frozenUntilMonthIndex || 0) >= contractMonthIndex(S);
+}
+/* Price factor over the catalogue month: the named mid-contract
+   rise from month 13, then the out-of-contract price once the term
+   has ended. A frozen gym month is not charged at all (settlement
+   and the quoted total both read contractFrozen). */
+export function contractPriceFactor(S, kind) {
+  const c = contractOf(S, kind);
+  const terms = CONTRACT_TERMS[kind];
+  if (!c || !terms) return 1;
+  if (contractMonthsLeft(S, kind) <= 0) return terms.outFactor;
+  const elapsed = contractMonthIndex(S) - Number(c.startMonthIndex || contractMonthIndex(S));
+  return terms.midRise && elapsed >= 12 ? 1 + terms.midRise : 1;
+}
+export function contractMonthlyLocal(S, kind) {
+  const rec = S?.leisureMemberships?.[kind];
+  if (!rec || !(Number(rec.monthlyUsd) > 0)) return 0;
+  return Math.round(eraUsdCost(Number(rec.monthlyUsd) * contractPriceFactor(S, kind), S.country, S.year));
+}
+/* Early exit: the months left at the current monthly price, at the
+   modelled exit rate, capped at the modelled cap in months of
+   payments. This is the one figure the panel prints and the cancel
+   action charges — quote equals charge. */
+export function contractExitFeeLocal(S, kind) {
+  const terms = CONTRACT_TERMS[kind];
+  const left = contractMonthsLeft(S, kind);
+  if (!terms || left <= 0) return 0;
+  return Math.round(Math.min(left, terms.exitCapMonths) * contractMonthlyLocal(S, kind) * terms.exitRate);
+}
+export function contractEndLabel(S, kind) {
+  const c = contractOf(S, kind);
+  if (!c) return null;
+  const idx = Number(c.endsMonthIndex);
+  const month = ((idx - 1) % 12) + 1;
+  const year = Math.floor((idx - month) / 12);
+  return { month, year };
+}
+/* No repeat-join farm: leaving a contract early starts a modelled
+   three-month cooling-off before the same deal can be joined again. */
+export function contractRejoinWaitMonths(S, kind) {
+  const ended = Number(S?.leisureContractHistory?.[kind]?.lastEarlyExitMonthIndex || 0);
+  if (!ended) return 0;
+  return Math.max(0, ended + 3 - contractMonthIndex(S));
+}
+/* One panel line, each fact once, simple English. `fmt` is the
+   caller's money formatter so this leaf module stays cycle-free. */
+export function contractPanelLine(S, kind, fmt, monthNames) {
+  const def = SUBSCRIPTIONS[kind];
+  if (!def || !S?.leisureMemberships?.[kind]) return '';
+  const monthly = contractMonthlyLocal(S, kind);
+  const c = contractOf(S, kind);
+  if (!c) return `${def.label}: ${fmt(monthly)}/mo (modelled), charged monthly until cancelled.`;
+  const end = contractEndLabel(S, kind);
+  const endText = `${monthNames[end.month - 1]} ${end.year}`;
+  const left = contractMonthsLeft(S, kind);
+  const terms = CONTRACT_TERMS[kind];
+  if (contractFrozen(S, kind))
+    return `${def.label}: frozen, so no charge this month (modelled terms). The contract now ends ${endText}; leaving now costs ${fmt(contractExitFeeLocal(S, kind))}.`;
+  if (left <= 0)
+    return `${def.label}: ${fmt(monthly)}/mo (modelled), out of contract since ${endText}. Renew to go back to the contract price, or cancel free.`;
+  const rise = terms.midRise && contractPriceFactor(S, kind) > 1
+    ? ` The price already includes the ${terms.midRise * 100}% rise after month 12.` : '';
+  return `${def.label}: ${fmt(monthly)}/mo (modelled), contract ends ${endText} (${left} month${left === 1 ? '' : 's'} left). Leaving now costs ${fmt(contractExitFeeLocal(S, kind))}; after ${endText} it rolls on at ${Math.round((terms.outFactor - 1) * 100)}% more unless you renew or cancel.${rise}`;
 }
 
 /* Which session fees a running subscription already covers, so a
@@ -250,10 +354,11 @@ export const SUBSCRIPTION_COVERS = {
   streaming: ['screen'],
   music_streaming: [],
   broadband: [],
+  mobile: [],
 };
 export function subscriptionCovers(S, actId) {
   return SUBSCRIPTION_KINDS.some(kind =>
-    S?.leisureMemberships?.[kind] && (SUBSCRIPTION_COVERS[kind] || []).includes(actId));
+    S?.leisureMemberships?.[kind] && !contractFrozen(S, kind) && (SUBSCRIPTION_COVERS[kind] || []).includes(actId));
 }
 
 /* Session prices for the new habits (modelled 2026 USD anchors).

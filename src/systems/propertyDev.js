@@ -633,7 +633,7 @@ export function buyPlot(S, { country, era, city, sizeSqm, floors, district = nul
      company's. A short account refuses in words before anything moves; the player's cash is never the fallback. */
   /* Closing costs (modelled) ride with the deed price, from the
      same account that pays for the plot. */
-  const closingCost = closingCostsQuote(S, cost, country).native;
+  const closingCost = closingCostsQuote(S, cost, country, { firstHome: false }).native; /* Weak29-A: a development plot is not a first home */
   if (payer) {
     const c = ensureConstruction(S, payer);
     const book = companyBookCurrency(S, payer);

@@ -58,6 +58,7 @@ import { releaseTenantShopJob } from './tenantShopHiring.js';
 import { specType, specHouseholds, SHOP_TRADES, districtStanding, PERMIT_MODEL, flatRoomCounts, specUnitRoomCounts, maxBedroomsForArea } from './landSpec.js';
 import { setPropertyValueLocal } from './propertyValue.js';
 import { closePlayerLease } from './playerTenancy.js';
+import { propertyGainQuote, settleCapitalGain } from './taxDepth.js'; /* Weak29-A */
 import {
   evictionLawFor, leaseNoticeMonthsFor, rentRaiseCapPct, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
 } from '../data/propertyLandlordData.js';
@@ -3364,6 +3365,13 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
     ? prop.units.reduce((n, u) => n + homeSaleQuote(S, u, { withTenant: !!u.landlord?.tenant }).grossSale, 0)
     : Math.round((Number(prop.valueInPlayerMoney) || 0) * condFactor * (withTenant ? 0.9 : 1)));
   const closingFee = Math.round(grossSale * 0.025);
+  /* Weak29-A: the gain over what you paid is taxed here, in the one
+     quote every sale route pays from — the main home exempt, the
+     modelled allowance and losses carried forward applied, and no
+     gain invented for a home whose price was never recorded. The
+     loss record moves only at completion (settleCapitalGain). */
+  const gainQ = propertyGainQuote(S, prop, grossSale);
+  const capitalGainsTax = gainQ.taxLocal;
   /* Payoff at sale is the principal owed today, not every future
      instalment with its unearned interest. */
   /* Weak27-C: selling a shared-ownership home pays the association
@@ -3373,7 +3381,10 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
   const debtPayoff = unownedShareLocal + propertyDebtPrincipalLocal(prop)
     + Math.max(0, Math.round(Number(prop.equityRelease?.balance) || 0)) /* Weak21-D: equity release is repaid from the sale */
     + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + propertyDebtPrincipalLocal(u) + Math.max(0, Math.round(Number(u.equityRelease?.balance) || 0)), 0) : 0);
-  return { grossSale, closingFee, debtPayoff, netProceeds: grossSale - closingFee - debtPayoff };
+  return { grossSale, closingFee, capitalGainsTax, gainLocal: gainQ.gainLocal,
+    basisKnown: gainQ.basisKnown, basisLocal: gainQ.basisLocal, mainHome: gainQ.mainHome,
+    gainWords: gainQ.words, debtPayoff,
+    netProceeds: grossSale - closingFee - capitalGainsTax - debtPayoff };
 }
 
 
@@ -3396,7 +3407,7 @@ export function downsizingQuote(S, prop, cheaperPrice) {
   const movingCosts = Math.round(eraUsdCost(2500, S.country, S.year));
   const cashFreed = q.netProceeds - price - buyingCosts - movingCosts;
   return { ...q, cheaperPrice: price, buyingCosts, movingCosts, cashFreed, basis: 'modelled',
-    words: `Selling ${prop.name} nets about ${formatMoney(q.netProceeds, S.country)} after the 2.5% closing fee${q.debtPayoff > 0 ? ` and ${formatMoney(q.debtPayoff, S.country)} of debt repaid` : ''}. A home at ${formatMoney(price, S.country)} costs about ${formatMoney(buyingCosts, S.country)} in buying costs (modelled 3%) and ${formatMoney(movingCosts, S.country)} to move (modelled), so downsizing frees about ${formatMoney(cashFreed, S.country)} in cash.` };
+    words: `Selling ${prop.name} nets about ${formatMoney(q.netProceeds, S.country)} after the 2.5% closing fee${q.capitalGainsTax > 0 ? ` and ${formatMoney(q.capitalGainsTax, S.country)} capital gains tax (modelled)` : ''}${q.debtPayoff > 0 ? ` and ${formatMoney(q.debtPayoff, S.country)} of debt repaid` : ''}. A home at ${formatMoney(price, S.country)} costs about ${formatMoney(buyingCosts, S.country)} in buying costs (modelled 3%) and ${formatMoney(movingCosts, S.country)} to move (modelled), so downsizing frees about ${formatMoney(cashFreed, S.country)} in cash.` };
 }
 function saleMoneyStep(v){return v>=1000000?50000:v>=100000?5000:v>=10000?1000:v>=1000?100:10;}
 export function roundSaleMoney(n){const v=Math.max(0,Number(n)||0);const step=saleMoneyStep(v);return Math.round(v/step)*step;}
@@ -3418,7 +3429,7 @@ export function saleEstimate(S,prop,printedGross){
   const offerLowFactor=(tenant?0.85:0.88)-(cond<60?0.03:cond<85?0.015:0);
   const offerHighFactor=1.04;
   const low=roundSaleMoneyDown(market*offerLowFactor), high=roundSaleMoneyUp(market*offerHighFactor);
-  const feeAt=n=>Math.round(n*0.025);
+  const feeAt=n=>Math.round(n*0.025)+propertyGainQuote(S,prop,n).taxLocal; /* Weak29-A: the range nets the same capital gains tax the closing quote charges */
   /* Batch40 playtest: the occupancy factor said "empty, buyers can
      move in" for the home you live in, a holiday-let flat and an
      empty shop, and "tenant stays, about 10% less" for a whole
@@ -3591,7 +3602,8 @@ export function acceptSaleOffer(S,id){
   notifyTenantOfSale(S, prop, L.bestOffer.buyer);
   for (const u of prop.units || []) notifyTenantOfSale(S, u, L.bestOffer.buyer);
   const fee=Math.round(L.grossSale*0.025);
-  const msg=`Accepted ${L.bestOffer.buyer}'s offer of ${formatMoney(L.grossSale, S.country)} for ${prop.name||prop.unitLabel}. Closing fee and seller taxes ${formatMoney(fee,S.country)} (2.5%). It closes next month.`;
+  const cgt=homeSaleQuote(S,prop).capitalGainsTax;
+  const msg=`Accepted ${L.bestOffer.buyer}'s offer of ${formatMoney(L.grossSale, S.country)} for ${prop.name||prop.unitLabel}. Closing fee ${formatMoney(fee,S.country)} (2.5%)${cgt>0?` and capital gains tax ${formatMoney(cgt,S.country)} (modelled)`:''} come off at closing. It closes next month.`;
   recordJournal(S,msg,'housing');return{ok:true,msg};
 }
 export function counterSaleOffer(S,id){
@@ -3618,7 +3630,7 @@ export function counterSaleOffer(S,id){
   const gap=(counter-L.bestOffer.amount)/Math.max(1,L.bestOffer.amount);
   if(rand(S)<Math.max(0.15,0.75-gap*4)){
     L.bestOffer={...L.bestOffer,amount:counter};L.accepted=true;L.grossSale=counter;L.dueAt=S.year*12+S.month+1;
-    const msg=`${L.bestOffer.buyer} accepted your counter of ${formatMoney(counter, S.country)} for ${prop.name||prop.unitLabel}. It closes next month, less the 2.5% closing fee and seller taxes.`;
+    const cgt=homeSaleQuote(S,prop).capitalGainsTax; const msg=`${L.bestOffer.buyer} accepted your counter of ${formatMoney(counter, S.country)} for ${prop.name||prop.unitLabel}. It closes next month, less the 2.5% closing fee${cgt>0?` and ${formatMoney(cgt,S.country)} capital gains tax (modelled)`:''}.`;
     recordJournal(S,msg,'housing');return{ok:true,msg};
   }
   if(rand(S)<0.55){L.bestOffer={...L.bestOffer,amount:Math.min(est.high,roundSaleMoney((L.bestOffer.amount+counter)/2))};
@@ -3681,7 +3693,8 @@ export function sellWithTenant(S, prop) {
   const L = normalizeLandlordState(S, prop);
   const t = L.tenant;
   const name = t ? t.name : null;
-  const { grossSale, closingFee, debtPayoff, netProceeds } = homeSaleQuote(S, prop, { withTenant: true });
+  const q = homeSaleQuote(S, prop, { withTenant: true });
+  const { grossSale, closingFee, debtPayoff, netProceeds } = q;
   if (netProceeds < 0 && (Number(S.money?.cash) || 0) + netProceeds < 0) {
     return { ok: false, msg: 'What is still owed on this home is more than a sale with the tenant in it would bring in.' };
   }
@@ -3702,9 +3715,10 @@ export function sellWithTenant(S, prop) {
     S.housing.currentShape = 'apartment';
     S.housing.monthlyRent = eraLocalCost(getCountry(S.country).monthlyBasket2026.rentStandard, S.country, S.year);
   }
+  if (q.basisKnown) settleCapitalGain(S, { country: prop.country || S.country, gainLocal: q.gainLocal, mainHome: q.mainHome });
   walletMove(S, netProceeds, `Sold ${prop.name} with ${name ? `${name} in place` : 'tenant in place'} (10% less, tenant in place)`, 'housing');
   const depNote = handed > 0 ? ` The ${formatMoney(handed, S.country)} deposit was handed to the new owner.` : '';
-  recordJournal(S, `Sold ${prop.name} with ${name ? `${name} still living there` : 'the tenant still living there'} for ${formatMoney(netProceeds, S.country)} after fees, about 10% less than an empty sale, and the new owner takes over the rental contract.${depNote}`, 'money');
+  recordJournal(S, `Sold ${prop.name} with ${name ? `${name} still living there` : 'the tenant still living there'} for ${formatMoney(netProceeds, S.country)} after fees${q.capitalGainsTax > 0 ? ` and ${formatMoney(q.capitalGainsTax, S.country)} capital gains tax (modelled)` : ''}, about 10% less than an empty sale, and the new owner takes over the rental contract.${depNote}`, 'money');
   return { ok: true, outcome: 'sold', msg: `Sold with the tenant in place for ${formatMoney(netProceeds, S.country)} after fees.${depNote}`, netProceeds, depositHanded: handed };
 }
 
@@ -4488,6 +4502,7 @@ export function ensureBuildingUnits(S, prop) {
   const nativeShares = splitWeighted(prop.nativeValue);
   const playerShares = splitWeighted(prop.valueInPlayerMoney);
   const improvementShares = splitWeighted(prop.improvementNative || 0);
+  const basisShares = splitWeighted(prop.taxBasisLocal || 0); /* Weak29-A: what you paid splits with the value */
   const livedHere = S?.housing?.currentHomeId === prop.id;
   const units = [];
   for (let i = 0; i < households; i += 1) {
@@ -4523,7 +4538,7 @@ export function ensureBuildingUnits(S, prop) {
       flatsPerFloor: layout[i].flatsPerFloor, firstFloor: layout[i].firstFloor, topFloor: layout[i].topFloor,
       finishing: prop.finishing, furnishedRooms: {}, upgrades: [],
       nativeValue: nativeShares[i], valueInPlayerMoney: playerShares[i],
-      improvementNative: improvementShares[i], valueYear: prop.valueYear || S.year,
+      improvementNative: improvementShares[i], taxBasisLocal: basisShares[i], valueYear: prop.valueYear || S.year,
       purchaseYear: prop.purchaseYear, purchaseMonth: prop.purchaseMonth,
       boughtYear: prop.boughtYear, boughtMonth: prop.boughtMonth,
       conditionPct: prop.conditionPct ?? 100,
@@ -4560,7 +4575,7 @@ export function ensureBuildingUnits(S, prop) {
       shopFrontage: Number(spec.shopFrontage) || 5, shopDepth: Number(spec.shopDepth) || 9,
       finishing: prop.finishing, furnishedRooms: {}, upgrades: [],
       nativeValue: nativeShares[households + i], valueInPlayerMoney: playerShares[households + i],
-      improvementNative: improvementShares[households + i], valueYear: prop.valueYear || S.year,
+      improvementNative: improvementShares[households + i], taxBasisLocal: basisShares[households + i], valueYear: prop.valueYear || S.year,
       purchaseYear: prop.purchaseYear, purchaseMonth: prop.purchaseMonth,
       boughtYear: prop.boughtYear, boughtMonth: prop.boughtMonth,
       conditionPct: prop.conditionPct ?? 100, specRentMult: prop.specRentMult || 1,
@@ -5133,7 +5148,7 @@ export function listUnitForSale(S, unitId, {asking}={}) {
       ? ' Holiday guests keep paying until the sale closes, then the holiday rent stops.'
       : '';
   const offerNote = cancelledOffer ? ` ${cancelledOffer.fullName} wanted to rent it and open ${/^[aeiou]/i.test(cancelledOffer.tradeLabel || 'business') ? 'an' : 'a'} ${String(cancelledOffer.tradeLabel || 'business').toLowerCase()}; that offer is ended, nothing was signed.` : '';
-  const est = saleEstimate(S, unit, q.grossSale); const msg = `${unit.unitLabel} listed for sale, asking about ${aboutMoney(unit.salePending.asking, S.country)}. ${saleLikeWords(unit)} sell for ${saleRangeWords(S, est)}; after the 2.5% closing fee and seller taxes${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${aboutMoney(roundSaleMoney(est.netLow), S.country)} to ${aboutMoney(roundSaleMoney(est.netHigh), S.country)}. Buyers offer over the coming months; you accept, ask for more, or wait.${tenantNote}${offerNote} The rest of the building stays yours.`;
+  const est = saleEstimate(S, unit, q.grossSale); const msg = `${unit.unitLabel} listed for sale, asking about ${aboutMoney(unit.salePending.asking, S.country)}. ${saleLikeWords(unit)} sell for ${saleRangeWords(S, est)}; after the 2.5% closing fee and any capital gains tax (modelled)${est.debtPayoff>0?` and ${formatMoney(est.debtPayoff,S.country)} still owed`:''} you would keep roughly ${aboutMoney(roundSaleMoney(est.netLow), S.country)} to ${aboutMoney(roundSaleMoney(est.netHigh), S.country)}. Buyers offer over the coming months; you accept, ask for more, or wait.${tenantNote}${offerNote} The rest of the building stays yours.`;
   recordJournal(S, msg, 'housing');
   return { ok: true, msg, unit, quote: q };
 }
@@ -5184,10 +5199,11 @@ export function completeUnitSale(S, unitId) {
         st.homeName = lived ? lived.name : building.name;
     }
   }
+  if (q.basisKnown) settleCapitalGain(S, { country: unit.country || S.country, gainLocal: q.gainLocal, mainHome: q.mainHome });
   const split = coOwnerSaleSplit(building || unit, q.netProceeds);
   walletMove(S, split.playerNet, `Sold ${name}`, 'housing');
   const splitNote = split.others.length ? ` Your ${Math.round(split.playerSharePct)}% share is ${formatMoney(split.playerNet, S.country)}; ${split.others.map(o => `${o.name} got ${formatMoney(o.amount, S.country)} for their ${Math.round(o.sharePct)}%`).join(', ')}.` : '';
-  recordJournal(S, `Closed the sale of ${name} at ${formatMoney(q.grossSale, S.country)}, netting ${formatMoney(q.netProceeds, S.country)} after the 2.5% fee${depNote}.${splitNote} The rest of the building stays yours.`, 'milestone');
+  recordJournal(S, `Closed the sale of ${name} at ${formatMoney(q.grossSale, S.country)}, netting ${formatMoney(q.netProceeds, S.country)} after the 2.5% fee${q.capitalGainsTax > 0 ? ` and ${formatMoney(q.capitalGainsTax, S.country)} capital gains tax (modelled)` : ''}${depNote}.${splitNote} The rest of the building stays yours.`, 'milestone');
   /* Batch54 playtest: a tenanted flat's toast said only "Netted X"
      while the cash rose by X less the deposit handed to the new
      owner, and never named the tenant staying. The toast carries
