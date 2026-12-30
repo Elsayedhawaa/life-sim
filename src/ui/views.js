@@ -12,7 +12,7 @@ import { hasFortune, syncParentHoldings, isFortuneParent, familyLedgerView, sibl
 import { parentsHomeGiftOptions } from '../systems/parentHousing.js';
 import { retirementSupportQuote } from '../systems/parentRetirement.js';
 import {courtshipMonthsApart,courtshipDateQuote,courtshipCompatibility} from '../systems/courtshipLife.js';
-import{personalLoanGates,loanMonthlyPayment,personalLoanRate,cardMinimumDue,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote,carMonthlyUpkeepLocal}from'../systems/economyEngine.js';
+import{personalLoanGates,loanMonthlyPayment,personalLoanRate,cardMinimumDue,balanceTransferQuote,arrangedOverdraftQuote,bnplQuote,rentToOwnQuote,pawnQuote,pawnRedeemDue,getAutoInsuranceTier,monthlyAutoInsurancePremium,monthlyCarFuelCost,carDepreciationPct,autoInsuranceDriverFactor,carCatalogRow,housingMarketLabel,closingCostsQuote,autoLoanTerms,carRegistrationQuote,carMonthlyUpkeepLocal}from'../systems/economyEngine.js';
 import{renderLicenceRenewalHtml,renderVehicleRegistrationHtml,renderRegistrationCostsHtml,renderRunningCostsHtml,renderRepairsHtml,canRenewRegistration,birthDateText}from'./carDocuments.js';
 import{carResaleLocal,carResaleNote,carValueInPlayerMoney}from'../systems/carResale.js';
 import{egyAvailabilityFor}from'../data/egyptShowroomAvailability.js';
@@ -211,6 +211,7 @@ import { workplaceRightsStanding } from '../systems/workplaceRights.js';
 import { standingStatus } from '../systems/professionalStanding.js';
 import { renderPreventiveHtml } from '../systems/preventiveHealth.js'; /* Weak27-D */
 import { renderIpHtml } from '../systems/intellectualProperty.js'; /* Weak28-A */
+import { renderTaxHtml } from '../systems/taxDepth.js'; /* Weak29-A */
 import { renderChildLearningHtml, renderPlayerLearningHtml } from '../systems/learningSupport.js'; /* Weak28-C */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted, asylumQuote, asylumAppealQuote, voluntaryDepartureQuote, banAppealQuote, travelDocumentQuote, familyReunificationQuote } from '../systems/visaMigrationEngine.js';
@@ -257,7 +258,8 @@ import { cardLimitInPlayerMoney, cardBalanceInPlayerMoney, cardAvailableInPlayer
 /* v2.12 W6: haircut / outfit tables (priced choices with real effects). */
 import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, ALL_ACTIVITIES, activityLabelFor, voteBlock, VOTE_PRIORITIES, campaignQuote, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf, creatorPostBlock, sponsorsPaused, absenteeQuote, creatorPaperQuote, sponsorWithholdReason, sponsorContractOf, landBuildQuote, marketBuyQuote, marketSellQuote, cryptoCustodyQuote, plotHistoryQuote, redevelopmentQuote, elevatorReplacementQuote, drivingLicenceFee, drivingLicenceAgeMin, crimeConvictionPreview, crimeBlock, crimeRiskFor, NUSUK_YEAR, eraTripName, tripOnOffer, gamiyaQuote, compoundProgramBlock, firstHomeGrantNative, tenantWorkConsentQuote, commercialFitOutQuote, oldAgeCareQuote, habitPanelRows } from '../systems/completeLifeSystems.js';
 import { isInJail, jailMonthsLeft, recordStatusLines } from '../systems/jail.js';
-import { SUBSCRIPTION_KINDS, subscriptionQuote, SKILL_LABEL, hobbyLevelWord, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, EXAM_LANGUAGE_CODE, PHYSICAL_ACTIVITIES } from '../systems/leisureLife.js';
+import { SUBSCRIPTION_KINDS, subscriptionQuote, contractPanelLine, CONTRACT_TERMS, contractOf, contractMonthsLeft, contractFrozen, SKILL_LABEL, hobbyLevelWord, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, EXAM_LANGUAGE_CODE, PHYSICAL_ACTIVITIES } from '../systems/leisureLife.js';
+import { energyTariffLine, energyTariffQuote } from '../systems/utilityBills.js';
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions, bathroomOptions, BUILD_ROUTES, BUILD_FAILURES, ELEVATOR_MODELS, ELEVATOR_CAPACITIES, ELEVATOR_FINISHES, ELEVATOR_ROUTES, FIRE_SAFETY, LOBBY_TYPES, PENTHOUSE_TYPES, elevatorModel, elevatorAgeYears, elevatorEndOfLife, maxElevatorsFor, DOORS, doorsForType, finishesForType, contractorsForType, liftsRequiredFor, fireSafetyRequired, lobbySizesForType, specRowVisible, stylesForType, serviceVisible, ELEVATOR_CAPACITY_TIERS, specUnitAreaM2, farCap } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
@@ -265,7 +267,7 @@ import { renderBusinessWillSection, renderWillHeirSection } from '../systems/bus
 import { isSeriousCondition, treatmentOptions, oddsInWords, treatmentQuoteLine } from '../systems/mortalityModel.js';
 const monthNameOf = (m) => MONTH_NAMES[(Number(m) || 1) - 1] || '';
 import {
-  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, fertilityQuote, lifeInsuranceQuote, lifePolicy, LIFE_TIERS, disabilityBenefitQuote, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
+  surgeryEligibility, surgeryEraLock, surgeryQuoteLocal, SURGERY_ONLY_FOR, fertilityCostLocal, fertilityEraLock, fertilityQuote, lifeInsuranceQuote, lifePolicy, LIFE_TIERS, disabilityBenefitQuote, criticalIllnessQuote, criticalPolicy, CRITICAL_TIERS, incomeProtectionQuote, incomePolicy, INCOME_TIERS, incomeProtectionQuoteMonth, deathInServiceQuote, petInsuranceQuote, petPolicy, PET_TIERS, tripCostLocal, tripLeaveImpact, tripExecutionQuote,
   activityCostLocal,
   computeZakatDueLocal, zakatBasisLine,
   evaluateGig,
@@ -371,17 +373,7 @@ export {
 };
 
 
-function renderSubtabs(tabId, subtabs, currentSub) {
-  return `
-    <div class="subtab-bar" role="tablist">
-      ${subtabs.map(st => `
-        <button type="button" class="subtab-pill ${currentSub === st.id ? 'active' : ''}" data-action="switch-subtab" data-tab="${tabId}" data-sub="${st.id}" aria-pressed="${currentSub === st.id}">
-          ${esc(st.label)}
-        </button>
-      `).join('')}
-    </div>
-  `;
-}
+import { renderSubtabs } from './subtabBar.js';
 
 /* ONE CAREER STATE, ONE PLACE. The header pill reads this and nothing else decides it, so a man between jobs cannot read one
    state in the header and another on the Career tab, and a retired man is not still Founder of anything. The order is the
@@ -994,11 +986,13 @@ function renderLifeTabInnerHtml(S, uiState = {}) {
         </div>
         <div class="ui-cluster">
           ${SUBSCRIPTION_KINDS.map(kind => { const q = subscriptionQuote(S, kind); const held = !!S.leisureMemberships?.[kind];
-            return held
-              ? `<span class="hud-pill">${esc(q.label)}: ${esc(formatMoney(leisureMembershipMonthlyLocal(S, kind), S.country))}/mo <button type="button" class="btn btn-sm" data-action="cancel-leisure" data-kind="${kind}">Cancel</button></span>`
-              : `<button type="button" class="btn btn-sm" data-action="join-leisure" data-kind="${kind}" ${q.ok && (S.money?.cash ?? 0) >= q.monthlyLocal ? '' : 'disabled'} title="${esc(q.note)}">${esc(q.label)} · ${esc(formatMoney(q.monthlyLocal, S.country))}/mo${q.lock ? lockReason(q.lock, '') : (S.money?.cash ?? 0) < q.monthlyLocal ? lockReason(`Needs ${formatMoney(q.monthlyLocal, S.country)} for the first month`, '') : ''}</button>`; }).join('')}
+            if (held) return `<span class="hud-pill">${esc(q.label)}: ${esc(formatMoney(leisureMembershipMonthlyLocal(S, kind), S.country))}/mo <button type="button" class="btn btn-sm" data-action="cancel-leisure" data-kind="${kind}">Cancel</button>${CONTRACT_TERMS[kind]?.freezable && contractOf(S, kind) && !contractFrozen(S, kind) && contractMonthsLeft(S, kind) > 0 ? ` <button type="button" class="btn btn-sm" data-action="freeze-leisure" data-kind="${kind}">Freeze 2 months</button>` : ''}${contractOf(S, kind) && contractMonthsLeft(S, kind) <= 2 ? ` <button type="button" class="btn btn-sm" data-action="renew-leisure" data-kind="${kind}">Renew</button>` : ''}</span>`;
+            const terms = CONTRACT_TERMS[kind]?.terms || [null];
+            return terms.map(term => { const tq = subscriptionQuote(S, kind, term);
+              return `<button type="button" class="btn btn-sm" data-action="join-leisure" data-kind="${kind}" data-term="${term ?? ''}" ${tq.ok && (S.money?.cash ?? 0) >= tq.monthlyLocal ? '' : 'disabled'} title="${esc(tq.contractNote || tq.note)}">${esc(tq.label)}${term ? ` (${term} months)` : ''} · ${esc(formatMoney(tq.monthlyLocal, S.country))}/mo${tq.lock ? lockReason(tq.lock, '') : (S.money?.cash ?? 0) < tq.monthlyLocal ? lockReason(`Needs ${formatMoney(tq.monthlyLocal, S.country)} for the first month`, '') : ''}</button>`; }).join(''); }).join('')}
         </div>
-        <p class="muted" style="font-size:0.76rem;margin:6px 0 0">Subscriptions charge monthly until cancelled, at the modelled price shown. Sessions a subscription covers are not charged again.</p>
+        ${SUBSCRIPTION_KINDS.filter(k => S.leisureMemberships?.[k] && contractOf(S, k)).map(k => `<div class="muted" style="font-size:0.78rem;margin-top:4px">${esc(contractPanelLine(S, k, (n) => formatMoney(n, S.country), MONTH_NAMES))}</div>`).join('')}
+        <p class="muted" style="font-size:0.76rem;margin:6px 0 0">Rolling subscriptions charge monthly until cancelled, at the modelled price shown. Gym, broadband and mobile are contracts: the term, exit cost and renewal price are on the button and the line above. Sessions a subscription covers are not charged again.</p>
       </details>
 
       ${S.player.age >= 16 ? `
@@ -4940,7 +4934,7 @@ function landListingPrice(S, pl) {
   const pricePlayer = Math.round(convertCurrency(nativeCost, pl.country, S.country, S.year));
   /* Weak11-B: closing costs (modelled) are part of the deed price
      the button gates on, the same figure purchaseLandPlot charges. */
-  const closingPlayer = Math.round(convertCurrency(closingCostsQuote(S, nativeCost, pl.country).native, pl.country, S.country, S.year));
+  const closingPlayer = Math.round(convertCurrency(closingCostsQuote(S, nativeCost, pl.country, { firstHome: false }).native, pl.country, S.country, S.year)); /* Weak29-A: land is not a first home */
   return { costPlayer: pricePlayer + closingPlayer, pricePlayer, closingPlayer, areaM2: area };
 }
 
@@ -5170,7 +5164,7 @@ function renderCompoundsSubtabHtml(S, uiState) {
               ${renderHomeTypeArt(selUnit.shape, propMarket, 88, selUnit.styleId || selUnit.id)}
               <div class="item-row-main">
                 <strong>${esc(dev.name)} ${dev.developer && dev.developer !== dev.name ? `· ${esc(canonicalDeveloperName(dev.developer))}` : ''} (${esc(mktCountryObj.name)})</strong>
-                <span>Total: <strong class="figs">${esc(formatMoney(totalPlayer, S.country, true))}</strong> (${esc(formatMoney(fullPlayer, S.country, true))} price + ${esc(formatMoney(closingPlayer, S.country, true))} closing costs, modelled) · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : `pay it all in cash at signing`} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
+                <span>Total: <strong class="figs">${esc(formatMoney(totalPlayer, S.country, true))}</strong> (${esc(formatMoney(fullPlayer, S.country, true))} price + ${esc(formatMoney(closingPlayer, S.country, true))} closing costs: stamp duty plus conveyancing and legal fees, modelled) · ${selPlan.years > 0 ? `Down: <strong>${esc(formatMoney(downPlayer, S.country, true))}</strong> + ${esc(formatMoney(monthlyPlayer, S.country, true))}/mo (${selPlan.years}y)` : `pay it all in cash at signing`} ${programWord(dev, propMarket) ? `· ${esc(programWord(dev, propMarket))}` : ''}</span>
                 ${grantPlayer > 0 ? `<span class="text-good">The ${esc(grantLabel)} takes ${esc(formatMoney(grantPlayer, S.country, true))} off this price; the total above is after the grant.</span>` : ''}
                 ${(() => { const up = Math.round(convertCurrency(outdoorAnnualBudget(selUnit,eraLocalHouseCost(dev.ppm2026,propMarket,S.year)),propMarket,S.country,S.year)); return `<span>${esc(outdoorAreaSummary(selUnit))}${up > 0 ? ` · Garden cost about ${esc(aboutMoney(up,S.country))} a year` : ''}</span>`; })()}
                 ${saving ? `<span class="text-good">You are saving for this. See Life Goals on the Timeline tab.</span>` : ''}
@@ -5811,6 +5805,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       ${dr.policy ? `<p>Policy standing: ${esc(dr.policy.tier)} (modelled), premium ${esc(formatMoney(dr.policy.premiumLocal, S.country))} paid.</p>` : `<button class="btn btn-sm" data-action="travel-insurance-buy">Buy travel insurance · ${esc(formatMoney(dr.insurance.premiumLocal, S.country))} (modelled)</button>`}
       ${dr.creditLocal ? `<p>Travel voucher credit: ${esc(formatMoney(dr.creditLocal, S.country))} (modelled).</p>` : ''}
       </details>`; })() : ''}
+    ${S.player.age >= 18 ? renderTaxHtml(S, esc) : ''}
     ${divorceSummaryHtml(S)}
     ${S.housing.mode==='parents'&&S.player.age>=24&&(S.people[S.relations.fatherId]?.alive||S.people[S.relations.motherId]?.alive)?`<div class="card"><strong>What you pay your parents to live at home</strong><p>${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentModest*.35,S.country,S.year),S.country))}/mo</p></div>`:''}
     <details class="card card-elevated tap-section" data-panel="fin-statement">
@@ -5849,7 +5844,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           `).join('')}
         </div>
         <div class="muted" style="font-size:0.8rem;margin-top:2px">At ${esc(S.money.lifestyleMode || 'comfortable')}, the living basket runs about <strong>${esc(aboutMoney(livingBasketPreview(S, S.money.lifestyleMode), S.country))}/mo</strong> for this household now (frugal ${esc(formatMoney(livingBasketPreview(S, 'frugal'), S.country))} · lavish ${esc(formatMoney(livingBasketPreview(S, 'lavish'), S.country))}).${(() => { /* v670 - the row and the statement read one breakdown, so they cannot disagree about the basket or about why this month is not the flat month. */ const bd = livingBasketBreakdown(S, S.money.lifestyleMode); if (!bd.delta) return ''; const why = (bd.lines || []).filter(l => l.amount !== 0).map(l => `${l.label} ${l.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(l.amount), S.country)}`).join(', '); return ` This month's shape takes it ${bd.delta > 0 ? 'up' : 'down'} ${esc(formatMoney(Math.abs(bd.delta), S.country))}${why ? ` (${esc(why)})` : ''}.`; })()} Frugal saves money and wears a little when you could plainly afford more; generous and lavish lift a little while the cash is there. The statement above shows last month's settled numbers; the new standard moves them from next month.</div>
-        ${SUBSCRIPTION_KINDS.filter(k => S.leisureMemberships?.[k]).map(k => `<div class="muted" style="font-size:0.8rem;margin-top:4px">${esc(subscriptionQuote(S, k).label)}: <strong>${esc(formatMoney(leisureMembershipMonthlyLocal(S, k), S.country))}/mo</strong> (modelled), charged monthly until cancelled. <button class="btn btn-sm" data-action="cancel-leisure" data-kind="${k}">Cancel</button></div>`).join('')}
+        ${SUBSCRIPTION_KINDS.filter(k => S.leisureMemberships?.[k]).map(k => `<div class="muted" style="font-size:0.8rem;margin-top:4px">${esc(contractPanelLine(S, k, (n) => formatMoney(n, S.country), MONTH_NAMES))} <button class="btn btn-sm" data-action="cancel-leisure" data-kind="${k}">Cancel</button>${CONTRACT_TERMS[k]?.freezable && contractOf(S, k) && !contractFrozen(S, k) && contractMonthsLeft(S, k) > 0 ? ` <button class="btn btn-sm" data-action="freeze-leisure" data-kind="${k}">Freeze 2 months</button>` : ''}${contractOf(S, k) && contractMonthsLeft(S, k) <= 2 ? ` <button class="btn btn-sm" data-action="renew-leisure" data-kind="${k}">Renew</button>` : ''}</div>`).join('')}
+        <div class="muted" style="font-size:0.8rem;margin-top:6px">${esc(energyTariffLine(S))} ${['fixed', 'variable'].map(kind => { const q = energyTariffQuote(S, kind); return `<button class="btn btn-sm" data-action="switch-energy" data-kind="${kind}" ${q.ok ? '' : 'disabled'} title="${esc(q.lock || '')}">Switch to ${kind}${q.ok ? ` (about ${esc(formatMoney(q.monthlyLocal, S.country))}/mo${q.exitFeeLocal > 0 ? `, exit fee ${esc(formatMoney(q.exitFeeLocal, S.country))}` : ''})` : ''}</button>`; }).join(' ')}</div>
         ${(() => { const cc = childcareMonthlyCost(S); if (!(cc.total > 0)) return ''; return `<div class="muted" style="font-size:0.8rem;margin-top:2px">Nursery / childcare: <strong>${esc(formatMoney(cc.total, S.country))}/mo</strong> for ${cc.kids} child${cc.kids > 1 ? 'ren' : ''} under 6 (${esc(formatMoney(cc.per, S.country))} each, ${esc(cc.sourceNote)}). Charged because you work and there is no stay-at-home parent at home.</div>`; })()}
         ${/* Support for parents needs a living parent to send it to. It stays visible while a remittance is actually running so it can always be cancelled. */ ((['wealthy', 'very_wealthy'].includes(S.familyTier) || ![S.relations.fatherId, S.relations.motherId].some(id => id && S.people[id]?.alive)) && !(S.money.remittanceMonthlyLocal > 0)) ? '' : `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
@@ -5999,13 +5995,17 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         <summary><span>Insurance Policies &amp; Estate Will${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? ' / Wasiyyah' : ''}</span>
           <span class="hud-pill">${S.willPlan?.draftedYear ? `Will Notarized (${S.willPlan.charityPct}% ${['egy', 'sau', 'uae', 'mys'].includes(S.country) && S.player.religion === 'muslim' ? 'Sadaqah' : 'Charity'})` : 'Set by law Default'}</span>
         </summary>
-        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, diagnostic test, specialist treatment or an operation for a recorded condition (cosmetic work excluded), and a modelled 40% of a fertility cycle, from the month after it starts: the first month is a waiting month, so cover bought after a diagnosis does not pay for that bill. The premium rises with age after 40, modelled. Home cover pays its share of a proper repair first, so you only need your own share in cash. Life cover (modelled) pays your beneficiary outside the estate; the first three months return premiums only, an unmanaged serious condition is declined, and cover runs to 80. A recorded condition that stops you working — a serious illness, or a severe chronic or mental condition left unmanaged — opens a modelled disability benefit after one waiting month, where the country has one and, in contributory schemes, your recorded work history covers you; it is reduced by earnings and never pays beside unemployment benefit or in a sick-leave month.</div>
+        <div class="muted ui-mb-2">Private health cover pays about three quarters of a checkup, diagnostic test, specialist treatment or an operation for a recorded condition (cosmetic work excluded), and a modelled 40% of a fertility cycle, from the month after it starts: the first month is a waiting month, so cover bought after a diagnosis does not pay for that bill. The premium rises with age after 40, modelled. Home cover pays its share of a proper repair first, so you only need your own share in cash. Life cover (modelled) pays your beneficiary outside the estate; the first three months return premiums only, an unmanaged serious condition is declined, and cover runs to 80. A recorded condition that stops you working — a serious illness, or a severe chronic or mental condition left unmanaged — opens a modelled disability benefit after one waiting month, where the country has one and, in contributory schemes, your recorded work history covers you; it is reduced by earnings and never pays beside unemployment benefit or in a sick-leave month. Critical illness cover (modelled) pays one lump sum on a named serious diagnosis after a three-month waiting period, with a diagnosis already on your record excluded. Income protection (modelled) replaces a share of your recorded wage after a deferred period, reduced by wages, sick pay and benefits. Death in service (modelled) is your employer's benefit if you die in the job, and pet insurance (modelled) pays its share of a recorded vet bill after an excess, from the Pet Corner.</div>
         ${(() => { const dq = disabilityBenefitQuote(S); return dq ? `<div class="muted ui-mb-2">Disability benefit (modelled, ${esc(dq.note)}) for ${esc(dq.reason)}: ${esc(formatMoney(dq.amount, S.country))} a month for up to ${dq.months} months${dq.waiting ? ', after the unpaid waiting month' : ''}${dq.blockedBy && !dq.waiting ? `, not payable this month (${esc(dq.blockedBy)})` : dq.earningsOffset > 0 ? `, reduced by ${esc(formatMoney(dq.earningsOffset, S.country))} for this month's earnings` : ''}.</div>` : ''; })()}
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
           <button class="btn btn-sm ${S.insurance?.health ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="health">
             ${S.insurance?.health ? '✓ Private Health Insurance' : '+ Private Health Insurance'} (${esc(formatMoney(healthInsurancePremiumLocal(S), S.country))}/mo)
           </button>
           ${Object.keys(LIFE_TIERS).map(tier => { const q = lifeInsuranceQuote(S, tier); const held = lifePolicy(S)?.tier === tier; return `<button class="btn btn-sm ${held ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="life_${tier}">${held ? '✓ ' : '+ '}${esc(q.label)}: ${esc(formatMoney(held ? lifePolicy(S).sumAssured : q.sumAssured, S.country))} to your beneficiary (${esc(formatMoney(held ? lifePolicy(S).monthlyPremium : q.monthlyPremium, S.country))}/mo, modelled)</button>`; }).join('')}
+          ${Object.keys(CRITICAL_TIERS).map(tier => { const q = criticalIllnessQuote(S, tier); const held = criticalPolicy(S)?.tier === tier; return `<button class="btn btn-sm ${held ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="critical_${tier}">${held ? '✓ ' : '+ '}${esc(q.label)}: ${esc(formatMoney(held ? criticalPolicy(S).sumAssured : q.sumAssured, S.country))} on a named serious diagnosis, ${q.termYears}-year term (${esc(formatMoney(held ? criticalPolicy(S).monthlyPremium : q.monthlyPremium, S.country))}/mo, modelled)</button>`; }).join('')}
+          ${Object.keys(INCOME_TIERS).map(tier => { const q = incomeProtectionQuote(S, tier); const held = incomePolicy(S)?.tier === tier; return `<button class="btn btn-sm ${held ? 'btn-navy' : ''}" data-action="toggle-insurance" data-key="income_${tier}">${held ? '✓ ' : '+ '}${esc(q.label)}: ${held || q.monthlyBenefit > 0 ? `${esc(formatMoney(held ? incomePolicy(S).monthlyBenefit : q.monthlyBenefit, S.country))}/mo after ${q.deferredMonths} deferred month${q.deferredMonths === 1 ? '' : 's'} (${esc(formatMoney(held ? incomePolicy(S).monthlyPremium : q.monthlyPremium, S.country))}/mo, modelled)` : 'needs a recorded wage (modelled)'}</button>`; }).join('')}
+          ${(() => { const iq = incomePolicy(S) ? incomeProtectionQuoteMonth(S) : null; return iq && iq.episodeKey ? `<div class="muted ui-mb-2" style="flex:1 1 100%">Income protection (modelled) for ${esc(iq.reason)}: ${iq.blockedBy ? `not payable this month (${esc(iq.blockedBy)})` : `${esc(formatMoney(iq.payable, S.country))} this month after wages and benefits come off`}.</div>` : ''; })()}
+          ${(() => { const dq = deathInServiceQuote(S); return dq ? `<div class="muted ui-mb-2" style="flex:1 1 100%">${esc(dq.words)}</div>` : ''; })()}
           ${(() => { /* v325 — per-tier car cover with the real per-country
              legality table; premium quoted live from the household's actual
              cars (tier rate x current value x class risk). */ const _tier = getAutoInsuranceTier(S); const _law = carInsuranceLaw(S.country, S.year); const _prem = monthlyAutoInsurancePremium(S); return `
@@ -6281,6 +6281,26 @@ function renderCardsAndBnplSubtabHtml(S, cObj) {
         </div>
       ` : `<p class="muted ui-mb-2">No active credit cards in your wallet yet.${(Number(S.player?.age) || 0) >= 21 ? '' : ' Apply below once you are 21.'}</p>`}
 
+      ${(() => { const od = arrangedOverdraftQuote(S); const pairs = [];
+        for (const a of S.creditCards) for (const b of S.creditCards) if (a !== b && a.balance > 0) pairs.push(balanceTransferQuote(S, a.id, b.id));
+        const bq = bnplExists(S) ? bnplQuote(S, Math.max(1, Math.round(eraLocalCost(500, S.country, S.year)))) : null;
+        const rq = rentToOwnQuote(S, Math.max(1, Math.round(eraLocalCost(500, S.country, S.year))));
+        /* Weak29-D panel, folded like the card list below it: unfolded
+           it put about 190 words (and the instalment brands) on the
+           cards page before the fold head, so the page opened long.
+           The head carries what is already running; the priced
+           quotes stay inside, whole. */
+        const running = (S.money.pawnTickets || []).length + (S.money.rentToOwnPlans || []).length
+          + (od.current ? 1 : 0) + pairs.length;
+        return `<details class="tap-section" data-panel="fin-more-credit" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)"><summary><span>More credit, priced plainly (modelled)</span>${running ? `<span class="hud-pill">${running} running</span>` : ''}</summary>
+          <div class="muted">${esc(od.words)}</div>
+          <div class="ui-cluster ui-mt-2"><button class="btn btn-sm" data-action="arrange-overdraft" ${od.ok ? '' : 'disabled'}>${od.current ? 'Review my arranged overdraft' : 'Agree an arranged overdraft'}</button></div>
+          ${pairs.map(q => `<div class="muted" style="margin-top:6px">${esc(q.words)}</div>${q.ok ? `<div class="ui-cluster ui-mt-2"><button class="btn btn-sm" data-action="balance-transfer" data-from="${q.fromId}" data-to="${q.toId}">Move the balance · fee ${esc(formatMoney(q.feeLocal, q.country))}</button></div>` : ''}`).join('')}
+          ${bq ? `<div class="muted" style="margin-top:6px">${esc(bq.words)}</div>` : ''}
+          <div class="muted" style="margin-top:6px">${esc(rq.words)} Rent-to-own is chosen on the item in the Shop.</div>
+          ${(S.money.pawnTickets || []).map(t => { const due = pawnRedeemDue(S, t); return `<div class="muted" style="margin-top:6px">Pawned: ${esc(t.itemName)} · collect it for ${esc(formatMoney(due.dueLocal, t.country || S.country))} before the ${3}-month date runs out, or the shop keeps and sells it and you owe nothing more. <button class="btn btn-sm" data-action="redeem-pawn" data-id="${t.id}">Collect it · ${esc(formatMoney(due.dueLocal, t.country || S.country))}</button></div>`; }).join('')}
+          ${(S.money.rentToOwnPlans || []).map(p => `<div class="muted" style="margin-top:6px">Rent to own: ${esc(p.label)} · ${esc(formatMoney(p.monthlyPay, p.country || S.country))} a month, ${esc(formatMoney(p.balanceRemaining, p.country || S.country))} still owed of ${esc(formatMoney(p.totalLocal, p.country || S.country))} in all (cash price ${esc(formatMoney(p.cashPriceLocal, p.country || S.country))}). <button class="btn btn-sm" data-action="settle-rto" data-id="${p.id}">Own it now · ${esc(formatMoney(p.balanceRemaining, p.country || S.country))}</button></div>`).join('')}
+        </details>`; })()}
       ${S.bnplPlans.length > 0 ? `
         <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft)">
           <strong style="font-size:0.84rem">Active ${esc(bnpl.name)} plans (${S.bnplPlans.length}):</strong>
@@ -7071,6 +7091,7 @@ export function renderPetCornerHtml(S) {
                   : S.money.cash < vetCost
                   ? `<span class="hud-pill">A vet visit costs ${esc(formatMoney(vetCost, S.country))}. ${esc(cashHoldWords(S.money.cash, S.country, true))}</span>`
                   : `<button class="btn btn-sm" data-action="pet-vet" data-id="${pt.id}">Take to the Vet (${esc(formatMoney(vetCost, S.country))})</button>`} ${S.money.cash < rehomeFee ? `<span class="hud-pill">Surrendering ${esc(pt.name)} to the shelter costs ${esc(formatMoney(rehomeFee, S.country))}, ${esc(cashHoldWords(S.money.cash, S.country))}</span>` : `<button class="btn btn-sm" data-action="pet-rehome" data-id="${pt.id}">Rehome via shelter (${esc(formatMoney(rehomeFee, S.country))} fee, modelled)</button>`}
+                ${Object.keys(PET_TIERS).map(tier => { const q = petInsuranceQuote(S, pt, tier); const held = petPolicy(pt)?.tier === tier; return `<button class="btn btn-sm ${held ? 'btn-navy' : ''}" data-action="pet-insurance" data-id="${pt.id}" data-tier="${tier}">${held ? '✓ ' : '+ '}${esc(q.label)}: ${Math.round(q.paysShare * 100)}% of a vet bill after ${esc(formatMoney(held ? petPolicy(pt).excess : q.excess, S.country))} excess (${esc(formatMoney(held ? petPolicy(pt).monthlyPremium : q.monthlyPremium, S.country))}/mo, modelled)</button>`; }).join('')}
               </span>
             </figcaption>
           </figure>`;
@@ -7606,6 +7627,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
                 ${inv.category === 'phone' && ((inv.repairCount || 0) >= 2 || (S.year - (inv.boughtYear || S.year)) >= 4) ? (() => { const rq = replaceShopItemQuote(S, inv.id); return rq.ok ? `<button class="btn btn-sm" data-action="replace-item" data-id="${inv.id}">Replace phone · ${esc(formatMoney(rq.due, S.country))} after trade-in</button>` : ''; })() : ''}
                 ${wears && cond === 0 ? `<button class="btn btn-sm" data-action="sell-item-parts" data-id="${inv.id}">Sell for parts · ${esc(formatMoney(partsPayoutLocal(S, inv), S.country))}</button>` : ''}
                 ${!consumable && (cond > 0 || !wears) ? `<button class="btn btn-sm" data-action="sell-item" data-id="${inv.id}">Resell</button>` : ''}
+                ${(() => { const pq = pawnQuote(S, inv.id); return pq.ok ? `<button class="btn btn-sm" data-action="pawn-item" data-id="${inv.id}">Pawn it · borrow ${esc(formatMoney(pq.loanLocal, S.country))}</button>` : ''; })()}
               </div>
             </div>`;
           }).join('')}
@@ -7670,6 +7692,7 @@ function renderShoppingMallSubtabHtml(S, uiState) {
               ${S.creditCards.length?S.creditCards.map(cc=>`<div class="shop-credit-option"><span>${esc(cc.name)} · ${esc(formatMoney(cardAvailableInPlayerMoney(S,cc),S.country))} available · ${cc.apr != null ? `${(cc.apr * 100).toFixed(1)}% APR` : 'APR not set'}</span><button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="card" data-card-id="${cc.id}" ${cardAvailableInPlayerMoney(S,cc)<pLocal||S.player.age<18?'disabled':''}>Use credit card</button></div>`).join(''):`<div>No credit card yet <button class="btn btn-sm" data-action="shop-finance" data-sub="cards" aria-label="Cards, to pay for ${esc(S.year > 2035 && Number(it.yearTo) >= 9999 && !it.timeless ? `${it.brand} ${shopCategoryLabel(it.category).replace(/s$/,'').toLowerCase()} (current model)` : it.name)}">Cards</button></div>`}
               <button class="btn btn-sm" data-action="shop-finance" data-sub="banks" aria-label="Bank loan, to pay for ${esc(S.year > 2035 && Number(it.yearTo) >= 9999 && !it.timeless ? `${it.brand} ${shopCategoryLabel(it.category).replace(/s$/,'').toLowerCase()} (current model)` : it.name)}">Bank loan</button><span class="muted">Apply in Finance, then buy with cash.</span>
               ${S.year>=bnpl.availableFrom?`<div>${esc(bnpl.name.split(' ')[0])} · ${bnpl.months} payments · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)/bnpl.months),S.country))} now · ${esc(formatMoney(Math.round(pLocal*(bnpl.markup||1)),S.country))} total <button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="bnpl">Use installments</button></div>`:''}
+              ${S.year>=1980?(() => { const rq = rentToOwnQuote(S, pLocal); return `<div>Rent to own · ${rq.months} payments of ${esc(formatMoney(rq.monthlyLocal,S.country))} · ${esc(formatMoney(rq.totalLocal,S.country))} in all against ${esc(formatMoney(pLocal,S.country))} cash (modelled); miss two and the shop takes it back <button class="btn btn-sm" data-action="buy-shop-item" data-id="${it.id}" data-pay="rto" ${rq.ok && S.player.age>=18 ? '' : 'disabled'}>Rent to own</button></div>`; })():''}
               <button class="btn btn-sm" data-action="compare-shop-item" data-id="${it.id}" ${withRef?`data-with="${withRef}"`:''}>Compare</button><button class="btn btn-sm" data-action="ask-shop-item" data-id="${it.id}">Item details</button></div></details>
           </article>
         `;
