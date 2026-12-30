@@ -23,14 +23,17 @@ import{flyingDutyStatus}from './dutyEligibility.js';
 import{practiceStatus}from './professionalStanding.js';
 import{settleUSRetirement}from './usRetirement.js';
 import { returnToWorkPartTime } from './parentRetirement.js';
+import { tickFamilyMoneyMonth } from './familyMoney.js'; /* Weak30-A */
 import {RURAL_CABIN} from '../data/ruralCabin.js';
 import {shapeForKind} from '../data/propertyShape.js';
 import {settleChildSupportMonth} from './divorceModel.js';
 import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses,settleMusicLessons } from './educationFunding.js';
 import { studentLoanDeferred } from './narrativeLoans.js';
+import { isIncomeLoan, settleIncomeStudentLoanMonth, settleFixedStudentLoanWriteoff, dischargeStudentLoan } from './studentLoanRepayment.js';
 import { SUBSCRIPTION_KINDS, contractMonthlyLocal, contractFrozen, contractOf, contractMonthsLeft, CONTRACT_TERMS } from './leisureLife.js';
 import { lifePolicy, settleDisabilityBenefit, criticalPolicy, incomePolicy, petPolicy, settleCriticalIllness, settleIncomeProtection } from './insuranceCompletion.js';
 import { onFamilyLeave, settleFamilyBenefitsMonth } from './parentalLeave.js';
+import { onSabbatical, settleWorkPatternsMonth } from './workPatterns.js'; /* Weak30-C */
 import { registerConsumerPurchase, accountsFrozen } from './consumerRights.js';
 import { tickDebtReliefMonth } from './debtReliefTravel.js';
 /* Weak17-D: reputation decay, sponsor pause and the council
@@ -104,6 +107,7 @@ import { carUsable } from './carBreakdowns.js';
 import { isInJail } from './jail.js';
 import { tickUtilityArrearsMonthly, energyTariffFactor } from './utilityBills.js';
 import { stampDutyQuote, capitalGainsQuote, settleCapitalGain, recordSelfTaxMonth, tickSelfTax } from './taxDepth.js'; /* Weak29-A */
+import { ensureTenure, tenureServiceMonth, tickTenureAfterSettlement, mortgageLeaseQuote } from './propertyTenure.js'; /* Weak30-D */
 
 const LIFESTYLE_MULTS = {
   frugal: 0.74,
@@ -998,6 +1002,15 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
     if (block) return { ok: false, msg: block };
   }
   const downInPlayer = Math.round(spec.downInPlayerLocal || 0);
+  /* Weak30-D: a bank mortgage on a short lease is refused in the one
+     purchase core (modelled lender floor), before any money moves.
+     A cash purchase of a short lease stands, at the dragged value. */
+  if (plan && plan.bankKind !== 'developer' && Number(spec.leaseYearsRemaining) > 0) {
+    const probe = { name: spec.name, country: spec.country, shape: spec.shape || 'apartment' };
+    ensureTenure(S, probe, { fresh: true, leaseYearsRemaining: spec.leaseYearsRemaining });
+    const leaseQ = mortgageLeaseQuote(S, probe, Math.round((plan.months || 180) / 12));
+    if (!leaseQ.ok) return { ok: false, msg: `${leaseQ.words} Nothing was bought and nothing was charged.` };
+  }
   if (plan) {
     if (S.year <= S.money.bankruptUntilYear) {
       return { ok: false, msg: 'Cannot sign installment/mortgage contracts during active not being able to pay debts.' };
@@ -1080,6 +1093,12 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
       incomeAtApprovalLocal: plan.approval?.incomeLocal ?? null,
       creditAtApproval: plan.approval?.creditScore ?? null } : null
   };
+  /* Weak30-D: the deed carries its tenure from day one — leasehold
+     years counting down where that is the system, an honest
+     no-leasehold record where it is not. A named short lease prices
+     the value down on the modelled curve at once. */
+  ensureTenure(S, prop, { fresh: true, leaseYearsRemaining: spec.leaseYearsRemaining });
+  setPropertyValueLocal(S, prop);
   S.housing.properties.push(prop);
   let depositRefund = null;
   if (opts.moveIn !== false && spec.country === S.country) {
@@ -2802,7 +2821,7 @@ function settleHouseholdMonthRows(S) {
   if (legallyEmployed) S.money._bizFrozenNoted = false;
   /* Weak26-A: family-leave pay replaces salary in the settled month,
      never beside it. The leave segment pays below at its locked quote. */
-  if (legallyEmployed && S.career.employed && S.career.job && !onFamilyLeave(S)) {
+  if (legallyEmployed && S.career.employed && S.career.job && !onFamilyLeave(S) && !onSabbatical(S)) { /* Weak30-C: sabbatical pay replaces salary, never beside it */
     const job = S.career.job;
     /* A dated statutory minimum wage (see STATUTORY_MIN_WAGE_ROWS) lifts any
        saved job paid below it. Only dated legal rows trigger this; the
@@ -3295,6 +3314,19 @@ function settleHouseholdMonthRows(S) {
     if (fam.leavePay > 0) netDelta += addIncome(fam.leavePay, fam.leaveLabel);
     if (fam.childBenefit > 0) netDelta += addIncome(fam.childBenefit, fam.childBenefitLabel);
   }
+  /* 4e. WORK PATTERNS (Weak30-C) — sabbatical pay in place of the
+     salary withheld above, second-job pay at its locked marginal-tax
+     figure, neither in an unemployment month. Pension accrues on
+     the sabbatical gross actually paid, so an unpaid break is a real
+     contribution gap and a part-paid one accrues on the part. */
+  {
+    const wp = settleWorkPatternsMonth(S, { unemploymentPaidThisMonth });
+    if (wp.sabbaticalPay > 0) netDelta += addIncome(wp.sabbaticalPay, wp.sabbaticalLabel);
+    if (wp.sabbaticalGross > 0 && !pensionAccrual)
+      pensionAccrual = pensionSlipFor(wp.sabbaticalGross, S.country, S.year, pensionCitizenFor(S), egyptHouseholdFor(S));
+    if (wp.secondJobPay > 0) netDelta += addIncome(wp.secondJobPay, wp.secondJobLabel);
+    summary.wageGrossThisMonth = (summary.wageGrossThisMonth || 0) + wp.sabbaticalGross;
+  }
 
   /* 5. PARENTAL UNIVERSITY POCKET ALLOWANCE (Strictly ages out at 23 or graduation!) */
   if (S.money.parentalAllowanceActive) {
@@ -3629,13 +3661,15 @@ function settleHouseholdMonthRows(S) {
     const svc2026 = Number(row?.monthlyService2026) || 0;
     if (svc2026 <= 0 && Number(p.monthlyServiceNative) > 0) {
       const svc = Math.round(convertCurrency(Number(p.monthlyServiceNative), p.country || S.country, S.country, S.year)) * Math.max(1, p.units?.length || 1); /* per flat owned, not per building */
-      if (svc > 0) { netDelta -= svc; summary.service += svc; }
+      if (svc > 0) { netDelta -= svc; summary.service += svc; tenureServiceMonth(S, p, svc); }
       continue;
     }
     if (svc2026 <= 0) continue;
     const svc = Math.round(convertCurrency(eraLocalCost(svc2026, p.country || S.country, S.year), p.country || S.country, S.country, S.year));
     if (svc <= 0) continue;
     netDelta -= svc; summary.service += svc;
+    /* Weak30-D: the reserve line accrues out of this same charge. */
+    tenureServiceMonth(S, p, svc);
   }
 
   /* Batch13 — property tax and building insurance, monthly, on every
@@ -3890,6 +3924,18 @@ function settleHouseholdMonthRows(S) {
     }
   }
 
+  /* 13c. Weak30-A — FAMILY MONEY (familyMoney.js): kin repay you, you repay
+     kin or their estate, guarantees are paid or called, standing support
+     leaves with its remittance fee named. One tick, exact quoted amounts,
+     posted into the same income/support/debt buckets as everything else. */
+  {
+    const fam = tickFamilyMoneyMonth(S, Math.max(0, (Number(S.money.cash) || 0) + netDelta));
+    netDelta += fam.delta;
+    summary.support += fam.supportOut;
+    summary.debt += fam.debtOut;
+    for (const part of fam.incomeParts) addIncome(part.amount, part.label);
+  }
+
   /* 14. PERSONAL / CAR LOANS — one loop, one missed-payment chain (D14).
      A flat-markup loan (auto loan: balance already includes the 1.24x
      markup) accrues NO further interest; a rate loan accrues monthly. */
@@ -3899,8 +3945,22 @@ function settleHouseholdMonthRows(S) {
      cleared twice in one month. */
   consolidateOverdraftCollectionsPlans(S);
   const remainingLoans = [];
+  /* Weak30-B: permanent-disability discharge (modelled) — a year on
+     disability benefit discharges the student loan before it bills. */
+  if (S.disabilityBenefit?.active && (Number(S.disabilityBenefit.monthsPaid) || 0) >= 12
+      && S.money.loans.some(l => l.narrativeKind === 'student')) dischargeStudentLoan(S, 'disability');
   for (const loan of S.money.loans) {
     if(studentLoanDeferred(S,loan)){remainingLoans.push(loan);continue;}
+    /* Weak30-B: income-contingent loans never enter the fixed loop —
+       no late fee, no collections for earning under the threshold.
+       The quote in studentLoanRepayment is the deduction charged. */
+    if (isIncomeLoan(loan)) {
+      const r = settleIncomeStudentLoanMonth(S, loan, netDelta, summary);
+      netDelta -= r.household;
+      if (!r.closed) remainingLoans.push(loan);
+      continue;
+    }
+    if (settleFixedStudentLoanWriteoff(S, loan)) continue;
     /* The loan's balance and payment are its own country's money; household
        cash pays the converted amount, as the property instalment already does. */
     const loanCountry = stampRecordCountry(S, loan);
@@ -4170,6 +4230,7 @@ function settleHouseholdMonthRows(S) {
   const postedNet = settlementCashNet(S, S.month, S.year);
   if (postedNet != null) summary.net = Math.round(postedNet);
   tickSelfTax(S); /* Weak29-A: January reminder; an August assessment for an unfiled return, its own ledger line */
+  tickTenureAfterSettlement(S, summary); /* Weak30-D: ground rent, levy instalments, arrears, review, lease warnings, noise */
 
   settleCompanyTrusts(S);
   settleNpcCompanyHoldings(S);
@@ -5127,6 +5188,7 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
       areaM2: item.areaM2,
       nativeValue: nativePrice,
       nativeMonthlyRent: nativeRentYield,
+      leaseYearsRemaining: item.leaseYearsRemaining || null, /* Weak30-D */
       downInPlayerLocal: costInPlayerLocal,
       happinessBoost: item.happinessBoost + 4
     }, null, { moveIn });
@@ -5192,6 +5254,7 @@ export function buyProperty(S, catalogId, countryId = S.country, useInstallments
     areaM2: item.areaM2,
     nativeValue: nativePrice,
     nativeMonthlyRent: nativeRentYield,
+    leaseYearsRemaining: item.leaseYearsRemaining || null, /* Weak30-D */
     downInPlayerLocal,
     happinessBoost: item.happinessBoost + 4
   }, { months, nativeRemaining, nativeMonthlyInst, planKind, annualRate, approval, bankKind: item.offPlanAvailable ? 'developer' : 'mortgage', lender: item.offPlanAvailable ? 'Developer' : 'Bank',

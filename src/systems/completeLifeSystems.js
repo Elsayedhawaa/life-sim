@@ -5580,7 +5580,7 @@ export function enrollPostgraduateProgram(S, tier = 'masters_mba', funding = 'ca
     if (S.money.loans.some(l => l.narrativeKind === 'student')) return { ok: false, msg: 'Clear your existing student loan before taking another.' };
     const q = narrativeLoanQuote(S, 'student', feeLocal);
     if (!q) return { ok: false, msg: `There is no student-loan product in ${countryNameInSentence(S.country)} in ${S.year}. Pay from cash, family or a scholarship.` };
-    S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: `Loan for study after your first degree, 6% annual`, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true,
+    S.money.loans.push({ ...q, id: nextId(S, 'narrloan'), label: q.label, country: S.country, narrativeKind: 'student', missedMonths: 0, deferredPostgrad: true, deferredEducation: true,
       deferredPostgradFor: postgradKey({ tier, uniId: quote.uniId, majorId: quote.majorId, startedMonth: S.year * 12 + S.month }) });
     /* The loan is paid straight to the university: the money never touches the player's cash. */
     paidBy = 'a student loan';

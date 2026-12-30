@@ -5,7 +5,8 @@ import {recordJournal,recordJournalCapped,walletMove,queueScene,nextId} from '..
 import {formatMoney,COUNTRY_IDS,getCountry} from '../data/countries.js';
 import {getUniversitiesFor,getSchoolsFor} from '../data/institutions.js';
 import {hasFortune,fortuneEducationRoom,fortuneChargeEducation} from './familyFortune.js';
-import {narrativeLoanQuote,studentLoanOpen,enrolmentKey,postgradKey,studentLoanMonthlyPayment} from './narrativeLoans.js';
+import {narrativeLoanQuote,studentLoanOpen,enrolmentKey,postgradKey} from './narrativeLoans.js';
+import {studentLoanTermsWords,refreshStudentLoanPayment} from './studentLoanRepayment.js';
 import {SCHOOL_INTAKE_MONTH,nextIntake,schoolPlaceOpensNow} from './schoolCalendar.js';
 import {childSchoolStage,stageSchoolFits,schoolGenderFits,parentsWording} from '../core/stateTruth.js';
 
@@ -196,7 +197,7 @@ export function settleLoanOnWithdrawal(S,u){
  if(!(loan.balance>consumed))return 0;
  const returned=loan.balance-consumed;
  loan.balance=consumed;loan.amount=Math.min(loan.amount||consumed,consumed);
- loan.monthlyPayment=studentLoanMonthlyPayment(consumed);
+ refreshStudentLoanPayment(S,loan);
  recordJournal(S,`You left ${u.name} after starting ${yearsUsed} of ${u.totalYears} years, so ${formatMoney(returned,loan.country||S.country)} of unused university fees went back to the lender. ${formatMoney(consumed,loan.country||S.country)} stays owed for the years you started, and payments now begin.`,'money');
  return returned;
 }
@@ -212,7 +213,7 @@ export function settlePostgradLoanOnWithdrawal(S,p){
  if(!(loan.balance>consumed))return 0;
  const returned=loan.balance-consumed;
  loan.balance=consumed;loan.amount=Math.min(loan.amount||consumed,consumed);
- loan.monthlyPayment=studentLoanMonthlyPayment(consumed);
+ refreshStudentLoanPayment(S,loan);
  recordJournal(S,`You left ${p.label} after starting ${yearsUsed} of ${totalYears} years, so ${formatMoney(returned,loan.country||S.country)} of unused fees went back to the lender. ${formatMoney(consumed,loan.country||S.country)} stays owed for the years you started, and payments now begin.`,'money');
  return returned;
 }
@@ -223,7 +224,7 @@ const u=S.education?.university;if(!u||u.fundingSource!=='scholarship_ended')ret
  const canLoan=studentLoanOpen(S)&&!(S.money.loans||[]).some(l=>l.narrativeKind==='student')&&S.player.age>=18;
  const choices=[];
  if(canFamily)choices.push({label:`Ask ${parentsWording(S)} to pay the next year (${formatMoney(annual,S.country)})`,effect:(st)=>{const x=st.education.university;if(x&&chargeFamilyEducation(st,annual)){x.fundingSource='family';x.familyMonthsRemaining=12;x.familyPaidTotal=(x.familyPaidTotal||0)+annual;recordEducationFeeCharge(st,{amount:annual,payer:'family',institution:x.name,period:`university year ${st.year}`});}else if(x){x.fundingSource='self';recordJournal(st,'Your parents could not cover it after all. You pay university fees monthly yourself.','money');}}});
- if(canLoan)choices.push({label:`Student loan for the remaining ${yearsLeft} year${yearsLeft===1?'':'s'}: ${formatMoney(annual*yearsLeft,S.country)} at 6%, 60 payments after you finish`,effect:(st)=>{const x=st.education.university;if(!x)return;const q=narrativeLoanQuote(st,'student',annual*yearsLeft);if(!q)return;st.money.loans.push({...q,id:nextId(st,'narrloan'),label:'Student loan, 6% annual',country:st.country,narrativeKind:'student',missedMonths:0,deferredFor:enrolmentKey(x),loanStartElapsed:Number(x.elapsedMonths)||0});x.fundingSource='loan';recordJournal(st,'You took a student loan to cover the rest of your degree. Payments and interest wait while you are enrolled in this degree, then start after you leave it.','money');}});
+ if(canLoan)choices.push({label:`Student loan for the remaining ${yearsLeft} year${yearsLeft===1?'':'s'}: ${formatMoney(annual*yearsLeft,S.country)}. ${studentLoanTermsWords(S)}`,effect:(st)=>{const x=st.education.university;if(!x)return;const q=narrativeLoanQuote(st,'student',annual*yearsLeft);if(!q)return;st.money.loans.push({...q,id:nextId(st,'narrloan'),label:q.label,country:st.country,narrativeKind:'student',missedMonths:0,deferredFor:enrolmentKey(x),loanStartElapsed:Number(x.elapsedMonths)||0});x.fundingSource='loan';recordJournal(st,`You took a student loan to cover the rest of your degree. ${studentLoanTermsWords(st)} Payments and interest wait while you are enrolled in this degree, then start after you leave it.`,'money');}});
  choices.push({label:`Pay university fees myself, ${formatMoney(Math.round(annual/12),S.country)} a month`,effect:(st)=>{const x=st.education.university;if(x)x.fundingSource='self';}});
 return({key:`scholarship_lost_${u.name}_${el}`,category:'school',title:'Your scholarship has ended',text:`Your results stayed under the ${SCHOLARSHIP_RENEWAL_MIN_SKILL}% standing for two years running, so the award at ${u.name} ends. (Renewal on results is simplified, not any real scheme's policy.) University fees are ${formatMoney(annual,S.country)} a year. How will you pay for the rest of the degree?`,choices});
 }

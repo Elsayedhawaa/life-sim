@@ -143,12 +143,17 @@ export function moneySinkQuote(S, opts = {}) {
       'kept in the business for worn equipment', { bizId: biz.id });
   }
 
-  /* 4. Family obligations beyond any remittance already set. */
+  /* 4. Family obligations beyond any remittance already set, and beyond
+     Weak30-A standing support already leaving for named kin: the same
+     help is never charged twice. */
   const recipients = familyRecipients(S);
   if (wealthYears > 3 && recipients.length) {
     const expected = Math.min(basket * 0.5, liquid * 0.0008);
+    const standingSupport = (S.money?.familyMoney?.support || [])
+      .filter(s => s && s.status === 'active')
+      .reduce((n, s) => n + num(s.monthlyLocal), 0);
     add('family_obligations', 'Help for family who count on you',
-      Math.max(0, expected - num(S.money?.remittanceMonthlyLocal)),
+      Math.max(0, expected - num(S.money?.remittanceMonthlyLocal) - standingSupport),
       `shared between ${recipients.length} of your family`,
       { recipientIds: recipients.map(p => p.id) });
   }

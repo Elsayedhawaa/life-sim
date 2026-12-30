@@ -144,6 +144,11 @@ export function leaveQuote(S, kind) {
   const label = KIND_LABEL[kind] || 'Family leave';
   const block = msg => ({ ok: false, kind, label, block: msg, modelled: true });
   if (fb.leave) return block(`You are already on ${KIND_LABEL[fb.leave.kind].toLowerCase()}, with ${round1(fb.leave.monthsLeft)} month${fb.leave.monthsLeft === 1 ? '' : 's'} left (modelled). One leave at a time.`);
+  /* Weak30-C: family leave and a sabbatical never stack, so the two
+     pays can never land together. Raw read of the one record, to
+     keep the import one-way (workPatterns reads this file). */
+  if (S.workPatterns?.sabbatical && S.workPatterns.sabbatical.monthsLeft > 0)
+    return block('You are on a sabbatical. Family leave does not stack on it, and the two pays never land together (modelled). Come back from the break first.');
   const arrival = arrivalChild(S);
   const pregnant = !!S.marriage?.pregnancy;
   if (!arrival && !pregnant)
