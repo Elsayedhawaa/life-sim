@@ -561,3 +561,8 @@ weak31-b-care-funding.test.js
 weak31-c-pro-sport.test.js
 weak31-d-estate-settlement.test.js
 weak31-e-probes-ui.test.js
+weak32-a-home-leisure.test.js
+weak32-b-redress.test.js
+weak32-c-digital-life.test.js
+weak32-d-driving-enforcement.test.js
+weak32-e-probes-ui.test.js

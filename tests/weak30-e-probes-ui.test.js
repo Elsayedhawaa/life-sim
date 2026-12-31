@@ -86,7 +86,7 @@ const { getHousingFor } = await import('../src/data/institutions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3725 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */, `3725 balance probes (3621 through weak30-e + 104 weak31-e), got ${probes.length}`);
+assert.equal(probes.length, 3829 /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */ /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */, `3725 balance probes (3621 through weak30-e + 104 weak31-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   /* Weak31-on-weak30 repin 2026-12-30: measured again exact 2
@@ -121,8 +121,8 @@ assert.equal(leaf.renderRoomDetailCardHtml({}), '', 'no room detail, no card');
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { renderRoomDetailCardHtml } from './roomDetailCard.js';"),
   'views.js imports the room detail card back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9034 /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */,
-  'views.js is 9034 lines integrated (weak31-on-weak30 repin 2026-12-30, measured)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9127 /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */ /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */,
+  'views.js is 9127 lines integrated (weak31-on-weak30 repin 2026-12-30, measured)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -378,7 +378,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2820, `${2820} renders swept, got ${renders}`);
-assert.equal(buttons, 93592 /* weak31-on-weak30 repin 2026-12-30: 92307 -> 93592 measured, weak31 rendered controls */ /* weak30-on-main repin 2026-12-30: 92329 -> 92307 measured, weak30 rendered controls */, `${93592} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 96353 /* weak32-on-weak31 repin 2026-12-30: 93592 -> 96353 measured, weak32 rendered controls */ /* weak31-on-weak30 repin 2026-12-30: 92307 -> 93592 measured, weak31 rendered controls */ /* weak30-on-main repin 2026-12-30: 92329 -> 92307 measured, weak30 rendered controls */, `${96353} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1814, `${1814} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
