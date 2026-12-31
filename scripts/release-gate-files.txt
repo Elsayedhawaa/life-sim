@@ -566,3 +566,8 @@ weak32-b-redress.test.js
 weak32-c-digital-life.test.js
 weak32-d-driving-enforcement.test.js
 weak32-e-probes-ui.test.js
+weak33-a-youth-pathways.test.js
+weak33-b-civic-local.test.js
+weak33-c-home-retrofit.test.js
+weak33-d-equity-ownership.test.js
+weak33-e-probes-ui.test.js

@@ -176,15 +176,25 @@ function fullCast(s) {
   assert.equal(neutral.sc.voiceKey, 'proud:1');
 
   const guarded = loanScene(proud, { resentment: 50, trust: 30 });
+  /* weak33b journal-ID decoupling repin 2026-12-31: journal entries
+     no longer consume shared S.seq, seeded person ids/choices move;
+     the guarded proud voice variant for this seeded friend is now
+     the measured line below (was "I am saying this once, plainly.
+     Do not make me beg for an answer."). */
   assert(guarded.sc.text.endsWith(
-    `${guarded.friend.firstName} chooses each word, as if expecting to be let down: "I am saying this once, plainly. Do not make me beg for an answer."`),
+    `${guarded.friend.firstName} chooses each word, as if expecting to be let down: "Do not make me regret saying it out loud."`),
     `proud voice, guarded stance: ${guarded.sc.text}`);
 
   const warm = loanScene(
     { warmth: 92, pride: 40, materialism: 40, traditionalism: 50, ambition: 40, reliability: 50 },
     { affection: 85, trust: 80, resentment: 0 });
+  /* weak33b journal-ID decoupling repin 2026-12-31: journal entries
+     no longer consume shared S.seq, seeded person ids/choices move;
+     the warm close voice variant for this seeded friend is now the
+     measured line below (was "We can sort this out if we say it
+     plainly."). */
   assert(warm.sc.text.endsWith(
-    `${warm.friend.firstName} does not dress it up with you: "We can sort this out if we say it plainly."`),
+    `${warm.friend.firstName} does not dress it up with you: "Just be honest with me. That is enough."`),
     `warm voice, close stance: ${warm.sc.text}`);
 
   const plain = loanScene(

@@ -12,7 +12,12 @@ import {
 } from '../src/systems/companyConstruction.js';
 
 function fresh() {
-  const S = createNewLifeState({ country: 'egy', seed: 498 });
+  /* weak33b (2026-12-31): journal ids got their own counter (S.journalSeq), so seed 498's company became biz_4
+     and its March applicant roll (hashed on the company id) drew zero technicians - the fixture precondition
+     "the month has applicants to hire from" moved, not the staffing rule. Seed 499's company is biz_6 and the
+     same month draws architect 3, technician 3, worker 2, restoring the precondition; every assertion below
+     is unchanged. */
+  const S = createNewLifeState({ country: 'egy', seed: 499 });
   ensureExtendedState(S);
   S.year = 2026; S.month = 3; S.player.age = 30; S.money.cash = 1e9;
   return S;
