@@ -1346,7 +1346,12 @@ export function npcJobChange(S, person) {
     person.career.jobLosses = (Number(person.career.jobLosses) || 0) + 1;
     if (person.role === 'child') ensureDevelopment(person).joblessSinceYear = S.year;
     const he = person.gender === 'f' ? 'She' : person.gender === 'm' ? 'He' : 'They', own = person.gender === 'f' ? 'her' : person.gender === 'm' ? 'his' : 'their';
-    recordJournal(S, person.career.jobLosses > 1
+    /* One person can be let go more than three times and every
+       repeat wrote the same sentence (w386, weak33 stream shift:
+       x4 in one deu life). The job loss and any child scene land
+       every time; the journal saying is capped at the first loss
+       plus three "again" sayings per person. */
+    if (person.career.jobLosses <= 4) recordJournal(S, person.career.jobLosses > 1
       ? `Your ${npcKinWord(person)} ${person.firstName} was let go again, this time from ${own} post as ${withArticle(title.toLowerCase())} in ${person.city}. ${he} ${he === 'They' ? 'are' : 'is'} back to looking for work.`
       : `Your ${npcKinWord(person)} ${person.firstName} lost ${own} job as ${withArticle(title.toLowerCase())} in ${person.city}. ${he} ${he === 'They' ? 'are' : 'is'} looking for work again.`, 'career');
     /* Weak19-B adult-child milestone with a consequence: a grown child

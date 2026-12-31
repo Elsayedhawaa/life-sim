@@ -10,9 +10,10 @@ export function closePlayerLease(S,{disputed=false}={}){
  const lease=S.housing.playerLease;if(!lease||lease.status!=='active')return{ok:false,msg:'No refundable deposit on file.'};
  const local=Math.max(0,Math.floor(convertCurrency(lease.deposit,lease.country,S.country,S.year)));
  const arrears=Math.min(local,Math.max(0,Math.floor(Number(lease.rentArrears)||0)));
- const damages=(lease.damage||[]).filter(x=>x.status==='open'&&x.playerCaused&&x.recorded);
+ const damages=(Array.isArray(lease.damage)?lease.damage:[]).filter(x=>x.status==='open'&&x.playerCaused&&x.recorded);
  const damageTotal=damages.reduce((n,x)=>n+Math.max(0,Number(x.cost)||0),0);
- const damageDeduction=Math.min(local-arrears,damageTotal);
+ const cap=Number.isFinite(Number(lease.adjudicatedDamageCapLocal))?Math.max(0,Math.floor(Number(lease.adjudicatedDamageCapLocal))):null; /* Weak33-C: scheme adjudication cap stamped by homeRetrofit; absent on every older lease, so the refund and its preview are unchanged there */
+ const damageDeduction=Math.min(local-arrears,cap==null?damageTotal:Math.min(damageTotal,cap));
  lease.deductedForDamage=damageDeduction;lease.inspection={at:S.year*12+S.month,items:damages.map(x=>({...x})),total:damageTotal,deducted:damageDeduction};
  const remaining=local-arrears-damageDeduction;
  if(arrears>0){lease.deductedForRent=arrears;lease.rentArrears-=arrears;recordJournal(S,'Your rental deposit was used against the unpaid rent. No new cash came in.','housing');}
@@ -33,17 +34,18 @@ export function playerLeaseRefundPreview(S){
  const lease=S.housing?.playerLease;if(!lease||lease.status!=='active')return{depositHeldLocal:0,arrearsDeducted:0,damageDeducted:0,refundedLocal:0};
  const local=Math.max(0,Math.floor(convertCurrency(lease.deposit,lease.country,S.country,S.year)));
  const arrears=Math.min(local,Math.max(0,Math.floor(Number(lease.rentArrears)||0)));
- const damageTotal=(lease.damage||[]).filter(x=>x.status==='open'&&x.playerCaused&&x.recorded).reduce((n,x)=>n+Math.max(0,Number(x.cost)||0),0);
- const damageDeduction=Math.min(local-arrears,damageTotal);
+ const damageTotal=(Array.isArray(lease.damage)?lease.damage:[]).filter(x=>x.status==='open'&&x.playerCaused&&x.recorded).reduce((n,x)=>n+Math.max(0,Number(x.cost)||0),0);
+ const cap=Number.isFinite(Number(lease.adjudicatedDamageCapLocal))?Math.max(0,Math.floor(Number(lease.adjudicatedDamageCapLocal))):null; /* Weak33-C: scheme adjudication cap stamped by homeRetrofit; absent on every older lease, so the refund and its preview are unchanged there */
+ const damageDeduction=Math.min(local-arrears,cap==null?damageTotal:Math.min(damageTotal,cap));
  return{depositHeldLocal:local,arrearsDeducted:arrears,damageDeducted:damageDeduction,refundedLocal:local-arrears-damageDeduction};
 }
 export function reconcilePlayerLease(S){const l=S.housing?.playerLease;if(l?.status==='active'&&(S.housing.mode!=='rent'||S.housing.currentHomeId!==l.homeId||S.country!==l.country))closePlayerLease(S);}
 
-export function recordPlayerRentDue(S,amount,available){const l=S.housing?.playerLease;if(!l||l.status!=='active')return{unpaid:0};const due=Math.max(0,Math.round(amount));const unpaid=Math.min(due,Math.max(0,due-Math.max(0,Number(available)||0)));l.rentArrears=(Number(l.rentArrears)||0)+unpaid;l.rentHistory??=[];l.rentHistory.push({year:S.year,month:S.month,due,paid:due-unpaid,unpaid,country:S.country});if(l.rentHistory.length>36)l.rentHistory.shift();return{unpaid};}
+export function recordPlayerRentDue(S,amount,available){const l=S.housing?.playerLease;if(!l||l.status!=='active')return{unpaid:0};const due=Math.max(0,Math.round(amount));const unpaid=Math.min(due,Math.max(0,due-Math.max(0,Number(available)||0)));l.rentArrears=(Number(l.rentArrears)||0)+unpaid;if(!Array.isArray(l.rentHistory))l.rentHistory=[]; /* Weak33-E: a string rent history crashed settlement. */l.rentHistory.push({year:S.year,month:S.month,due,paid:due-unpaid,unpaid,country:S.country});if(l.rentHistory.length>36)l.rentHistory.shift();return{unpaid};}
 
-export function recordRentalDamage(S,label,cost){const l=S.housing?.playerLease;if(!l||l.status!=='active'||!Number.isSafeInteger(cost)||cost<=0)return null;l.damage??=[];const d={id:'damage_'+l.id+'_'+l.damage.length,label,cost,playerCaused:true,recorded:true,status:'open',at:S.year*12+S.month};l.damage.push(d);return d;}
-export function tickPlayerRentalDamage(S){const l=S.housing?.playerLease;if(!l||l.status!=='active'||l.lastDamageTick===S.year*12+S.month)return;l.lastDamageTick=S.year*12+S.month;if(!(l.damage||[]).some(x=>x.status==='open')&&chance(S,.02)){const cost=Math.max(1,Math.round(l.deposit*.15));recordRentalDamage(S,'Accidental broken cupboard door',cost);recordJournal(S,'You broke a cupboard door in your rented home. Repair cost is recorded against your paid deposit; fix it before moving or it appears in the inspection.','housing');}}
-export function repairPlayerRentalDamage(S,id){const l=S.housing?.playerLease;const d=l?.damage?.find(x=>x.id===id&&x.status==='open');if(!d)return{ok:false,msg:'No rental damage on file.'};if(S.money.cash<d.cost)return{ok:false,msg:'Not enough cash for this repair.'};moneyEvent(S,-d.cost,{line:m=>`You paid ${m} to repair the ${String(d.label).toLowerCase()}.`,label:'Rental damage repair: '+d.label,category:'housing'});d.status='repaired';d.paid=d.cost;return{ok:true,msg:'The damage is repaired. Nothing is taken from your deposit for it.'};}
+export function recordRentalDamage(S,label,cost){const l=S.housing?.playerLease;if(!l||l.status!=='active'||!Number.isSafeInteger(cost)||cost<=0)return null;if(!Array.isArray(l.damage))l.damage=[];const d={id:'damage_'+l.id+'_'+l.damage.length,label,cost,playerCaused:true,recorded:true,status:'open',at:S.year*12+S.month};l.damage.push(d);return d;}
+export function tickPlayerRentalDamage(S){const l=S.housing?.playerLease;if(!l||l.status!=='active'||l.lastDamageTick===S.year*12+S.month)return;l.lastDamageTick=S.year*12+S.month;if(!(Array.isArray(l.damage)?l.damage:[]).some(x=>x.status==='open')&&chance(S,.02)){const cost=Math.max(1,Math.round(l.deposit*.15));recordRentalDamage(S,'Accidental broken cupboard door',cost);recordJournal(S,'You broke a cupboard door in your rented home. Repair cost is recorded against your paid deposit; fix it before moving or it appears in the inspection.','housing');}}
+export function repairPlayerRentalDamage(S,id){const l=S.housing?.playerLease;const d=(Array.isArray(l?.damage)?l.damage:[]).find(x=>x.id===id&&x.status==='open');if(!d)return{ok:false,msg:'No rental damage on file.'};if(S.money.cash<d.cost)return{ok:false,msg:'Not enough cash for this repair.'};moneyEvent(S,-d.cost,{line:m=>`You paid ${m} to repair the ${String(d.label).toLowerCase()}.`,label:'Rental damage repair: '+d.label,category:'housing'});d.status='repaired';d.paid=d.cost;return{ok:true,msg:'The damage is repaired. Nothing is taken from your deposit for it.'};}
 
 export function payPlayerRentArrears(S){
  const l=S.housing?.playerLease;const amount=Math.max(0,Math.ceil(Number(l?.rentArrears)||0));

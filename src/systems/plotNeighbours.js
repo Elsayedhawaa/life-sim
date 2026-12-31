@@ -99,6 +99,26 @@ export function neighbourWorksQuote(S, rec, { kind = 'build', months = 1, plan =
   };
 }
 
+/* Weak33-E old-save repair: a string or bare neighbours record
+   crashed the lands tab and the month tick; it loads as no works
+   on record, and a string complaint or court record as none
+   waiting, which is what every reader already handles. */
+export function ensureNeighbourWorks(land) {
+  const rec = land && land.neighbours;
+  if (!rec) return null;
+  if (typeof rec !== 'object' || Array.isArray(rec)
+      || !Array.isArray(rec.neighbours)
+      || !rec.neighbours.every(n => n && typeof n.name === 'string')
+      || !rec.standing || typeof rec.standing.label !== 'string') {
+    delete land.neighbours;
+    return null;
+  }
+  if (rec.pending != null && (typeof rec.pending !== 'object'
+      || typeof rec.pending.name !== 'string')) rec.pending = null;
+  if (rec.court != null && typeof rec.court !== 'object') rec.court = null;
+  return rec;
+}
+
 /* Write the works onto the land record and say it plainly in the journal. */
 export function startNeighbourWorks(S, land, quote, { journal = true } = {}) {
   if (!land || !quote) return null;
@@ -126,7 +146,7 @@ function openCourt(S, land, rec, why) {
 /* The player answers a complaint: pay it, fix it cheaply, or refuse. */
 export function resolveNeighbourComplaint(S, landId, route) {
   const land = (S.housing.lands || []).find(l => l && l.id === landId);
-  const rec = land && land.neighbours;
+  const rec = ensureNeighbourWorks(land);
   if (!land || !rec || !rec.pending) return { ok: false, msg: 'No neighbour complaint is waiting there.' };
   const name = rec.pending.name;
   if (route === 'pay' || route === 'fix') {
@@ -153,7 +173,7 @@ export function resolveNeighbourComplaint(S, landId, route) {
    then a fresh complaint may land. force is the test hook, the same
    shape as forceBuildFailure. */
 export function tickNeighbourWorks(S, land, { force = null } = {}) {
-  const rec = land && land.neighbours;
+  const rec = ensureNeighbourWorks(land);
   if (!rec) return null;
   if (rec.court) {
     rec.court.monthsLeft -= 1;

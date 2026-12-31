@@ -111,6 +111,8 @@ import { tickUtilityArrearsMonthly, energyTariffFactor } from './utilityBills.js
 import { stampDutyQuote, capitalGainsQuote, settleCapitalGain, recordSelfTaxMonth, tickSelfTax } from './taxDepth.js'; /* Weak29-A */
 import { ensureTenure, tenureServiceMonth, tickTenureAfterSettlement, mortgageLeaseQuote } from './propertyTenure.js'; /* Weak30-D */
 import { tickHomeLeisureAfterSettlement } from './homeLeisure.js'; /* Weak32-A */
+import { tickYouthPathwaysAfterSettlement } from './youthPathways.js'; /* Weak33-A */
+import { tickHomeRetrofitAfterSettlement } from './homeRetrofit.js'; /* Weak33-C */
 import { islamicHomeQuote, islamicHomePlan, islamicInstalmentDueNative, islamicOpen, islamicLockWords, takafulFamilyPolicy, takafulContributionFor, takafulMotorWords, tickIslamicFinanceMonth, convertIslamicOnMove, ensureIslamicFinance } from './islamicFinance.js'; /* Weak31-A */
 
 const LIFESTYLE_MULTS = {
@@ -4392,6 +4394,8 @@ function settleHouseholdMonthRows(S) {
   tickSelfTax(S); /* Weak29-A: January reminder; an August assessment for an unfiled return, its own ledger line */
   tickTenureAfterSettlement(S, summary); /* Weak30-D: ground rent, levy instalments, arrears, review, lease warnings, noise */
   tickHomeLeisureAfterSettlement(S); /* Weak32-A: holiday-club maintenance, guest money, lodger rent, plot rent, leisure-home fees */
+  tickYouthPathwaysAfterSettlement(S); /* Weak33-A: home education, boarding terms, gap/working-holiday/au pair months, junior growth and payout */
+  tickHomeRetrofitAfterSettlement(S); /* Weak33-C: retrofit savings capped under the bill, building work, enforcement, deposit penalties, licence warnings */
 
   settleCompanyTrusts(S);
   settleNpcCompanyHoldings(S);

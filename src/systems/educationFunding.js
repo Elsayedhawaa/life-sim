@@ -474,7 +474,7 @@ export function childSchoolQuote(S,childId,tier='standard'){
    records the intake the child is waiting for, and the place is offered when that intake opens. No rank, no invented
    position in a queue - the record does not hold one, so nothing here pretends to. */
 export function schoolWaitingListFor(S,ch){
- const w=ch&&ch.schoolWaitingList;if(!w)return null;
+ const w=ch&&ch.schoolWaitingList;if(!w||typeof w!=='object'||!Number.isFinite(Number(w.intakeYear)))return null; /* Weak33-E: a string or bare waiting record rendered its missing intake as undefined; it loads as no place waiting. */
  const now=(Number(S.year)||0)*12+(Number(S.month)||1),at=(Number(w.intakeYear)||0)*12+SCHOOL_INTAKE_MONTH;
  /* Months count down as time passes. A waiting place belongs to one
     intake: once that month has passed it no longer prints as a live
@@ -561,6 +561,9 @@ export function tickChildSchooling(S){
  const now=S.year*12+(S.month||1);
  for(const id of S.relations?.childIds||[]){const ch=S.people?.[id];
   if(!ch?.alive||ch.age<6||ch.age>=18)continue;
+  /* Weak33-A: a homeschooled or boarding child is not slipped to
+     the free local school; youthPathways owns that record. */
+  if(S.youthPathways?.homeschool?.[id]||S.youthPathways?.boarding?.[id])continue;
   const paid=ch.schoolEnrollment&&ch.schoolEnrollment.until>now;
   if(paid){const st=childSchoolStage(ch.age);ch.schooling={status:'paid',schoolName:ch.schoolEnrollment.schoolName||null,
     systemLabel:ch.schoolEnrollment.systemLabel||null,examLabel:ch.schoolEnrollment.examLabel||null,
