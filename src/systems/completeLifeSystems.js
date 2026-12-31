@@ -137,6 +137,7 @@ import { tickFoundationDecember } from './givingLife.js';
 import { tickProfessionalStandingMonthly } from './professionalStanding.js';
 import { registerConsumerPurchase, warrantyKindForCategory, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote, tickConsumerMonthly } from './consumerRights.js';
 import { tickRedressMonthly } from './redress.js'; /* Weak32-B */
+import { tickCivicLocalMonthly } from './civicLocal.js'; /* Weak33-B */
 import { tickFuneralWishesMonthly } from './funeralWishes.js';
 import { tickDigitalMonthly, gamblingGate, noteGamblingSpend } from './digitalLife.js'; /* Weak32-C */
 import { tickCareFundingMonthly, recordCareFundingMonth, attorneyHomeSaleGate, settleDeferredOnSale } from './careFunding.js'; /* Weak31-B */
@@ -7310,6 +7311,9 @@ export function tickMegaSystemsMonthly(S) {
   /* Weak32-B: firm answers, ombudsman decisions, class payouts,
      disclosure fallout, mediation/court hearings, rare generation. */
   tickRedressMonthly(S);
+  /* Weak33-B: party dues/expulsion, jury fines and summonses,
+     recall drives, banded local tax top-up/rebate and arrears. */
+  tickCivicLocalMonthly(S);
   /* Weak32-C: privacy answers, breach fraud/compensation, clone
      takedowns, child purchases, limit cooling, breach/clone rolls. */
   tickDigitalMonthly(S);

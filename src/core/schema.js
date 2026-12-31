@@ -20,6 +20,8 @@ import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institution
 import { shapeForKind } from '../data/propertyShape.js';
 import { ensureTenureRecord } from '../data/propertyTenureData.js'; /* Weak30-D */
 import { ensureHomeLeisureRecord, homeLeisureProfile } from '../data/homeLeisureData.js'; /* Weak32-A */
+import { ensureYouthPathwaysRecord } from '../data/youthPathwaysData.js'; /* Weak33-A */
+import { ensureHomeRetrofitRecord } from '../data/homeRetrofitData.js'; /* Weak33-C */
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
@@ -1845,6 +1847,14 @@ export function netWorthLines(S) {
       n + (Array.isArray(ip[k]) ? ip[k] : []).reduce((m, r) => m + Math.max(0, Number(r?.valueLocal) || 0), 0), 0)
       + Math.max(0, Number(ip.licenceValueLocal) || 0);
     put('ipCatalogue', 'Catalogue of works and rights', ipValue); }
+  /* Weak33-D: vested shares held (private ones at a modelled half
+     for illiquidity), the share-plan balance, employee-trust money
+     still owed and the cooperative share at par. The stored figure
+     is priced by equityOwnership, the one owner; unvested equity
+     and unexercised options count for nothing, they are not yet
+     the player's. */
+  put('equityOwnership', 'Employee shares, share plan and ownership forms',
+    Math.max(0, Math.round(Number(S.equityOwnership?.valueLocal) || 0)));
   /* P4 item 4 - MONEY HELD FOR A TENANT IS NOT THE PLAYER'S. The deposit sits in cash, so without this line net worth counted it as
      his own; the liability makes the cash and the debt cancel, and it leaves when the deposit is returned or kept. */
   { let heldDeposits = 0; for (const prop of (S.housing?.properties || []).flatMap(x => x?.units?.length ? x.units : [x])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += Number(dep.amountLocal); /* amountLocal is already in the player's currency (findTenant converts it at signing): converting it again counted a UK deposit at the pound rate twice */ } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
@@ -1902,6 +1912,18 @@ export function netWorthLines(S) {
     if (hl.leisureHome) put('leisure:home', hl.leisureHome.kind === 'boat' ? 'Houseboat leisure home' : 'Caravan leisure home',
       Math.round(Number(hl.leisureHome.valueLocal) || 0) - Math.max(0, Math.round(Number(hl.leisureHome.arrearsLocal) || 0)));
     if (hl.lodger) put('lodgerDeposit', 'Lodger deposit held', -Math.max(0, Math.round(Number(hl.lodger.depositLocal) || 0))); }
+  /* Weak33-A: the player's own junior savings count at balance
+     (locked until 18, but theirs); a child's account is the
+     child's money and is never counted as the parent's. */
+  { const jr = S.youthPathways?.junior?.player;
+    if (jr) put('juniorSavings', 'Junior savings, locked until 18',
+      Math.max(0, Math.round(convertCurrency(Number(jr.balanceLocal) || 0, jr.country || S.country, S.country, S.year)))); }
+  /* Weak33-C: a standing late-protection penalty, repayment order
+     or enforcement bill is money owed; the retrofit and planning
+     uplift already sits in the home's own value, counted once. */
+  { const hr = S.homeRetrofit || {};
+    const due = Math.max(0, Math.round(Number(hr.penaltyDueLocal) || 0));
+    if (due > 0) put('retrofitPenaltyDue', 'Deposit, licence and planning penalties owed', -due); }
   put('rentToOwn', 'Rent-to-own still owed', -(S.money.rentToOwnPlans || []).reduce((n, p) => n + Math.max(0, Math.round(convertCurrency(Number(p.balanceRemaining) || 0, p.country || S.country, S.country, S.year))), 0));
   put('pawnEquity', 'Pawned items, your share', (S.money.pawnTickets || []).reduce((n, t) => { const held = Math.max(1, Math.min(3, (S.year * 12 + S.month) - (Number(t.startAbs) || 0))); const equity = Math.max(0, (Number(t.valueLocal) || 0) - (Number(t.loanLocal) || 0) - (Number(t.monthlyInterestLocal) || 0) * held); return n + Math.round(convertCurrency(equity, t.country || S.country, S.country, S.year)); }, 0));
   return lines;
@@ -1923,7 +1945,7 @@ export const NET_WORTH_COMPONENTS = [
 export function netWorthComponentOf(id) {
   const key = String(id == null ? '' : id);
   if (key === 'cash' || key === 'blockedAccount') return 'cash';
-  if (key === 'savings' || key === 'islamicSavings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold') return 'savings';
+  if (key === 'savings' || key === 'islamicSavings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold' || key === 'equityOwnership') return 'savings'; /* Weak33-D */
   if (key === 'receivables') return 'owedToYou';
   if (key === 'gamiya') return 'gamiya';
   if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentToOwn' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears') return 'debt';
@@ -3379,8 +3401,28 @@ function ensureExtendedStateInner(S, opts) {
   /* Weak32-C: digital-life record shell for old saves; the owner
      (digitalLife) repairs the rows inside it. Nothing is invented:
      no breach, clone, exclusion or purchase appears unrecorded. */
+  /* Weak33-B: civic/local record shell for old saves; the owner
+     (civicLocal) repairs the rows inside it. Nothing is invented:
+     no party, summons, recall or tax arrears appears unrecorded. */
+  if (!S.civicLocal || typeof S.civicLocal !== 'object' || Array.isArray(S.civicLocal))
+    S.civicLocal = { party: null, jury: [], recalls: [], taxHomes: {}, lastJuryServedAbs: null, lastRecallAbs: null, recallImmuneUntilAbs: null, partyCooldownUntilAbs: null, totalDonatedLocal: 0 };
   if (!S.digital || typeof S.digital !== 'object' || Array.isArray(S.digital))
     S.digital = { breaches: [], privacyRequests: [], deepfakes: [], erasedFirms: {}, familyCode: null, monitoringUntilAbs: 0, iap: {}, gambling: {} };
+  /* Weak33-D: equity-pay and ownership record shell for old saves;
+     the owner (equityOwnership) repairs the rows inside it. Nothing
+     is invented: no grant, plan, trust sale or membership appears
+     that was never recorded. */
+  if (!S.equityOwnership || typeof S.equityOwnership !== 'object' || Array.isArray(S.equityOwnership))
+    S.equityOwnership = { grants: [], eotSales: [], sharePlan: null, social: null, trustee: null, cooperative: null, seq: 0, valueLocal: 0, sharePlanCooldownUntilIdx: 0, coopCooldownUntilIdx: 0 };
+  for (const k of ['grants', 'eotSales']) {
+    if (!Array.isArray(S.equityOwnership[k])) S.equityOwnership[k] = [];
+    S.equityOwnership[k] = S.equityOwnership[k].filter(r => r && typeof r === 'object');
+  }
+  for (const k of ['sharePlan', 'social', 'trustee', 'cooperative'])
+    if (S.equityOwnership[k] && (typeof S.equityOwnership[k] !== 'object' || Array.isArray(S.equityOwnership[k])))
+      S.equityOwnership[k] = null;
+  for (const k of ['seq', 'valueLocal', 'sharePlanCooldownUntilIdx', 'coopCooldownUntilIdx'])
+    if (!Number.isFinite(Number(S.equityOwnership[k]))) S.equityOwnership[k] = 0;
   if (!S.credentials || typeof S.credentials !== 'object') S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
   /* Weak13-E: a bare credentials record ({}) kept its shape and
      the Education tab threw on licenses.includes. Restore the
@@ -3836,6 +3878,15 @@ function ensureExtendedStateInner(S, opts) {
      An old save starts with none of them, so loading it moves no
      money; a plausible record keeps every holding exactly. */
   ensureHomeLeisureRecord(S);
+  /* Weak33-A: youth pathways (home education, boarding, gap year,
+     working holiday, au pair, junior savings). An old save starts
+     with none of them, so loading it moves no money; a plausible
+     record keeps every pathway exactly. */
+  ensureYouthPathwaysRecord(S);
+  /* Weak33-C: retrofit / planning / deposit protection / landlord
+     licensing. An old save starts with none of them, so loading
+     it moves no money; a plausible record keeps every holding. */
+  ensureHomeRetrofitRecord(S);
   /* Weak17-E: a string or bare university record read "studying
      at undefined", "Year undefined/undefined" and NaN months on
      the life and education cards, and settlement threw writing
