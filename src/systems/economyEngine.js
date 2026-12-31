@@ -83,7 +83,7 @@ import { closeBusiness, migrateBusinesses, applyWorkloadMonth } from './business
    computeBusinessMonth stays untouched for the worker verify scripts. */
 import { computeBusinessMonthFull } from './businessMonthly.js';
 import { ensureConstruction, isConstructionCompany, tickCompanyMonth } from './companyConstruction.js';
-import { checkFundingAfterMonth } from './businessGrowth.js';
+import { checkFundingAfterMonth, killBusiness } from './businessGrowth.js';
 /* v2.15 W3 — social energy: the monthly settlement refills the budget. */
 import { refillSocialEnergy } from './socialEnergy.js'; /* v2.15 W3 */
 import { tickManagerMonth } from './businessManager.js';
@@ -2365,9 +2365,16 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     for (const car of (S.cars || [])) {
       if (car.moveDecision === 'store' || (car.country || S.country) !== S.country) continue;
       if (registrationLapsedYears(S, car) < 2) continue;
-      if (car.registration?.lapseNoticeYear !== S.year) {
+      /* Weak33b census fix: one lapse notice per lapse episode, keyed
+         to the last paid year, not one reminder every year. After it,
+         the consequence is the checkpoint fine below and the back
+         years accruing in the renewal quote, not the same notice
+         reprinted. Renewing moves paidYear, so a later lapse is a
+         new episode and earns its own single notice. */
+      const lapseKey = Math.max(Number(car.registration?.paidYear) || 0, Number(car.boughtYear) || 0);
+      if (car.registration?.lapseNoticeForPaidYear !== lapseKey) {
         car.registration = car.registration || { totalPaid: 0, renewals: 0 };
-        car.registration.lapseNoticeYear = S.year;
+        car.registration.lapseNoticeForPaidYear = lapseKey;
         const q = registrationRenewalQuote(S, car);
         recordJournal(S, `The registration on your ${car.name} lapsed after ${Math.max(Number(car.registration.paidYear) || 0, Number(car.boughtYear) || 0)}. Renew it on the Cars screen${q ? ` for ${formatMoney(q.totalDue, S.country)}${q.backYears ? `, this year and the ${q.backYears} missed year${q.backYears === 1 ? '' : 's'} at ${formatMoney(q.fee, S.country)} a year` : ''} (modelled figure)` : ''}; driving on it risks a checkpoint fine of twice the yearly renewal.`, 'money');
       }
@@ -3174,10 +3181,35 @@ function settleHouseholdMonthRows(S) {
         pl.householdPaid = 0; pl.ownerCash = 0;
         const unfunded = Math.max(0, Math.round(-pl.net - (pl.fundingUsed || 0)));
         pl.unfunded = unfunded;
+        /* Weak33b census fix: an unfunded preparation month is a
+           mechanic with an end, not a sentence reprinted monthly.
+           Journal the first shortfall month, again only if it
+           deepens materially (a quarter worse than the last noted
+           figure), on recovery, and on closure. Six consecutive
+           unfunded months winds the company down: half a year with
+           no reserve behind its preparation costs means it is not
+           opening, and letting it limp on only piles up bills no
+           one pays. */
+        const PREP_SHORTFALL_CLOSE_MONTHS = 6;
         if (unfunded > 0) {
           biz.enterprise.arrears = Math.round((Number(biz.enterprise.arrears) || 0) + unfunded);
           pl.carried = unfunded;
-          recordJournal(S, `${biz.name} could not cover ${formatMoney(unfunded, bookCur)} of this month's preparation costs from its reserve. That amount stands as unpaid company bills; nothing was taken from your own cash.`, 'money');
+          const streak = (Number(biz.enterprise.prepShortfallMonths) || 0) + 1;
+          biz.enterprise.prepShortfallMonths = streak;
+          const lastNoted = Number(biz.enterprise.prepShortfallNoted) || 0;
+          if (streak === 1 || unfunded > lastNoted * 1.25) {
+            biz.enterprise.prepShortfallNoted = unfunded;
+            recordJournal(S, streak === 1
+              ? `${biz.name} could not cover ${formatMoney(unfunded, bookCur)} of this month's preparation costs from its reserve. That amount stands as unpaid company bills; nothing was taken from your own cash. If the shortfall runs ${PREP_SHORTFALL_CLOSE_MONTHS} months in a row the company is wound down.`
+              : `${biz.name}'s preparation shortfall has deepened to ${formatMoney(unfunded, bookCur)} this month, ${streak} months in a row. Unpaid company bills now stand at ${formatMoney(biz.enterprise.arrears, bookCur)}.`, 'money');
+          }
+          if (streak >= PREP_SHORTFALL_CLOSE_MONTHS) {
+            killBusiness(S, biz, `wound down after ${PREP_SHORTFALL_CLOSE_MONTHS} straight months unable to fund its preparation costs, with ${formatMoney(biz.enterprise.arrears, bookCur)} of unpaid company bills`);
+          }
+        } else if ((Number(biz.enterprise.prepShortfallMonths) || 0) > 0) {
+          biz.enterprise.prepShortfallMonths = 0;
+          biz.enterprise.prepShortfallNoted = 0;
+          recordJournal(S, `${biz.name} covered its preparation costs from its reserve again. The shortfall run is over; ${formatMoney(Number(biz.enterprise.arrears) || 0, bookCur)} of earlier unpaid company bills still stands.`, 'money');
         }
         checkFundingAfterMonth(S, biz, pl);
       } else {

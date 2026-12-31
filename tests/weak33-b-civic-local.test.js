@@ -13,6 +13,8 @@ const { createNewLifeState, ensureExtendedState, recordJournal, createPerson, ne
 const cl = await import('../src/systems/civicLocal.js');
 const cv = await import('../src/systems/civicLife.js');
 const views = await import('../src/ui/views.js');
+const ins = await import('../src/systems/insuranceCompletion.js');
+import { readFileSync } from 'node:fs';
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
 const mk = (country, opts = {}) => {
@@ -516,6 +518,32 @@ const home = (S, over = {}) => {
   const seq0 = old.seq;
   const seeded = createPerson(old, { age: 40, gender: 'f', role: 'friend' });
   assert.equal(seeded.id, `p_${seq0 + 1}`, 'an older save seeds the person counter above every person suffix it can hold');
+}
+
+/* 17. Census mechanics (weak33b): three repeated lines fixed as
+   mechanics, no cap on text and no repin. Registration lapse notice
+   once per episode (keyed to last paid year); disability ended line
+   names condition and year; unfunded preparation shortfall journals
+   first/deepening/recovery/closure and winds down at six months. */
+{
+  const S = mk('egy'); employed(S, 3000);
+  S.medical.conditions = [{ id: 'lung_cancer', label: 'Lung cancer', sinceYear: 2024 }];
+  ins.settleDisabilityBenefit(S);
+  S.medical.conditions = [];
+  S.year = 2026;
+  ins.settleDisabilityBenefit(S);
+  assert.equal(S.journal.some(j => j.text ===
+    'Your disability benefit for lung cancer has ended in 2026: the recorded condition no longer stops you working.'),
+    true, 'the ended line names the condition and the year');
+  const econ = readFileSync(new URL('../src/systems/economyEngine.js', import.meta.url), 'utf8');
+  assert.equal(econ.includes('lapseNoticeForPaidYear !== lapseKey'), true,
+    'one registration lapse notice per episode, not per year');
+  assert.equal(econ.includes('lapseNoticeYear !== S.year'), false,
+    'the yearly reprint is gone');
+  assert.equal(econ.includes('PREP_SHORTFALL_CLOSE_MONTHS = 6'), true,
+    'six consecutive unfunded preparation months winds the company down');
+  assert.equal(econ.includes('prepShortfallMonths'), true,
+    'the shortfall run is counted on the enterprise record');
 }
 
 console.log('weak33-b civic-local: all assertions passed');

@@ -474,7 +474,7 @@ export function settleDisabilityBenefit(S, opts = {}) {
   const now = periodOf(S);
   if (!elig) {
     if (S.disabilityBenefit?.active) {
-      recordJournal(S, 'Your disability benefit has ended: the recorded condition no longer stops you working.', 'money');
+      recordJournal(S, `Your disability benefit for ${S.disabilityBenefit.reason || 'the recorded condition'} has ended in ${S.year}: the recorded condition no longer stops you working.`, 'money');
       S.disabilityBenefit.active = false;
     }
     return 0;
@@ -486,6 +486,7 @@ export function settleDisabilityBenefit(S, opts = {}) {
     st.waitedFrom = now;
     st.amount = elig.amount;
     st.capNoted = false;
+    st.reason = elig.reason;
     st.active = true;
     recordJournal(S, `Disability benefit opens for ${elig.reason}: one waiting month unpaid, then ${formatMoney(elig.amount, S.country)} a month for up to ${elig.months} months while the record holds, reduced by earnings above a tenth of it and never beside unemployment benefit or in a sick-leave month.`, 'money');
   }
