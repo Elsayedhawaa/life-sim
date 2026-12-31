@@ -106,6 +106,14 @@ export const toleranceFactor = (S, kind) =>
 export function standingSpendQuote(S, kind) {
   const p = HABIT_PROFILES[kind];
   if (!p) return 0;
+  /* Weak32-C: while self-excluded (digitalLife owns that record;
+     read plainly here to avoid an import cycle) the gambling
+     standing spend pauses — the door is barred, so charging the
+     spend beside a blocked button would double-count the habit.
+     The level itself still fades only with clean months. */
+  if (kind === 'gambling'
+      && (Number(S.digital?.gambling?.excludedUntilAbs) || 0) >= (Number(S.year) || 0) * 12 + (Number(S.month) || 1))
+    return 0;
   const level = dependenceOf(S, kind);
   if (level < p.spendAtDependence) return 0;
   if (S.habitDependence?.[kind]?.treatment) return 0;

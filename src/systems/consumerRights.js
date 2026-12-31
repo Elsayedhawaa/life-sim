@@ -390,6 +390,7 @@ export function chargebackQuote(S, transactionId) {
   if (!t) q.lock = 'That charge is no longer on record.';
   else if (t.problem !== 'fraud') q.lock = `The ${formatMoney(t.amountLocal, S.country)} charge for ${t.label} is one you made yourself, so there is no chargeback on it. A chargeback is for fraud, not for shopping you regret.`;
   else if (t.disputed) q.lock = 'That charge was already disputed once. One dispute per charge.';
+  else if (t.incidentId && c.incidents.find(i => i.id === t.incidentId)?.redressFiled) q.lock = 'That loss is already claimed on the complaints road (firm first, then the ombudsman, modelled). The same money is never recovered twice, so no chargeback runs beside it.';
   else if (now - t.abs > CHARGEBACK_WINDOW_MONTHS) q.lock = `The dispute window on that charge closed ${CHARGEBACK_WINDOW_MONTHS} months after it landed (modelled). The bank will not reopen it now.`;
   q.ok = !q.lock;
   return q;
@@ -431,6 +432,7 @@ export function recoveryQuote(S, incidentId) {
   const fee = round(eraUsdCost(15, S.country, S.year));
   const q = { ok: false, incident: inc, chargeLocal: fee, recoveredLocal: inc ? round(inc.amountLocal * share) : 0, share, lock: '' };
   if (!inc) q.lock = 'That incident is no longer on record.';
+  else if (inc.redressFiled) q.lock = 'That loss is already claimed on the complaints road (firm first, then the ombudsman, modelled). The same money is never recovered twice, so bank recovery does not run beside it.';
   else if (inc.status !== 'open') q.lock = 'That incident was already settled once. The bank does not pay twice on one loss.';
   else if (inc.kind === 'card_fraud') q.lock = 'A fraudulent card charge is recovered by disputing the charge itself, not through this route.';
   else if (num(S.money?.cash) < fee) q.lock = `The paperwork costs about ${formatMoney(fee, S.country)} (modelled) and needs that much cash. You hold ${formatMoney(round(num(S.money?.cash)), S.country)}.`;

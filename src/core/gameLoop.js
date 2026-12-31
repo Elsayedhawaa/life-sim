@@ -68,6 +68,7 @@ import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCa
 import { tickHealthAndMortalityYearly, tickClimateHealth, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
 import { tickPreventiveMonthly } from '../systems/preventiveHealth.js'; /* Weak27-D */
 import { tickIpMonthly } from '../systems/intellectualProperty.js'; /* Weak28-A */
+import { tickDrivingEnforcement } from '../systems/drivingEnforcement.js'; /* Weak32-D */
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly, tickLegalCases } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -956,6 +957,7 @@ export function advanceSingleTurn(S) {
       tickClimateHealth(S); /* Weak16-D: the month's weather reaches the body, once */
       tickPreventiveMonthly(S); /* Weak27-D: exposure, rehab, LTC premium, senses, invitations */
       tickIpMonthly(S); /* Weak28-A: royalties/licences settle taxed, rights decisions, claims */
+      tickDrivingEnforcement(S); /* Weak32-D: points, bans, zone charges, inspection, pending offences */
       advancePropertyDevelopment(S); /* v492 — construction instalments, completions and rent from finished units */
       finalizeCompanyMonths(S); /* v585 — the build has paid, so the month's closing balance is the account itself */
       tickShopWearOut(S); /* v405 — one 'your item is failing' scene a month, repair or replace is the player's call */

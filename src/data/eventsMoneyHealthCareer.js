@@ -21,6 +21,7 @@ import {computeZakatDueLocal,payAnnualZakat,payPartialZakat,investInMarketAsset,
 import {GLOBAL_MARKET_ASSETS, marketAssetName, marketAssetsFor} from './megaFinanceAndMarkets.js';
 import {depositToSavings,withdrawFromSavings,personalLoanGates,personalLoanHeadroomLocal,personalLoanRate,overdraftQuote,takePersonalLoan,sellGold21k,buyBankCertificate} from '../systems/economyEngine.js';
 import {recordCivilLoss} from '../systems/civilClaims.js';
+import {recordOffencePoints, offenceQuote} from '../systems/drivingEnforcement.js'; /* Weak32-D: the points this card always promised */
 import {unionQuote,joinUnion} from '../systems/workplaceRights.js';
 /* ============================================================================
    World Life 2.5 — Money / Health / Career / School / University / Gulf events
@@ -1701,7 +1702,9 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
             effect: (st) => {
               walletMove(st, -A, 'Pay the fine at once', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+2));
-              recordJournal(st, `You paid the ${formatMoney(A, S.country)} speeding fine the same day it arrived.`, 'money');
+              /* Weak32-D: the points land on the licence record now. */
+              const rec = recordOffencePoints(st, 'speed_minor');
+              recordJournal(st, `You paid the ${formatMoney(A, S.country)} speeding fine the same day it arrived.${rec.ok ? ` ${offenceQuote(st, 'speed_minor').points} points went on your licence.${rec.banLine}` : ''}`, 'money');
             },
           },
           {
@@ -1710,7 +1713,8 @@ export const EVENTS_MONEY_HEALTH_CAREER = [
               walletMove(st, -B, 'Pay it late and accept the extra fee', 'money');
               st.player.vitals.stress = clamp(st.player.vitals.stress + (+5));
               adjustCreditScore(st, -3);
-              recordJournal(st, `You put the fine aside and paid it late, with the extra fee: ${formatMoney(B, S.country)} in total.`, 'money');
+              const rec = recordOffencePoints(st, 'speed_minor'); /* Weak32-D */
+              recordJournal(st, `You put the fine aside and paid it late, with the extra fee: ${formatMoney(B, S.country)} in total.${rec.ok ? ` The points went on your licence all the same.${rec.banLine}` : ''}`, 'money');
             },
           },
           {

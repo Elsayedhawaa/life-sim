@@ -98,6 +98,14 @@ function applyResaleCaps(S, car, value) {
        old-car cap is the reason named: it is the stricter story. */
     if (v > cap) { v = cap; if (capped !== 'old-car-purchase-price') capped = 'held-years'; }
   }
+  /* Weak32-D: a bought-back write-off still owing its check, a
+     returned write-off with the category on its record, and an
+     unroadworthy car are worth less to every reader at once
+     (modelled discounts), so the garage, the sale and net worth
+     never quote the clean-car figure for a wreck. */
+  if (car.writeOff?.needsCheck) { v = Math.round(v * 0.55); capped = 'write-off-check-owed'; }
+  else if (car.writeOff?.category) { v = Math.round(v * 0.85); capped = 'write-off-record'; }
+  else if (car.unroadworthy) { v = Math.round(v * 0.8); capped = 'unroadworthy'; }
   return { value: v, capped };
 }
 
@@ -109,7 +117,7 @@ export function carResaleLocal(S, car) {
   const country = car.country || S?.country || null;
   if (country !== 'egy') {
     const { value, capped } = applyResaleCaps(S, car, bookValue(car));
-    return { ok: true, value, source: 'book', label: capped === 'held-years' ? 'book value, capped below the price paid for the years held' : capped === 'old-car-purchase-price' ? 'book value, capped below the price paid for it after all these years' : capped ? 'book value, capped at the price paid this year' : 'book value', note: null, ...(capped ? { capped } : {}) };
+    return { ok: true, value, source: 'book', label: capped === 'write-off-check-owed' ? 'book value, written off and still owing its roadworthiness check (modelled discount)' : capped === 'write-off-record' ? 'book value, a returned write-off with the category on its record (modelled discount)' : capped === 'unroadworthy' ? 'book value, unroadworthy after a failed inspection (modelled discount)' : capped === 'held-years' ? 'book value, capped below the price paid for the years held' : capped === 'old-car-purchase-price' ? 'book value, capped below the price paid for it after all these years' : capped ? 'book value, capped at the price paid this year' : 'book value', note: null, ...(capped ? { capped } : {}) };
   }
   const modelYear = carModelYear(car);
   const curve = modelYear ? usedResaleFor(carModelName(car), modelYear) : { ok: false, reason: 'no_year' };

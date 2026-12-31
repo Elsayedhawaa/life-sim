@@ -73,6 +73,9 @@ export function commuteMinutes(S, mode, job = S.career?.job) {
 }
 export function licenceOk(S) {
   const lic = S.drivingLicence || {};
+  /* Weak32-D: banned, or owing a retest after a ban, is not a way to work. */
+  if ((Number(S.drivingRecord?.banUntilIdx) || 0) > (Number(S.year) || 0) * 12 + (Number(S.month) || 1)) return false;
+  if (S.drivingRecord?.retestRequired) return false;
   return !!(lic.valid && lic.expiresYear > S.year
     && (lic.country || S.homeCountry || S.country) === S.country);
 }

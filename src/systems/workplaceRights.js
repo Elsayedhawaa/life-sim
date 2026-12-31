@@ -79,6 +79,12 @@ export function ensureRightsState(S) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) {
     S.career.rights = { union: null, strikeCooldownUntil: 0, injury: null, tribunal: null, abroadCooldownUntil: 0 };
   }
+  /* Weak32-E: a string or bare tribunal record rendered its
+     missing status as undefined on the Work tab; it loads as
+     the absent case every reader already handles. */
+  const t = S.career.rights.tribunal;
+  if (t != null && (typeof t !== 'object' || Array.isArray(t)
+    || typeof t.status !== 'string')) S.career.rights.tribunal = null;
   return S.career.rights;
 }
 const jobOf = S => (S.career?.employed && S.career?.job ? S.career.job : null);
