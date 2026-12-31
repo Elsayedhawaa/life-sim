@@ -1118,6 +1118,10 @@ export function continueAsChild(S, childId, opts = {}) {
     people[person.id]=person;
   }
   nextS.seq=(Number(S.seq)||0)+(Number(nextS.seq)||0)+100;
+  /* The person counter carries over above every person id the old life
+     and the constructor minted (weak33b): the heir's people keep their
+     ids, so the counter may not reissue one. */
+  nextS.personSeq=Math.max(Number(S.personSeq)||0,Number(nextS.personSeq)||0,nextS.seq);
   nextS.player.parentIds=(child.parentIds?.length?child.parentIds:['player',...((S.relations.spouseIds||[]).length===1?S.relations.spouseIds:[])]).map(remap);
   people.player=nextS.player;nextS.people=people;
   nextS.relations={fatherId:null,motherId:null,siblingIds:[],partnerId:null,spouseIds:[],exSpouseIds:[],widowedSpouseIds:[],childIds:[],friendIds:[],colleagueIds:[],bossId:null,inLawIds:[],extendedKinIds:[],guardianId:null};

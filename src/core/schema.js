@@ -334,7 +334,7 @@ export function createNewLifeState(opts = {}) {
     seed: seedInput,
     rngState: hashSeed(seedInput),
     seq: 0,
-    journalSeq: 0, /* journal ids have their own counter; see recordJournal */
+    personSeq: 0, /* person ids only; see nextId in rng.js */
     turn: 0,
     year: birthYear,
     month: 1,
@@ -792,12 +792,16 @@ export function createNewLifeState(opts = {}) {
      feeds its street-demand hash) must not shift because a family got
      bigger, so seq advances by the legacy count and siblings carry their
      own id space. The life's stream after this block is byte-identical
-     to the pre-widening game for the same seed. */
+     to the pre-widening game for the same seed. Person ids come from
+     the person counter (weak33b), allocated only for a sibling who is
+     actually created: a dropped legacy sibling simulated on a
+     throwaway state consumes no person id. The shared seq still
+     advances by the legacy count, exactly as main, so later business
+     and employee ids do not shift because a family got bigger. */
   const legacySeqBase = S.seq || 0;
-  S.seq = legacySeqBase + legacySibSpecs.length;
   const usedNames = [playerFirst, father.firstName, mother.firstName];
-  const sibOpts = (sp, sFirst, affection, sibIndex) => ({
-    id: sibIndex < legacySibSpecs.length ? `p_${legacySeqBase + sibIndex + 1}` : `sibling_${sibIndex + 1}`,
+  const sibOpts = (sp, sFirst, affection, sibIndex, allocate = true) => ({
+    id: sibIndex < legacySibSpecs.length ? (allocate ? nextId(S, 'p') : 'p_throwaway') : `sibling_${sibIndex + 1}`,
     firstName: sFirst, familyName: familySurname, gender: sp.sGen, age: sp.sAge,
     birthYear: birthYear - sp.sAge, role: 'sibling',
     relationLabel: sp.sGen === 'm' ? 'Brother' : 'Sister',
@@ -817,10 +821,11 @@ export function createNewLifeState(opts = {}) {
       S.relations.siblingIds.push(sib.id);
     } else {
       const legacyState = { seed: S.seed, rngState: S.rngState, seq: 0, people: {}, country: countryId, city: S.city, year: birthYear, turn: 0, month: 1 };
-      createPerson(legacyState, sibOpts(sp, sFirst, affection, sibIndex));
+      createPerson(legacyState, sibOpts(sp, sFirst, affection, sibIndex, false));
       S.rngState = legacyState.rngState;
     }
   });
+  S.seq = legacySeqBase + legacySibSpecs.length;
   const mainRngState = S.rngState;
   S.rngState = sibStreamState;
   sibSpecs.forEach((sp, sibIndex) => {
@@ -1473,23 +1478,15 @@ export function recordJournal(S, text, category = 'life', meta = {}) {
   const clean = pronounizeJournal(S, String(text).trim());
   if (!clean) return;
   if ((meta && meta.repair) || S.__repairing === true) { noteRepair(S, clean, (meta && meta.repairKey) || ''); return; }
-  /* Journal entries carry their own counter, never the shared id
-     stream: writing (or capping) a journal line must not move the
-     ids of people and things created later, or every batch that
-     adds a line shifts seeded lives (weak33b: the local-tax journal
-     cap suppressed 11 entries, the courtship partner became
-     p_2232 instead of p_2243, and a scene-seeded choice flipped).
-     An older save has no journalSeq; seed it above every journal
-     id already in the save so new entries cannot collide. */
-  if (!Number.isFinite(S.journalSeq)) {
-    S.journalSeq = (S.journal || []).reduce((m, e) => {
-      const n = Number(String(e?.id || '').replace(/^j_/, ''));
-      return Number.isFinite(n) && n > m ? n : m;
-    }, 0);
-  }
-  S.journalSeq += 1;
+  /* Journal ids stay on the shared seq, as they always have: business
+     and employee ids hash into market-shock and insurance rolls, so
+     moving them moves takings. What journal volume must not move is
+     the person counter (nextId), and it no longer does. A save from
+     the brief journalSeq shape keeps its lines; new ids come from
+     seq, above every suffix that save holds. */
+  if (Number.isFinite(S.journalSeq)) delete S.journalSeq;
   S.journal.unshift({
-    id: `j_${S.journalSeq}`,
+    id: nextId(S, 'j'),
     turn: S.turn,
     year: S.year,
     month: S.pacing === 'monthly' ? S.month : null,

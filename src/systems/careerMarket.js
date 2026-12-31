@@ -110,6 +110,7 @@ function cmCreatePerson(S, opts = {}) {
   const person = createPerson(standIn, opts);
   S.careerMarketRng = standIn.rngState;
   S.seq = standIn.seq;
+  S.personSeq = standIn.personSeq; /* weak33b personSeq: the stand-in allocated the person id, so its person counter writes back too - without this every stand-in person reissues the same p_ id and overwrites the last one in S.people */
   return person;
 }
 

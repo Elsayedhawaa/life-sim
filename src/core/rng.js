@@ -53,10 +53,23 @@ export function clamp(val, min = 0, max = 100) {
   return Math.max(min, Math.min(max, n));
 }
 
-/* One id counter on the state. Moved here from schema.js (Slice E) so leaf
-   modules that only need an id do not import the whole schema and join its
-   import cycle. schema.js re-exports it; behaviour is identical. */
+/* Person ids have their own counter (weak33b, exact rule): a person id
+   is deterministic by construction, allocated from a counter that
+   nothing except person creation can advance. Journal entries, cards,
+   scenes and settlements must not touch it — under the old shared
+   counter they did, and because scene keys hash the person id, a
+   capped journal line shifted the courtship partner p_2243 -> p_2232
+   and flipped a scene-seeded choice. Every other kind keeps the
+   shared seq exactly as before, and a person allocation still
+   advances that total, so business, manager and employee ids — which
+   the market-shock and insurance rolls hash — are byte-identical to
+   the shared-counter game: biz_10 stays biz_10 and its takings path
+   does not move. An older save has no personSeq: it seeds from the
+   shared seq, above every person suffix that save can hold. */
 export function nextId(S, prefix = 'id') {
   S.seq = (S.seq || 0) + 1;
-  return `${prefix}_${S.seq}`;
+  if (prefix !== 'p') return `${prefix}_${S.seq}`;
+  if (!Number.isFinite(S.personSeq)) S.personSeq = S.seq - 1;
+  S.personSeq += 1;
+  return `p_${S.personSeq}`;
 }

@@ -34,11 +34,7 @@ import{hireBusinessEmployee}from'../src/systems/businessStaff.js';
    is identical to the pound - takings 71,142, wages 20,000, rent 36,000, other 16,539, card fees 1,423, repairs 3,600,
    insurance 2,200, consultations 313. The loss is still the sourced truth the comment above describes; its size moved with
    a sourced power row, not with a nudge. */
-/* weak33b (2026-12-31): journal ids got their own counter (S.journalSeq), so the clinic is biz_4 where it was biz_5
-   and the street draw moved: needs 344 -> 345, brings 334 -> 324, measured on this fixture. The three sourced
-   numbers, the price and the rent are untouched, and units (313.7 against the 313 pin) and net (-13,423 against
-   the -13,543 pin) stayed inside their tolerances, so only the two exact screen figures are repinned. */
-const PINNED={egy:{net:-13543,units:313,needs:345,brings:324}}; /* margin rules: charged price is exactly 212.50 (piastre rounding) */
+const PINNED={egy:{net:-13543,units:313,needs:344,brings:334}}; /* weak33b personSeq repin 2026-12-31: person ids moved to their own counter, every other kind kept the shared seq, so this fixture's business/property ids are byte-identical to main again and the main pin/fixture is restored exact, measured green; the journalSeq-era repin is reverted, no band moved. */ /* margin rules: charged price is exactly 212.50 (piastre rounding), break-even 343.6 -> 344 */
 for(const c of['gbr','usa','deu']){
 const s=createNewLifeState({country:c,seed:5});ensureExtendedState(s);s.player.age=40;s.year=2026;s.month=1;s.money.cash=1e9;s.education.degrees=['medicine'];
 const b=createBusiness(s,'enterprise_clinic','C',{mode:'full_time'}).biz;companyAction(s,b,'niche',0);b.enterprise.progress=100;b.enterprise.stage='ready';b.enterprise.office=1;

@@ -92,31 +92,21 @@ assert.equal(probes.length, 3933 /* weak33-on-weak32 repin 2026-12-31: probes 38
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* The 25 overdraft/rent-arrears stack reds are cured: explicit-zero car upkeep is a recorded zero again (weak14 landability), so no probe is expected to fail. */
 const EXPECTED_FAILS = [
-  /* weak33b journal-ID decoupling repin 2026-12-31: recordJournal now uses
-     S.journalSeq instead of shared S.seq, so journal entries no longer consume
-     shared ids and seeded person ids/choices move; measured 3933 probes, 3921
-     pass, exact 12 reds named here, bands untouched, no guard loosened:
-     business-roi-year2 ind 0.713 + sau 0.886 (band <=0.65), cafe-exit-holding-3yr
-     sau 0.664 (band -0.35..0.65; deu cured), company-marketing-settled egy 2.12
-     (band -0.5..1.6), leverage-cafe-settled trails bra -0.06x, deu -1.772x,
-     gbr -0.174x, ind -0.206x, jpn -0.446x, sau -0.693x, usa -0.167x (band 0..0.8),
-     trade-roi-realestate egy -2.003 (band -2..1). */
-  'business-roi-year2|ind|2025',
-  'business-roi-year2|sau|2025',
-  'cafe-exit-holding-3yr|sau|2025',
-  'company-marketing-settled|egy|2025',
-  'leverage-cafe-settled|bra|2025',
-  'leverage-cafe-settled|deu|2025',
-  'leverage-cafe-settled|gbr|2025',
-  'leverage-cafe-settled|ind|2025',
-  'leverage-cafe-settled|jpn|2025',
+  /* weak33b personSeq repin 2026-12-31: person ids moved to their own
+     counter (nothing except person creation advances it), every other
+     kind kept the shared seq and a person allocation still advances
+     that total, so business/property ids are byte-identical to main
+     and the journalSeq-era exact-12 probe red set is gone; measured
+     3933 probes, 3931 pass, exact 2 cafe reds named here, bands
+     untouched, no guard loosened: cafe-exit-holding-3yr deu -0.466
+     (band -0.35..0.65), leverage-cafe-settled sau value 0.066
+     (trails -0.066x, band 0..0.8). */
+    'cafe-exit-holding-3yr|deu|2025',
   'leverage-cafe-settled|sau|2025',
-  'leverage-cafe-settled|usa|2025',
-  'trade-roi-realestate|egy|2025',
 ].sort() /* weak29-on-main repin 2026-12-30: VAT remittance fix restores pre-VAT economics, measured exactly the 2 named cafe reds */ /* weak18-on-main: sau leverage -0.145x band 0..0.8, deu cafe-exit -0.48/yr band -0.35..0.65, named not absorbed */; /* weak16-d British season, repin ruling needed */
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the exact 12 named weak33b reds fail; failing: ${JSON.stringify(failing)}`);
+  `only the exact 2 named cafe reds fail (weak33b personSeq); failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'gig-pay-settled', 'overtime-settled', 'training-course-quote', 'resign-eos-quote',
@@ -387,7 +377,7 @@ assert.equal(inputs, 936, `936 inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak13-e probes/ui: 1770 balance probes (104 weak13-e career/people/home/travel), `
-  + `${probes.filter(p => p.pass).length} pass, exact 12 named weak33b reds; `
+  + `${probes.filter(p => p.pass).length} pass, exact 2 named cafe reds (weak33b personSeq); `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `households with home, trip, spouse and child in every balance country, `
   + `30 nested old-save shapes, every tab. `
