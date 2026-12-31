@@ -78,7 +78,7 @@ const estate = await import('../src/systems/estateShares.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 3829 /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */, `3829 balance probes (3621 base + 104 weak31-e), got ${probes.length}`);
+assert.equal(probes.length, 3933 /* weak33-on-weak32 repin 2026-12-31: probes 3829 -> 3933 measured (+104 weak33-e, 3931 pass, exact 2 cafe reds), views wc -l 9127 -> 9122, src 386 -> 393 */  /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */, `3829 balance probes (3621 base + 104 weak31-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 /* Exact 2 named cafe reds on landed weak29/weak30 main: the
    weak29 VAT double-count fix cleared the old stack/VAT reds
@@ -111,8 +111,8 @@ assert.equal(leaf.careerStatusWord({ career: { retired: true }, legal: {},
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { workTitleWord, careerStatusWord } from './careerStatusWord.js';"),
   'views.js imports the career-status wording back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9127 /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */,
-  'views.js is 9127 lines integrated (9034 weak31 candidate base, loanCapacity leaf out, weak32 A-D panels in)');
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9122 /* weak33-on-weak32 repin 2026-12-31: views wc -l 9127 -> 9122 measured */ /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */,
+  'views.js is 9122 lines integrated (9034 weak31 candidate base, loanCapacity leaf out, weak32 A-D panels in)');
 
 /* ---- UI sweep ---- */
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
@@ -317,7 +317,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2820, `${2820} renders swept, got ${renders}`);
-assert.equal(buttons, 96267 /* weak32-on-weak31 repin 2026-12-30: 93674 -> 96267 measured, weak32 rendered controls */, `${96267} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 96918 /* weak33-on-weak32 repin 2026-12-31: 96267 -> 96918 measured, weak33 rendered controls */ /* weak32-on-weak31 repin 2026-12-30: 93674 -> 96267 measured, weak32 rendered controls */, `${96918} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1696, `${1696} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -356,4 +356,4 @@ console.log(`weak31-e probes/ui: 3725 balance probes (104 weak31-e Islamic finan
   + `${probes.filter(p => p.pass).length} pass, 2 named cafe reds; `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain, residuals, teen and dead lives in every balance country, era/age/wealth grid, ${SHAPES.length} nested old-save shapes, every tab; `
-  + `careerStatusWord leaf by identity, views.js 9127 lines.`);
+  + `careerStatusWord leaf by identity, views.js 9122 lines.`);
