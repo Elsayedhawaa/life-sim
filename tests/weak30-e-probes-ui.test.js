@@ -89,31 +89,21 @@ const probes = hunt.runBalanceProbes();
 assert.equal(probes.length, 3933 /* weak33-on-weak32 repin 2026-12-31: probes 3829 -> 3933 measured (+104 weak33-e, 3931 pass, exact 2 cafe reds), views wc -l 9127 -> 9122, src 386 -> 393 */  /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */ /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds), views wc -l 8968 -> 9034 measured (9030 weak31 + 4 concurrent estate-detail fold), src 375 -> 380 */, `3725 balance probes (3621 through weak30-e + 104 weak31-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
-  /* weak33b journal-ID decoupling repin 2026-12-31: recordJournal now uses
-     S.journalSeq instead of shared S.seq, so journal entries no longer consume
-     shared ids and seeded person ids/choices move; measured 3933 probes, 3921
-     pass, exact 12 reds named here, bands untouched, no guard loosened:
-     business-roi-year2 ind 0.713 + sau 0.886 (band <=0.65), cafe-exit-holding-3yr
-     sau 0.664 (band -0.35..0.65; deu cured), company-marketing-settled egy 2.12
-     (band -0.5..1.6), leverage-cafe-settled trails bra -0.06x, deu -1.772x,
-     gbr -0.174x, ind -0.206x, jpn -0.446x, sau -0.693x, usa -0.167x (band 0..0.8),
-     trade-roi-realestate egy -2.003 (band -2..1). */
-  'business-roi-year2|ind|2025',
-  'business-roi-year2|sau|2025',
-  'cafe-exit-holding-3yr|sau|2025',
-  'company-marketing-settled|egy|2025',
-  'leverage-cafe-settled|bra|2025',
-  'leverage-cafe-settled|deu|2025',
-  'leverage-cafe-settled|gbr|2025',
-  'leverage-cafe-settled|ind|2025',
-  'leverage-cafe-settled|jpn|2025',
+  /* weak33b personSeq repin 2026-12-31: person ids moved to their own
+     counter (nothing except person creation advances it), every other
+     kind kept the shared seq and a person allocation still advances
+     that total, so business/property ids are byte-identical to main
+     and the journalSeq-era exact-12 probe red set is gone; measured
+     3933 probes, 3931 pass, exact 2 cafe reds named here, bands
+     untouched, no guard loosened: cafe-exit-holding-3yr deu -0.466
+     (band -0.35..0.65), leverage-cafe-settled sau value 0.066
+     (trails -0.066x, band 0..0.8). */
+    'cafe-exit-holding-3yr|deu|2025',
   'leverage-cafe-settled|sau|2025',
-  'leverage-cafe-settled|usa|2025',
-  'trade-roi-realestate|egy|2025',
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the exact 12 named weak33b reds fail; failing: ${JSON.stringify(failing)}`);
+  `only the exact 2 named cafe reds fail (weak33b personSeq); failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'kin-gift-settled', 'kin-loan-settled',
@@ -391,7 +381,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2820, `${2820} renders swept, got ${renders}`);
-assert.equal(buttons, 98013 /* weak33b journal-ID decoupling repin 2026-12-31: 97856 -> 98013 measured, recordJournal uses S.journalSeq instead of shared S.seq, seeded person ids/choices move, 157 more rendered buttons in this sweep */ /* weak33-on-weak32 repin 2026-12-31: 96353 -> 97856 measured, weak33 rendered controls */ /* weak32-on-weak31 repin 2026-12-30: 93592 -> 96353 measured, weak32 rendered controls */ /* weak31-on-weak30 repin 2026-12-30: 92307 -> 93592 measured, weak31 rendered controls */ /* weak30-on-main repin 2026-12-30: 92329 -> 92307 measured, weak30 rendered controls */, `${98013} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 97856 /* weak33b personSeq repin 2026-12-31: 98013 -> 97856 measured, business/person ids back to the pre-decoupling allocation, the 157 extra buttons the journalSeq sweep gained are gone again */ /* weak33-on-weak32 repin 2026-12-31: 96353 -> 97856 measured, weak33 rendered controls */ /* weak32-on-weak31 repin 2026-12-30: 93592 -> 96353 measured, weak32 rendered controls */ /* weak31-on-weak30 repin 2026-12-30: 92307 -> 93592 measured, weak31 rendered controls */ /* weak30-on-main repin 2026-12-30: 92329 -> 92307 measured, weak30 rendered controls */, `${98013} buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1814, `${1814} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
@@ -432,7 +422,7 @@ assert.equal(inputs, 1814, `${1814} inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak30-e probes/ui: 3725 balance probes (104 weak30-e family money, student loans, work patterns, property tenure), `
-  + `${probes.filter(p => p.pass).length} pass, exact 12 named weak33b reds; `
+  + `${probes.filter(p => p.pass).length} pass, exact 2 named cafe reds (weak33b personSeq); `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain, residuals, teen and dead lives in every balance country, era/age/wealth grid, ${SHAPES.length} nested old-save shapes, every tab; `
   + `roomDetailCard leaf by identity, views.js 9034 lines integrated.`);

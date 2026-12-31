@@ -1,3 +1,4 @@
+/* weak33b personSeq repin 2026-12-31: person ids moved to their own counter, every other kind kept the shared seq, so property/planning ids are byte-identical to the pre-decoupling candidate again; the journalSeq-era fixture seed repairs are reverted to the original seeds/months and figures, measured green, assertions unchanged. */
 /* Weak30 slice D: property tenure & building charges.
    Before (measured on weak29 7e09665f): "leasehold", "ground rent"
    and "noise complaint" in zero files under src/. A monthly service
@@ -178,17 +179,9 @@ const journalHas = (S, text) => (S.journal || []).some(j => String(j.text || j) 
 }
 
 /* 5. Major works: share exact, reserve offset, vote pass and fail,
-      levy paid at once and over instalments, era gate.
-      weak33b (2026-12-31): journal ids got their own counter
-      (S.journalSeq), so the default seed's Condo became prop_6 and
-      its HOA vote hash drew 48% - the pass precondition moved, not
-      the vote rule (the failed-vote fixture below still fails at
-      40%). Seed 1's Condo is prop_7 and the same vote passes at
-      63%, restoring the precondition for the levy assertions; the
-      instalment fixture below takes the same seed for the same
-      reason. Quote, share and levy figures are unchanged. */
+      levy paid at once and over instalments, era gate. */
 {
-  const S = mk('usa', 40, 2025, { seed: 1 });
+  const S = mk('usa', 40, 2025);
   const p = buy(S, 'Condo', 300000);
   const q = ten.majorWorksQuote(S, p, 'lift');
   assert.equal(q.words,
@@ -215,7 +208,7 @@ const journalHas = (S, text) => (S.journal || []).some(j => String(j.text || j) 
     'the reserve offset is named');
 
   /* Instalments: 12 payments sum to the share, ticked monthly. */
-  const I = mk('usa', 40, 2025, { seed: 1 }); /* same passing vote as above, weak33b */
+  const I = mk('usa', 40, 2025);
   const ip = buy(I, 'Condo', 300000);
   ten.associationVote(I, ip, 'lift', true);
   const spread = ten.payLevy(I, ip, 'instalments');
@@ -247,13 +240,9 @@ const journalHas = (S, text) => (S.journal || []).some(j => String(j.text || j) 
     'the association era gate is whole');
 }
 
-/* 6. Dispute route and arrears consequence.
-      weak33b (2026-12-31): the same journal-ID decoupling made the
-      default seed's Old Flat prop_6 and its dispute hash lose, so
-      the won-dispute precondition moved. Seed 1's flat is prop_7
-      and the dispute is won again; fee and refund are unchanged. */
+/* 6. Dispute route and arrears consequence. */
 {
-  const S = mk('gbr', 40, 2010, { seed: 1 });
+  const S = mk('gbr', 40, 2010);
   const p = buy(S, 'Old Flat', 200000, { leaseYearsRemaining: 68 });
   ten.tenureServiceMonth(S, p, 240);
   const q = ten.disputeQuote(S, p);
@@ -290,13 +279,9 @@ const journalHas = (S, text) => (S.journal || []).some(j => String(j.text || j) 
 }
 
 /* 7. Neighbour friction both ways: complain, mediation, warnings,
-      repeated-offender fine, apologise.
-      weak33b (2026-12-31): seed 1 for the same reason as section 6 -
-      on the default seed the flat is prop_6 and the complaint hash
-      now settles calmly at complaint 1, so the carried-on branch
-      this section mediates never happens. */
+      repeated-offender fine, apologise. */
 {
-  const S = mk('gbr', 40, 2010, { seed: 1 });
+  const S = mk('gbr', 40, 2010);
   const p = buy(S, 'Old Flat', 200000, { leaseYearsRemaining: 68 });
   const c = ten.noiseComplaint(S, p, 'complain');
   assert.equal(c.msg,

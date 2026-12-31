@@ -80,31 +80,21 @@ const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
    weak24-on-main + weak25 + weak26 tree; the overdraft/rent-arrears
    probes pass on current main, only the two cafe reds remain. */
 const EXPECTED_FAILS = [
-  /* weak33b journal-ID decoupling repin 2026-12-31: recordJournal now uses
-     S.journalSeq instead of shared S.seq, so journal entries no longer consume
-     shared ids and seeded person ids/choices move; measured 3933 probes, 3921
-     pass, exact 12 reds named here, bands untouched, no guard loosened:
-     business-roi-year2 ind 0.713 + sau 0.886 (band <=0.65), cafe-exit-holding-3yr
-     sau 0.664 (band -0.35..0.65; deu cured), company-marketing-settled egy 2.12
-     (band -0.5..1.6), leverage-cafe-settled trails bra -0.06x, deu -1.772x,
-     gbr -0.174x, ind -0.206x, jpn -0.446x, sau -0.693x, usa -0.167x (band 0..0.8),
-     trade-roi-realestate egy -2.003 (band -2..1). */
-  'business-roi-year2|ind|2025',
-  'business-roi-year2|sau|2025',
-  'cafe-exit-holding-3yr|sau|2025',
-  'company-marketing-settled|egy|2025',
-  'leverage-cafe-settled|bra|2025',
-  'leverage-cafe-settled|deu|2025',
-  'leverage-cafe-settled|gbr|2025',
-  'leverage-cafe-settled|ind|2025',
-  'leverage-cafe-settled|jpn|2025',
+  /* weak33b personSeq repin 2026-12-31: person ids moved to their own
+     counter (nothing except person creation advances it), every other
+     kind kept the shared seq and a person allocation still advances
+     that total, so business/property ids are byte-identical to main
+     and the journalSeq-era exact-12 probe red set is gone; measured
+     3933 probes, 3931 pass, exact 2 cafe reds named here, bands
+     untouched, no guard loosened: cafe-exit-holding-3yr deu -0.466
+     (band -0.35..0.65), leverage-cafe-settled sau value 0.066
+     (trails -0.066x, band 0..0.8). */
+    'cafe-exit-holding-3yr|deu|2025',
   'leverage-cafe-settled|sau|2025',
-  'leverage-cafe-settled|usa|2025',
-  'trade-roi-realestate|egy|2025',
 ].sort();
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
 assert.deepEqual(failing, EXPECTED_FAILS,
-  `only the exact 12 named weak33b reds fail; failing: ${JSON.stringify(failing)}`);
+  `only the exact 2 named cafe reds fail (weak33b personSeq); failing: ${JSON.stringify(failing)}`);
 const count = name => probes.filter(p => p.name === name).length;
 for (const name of [
   'parental-leave-settled', 'child-benefit-cost-settled',
@@ -427,7 +417,7 @@ assert.equal(inputs, 1653, `${1653} inputs inspected, got ${inputs}`);
 }
 
 console.log(`weak26-e probes/ui: 3725 balance probes (104 weak26-e parental/child, licence/malpractice, warranty/chargeback/scam, funeral/advance-wishes), `
-  + `${probes.filter(p => p.pass).length} pass, exact 12 named weak33b reds; `
+  + `${probes.filter(p => p.pass).length} pass, exact 2 named cafe reds (weak33b personSeq); `
   + `${renders} renders, ${buttons} buttons, ${inputs} inputs, 0 problems; `
   + `domain, residuals and dead lives in every balance country, era/age/wealth grid, ${SHAPES.length} nested old-save shapes, every tab; `
   + `petArt leaf by identity, views.js 8643 -> 8842 lines.`);

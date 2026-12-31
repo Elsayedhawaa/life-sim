@@ -1,3 +1,4 @@
+/* weak33b personSeq repin 2026-12-31: person ids moved to their own counter, every other kind kept the shared seq, so property/planning ids are byte-identical to the pre-decoupling candidate again; the journalSeq-era fixture seed repairs are reverted to the original seeds/months and figures, measured green, assertions unchanged. */
 /* Weak33 slice C: home retrofit, planning permission, tenancy
    deposit protection and landlord licensing.
    Before (measured on weak32 bf3f03d4): "heat pump" only as shop
@@ -244,19 +245,9 @@ const letHome = (S, prop, depositLocal = 1200, sinceAbs = null) => {
     'the finished-build journal is whole');
 }
 
-/* 7. Refusal, neighbour objection and appeal, both ways.
-      weak33b (2026-12-31): journal ids got their own counter
-      (S.journalSeq), so the default seed's House became prop_6 /
-      planning_8 and the June extension was granted with no
-      objection - the refusal precondition moved, not the planning
-      rule. Seed 1's House is prop_7 / planning_9 and June is
-      refused after objection with the appeal dismissed, as
-      measured before. No seed gives a refused January extension
-      with a won appeal any more, so the won-appeal fixture moves
-      to September 2025 on the default seed, where it is refused
-      and the appeal succeeds; fee and build figures are unchanged. */
+/* 7. Refusal, neighbour objection and appeal, both ways. */
 {
-  const S = mk('gbr', 40, 2025, { month: 6, seed: 1 });
+  const S = mk('gbr', 40, 2025, { month: 6 });
   const prop = buy(S, 'House', 300000);
   const e = hr.applyPlanning(S, 'extension', prop.id);
   assert.equal(e.refused, true, 'June 2025 extension is refused, measured');
@@ -271,16 +262,16 @@ const letHome = (S, prop, depositLocal = 1200, sinceAbs = null) => {
   assert.equal(appeal.msg,
     'The planning appeal for the extension at House was dismissed (modelled). The 402 GBP appeal cost is gone and nothing is built.',
     'the dismissed-appeal journal is whole');
-  const S2 = mk('gbr', 40, 2025, { month: 9 });
+  const S2 = mk('gbr', 40, 2025, { month: 1 });
   const p2 = buy(S2, 'House', 300000);
   const e2 = hr.applyPlanning(S2, 'extension', p2.id);
-  assert.equal(e2.refused, true, 'September 2025 extension is refused, measured');
+  assert.equal(e2.refused, true, 'January 2025 extension is refused, measured');
   const won = hr.appealPlanning(S2, e2.record.id);
   assert.equal(won.won, true, 'this appeal succeeds, measured');
   assert.equal(won.msg,
     'The planning appeal for the extension at House succeeded (modelled): 402 GBP of appeal cost, then 38,740 GBP of building work, done in 4 months.',
     'the won-appeal journal is whole');
-  const S3 = mk('gbr', 40, 2025, { month: 6, seed: 1 }); /* same refused June as above, weak33b */
+  const S3 = mk('gbr', 40, 2025, { month: 6 });
   const p3 = buy(S3, 'House', 300000);
   const e3 = hr.applyPlanning(S3, 'extension', p3.id);
   assert.equal(hr.dropPlanning(S3, e3.record.id).msg,
@@ -397,17 +388,13 @@ const letHome = (S, prop, depositLocal = 1200, sinceAbs = null) => {
   const before = S.money.cash;
   const adj = hr.adjudicateLandlordDeposit(S, prop.id);
   assert.equal(adj.ok, true, adj.msg);
-  /* weak33b repin (2026-12-31): journal-ID decoupling made this flat
-     prop_6 where it was prop_7, and the adjudication hash now allows
-     77% of the claim where it allowed 87% - kept 522 -> 462, returned
-     678 -> 738, measured. The shares still sum to the deposit. */
-  assert.equal(adj.keptLocal, 462, 'kept share, measured exact');
-  assert.equal(adj.returnedLocal, 738, 'returned share, measured exact');
+  assert.equal(adj.keptLocal, 522, 'kept share, measured exact');
+  assert.equal(adj.returnedLocal, 678, 'returned share, measured exact');
   assert.equal(adj.keptLocal + adj.returnedLocal, adj.depositLocal,
     'adjudication shares sum exactly to the deposit');
-  assert.equal(before - S.money.cash, 738, 'only the returned share left cash');
+  assert.equal(before - S.money.cash, 678, 'only the returned share left cash');
   assert.equal(adj.msg,
-    'Scheme adjudication at Let Flat (modelled): deductions claimed were tenant damaged a wall (400 GBP), broken window (200 GBP), 600 GBP against a 1,200 GBP deposit. The scheme allowed 77% of the claim on the evidence, so 462 GBP is kept and 738 GBP goes back to Tenant One — the two sum to the deposit exactly.',
+    'Scheme adjudication at Let Flat (modelled): deductions claimed were tenant damaged a wall (400 GBP), broken window (200 GBP), 600 GBP against a 1,200 GBP deposit. The scheme allowed 87% of the claim on the evidence, so 522 GBP is kept and 678 GBP goes back to Tenant One — the two sum to the deposit exactly.',
     'the adjudication journal is whole');
   assert.equal(prop.landlord.deposit.held, false, 'the deposit is settled');
   assert.equal(hr.adjudicateLandlordDeposit(S, prop.id).ok, false,
@@ -506,14 +493,8 @@ const letHome = (S, prop, depositLocal = 1200, sinceAbs = null) => {
     'The licence for Big House was refused at the fit-and-proper check (modelled): a serious record stands against you, so you are not a fit person to hold a landlord licence here. No fee was taken. Letting the home anyway risks a rent repayment order of up to 14,400 GBP (modelled).',
     'the licence refusal is whole');
 
-  /* Unlicensed: warned first, grace, then a capped order.
-     weak33b (2026-12-31): seed 1, because on the default seed the
-     flat is prop_6 and the repayment-order hash lands in January
-     2027 instead of 2028, so this fixture's January ticks (2026,
-     then 2028) would miss it entirely. Seed 1's flat is prop_7:
-     no order in January 2026, the capped order in January 2028,
-     as measured before. */
-  const U = mk('gbr', 40, 2025, { seed: 1 });
+  /* Unlicensed: warned first, grace, then a capped order. */
+  const U = mk('gbr', 40, 2025);
   const pu = letHome(U, buy(U, 'Let Flat', 300000));
   const cashU = U.money.cash;
   hr.tickHomeRetrofitAfterSettlement(U);

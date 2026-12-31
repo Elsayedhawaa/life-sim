@@ -334,36 +334,25 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
   assert.equal(probes.length, 3933 /* weak33-on-weak32 repin 2026-12-31: probes 3829 -> 3933 measured (+104 weak33-e, 3931 pass, exact 2 cafe reds), views wc -l 9127 -> 9122, src 386 -> 393 */  /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */ /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 8968 -> 9034 (9030 at dispatch, +4 concurrent estate-detail fold in views.js), src 375 -> 380 */ /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
   const failing = probes.filter((p) => !p.pass).map((p) => `${p.name}|${p.country}|${p.year}`).sort();
   assert.deepEqual(failing, [
-    /* weak33b journal-ID decoupling repin 2026-12-31: journal entries no
-       longer consume shared S.seq (recordJournal uses S.journalSeq), seeded
-       person ids/choices move; measured 3933 probes, 3921 pass, exact 12
-       reds named here, bands untouched, no guard loosened:
-       business-roi-year2 ind 0.713 + sau 0.886 (band <=0.65),
-       cafe-exit-holding-3yr sau 0.664 (band -0.35..0.65; deu cured),
-       company-marketing-settled egy 2.12 (band -0.5..1.6),
-       leverage-cafe-settled value bra 0.06, deu 1.772, gbr 0.174, ind 0.206,
-       jpn 0.446, sau 0.693, usa 0.167 (band value -0.8..0, trails 0..0.8),
-       trade-roi-realestate egy -2.003 (band -2..1). */
-    'business-roi-year2|ind|2025',
-    'business-roi-year2|sau|2025',
-    'cafe-exit-holding-3yr|sau|2025',
-    'company-marketing-settled|egy|2025',
-    'leverage-cafe-settled|bra|2025',
-    'leverage-cafe-settled|deu|2025',
-    'leverage-cafe-settled|gbr|2025',
-    'leverage-cafe-settled|ind|2025',
-    'leverage-cafe-settled|jpn|2025',
+    /* weak33b personSeq repin 2026-12-31: person ids moved to their own
+       counter (nothing except person creation advances it), every other
+       kind kept the shared seq and a person allocation still advances
+       that total, so business/property ids are byte-identical to main
+       and the journalSeq-era exact-12 probe red set is gone; measured
+       3933 probes, 3931 pass, exact 2 cafe reds named here, bands
+       untouched, no guard loosened: cafe-exit-holding-3yr deu -0.466
+       (band -0.35..0.65), leverage-cafe-settled sau value 0.066
+       (trails -0.066x, band 0..0.8). */
+      'cafe-exit-holding-3yr|deu|2025',
     'leverage-cafe-settled|sau|2025',
-    'leverage-cafe-settled|usa|2025',
-    'trade-roi-realestate|egy|2025',
   ].sort(),
-    `only the exact 12 named weak33b reds fail (weak33b journal-ID decoupling, see list above), bands not bent; failing: ${JSON.stringify(failing)}`);
+    `only the exact 2 named cafe reds fail (weak33b personSeq, see list above), bands not bent; failing: ${JSON.stringify(failing)}`);
   const count = (name) => probes.filter((p) => p.name === name).length;
   assert.equal(count('estate-tax-modelled'), 6, 'estate-tax-modelled probed 6x');
   assert.equal(count('cafe-exit-owner-fulltime'), 3, 'cafe-exit-owner-fulltime probed 3x');
   const probeOf = (name, country, year = 2025) => probes.find((p) => p.name === name && p.country === country && p.year === year);
-  assert.equal(probeOf('net-rent-yield', 'jpn').value, 0.008 /* weak33b journal-ID decoupling repin 2026-12-31: journal entries no longer consume shared S.seq, seeded person ids/choices move; Japan net rent yield 0.006 -> 0.008 measured */,
-    `Japan net rent yield measures 0.008 on the assessed-value tax basis: ${probeOf('net-rent-yield', 'jpn').detail}`);
+  assert.equal(probeOf('net-rent-yield', 'jpn').value, 0.006 /* weak33b personSeq repin 2026-12-31: property ids byte-identical to main again, Japan net rent yield back to the pre-decoupling figure measured */,
+    `Japan net rent yield measures 0.006 on the assessed-value tax basis: ${probeOf('net-rent-yield', 'jpn').detail}`);
   assert.equal(probeOf('rent-vs-buy-era', 'gbr', 1965).value, 10.1,
     `Britain 1965 cheapest price/rent-year measures 10.1 on the modelled rent factor: ${probeOf('rent-vs-buy-era', 'gbr', 1965).detail}`);
   assert.equal(probeOf('rent-vs-buy-era', 'bra', 1965).value, 8.7,
@@ -372,9 +361,9 @@ const sceneOf = (s) => s.activeScene || s.sceneQueue.at(-1);
     `the 20m US estate pays an effective 0.222 modelled tax: ${probeOf('estate-tax-wide', 'usa').detail}`);
   assert.equal(probeOf('estate-tax-wide', 'deu').value, 0.226,
     `the 20m German estate pays an effective 0.226 modelled tax: ${probeOf('estate-tax-wide', 'deu').detail}`);
-  assert.equal(probeOf('cafe-exit-owner-fulltime', 'deu').value, 1.176 /* weak33b journal-ID decoupling repin 2026-12-31: journal entries no longer consume shared S.seq, seeded person ids/choices move; German cafe owner-full-time 0.348 -> 1.176 measured */ /* weak29-on-main repin 2026-12-30: 0.349 -> 0.348 measured after VAT remittance fix */ /* weak20-on-main repin 0.336 -> 0.349 measured, weak20 transport/insurance settled costs */ /* weak18-on-main repin 0.245 -> 0.336 measured */,
-    `the German cafe owner-full-time returns 1.176x capital and survives to a sale: ${probeOf('cafe-exit-owner-fulltime', 'deu').detail}`);
-  console.log('probes: exact 12 named weak33b reds, Japan yield 0.008, era ratios 10.1/8.7, estate tax modelled');
+  assert.equal(probeOf('cafe-exit-owner-fulltime', 'deu').value, 0.348 /* weak33b personSeq repin 2026-12-31: business ids byte-identical to main again, German cafe owner-full-time back to 0.348 measured, journalSeq-era figure reverted */ /* weak29-on-main repin 2026-12-30: 0.349 -> 0.348 measured after VAT remittance fix */ /* weak20-on-main repin 0.336 -> 0.349 measured, weak20 transport/insurance settled costs */ /* weak18-on-main repin 0.245 -> 0.336 measured */,
+    `the German cafe owner-full-time returns 0.348x capital and survives to a sale: ${probeOf('cafe-exit-owner-fulltime', 'deu').detail}`);
+  console.log('probes: exact 2 named cafe reds (weak33b personSeq), Japan yield 0.006, era ratios 10.1/8.7, estate tax modelled');
 }
 
 console.log('weak9-d residuals pass');

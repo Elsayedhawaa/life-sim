@@ -9,7 +9,7 @@
    arrears. All figures added are modelled and labelled so. */
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-const { createNewLifeState, ensureExtendedState, recordJournal, createPerson } = await import('../src/core/schema.js');
+const { createNewLifeState, ensureExtendedState, recordJournal, createPerson, nextId } = await import('../src/core/schema.js');
 const cl = await import('../src/systems/civicLocal.js');
 const cv = await import('../src/systems/civicLife.js');
 const views = await import('../src/ui/views.js');
@@ -487,27 +487,35 @@ const home = (S, over = {}) => {
   assert.equal(cl.renderCivicLocalHtml(young, s => String(s)), '', 'no civic card under 16');
 }
 
-/* 16. Journal volume cannot move later ids (weak33b source fix).
-   recordJournal used to take its id from the shared nextId stream,
-   so capping the yearly local-tax line shifted every later person
-   id and flipped a scene-seeded courtship choice in the fold life.
-   Journal entries now carry their own counter: writing lines, or
-   not writing them, leaves S.seq and the next person id untouched,
-   and an older save's journalSeq seeds above its existing ids. */
+/* 16. Person ids are deterministic by construction (weak33b, exact
+   rule): allocated from a counter nothing except person creation can
+   advance. Journal entries, cards, scenes and settlements must not
+   touch it. Under the old shared counter the local-tax journal cap
+   suppressed 11 lines, the courtship partner became p_2232 instead
+   of p_2243, and a scene-seeded choice flipped; and freeing journal
+   ids from the shared seq turned a law firm biz_10 into biz_9,
+   whose market-shock hash put it in a slump main never had. So the
+   person counter alone separates, every other kind keeps the shared
+   seq, and a person allocation still advances that total: business
+   and employee ids are byte-identical to main and the law-firm
+   replay matches main month by month. */
 {
   const S = mk('egy');
-  const seq0 = S.seq;
+  const personSeq0 = S.personSeq;
   for (let i = 0; i < 15; i++) recordJournal(S, `Assessment line ${i}.`, 'housing');
-  assert.equal(S.seq, seq0, 'fifteen journal lines consume no shared ids');
+  nextId(S, 'biz'); nextId(S, 'card'); nextId(S, 'scene'); nextId(S, 'txn');
+  assert.equal(S.personSeq, personSeq0, 'journal, business, card, scene and settlement ids do not advance the person counter');
   const ids = S.journal.slice(0, 15).map(e => e.id);
   assert.equal(new Set(ids).size, 15, 'journal ids are still unique');
   const person = createPerson(S, { age: 30, gender: 'f', role: 'partner' });
-  assert.equal(person.id, `p_${seq0 + 1}`, 'the next person id is where it was before the lines');
+  assert.equal(person.id, `p_${personSeq0 + 1}`, 'the next person id is where it was before the lines');
+  const person2 = createPerson(S, { age: 31, gender: 'm', role: 'friend' });
+  assert.equal(person2.id, `p_${personSeq0 + 2}`, 'person creation alone advances the person counter, by one each');
   const old = mk('egy');
-  delete old.journalSeq;
-  old.journal = [{ id: 'j_2243', text: 'Old line.' }, { id: 'j_17', text: 'Older line.' }];
-  recordJournal(old, 'New line.', 'life');
-  assert.equal(old.journal[0].id, 'j_2244', 'an older save seeds journalSeq above its existing journal ids');
+  delete old.personSeq;
+  const seq0 = old.seq;
+  const seeded = createPerson(old, { age: 40, gender: 'f', role: 'friend' });
+  assert.equal(seeded.id, `p_${seq0 + 1}`, 'an older save seeds the person counter above every person suffix it can hold');
 }
 
 console.log('weak33-b civic-local: all assertions passed');
