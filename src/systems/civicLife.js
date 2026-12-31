@@ -116,6 +116,12 @@ export function ensureCivic(S) {
       || !Number.isFinite(Number(o.termEndsMonthIndex))
       || !Number.isFinite(Number(o.allowanceLocal))))
     S.civic.office = null;
+  /* Weak33-B: a party selection is a recorded country, level and
+     election year or it does not exist; malformed clears. */
+  const sel = S.civic.selection;
+  if (sel && (typeof sel !== 'object' || Array.isArray(sel) || !sel.country
+      || !sel.level || !Number.isFinite(Number(sel.year))))
+    S.civic.selection = null;
   /* Weak25-C: a former-office pension is a recorded figure or it
      does not exist; a malformed record is cleared, never paid. */
   const pen = S.civic.pension;
@@ -292,6 +298,12 @@ export function campaignWinChance(S, levelId = 'council') {
     .reduce((n, l) => n + officeWins(S, l.id), 0);
   const incumbent = S?.civic?.office && S.civic.office.country === S.country
     && officeLevelIdOf(S.civic.office) === spec.id ? 0.05 : 0;
+  /* Weak33-B: a party selection for this seat and election year
+     puts the party machine behind the name (modelled +3 points,
+     inside the same cap). civicLocal owns earning it. */
+  const sel = S?.civic?.selection;
+  const selected = sel && sel.country === S.country && sel.level === spec.id
+    && Number(sel.year) === Number(S.year) ? 0.03 : 0;
   const p = 0.16
     + (charisma - 45) * 0.004
     + (reputationOf(S) - REPUTATION_BASELINE) * 0.003
@@ -299,19 +311,28 @@ export function campaignWinChance(S, levelId = 'council') {
     + fame
     - spec.winPenalty
     + Math.min(0.06, serviceWins * 0.02)
-    + incumbent;
+    + incumbent
+    + selected;
   return Math.max(spec.id === 'council' ? 0.05 : 0.03, Math.min(0.65, p));
 }
 
 export function campaignQuote(S, levelId = 'council') {
   const spec = officeLevelOf(levelId);
   const country = S?.country, year = Number(S?.year) || 0;
-  const costLocal = Math.round(entryMonthlyLocal(S) * spec.costEntryMonths);
+  const fullCostLocal = Math.round(entryMonthlyLocal(S) * spec.costEntryMonths);
+  /* Weak33-B: selected by the local party for this seat and
+     election year, the party carries half the campaign cost
+     (modelled); the quote, button and charge all read costLocal. */
+  const selRec = S ? ensureCivic(S).selection : null;
+  const partySelected = !!(selRec && selRec.country === country
+    && selRec.level === spec.id && Number(selRec.year) === year);
+  const costLocal = partySelected ? Math.round(fullCostLocal / 2) : fullCostLocal;
   const allowanceLocal = Math.round(entryMonthlyLocal(S) * spec.payEntryShare);
   const quote = {
     level: spec.id, levelLabel: spec.label, seat: spec.seat,
     fullTime: spec.fullTime, termYears: spec.termYears, maxTerms: spec.maxTerms,
-    costLocal, allowanceLocal,
+    costLocal, fullCostLocal, partySelected,
+    partyShareLocal: fullCostLocal - costLocal, allowanceLocal,
     winChance: campaignWinChance(S, spec.id),
     electionYear: isElectionYear(country, year) ? year : null,
     nextElectionYear: nextElectionYear(country, year),
