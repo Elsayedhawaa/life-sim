@@ -24,7 +24,7 @@ import{egyPriceFor,egyPriceForYear,egyPriceEgp,egyPriceLabel,EGY_CURRENT_LIST_YE
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import { parkingMonthlyQuote, transportPassActive, transportPassMonthly, transportRideMonthly } from '../systems/transportMobility.js'; /* weak20-B */
-import { renderDrivingEnforcementHtml } from '../systems/drivingEnforcement.js'; /* Weak32-D */
+import { renderDrivingEnforcementHtml } from '../systems/drivingEnforcement.js'; /* Weak32-D */ import { renderEquityOwnershipHtml } from '../systems/equityOwnership.js'; /* Weak33-D */
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
 import{renderCompliance}from'../systems/companyCompliance.js';
@@ -218,10 +218,13 @@ import { standingStatus } from '../systems/professionalStanding.js';
 import { renderPreventiveHtml } from '../systems/preventiveHealth.js'; /* Weak27-D */
 import { renderCareFundingHtml } from '../systems/careFunding.js'; /* Weak31-B */
 import { renderRedressHtml } from '../systems/redress.js'; /* Weak32-B */
+import { renderCivicLocalHtml } from '../systems/civicLocal.js'; /* Weak33-B */
 import { renderIpHtml } from '../systems/intellectualProperty.js'; /* Weak28-A */
 import { renderTaxHtml } from '../systems/taxDepth.js'; /* Weak29-A */
 import { renderTenureHtml } from '../systems/propertyTenure.js'; /* Weak30-D */
 import { renderHomeLeisureHtml } from '../systems/homeLeisure.js'; /* Weak32-A */
+import { renderYouthPathwaysHtml } from '../systems/youthPathways.js'; /* Weak33-A */
+import { renderHomeRetrofitHtml } from '../systems/homeRetrofit.js'; /* Weak33-C */
 import { renderChildLearningHtml, renderPlayerLearningHtml } from '../systems/learningSupport.js'; /* Weak28-C */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted, asylumQuote, asylumAppealQuote, voluntaryDepartureQuote, banAppealQuote, travelDocumentQuote, familyReunificationQuote } from '../systems/visaMigrationEngine.js';
@@ -391,6 +394,10 @@ export { workTitleWord, careerStatusWord };
 
 import { loanCapacityLocal, affordableFundsLocal } from './loanCapacity.js';
 export { loanCapacityLocal, affordableFundsLocal };
+
+import { visiblePaymentPlans, bnplExists } from './paymentPlans.js';
+export { visiblePaymentPlans, bnplExists };
+import { ensureNeighbourWorks } from '../systems/plotNeighbours.js';
 
 /* Weak8-E UI sweep: a finished life reads every tab, it does not act
    in it. Finance already disabled its controls after death; the
@@ -888,6 +895,7 @@ function renderCivicCardHtml(S) {
       <div class="ui-cluster" style="margin-top:8px">
         ${quotes.map(levelButton).join('')}
       </div>
+      ${renderCivicLocalHtml(S, esc)}
     </details>`;
 }
 
@@ -3471,7 +3479,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
       </div>
     </details>`:''}
 
-    ${renderPlayerLearningHtml(S, esc)}${inSchool||edu.university?`    <details class="card edu-section" ${inSchool||edu.university?'open':''}><summary>Clubs</summary>
+    ${renderPlayerLearningHtml(S, esc)}${renderYouthPathwaysHtml(S, esc)}${inSchool||edu.university?`    <details class="card edu-section" ${inSchool||edu.university?'open':''}><summary>Clubs</summary>
       ${inSchool ? `<p class="muted">School clubs (ages 6-17):</p>${clubRows('school')}` : ''}
       ${edu.university ? `<p class="muted ui-mt-2">University clubs at ${esc(edu.university.name)}:</p>${clubRows('university')}` : '<p class="muted ui-mt-2">University clubs open once you enrol.</p>'}
     </details>`:''}
@@ -4762,6 +4770,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
 
     ${isMinor ? '' : renderTenureHtml(S, esc)}
     ${isMinor ? '' : renderHomeLeisureHtml(S, esc)}
+    ${isMinor ? '' : renderHomeRetrofitHtml(S, esc)}
     ${/* v2.15 W1, landlord cards (named tenants, deposits, leases,
       damage, market) live under the portfolio, same tab, no new tab. */ renderLandlordSectionHtml(S)}
 
@@ -4996,15 +5005,6 @@ function renderCompareTableHtml(S, uiState, keys) {
       </div>
     </div>
   `;
-}
-
-export function visiblePaymentPlans(country, year) {
-  /* Weak31-A: Islamic plans join the list where a window is modelled. */
-  const plans = [...PAYMENT_PLANS.slice(0, 16), ...PAYMENT_PLANS.filter(p => p.islamicKind)]
-    .filter(p => paymentPlanOnMarket(p, country, year));
-  const cash = plans.filter(p => Number(p.years) === 0);
-  const bestCash = cash.length ? cash.reduce((a,b) => (Number(a.totalMarkup ?? 1) <= Number(b.totalMarkup ?? 1) ? a : b)) : null;
-  return plans.filter(p => Number(p.years) !== 0 || p === bestCash);
 }
 
 function renderCompoundsSubtabHtml(S, uiState) {
@@ -5402,7 +5402,7 @@ function renderLandAndBuildSubtabHtml(S, uiState) {
                 ${landValueNow(S, lnd) > 1 ? `<div class="muted">Land Value: <strong class="figs">${esc(formatMoney(landValueNow(S, lnd), S.country))}</strong>${landPriceIsEstimate(lnd, S.year) ? ' <span class="muted">(estimate)</span>' : ''}</div>` : `<div class="muted">Land value not recorded for this deed.</div>`}
               </div>
               ${lnd.plotHistory||lnd.permit||lnd.redevelopment ? (()=>{const h=plotHistoryQuote(S,lnd,null)||{};const btn=(r,l)=>`<button class="btn btn-sm" data-action="plot-history" data-lid="${lnd.id}" data-route="${r}">${l}</button>`;return `<div class="muted" style="margin:4px 0">${h.oldBuilding&&!h.oldBuilding.demolished?`Old building ${h.oldBuilding.areaM2} m², ${h.oldBuilding.floors} floors, built ${h.oldBuilding.builtYear}. Pulling it down costs ${esc(formatMoney(h.demolition.netPlayer,S.country))} after selling ${esc(formatMoney(h.demolition.salvagePlayer,S.country))} of steel, doors and rubble, and takes ${h.demolition.months} ${h.demolition.months===1?'month':'months'} to clear.`:''}${h.tenant&&!h.tenant.resolved?` A tenant on an old rent contract pays ${esc(formatMoney(Math.round(h.tenant.frozenRentMonthlyNative),S.country))} a month, frozen since ${h.tenant.sinceYear}, and can stay by law.`:''}${h.tenant?.resolved==='court_pending'?` The case to make the tenant leave is in court, ${h.tenant.courtMonthsLeft} ${h.tenant.courtMonthsLeft===1?'month':'months'} left.`:''}${lnd.clearingMonths?` Clearing the plot, ${lnd.clearingMonths} ${lnd.clearingMonths===1?'month':'months'} left.`:''}${lnd.redevelopment?` You pulled down ${esc(lnd.redevelopment.fromName)} here. The plot is yours to build on again.`:''}${lnd.permit?` Building permit: ${esc({pending:'waiting for an answer',granted:'yes, you have it',refused:'refused',without:'none, building with no permit',exempt:'not needed for this small work'}[lnd.permit.state]||lnd.permit.state)}${lnd.permit.monthsLeft?`, ${lnd.permit.monthsLeft} ${lnd.permit.monthsLeft===1?'month':'months'} left`:''}.`:(lnd.redevelopment?' You need a building permit for the new building.':'')}</div><div class="ui-cluster">${h.tenant&&!h.tenant.resolved?btn('buy_out','Pay tenant to leave')+btn('offer_flat','Offer a flat')+btn('court','Court to force the tenant out')+btn('wait','Leave tenant'):''}${h.oldBuilding&&!h.oldBuilding.demolished?btn('demolish','Pull down old building')+btn('demolish_careful','Pull down carefully: neighbours told first')+btn('demolish_rushed','Pull down rushed: long hours'):''}${!lnd.permit||lnd.permit.state==='refused'?btn('permit_apply','Ask for building permit')+btn('permit_facilitate','Pay extra to get the permit faster')+btn('permit_without','Build with no permit'):''}</div>`;})() : ''}
-              ${(()=>{const nb=lnd.neighbours;const cb=coOwnerBlocker(lnd,'build');if(!nb&&!cb)return '';
+              ${(()=>{const nb=ensureNeighbourWorks(lnd);const cb=coOwnerBlocker(lnd,'build');if(!nb&&!cb)return '';
                 const nbLine=nb?`Neighbours: ${esc(nb.neighbours.map(n=>n.name).join(' and '))} on this ${esc(nb.standing.label)} street. ${nb.monthsLeft>0?`Noise and dust for about ${nb.monthsLeft} more month${nb.monthsLeft===1?'':'s'}, ${nb.hours==='long'?'long hours':'day hours only'}.`:''}${nb.complaints?` ${nb.complaints} complaint${nb.complaints===1?'':'s'} so far${nb.paidPlayer?`, paid ${esc(formatMoney(nb.paidPlayer,S.country))}`:''}.`:''}${nb.court?` Court case running, ${nb.court.monthsLeft} months left; losing costs about ${esc(formatMoney(nb.court.compensationPlayer,S.country))}.`:''}`:'';
                 const pend=nb?.pending&&!nb.court?`<div class="muted" style="width:100%">${esc(nb.pending.name)} complained about the noise and dust. Pay ${esc(formatMoney(nb.compensationPlayer,S.country))}, fix it for ${esc(formatMoney(Math.round(nb.compensationPlayer/2),S.country))}, or refuse and risk court at about ${esc(formatMoney(nb.compensationPlayer*3,S.country))}.</div><div class="ui-cluster"><button class="btn btn-sm" data-action="neighbour-route" data-lid="${lnd.id}" data-route="pay">Pay the neighbour</button><button class="btn btn-sm" data-action="neighbour-route" data-lid="${lnd.id}" data-route="fix">Fix it: screens and cleaning</button><button class="btn btn-sm" data-action="neighbour-route" data-lid="${lnd.id}" data-route="refuse">Refuse</button></div>`:'';
                 const co=cb?`<div class="muted" style="width:100%">${esc(cb)}</div><div class="ui-cluster"><button class="btn btn-sm" data-action="coowner-ask" data-id="${lnd.id}" data-ask="build">Ask co-owners to build</button><button class="btn btn-sm" data-action="coowner-buyout" data-id="${lnd.id}">Buy their shares</button></div>`:'';
@@ -6031,7 +6031,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
           ${renderWillHeirSection(S, minorCustodyNoteHtml(S))}${renderEstateDepthCard(S)}${renderEstateRecord(S)}${renderCompanyTrusts(S)}${renderNpcCompanyEstates(S)}${renderEstateReviews(S)}${renderNpcCompanyControls(S)}
         </div>
       </details>
-      ${renderGivingCardHtml(S, cObj)}
+      ${renderGivingCardHtml(S, cObj)}${/* Weak33-D: equity pay and ownership forms, priced by equityOwnership. */''}<details class="card tap-section" data-panel="fin-equity-ownership"><summary><span>Equity Pay &amp; Ownership Forms</span><span class="hud-pill">Options, share plans, employee ownership</span></summary>${renderEquityOwnershipHtml(S)}</details>
       ${renderConsumerCardHtml(S, cObj)}
       ${renderRedressHtml(S, esc)}
       ${renderDigitalLifeHtml(S)}
@@ -6219,11 +6219,6 @@ ${examCardHtml({
   `;
 }
 
-/* v421: buy-now-pay-later is named only once the player's country has it (the provider table's own availableFrom year; Egypt 2018, Saudi 2020, ...). Before that the tab is just Credit Cards. A save that already holds a split plan keeps the wording. */
-export function bnplExists(S) {
-  const b = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
-  return S.year >= Number(b.availableFrom || 0) || (S.bnplPlans || []).length > 0;
-}
 function renderCardsAndBnplSubtabHtml(S, cObj) {
   const catalogCards = cardsOnOffer(S, V1_CREDIT_CARDS);
   const bnpl = BNPL_PROVIDERS[S.country] || BNPL_PROVIDERS.default;
