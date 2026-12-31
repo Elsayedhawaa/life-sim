@@ -136,7 +136,9 @@ export { habitPanelRows, recoveryQuote, startRecovery, dependenceOf };
 import { tickFoundationDecember } from './givingLife.js';
 import { tickProfessionalStandingMonthly } from './professionalStanding.js';
 import { registerConsumerPurchase, warrantyKindForCategory, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote, tickConsumerMonthly } from './consumerRights.js';
+import { tickRedressMonthly } from './redress.js'; /* Weak32-B */
 import { tickFuneralWishesMonthly } from './funeralWishes.js';
+import { tickDigitalMonthly, gamblingGate, noteGamblingSpend } from './digitalLife.js'; /* Weak32-C */
 import { tickCareFundingMonthly, recordCareFundingMonth, attorneyHomeSaleGate, settleDeferredOnSale } from './careFunding.js'; /* Weak31-B */
 import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal, absenteeQuote, creatorPaperQuote, ensureCreatorPaper, sponsorWithholdReason, breachSponsorContract, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf, resignOfficeRecord, vacateOfficeRecord } from './civicLife.js';
 export { voteBlock, VOTE_PRIORITIES, campaignQuote, reputationOf, sponsorsPaused, absenteeQuote, creatorPaperQuote, sponsorWithholdReason, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf };
@@ -2263,7 +2265,7 @@ export function drivingLicenceFee(S) {
   /* Weak20-B: a licence expired over five years is retested at the
      full bundle outside Egypt (licenceRetestNeeded); the button and
      the charge both read this, so the quote is the charge. */
-  const retest = renewal && licenceRetestNeeded(S);
+  const retest = renewal && (licenceRetestNeeded(S) || !!S.drivingRecord?.retestRequired); /* Weak32-D: retest owed after a ban */
   /* A renewal is a counter fee, not the first licence's whole bundle of
      lessons, tests, medical and issuance again: a fifth of the bundle. */
   return { fee: renewal && !retest ? Math.max(1, Math.round(bundle * 0.2)) : bundle, renewal, retest };
@@ -2290,6 +2292,11 @@ export function drivingBanReason(S) {
    exists and never invents a second one. */
 export function drivingLicenceNextStep(S) {
   const lic = S.drivingLicence || {};
+  /* Weak32-D: a ban, and the retest some bans leave behind, come first. */
+  if ((Number(S.drivingRecord?.banUntilIdx) || 0) > S.year * 12 + (S.month || 1))
+    return `Your licence is banned${S.drivingRecord.banReason ? ` for ${S.drivingRecord.banReason}` : ''}. You cannot drive, renew or convert it until the ban is served; driving anyway risks a checkpoint fine, a longer ban and a criminal record (modelled).`;
+  if (S.drivingRecord?.retestRequired)
+    return `Your ban is served, but you must pass the test again before you drive. It costs ${formatMoney(drivingLicenceFee(S).fee, S.country)} a try (modelled retest rule).`;
   if (lic.valid && (lic.expiresYear == null || lic.expiresYear > S.year)) {
     /* gaps3-b: a licence is only valid where it was issued. A foreign
        licence still on record is not "nothing to do" here. */
@@ -2319,6 +2326,9 @@ export function obtainOrRenewDrivingLicence(S) {
   const rule = licenceRuleFor(S.country); /* weak20-B: che/swe/tur included */
   const ban = drivingBanReason(S);
   if (ban) return { ok: false, msg: ban };
+  /* Weak32-D: no renewal or conversion inside a ban. */
+  if ((Number(S.drivingRecord?.banUntilIdx) || 0) > S.year * 12 + (S.month || 1))
+    return { ok: false, msg: `Your licence is banned${S.drivingRecord.banReason ? ` for ${S.drivingRecord.banReason}` : ''}. It cannot be renewed or converted until the ban is served, and nothing was charged.` };
   const ageMin = drivingLicenceAgeMin(S);
   if (S.player.age < ageMin) return { ok: false, msg: `Minimum driving licence age in ${countryNameInSentence(S.country)} is ${ageMin}.` };
   /* A LICENCE THAT IS STILL VALID IS NOT RENEWED, AND NOT CHARGED FOR. The Cars screen used to offer a button on it that
@@ -2331,7 +2341,7 @@ export function obtainOrRenewDrivingLicence(S) {
 
   walletMove(S, -fee, converting ? 'Driving licence conversion' : retest ? 'Driving licence retest & issuance' : renewal ? 'Driving licence renewal' : 'Driving licence exam & issuance', 'lifestyle');
   S.drivingLicence.testsTaken = (S.drivingLicence.testsTaken || 0) + 1; /* v392: the licence card shows tests taken, counted from here on */
-  const passChance = converting ? 0.9 : renewal && !retest ? 1 : (rule.passBase ?? 0.6);
+  const passChance = converting && !S.drivingRecord?.retestRequired ? 0.9 : renewal && !retest ? 1 : (rule.passBase ?? 0.6); /* Weak32-D: conversion does not dodge an owed retest */
   if (!chance(S, passChance)) {
     S.drivingLicence.lastTest = { year: S.year, month: S.month, result: 'failed' };
     const fails = ['You rolled through a stop sign and the examiner ended the test.',
@@ -2351,6 +2361,7 @@ export function obtainOrRenewDrivingLicence(S) {
      (licenceValidityYears), not ten years everywhere. */
   const validity = licenceValidityYears(S.country, S.year, { first: !renewal && !converting });
   S.drivingLicence.valid = true;
+  if (S.drivingRecord) S.drivingRecord.retestRequired = false; /* Weak32-D: the owed retest is passed */
   S.drivingLicence.country = S.country;
   S.drivingLicence.issuedYear = S.year;
   S.drivingLicence.expiresYear = S.year + validity;
@@ -4114,6 +4125,12 @@ export function activityGate(S, act) {
     return { ok: false, reason: 'No licensed lottery or gaming here yet.', locked: 'era' };
   if (act.id === 'lottery' && year < 1970)
     return { ok: false, reason: 'No state lottery to buy a ticket for yet.', locked: 'era' };
+  /* Weak32-C: self-exclusion and the deposit limit bind at the same
+     gate the button shows (digitalLife owns both records). */
+  if (act.id === 'gamble' || act.id === 'lottery') {
+    const gg = gamblingGate(S, act.id);
+    if (!gg.ok) return { ok: false, reason: gg.reason, locked: 'excluded' };
+  }
   /* Weak16-B era/home/language/injury gates, same lock the button
      shows: no home video games in 1965, no garden with no home, no
      practising a language already held native/fluent, and a sport
@@ -4373,6 +4390,8 @@ export function doDailyActivity(S, actId) {
   /* Weak25-B: the press writes the dependence record (crossing into
      a standing spend, or a relapse after clean months/treatment,
      is said in the result and the journal). */
+  /* Weak32-C: the stake counts toward the deposit limit the gate reads. */
+  if (actId === 'gamble' && cost > 0) noteGamblingSpend(S, cost);
   const dependenceNote = habitKind ? noteHabitUse(S, actId) : '';
   const deltaTxt = deltas.length
     ? deltas.map(d => `${d.label} ${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)}`).join(', ')
@@ -7288,6 +7307,12 @@ export function tickMegaSystemsMonthly(S) {
   tickProfessionalStandingMonthly(S);
   /* Weak26-C: protection subscriptions, warranty faults and scams. */
   tickConsumerMonthly(S);
+  /* Weak32-B: firm answers, ombudsman decisions, class payouts,
+     disclosure fallout, mediation/court hearings, rare generation. */
+  tickRedressMonthly(S);
+  /* Weak32-C: privacy answers, breach fraud/compensation, clone
+     takedowns, child purchases, limit cooling, breach/clone rolls. */
+  tickDigitalMonthly(S);
   /* Weak26-D: prepaid funeral instalments and grave upkeep. */
   tickCareFundingMonthly(S); /* Weak31-B: capacity, attorney bills, assessments, deferred interest — before the care bill */
   tickFuneralWishesMonthly(S);

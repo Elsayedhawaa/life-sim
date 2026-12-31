@@ -19,6 +19,7 @@ import { eraSalary, eraLocalCost, goldPricePerGram,convertCurrency, canPriceCoun
 import { getSchoolsFor, getBanksFor, HOUSING_CATALOG } from '../data/institutions.js';
 import { shapeForKind } from '../data/propertyShape.js';
 import { ensureTenureRecord } from '../data/propertyTenureData.js'; /* Weak30-D */
+import { ensureHomeLeisureRecord, homeLeisureProfile } from '../data/homeLeisureData.js'; /* Weak32-A */
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
@@ -1884,6 +1885,23 @@ export function netWorthLines(S) {
   put('instalments', 'Buy-now-pay-later', -(S.bnplPlans || []).reduce((n, plan) => n + Math.max(0, Math.round(convertCurrency(Number(plan.balanceRemaining??plan.monthlyPay*plan.monthsLeft)||0, plan.country || S.country, S.country, S.year))), 0));
   /* Weak29-D: rent-to-own still owed is debt; a pawned item counts
      only for the share over loan plus interest to collect it. */
+  /* Weak32-A: a holiday-club week counts at its modelled resale
+     figure less maintenance arrears (the burden is the fees, the
+     asset near worthless, and an heir inherits both), a leisure
+     home at its depreciated value less fee arrears, and a lodger's
+     deposit as money held for someone else. homeLeisure owns the
+     pricing; this reads the same stored records and table. */
+  { const hl = S.homeLeisure || {};
+    const tsValue = (Array.isArray(hl.timeshares) ? hl.timeshares : []).reduce((n, t) => {
+      const held = Math.max(0, (Number(S.year) || 0) - (Number(t.boughtYear) || 0));
+      const resale = Math.max(Math.round((Number(t.priceLocal) || 0) * 0.01),
+        Math.round((Number(t.priceLocal) || 0) * homeLeisureProfile(t.country || S.country).ts.resalePct * Math.pow(0.98, held)));
+      return n + resale - Math.max(0, Math.round(Number(t.arrearsLocal) || 0));
+    }, 0);
+    put('leisure:timeshare', 'Holiday-club week, resale value less arrears', tsValue);
+    if (hl.leisureHome) put('leisure:home', hl.leisureHome.kind === 'boat' ? 'Houseboat leisure home' : 'Caravan leisure home',
+      Math.round(Number(hl.leisureHome.valueLocal) || 0) - Math.max(0, Math.round(Number(hl.leisureHome.arrearsLocal) || 0)));
+    if (hl.lodger) put('lodgerDeposit', 'Lodger deposit held', -Math.max(0, Math.round(Number(hl.lodger.depositLocal) || 0))); }
   put('rentToOwn', 'Rent-to-own still owed', -(S.money.rentToOwnPlans || []).reduce((n, p) => n + Math.max(0, Math.round(convertCurrency(Number(p.balanceRemaining) || 0, p.country || S.country, S.country, S.year))), 0));
   put('pawnEquity', 'Pawned items, your share', (S.money.pawnTickets || []).reduce((n, t) => { const held = Math.max(1, Math.min(3, (S.year * 12 + S.month) - (Number(t.startAbs) || 0))); const equity = Math.max(0, (Number(t.valueLocal) || 0) - (Number(t.loanLocal) || 0) - (Number(t.monthlyInterestLocal) || 0) * held); return n + Math.round(convertCurrency(equity, t.country || S.country, S.country, S.year)); }, 0));
   return lines;
@@ -1909,7 +1927,7 @@ export function netWorthComponentOf(id) {
   if (key === 'receivables') return 'owedToYou';
   if (key === 'gamiya') return 'gamiya';
   if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentToOwn' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears') return 'debt';
-  if (key === 'deposit' || key === 'collectibles' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:')) return 'property';
+  if (key === 'deposit' || key === 'collectibles' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:') || key.startsWith('leisure:')) return 'property';
   if (key === 'familyStake' || key.startsWith('company:') || key.startsWith('trust:')) return 'companies';
   return 'everythingElse';
 }
@@ -3353,6 +3371,16 @@ function ensureExtendedStateInner(S, opts) {
      no warranty, fault or scam appears that was never recorded. */
   if (!S.consumer || typeof S.consumer !== 'object' || Array.isArray(S.consumer))
     S.consumer = { purchases: [], defects: [], transactions: [], incidents: [], protection: {}, frozenUntilAbs: 0, totalRecoveredLocal: 0, totalLostLocal: 0, lastScamAbs: null };
+  /* Weak32-B: redress record shell for old saves; the owner
+     (redress) repairs the rows inside it. Nothing is invented:
+     no complaint, case, disclosure or dispute appears unrecorded. */
+  if (!S.redress || typeof S.redress !== 'object' || Array.isArray(S.redress))
+    S.redress = { grievances: [], classCases: [], wrongdoing: [], disputes: [], filings: [], lastGrievanceAbs: null, lastClassAbs: null, lastWrongdoingAbs: null, lastDisputeAbs: null, totalRecoveredLocal: 0 };
+  /* Weak32-C: digital-life record shell for old saves; the owner
+     (digitalLife) repairs the rows inside it. Nothing is invented:
+     no breach, clone, exclusion or purchase appears unrecorded. */
+  if (!S.digital || typeof S.digital !== 'object' || Array.isArray(S.digital))
+    S.digital = { breaches: [], privacyRequests: [], deepfakes: [], erasedFirms: {}, familyCode: null, monitoringUntilAbs: 0, iap: {}, gambling: {} };
   if (!S.credentials || typeof S.credentials !== 'object') S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
   /* Weak13-E: a bare credentials record ({}) kept its shape and
      the Education tab threw on licenses.includes. Restore the
@@ -3804,6 +3832,10 @@ function ensureExtendedStateInner(S, opts) {
   if (S.housing?.playerLease && typeof S.housing.playerLease === 'object'
     && !Array.isArray(S.housing.playerLease.damage))
     S.housing.playerLease.damage = [];
+  /* Weak32-A: holiday club / spare room / allotment / leisure home.
+     An old save starts with none of them, so loading it moves no
+     money; a plausible record keeps every holding exactly. */
+  ensureHomeLeisureRecord(S);
   /* Weak17-E: a string or bare university record read "studying
      at undefined", "Year undefined/undefined" and NaN months on
      the life and education cards, and settlement threw writing

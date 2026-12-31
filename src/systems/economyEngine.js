@@ -35,6 +35,7 @@ import { lifePolicy, settleDisabilityBenefit, criticalPolicy, incomePolicy, petP
 import { onFamilyLeave, settleFamilyBenefitsMonth } from './parentalLeave.js';
 import { onSabbatical, settleWorkPatternsMonth } from './workPatterns.js'; /* Weak30-C */
 import { settleProSportMonth, proSportFullTime } from './proSport.js'; /* Weak31-C */
+import { enforcementLoadingFactor } from './drivingEnforcement.js'; /* Weak32-D */
 import { registerConsumerPurchase, accountsFrozen } from './consumerRights.js';
 import { tickDebtReliefMonth } from './debtReliefTravel.js';
 /* Weak17-D: reputation decay, sponsor pause and the council
@@ -109,6 +110,7 @@ import { isInJail } from './jail.js';
 import { tickUtilityArrearsMonthly, energyTariffFactor } from './utilityBills.js';
 import { stampDutyQuote, capitalGainsQuote, settleCapitalGain, recordSelfTaxMonth, tickSelfTax } from './taxDepth.js'; /* Weak29-A */
 import { ensureTenure, tenureServiceMonth, tickTenureAfterSettlement, mortgageLeaseQuote } from './propertyTenure.js'; /* Weak30-D */
+import { tickHomeLeisureAfterSettlement } from './homeLeisure.js'; /* Weak32-A */
 import { islamicHomeQuote, islamicHomePlan, islamicInstalmentDueNative, islamicOpen, islamicLockWords, takafulFamilyPolicy, takafulContributionFor, takafulMotorWords, tickIslamicFinanceMonth, convertIslamicOnMove, ensureIslamicFinance } from './islamicFinance.js'; /* Weak31-A */
 
 const LIFESTYLE_MULTS = {
@@ -623,6 +625,10 @@ export function autoInsuranceDriverFactor(S) {
   const now = (S.year || 0) * 12 + (S.month || 0);
   const recentClaim = (S.carCrashes || []).some(c => c.insured && now - (c.year * 12 + c.month) <= 36);
   if (recentClaim) f *= 1.25;
+  /* Weak32-D: licence points and a drink/drug conviction load the
+     premium too (enforcementLoadingFactor, modelled, capped). */
+  const enforcement = enforcementLoadingFactor(S);
+  if (enforcement !== 1) f = Math.round(f * enforcement * 100) / 100;
   return f;
 }
 /* Money truth slice A: a car stored in another country (moveDecision 'store')
@@ -4385,6 +4391,7 @@ function settleHouseholdMonthRows(S) {
   if (postedNet != null) summary.net = Math.round(postedNet);
   tickSelfTax(S); /* Weak29-A: January reminder; an August assessment for an unfiled return, its own ledger line */
   tickTenureAfterSettlement(S, summary); /* Weak30-D: ground rent, levy instalments, arrears, review, lease warnings, noise */
+  tickHomeLeisureAfterSettlement(S); /* Weak32-A: holiday-club maintenance, guest money, lodger rent, plot rent, leisure-home fees */
 
   settleCompanyTrusts(S);
   settleNpcCompanyHoldings(S);
@@ -6192,6 +6199,11 @@ export function licenceCountryOf(S) {
 
 export function licenceValidIn(S, country = S.country) {
   const lic = S.drivingLicence || {};
+  /* Weak32-D: a banned licence is not valid anywhere, and a licence
+     that owes a retest after its ban is not valid until the test is
+     passed again. */
+  if ((Number(S.drivingRecord?.banUntilIdx) || 0) > (Number(S.year) || 0) * 12 + (Number(S.month) || 1)) return false;
+  if (S.drivingRecord?.retestRequired) return false;
   return !!(lic.valid && lic.expiresYear > S.year && licenceCountryOf(S) === country);
 }
 
