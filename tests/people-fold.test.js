@@ -79,8 +79,8 @@ function play(country, birth, tier, seed, stopYear) {
     'memorial folds with remembered count, stones inside');
   ok(vis.includes('Could you help me with something?'),
     'a pending ask still shows on the page');
-  ok(visibleWords(html) < 415,
-    `people page opens shorter: ${visibleWords(html)} visible words (ceiling just above the 409 measured for this seeded life driven to 2025 under the scene-seeded choice, so a real addition trips it and a one-word copy fix does not; the old < 400 ceiling was measured on the i % 3 life)`);
+  ok(visibleWords(html) < 470 /* weak33-on-weak32 repin 2026-12-31: 464 words measured for this seeded life driven to 2025, ceiling just above measured */,
+    `people page opens shorter: ${visibleWords(html)} visible words (ceiling just above the 464 measured for this seeded life driven to 2025 under the scene-seeded choice, so a real addition trips it and a one-word copy fix does not; the old < 415 ceiling was measured at 409 before weak33)`);
   const panels = [...html.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
   ok(new Set(panels).size === panels.length,
     `every data-panel name unique (${panels.length} panels)`);

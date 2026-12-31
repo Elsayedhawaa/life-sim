@@ -89,6 +89,11 @@ const tenure = await import('../src/systems/propertyTenure.js');
 const consumer = await import('../src/systems/consumerRights.js');
 const workplace = await import('../src/systems/workplaceRights.js');
 const habit = await import('../src/systems/habitDependence.js');
+const taxDepth = await import('../src/systems/taxDepth.js');
+const giving = await import('../src/systems/givingLife.js');
+const learning = await import('../src/systems/learningSupport.js');
+const companyOwnership = await import('../src/systems/companyOwnership.js');
+const plotNeighbours = await import('../src/systems/plotNeighbours.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -12790,6 +12795,465 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !youngPass.ok && took.ok && !retook.ok,
         value: centre,
         detail: `${country === 'egy' ? 'registration renewal here is the sourced Egyptian receipt, never the modelled table' : `registration lapsed since 2022 quotes ${reg.totalDue} in all, its ${reg.fee} yearly fee times the 3 years owed exact, so skipped inspection years are charged whole`}; centre parking stands at ${centre} a month against ${village} in a village (modelled), a second space at six tenths exact and a stored car free, and the transport pass at ${pass} is the modelled 78% of pay-per-ride ${ride}, refused at 15 and taken once, so driving into the centre and keeping a car legal each carry their quoted charge and no other` };
+    });
+  }
+  /* ---- Weak33 slice E expansion: youth and education costs
+     through the existing owners (a paid school year priced by
+     tier with the waiting list free and intake-bound, a child's
+     education fund restricted to that child with tax and penalty
+     only on the earnings part taken out for other uses, a
+     learning assessment public and private with era gates, and
+     a support plan following a recorded need), civic and local
+     tax (the office ladder priced in entry wages with allowance,
+     term and pension following the seat, stamp duty split from
+     legal fees with first-home relief where it is modelled, a
+     capital gain after allowance and carried losses with the
+     main home exempt where the table says so, and a yearly tax
+     return crediting withholding with a late penalty), home
+     energy, planning and tenancy (a tariff switch at its factor
+     with cooldown and exit fee, neighbour works priced by how
+     carefully they are done with complaint and court shares,
+     and a rental deposit split arrears, damage and refund
+     exact), and equity and neighbouring money (a family share
+     sold, bought back and distributed by stake, and a donation
+     relieved at its modelled rate). 104 probes: thirteen
+     families across the balance eight. The parallel weak33
+     slices build new youth, civic, home and equity engines on
+     this base, so these probe the settled adjacent invariants
+     those engines must keep either way; bands are identities
+     and bounded amounts, not exact pins. */
+  const adult33 = (country, age = 35, year = 2025, cashMult = 1000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.player.age = age; S.year = year; S.month = 1;
+    S.pacing = 'monthly';
+    S.money.cash = Math.round(S.money.cash);
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  const kid33 = (S, age, id = 'probe_kid') => {
+    S.people[id] = { id, firstName: 'Kid', familyName: 'Probe',
+      fullName: 'Kid Probe', age, alive: true, gender: 'f',
+      role: 'child', residenceCountry: S.country,
+      nationality: S.country, citizenships: [S.country], city: S.city,
+      parentIds: ['player'],
+      vitals: { health: 70, happiness: 60, smarts: 50, stress: 20 },
+      rel: { affection: 60, trust: 60, respect: 60 },
+      traits: { materialism: 50 }, career: { savingsLocal: 0 } };
+    S.relations.childIds = [...(S.relations.childIds || [])
+      .filter(x => x !== id), id];
+    return S.people[id];
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('school-waiting-intake-settled', country, 2025, () => {
+      const { S } = adult33(country);
+      kid33(S, 10);
+      const std = eduFund.childSchoolQuote(S, 'probe_kid', 'standard');
+      const intl = eduFund.childSchoolQuote(S, 'probe_kid', 'international');
+      const c0 = S.money.cash;
+      const joined = eduFund.joinSchoolWaitingList(S, 'probe_kid', 'standard');
+      const waiting = eduFund.schoolWaitingListFor(S, S.people.probe_kid);
+      const again = eduFund.joinSchoolWaitingList(S, 'probe_kid', 'standard');
+      const left = eduFund.leaveSchoolWaitingList(S, 'probe_kid');
+      const intake = adult33(country).S;
+      kid33(intake, 10); intake.month = 9;
+      const atIntake = eduFund.joinSchoolWaitingList(intake, 'probe_kid', 'standard');
+      kid33(S, 5, 'probe_young'); kid33(S, 18, 'probe_adult');
+      return { pass: std.cost > 0 && intl.cost > std.cost
+          && intl.cost / std.cost >= 3.7 && intl.cost / std.cost <= 3.8
+          && std.until - std.from === 12
+          && std.from === 2025 * 12 + 9
+          && joined.ok && waiting.monthsUntil === 8 && !waiting.offered
+          && S.money.cash === c0 && !again.ok && left.ok
+          && S.money.cash === c0 && !atIntake.ok
+          && eduFund.childSchoolQuote(S, 'probe_young', 'standard') === null
+          && eduFund.childSchoolQuote(S, 'probe_adult', 'standard') === null,
+        value: f2(intl.cost / std.cost),
+        detail: `a paid local school year quotes ${std.cost} and the international year ${intl.cost}, ${f2(intl.cost / std.cost)} times it (modelled band 3.7-3.8), for the September 2025 intake year of twelve months exact; joining the waiting list in January is free with eight months to the intake, joining again refuses, leaving is free, at the September intake itself the list refuses because places are open, and ages 5 and 18 quote no school year, so youth schooling is priced by tier and bound to its intake, never sold mid-term at a flat figure` };
+    });
+    probe('education-fund-restricted-settled', country, 2025, () => {
+      const { S, basket } = adult33(country);
+      kid33(S, 10); kid33(S, 8, 'probe_sib');
+      const amount = Math.round(basket * 10);
+      const c0 = S.money.cash;
+      const added = eduFund.addToEducationFund(S, 'probe_kid', amount);
+      const qualified = eduFund.educationFundQuote(S, 'probe_kid', amount * 2, 'school');
+      const sibling = eduFund.educationFundQuote(S, 'probe_sib', amount, 'school');
+      const poor = adult33(country).S;
+      kid33(poor, 10); poor.money.cash = amount - 1;
+      const refused = eduFund.addToEducationFund(poor, 'probe_kid', amount);
+      const ch = S.people.probe_kid;
+      ch.educationFund.balance *= 2;
+      const balance = eduFund.educationFundBalanceLocal(S, ch);
+      const nq = eduFund.educationFundQuote(S, 'probe_kid', balance, 'holiday');
+      const c1 = S.money.cash;
+      const withdrawn = eduFund.withdrawEducationFundNonQualified(S, 'probe_kid', balance, 'holiday');
+      return { pass: added.ok && c0 - c1 === amount
+          && qualified.fromFund === amount && qualified.cashDue === amount
+          && qualified.tax === 0 && qualified.penalty === 0
+          && sibling.fromFund === 0 && sibling.cashDue === amount
+          && !refused.ok && poor.money.cash === amount - 1
+          && nq.earningsPart === Math.round(balance / 2)
+          && nq.tax === Math.round(nq.earningsPart * 0.2)
+          && nq.penalty === Math.round(nq.earningsPart * 0.1)
+          && nq.netLanded === balance - nq.tax - nq.penalty
+          && withdrawn.ok && S.money.cash - c1 === nq.netLanded
+          && eduFund.educationFundBalanceLocal(S, ch) === 0,
+        value: nq.netLanded,
+        detail: `adding ${amount} to a child's education fund charges it exact, a school bill of twice that splits fund and cash half each with no tax, and a sibling's fund pays none of it; one unit short refuses free; with the fund doubled by earnings, taking the whole ${balance} out for a holiday taxes 20% and penalises 10% of the ${nq.earningsPart} earnings part only (modelled), landing ${nq.netLanded} exact and emptying the fund, so restricted youth savings cannot be raided whole or spent on another child` };
+    });
+    probe('learning-assessment-routes-settled', country, 2025, () => {
+      const { S } = adult33(country);
+      kid33(S, 10);
+      const pub = learning.assessmentQuote(S, 'probe_kid', 'public');
+      const priv = learning.assessmentQuote(S, 'probe_kid', 'private');
+      const c0 = S.money.cash;
+      const booked = learning.bookAssessment(S, 'probe_kid', 'private');
+      const again = learning.bookAssessment(S, 'probe_kid', 'public');
+      const old = adult33(country, 35, 1965).S;
+      kid33(old, 10);
+      const oldPub = learning.assessmentQuote(old, 'probe_kid', 'public');
+      const oldPriv = learning.assessmentQuote(old, 'probe_kid', 'private');
+      const privateFrom = learning.SEN_SYSTEM[country].privateFrom;
+      kid33(S, 3, 'probe_young');
+      const young = learning.assessmentQuote(S, 'probe_young', 'private');
+      return { pass: !pub.lock && !priv.lock
+          && pub.fee === Math.round(pub.list * (1 - pub.stateShare))
+          && priv.fee === Math.round(priv.list * 1.5)
+          && priv.waitMonths === 1 && pub.waitMonths >= priv.waitMonths
+          && booked.ok && c0 - S.money.cash === priv.fee && !again.ok
+          && S.money.cash === c0 - priv.fee
+          && !!oldPub.lock
+          && (privateFrom > 1965 ? !!oldPriv.lock : !oldPriv.lock)
+          && !!young.lock,
+        value: pub.fee,
+        detail: `a learning assessment lists at ${pub.list}: the public route charges ${pub.fee} after the modelled ${Math.round(pub.stateShare * 100)}% state share exact with a ${pub.waitMonths}-month wait, the private route ${priv.fee} at one and a half times list exact seen within a month; booking private charges its quote once and booking again while it waits refuses free; in 1965 the public route does not exist here yet and the private route ${privateFrom > 1965 ? `does not reach ordinary families until ${privateFrom}` : 'already exists'}, and age 3 is too young, so help is era-gated and priced by route, never sold before its time` };
+    });
+    probe('support-plan-need-settled', country, 2025, () => {
+      const { S } = adult33(country);
+      kid33(S, 10);
+      const noNeed = learning.supportPlanQuote(S, 'probe_kid', 'school');
+      const L = learning.ensureLearning(S, S.people.probe_kid);
+      L.needs = [{ id: 'dyslexia', severity: 2, recognised: true }];
+      L.assessedYear = 2025;
+      const school = learning.supportPlanQuote(S, 'probe_kid', 'school');
+      const therapy = learning.supportPlanQuote(S, 'probe_kid', 'therapy');
+      const specialist = learning.supportPlanQuote(S, 'probe_kid', 'specialist');
+      const c0 = S.money.cash;
+      const started = learning.startSupportPlan(S, 'probe_kid', 'school');
+      const again = learning.startSupportPlan(S, 'probe_kid', 'school');
+      const stopped = learning.stopSupportPlan(S, 'probe_kid');
+      return { pass: !!noNeed.lock && !school.lock && !therapy.lock
+          && school.monthly === Math.round(school.list * (1 - school.stateShare))
+          && therapy.monthly === Math.round(therapy.list * (1 - therapy.stateShare))
+          && therapy.monthly > school.monthly
+          && !!specialist.lock
+          && started.ok && c0 - S.money.cash === school.monthly
+          && !again.ok && stopped.ok && S.money.cash === c0 - school.monthly,
+        value: school.monthly,
+        detail: `no support plan is sold before an assessment records a need; with dyslexia on record the in-school plan quotes ${school.monthly} a month after the modelled ${Math.round(school.stateShare * 100)}% state share exact and therapy ${therapy.monthly} on its own share, while a specialist school refuses a need the report points to ordinary school for; starting charges the first month exact, starting again refuses, and stopping is free with the need staying on file, so youth support follows the recorded need at its quoted share` };
+    });
+    probe('civic-office-ladder-settled', country, 2025, () => {
+      const { S } = adult33(country);
+      const entry = civic.entryMonthlyLocal(S);
+      const quotes = civic.OFFICE_LEVELS.map(l => civic.campaignQuote(S, l.id));
+      const priced = quotes.every((q, i) =>
+        q.costLocal === Math.round(entry * civic.OFFICE_LEVELS[i].costEntryMonths)
+        && q.allowanceLocal === Math.round(entry * civic.OFFICE_LEVELS[i].payEntryShare));
+      const held = adult33(country).S;
+      const civ = civic.ensureCivic(held);
+      const allowance = Math.round(entry * 2);
+      civ.office = { level: 'mayor', country, allowanceLocal: allowance,
+        sinceMonthIndex: 2025 * 12 + 1 - 30,
+        termEndsMonthIndex: 2025 * 12 + 1 + 18 };
+      const due = civic.officeAllowanceDue(held);
+      const pensionWhile = civic.officePensionDue(held);
+      held.year = 2027; held.month = 8;
+      const ended = civic.officeAllowanceDue(held);
+      const pension = civic.officePensionDue(held);
+      return { pass: priced
+          && quotes[0].costLocal < quotes[1].costLocal
+          && quotes[1].costLocal < quotes[2].costLocal
+          && quotes[2].costLocal < quotes[3].costLocal
+          && (country === 'sau'
+            ? quotes.every(q => /appointed/.test(q.lock))
+            : /elected service/.test(quotes[1].lock)
+              && (!quotes[0].lock || /No election/.test(quotes[0].lock)))
+          && due.amount === allowance && !due.ended && pensionWhile === 0
+          && ended.ended && ended.reason === 'term' && ended.amount === 0
+          && pension === Math.round(allowance * 0.1),
+        value: quotes[0].costLocal,
+        detail: `the office ladder prices in entry wages exact: council ${quotes[0].costLocal} to stand for ${quotes[0].allowanceLocal} a month, mayor ${quotes[1].costLocal} for ${quotes[1].allowanceLocal}, regional ${quotes[2].costLocal} and national ${quotes[3].costLocal} (modelled); ${country === 'sau' ? 'every seat here is appointed, so every level locks in words' : 'the mayoralty asks elected service first and the council seat is open or waits for its election year'}; a mayor in term draws the allowance exact with no pension beside it, the term ending stops the pay and stamps a pension of a tenth of the allowance exact, so civic office pays by its level and ends with its term` };
+    });
+    probe('stamp-duty-relief-settled', country, 2025, () => {
+      const { S, basket } = adult33(country);
+      const price = Math.round(basket * 120);
+      const first = taxDepth.stampDutyQuote(S, price, country, { firstHome: true });
+      const next = taxDepth.stampDutyQuote(S, price, country, { firstHome: false });
+      const profile = taxDepth.taxProfile(country);
+      /* weak33-on-weak32 landing fix 2026-12-31: legal fees carry
+         the rounding remainder by design (taxDepth stampDutyQuote),
+         so legal is within 1 of its exact share while stamp and the
+         total stay exact; gbr relief is capped, so full waiver only
+         when relief applies at this price. Measured reds bra/gbr/jpn
+         were the remainder/cap, not a charge change. */
+      return { pass: first.native === first.stampNative + first.legalNative
+          && next.native === next.stampNative + next.legalNative
+          && next.native === Math.round(price * (profile.stamp + profile.legal))
+          && next.stampNative === Math.round(price * profile.stamp)
+          && Math.abs(next.legalNative - Math.round(price * profile.legal)) <= 1
+          && first.reliefNative === (first.reliefApplies
+            ? Math.round(next.stampNative * profile.reliefShare) : 0)
+          && first.native <= next.native
+          && (country === 'gbr' && first.reliefApplies
+            ? first.reliefNative === next.stampNative
+              && first.stampNative === 0 : true)
+          && (['egy', 'sau'].includes(country)
+            ? first.reliefNative === 0 && first.native === next.native : true),
+        value: f2(next.native / price * 100),
+        detail: `buying at ${price} splits closing costs into stamp duty ${next.stampNative} and conveyancing ${next.legalNative} at the modelled ${f2(profile.stamp * 100)}% and ${f2(profile.legal * 100)}% exact, adding to ${next.native}; a first home ${first.reliefNative > 0 ? `saves ${first.reliefNative} of stamp duty under the modelled relief and pays ${first.native} in all` : 'gets no relief here and pays the same'}, so local purchase tax is named in its parts and relief never exceeds the duty it waives` };
+    });
+    probe('capital-gains-loss-settled', country, 2025, () => {
+      const { S, basket } = adult33(country);
+      const gain = Math.round(basket * 24);
+      const carry = Math.round(basket * 6);
+      S.money.taxLossCarryLocal = carry;
+      const q = taxDepth.capitalGainsQuote(S, { gainLocal: gain });
+      const main = taxDepth.capitalGainsQuote(S, { gainLocal: gain, mainHome: true });
+      const settled = taxDepth.settleCapitalGain(S, { gainLocal: gain });
+      const carryAfter = S.money.taxLossCarryLocal;
+      const loss = Math.round(basket * 3);
+      taxDepth.settleCapitalGain(S, { gainLocal: -loss });
+      const old = adult33(country, 35, 1975).S;
+      const oldRate = taxDepth.capitalGainsQuote(old, { gainLocal: gain }).rate;
+      return { pass: q.taxableLocal === Math.max(0,
+            gain - q.allowanceLocal - q.lossUsedLocal)
+          && q.lossUsedLocal === Math.min(carry,
+            Math.max(0, gain - q.allowanceLocal))
+          && q.taxLocal === Math.round(q.taxableLocal * q.rate)
+          && settled.taxLocal === q.taxLocal
+          && carryAfter === carry - q.lossUsedLocal
+          && S.money.taxLossCarryLocal === carryAfter + loss
+          && (country === 'egy' ? !main.exempt && main.taxLocal === q.taxLocal
+            : main.exempt && main.taxLocal === 0)
+          && (country === 'sau' ? q.rate === 0 && q.taxLocal === 0 : true)
+          && Math.abs(oldRate - q.rate * 0.8) < 1e-9,
+        value: q.taxLocal,
+        detail: `a gain of ${gain} ${q.allowanceLocal > 0 ? `less a ${q.allowanceLocal} yearly allowance and ` : 'less '}${q.lossUsedLocal} of carried losses leaves ${q.taxableLocal} taxable at the modelled ${f2(q.rate * 100)}%, tax ${q.taxLocal} exact; settling consumes the losses used and a later ${loss} loss carries forward whole; the main home ${country === 'egy' ? 'is not exempt here and pays the same' : 'is exempt and pays nothing'}, and a 1975 gain is taxed at eight tenths of the modern rate, so a gain is taxed once on what is left after allowance and losses` };
+    });
+    probe('tax-return-balance-settled', country, 2025, () => {
+      const { S, basket } = adult33(country);
+      S.year = 2026; S.month = 2;
+      S.money.taxReturnDue = { year: 2025, gig: Math.round(basket * 12),
+        creator: 0, rental: Math.round(basket * 6), business: 0,
+        wage: Math.round(basket * 48), withheld: Math.round(basket),
+        country };
+      const q = taxDepth.taxReturnQuote(S);
+      const c0 = S.money.cash;
+      const filed = taxDepth.fileTaxReturn(S);
+      const again = taxDepth.fileTaxReturn(S);
+      const late = adult33(country).S;
+      late.year = 2026; late.month = 7;
+      late.money.taxReturnDue = { year: 2025, gig: Math.round(basket * 12),
+        creator: 0, rental: 0, business: 0, wage: 0, withheld: 0, country };
+      const lateQ = taxDepth.taxReturnQuote(late);
+      const early = adult33(country).S;
+      early.money.taxReturnDue = { year: 2025, gig: Math.round(basket * 12),
+        creator: 0, rental: 0, business: 0, wage: 0, withheld: 0, country };
+      const ec = early.money.cash;
+      const earlyFiled = taxDepth.fileTaxReturn(early);
+      const gulf = adult33(country).S;
+      gulf.month = 12;
+      taxDepth.recordSelfTaxMonth(gulf, { gigGrossThisMonth: Math.round(basket) });
+      return { pass: q.selfIncome === Math.round(basket * 18)
+          && q.balanceLocal === q.taxDueLocal - q.withheldLocal
+          && q.lateFeeLocal === 0 && q.totalLocal === q.balanceLocal
+          && filed.ok && c0 - S.money.cash === q.totalLocal
+          && !S.money.taxReturnDue && !again.ok
+          && lateQ.lateMonths === 3 && lateQ.lateFeeLocal > 0
+          && lateQ.totalLocal === lateQ.balanceLocal + lateQ.lateFeeLocal
+          && !earlyFiled.ok && early.money.cash === ec
+          && (country === 'sau' ? !gulf.money.taxReturnDue
+            : !!gulf.money.taxReturnDue),
+        value: q.totalLocal,
+        detail: `a year of gig pay and rent totalling ${q.selfIncome} on top of a wage owes ${q.taxDueLocal} modelled tax, less ${q.withheldLocal} already withheld, so filing in February moves ${q.totalLocal} exact and clears the return, filing again refuses, and filing inside the tax year itself refuses free; three months past the April deadline adds a ${lateQ.lateFeeLocal} late penalty to the balance exact, and ${country === 'sau' ? 'no personal return is created here at all' : 'a December settlement creates the return due'}, so self-employed income is reconciled once with withholding credited, never taxed twice` };
+    });
+    probe('donation-relief-settled', country, 2025, () => {
+      const { S, basket } = adult33(country);
+      const amount = Math.round(basket * 2);
+      const q = giving.donationQuote(S, 'food', amount);
+      const c0 = S.money.cash;
+      const donated = giving.donateToCharity(S, 'food', amount);
+      const young = adult33(country, 17).S;
+      const youngQ = giving.donationQuote(young, 'food', amount);
+      const poor = adult33(country).S;
+      poor.money.cash = amount - 1;
+      const poorQ = giving.donationQuote(poor, 'food', amount);
+      const unknown = giving.donationQuote(S, 'banana', amount);
+      return { pass: q.ok && q.relief === Math.round(amount * q.reliefRate)
+          && q.netCost === amount - q.relief
+          && donated.ok && c0 - S.money.cash === q.netCost
+          && giving.ensureGiving(S).totalDonatedLocal === amount
+          && (country === 'sau' ? q.reliefRate === 0 && q.netCost === amount
+            : q.relief > 0)
+          && !youngQ.ok && !poorQ.ok && !unknown.ok,
+        value: q.netCost,
+        detail: `donating ${amount} to food for families ${q.relief > 0 ? `brings ${q.relief} back as modelled ${Math.round(q.reliefRate * 100)}% tax relief, so cash falls by the ${q.netCost} net cost exact` : 'brings no relief here, so cash falls by the whole amount exact'}, the record keeps the full ${amount} given, and age 17, one unit short and an unnamed cause all refuse before any money moves, so giving costs its quoted net and relief never exceeds the gift` };
+    });
+    probe('energy-tariff-switch-settled', country, 2025, () => {
+      const { S } = adult33(country);
+      S.housing.mode = 'rent';
+      const fixed = utilityBills.energyTariffQuote(S, 'fixed');
+      const variable = utilityBills.energyTariffQuote(S, 'variable');
+      const c0 = S.money.cash;
+      const switched = utilityBills.switchEnergyTariff(S, 'fixed');
+      const cashAfterSwitch = S.money.cash;
+      const cooldown = utilityBills.energyTariffQuote(S, 'variable');
+      S.month += 7;
+      const leaving = utilityBills.energyTariffQuote(S, 'variable');
+      const c1 = S.money.cash;
+      const left = utilityBills.switchEnergyTariff(S, 'variable');
+      const rise = adult33(country, 35, 2022).S;
+      rise.housing.mode = 'rent';
+      utilityBills.switchEnergyTariff(rise, 'variable');
+      const young = adult33(country, 17).S;
+      young.housing.mode = 'rent';
+      const youngQ = utilityBills.energyTariffQuote(young, 'fixed');
+      return { pass: fixed.ok && variable.ok
+          && fixed.monthlyLocal === Math.round(fixed.baseMonthlyLocal * 0.95)
+          && variable.monthlyLocal === Math.round(variable.baseMonthlyLocal * 0.92)
+          && switched.ok && cashAfterSwitch === c0 && !cooldown.ok
+          && leaving.exitFeeLocal === Math.round(leaving.baseMonthlyLocal * 0.5)
+          && left.ok && c1 - S.money.cash === leaving.exitFeeLocal
+          && utilityBills.energyTariffFactor(rise)
+            === (country === 'gbr' ? 1.03 : 1.1)
+          && !youngQ.ok,
+        value: fixed.monthlyLocal,
+        detail: `on an ordinary utilities month of ${fixed.baseMonthlyLocal} a fixed tariff quotes ${fixed.monthlyLocal}, 5% under standard exact, and a variable deal ${variable.monthlyLocal}, 8% under; switching is free, switching again inside six months locks so deals cannot be farmed, and leaving the fixed deal early after the cooldown charges the ${leaving.exitFeeLocal} exit fee, half a utilities month exact; in the 2022 price-rise year the variable deal runs ${country === 'gbr' ? '3% over standard under the modelled price cap' : '10% over standard'}, and age 17 holds no energy account, so home energy is a factor on the real bill, never a second bill` };
+    });
+    probe('planning-neighbours-settled', country, 2025, () => {
+      const { S, basket } = adult33(country);
+      const base = Math.round(basket * 120);
+      const rec = { id: 'probe_plot', name: 'Probe Plot', country,
+        city: S.city, district: 'Probe District' };
+      const careful = plotNeighbours.neighbourWorksQuote(S, rec,
+        { kind: 'build', months: 11, plan: 'careful', basePlayer: base, floors: 5 });
+      const normal = plotNeighbours.neighbourWorksQuote(S, rec,
+        { kind: 'build', months: 11, plan: 'normal', basePlayer: base, floors: 5 });
+      const rushed = plotNeighbours.neighbourWorksQuote(S, rec,
+        { kind: 'build', months: 11, plan: 'rushed', basePlayer: base, floors: 5 });
+      S.housing.lands = [{ id: 'probe_land', name: 'Probe Land', country,
+        city: S.city, district: 'Probe District' }];
+      plotNeighbours.startNeighbourWorks(S, S.housing.lands[0], normal);
+      const landRec = S.housing.lands[0].neighbours;
+      landRec.pending = { name: careful.neighbours[0].name };
+      const c0 = S.money.cash;
+      const paid = plotNeighbours.resolveNeighbourComplaint(S, 'probe_land', 'pay');
+      landRec.pending = { name: careful.neighbours[0].name };
+      const c1 = S.money.cash;
+      const fixed = plotNeighbours.resolveNeighbourComplaint(S, 'probe_land', 'fix');
+      const none = plotNeighbours.resolveNeighbourComplaint(S, 'probe_land', 'pay');
+      return { pass: careful.neighbours.length === 2
+          && careful.upfrontPlayer === Math.round(base * 0.01)
+          && normal.upfrontPlayer === 0 && rushed.upfrontPlayer === 0
+          && careful.chanceMonthly < normal.chanceMonthly
+          && normal.chanceMonthly < rushed.chanceMonthly
+          && rushed.chanceMonthly <= 0.85
+          && normal.courtCompensationPlayer === normal.compensationPlayer * 3
+          && Math.abs(normal.expectedComplaints
+            - normal.chanceMonthly * 11) <= 0.01
+          && paid.ok && c0 - c1 === normal.compensationPlayer
+          && fixed.ok && c1 - S.money.cash === Math.round(normal.compensationPlayer / 2)
+          && !none.ok,
+        value: normal.compensationPlayer,
+        detail: `building beside ${careful.neighbours.map(n => n.name).join(' and ')} for eleven months: careful work costs ${careful.upfrontPlayer} up front, 1% of the ${base} works exact, and cuts the complaint chance to ${Math.round(careful.chanceMonthly * 100)}% a month against ${Math.round(normal.chanceMonthly * 100)}% normal and ${Math.round(rushed.chanceMonthly * 100)}% rushed (modelled, capped); a complaint pays ${normal.compensationPlayer} exact or half for screens and cleaning, court three times that, and answering a complaint that is not waiting refuses, so planning how the work is done prices the neighbours into the build` };
+    });
+    probe('tenancy-deposit-split-settled', country, 2025, () => {
+      const { S, basket } = adult33(country);
+      S.housing.mode = 'rent'; S.housing.currentHomeId = 'probe_home';
+      const deposit = Math.round(basket * 2);
+      const arrears = Math.round(deposit * 0.3);
+      const damage = Math.round(deposit * 0.2);
+      S.housing.playerLease = { id: 'probe_lease', status: 'active',
+        homeId: 'probe_home', country, deposit, rentArrears: arrears,
+        damage: [{ id: 'd1', label: 'Broken door', cost: damage,
+          playerCaused: true, recorded: true, status: 'open' }],
+        landlord: 'Probe Landlord' };
+      const preview = playerTenancy.playerLeaseRefundPreview(S);
+      const c0 = S.money.cash;
+      const closed = playerTenancy.closePlayerLease(S);
+      const excess = adult33(country).S;
+      excess.housing.mode = 'rent'; excess.housing.currentHomeId = 'probe_home';
+      excess.housing.playerLease = { id: 'probe_lease2', status: 'active',
+        homeId: 'probe_home', country, deposit,
+        rentArrears: deposit, landlord: 'Probe Landlord',
+        damage: [{ id: 'd1', label: 'Broken door', cost: damage,
+          playerCaused: true, recorded: true, status: 'open' }] };
+      const loansBefore = excess.money.loans.length;
+      const closedExcess = playerTenancy.closePlayerLease(excess);
+      const repair = adult33(country).S;
+      repair.housing.mode = 'rent'; repair.housing.currentHomeId = 'probe_home';
+      repair.housing.playerLease = { id: 'probe_lease3', status: 'active',
+        homeId: 'probe_home', country, deposit, rentArrears: arrears,
+        damage: [{ id: 'd1', label: 'Broken door', cost: damage,
+          playerCaused: true, recorded: true, status: 'open' }],
+        landlord: 'Probe Landlord' };
+      const rc = repair.money.cash;
+      const repaired = playerTenancy.repairPlayerRentalDamage(repair, 'd1');
+      const paidArrears = playerTenancy.payPlayerRentArrears(repair);
+      return { pass: preview.depositHeldLocal === deposit
+          && preview.arrearsDeducted === arrears
+          && preview.damageDeducted === damage
+          && preview.refundedLocal === deposit - arrears - damage
+          && closed.ok && S.money.cash - c0 === preview.refundedLocal
+          && closedExcess.refundedLocal === 0
+          && excess.money.loans.length === loansBefore + 1
+          && excess.money.loans[excess.money.loans.length - 1].balance === damage
+          && repaired.ok && paidArrears.ok
+          && rc - repair.money.cash === damage + arrears
+          && playerTenancy.playerLeaseRefundPreview(repair).refundedLocal === deposit,
+        value: preview.refundedLocal,
+        detail: `a deposit of ${deposit} with ${arrears} rent arrears and ${damage} recorded damage previews and refunds ${preview.refundedLocal} exact, arrears taken before damage; arrears eating the whole deposit leaves the ${damage} damage as a named loan of exactly that balance, never vanished; repairing the damage and paying the arrears charges each exact and restores the full deposit refund, so tenancy money is split once and every part is named` };
+    });
+    probe('equity-family-share-settled', country, 2025, () => {
+      const { S, basket } = adult33(country);
+      kid33(S, 30, 'probe_sib');
+      S.relations.childIds = [];
+      S.relations.siblingIds = ['probe_sib'];
+      S.people.probe_sib.career.savingsLocal = basket * 1000;
+      const biz = { id: 'probe_biz', name: 'Probe Co', country,
+        figuresCurrency: country, equityOwned: 100, dead: false,
+        retainedCash: Math.round(basket * 10), familyCoOwners: [] };
+      S.career.businesses = [biz];
+      const q10 = companyOwnership.familyShareQuote(S, biz, 'probe_sib', 10);
+      const c0 = S.money.cash;
+      const sold = companyOwnership.familyShareAction(S, biz, 'sell', 'probe_sib', 10, q10.amount);
+      const c1 = S.money.cash;
+      const q5 = companyOwnership.familyShareQuote(S, biz, 'probe_sib', 5);
+      const bought = companyOwnership.familyShareAction(S, biz, 'buy', 'probe_sib', 5, q5.amount);
+      const giftTooMuch = companyOwnership.familyShareAction(S, biz, 'gift',
+        'probe_sib', 71,
+        companyOwnership.familyShareQuote(S, biz, 'probe_sib', 71).amount);
+      const pool = biz.retainedCash;
+      const c2 = S.money.cash;
+      const council = companyOwnership.familyCouncil(S, biz, 'distribute');
+      const split = biz.lastCouncilDistribution;
+      return { pass: q10.bookAmount === Math.round(q10.value * 0.1)
+          && sold.ok && c1 - c0 === q10.amount
+          && q5.bookAmount === Math.round(q5.value * 0.05)
+          && bought.ok && c1 - c2 === q5.amount
+          && biz.equityOwned === 95
+          && biz.familyCoOwners[0].equityPercent === 5
+          && !giftTooMuch.ok && biz.equityOwned === 95
+          && council.ok && split.pool === pool
+          && split.founder + split.other + split.external === pool
+          && biz.retainedCash === split.external
+          && S.money.cash - c2 === split.founder,
+        value: q10.amount,
+        detail: `a company worth ${q10.value} net of debt sells a 10% family stake for ${q10.amount}, a tenth of the value exact, paid from the relative's own savings; buying 5% back charges its quoted ${q5.amount} exact leaving the founder at 95% and the relative at 5%, gifting past the 25% founder floor refuses, and the council distributing the ${pool} retained pool splits it founder ${split.founder}, family ${split.other} and outside ${split.external} back to the pool exact, so equity moves by stake and no share of the pool vanishes` };
     });
   }
   return probes;
