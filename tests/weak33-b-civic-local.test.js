@@ -14,6 +14,8 @@ const cl = await import('../src/systems/civicLocal.js');
 const cv = await import('../src/systems/civicLife.js');
 const views = await import('../src/ui/views.js');
 const ins = await import('../src/systems/insuranceCompletion.js');
+const econEng = await import('../src/systems/economyEngine.js');
+const tm = await import('../src/systems/transportMobility.js');
 import { readFileSync } from 'node:fs';
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
@@ -535,11 +537,50 @@ const home = (S, over = {}) => {
   assert.equal(S.journal.some(j => j.text ===
     'Your disability benefit for lung cancer has ended in 2026: the recorded condition no longer stops you working.'),
     true, 'the ended line names the condition and the year');
+  /* Registration lapse, behaviour both directions: a car paid to
+     2020, driven three years unrenewed, earns exactly one notice
+     carrying the lapse year and figure; the amount owed accrues
+     year on year instead of the notice repeating; renewing then
+     lapsing again is a new episode with its own single notice. */
+  const reg = mk('gbr', { year: 2026, month: 1, age: 36 });
+  reg.housing.mode = 'rent';
+  reg.drivingLicence = { valid: true, issuedYear: 2020, expiresYear: 2040, country: 'gbr' };
+  reg.cars = [{ id: 'c1', name: 'Test Car', country: 'gbr', class: 'mid',
+    boughtYear: 2020, manufYear: 2020, condition: 90, monthlyUpkeep: 100,
+    ledger: { price: 10000, fuel: 0, upkeep: 0, months: 0 },
+    registration: { totalPaid: 200, renewals: 0, paidYear: 2020 } }];
+  const notices = () => reg.journal.filter(j =>
+    j.text.startsWith('The registration on your Test Car lapsed after'));
+  const owed = [];
+  for (let y = 2026; y <= 2028; y++) {
+    reg.year = y;
+    const q = tm.registrationRenewalQuote(reg, reg.cars[0]);
+    owed.push([q.backYears, q.totalDue]);
+    for (let m = 1; m <= 12; m++) { reg.month = m; econEng.settleHouseholdMonth(reg); }
+  }
+  assert.deepEqual(owed, [[5, 1200], [6, 1435], [7, 1680]],
+    'the amount owed accrues year on year: this year plus 5, then 6, then 7 missed years');
+  assert.equal(notices().length, 1,
+    'three years unrenewed earn exactly one lapse notice, not one a year');
+  assert.equal(notices()[0].text,
+    'The registration on your Test Car lapsed after 2020. Renew it on the Cars screen for 1,200 GBP, this year and the 5 missed years at 200 GBP a year (modelled figure); driving on it risks a checkpoint fine of twice the yearly renewal.',
+    'the single notice carries the lapse year and the figure');
+  assert.equal(reg.journal.some(j => j.text ===
+    'Traffic checkpoint: fined 410 GBP — the registration on your Test Car has lapsed. Renew it on the Cars screen.'),
+    true, 'the checkpoint fine lands as its own escalating consequence, twice the 205 GBP renewal');
+  const renewed = econEng.renewCarRegistration(reg, 'c1');
+  assert.equal(renewed.ok, true, 'renewing after the lapse succeeds');
+  assert.equal(reg.cars[0].registration.paidYear, 2028, 'the renewal covers 2028');
+  for (let y = 2029; y <= 2031; y++) {
+    reg.year = y;
+    for (let m = 1; m <= 12; m++) { reg.month = m; econEng.settleHouseholdMonth(reg); }
+  }
+  assert.equal(notices().length, 2,
+    'a fresh lapse after renewal is a new episode and earns exactly one more notice');
+  assert.equal(notices().filter(j => j.text ===
+    'The registration on your Test Car lapsed after 2028. Renew it on the Cars screen for 440 GBP, this year and the 1 missed year at 220 GBP a year (modelled figure); driving on it risks a checkpoint fine of twice the yearly renewal.').length,
+    1, 'the second episode notice carries its own lapse year and figure, once');
   const econ = readFileSync(new URL('../src/systems/economyEngine.js', import.meta.url), 'utf8');
-  assert.equal(econ.includes('lapseNoticeForPaidYear !== lapseKey'), true,
-    'one registration lapse notice per episode, not per year');
-  assert.equal(econ.includes('lapseNoticeYear !== S.year'), false,
-    'the yearly reprint is gone');
   assert.equal(econ.includes('PREP_SHORTFALL_CLOSE_MONTHS = 6'), true,
     'six consecutive unfunded preparation months winds the company down');
   assert.equal(econ.includes('prepShortfallMonths'), true,
