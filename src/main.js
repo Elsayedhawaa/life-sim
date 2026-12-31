@@ -58,6 +58,7 @@ import { startFamilyLeave, endFamilyLeave, restoreFullTime, claimChildBenefit } 
 import { startSecondJob, quitSecondJob, askSecondJobConsent, startSabbatical, endSabbatical, startDownshift, restoreFullTimeHours } from './systems/workPatterns.js'; /* Weak30-C */
 import { enterAcademy, seekContract, signContract, declineOffer, setTrainingLoad, setDopingStance, retireFromSport, startPostCareer, normalizeProSport } from './systems/proSport.js'; /* Weak31-C */
 import { resolvePendingOffence, setZoneMode, payZoneArrears, takeInspection, payInspectionRepair, assessWriteOff, settleWriteOff } from './systems/drivingEnforcement.js'; /* Weak32-D */
+import { acceptGrant, exerciseOptions, sellShares, joinSharePlan, withdrawSharePlan, sellToEmployeeTrust, foundSocialEnterprise, becomeTrustee, resignTrustee, joinCooperative, leaveCooperative } from './systems/equityOwnership.js'; /* Weak33-D */
 import { joinUnion, leaveUnion, callStrike, fileTribunalClaim, challengeNonCompete, buyOutNonCompete, requestRemoteWork, endRemoteWork, workFromAbroad, demandWages } from './systems/workplaceRights.js';
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
@@ -396,10 +397,13 @@ import { applyDebtRelief, buyTravelInsurance, settleFlightDisruption, debtRelief
 import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
 import { careFundingAction } from './systems/careFunding.js'; /* Weak31-B */
 import { redressAction } from './systems/redress.js'; /* Weak32-B */
+import { civicLocalAction } from './systems/civicLocal.js'; /* Weak33-B */
 import { ipAction } from './systems/intellectualProperty.js'; /* Weak28-A */
 import { taxAction } from './systems/taxDepth.js'; /* Weak29-A */
 import { tenureAction } from './systems/propertyTenure.js'; /* Weak30-D */
 import { homeLeisureAction } from './systems/homeLeisure.js'; /* Weak32-A */
+import { youthPathwaysAction } from './systems/youthPathways.js'; /* Weak33-A */
+import { homeRetrofitAction } from './systems/homeRetrofit.js'; /* Weak33-C */
 import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { digitalAction } from './systems/digitalLife.js'; /* Weak32-C */
@@ -2329,6 +2333,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'civic-local') {
+      handleActionResult(civicLocalAction(S, btn.dataset.kind, btn.dataset.id, { leaning: btn.dataset.id, tier: btn.dataset.id, level: btn.dataset.id, ground: btn.dataset.ground }));
+      return;
+    }
+
     if (action === 'redress') {
       handleActionResult(redressAction(S, btn.dataset.kind, btn.dataset.id, { route: btn.dataset.route, stance: btn.dataset.stance }));
       return;
@@ -2356,6 +2365,15 @@ if (typeof document !== 'undefined') {
 
     if (action === 'home-leisure') {
       handleActionResult(homeLeisureAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
+    if (action === 'youth') {
+      handleActionResult(youthPathwaysAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+    if (action === 'home-retrofit') {
+      handleActionResult(homeRetrofitAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
     }
 
@@ -3635,6 +3653,55 @@ if (typeof document !== 'undefined') {
       handleActionResult(btn.dataset.kind === 'assess'
         ? assessWriteOff(S, btn.dataset.id)
         : settleWriteOff(S, btn.dataset.id, btn.dataset.kind));
+      return;
+    }
+
+    if (action === 'equity-grant') { /* Weak33-D */
+      handleActionResult(acceptGrant(S));
+      return;
+    }
+    if (action === 'equity-exercise') {
+      handleActionResult(exerciseOptions(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'equity-sell') {
+      handleActionResult(sellShares(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'equity-plan-join') {
+      handleActionResult(joinSharePlan(S));
+      return;
+    }
+    if (action === 'equity-plan-withdraw') {
+      handleActionResult(withdrawSharePlan(S));
+      return;
+    }
+    if (action === 'equity-eot-sell') {
+      handleActionResult(sellToEmployeeTrust(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'equity-eot-stay') {
+      handleActionResult(sellToEmployeeTrust(S, btn.dataset.id, { stayManager: true }));
+      return;
+    }
+    if (action === 'equity-social-found') {
+      handleActionResult(foundSocialEnterprise(S));
+      return;
+    }
+    if (action === 'equity-trustee-join') {
+      handleActionResult(becomeTrustee(S));
+      return;
+    }
+    if (action === 'equity-trustee-resign') {
+      handleActionResult(resignTrustee(S));
+      return;
+    }
+    if (action === 'equity-coop-join') {
+      handleActionResult(joinCooperative(S));
+      return;
+    }
+    if (action === 'equity-coop-leave') {
+      handleActionResult(leaveCooperative(S));
       return;
     }
 
