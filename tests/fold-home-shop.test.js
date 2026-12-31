@@ -103,7 +103,8 @@ function play(country, birth, tier, seed, stopYear) {
     'sticky tax total and no-cover count stay on the open page');
   for (const head of ['1. How finished the inside is', '3. Improvements to the house',
     '4. Outside walls and stone', '5. Change what a room is for',
-    '6. Build an extra wing', 'Staff for this home', 'Rental leases']) {
+    '6. Build an extra wing', 'Staff for this home', 'Rental leases',
+    'Retrofit, planning, deposit protection and landlord licensing']) {
     ok(vis.includes(head), `fold head on the open page: ${head}`);
   }
   /* weak30-on-main repin 2026-12-30: 1,083 words / 27 buttons
@@ -116,7 +117,7 @@ function play(country, birth, tier, seed, stopYear) {
      truth, lift/facade major-works quotes with vote buttons, noise
      line — +175 words / +4 buttons over the 908 / 23 this fixture
      measured on main 91bbc8bd. */
-  ok(visibleWords(html) < 1101 /* weak32-on-weak31 repin 2026-12-30: 1094 words / 27 buttons measured, home-leisure fold head in, ceiling just above measured */ && visibleButtons(html) < 28,
+  ok(visibleWords(html) < 1943 /* weak33-on-weak32 repin 2026-12-31: 1936 words / 39 buttons measured, weak33-C retrofit/planning/deposit/licensing card open on the page (+842 words / +12 buttons over weak32 1094/27), ceilings just above measured */ && visibleButtons(html) < 40,
     `my home opens shorter: ${visibleWords(html)} visible words, ${visibleButtons(html)} buttons (was about 1,255 and 62)`);
   uniquePanels(html, 'my home');
   ok(!/\b1 (destinations|homes|rooms|items)\b/.test(vis), 'no singular-count slips on my home');

@@ -82,11 +82,12 @@ function building(S) {
      banning the word, so any new occurrence elsewhere still fails. */
   ok(html.includes('My building in Nasr City is a freehold building (you own the building) (modelled): there is no leasehold here, so no lease runs down and no ground rent is paid; the owners union sets the building charges for 8 flats.'),
     'tenure card exact modelled sentence on My Home screen');
-  /* weak32-on-weak31 repin 2026-12-30: measured 20 on this fixture
-     (5 weak30 tenure + 15 weak32-A home-leisure card, folded); the
-     labels are honesty marks and stay, exact count pinned. */
-  ok((html.match(/\(modelled\)/g) || []).length === 20,
-    'exactly 20 (modelled) honesty labels (5 weak30 tenure + 15 weak32 home-leisure)');
+  /* weak33-on-weak32 repin 2026-12-31: measured 50 on this fixture
+     (5 weak30 tenure + 15 weak32-A home-leisure card, folded, + 30
+     weak33-C retrofit/planning/deposit/licensing card); the labels
+     are honesty marks and stay, exact count pinned. */
+  ok((html.match(/\(modelled\)/g) || []).length === 50,
+    'exactly 50 (modelled) honesty labels (5 weak30 tenure + 15 weak32 home-leisure + 30 weak33 retrofit)');
   ok(!html.includes('Build an extra wing') && !html.includes('Outside walls and stone'),
     'no house-only choices inside a flat');
   ok(b.units.length === 8, 'building still holds every flat and shop');

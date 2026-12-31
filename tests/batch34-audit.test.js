@@ -195,7 +195,12 @@ function life(country, year, age, cash, tier = 'rich', gender = 'f') {
   const html = renderEducationTabHtml(S, {});
   const vis = strip(visibleHtml(html));
   ok(vis.includes('Public Cairo University about 2,000 EGP to about 6,000 EGP/yr budget Programmes 14 programmes')
-    && vis.includes('More universities (8) tap to open Scholarships')
+    && vis.includes('More universities (8) tap to open')
+    && vis.includes('Youth pathways') && vis.includes('Scholarships')
+    /* weak33-on-weak32 repin 2026-12-31: the weak33-A Youth pathways
+       card now sits between the More-universities fold and the
+       Scholarships head, so the two heads are pinned separately;
+       every university and the Scholarships fold stay on the page */
     && count(html, /edu-university-name/g) === 18
     && !vis.includes('Effort:'),
     `universities fold past ten, ranges about: ${visibleWords(html)} visible words on main shape`);
