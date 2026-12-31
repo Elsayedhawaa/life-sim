@@ -119,6 +119,8 @@ export function ensureRedress(S) {
   r.disputes = r.disputes.filter(d => d && typeof d === 'object' && d.id && d.kind && num(d.stakeLocal) > 0).slice(-20);
   r.filings = r.filings.filter(f => Number.isFinite(Number(f))).map(Number).slice(-20);
   r.totalRecoveredLocal = round(num(r.totalRecoveredLocal));
+  if (!r.disputeJournalSaid || typeof r.disputeJournalSaid !== 'object' || Array.isArray(r.disputeJournalSaid))
+    r.disputeJournalSaid = {};
   return r;
 }
 const adultGate = S => {
@@ -484,7 +486,13 @@ export function recordDispute(S, kind, stakeLocal, opts = {}) {
   };
   r.disputes.push(d);
   r.lastDisputeAbs = now;
-  recordJournal(S, `A ${spec.label.toLowerCase()} is open: ${money(S, stake)} is at stake over ${d.matter}, owed by ${d.otherName}. Mediation splits its fee and compromises; court prices the full stake against fees, a wait and the risk of paying the other side\u2019s costs (modelled). Doing nothing lets it sour.`, 'life');
+  /* A dispute kind can open more than three times in one life and
+     every opening wrote the same sentence (journal census, weak33
+     stream shift: family dispute x4-x5 open and soured). The
+     dispute, its card and its roads land every time; each journal
+     saying is capped at three per kind, as the fraud line was. */
+  r.disputeJournalSaid[`open:${kind}`] = (Number(r.disputeJournalSaid[`open:${kind}`]) || 0) + 1;
+  if (r.disputeJournalSaid[`open:${kind}`] <= 3) recordJournal(S, `A ${spec.label.toLowerCase()} is open: ${money(S, stake)} is at stake over ${d.matter}, owed by ${d.otherName}. Mediation splits its fee and compromises; court prices the full stake against fees, a wait and the risk of paying the other side\u2019s costs (modelled). Doing nothing lets it sour.`, 'life');
   return d;
 }
 function mediationTerms(S, d) {
@@ -693,7 +701,8 @@ function tickDisputes(S, r, now) {
     } else if (['open', 'mediation_failed'].includes(d.status) && now - d.atAbs > 12) {
       d.status = 'soured';
       if (S.player?.vitals) S.player.vitals.stress = clamp(S.player.vitals.stress + 4, 0, 100);
-      recordJournal(S, `The ${DISPUTE_KINDS[d.kind].label.toLowerCase()} over ${d.matter} sat for a year and soured. The ${money(S, d.stakeLocal)} is given up and the relationship with ${d.otherName} is colder for it (modelled).`, 'life');
+      r.disputeJournalSaid[`soured:${d.kind}`] = (Number(r.disputeJournalSaid[`soured:${d.kind}`]) || 0) + 1;
+      if (r.disputeJournalSaid[`soured:${d.kind}`] <= 3) recordJournal(S, `The ${DISPUTE_KINDS[d.kind].label.toLowerCase()} over ${d.matter} sat for a year and soured. The ${money(S, d.stakeLocal)} is given up and the relationship with ${d.otherName} is colder for it (modelled).`, 'life');
     }
   }
 }

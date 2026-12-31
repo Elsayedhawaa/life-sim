@@ -128,6 +128,13 @@ export function ensureLearning(S, who) {
     const key = who === 'player' ? `player:${S.seed ?? 0}` : `child:${S.seed ?? 0}:${who.id}`;
     L.latent = latentNeedsFor(key);
   }
+  /* Weak33-E old-save repair: a string needs, plan, assessment or
+     transition record crashed the children tab; each loads as the
+     absent record every reader already handles. */
+  if (L.needs != null && !Array.isArray(L.needs)) L.needs = null;
+  if (L.plan != null && typeof L.plan !== 'object') L.plan = null;
+  if (L.assessment != null && typeof L.assessment !== 'object') L.assessment = null;
+  if (L.transition != null && typeof L.transition !== 'object') L.transition = null;
   L.needs ??= null;            /* recorded needs after assessment, [] = none found */
   L.assessment ??= null;       /* { route, readyPeriod, fee } while waiting */
   L.assessedYear ??= null;

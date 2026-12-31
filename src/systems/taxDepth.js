@@ -276,7 +276,11 @@ export function recordSelfTaxMonth(S, summary) {
 }
 export function taxReturnQuote(S) {
   const due = S?.money?.taxReturnDue;
-  if (!due) return null;
+  /* Weak33-E old-save repair: a string or bare return record
+     rendered its missing year and amounts as undefined and NaN on
+     the Finance tab; it loads as no return due. */
+  if (!due || typeof due !== 'object' || !Number.isFinite(Number(due.year)))
+    return null;
   const selfIncome = Math.max(0, round(due.gig + due.creator + due.rental + due.business));
   const taxOn = amt => amt > 0
     ? computeMonthlyNetPay(amt, due.country || S.country, due.year, true, null, { profitTax: true }).incomeTax : 0;
