@@ -24,6 +24,7 @@ import{egyPriceFor,egyPriceForYear,egyPriceEgp,egyPriceLabel,EGY_CURRENT_LIST_YE
 import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import { parkingMonthlyQuote, transportPassActive, transportPassMonthly, transportRideMonthly } from '../systems/transportMobility.js'; /* weak20-B */
+import { renderDrivingEnforcementHtml } from '../systems/drivingEnforcement.js'; /* Weak32-D */
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
 import{renderCompliance}from'../systems/companyCompliance.js';
@@ -187,6 +188,7 @@ import { GIVING_CAUSES, donationQuote, foundationQuote, foundationAddQuote, volu
 import { housingDistressSummary, sharedOwnershipQuote, mortgageForbearanceQuote } from '../systems/housingDistress.js';
 import { debtReliefTravelSummary } from '../systems/debtReliefTravel.js';
 import { consumerSummary, warrantyClaimQuote, paidRepairQuote, coolingOffReturnQuote, chargebackQuote, recoveryQuote, freezeQuote, PROTECTION, protectionQuote, warrantyKindForCategory, warrantyMonthsFor, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote } from '../systems/consumerRights.js';
+import { digitalSummary, privacyRequestQuote, breachMonitoringQuote, breachCompensationQuote, familyCodeQuote, deepfakeTakedownQuote, IAP_PRODUCTS, iapQuote, SPEND_CAP_TIERS_USD, DEPOSIT_LIMIT_TIERS_USD, EXCLUSION_TERMS, selfExclusionQuote, breachExclusionQuote, returnFromExclusionQuote, childRefundQuote, PRIVACY_KINDS } from '../systems/digitalLife.js'; /* Weak32-C */
 import { FUNERAL_TIERS, CARE_WISHES, funeralQuote, prepaidPlanQuote, cancelPrepaidPlanQuote, gravePlotQuote, advanceDirectiveQuote, arrangeFuneralQuote, bereavementLeaveQuote, funeralWishesSummary } from '../systems/funeralWishes.js';
 import {
   PROFESSIONAL_LICENSES,
@@ -215,9 +217,11 @@ import { workplaceRightsStanding } from '../systems/workplaceRights.js';
 import { standingStatus } from '../systems/professionalStanding.js';
 import { renderPreventiveHtml } from '../systems/preventiveHealth.js'; /* Weak27-D */
 import { renderCareFundingHtml } from '../systems/careFunding.js'; /* Weak31-B */
+import { renderRedressHtml } from '../systems/redress.js'; /* Weak32-B */
 import { renderIpHtml } from '../systems/intellectualProperty.js'; /* Weak28-A */
 import { renderTaxHtml } from '../systems/taxDepth.js'; /* Weak29-A */
 import { renderTenureHtml } from '../systems/propertyTenure.js'; /* Weak30-D */
+import { renderHomeLeisureHtml } from '../systems/homeLeisure.js'; /* Weak32-A */
 import { renderChildLearningHtml, renderPlayerLearningHtml } from '../systems/learningSupport.js'; /* Weak28-C */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted, asylumQuote, asylumAppealQuote, voluntaryDepartureQuote, banAppealQuote, travelDocumentQuote, familyReunificationQuote } from '../systems/visaMigrationEngine.js';
@@ -384,6 +388,9 @@ import { renderRoomDetailCardHtml } from './roomDetailCard.js';
 
 import { workTitleWord, careerStatusWord } from './careerStatusWord.js';
 export { workTitleWord, careerStatusWord };
+
+import { loanCapacityLocal, affordableFundsLocal } from './loanCapacity.js';
+export { loanCapacityLocal, affordableFundsLocal };
 
 /* Weak8-E UI sweep: a finished life reads every tab, it does not act
    in it. Finance already disabled its controls after death; the
@@ -4754,6 +4761,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
     ` : ''}
 
     ${isMinor ? '' : renderTenureHtml(S, esc)}
+    ${isMinor ? '' : renderHomeLeisureHtml(S, esc)}
     ${/* v2.15 W1, landlord cards (named tenants, deposits, leases,
       damage, market) live under the portfolio, same tab, no new tab. */ renderLandlordSectionHtml(S)}
 
@@ -4839,29 +4847,6 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
    unlocks the buy), view-cheaper (only what the player can afford) and
    compare (two listings side by side). */
 
-/* What the player could borrow on top of cash + savings. The Banks tab
-   offers personal loans up to 18× the monthly basket (Express 3×,
-   Standard 8×, Executive 18×), so loan capacity here is the Executive
-   18× figure less any loan balances already owed — and 0 when the
-   player could not be approved at all, mirroring takePersonalLoan's
-   gates (21+, credit score 560+, not bankrupt, fewer than 2 loans). */
-export function loanCapacityLocal(S) {
-  if (!S || !S.money) return 0;
-  if ((S.player?.age || 0) < 21) return 0;
-  if (creditScore(S) < 560) return 0;
-  if (S.year <= (S.money.bankruptUntilYear || 0)) return 0;
-  if ((S.money.loans || []).length >= 2) return 0;
-  const cObj = getCountry(S.country);
-  const top = eraLocalCost((cObj.monthlyBasket2026?.rentStandard || 0) * 18, S.country, S.year);
-  const owed = (S.money.loans || []).reduce((a, l) => a + (l.balance || 0), 0);
-  return Math.max(0, Math.round(top - owed));
-}
-
-/* Everything the player could put toward a home today: cash + savings +
-   loan capacity. This is what "view cheaper" filters on. */
-export function affordableFundsLocal(S) {
-  return liquidFundsLocal(S) + loanCapacityLocal(S);
-}
 
 /* The price a Compounds row shows, factored out so the row, the
    view-cheaper filter and the compare table all use the same numbers.
@@ -6048,6 +6033,8 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       </details>
       ${renderGivingCardHtml(S, cObj)}
       ${renderConsumerCardHtml(S, cObj)}
+      ${renderRedressHtml(S, esc)}
+      ${renderDigitalLifeHtml(S)}
       ${renderFuneralWishesCardHtml(S)}
     ` : ''}
   `);
@@ -6546,6 +6533,105 @@ function renderConsumerCardHtml(S, cObj) {
       </details>`;
 }
 
+/* Weak32-C: digital life read back whole — privacy rights, data
+   breaches, cloned-voice impersonation, in-game purchases and
+   gambling self-exclusion — every button priced by the same quote
+   the charge uses (digitalLife). Modelled figures say so, and era
+   or country locks print their sentence instead of a live button. */
+function renderDigitalLifeHtml(S) {
+  const sum = digitalSummary(S);
+  const money = n => esc(formatMoney(n, S.country));
+  const firmRows = sum.firms.map(f => {
+    const btns = Object.keys(PRIVACY_KINDS).map(kind => {
+      const q = privacyRequestQuote(S, kind, f.id);
+      return `<button class="btn btn-sm" data-action="digital" data-sub="privacy" data-id="${f.id}" data-arg="${kind}" ${q.ok ? '' : 'disabled'}>${esc(PRIVACY_KINDS[kind].label)}${q.ok && q.chargeLocal ? ` · ${money(q.chargeLocal)}` : q.ok ? ' · free' : ''}</button>${q.ok ? '' : lockReason(`No ${kind} request here`, esc(q.lock))}`;
+    }).join('');
+    return `<div class="item-row"><div class="item-row-main"><strong>${esc(f.label[0].toUpperCase() + f.label.slice(1))}</strong><span>Holds ${esc(f.holds)} (modelled).${sum.erasedFirms[f.id] ? ' You already had what could be erased erased.' : ''}</span></div><div class="ui-cluster">${btns}</div></div>`;
+  }).join('');
+  const breachRows = sum.breaches.map(b => {
+    const mq = breachMonitoringQuote(S, b.id);
+    const cq = breachCompensationQuote(S, b.id);
+    return `<div class="item-row"><div class="item-row-main"><strong>Data breach: ${esc(b.firmLabel)}</strong><span>Exposed: ${esc(b.exposed)} (modelled).${b.fraudLossLocal ? ` Fraud from it took ${money(b.fraudLossLocal)}.` : b.fraudBlocked ? ' A fraud attempt from it was stopped.' : ''}${b.compensation ? (b.compensation.paid ? ` Compensation of ${money(b.compensation.payoutLocal)} was paid.` : ` Compensation of about ${money(b.compensation.payoutLocal)} is claimed and waiting.`) : ''}</span></div>
+      <button class="btn btn-sm" data-action="digital" data-sub="breach-monitoring" data-id="${b.id}" ${mq.ok ? '' : 'disabled'}>${mq.chargeLocal ? `Buy 12 months monitoring · ${money(mq.chargeLocal)} (modelled)` : 'Take free 12 months monitoring (modelled)'}</button>
+      ${mq.ok ? '' : lockReason('No monitoring to take', esc(mq.lock))}
+      <button class="btn btn-sm" data-action="digital" data-sub="breach-compensation" data-id="${b.id}" ${cq.ok ? '' : 'disabled'}>Claim compensation · about ${money(cq.payoutLocal)} back, ${money(cq.chargeLocal)} paperwork (modelled)</button>
+      ${cq.ok ? '' : lockReason('No compensation claim', esc(cq.lock))}</div>`;
+  }).join('');
+  const cloneRows = sum.deepfakes.map(x => {
+    const tq = deepfakeTakedownQuote(S, x.id);
+    const label = x.kind === 'voice_clone' ? 'Cloned voice asking for money' : x.kind === 'fake_endorsement' ? 'Fake endorsement video of you' : 'Fake video call from your boss';
+    return `<div class="item-row"><div class="item-row-main"><strong>${label}</strong><span>${x.blockedByCode ? 'Stopped by your family code word; nothing was sent (modelled).' : x.status === 'resolved' ? 'Taken down by the platform (modelled).' : `${x.lossLocal ? `${money(x.lossLocal)} was sent. ` : ''}${x.reputationLost ? 'Your reputation took the hit. ' : ''}${x.takedownDueAbs ? 'Takedown reported and waiting.' : 'Not yet reported.'} (modelled)`}</span></div>
+      <button class="btn btn-sm" data-action="digital" data-sub="deepfake-report" data-id="${x.id}" ${tq.ok ? '' : 'disabled'}>Report for takedown · free, about ${tq.waitMonths} month${tq.waitMonths === 1 ? '' : 's'} (modelled)</button>
+      ${tq.ok ? '' : lockReason('No takedown to file', esc(tq.lock))}
+      <button class="btn btn-sm" data-action="digital" data-sub="deepfake-warn" data-id="${x.id}" ${x.warned ? 'disabled' : ''}>${x.warned ? 'Contacts warned' : 'Warn family and contacts · free'}</button></div>`;
+  }).join('');
+  const codeQ = familyCodeQuote(S);
+  const iapRows = IAP_PRODUCTS.map(p => {
+    const q = iapQuote(S, p.id);
+    return `<div class="item-row"><div class="item-row-main"><strong>${esc(p.label)}</strong><span>${p.random ? esc(q.oddsWords) : 'Fixed content, no chance involved.'} Resells for nothing (modelled).</span></div>
+      <button class="btn btn-sm" data-action="digital" data-sub="iap-buy" data-id="${p.id}" ${q.ok ? '' : 'disabled'}>Buy · ${money(q.chargeLocal)} (modelled)</button>
+      ${q.ok ? '' : lockReason('Cannot buy this now', esc(q.lock))}</div>`;
+  }).join('');
+  const child = sum.iap.childControls;
+  const pend = sum.iap.pendingChild;
+  const refundRows = sum.iap.purchases.filter(p => p.child && !p.refunded).slice(-2).map(p => {
+    const q = childRefundQuote(S, p.id);
+    return `<div class="item-row"><div class="item-row-main"><strong>Child game purchase: ${money(p.amountLocal)}</strong><span>Accidental-purchase refund inside the month (modelled).</span></div>
+      <button class="btn btn-sm" data-action="digital" data-sub="child-refund" data-id="${p.id}" ${q.ok ? '' : 'disabled'}>Claim refund · ${money(q.refundLocal)} back (modelled)</button>
+      ${q.ok ? '' : lockReason('No refund on this', esc(q.lock))}</div>`;
+  }).join('');
+  const exclRows = EXCLUSION_TERMS.map(term => {
+    const q = selfExclusionQuote(S, term);
+    return `<button class="btn btn-sm" data-action="digital" data-sub="exclude" data-arg="${term}" ${q.ok ? '' : 'disabled'}>Self-exclude ${term} months · free (modelled)</button>${q.ok ? '' : lockReason('Cannot self-exclude now', esc(q.lock))}`;
+  }).join('');
+  const breachExQ = breachExclusionQuote(S);
+  const returnQ = returnFromExclusionQuote(S);
+  const schemeWords = sum.scheme?.scheme && S.year >= sum.scheme.from
+    ? `One enrolment in the ${sum.scheme.scheme} (modelled) bars every licensed operator${sum.scheme.lotteryIncluded ? ', state lottery included' : '; the state lottery sits outside it'}.`
+    : `No multi-operator exclusion scheme is modelled here in ${S.year}${sum.scheme?.scheme ? ` (one is modelled from ${sum.scheme.from})` : ''}, so exclusion enrols you operator by operator and still binds (modelled).`;
+  return `
+      <details class="card tap-section" data-panel="fin-digital">
+        <summary><span>Digital Life: Privacy, Breaches, Clones, Games &amp; Exclusion</span>
+          <span class="hud-pill">${sum.excluded ? `Self-excluded to ${esc(sum.excludedUntilWords)}` : sum.breaches.some(b => !b.compensation?.paid) ? 'Breach on record' : sum.openRequests.length ? 'Privacy request waiting' : 'Modelled figures'}</span>
+        </summary>
+        <div class="muted ui-mb-2"><strong>Privacy rights.</strong> ${sum.law ? `${esc(sum.law.name[0].toUpperCase() + sum.law.name.slice(1))} (modelled): access${sum.law.access ? ` from ${sum.law.access}` : ' not modelled'}, erasure${sum.law.erasure ? ` from ${sum.law.erasure}` : ' not modelled'}, portability${sum.law.portability ? ` from ${sum.law.portability}` : ' not modelled'}, answers in about ${sum.law.wait} month${sum.law.wait === 1 ? '' : 's'}.` : ''} ${sum.openRequests.length ? 'A request is waiting for its answer.' : ''}</div>
+        ${firmRows}
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          <div class="muted ui-mb-2"><strong>Data breaches.</strong> ${sum.breaches.length ? 'A firm you use lost your data; monitoring, freezing and a compensation claim are the routes.' : 'No firm you use has lost your data yet. Freezing your accounts is in Consumer Rights above.'} ${sum.monitoring ? `Credit monitoring is active${sum.monitoringUntilAbs ? ` to ${esc(sum.monitoringUntilWords)}` : ''} (modelled).` : ''}</div>
+          ${breachRows}
+        </div>
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          <div class="muted ui-mb-2"><strong>Cloned voice and face.</strong> ${S.year < 2020 ? `No cloned voice can ring your family in ${S.year} (modelled from 2020).` : sum.familyCode ? 'Your family code word is set: a clone cannot say it.' : 'No family code word is set, so a cloned voice asking for urgent money meets no question it cannot answer.'}</div>
+          <button class="btn btn-sm" data-action="digital" data-sub="family-code" ${codeQ.ok ? '' : 'disabled'}>Agree a family code word · free</button>
+          ${codeQ.ok ? '' : lockReason('No code to set', esc(codeQ.lock))}
+          ${cloneRows}
+        </div>
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          <div class="muted ui-mb-2"><strong>Games and in-game purchases.</strong> Spent ${money(sum.iap.monthSpendLocal)} this month, ${money(sum.iap.totalSpendLocal)} in all (modelled)${sum.iap.spendCapLocal ? `, under your cap of ${money(sum.iap.spendCapLocal)} a month` : ', with no spend cap set'}. Random items are cosmetic and resell for nothing.</div>
+          ${iapRows}
+          <div class="ui-cluster ui-mb-2"><span class="muted">Monthly spend cap:</span>${SPEND_CAP_TIERS_USD.map(tier => `<button class="btn btn-sm" data-action="digital" data-sub="iap-cap" data-arg="${tier}">${tier ? `Cap at ${money(Math.max(1, Math.round(eraUsdCost(tier, S.country, S.year))))}/mo (modelled)` : 'No cap'}</button>`).join('')}</div>
+          ${sum.minorChildren.length ? `<div class="muted ui-mb-2"><strong>Child account.</strong> Purchases ${child.approval ? 'wait for your approval' : 'do not wait for approval'}${child.capLocal ? `, capped at ${money(child.capLocal)} a month` : ', with no cap'} (modelled). Spent by your child this month: ${money(sum.iap.childMonthSpendLocal)}.</div>
+          <div class="ui-cluster ui-mb-2">
+            <button class="btn btn-sm" data-action="digital" data-sub="child-approval" data-arg="${child.approval ? 'off' : 'on'}">${child.approval ? 'Turn approval off' : 'Require my approval'}</button>
+            ${[0, 10, 25].map(tier => `<button class="btn btn-sm" data-action="digital" data-sub="child-cap" data-arg="${tier}">${tier ? `Child cap ${money(Math.max(1, Math.round(eraUsdCost(tier, S.country, S.year))))}/mo (modelled)` : 'No child cap'}</button>`).join('')}
+          </div>
+          ${pend ? `<div class="item-row"><div class="item-row-main"><strong>Your child asks to buy a game pack for ${money(pend.amountLocal)}</strong><span>Nothing is charged until you approve (modelled).</span></div>
+            <button class="btn btn-sm" data-action="digital" data-sub="child-approve">Approve · ${money(pend.amountLocal)}</button>
+            <button class="btn btn-sm" data-action="digital" data-sub="child-decline">Decline · free</button></div>` : ''}
+          ${refundRows}` : '<div class="muted ui-mb-2">No child of yours aged 6 to 17 has a game account to control.</div>'}
+        </div>
+        <div style="border-top:1px dashed var(--line-soft);padding-top:8px">
+          <div class="muted ui-mb-2"><strong>Gambling self-exclusion and limits.</strong> ${esc(schemeWords)} ${sum.excluded ? `You are excluded until ${esc(sum.excludedUntilWords)} and cannot lift it early; the betting standing spend pauses while the door is barred, and the pull fades only with clean months.` : 'You are not self-excluded.'} ${sum.gambling.depositLimitLocal ? `Deposit limit ${money(sum.gambling.depositLimitLocal)} a month (modelled), ${money(sum.gambling.monthSpendLocal)} staked this month.` : 'No deposit limit is set.'}</div>
+          <div class="ui-cluster ui-mb-2">${exclRows}</div>
+          <div class="ui-cluster ui-mb-2"><span class="muted">Deposit limit:</span>${DEPOSIT_LIMIT_TIERS_USD.map(tier => `<button class="btn btn-sm" data-action="digital" data-sub="deposit-limit" data-arg="${tier}">${tier ? `${money(Math.max(1, Math.round(eraUsdCost(tier, S.country, S.year))))}/mo (modelled)` : 'No limit'}</button>`).join('')}</div>
+          ${sum.excluded ? `<button class="btn btn-sm" data-action="digital" data-sub="breach-exclusion" ${breachExQ.ok ? '' : 'disabled'}>Try an unlicensed site anyway · stake ${money(breachExQ.chargeLocal)} forfeited (modelled)</button>
+          ${breachExQ.ok ? '' : lockReason('Cannot bet anyway', esc(breachExQ.lock))}` : ''}
+          <button class="btn btn-sm" data-action="digital" data-sub="exclusion-return" ${returnQ.ok ? '' : 'disabled'}>${returnQ.stage === 'complete' ? 'Complete return from exclusion' : 'Ask to return from exclusion'}</button>
+          ${returnQ.ok ? '' : lockReason('No return to ask for', esc(returnQ.lock))}
+        </div>
+      </details>`;
+}
+
 /* Weak26-D: funeral and advance wishes read back whole, every button
    priced by the same quote the charge uses (funeralWishes).
    Modelled figures say so; the words stay plain and respectful. */
@@ -6836,7 +6922,10 @@ export function renderTheDeskHtml(S) {
 export function renderLicenceCardHtml(S) {
   const L = S.drivingLicence || {};
   const valid = licenceValidIn(S);
-  const foreign = !!(L.valid && L.expiresYear > S.year && !valid);
+  /* Weak32-D: a ban is not a foreign licence and not an expiry. */
+  const banned = (Number(S.drivingRecord?.banUntilIdx) || 0) > S.year * 12 + (S.month || 1);
+  const retestOwed = !banned && !!S.drivingRecord?.retestRequired;
+  const foreign = !banned && !retestOwed && !!(L.valid && L.expiresYear > S.year && !valid);
   const expired = !!(L.valid && L.expiresYear <= S.year);
   const rule = CAR_LICENCE_RULES[S.country];
   /* gaps3-b: the card is the issuing country's card, not the country the
@@ -6848,8 +6937,8 @@ export function renderLicenceCardHtml(S) {
   const lab = 'display:block;font-size:0.75rem;font-weight:800;letter-spacing:0.07em;color:#6B6459';
   const val = 'font-size:0.82rem;font-weight:800';
   const name = esc(S.player.fullName || `${S.player.firstName || ''} ${S.player.familyName || ''}`.trim());
-  const status = valid ? 'VALID' : foreign ? 'NOT VALID HERE — CONVERT IT' : expired ? 'EXPIRED' : 'NOT ISSUED';
-  const stamp = valid ? 'good' : expired || foreign ? 'bad' : 'warn';
+  const status = valid ? 'VALID' : banned ? 'BANNED' : retestOwed ? 'RETEST OWED BEFORE DRIVING' : foreign ? 'NOT VALID HERE — CONVERT IT' : expired ? 'EXPIRED' : 'NOT ISSUED';
+  const stamp = valid ? 'good' : expired || foreign || banned || retestOwed ? 'bad' : 'warn';
   const tests = L.testsTaken ? `${L.testsTaken}` : (L.valid ? 'not recorded' : 'none');
   /* THE RECORD'S NUMBER OR NOTHING. This fell back to a number hashed from the
      holder's name, birth year and country whenever the record held none, so the
@@ -7427,7 +7516,8 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
   const selTrim = S.country === 'egy' ? CAR_TRIMS[0] : (CAR_TRIMS.find(t => t.id === uiState.carTrimId) || CAR_TRIMS[0]); /* c34: the percent trims are not Egyptian list trims, so Egypt shows none */
   const previewCar = filtered[0] || eraCars[0] || CARS_MEGA_CATALOG[0];
   const licValid = licenceValidIn(S); /* gaps3-b: valid here, not just unexpired somewhere */
-  const licForeign = !licValid && S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year;
+  const licBanned = (Number(S.drivingRecord?.banUntilIdx) || 0) > S.year * 12 + (S.month || 1); /* Weak32-D */
+  const licForeign = !licValid && !licBanned && !S.drivingRecord?.retestRequired && S.drivingLicence?.valid && S.drivingLicence.expiresYear > S.year;
   /* Batch25: the showroom printed the first 26 cars and stopped, with no
      count — every other car was unreachable except by search, and a class
      pick still cut at 26 in silence. Every car the filter chose is on the
@@ -7487,6 +7577,7 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
           /* A VALID LICENCE IS A STATUS, NOT A BUTTON. It used to be a button that read "Licence Valid (1999)" and, pressed,
              took the exam fee again and moved the expiry ten years out from today. A status prints and does nothing. */
           ? `<span class="muted mono ui-note-xs">✓ Valid to ${S.drivingLicence.expiresYear}</span>`
+          : licBanned ? `<span class="muted mono ui-note-xs">Licence banned${S.drivingRecord.banReason ? ` for ${esc(S.drivingRecord.banReason)}` : ''} — no driving, no renewal until the ban is served</span>`
           : licForeign ? `<span class="muted mono ui-note-xs">${esc(getCountry(licenceCountryOf(S)).name)} licence to ${S.drivingLicence.expiresYear} — not valid here, convert it</span><button class="btn btn-sm btn-primary" data-action="get-licence">Convert licence · ${esc(formatMoney(drivingLicenceFee(S).fee, S.country))}</button>`
           : (() => {
             const { fee, renewal, retest } = drivingLicenceFee(S);
@@ -7503,18 +7594,20 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
           })()}
       </div>
       ${!licValid && !drivingLicenceFee(S).renewal ? '<p class="muted" style="margin:0 0 10px;font-size:0.8rem">Covers forms, medical, tax and insurance.</p>' : ''}
-      ${!licValid && !licForeign && S.drivingLicence?.valid ? `<p class="muted" style="margin:0 0 10px;font-size:0.8rem">Your licence expired in ${S.drivingLicence.expiresYear}. You cannot legally drive your own car until you renew it${(S.cars || []).length ? ', and driving anyway risks a checkpoint fine' : ''}. Renewal is a counter fee, not the first licence bundle again.</p>` : ''}
+      ${!licValid && !licForeign && !licBanned && !S.drivingRecord?.retestRequired && S.drivingLicence?.valid && S.drivingLicence.expiresYear <= S.year ? `<p class="muted" style="margin:0 0 10px;font-size:0.8rem">Your licence expired in ${S.drivingLicence.expiresYear}. You cannot legally drive your own car until you renew it${(S.cars || []).length ? ', and driving anyway risks a checkpoint fine' : ''}. Renewal is a counter fee, not the first licence bundle again.</p>` : ''}
 
       ${/* Batch30 audit: the licence card printed straight on the cars
            page, repeating the fee on the button above it. It folds with
            its state on the head; an expired licence stays open, because
            renewing it is the choice waiting on the player. */
-        `<details class="tap-section" data-panel="cars-licence-card"${S.drivingLicence?.valid && S.drivingLicence.expiresYear <= S.year ? ' open' : ''}><summary><span>Your licence card</span><span class="hud-pill">${licValid ? `Valid to ${S.drivingLicence.expiresYear}` : licForeign ? `${esc(getCountry(licenceCountryOf(S)).name)} licence · not valid here` : S.drivingLicence?.valid ? 'Expired · renew inside' : 'No licence yet'}</span></summary>${renderLicenceCardHtml(S)}</details>`}
+        `<details class="tap-section" data-panel="cars-licence-card"${S.drivingLicence?.valid && S.drivingLicence.expiresYear <= S.year ? ' open' : ''}><summary><span>Your licence card</span><span class="hud-pill">${licValid ? `Valid to ${S.drivingLicence.expiresYear}` : licBanned ? 'Banned' : S.drivingRecord?.retestRequired ? 'Retest owed' : licForeign ? `${esc(getCountry(licenceCountryOf(S)).name)} licence · not valid here` : S.drivingLicence?.valid ? 'Expired · renew inside' : 'No licence yet'}</span></summary>${renderLicenceCardHtml(S)}</details>`}
       ${/* Fold-pages: getting around and the garage fold with their
            counts on the head; insurance stays open because the cover
            choice has to stay visible. */''}
       <details class="tap-section" data-panel="cars-getting-around"><summary><span>Getting around</span><span class="hud-pill">${(S.cars || []).length} car${(S.cars || []).length === 1 ? '' : 's'} · You live in ${esc(settlementPhrase(S))}</span></summary>${renderGettingAroundHtml(S)}</details>
       <details class="tap-section" data-panel="cars-insurance" open><summary><span>Car insurance</span><span class="hud-pill">${esc(CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]?.label || 'No insurance')}${(S.cars || []).length && getAutoInsuranceTier(S) === 'none' && carInsuranceLaw(S.country, S.year).mandatory ? ' · illegal here' : ''}</span></summary>${renderCarInsuranceHtml(S)}</details>
+      ${/* Weak32-D: points, bans, zone charges, inspection and write-off, open while an offence waits. */''}
+      <details class="tap-section" data-panel="cars-enforcement"${S.drivingRecord?.pending ? ' open' : ''}><summary><span>Licence points, zones and the test</span><span class="hud-pill">${S.drivingRecord?.pending ? 'An offence waits on your answer' : 'Points, bans, inspection'}</span></summary>${renderDrivingEnforcementHtml(S)}</details>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>

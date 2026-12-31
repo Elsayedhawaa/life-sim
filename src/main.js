@@ -57,6 +57,7 @@ import {supportChildAfterSeparation} from './systems/marriageFamilyEngine.js';
 import { startFamilyLeave, endFamilyLeave, restoreFullTime, claimChildBenefit } from './systems/parentalLeave.js';
 import { startSecondJob, quitSecondJob, askSecondJobConsent, startSabbatical, endSabbatical, startDownshift, restoreFullTimeHours } from './systems/workPatterns.js'; /* Weak30-C */
 import { enterAcademy, seekContract, signContract, declineOffer, setTrainingLoad, setDopingStance, retireFromSport, startPostCareer, normalizeProSport } from './systems/proSport.js'; /* Weak31-C */
+import { resolvePendingOffence, setZoneMode, payZoneArrears, takeInspection, payInspectionRepair, assessWriteOff, settleWriteOff } from './systems/drivingEnforcement.js'; /* Weak32-D */
 import { joinUnion, leaveUnion, callStrike, fileTribunalClaim, challengeNonCompete, buyOutNonCompete, requestRemoteWork, endRemoteWork, workFromAbroad, demandWages } from './systems/workplaceRights.js';
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
@@ -394,11 +395,14 @@ import { cureMortgageArrears, agreeMortgageForbearance, agreeRentArrearsPlan, ap
 import { applyDebtRelief, buyTravelInsurance, settleFlightDisruption, debtReliefTravelSummary } from './systems/debtReliefTravel.js'; /* Weak28-D */
 import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
 import { careFundingAction } from './systems/careFunding.js'; /* Weak31-B */
+import { redressAction } from './systems/redress.js'; /* Weak32-B */
 import { ipAction } from './systems/intellectualProperty.js'; /* Weak28-A */
 import { taxAction } from './systems/taxDepth.js'; /* Weak29-A */
 import { tenureAction } from './systems/propertyTenure.js'; /* Weak30-D */
+import { homeLeisureAction } from './systems/homeLeisure.js'; /* Weak32-A */
 import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
+import { digitalAction } from './systems/digitalLife.js'; /* Weak32-C */
 import { recordFuneralWish, buyPrepaidFuneralPlan, cancelPrepaidFuneralPlan, buyGravePlot, registerOrganDonor, tellFamilyOrganDonor, withdrawOrganDonor, recordAdvanceDirective, arrangeFuneralFor, claimBereavementLeave } from './systems/funeralWishes.js';
 import { buyPlot, startProject, rentUnit, sellUnit, rentVacantIn, sellVacantIn, vacantUnitsIn, ensurePropertyDev, renameProject, BUILD_KINDS, sellOffPlan, resolveBuildDelay } from './systems/propertyDev.js';
 import { openSupermarketBusiness, hireSupermarketStaff, fireSupermarketStaff, stopRunningSupermarket, launchOnline, takeOnlineDown, setAdsLevel, addScoLane, growFloor, buildNewFloor } from './systems/supermarketBusiness.js';
@@ -2325,6 +2329,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'redress') {
+      handleActionResult(redressAction(S, btn.dataset.kind, btn.dataset.id, { route: btn.dataset.route, stance: btn.dataset.stance }));
+      return;
+    }
+
     if (action === 'care-funding') {
       handleActionResult(careFundingAction(S, btn.dataset.kind));
       return;
@@ -2342,6 +2351,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'tenure') {
       handleActionResult(tenureAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
+    if (action === 'home-leisure') {
+      handleActionResult(homeLeisureAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
     }
 
@@ -3491,6 +3505,11 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'digital') {
+      handleActionResult(digitalAction(S, btn.dataset.sub, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
     if (action === 'volunteer-shift') {
       handleActionResult(volunteerShift(S, btn.dataset.id));
       return;
@@ -3589,6 +3608,33 @@ if (typeof document !== 'undefined') {
 
     if (action === 'renew-car-registration') {
       handleActionResult(renewCarRegistration(S, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'enforcement-resolve') { /* Weak32-D */
+      handleActionResult(resolvePendingOffence(S, btn.dataset.choice));
+      return;
+    }
+    if (action === 'enforcement-zone-mode') {
+      handleActionResult(setZoneMode(S, btn.dataset.mode));
+      return;
+    }
+    if (action === 'enforcement-zone-pay') {
+      handleActionResult(payZoneArrears(S));
+      return;
+    }
+    if (action === 'car-inspection') {
+      handleActionResult(takeInspection(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'car-inspection-repair') {
+      handleActionResult(payInspectionRepair(S, btn.dataset.id));
+      return;
+    }
+    if (action === 'car-writeoff') {
+      handleActionResult(btn.dataset.kind === 'assess'
+        ? assessWriteOff(S, btn.dataset.id)
+        : settleWriteOff(S, btn.dataset.id, btn.dataset.kind));
       return;
     }
 
