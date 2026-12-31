@@ -85,6 +85,10 @@ const parentRetirement = await import('../src/systems/parentRetirement.js');
 const careerSchedule = await import('../src/systems/careerSchedule.js');
 const prevHealth = await import('../src/systems/preventiveHealth.js');
 const worldEv = await import('../src/systems/worldEvents.js');
+const tenure = await import('../src/systems/propertyTenure.js');
+const consumer = await import('../src/systems/consumerRights.js');
+const workplace = await import('../src/systems/workplaceRights.js');
+const habit = await import('../src/systems/habitDependence.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -12396,6 +12400,396 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && look.advances[father.id] === 500,
         value: look.taxable,
         detail: `gifts of 1000 now, four years ago, eight years ago and next year add back ${look.taxable} to the taxable estate with a 500 advance counted whole: the recent gift in full, the four-year gift tapered, the eight-year and future gifts outside the window, so giving early works and giving on the deathbed does not dodge the tax whole` };
+    });
+  }
+  /* ---- Weak32 slice E expansion: fractional and short-let
+     property through the existing owners (the short-let quote
+     adding up night by night with its era platform and tax
+     shares and the modelled night cap where it applies, a
+     co-owned sale split adding back to the proceeds exact with
+     unstated shares equal and a sole owner whole, and the
+     shared-building budget lines summing to the charge with a
+     major-works share following its own identity), dispute
+     routes (the service-charge dispute fee quoted and charged
+     or returned exact once a year, neighbour mediation at its
+     quoted fee with a poor refusal free, a dismissal tribunal
+     inside its window and service floor with compensation a
+     bounded number of gross months, and a wage demand asking
+     arrears plus the modelled penalty and never booking the
+     penalty as a court loss), data, fraud and habit owners
+     (an identity-theft freeze free for two months lifting the
+     recovery share, privacy protection era-gated and charged
+     at its quote once with the risk factor multiplying exact,
+     a chargeback only on a fraudulent charge inside its
+     window at the recovery share exact, and gambling recovery
+     charged at its quote with standing spend capped and
+     stopped in treatment and a relapse recorded), and driving
+     (licence validity era gates, expiry and country gating
+     the car commute, a long lapse needing a retest outside
+     Egypt, and parking, pass and registration charges each
+     following their quoted identity with arrears years
+     charged whole). 104 probes: thirteen families across the
+     balance eight. The parallel weak32 slices build new
+     timeshare, short-let and lodger, ombudsman, class-action,
+     whistleblowing and mediation, data-breach, privacy,
+     deepfake, loot-box and self-exclusion, and driving-points,
+     ban, congestion and inspection engines on this base, so
+     these probe the settled adjacent invariants those engines
+     must keep either way; bands are identities and bounded
+     amounts, not exact pins, and the family names leave room
+     for the integration to extend each theme. */
+  const adult32 = (country, age = 35, year = 2025, cashMult = 1000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.player.age = age; S.year = year; S.month = 1;
+    S.pacing = 'monthly';
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  const flat32 = (country) => {
+    const { S, basket } = adult32(country);
+    const r = econ.finalizePropertyPurchase(S, { catalogId: 'x',
+      name: 'Probe Flat', country, city: 'Probe City', tier: 'standard',
+      rooms: 3, shape: 'apartment', areaM2: 80,
+      nativeValue: Math.round(basket * 120),
+      nativeMonthlyRent: Math.round(basket),
+      downInPlayerLocal: Math.round(basket * 120),
+      happinessBoost: 4 }, null, { moveIn: true });
+    return { S, basket, r, p: r.prop };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('short-let-nights-settled', country, 2025, () => {
+      const { S, basket } = adult32(country);
+      const prop = { id: 'probe_flat', name: 'Probe Flat', city: '',
+        country, furnishedRooms: { a: 1, b: 1, c: 1 } };
+      const longRent = Math.round(basket);
+      const q = landlord.holidayGuestsQuote(S, prop, longRent);
+      const bare = landlord.holidayGuestsQuote(S,
+        { ...prop, furnishedRooms: {} }, longRent);
+      const old = landlord.holidayGuestsQuote(
+        adult32(country, 35, 1995).S, prop, longRent);
+      const capped = ['gbr', 'deu'].includes(country);
+      return { pass: q.bookedNights + q.emptyNights === 30
+          && q.grossNative === q.nightlyNative * q.bookedNights
+          && q.netNative === Math.max(0, q.grossNative - q.platformNative
+            - q.cleaningNative - q.taxNative - q.wearNative)
+          && q.platformNative === Math.round(q.grossNative * q.platformPct)
+          && q.taxNative === Math.round(q.grossNative * q.taxPct)
+          && q.platformPct === 0.12 && q.taxPct === 0.1
+          && old.platformPct === 0.2 && old.taxPct === 0.05
+          && q.occupancy <= 0.85 && bare.occupancy < q.occupancy
+          && (!capped || q.occupancy <= 90 / 365 * 2 + 1e-9)
+          && q.netNative < q.grossNative
+          && q.netNative <= longRent * 1.5,
+        value: f2(q.netNative / longRent),
+        detail: `short-let nights on a ${longRent} long rent book ${q.bookedNights} of 30 nights at ${q.nightlyNative} a night, gross ${q.grossNative} less platform ${q.platformNative}, cleaning ${q.cleaningNative}, tax ${q.taxNative} and wear ${q.wearNative} netting ${q.netNative} exact (${f2(q.netNative / longRent)} of the long rent, band at most 1.5, modelled); the platform share is 12% and tax 10% in 2025 against 20% and 5% in 1995, an unfurnished place fills fewer nights, and ${capped ? 'the modelled night cap holds occupancy at its ceiling here' : 'occupancy stays inside its modelled ceiling'}, so holiday guests are priced night by night with empty nights and fees inside the quote, never a flat premium on the long rent` };
+    });
+    probe('fractional-share-split-settled', country, 2025, () => {
+      const { basket } = adult32(country);
+      const net = Math.round(basket * 120) + 1;
+      const sole = landlord.coOwnerSaleSplit({ name: 'Probe Flat' }, net);
+      const stated = landlord.coOwnerSaleSplit(
+        { name: 'Probe Flat', ownershipSharePct: 50,
+          coOwners: [{ name: 'A', sharePct: 30 }, { name: 'B', sharePct: 20 }] }, net);
+      const unstated = landlord.coOwnerSaleSplit(
+        { name: 'Probe Flat', coOwners: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] }, net);
+      const sum = x => x.playerNet + x.others.reduce((n, o) => n + o.amount, 0);
+      return { pass: sole.playerNet === net && sole.playerSharePct === 100
+          && sum(stated) === net && stated.playerSharePct === 50
+          && stated.others[0].amount === Math.round(net * 0.3)
+          && stated.others[1].amount === Math.round(net * 0.2)
+          && sum(unstated) === net && unstated.playerSharePct === 25
+          && unstated.others.every(o => o.sharePct === 25)
+          && unstated.playerNet >= 0,
+        value: stated.playerSharePct,
+        detail: `a fractional sale netting ${net} splits stated shares of 50, 30 and 20 percent back to the proceeds exact, three unstated co-owners share quarters each with the split still adding to the whole, and a sole owner keeps all ${net}, so a part-owned home can never pay out more than it sold for` };
+    });
+    probe('shared-home-budget-settled', country, 2025, () => {
+      const { S, basket, r, p } = flat32(country);
+      const monthly = Math.round(basket * 0.2);
+      const budget = tenure.serviceBudgetQuote(S, p, monthly);
+      const works = tenure.majorWorksQuote(S, p, 'lift');
+      const noCharge = tenure.serviceBudgetQuote(S, p, 0);
+      return { pass: r.ok && budget.ok && works.ok
+          && budget.lines.reduce((n, l) => n + l.monthlyLocal, 0) === monthly
+          && budget.annualLocal === monthly * 12
+          && budget.lines.every(l => l.annualLocal === l.monthlyLocal * 12)
+          && works.totalLocal === works.perFlatShareLocal * works.buildingUnits
+          && works.yourGrossLocal === works.perFlatShareLocal * works.ownedUnits
+          && works.yourShareLocal === works.yourGrossLocal - works.reserveUsedLocal
+          && works.yourShareLocal > 0 && works.yourShareLocal < works.totalLocal
+          && !noCharge.ok,
+        value: works.buildingUnits,
+        detail: `the shared building charge of ${monthly} a month splits into ${budget.lines.length} named lines adding back exact and ${budget.annualLocal} a year, a lift levy of ${works.totalLocal} across ${works.buildingUnits} flats leaves this home ${works.yourShareLocal} by its own share identity, and no charge on record quotes no budget, so shared costs are divided once and never billed twice` };
+    });
+    probe('ombudsman-dispute-settled', country, 2025, () => {
+      const { S, basket, p } = flat32(country);
+      const noCharge = tenure.disputeQuote(S, p);
+      p.tenure.lastServiceMonthlyLocal = Math.round(basket * 0.2);
+      const q = tenure.disputeQuote(S, p);
+      const c0 = S.money.cash;
+      const filed = tenure.disputeServiceCharge(S, p);
+      const moved = S.money.cash - c0;
+      const c1 = S.money.cash;
+      const again = tenure.disputeServiceCharge(S, p);
+      return { pass: !noCharge.ok && q.ok && q.feeLocal > 0
+          && q.refundIfWinLocal === Math.round(q.annualLocal * 0.15)
+          && filed.ok
+          && moved === (filed.won ? q.refundIfWinLocal : -q.feeLocal)
+          && !again.ok && S.money.cash === c1,
+        value: f2(q.feeLocal / basket),
+        detail: `disputing the building charges at the ${q.forum} quotes a ${q.feeLocal} fee (${f2(q.feeLocal / basket)} baskets, modelled) with 15% of a year's charge, ${q.refundIfWinLocal}, back if the audit finds an overcharge; the filing ${filed.won ? `won and cash rose by the refund exact, the fee returned inside it` : `lost and cash fell by the fee exact`}, a second dispute the same year refuses free, and with no charge on record there is nothing to dispute, so the complaint route costs its quoted fee once and pays no more than the overcharge share` };
+    });
+    probe('mediation-noise-settled', country, 2025, () => {
+      const { S, p } = flat32(country);
+      const q = tenure.noiseQuote(S, p);
+      tenure.noiseComplaint(S, p, 'complain');
+      const poor = flat32(country);
+      poor.S.money.cash = q.mediationLocal - 1;
+      const refused = tenure.noiseComplaint(poor.S, poor.p, 'mediation');
+      const c0 = S.money.cash;
+      const settled = tenure.noiseComplaint(S, p, 'mediation');
+      const charged = c0 - S.money.cash;
+      const after = tenure.noiseQuote(S, p);
+      const noFine = tenure.noiseComplaint(S, p, 'pay-fine');
+      return { pass: q.mediationLocal > 0 && settled.ok
+          && charged === q.mediationLocal && after.byYou === 0
+          && !refused.ok && poor.S.money.cash === q.mediationLocal - 1
+          && !noFine.ok && S.money.cash === c0 - charged,
+        value: q.mediationLocal,
+        detail: `neighbour mediation quotes ${q.mediationLocal} and charges it exact once, closing the complaints on record; one unit short refuses free with cash untouched, and paying an association fine that does not stand refuses too, so settling a dispute with the people through the wall is one quoted fee, never a standing charge` };
+    });
+    probe('tribunal-window-settled', country, 2025, () => {
+      const { S, basket } = adult32(country);
+      const gross = Math.round(basket * 4);
+      const rule = workplace.workplaceRule(S);
+      workplace.recordDismissalCase(S, { kind: 'dismissed',
+        employer: 'Probe Co', gross, tenureMonths: 36, warnings: 0,
+        performance: 80 });
+      const q = workplace.tribunalQuote(S);
+      const c0 = S.money.cash;
+      const filed = workplace.fileTribunalClaim(S);
+      const charged = c0 - S.money.cash;
+      const again = workplace.fileTribunalClaim(S);
+      const late = adult32(country).S;
+      workplace.recordDismissalCase(late, { kind: 'dismissed',
+        employer: 'Probe Co', gross, tenureMonths: 36, warnings: 0,
+        performance: 80 });
+      late.career.rights.tribunal.at -= rule.tribunalWindow + 1;
+      const expired = workplace.tribunalQuote(late);
+      const lc = late.money.cash;
+      const filedLate = workplace.fileTribunalClaim(late);
+      const short = adult32(country).S;
+      workplace.recordDismissalCase(short, { kind: 'dismissed',
+        employer: 'Probe Co', gross, tenureMonths: 0, warnings: 0,
+        performance: 80 });
+      const shortQ = workplace.tribunalQuote(short);
+      return { pass: q.ok && q.fee === Math.round(gross * 0.25)
+          && q.compensation === gross * q.compMonths
+          && q.compMonths >= 1 && q.compMonths <= rule.tribunalCap
+          && q.strength >= 0.05 && q.strength <= 0.9
+          && filed.ok && charged === q.fee && !again.ok
+          && expired.expired && !filedLate.ok && late.money.cash === lc
+          && (rule.tribunalTenure > 0 ? !shortQ.ok : shortQ.ok),
+        value: q.compMonths,
+        detail: `a dismissal claim on four baskets of gross pay quotes a ${q.fee} fee, a quarter of a month exact, and ${q.compensation} if won, ${q.compMonths} gross months inside the modelled ${rule.tribunalCap}-month cap at ${Math.round(q.strength * 100)}% strength; filing charges the fee once and filing again refuses, a case past its ${rule.tribunalWindow}-month window expires uncharged, and ${rule.tribunalTenure > 0 ? `no service fails the ${rule.tribunalTenure}-month floor` : 'no service floor stands here'}, so speaking up about a dismissal is a bounded claim inside a named window, never an open-ended award` };
+    });
+    probe('wage-claim-total-settled', country, 2025, () => {
+      const { S, basket } = adult32(country);
+      const amount = Math.round(basket);
+      const none = workplace.wageClaimQuote(S);
+      S.career.wageArrears = { amount, months: 1,
+        employer: 'Probe Co', country };
+      const q = workplace.wageClaimQuote(S);
+      const c0 = S.money.cash;
+      const demanded = workplace.demandWages(S);
+      const moved = S.money.cash - c0;
+      const loss = (S.legal.civilLosses || [])
+        .find(l => l.kind === 'unpaid_wages');
+      const again = workplace.demandWages(S);
+      return { pass: !none.ok && q.ok && q.amount === amount
+          && q.total === q.amount + q.penalty && q.penalty > 0
+          && demanded.ok && S.career.wageArrears.amount === 0
+          && (moved === q.total || (moved === 0 && loss
+            && loss.amount === amount))
+          && !again.ok,
+        value: f2(q.penalty / amount),
+        detail: `unpaid wages of ${amount} on record quote ${q.total} demanded in all, the arrears plus a modelled ${q.penalty} late-pay penalty; the demand ${moved === q.total ? 'paid that total exact' : 'was refused and booked only the arrears themselves as a court loss, the penalty never becoming a claim'}, the arrears record cleared either way and a second demand refused, so collective underpayment is chased for what was earned plus its named penalty and no more` };
+    });
+    probe('data-breach-freeze-settled', country, 2025, () => {
+      const { S, basket } = adult32(country);
+      const amount = Math.round(basket);
+      const inc = consumer.recordScamIncident(S, 'identity_theft', amount);
+      const before = consumer.recoveryQuote(S, inc.id);
+      const c0 = S.money.cash;
+      const frozen = consumer.freezeAccounts(S);
+      const again = consumer.freezeAccounts(S);
+      const after = consumer.recoveryQuote(S, inc.id);
+      const young = adult32(country, 17).S;
+      const youngFreeze = consumer.freezeAccounts(young);
+      return { pass: !!inc && frozen.ok && S.money.cash === c0
+          && !again.ok && consumer.accountsFrozen(S)
+          && S.consumer.frozenUntilAbs
+            === consumer.consumerAbsMonth(S) + 2
+          && after.share >= before.share
+          && after.recoveredLocal === Math.round(amount * after.share)
+          && after.recoveredLocal <= amount && !youngFreeze.ok,
+        value: Math.round(after.share * 100),
+        detail: `credit opened in your name takes ${amount} and freezing the accounts costs nothing, holds for two months exact, refuses a second freeze and is refused to a 17-year-old with no accounts of their own; the prompt freeze lifts the bank recovery share to ${Math.round(after.share * 100)}% (modelled), ${after.recoveredLocal} of the loss and never more than was taken, so acting fast on stolen data bounds the damage instead of printing it back whole` };
+    });
+    probe('privacy-protection-settled', country, 2025, () => {
+      const { S } = adult32(country);
+      const era = adult32(country, 35, 2000).S;
+      const eraQuote = consumer.protectionQuote(era, 'password_manager');
+      const q = consumer.protectionQuote(S, 'password_manager');
+      const chanceBefore = consumer.scamMonthlyChance(S);
+      const c0 = S.money.cash;
+      const bought = consumer.buyProtection(S, 'password_manager');
+      const again = consumer.buyProtection(S, 'password_manager');
+      const factor = consumer.protectionRiskFactor(S);
+      return { pass: !eraQuote.ok && q.ok && q.chargeLocal > 0
+          && bought.ok && c0 - S.money.cash === q.chargeLocal
+          && !again.ok && S.money.cash === c0 - q.chargeLocal
+          && factor === 0.65
+          && consumer.scamMonthlyChance(S) < chanceBefore,
+        value: q.chargeLocal,
+        detail: `a password manager does not exist in 2000 and quotes ${q.chargeLocal} a month in 2025 (modelled), charged exact once with a second purchase refused; the risk factor stands at ${factor}, the modelled 35% cut exact, and the monthly scam chance falls with it, so privacy protection is bought at its quoted price and lowers the odds by its named share, never to zero` };
+    });
+    probe('chargeback-window-settled', country, 2025, () => {
+      const { S, basket } = adult32(country);
+      const amount = Math.round(basket);
+      S.creditCards = [{ id: 'probe_card', balance: 0,
+        limit: amount * 10 }];
+      const fraud = consumer.recordScamIncident(S, 'card_fraud', amount);
+      const q = consumer.chargebackQuote(S, fraud.transactionId);
+      const own = consumer.ensureConsumer(S).transactions;
+      own.push({ id: 'probe_own', label: 'Probe purchase',
+        amountLocal: amount, cardId: 'probe_card',
+        abs: consumer.consumerAbsMonth(S), problem: null,
+        disputed: false, recoveredLocal: 0, incidentId: null });
+      const ownQuote = consumer.chargebackQuote(S, 'probe_own');
+      const balanceBefore = S.creditCards[0].balance;
+      const won = consumer.disputeCardCharge(S, fraud.transactionId);
+      const again = consumer.disputeCardCharge(S, fraud.transactionId);
+      const late = adult32(country).S;
+      late.creditCards = [{ id: 'probe_card', balance: 0,
+        limit: amount * 10 }];
+      const lateFraud = consumer.recordScamIncident(late, 'card_fraud', amount);
+      late.month += consumer.CHARGEBACK_WINDOW_MONTHS + 1;
+      const lateQuote = consumer.chargebackQuote(late, lateFraud.transactionId);
+      return { pass: q.ok && q.recoveredLocal === Math.round(amount * q.share)
+          && q.recoveredLocal <= amount && !ownQuote.ok
+          && won.ok && balanceBefore - S.creditCards[0].balance
+            === Math.min(balanceBefore, q.recoveredLocal)
+          && !again.ok && !lateQuote.ok,
+        value: Math.round(q.share * 100),
+        detail: `a fraudulent card charge of ${amount} disputes back ${q.recoveredLocal}, the modelled ${Math.round(q.share * 100)}% recovery share exact and never more than the charge, taken off the card balance; a charge you made yourself has no chargeback on it, disputing twice refuses, and past the ${consumer.CHARGEBACK_WINDOW_MONTHS}-month window the bank will not reopen it, so fake charges are reversed in part inside a named window and real shopping cannot be disputed away` };
+    });
+    probe('self-exclusion-recovery-settled', country, 2025, () => {
+      const { S, basket } = adult32(country);
+      const gross = Math.round(basket * 4);
+      S.career.employed = true;
+      S.career.job = { title: 'Probe', monthlyGross: gross,
+        salaryLocal: gross };
+      S.habitDependence = { gambling: { level: 80, peak: 80, uses: 50,
+        cleanMonths: 0, relapses: 0,
+        lastUseIdx: S.year * 12 + S.month, treatment: null } };
+      const spend = habit.standingSpendQuote(S, 'gambling');
+      const allMax = adult32(country).S;
+      allMax.career.employed = true;
+      allMax.career.job = { title: 'Probe', monthlyGross: gross,
+        salaryLocal: gross };
+      allMax.habitDependence = Object.fromEntries(
+        Object.keys(habit.HABIT_PROFILES).map(k => [k,
+          { level: 100, peak: 100, uses: 99, cleanMonths: 0,
+            relapses: 0, lastUseIdx: S.year * 12 + 1, treatment: null }]));
+      const cappedTotal = Object.keys(habit.HABIT_PROFILES)
+        .reduce((n, k) => n + habit.standingSpendQuote(allMax, k), 0);
+      const low = adult32(country).S;
+      low.habitDependence = { gambling: { level: 10, peak: 10, uses: 3,
+        cleanMonths: 0, relapses: 0, lastUseIdx: null, treatment: null } };
+      const lowQuote = habit.recoveryQuote(low, 'gambling');
+      const q = habit.recoveryQuote(S, 'gambling');
+      const c0 = S.money.cash;
+      const started = habit.startRecovery(S, 'gambling', q.costLocal);
+      const charged = c0 - S.money.cash;
+      const spendInTreatment = habit.standingSpendQuote(S, 'gambling');
+      habit.noteHabitUse(S, 'gamble');
+      const rec = S.habitDependence.gambling;
+      return { pass: spend > 0 && spend <= gross * 0.15
+          && cappedTotal <= gross * 0.15 + 4
+          && !lowQuote.ok && q.ok && q.months === 6
+          && started.ok && charged === q.costLocal
+          && spendInTreatment === 0
+          && rec.relapses === 1 && !rec.treatment && rec.level >= 40
+          && habit.toleranceFactor(S, 'gambling') < 1,
+        value: f2(spend / basket),
+        detail: `a heavy gambling dependence stands at ${spend} a month of standing spend (${f2(spend / basket)} baskets, modelled), every habit at full dependence together capped at 15% of gross pay, and no programme is sold at a light hold; the support programme quotes ${q.costLocal} for ${q.months} months, charges it exact, stops the standing spend while it runs, and betting again inside it records one relapse with the pull restored, so excluding yourself from the habit is a priced programme with a record, never a free reset` };
+    });
+    probe('driving-licence-gates-settled', country, 2025, () => {
+      const { S } = adult32(country);
+      S.drivingLicence = { valid: true, issuedYear: 2020,
+        expiresYear: 2030, country };
+      const okNow = commute.licenceOk(S);
+      const expired = adult32(country).S;
+      expired.drivingLicence = { valid: true, issuedYear: 2010,
+        expiresYear: 2020, country };
+      const lapsed = adult32(country).S;
+      lapsed.drivingLicence = { valid: false, issuedYear: 2005,
+        expiresYear: 2015, country };
+      const recent = adult32(country).S;
+      recent.drivingLicence = { valid: false, issuedYear: 2015,
+        expiresYear: 2024, country };
+      const foreign = adult32(country).S;
+      foreign.drivingLicence = { valid: true, issuedYear: 2020,
+        expiresYear: 2030, country: country === 'usa' ? 'gbr' : 'usa' };
+      return { pass: okNow && !commute.licenceOk(expired)
+          && !commute.licenceOk(foreign)
+          && transportMob.licenceRetestNeeded(lapsed) === (country !== 'egy')
+          && !transportMob.licenceRetestNeeded(recent)
+          && transportMob.licenceValidityYears('gbr', 1990) === 20
+          && transportMob.licenceValidityYears('gbr', 2025) === 10
+          && transportMob.licenceValidityYears('deu', 2010) === 25
+          && transportMob.licenceValidityYears('deu', 2025) === 15
+          && transportMob.licenceValidityYears('jpn', 2025, { first: true }) === 3
+          && transportMob.licenceValidityYears(country, 2025) >= 5,
+        value: transportMob.licenceValidityYears(country, 2025),
+        detail: `a licence valid to 2030 in this country drives, an expired one and a foreign one do not, a licence lapsed since 2015 ${country === 'egy' ? 'renews at the counter here with no retest' : 'needs the test taken again'} while a recent lapse does not, and validity follows its era gates: a 1990 British paper licence ran 20 years against 10 now, a pre-2013 German licence 25 against 15, a first Japanese licence 3, so points, bans and renewals all read the one licence record and its dates` };
+    });
+    probe('driving-charges-settled', country, 2025, () => {
+      const { S } = adult32(country);
+      const car = { id: 'probe_car', name: 'Probe Car', country,
+        class: 'mid', boughtYear: 2022,
+        registration: { paidYear: 2022 } };
+      const reg = transportMob.registrationRenewalQuote(S, car);
+      S.housing.currentShape = 'apartment';
+      S.housing.properties = [];
+      S.housing.settlement = 'city_centre';
+      const centre = transportMob.parkingMonthlyQuote(S, car, 0);
+      const second = transportMob.parkingMonthlyQuote(S, car, 1);
+      S.housing.settlement = 'village';
+      const village = transportMob.parkingMonthlyQuote(S, car, 0);
+      const stored = transportMob.parkingMonthlyQuote(S,
+        { ...car, moveDecision: 'store' }, 0);
+      const pass = transportMob.transportPassMonthly(S);
+      const ride = transportMob.transportRideMonthly(S);
+      const young = adult32(country, 15).S;
+      const youngPass = transportMob.setTransportMode(young, 'pass');
+      const took = transportMob.setTransportMode(S, 'pass');
+      const retook = transportMob.setTransportMode(S, 'pass');
+      return { pass: (country === 'egy' ? reg === null
+            : reg && reg.totalDue === reg.fee * reg.yearsDue
+              && reg.yearsDue === 3 && reg.backYears === 2)
+          && centre > village && village >= 0
+          && second === Math.round(centre * 0.6) && stored === 0
+          && pass > 0 && pass < ride
+          && Math.abs(pass / ride - transportMob.TRANSPORT_PASS_SHARE) < 0.02
+          && !youngPass.ok && took.ok && !retook.ok,
+        value: centre,
+        detail: `${country === 'egy' ? 'registration renewal here is the sourced Egyptian receipt, never the modelled table' : `registration lapsed since 2022 quotes ${reg.totalDue} in all, its ${reg.fee} yearly fee times the 3 years owed exact, so skipped inspection years are charged whole`}; centre parking stands at ${centre} a month against ${village} in a village (modelled), a second space at six tenths exact and a stored car free, and the transport pass at ${pass} is the modelled 78% of pay-per-ride ${ride}, refused at 15 and taken once, so driving into the centre and keeping a car legal each carry their quoted charge and no other` };
     });
   }
   return probes;

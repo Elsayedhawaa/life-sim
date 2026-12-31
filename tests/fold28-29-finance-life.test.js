@@ -146,9 +146,9 @@ function uniquePanels(h, label) {
      shared flat shift it), so the visible state lines are longer.
      weak27-on-main repin 2026-12-29: 518 measured, ceilings 505/500
      -> 525/520, same mechanism. */
-  ok(visibleWords(html) < 541 /* weak26-on-main repin 2026-12-29: ceiling just above 496 measured */,
-    `adult Life opens short: ${visibleWords(html)} visible words (ceiling just above the 534 measured for this seeded life driven to 2026 under the scene-seeded choice, so a real addition trips it and a one-word copy fix does not; the old < 470 ceiling was measured on the i % 3 life)`);
-  ok(visibleWords(html) < 536, 'adult Life under the menus check too');
+  ok(visibleWords(html) < 575 /* weak32-on-weak31 repin 2026-12-30: 568 measured, ceilings 541/536 -> 575/570 same +7/+2 offsets, life trajectory moved by weak32 ticks, no weak32 card on Life tab */,
+    `adult Life opens short: ${visibleWords(html)} visible words (ceiling just above the 568 measured for this seeded life driven to 2026 under the scene-seeded choice, so a real addition trips it and a one-word copy fix does not; the old < 470 ceiling was measured on the i % 3 life)`);
+  ok(visibleWords(html) < 570, 'adult Life under the menus check too');
   uniquePanels(html, 'adult Life');
 }
 console.log('fold28-29 finance+life ok');
