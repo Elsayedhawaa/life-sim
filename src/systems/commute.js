@@ -22,14 +22,18 @@ import { queueScene, recordJournalCapped, walletMove } from '../core/schema.js';
 import { eraLocalCost } from '../data/economy.js';
 import { formatMoney, getCountry } from '../data/countries.js';
 import { climateMonth } from '../data/seasonCalendar.js';
+import { canCommuteMotorcycle, canCommuteCycle, canCommuteCompanyCar } from './vehiclesCommute.js'; /* Weak34-B */
 
 export const COMMUTE_MIN = {
-  city_centre: { walk: 15, bus: 30, car: 30, taxi: 25 },
-  suburb: { walk: null, bus: 40, car: 25, taxi: 25 },
-  small_town: { walk: 20, bus: 35, car: 15, taxi: 15 },
-  village: { walk: null, bus: 55, car: 25, taxi: 25 },
+  city_centre: { walk: 15, bus: 30, car: 30, taxi: 25, motorcycle: 20, cycle: 20, company_car: 30 },
+  suburb: { walk: null, bus: 40, car: 25, taxi: 25, motorcycle: 20, cycle: 35, company_car: 25 },
+  small_town: { walk: 20, bus: 35, car: 15, taxi: 15, motorcycle: 15, cycle: 25, company_car: 15 },
+  village: { walk: null, bus: 55, car: 25, taxi: 25, motorcycle: 20, cycle: null, company_car: 25 },
 };
-export const COMMUTE_LABEL = { walk: 'on foot', bus: 'by bus or train', car: 'in your own car', taxi: 'by taxi' };
+export const COMMUTE_LABEL = { walk: 'on foot', bus: 'by bus or train', car: 'in your own car', taxi: 'by taxi',
+  /* Weak34-B: the motorcycle, the cycle-to-work bicycle and the
+     company car are ways to work too, gated by vehiclesCommute. */
+  motorcycle: 'on your motorcycle', cycle: 'by bicycle', company_car: 'in your company car' };
 const SETTLEMENTS = ['city_centre', 'suburb', 'small_town', 'village'];
 const settlementOf = S => {
   const raw = SETTLEMENTS.includes(S.housing?.settlement) ? S.housing.settlement : 'suburb';
@@ -63,7 +67,7 @@ function spread(S, mode, job) {
 }
 function eraTraffic(S, mode) {
   /* Weak15-D: taxis sit in the same traffic as cars. */
-  if (mode !== 'car' && mode !== 'bus' && mode !== 'taxi') return 1;
+  if (mode !== 'car' && mode !== 'bus' && mode !== 'taxi' && mode !== 'motorcycle' && mode !== 'company_car') return 1; /* Weak34-B */
   return 1 + Math.min(0.2, Math.max(0, (S.year - 1960) * 0.003));
 }
 export function commuteMinutes(S, mode, job = S.career?.job) {
@@ -81,9 +85,15 @@ export function licenceOk(S) {
 }
 export function commuteModes(S) {
   const out = [];
-  for (const m of ['walk', 'bus', 'car', 'taxi']) {
+  for (const m of ['walk', 'bus', 'car', 'taxi', 'motorcycle', 'cycle', 'company_car']) {
     if (commuteMinutes(S, m) == null) continue;
     if (m === 'car' && !(hasUsableCarHere(S) && licenceOk(S))) continue; /* a car left broken in the drive is not a way to work this month */
+    /* Weak34-B: each vehicle mode needs its own gate — licence and
+       a bike on the road, a scheme or owned bicycle, a company car
+       with private use. A classic car is never a commute mode. */
+    if (m === 'motorcycle' && !canCommuteMotorcycle(S)) continue;
+    if (m === 'cycle' && !canCommuteCycle(S)) continue;
+    if (m === 'company_car' && !canCommuteCompanyCar(S)) continue;
     out.push(m);
   }
   return out;
@@ -124,6 +134,11 @@ export function tickCommute(S) {
      again instead. */
   if (c && !validCommute(c)) j.commute = null;
   if (j.commute && j.commute.mode === 'car' && !(hasUsableCarHere(S) && licenceOk(S))) { j.commute = null; }
+  /* Weak34-B: a sold or laid-up motorcycle, a returned company car
+     or a finished scheme clears the choice the same way. */
+  if (j.commute && j.commute.mode === 'motorcycle' && !canCommuteMotorcycle(S)) { j.commute = null; }
+  if (j.commute && j.commute.mode === 'cycle' && !canCommuteCycle(S)) { j.commute = null; }
+  if (j.commute && j.commute.mode === 'company_car' && !canCommuteCompanyCar(S)) { j.commute = null; }
   if (!j.commute) {
     const pending = S.activeScene?.key === 'commute_choice' || (S.sceneQueue || []).some(x => x && x.key === 'commute_choice');
     if (!pending && S.player.age >= 16) queueScene(S, buildCommuteScene(S));
@@ -150,7 +165,7 @@ export function tickCommute(S) {
      waiting for a bus through a heat wave, dust storm, snow or
      monsoon month wears; a car or taxi mostly does not. Bounded:
      one stress point, and never past the same 85 the long day uses. */
-  if ((j.commute.mode === 'walk' || j.commute.mode === 'bus')
+  if ((j.commute.mode === 'walk' || j.commute.mode === 'bus' || j.commute.mode === 'cycle' || j.commute.mode === 'motorcycle') /* Weak34-B: exposed modes */
     && climateMonth(S, 'commute') && S.player.vitals.stress < 85)
     S.player.vitals.stress = clamp(S.player.vitals.stress + 1);
 }
@@ -169,7 +184,7 @@ export function jobReach(S, job) {
   /* design call (parent, v393): only villages are cut off from city work; small towns reach it by bus. */
   const far = where === 'village';
   const cityWork = CITY_TRACKS.has(String(job?.track || '').toLowerCase());
-  const hasCar = hasUsableCarHere(S) && licenceOk(S);
+  const hasCar = (hasUsableCarHere(S) && licenceOk(S)) || canCommuteMotorcycle(S) || canCommuteCompanyCar(S); /* Weak34-B */
   if (!far || !cityWork) return { met: true, reason: far ? 'Work like this is found near where you live' : 'Within reach of where you live' };
   if (hasCar) return { met: true, reason: 'Work like this is in the city, and your car gets you there' };
   return { met: false, reason: `Work like this is mostly in the city. From a village you would need a car to reach it` };

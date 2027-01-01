@@ -21,7 +21,9 @@ import { shapeForKind } from '../data/propertyShape.js';
 import { ensureTenureRecord } from '../data/propertyTenureData.js'; /* Weak30-D */
 import { ensureHomeLeisureRecord, homeLeisureProfile } from '../data/homeLeisureData.js'; /* Weak32-A */
 import { ensureYouthPathwaysRecord } from '../data/youthPathwaysData.js'; /* Weak33-A */
+import { ensureDivorceSettlementRecord } from '../data/divorceSettlementData.js'; /* Weak34-A */
 import { ensureHomeRetrofitRecord } from '../data/homeRetrofitData.js'; /* Weak33-C */
+import { ensureNomadRecord } from '../data/nomadSecondHomeData.js'; /* Weak34-D */
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
@@ -1868,6 +1870,28 @@ export function netWorthLines(S) {
      the player's. */
   put('equityOwnership', 'Employee shares, share plan and ownership forms',
     Math.max(0, Math.round(Number(S.equityOwnership?.valueLocal) || 0)));
+  /* Weak34-B: the motorcycle and the classic car are estate assets
+     named like a car, at the market value vehiclesCommute (the one
+     owner) stores on the record; the agreed value insures the
+     classic, it is not counted. A cycle-to-work bicycle counts
+     only once ownership has transferred, and a season-ticket loan
+     still owed is a debt. A company car is the employer's and
+     counts for nothing here. */
+  { const vc = S.vehiclesCommute || {};
+    const conv = (v, country) => Math.max(0, Math.round(convertCurrency(
+      Math.max(0, Number(v) || 0), country || S.country, S.country, S.year)));
+    if (vc.motorcycle?.name)
+      put('motorcycle:' + (vc.motorcycle.id || 'moto'), `Motorcycle: ${vc.motorcycle.name}`,
+        conv(vc.motorcycle.valueLocal, vc.motorcycle.country));
+    if (vc.classic?.name)
+      put('classic:' + (vc.classic.id || 'classic'), `Classic car: ${vc.classic.name}`,
+        conv(vc.classic.marketValueLocal, vc.classic.country));
+    if (vc.cycleScheme?.owned)
+      put('cycleBike', 'Bicycle from the cycle-to-work scheme',
+        conv(vc.cycleScheme.valueLocal, vc.cycleScheme.country));
+    if (vc.seasonLoan?.balanceLocal > 0)
+      put('seasonLoan', 'Season-ticket loan still owed',
+        -conv(vc.seasonLoan.balanceLocal, vc.seasonLoan.country)); }
   /* P4 item 4 - MONEY HELD FOR A TENANT IS NOT THE PLAYER'S. The deposit sits in cash, so without this line net worth counted it as
      his own; the liability makes the cash and the debt cancel, and it leaves when the deposit is returned or kept. */
   { let heldDeposits = 0; for (const prop of (S.housing?.properties || []).flatMap(x => x?.units?.length ? x.units : [x])) { const Ld = prop && prop.landlord; const dep = Ld && Ld.deposit; if (dep && dep.held && Number(dep.amountLocal) > 0) heldDeposits += Number(dep.amountLocal); /* amountLocal is already in the player's currency (findTenant converts it at signing): converting it again counted a UK deposit at the pound rate twice */ } put('tenantDeposits', 'Tenant deposits you hold', -Math.round(heldDeposits)); }
@@ -1961,8 +1985,8 @@ export function netWorthComponentOf(id) {
   if (key === 'savings' || key === 'islamicSavings' || key === 'pension' || key === 'certificates' || key === 'investments' || key === 'gold' || key === 'equityOwnership') return 'savings'; /* Weak33-D */
   if (key === 'receivables') return 'owedToYou';
   if (key === 'gamiya') return 'gamiya';
-  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentToOwn' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears') return 'debt';
-  if (key === 'deposit' || key === 'collectibles' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:') || key.startsWith('leisure:')) return 'property';
+  if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentToOwn' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears' || key === 'seasonLoan') return 'debt'; /* Weak34-B */
+  if (key === 'deposit' || key === 'collectibles' || key === 'cycleBike' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:') || key.startsWith('leisure:') || key.startsWith('motorcycle:') || key.startsWith('classic:')) return 'property'; /* Weak34-B */
   if (key === 'familyStake' || key.startsWith('company:') || key.startsWith('trust:')) return 'companies';
   return 'everythingElse';
 }
@@ -3436,6 +3460,24 @@ function ensureExtendedStateInner(S, opts) {
       S.equityOwnership[k] = null;
   for (const k of ['seq', 'valueLocal', 'sharePlanCooldownUntilIdx', 'coopCooldownUntilIdx'])
     if (!Number.isFinite(Number(S.equityOwnership[k]))) S.equityOwnership[k] = 0;
+  /* Weak34-B: vehicles/commute record shell for old saves; the
+     owner (vehiclesCommute) repairs the rows inside it. Nothing is
+     invented: no licence, motorcycle, classic, company car or
+     scheme appears that was never recorded. */
+  if (!S.vehiclesCommute || typeof S.vehiclesCommute !== 'object' || Array.isArray(S.vehiclesCommute))
+    S.vehiclesCommute = { motoLicence: null, motoTraining: null, motorcycle: null, classic: null,
+      companyCar: null, seasonLoan: null, seasonTicket: null, cycleScheme: null, transitPass: null,
+      motoAccidents: [], seq: 0, ridingMonths: 0, companyCooldownUntilIdx: 0,
+      seasonCooldownUntilIdx: 0, cycleCooldownUntilIdx: 0, classicCooldownUntilIdx: 0 };
+  for (const k of ['motoLicence', 'motoTraining', 'motorcycle', 'classic', 'companyCar',
+    'seasonLoan', 'seasonTicket', 'cycleScheme', 'transitPass'])
+    if (S.vehiclesCommute[k] && (typeof S.vehiclesCommute[k] !== 'object' || Array.isArray(S.vehiclesCommute[k])))
+      S.vehiclesCommute[k] = null;
+  if (!Array.isArray(S.vehiclesCommute.motoAccidents)) S.vehiclesCommute.motoAccidents = [];
+  S.vehiclesCommute.motoAccidents = S.vehiclesCommute.motoAccidents.filter(r => r && typeof r === 'object');
+  for (const k of ['seq', 'ridingMonths', 'companyCooldownUntilIdx', 'seasonCooldownUntilIdx',
+    'cycleCooldownUntilIdx', 'classicCooldownUntilIdx'])
+    if (!Number.isFinite(Number(S.vehiclesCommute[k]))) S.vehiclesCommute[k] = 0;
   if (!S.credentials || typeof S.credentials !== 'object') S.credentials = { licenses: [], languageCerts: [], hajjCompleted: false, umrahCount: 0, zakatLastYearPaid: 0 };
   /* Weak13-E: a bare credentials record ({}) kept its shape and
      the Education tab threw on licenses.includes. Restore the
@@ -3896,10 +3938,17 @@ function ensureExtendedStateInner(S, opts) {
      with none of them, so loading it moves no money; a plausible
      record keeps every pathway exactly. */
   ensureYouthPathwaysRecord(S);
+  /* Weak34-A: divorce settlement depth. An old save's orders gain a
+     legacy settlement record and no money moves on load. */
+  ensureDivorceSettlementRecord(S);
   /* Weak33-C: retrofit / planning / deposit protection / landlord
      licensing. An old save starts with none of them, so loading
      it moves no money; a plausible record keeps every holding. */
   ensureHomeRetrofitRecord(S);
+  /* Weak34-D: nomad visa and second homes. An old save starts
+     with no application, no stay and no home designated, so
+     loading it moves no money. */
+  ensureNomadRecord(S);
   /* Weak17-E: a string or bare university record read "studying
      at undefined", "Year undefined/undefined" and NaN months on
      the life and education cards, and settlement threw writing

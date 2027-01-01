@@ -27,6 +27,7 @@ import { tickFamilyMoneyMonth } from './familyMoney.js'; /* Weak30-A */
 import {RURAL_CABIN} from '../data/ruralCabin.js';
 import {shapeForKind} from '../data/propertyShape.js';
 import {settleChildSupportMonth} from './divorceModel.js';
+import {settleSpousalMaintenanceMonth} from './divorceSettlement.js'; /* Weak34-A */
 import { monthlyUniversityTuition,settleFamilyUniversityMonth,settleChildCourses,settleMusicLessons } from './educationFunding.js';
 import { studentLoanDeferred } from './narrativeLoans.js';
 import { isIncomeLoan, settleIncomeStudentLoanMonth, settleFixedStudentLoanWriteoff, dischargeStudentLoan } from './studentLoanRepayment.js';
@@ -105,6 +106,7 @@ import { evictionLawFor } from '../data/propertyLandlordData.js';
 import { housingDistressProfile } from '../data/housingDistressData.js';
 import { taxiMonthly } from './commute.js';
 import { registrationRenewalQuote, registrationLapsedYears, parkingMonthlyQuote, transportPassActive, transportPassMonthly } from './transportMobility.js'; /* weak20-B */
+import { vcPayPlan, applyVcPayPlan, vcReplacesBasketTransport } from './vehiclesCommute.js'; /* Weak34-B */
 import { carUsable } from './carBreakdowns.js';
 import { isInJail } from './jail.js';
 import { tickUtilityArrearsMonthly, energyTariffFactor } from './utilityBills.js';
@@ -113,6 +115,7 @@ import { ensureTenure, tenureServiceMonth, tickTenureAfterSettlement, mortgageLe
 import { tickHomeLeisureAfterSettlement } from './homeLeisure.js'; /* Weak32-A */
 import { tickYouthPathwaysAfterSettlement } from './youthPathways.js'; /* Weak33-A */
 import { tickHomeRetrofitAfterSettlement } from './homeRetrofit.js'; /* Weak33-C */
+import { tickNomadSecondHomeAfterSettlement } from './nomadSecondHome.js'; /* Weak34-D */
 import { islamicHomeQuote, islamicHomePlan, islamicInstalmentDueNative, islamicOpen, islamicLockWords, takafulFamilyPolicy, takafulContributionFor, takafulMotorWords, tickIslamicFinanceMonth, convertIslamicOnMove, ensureIslamicFinance } from './islamicFinance.js'; /* Weak31-A */
 
 const LIFESTYLE_MULTS = {
@@ -191,6 +194,11 @@ export function livingBasketParts(S, mode) {
       ? (cObj.monthlyBasket2026.transport * 2.5
           * (S.career?.job?.employmentFraction === 0.45 ? 0.45 : 1)) / mult
     : usableCarHere ? 0
+    /* Weak34-B: a season ticket, an employer transit pass, a
+       company car used privately, or a motorcycle or bicycle
+       commute replaces the basket's transport part the same way,
+       so the journey is never charged twice. */
+    : vcReplacesBasketTransport(S) && !jailed ? 0
     /* Weak20-B: the monthly pass replaces the basket's transport part
        and is charged whole in the settlement at the quoted figure
        (transportPassMonthly), so quote and charge are one number and
@@ -2960,8 +2968,14 @@ function settleHouseholdMonthRows(S) {
     const gross = Math.round((job.monthlyGross*duty.payFraction*practice.payFraction*firstFraction + overtimeGross) * salaryMult);
     if(firstFraction<1){job.firstPayFraction=null;recordJournalCapped(S,'first_pay_part_month',[`First pay from ${job.employer} is a part month (estimated mid-month start); full monthly pay starts next month.`],'money',3);}
     const isCit = isPensionCitizen(S); /* same citizen rule as the payslip and pension card */
-    const pay = computeMonthlyNetPay(gross, S.country, S.year, isCit, egyptHouseholdFor(S));
-    summary.wageGrossThisMonth = (summary.wageGrossThisMonth || 0) + gross; /* Weak29-A: stacking base for the yearly return, not taxed again */
+    /* Weak34-B: cycle-to-work sacrifice leaves gross before tax,
+       the company-car cash alternative joins it, benefit in kind
+       is taxed through the same payslip and deducted from
+       take-home, and the season-ticket loan is repaid after tax.
+       One plan, quoted on the Cars screen and charged here. */
+    const vcPlan = vcPayPlan(S, gross, { isCitizen: isCit, household: egyptHouseholdFor(S) });
+    const pay = computeMonthlyNetPay(vcPlan.grossForTax, S.country, S.year, isCit, egyptHouseholdFor(S));
+    summary.wageGrossThisMonth = (summary.wageGrossThisMonth || 0) + vcPlan.grossForTax + vcPlan.bikTaxableMonthly; /* Weak29-A stacking base; Weak34-B: sacrificed pay is not taxed again, cash alternative and benefit in kind are already-taxed income in the stack */
 
     /* Check Exploitative Gulf Sponsor delayed wage risk */
     let paidThisMonth = true;
@@ -2986,6 +3000,17 @@ function settleHouseholdMonthRows(S) {
       netDelta += addIncome(pay.net, `Pay from ${job.employer}, where you work as ${job.title}${duty.grounded?', on ground duty at half base pay':practice.status==='suspended'?', on non-practising duties at half base pay while your licence is suspended':practice.status==='struck_off'?', no practising pay while you are struck off':''}${salaryNote}`);
       summary.tax += (pay.incomeTax + pay.socialSecurity);
       summary.payrollDeductions += (pay.incomeTax + pay.socialSecurity);
+      /* Weak34-B: the plan settles only in a month pay actually
+         landed, each deduction named on its own line. */
+      applyVcPayPlan(S, vcPlan);
+      for (const [amount, label] of [[vcPlan.bikTax, 'Benefit-in-kind tax on the company car (modelled rate)'],
+        [vcPlan.seasonDeduction, 'Season-ticket loan repayment, interest-free (modelled)'],
+        [vcPlan.ownershipFee, 'Cycle-to-work ownership fee (modelled)']]) {
+        if (amount > 0) { netDelta -= amount; summary.income -= amount;
+          summary.incomeParts.push({ label, amount: -amount }); }
+      }
+      if (vcPlan.bikTax > 0) { summary.tax += vcPlan.bikTax; summary.payrollDeductions += vcPlan.bikTax; }
+      if (vcPlan.seasonDeduction > 0) summary.payrollDeductions += vcPlan.seasonDeduction;
       /* v2.15 W2 — pension: this month's contribution is taken from the
          payslip of the pay that actually landed (gross after any
          world-event pay move), so the pot never records money that was
@@ -3934,7 +3959,7 @@ function settleHouseholdMonthRows(S) {
      usable car is kept here or the commute is by taxi (those already
      replace the transport part), and in jail, where the basket
      charges no transport either. */
-  if (transportPassActive(S) && !isInJail(S)
+  if (transportPassActive(S) && !isInJail(S) && !vcReplacesBasketTransport(S) /* Weak34-B: never beside a ticket, employer pass or vehicle commute */
       && !(S.career?.employed && S.career?.job?.commute?.mode === 'taxi')
       && !(S.cars || []).some(car => car.moveDecision !== 'store'
         && (!car.country || car.country === S.country) && carUsable(S, car))) {
@@ -4069,6 +4094,12 @@ function settleHouseholdMonthRows(S) {
   netDelta+=childSupport.incoming-childSupport.outgoing;
   summary.support+=childSupport.outgoing;
   if(childSupport.incoming)addIncome(childSupport.incoming,'Child support received (order)');
+  /* Weak34-A: spousal maintenance and pension attachment settle in
+     the same month, after child support, from what is left. */
+  const spousal=settleSpousalMaintenanceMonth(S,Math.max(0,S.money.cash+netDelta));
+  netDelta+=spousal.incoming-spousal.outgoing;
+  summary.support+=spousal.outgoing;
+  if(spousal.incoming)addIncome(spousal.incoming,'Spousal maintenance received (order)');
 
   /* 13. REMITTANCES TO PARENTS BACK HOME */
   if (S.money.remittanceMonthlyLocal > 0) {
@@ -4428,6 +4459,7 @@ function settleHouseholdMonthRows(S) {
   tickHomeLeisureAfterSettlement(S); /* Weak32-A: holiday-club maintenance, guest money, lodger rent, plot rent, leisure-home fees */
   tickYouthPathwaysAfterSettlement(S); /* Weak33-A: home education, boarding terms, gap/working-holiday/au pair months, junior growth and payout */
   tickHomeRetrofitAfterSettlement(S); /* Weak33-C: retrofit savings capped under the bill, building work, enforcement, deposit penalties, licence warnings */
+  tickNomadSecondHomeAfterSettlement(S); /* Weak34-D: nomad decision, stay living costs and tax-residence settlement, second-home standing lines */
 
   settleCompanyTrusts(S);
   settleNpcCompanyHoldings(S);

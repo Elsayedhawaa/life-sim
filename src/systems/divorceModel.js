@@ -8,6 +8,7 @@ import {eraLocalCost,convertCurrency} from '../data/economy.js';
 import {carValueInPlayerMoney} from './carResale.js';
 import {childSupportQuote,supportEligible,supportDurationText} from '../data/childSupportTables.js';
 import {getMarriageProfile} from '../data/visasAndMarriage.js';
+import {buildSettlementPlan,applyPensionRoute} from './divorceSettlement.js'; /* Weak34-A */
 export function recordMarriageAssets(S,couple){
   couple.assetBaseline={year:S.year,country:S.country,liquid:S.money.cash+S.money.savings,
     propertyIds:(S.housing.properties||[]).map(p=>p.id),landIds:(S.housing.lands||[]).map(p=>p.id),carIds:(S.cars||[]).map(p=>p.id),certificates:(S.money.certificates||[]).reduce((n,c)=>n+Math.max(0,Number(c.principal)||0),0),goldGrams21k:Math.max(0,Number(S.money.goldGrams21k)||0),investments:(S.investments||[]).map(i=>({assetId:i.assetId,valueLocal:i.valueLocal||0})),businesses:(S.career.businesses||[]).map(b=>({id:b.id,equityOwned:b.equityOwned??100,netValue:maritalCompanyValue(b),currency:b.figuresCurrency||b.country||S.country})),pensionPot:S.career.market?.pension?.pot||0};
@@ -42,7 +43,8 @@ function buyoutEquityOf(S,baseline){
   const cars=(S.cars||[]).filter(p=>!baseline?.carIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,carValueInPlayerMoney(S,p)-(S.money.loans||[]).filter(l=>l.carId===p.id).reduce((a,l)=>a+(l.balance||0),0)),0);
   return homes+lands+cars;
 }
-export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=false,prenup=false,assetMode='sell'}={}){
+export function settleGameDivorce(S,spouse,couple,opts={}){
+  const {custody='shared',contested=false,prenup=false,assetMode='sell'}=opts;
   S.marriage.divorceOrders??=[];
   if(couple?.divorceSettledAt)return S.marriage.divorceOrders.find(o=>o.id===couple.divorceSettledAt.orderId)||{alreadySettled:true,spouseAward:0,soldAssets:[],keptAssets:[]};
   const baseline=couple?.assetBaseline;
@@ -98,13 +100,35 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   }
   const protectedLiquid=baseline?convertCurrency((baseline.liquid||0)+(baseline.certificates||0),baseline.country,S.country,S.year):0;
   const divisible=prenup?0:Math.max(0,S.money.cash+S.money.savings-protectedLiquid);
-  const spouseAward=Math.round((divisible+buyoutEquity)*.5);payCost(S,spouseAward,`Divorce share paid to ${spouse.firstName}`);
+  /* Weak34-A: the settlement plan is priced before the award so
+     pension offsetting capital and capital maintenance land inside
+     the one award, exact, instead of beside it. Child support is
+     priced separately below and never counted in adult needs. */
+  const planChildren=divorceChildren(S,spouse.id);
+  const planPlayerIncome=Math.max(0,S.career.job?.monthlyGross||S.career.monthlyPension||0);
+  const planSpouseIncome=Math.max(0,convertCurrency(spouse.career?.monthlyIncomeNative||0,spouse.residenceCountry||S.country,S.country,S.year));
+  const plan=buildSettlementPlan(S,spouse,couple,{...opts,prenup,
+    lawCountry:couple?.country||S.country,
+    playerIncome:planPlayerIncome,spouseIncome:planSpouseIncome,
+    minorChildren:planChildren.length,
+    youngestChildAge:planChildren.length?Math.min(...planChildren.map(c=>c.age??18)):null});
+  const capitalToSpouse=plan.capitalRecipient==='spouse'?plan.capitalDue:0;
+  const spouseAward=Math.round((divisible+buyoutEquity)*.5)+plan.offsetCapital+capitalToSpouse;payCost(S,spouseAward,`Divorce share paid to ${spouse.firstName}`);
   if(spouse.career)spouse.career.savingsLocal=(spouse.career.savingsLocal||0)+convertCurrency(spouseAward,S.country,spouse.residenceCountry||S.country,S.year);
+  if(plan.consentFee>0)payCost(S,plan.consentFee,`Consent order court fee (modelled)`);
+  let capitalArrears=0;
+  if(plan.capitalDue>0&&plan.capitalRecipient==='player'){
+    const held=Math.round(convertCurrency(Math.max(0,Number(spouse.career?.savingsLocal)||0),spouse.residenceCountry||S.country,S.country,S.year));
+    const paidCapital=Math.min(plan.capitalDue,held);
+    if(paidCapital>0){spouse.career.savingsLocal=Math.max(0,(Number(spouse.career.savingsLocal)||0)-convertCurrency(paidCapital,S.country,spouse.residenceCountry||S.country,S.year));walletMove(S,paidCapital,`Capital maintenance from ${spouse.firstName} (modelled)`,'family');}
+    capitalArrears=plan.capitalDue-paidCapital;
+  }
   if(!prenup){
     for(const inv of S.investments||[]){const base=convertCurrency(baseline?.investments?.find(x=>x.assetId===inv.assetId)?.valueLocal||0,baseline?.country||S.country,S.country,S.year);const transfer=Math.max(0,(inv.valueLocal||0)-base)*.5;if(transfer>0){const old=inv.valueLocal;inv.valueLocal-=transfer;inv.costBasisLocal=(inv.costBasisLocal||0)*(inv.valueLocal/old);spouse.divorceInvestments??=[];spouse.divorceInvestments.push({assetId:inv.assetId,value:transfer,country:S.country});financialTransfers.push({kind:'investment',name:inv.name||inv.assetId,value:transfer});}}
     for(const biz of S.career.businesses||[]){if(biz.dead)continue;const share=companyMaritalShare(S,biz,couple);if(share<=0)continue;biz.equityOwned=(biz.equityOwned??100)-share;biz.divorceCoOwners??=[];biz.divorceCoOwners.push({personId:spouse.id,equityPercent:share});financialTransfers.push({kind:'business-equity',name:biz.name,percent:share});}
     {const excessGold=Math.max(0,(Number(S.money.goldGrams21k)||0)-(baseline?Number(baseline.goldGrams21k)||0:0));const transferGrams=Math.round(excessGold*5)/10;if(transferGrams>0){S.money.goldGrams21k=Math.round(((Number(S.money.goldGrams21k)||0)-transferGrams)*10)/10;spouse.goldGrams21k=Math.round(((Number(spouse.goldGrams21k)||0)+transferGrams)*10)/10;financialTransfers.push({kind:'gold',name:'21K gold',grams:transferGrams});}}
-    const pen=S.career.market?.pension;if(pen){const transfer=Math.max(0,(pen.pot||0)-convertCurrency(baseline?.pensionPot||0,baseline?.country||S.country,S.country,S.year))*.5;pen.pot-=transfer;spouse.divorcePension={balance:(spouse.divorcePension?.balance||0)+transfer,country:S.country};if(transfer)financialTransfers.push({kind:'private-pension',value:transfer});}
+    /* Weak34-A: the chosen pension route, not a silent split. */
+    if(plan.pension.transfer>0)financialTransfers.push({kind:'private-pension',mode:plan.pension.mode,value:plan.pension.transfer});
   }
   const children=divorceChildren(S,spouse.id);
   let result=custody;
@@ -117,12 +141,12 @@ export function settleGameDivorce(S,spouse,couple,{custody='shared',contested=fa
   const payer=result==='player'?'spouse':result==='spouse'?'player':playerIncome>=spouseIncome?'player':'spouse';
   const support=childSupportQuote({country:S.country,year:S.year,children:children.length,custody:result,payerIncome:payer==='player'?playerIncome:spouseIncome,recipientIncome:payer==='player'?spouseIncome:playerIncome});
   const monthly=support.monthly;
-  const order={id:nextId(S,'divorce'),spouseId:spouse.id,year:S.year,month:S.month,country:S.country,legalFees:fee,spouseAward,soldAssets:sold,keptAssets:kept,financialTransfers,assetMode,custody:result,childIds:children.map(c=>c.id),payer,monthlySupport:monthly,arrears:0,contested,baselineKnown:!!baseline,supportBasis:support.basis,supportLaw:support.law,supportLabel:support.label,supportSource:support.source,supportDerivation:support.derivation,supportAgeLimit:support.ageLimit,supportEducationExtensionToAge:support.educationExtensionToAge,supportTier:support.tier,supportBasisLabel:support.basisLabel,pricedIncomes:{player:playerIncome,ex:spouseIncome},pricedOtherChildren:Object.values(S.people||{}).filter(x=>x?.alive&&x.age<18&&!children.some(c=>c.id===x.id)&&((x.parentIds||[]).includes('player')||(x.parentIds||[]).includes(spouse.id))).length,schedule:{playerNightsPer14:result==='shared'?7:result==='player'?11:3,pricedByNights:false,how:'divorce-order'}};
+  const order={id:nextId(S,'divorce'),spouseId:spouse.id,year:S.year,month:S.month,country:S.country,legalFees:fee,spouseAward,soldAssets:sold,keptAssets:kept,financialTransfers,assetMode,custody:result,childIds:children.map(c=>c.id),payer,monthlySupport:monthly,arrears:0,contested,baselineKnown:!!baseline,supportBasis:support.basis,supportLaw:support.law,supportLabel:support.label,supportSource:support.source,supportDerivation:support.derivation,supportAgeLimit:support.ageLimit,supportEducationExtensionToAge:support.educationExtensionToAge,supportTier:support.tier,supportBasisLabel:support.basisLabel,pricedIncomes:{player:playerIncome,ex:spouseIncome},pricedOtherChildren:Object.values(S.people||{}).filter(x=>x?.alive&&x.age<18&&!children.some(c=>c.id===x.id)&&((x.parentIds||[]).includes('player')||(x.parentIds||[]).includes(spouse.id))).length,schedule:{playerNightsPer14:result==='shared'?7:result==='player'?11:3,pricedByNights:false,how:'divorce-order'},settlement:(()=>{const st=applyPensionRoute(S,spouse,plan);if(capitalArrears>0){st.maintenance.capitalArrears=capitalArrears;st.maintenance.active=true;}return st;})()};
   S.marriage.divorceOrders.push(order);
   if(couple)couple.divorceSettledAt={year:S.year,month:S.month,orderId:order.id};
   for(const ch of children){ch.custody={orderId:order.id,arrangement:result,otherParentId:spouse.id,playerNightsPer14:result==='shared'?7:result==='player'?11:3};ch.householdWith=result==='spouse'?spouse.id:'player';}
   spouse.householdWith=spouse.id;spouse.maritalStatus='divorced';spouse.spouseIds=(spouse.spouseIds||[]).filter(id=>id!=='player');spouse.role='ex_spouse';spouse.relationLabel='Ex-spouse';
-  recordJournal(S,`Divorce settled: ${sold.length} marital properties/cars sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Who the children live with ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer} under ${support.basisLabel}, ${supportDurationText(support)}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} No automatic fault penalty for infidelity.`,'family');
+  recordJournal(S,`Divorce settled: ${sold.length} marital properties/cars sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Who the children live with ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer} under ${support.basisLabel}, ${supportDurationText(support)}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} No automatic fault penalty for infidelity. ${plan.words.join(' ')}`,'family');
   return order;
 }
 export function settleChildSupportMonth(S,available){
@@ -300,5 +324,15 @@ export function divorceBuyoutRequired(S,spouseId,opts={}){
  const liquidAfter=(S.money.cash||0)+(S.money.savings||0)-preSettlement-fee+certificates;
  const divisible=prenup?0:Math.max(0,liquidAfter-protectedLiquid);
  const award=prenup?0:Math.round((divisible+buyoutEquityOf(S,base))*.5);
- return Math.ceil(preSettlement+fee+award);
+ /* Weak34-A: pension offsetting capital, capital maintenance to
+    the former spouse and the consent-order fee are cash the
+    settlement will take, so the buyout gate prices them too. */
+ const planKids=spouse?divorceChildren(S,spouseId):[];
+ const plan=spouse?buildSettlementPlan(S,spouse,couple,{prenup,lawCountry,
+   pensionMode:opts.pensionMode,consentOrder:opts.consentOrder,cleanBreak:opts.cleanBreak,
+   khula:mode==='khula',deferredMahrPaid:mode==='khula'?0:mahrDeferredOwed,
+   minorChildren:planKids.length,
+   youngestChildAge:planKids.length?Math.min(...planKids.map(c=>c.age??18)):null}):null;
+ const settlementExtra=plan?plan.offsetCapital+(plan.capitalRecipient==='spouse'?plan.capitalDue:0)+plan.consentFee:0;
+ return Math.ceil(preSettlement+fee+award+settlementExtra);
 }
