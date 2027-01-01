@@ -576,3 +576,8 @@ weak34-b-vehicles-commute.test.js
 weak34-c-elective-health.test.js
 weak34-d-nomad-second-home.test.js
 weak34-e-probes-ui.test.js
+weak35-a-luxury-ownership.test.js
+weak35-b-retirement-abroad.test.js
+weak35-c-flatshare-housemates.test.js
+weak35-d-adult-learning.test.js
+weak35-e-probes-ui.test.js
