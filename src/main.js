@@ -59,6 +59,7 @@ import { startSecondJob, quitSecondJob, askSecondJobConsent, startSabbatical, en
 import { enterAcademy, seekContract, signContract, declineOffer, setTrainingLoad, setDopingStance, retireFromSport, startPostCareer, normalizeProSport } from './systems/proSport.js'; /* Weak31-C */
 import { resolvePendingOffence, setZoneMode, payZoneArrears, takeInspection, payInspectionRepair, assessWriteOff, settleWriteOff } from './systems/drivingEnforcement.js'; /* Weak32-D */
 import { acceptGrant, exerciseOptions, sellShares, joinSharePlan, withdrawSharePlan, sellToEmployeeTrust, foundSocialEnterprise, becomeTrustee, resignTrustee, joinCooperative, leaveCooperative } from './systems/equityOwnership.js'; /* Weak33-D */
+import { startMotoTraining, takeMotoTest, buyMotorcycle, sellMotorcycle, toggleMotoWinter, toggleMotoPillion, buyClassic, startClassicRestoration, sellClassic, acceptCompanyCar, toggleCompanyFuelBenefit, endCompanyCarChoice, takeSeasonLoan, takeCycleScheme, takeTransitPass, endTransitPass } from './systems/vehiclesCommute.js'; /* Weak34-B */
 import { joinUnion, leaveUnion, callStrike, fileTribunalClaim, challengeNonCompete, buyOutNonCompete, requestRemoteWork, endRemoteWork, workFromAbroad, demandWages } from './systems/workplaceRights.js';
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
@@ -395,6 +396,7 @@ import { doCpd, renewLicence, buyMalpracticeCover, applyReinstatement } from './
 import { cureMortgageArrears, agreeMortgageForbearance, agreeRentArrearsPlan, applySocialHousing, acceptSocialHousing, enterShelter, buySharedOwnership, staircaseSharedOwnership } from './systems/housingDistress.js';
 import { applyDebtRelief, buyTravelInsurance, settleFlightDisruption, debtReliefTravelSummary } from './systems/debtReliefTravel.js'; /* Weak28-D */
 import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
+import { electiveAction } from './systems/electiveHealth.js'; /* Weak34-C */
 import { careFundingAction } from './systems/careFunding.js'; /* Weak31-B */
 import { redressAction } from './systems/redress.js'; /* Weak32-B */
 import { civicLocalAction } from './systems/civicLocal.js'; /* Weak33-B */
@@ -404,6 +406,7 @@ import { tenureAction } from './systems/propertyTenure.js'; /* Weak30-D */
 import { homeLeisureAction } from './systems/homeLeisure.js'; /* Weak32-A */
 import { youthPathwaysAction } from './systems/youthPathways.js'; /* Weak33-A */
 import { homeRetrofitAction } from './systems/homeRetrofit.js'; /* Weak33-C */
+import { nomadSecondHomeAction } from './systems/nomadSecondHome.js'; /* Weak34-D */
 import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { digitalAction } from './systems/digitalLife.js'; /* Weak32-C */
@@ -2372,6 +2375,11 @@ if (typeof document !== 'undefined') {
       handleActionResult(youthPathwaysAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
     }
+    if (action === 'nomad-second') {
+      handleActionResult(nomadSecondHomeAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
     if (action === 'home-retrofit') {
       handleActionResult(homeRetrofitAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
@@ -2697,6 +2705,8 @@ if (typeof document !== 'undefined') {
     if(action==='child-school-waitlist-leave'){handleActionResult(leaveSchoolWaitingList(S,btn.dataset.cid));return;}
     if(action==='child-course'){const sel=document.querySelector(`[data-child-degree="${btn.dataset.cid}"]`);handleActionResult(enrollChildCourse(S,btn.dataset.cid,sel?sel.value:null));return;}
     if(action==='support-review'){handleActionResult(requestSupportReview(S,btn.dataset.id));return;}
+    if(action==='divorce-settlement'){handleActionResult(divorceSettlementAction(S,btn.dataset.id,btn.dataset.kind));return;}
+    if(action==='cohabitant-separate'){handleActionResult(applyCohabitantSeparation(S,S.relations.partnerId));return;}
     if(action==='coparent-schedule'){handleActionResult(proposeSchedule(S,btn.dataset.id,Number(btn.dataset.nights),btn.dataset.via||'agree'));return;}
     if(action==='coparent-holiday'){handleActionResult(setHolidaySplit(S,btn.dataset.id,btn.dataset.plan||'alternate'));return;}
     if(action==='coparent-relocate'){handleActionResult(requestRelocation(S,btn.dataset.id,{mover:'player',via:'agree'}));return;}
@@ -3705,6 +3715,74 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    if (action === 'vc-moto-train') { /* Weak34-B */
+      handleActionResult(startMotoTraining(S, btn.dataset.cat));
+      return;
+    }
+    if (action === 'vc-moto-test') {
+      handleActionResult(takeMotoTest(S));
+      return;
+    }
+    if (action === 'vc-moto-buy') {
+      handleActionResult(buyMotorcycle(S, btn.dataset.cat));
+      return;
+    }
+    if (action === 'vc-moto-sell') {
+      handleActionResult(sellMotorcycle(S));
+      return;
+    }
+    if (action === 'vc-moto-winter') {
+      handleActionResult(toggleMotoWinter(S));
+      return;
+    }
+    if (action === 'vc-moto-pillion') {
+      handleActionResult(toggleMotoPillion(S));
+      return;
+    }
+    if (action === 'vc-classic-buy') {
+      handleActionResult(buyClassic(S, btn.dataset.id, btn.dataset.storage));
+      return;
+    }
+    if (action === 'vc-classic-restore') {
+      handleActionResult(startClassicRestoration(S));
+      return;
+    }
+    if (action === 'vc-classic-sell') {
+      handleActionResult(sellClassic(S));
+      return;
+    }
+    if (action === 'vc-company-accept') {
+      const kind = btn.dataset.kind;
+      handleActionResult(kind === 'petrol-noprivate'
+        ? acceptCompanyCar(S, 'petrol', { privateUse: false })
+        : acceptCompanyCar(S, kind));
+      return;
+    }
+    if (action === 'vc-company-fuel') {
+      handleActionResult(toggleCompanyFuelBenefit(S));
+      return;
+    }
+    if (action === 'vc-company-end') {
+      handleActionResult(endCompanyCarChoice(S));
+      return;
+    }
+    if (action === 'vc-season-take') {
+      handleActionResult(takeSeasonLoan(S));
+      return;
+    }
+    if (action === 'vc-cycle-take') {
+      handleActionResult(takeCycleScheme(S));
+      return;
+    }
+    if (action === 'vc-transit-take') {
+      handleActionResult(takeTransitPass(S));
+      return;
+    }
+    if (action === 'vc-transit-end') {
+      handleActionResult(endTransitPass(S));
+      return;
+    }
+
     if (action === 'set-transport-mode') { /* weak20-B */
       handleActionResult(setTransportMode(S, btn.dataset.mode));
       return;
@@ -3888,6 +3966,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'med-diag') {
       handleActionResult(runDiagnosticTestOrMed(S, btn.dataset.kind, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'elective') {
+      handleActionResult(electiveAction(S, btn.dataset.kind, btn.dataset.id, { tier: btn.dataset.tier, route: btn.dataset.route, dest: btn.dataset.dest, addon: btn.dataset.addon === '1' }));
       return;
     }
 

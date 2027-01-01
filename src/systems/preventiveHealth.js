@@ -92,6 +92,21 @@ export function ensurePrevention(S) {
     'compClaims', 'rehabDone', 'senses'])
     if (!S.medical.prevention[key] || typeof S.medical.prevention[key] !== 'object')
       S.medical.prevention[key] = {};
+  /* Weak34-E: a string senses record repaired to an empty object
+     rendered its levels as NaN, and a string rehab record crashed
+     the medical tab on its missing course. Senses load at the
+     age-alone levels a fresh record starts from, and a rehab
+     record naming no known course loads as no course running. */
+  const P = S.medical.prevention;
+  const age = Number(S.player?.age) || 0;
+  for (const [kind, from] of [['dental', 40], ['vision', 45], ['hearing', 55]])
+    if (!Number.isFinite(Number(P.senses[kind])))
+      P.senses[kind] = clamp(100 - Math.max(0, age - from), 35, 100);
+  if (typeof P.senses.glasses !== 'boolean')
+    P.senses.glasses = !!S.player?.appearance?.glasses;
+  if (typeof P.senses.hearingAid !== 'boolean') P.senses.hearingAid = false;
+  if (P.rehab && (typeof P.rehab !== 'object' || !REHAB[P.rehab.condId]))
+    P.rehab = null;
   return S.medical.prevention;
 }
 const adultLock = S => (S.player?.age ?? 0) < 18
