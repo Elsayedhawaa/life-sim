@@ -229,6 +229,10 @@ import { renderHomeLeisureHtml } from '../systems/homeLeisure.js'; /* Weak32-A *
 import { renderYouthPathwaysHtml } from '../systems/youthPathways.js'; /* Weak33-A */
 import { renderHomeRetrofitHtml } from '../systems/homeRetrofit.js'; /* Weak33-C */
 import { renderNomadSecondHomeHtml } from '../systems/nomadSecondHome.js'; /* Weak34-D */
+import { renderLuxuryHtml } from '../systems/luxuryOwnership.js'; /* Weak35-A */
+import { renderRetireAbroadHtml } from '../systems/retirementAbroad.js'; /* Weak35-B */
+import { renderFlatshareHtml } from '../systems/flatshare.js'; /* Weak35-C */
+import { renderAdultLearningHtml } from '../systems/adultLearning.js'; /* Weak35-D */
 import { renderChildLearningHtml, renderPlayerLearningHtml } from '../systems/learningSupport.js'; /* Weak28-C */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted, asylumQuote, asylumAppealQuote, voluntaryDepartureQuote, banAppealQuote, travelDocumentQuote, familyReunificationQuote } from '../systems/visaMigrationEngine.js';
@@ -403,6 +407,8 @@ import { visiblePaymentPlans, bnplExists } from './paymentPlans.js';
 export { visiblePaymentPlans, bnplExists };
 import { propertyPaymentBudgetHtml } from './propertyPaymentBudget.js';
 export { propertyPaymentBudgetHtml };
+import { sceneChoiceLockReason } from './sceneChoiceLock.js';
+export { sceneChoiceLockReason };
 import { ensureNeighbourWorks } from '../systems/plotNeighbours.js';
 
 /* Weak8-E UI sweep: a finished life reads every tab, it does not act
@@ -1518,29 +1524,6 @@ function renderGoalsCardHtml(S) {
       </div>
     </details>
   `;
-}
-
-/* v2.12 Worker 3 — a disabled scene choice states why. Choice objects
-   carry no lock text, so: use ch.lockReason when present; else, when the
-   label names a price the player cannot afford, name the shortfall; else
-   a plain generic lock line (never a silent disabled button). */
-export function sceneChoiceLockReason(S, ch, lbl) {
-  const explicit = typeof ch.lockReason === 'function' ? ch.lockReason(S) : ch.lockReason;
-  if (explicit) return lockReason(String(explicit), '');
-  /* Batch 11: a locked choice says why, from the record. Most locked
-     choices are priced in their own label ("Buy a new kettle (27 USD)"),
-     so the shortfall is read from that price and the cash on hand —
-     never the old vague "needs something you do not have yet". */
-  const cash = Number(S.money?.cash) || 0;
-  const priced = [...String(lbl || '').matchAll(/([\d][\d,]*(?:\.\d+)?)\s*(?:EGP|USD|GBP|EUR|SAR|AED|KWD|QAR|CAD|AUD|CHF|SEK|TRY|BRL)\b/g)]
-    .map(m => Number(m[1].replace(/,/g, ''))).filter(n => n > cash);
-  if (priced.length) {
-    const need = Math.max(...priced);
-    return lockReason('Not enough cash', `This needs ${formatMoney(need, S.country)}. You have ${formatMoney(cash, S.country)} in cash`);
-  }
-  if (/landlord/i.test(lbl || '') && S.housing?.mode !== 'rent')
-    return lockReason('You do not rent this home', 'There is no landlord to ask');
-  return lockReason('This does not fit your life right now', 'Another choice on this card is open');
 }
 
 function renderActiveSceneHtml(S) {
@@ -3783,7 +3766,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
       <span class="hud-pill">${tradeActive ? `${tradeActive.elapsedMonths} / ${tradeActive.totalMonths} months` : `${S.trades.completed.length} held`}</span></div>
       ${tradeActive ? `<p>${esc(tradeActive.label)} training · ${esc(tradeActive.routeName)} · standing ${tradeActive.standing}% · wage ${esc(formatMoney(S.career.job?.monthlyGross || tradeActive.wageByYear[Math.min(Math.floor(tradeActive.elapsedMonths / 12), tradeActive.wageByYear.length - 1)], S.country))} a month. Milestones passed: ${tradeActive.milestones.length ? esc(tradeActive.milestones.join(', ')) : 'none yet'}. Standing under 40% warns, then repeats a year at the resit fee, then ends the place with no certificate.</p>`
       : `<p class="muted">Paid training with an employer and a final exam. The wage rises each year; the certificate opens master-technician posts. Fees and wages are modelled estimates.</p>
-      ${TRADES.filter(t => S.year >= t.availableFrom).map(t => { const q = apprenticeshipQuote(S, t.id); const lock = apprenticeshipLock(S, t.id); const held = S.trades.completed.some(c => c.tradeId === t.id); return `<div class="item-row"><div class="item-row-main"><strong>${esc(q.label)}</strong><span>${esc(q.feeLine)}</span></div>${held ? `<span class="hud-pill">✓ ${esc(q.certLabel)}</span>` : `<button class="btn btn-sm" data-action="start-apprenticeship" data-trade="${esc(t.id)}" ${lock || S.money.cash < q.fee ? 'disabled' : ''}>Start · ${esc(formatMoney(q.fee, S.country))}</button>${lock ? lockReason(lock) : S.money.cash < q.fee ? lockReason('Not enough cash for the apprenticeship fee', `Need ${esc(formatMoney(q.fee - S.money.cash, S.country))} more`) : ''}`}</div>`; }).join('')}`}
+      ${TRADES.filter(t => S.year >= t.availableFrom).map(t => { const q = apprenticeshipQuote(S, t.id); const lock = apprenticeshipLock(S, t.id); const held = S.trades.completed.some(c => c.tradeId === t.id); return `<div class="item-row"><div class="item-row-main"><strong>${esc(q.label)}</strong><span>${esc(q.feeLine)}</span><span>${esc(q.detailLine)}</span></div>${held ? `<span class="hud-pill">✓ ${esc(q.certLabel)}</span>` : `<button class="btn btn-sm" data-action="start-apprenticeship" data-trade="${esc(t.id)}" ${lock || S.money.cash < q.fee ? 'disabled' : ''}>Start · ${esc(formatMoney(q.fee, S.country))}</button>${lock ? lockReason(lock) : S.money.cash < q.fee ? lockReason('Not enough cash for the apprenticeship fee', `Need ${esc(formatMoney(q.fee - S.money.cash, S.country))} more`) : ''}`}</div>`; }).join('')}`}
     </div>` : '';
 
   return `
@@ -3839,6 +3822,7 @@ function renderEduAndLicensingHtml(S, uiState = {}) {
     </div>
 
     ${tradesHtml}
+    ${renderAdultLearningHtml(S, esc)}
     ${S.player.age >= 17 ? `
       <div class="card">
         <div class="section-head">
@@ -4780,6 +4764,8 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
     ${isMinor ? '' : renderHomeLeisureHtml(S, esc)}
     ${isMinor ? '' : renderHomeRetrofitHtml(S, esc)}
     ${isMinor ? '' : renderNomadSecondHomeHtml(S, esc)}
+    ${isMinor ? '' : renderRetireAbroadHtml(S, esc)}
+    ${isMinor ? '' : renderFlatshareHtml(S, esc)}
     ${/* v2.15 W1, landlord cards (named tenants, deposits, leases,
       damage, market) live under the portfolio, same tab, no new tab. */ renderLandlordSectionHtml(S)}
 
@@ -5780,6 +5766,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       ${dr.creditLocal ? `<p>Travel voucher credit: ${esc(formatMoney(dr.creditLocal, S.country))} (modelled).</p>` : ''}
       </details>`; })() : ''}
     ${S.player.age >= 18 ? renderTaxHtml(S, esc) : ''}
+    ${S.player.age >= 18 ? renderLuxuryHtml(S, esc) : ''}
     ${divorceSummaryHtml(S)}
     ${S.housing.mode==='parents'&&S.player.age>=24&&(S.people[S.relations.fatherId]?.alive||S.people[S.relations.motherId]?.alive)?`<div class="card"><strong>What you pay your parents to live at home</strong><p>${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentModest*.35,S.country,S.year),S.country))}/mo</p></div>`:''}
     <details class="card card-elevated tap-section" data-panel="fin-statement">
