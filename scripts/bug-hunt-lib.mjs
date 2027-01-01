@@ -95,6 +95,8 @@ const learning = await import('../src/systems/learningSupport.js');
 const companyOwnership = await import('../src/systems/companyOwnership.js');
 const plotNeighbours = await import('../src/systems/plotNeighbours.js');
 const coparent = await import('../src/systems/coParenting.js');
+const homeLeisure = await import('../src/systems/homeLeisure.js');
+const nomad = await import('../src/systems/nomadSecondHome.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -13664,6 +13666,466 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
             : !levy && paidCharged === null),
         value: works.yourShareLocal,
         detail: `building charges of ${monthly} a month split into named budget lines adding back to the month exact, ${budget.annualLocal} a year, the reserve line inside the charge never beside it; a lift replacement quotes ${works.totalLocal} for ${works.buildingUnits} flats, your gross share ${works.yourGrossLocal} less ${works.reserveUsedLocal} the reserve already holds, so ${works.yourShareLocal} to pay (modelled); the owners vote ${vote.passed ? `passes and paying the levy charges your quoted share exact, clearing it` : 'fails and no levy stands'}, so shared-building money is split once and every part is named` };
+    });
+  }
+  /* Weak35 slice E: luxury ownership (a houseboat or caravan
+     bought, fee'd yearly and sold under its price, a holiday-club
+     week with cooling-off where the law gives it and resale at a
+     small share where it does not, and collectibles plus liquid
+     wealth carrying their maintenance and administration sinks
+     capped by what is available), retirement abroad (a second
+     home abroad standing, keyheld, visited and let, a golden
+     permit renewed on its own term with the 183-day tax line,
+     and a pension pot priced as drawdown, annuity and survivor
+     annuity), flatshare and shared-home money (a lodger's rent,
+     deposit held not earned and tax after any rent-a-room
+     allowance, rent arrears recorded month by month against the
+     deposit, and a utility plan that disconnects after two
+     missed shares), apprenticeship and adult learning (the wage
+     ladder by year against the journeyman wage, completion only
+     on standing with the qualified wage after, and a short adult
+     course once a month), and an allotment plot beside them.
+     104 probes: thirteen families across the balance eight. The
+     parallel weak35 slices build new engines on this base, so
+     these probe the settled adjacent invariants those engines
+     must keep either way; bands are identities and bounded
+     amounts, not exact pins. */
+  const adult35 = (country, age = 40, year = 2025, cashMult = 2000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.player.age = age; S.year = year; S.month = 1;
+    S.pacing = 'monthly';
+    S.money.cash = Math.round(S.money.cash);
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('leisure-home-ownership-settled', country, 2025, () => {
+      const { S } = adult35(country);
+      const boat = homeLeisure.leisureHomeQuote(S, 'boat');
+      const caravan = homeLeisure.leisureHomeQuote(S, 'caravan');
+      const q = boat.ok ? boat : caravan;
+      if (!q.ok) {
+        const c0 = S.money.cash;
+        const refused = homeLeisure.buyLeisureHome(S, 'boat');
+        return { pass: !boat.ok && !caravan.ok && !refused.ok
+            && S.money.cash === c0,
+          value: 0,
+          detail: 'no houseboat or caravan leisure-home market is modelled here, so buying one refuses free rather than selling a holiday home the country does not have (modelled)' };
+      }
+      const c0 = S.money.cash;
+      const bought = homeLeisure.buyLeisureHome(S, q.kind);
+      const charged = c0 - S.money.cash;
+      const again = homeLeisure.buyLeisureHome(S, q.kind);
+      const fees = homeLeisure.leisureHomeFees(S,
+        S.homeLeisure.leisureHome);
+      const c1 = S.money.cash;
+      const sold = homeLeisure.sellLeisureHome(S);
+      return { pass: q.annualLocal === q.pitchLocal + q.licenceLocal
+            + q.winteriseLocal
+          && q.priceLocal > q.annualLocal && q.deprPct > 0
+          && q.deprPct < 0.2
+          && bought.ok && charged === q.priceLocal && !again.ok
+          && fees.annualLocal === q.annualLocal
+          && sold.ok && sold.grossLocal === Math.round(q.priceLocal * 0.9)
+          && S.money.cash - c1 === sold.netLocal
+          && sold.netLocal < q.priceLocal
+          && !S.homeLeisure.leisureHome,
+        value: q.annualLocal,
+        detail: `a ${q.kind === 'boat' ? 'houseboat' : 'caravan'} leisure home quotes and charges ${q.priceLocal} exact, then ${q.annualLocal} a year whether used or not, its pitch or mooring, licence and winterisation adding back exact, losing about ${Math.round(q.deprPct * 100)}% of value a year (modelled); a second one refuses while it stands, and selling fetches ${sold.grossLocal}, nine tenths of its value, under the price paid, so luxury ownership is a yearly bill beside the main home, never a printer` };
+    });
+    probe('timeshare-cooling-exit-settled', country, 2025, () => {
+      const { S } = adult35(country);
+      const q = homeLeisure.timeshareQuote(S);
+      const c0 = S.money.cash;
+      const bought = homeLeisure.buyTimeshare(S);
+      const rec = bought.record;
+      let coolingOk;
+      if (q.coolingDays > 0) {
+        const cancelled = homeLeisure.cancelTimeshareCoolingOff(S, rec.id);
+        coolingOk = cancelled.ok && S.money.cash === c0
+          && !S.homeLeisure.timeshares.length;
+      } else {
+        const cancelled = homeLeisure.cancelTimeshareCoolingOff(S, rec.id);
+        coolingOk = !cancelled.ok && c0 - S.money.cash === q.priceLocal;
+      }
+      const other = adult35(country).S;
+      const bought2 = homeLeisure.buyTimeshare(other);
+      const resaleQ = homeLeisure.timeshareExitQuote(other,
+        bought2.record.id, 'resale');
+      const surrenderQ = homeLeisure.timeshareExitQuote(other,
+        bought2.record.id, 'surrender');
+      const c1 = other.money.cash;
+      const exited = homeLeisure.exitTimeshare(other,
+        bought2.record.id, 'resale');
+      return { pass: q.ok && bought.ok && coolingOk
+          && q.resaleLocal === Math.round(q.priceLocal * q.resalePct)
+          && q.resalePct > 0 && q.resalePct <= 0.15
+          && q.maintLocal > 0 && q.maintLocal < q.priceLocal
+          && resaleQ.netLocal === resaleQ.resaleLocal
+          && surrenderQ.feeLocal === q.maintLocal
+          && surrenderQ.totalLocal === surrenderQ.feeLocal
+          && exited.ok && other.money.cash - c1 === resaleQ.netLocal
+          && resaleQ.netLocal < q.priceLocal * 0.15,
+        value: q.resaleLocal,
+        detail: `a holiday-club week quotes and charges ${q.priceLocal} exact with ${q.maintLocal} a year of maintenance rising from there (modelled); ${q.coolingDays > 0 ? `the ${q.coolingDays}-day cooling-off refunds the full price in the month of buying` : 'there is no statutory cooling-off here, so handing it straight back refuses and the price stands'}; resale fetches ${resaleQ.resaleLocal}, ${Math.round(q.resalePct * 100)}% of the price, surrender costs one year of maintenance exact, and exiting by resale pays the quoted net exact, so the week is prepaid holidays, never an investment` };
+    });
+    probe('collectible-wealth-fees-settled', country, 2025, () => {
+      const { S, basket } = adult35(country);
+      S.relations.fatherId = null; S.relations.motherId = null;
+      S.relations.childIds = []; S.relations.siblingIds = [];
+      S.inventory = [{ id: 'probe_watch', appreciates: true,
+        valueLocal: Math.round(basket * 120) }];
+      S.money.cash = Math.round(basket * 12 * 10); S.money.savings = 0;
+      const q = moneySinks.moneySinkQuote(S,
+        { incomeMonthly: basket * 2, basketMonthly: basket });
+      const maint = q.lines.find(l => l.id === 'maintenance');
+      const fees = q.lines.find(l => l.id === 'wealth_fees');
+      const capped = moneySinks.moneySinkQuote(S,
+        { incomeMonthly: basket * 2, basketMonthly: basket,
+          available: 10 });
+      return { pass: maint && fees && q.lines.length === 2
+          && maint.amount === Math.round(basket * 120 * 0.005 / 12)
+          && fees.amount === Math.round(
+            (S.money.cash - basket * 60) * 0.0025 / 12)
+          && q.total === maint.amount + fees.amount
+          && q.dueTotal === q.total
+          && capped.total === 10
+          && capped.unpaidMaintenance === maint.due - 10
+          && capped.dueTotal === q.dueTotal,
+        value: q.total,
+        detail: `collectibles worth ${Math.round(basket * 120)} carry ${maint.amount} a month of storage and insurance, half a percent a year exact, and liquid wealth of ten years of basket carries ${fees.amount} a month of accountancy and filing fees on the excess over five years exact (modelled); with only 10 available the sinks pay 10 in priority order and the unpaid maintenance stands as a backlog of ${capped.unpaidMaintenance}, never as bank debt, so having money costs money but never more than is there` };
+    });
+    probe('second-home-standing-settled', country, 2025, () => {
+      const { S, basket } = adult35(country, 65);
+      const abroad = country === 'egy' ? 'gbr' : 'egy';
+      const home = { id: 'probe_second', name: 'Probe Second Home',
+        country: abroad, city: 'Probe City', shape: 'apartment',
+        purchaseYear: 2010, nativeValue: 300000,
+        valueInPlayerMoney: Math.round(basket * 240), valueYear: 2025 };
+      S.housing.properties = [home];
+      const q = nomad.secondHomeMonthQuote(S, home);
+      const designated = nomad.designateSecondHome(S, home.id, 'kept');
+      const again = nomad.designateSecondHome(S, home.id, 'kept');
+      const keyed = nomad.setKeyholder(S, home.id, true);
+      const visitQ = nomad.visitSecondHomeQuote(S, home);
+      const c0 = S.money.cash;
+      const visited = nomad.visitSecondHome(S, home.id);
+      const c1 = S.money.cash;
+      const revisited = nomad.visitSecondHome(S, home.id);
+      const letOut = nomad.secondHomeMonthQuote(S,
+        { ...home, rentedOut: true });
+      return { pass: q.totalLocal === q.taxLocal + q.standingLocal
+            + q.keyholderLocal
+          && q.standingLocal > 0 && q.keyholderLocal === 0
+          && designated.ok && !again.ok
+          && keyed.ok && keyed.quote.keyholderLocal > 0
+          && keyed.quote.totalLocal === q.totalLocal
+            + keyed.quote.keyholderLocal
+          && visited.ok && c0 - c1 === visitQ.fareLocal
+          && !revisited.ok && S.money.cash === c1
+          && letOut.totalLocal === 0,
+        value: keyed.quote.totalLocal,
+        detail: `a second home abroad stands at ${q.totalLocal} a month, its tax line and standing utilities adding back exact (modelled); keeping it furnished is recorded once, a keyholder adds ${keyed.quote.keyholderLocal} a month exact, visiting charges the quoted ${visitQ.fareLocal} fare exact and a second visit the same month refuses free, and letting it long-term moves the standing lines to the letting road at zero here, so a retirement home abroad is never charged twice for the same month` };
+    });
+    probe('retirement-permit-tax-settled', country, 2025, () => {
+      const { S } = adult35(country, 68);
+      const dest = country === 'sau' ? 'uae' : 'sau';
+      S.country = dest;
+      S.legal.citizenships = [country];
+      S.legal.passports = [{ country, issuedYear: 2023,
+        expiresYear: 2033 }];
+      S.legal.residency = { kind: 'golden_visa', country: dest,
+        permitName: '10-Year Golden Visa', expiresYear: 2025,
+        expiresMonth: 2 };
+      const q = visa.permitRenewalQuote(S);
+      const early = clone(S);
+      early.legal.residency = { ...early.legal.residency,
+        expiresYear: 2028, expiresMonth: 2 };
+      const earlyQ = visa.permitRenewalQuote(early);
+      const c0 = S.money.cash;
+      const renewed = visa.renewCurrentPermit(S);
+      S.legal.monthsPresentThisYear = { year: 2025, months: 7 };
+      const resident = visa.taxResidenceStatus(S);
+      S.legal.monthsPresentThisYear = { year: 2025, months: 6 };
+      const notYet = visa.taxResidenceStatus(S);
+      return { pass: q.ok && q.years === 10 && q.fee > 0
+          && !earlyQ.ok
+          && renewed.ok && c0 - S.money.cash === q.fee
+          && S.legal.residency.expiresYear === 2035
+          && resident.taxResidentHere && resident.daysThisYear === 210
+          && !notYet.taxResidentHere && notYet.daysThisYear === 180
+          && resident.usWorldwide === (country === 'usa'),
+        value: q.fee,
+        detail: `retired abroad on a ten-year golden permit, renewal opens inside two months of expiry and not three years early, charges its quoted ${q.fee} exact and runs the permit to 2035 on its own ten-year term, never a flat two; seven months present is 210 days and tax resident over the 183-day line, six months is 180 and not yet${country === 'usa' ? ', and a US citizen still files on worldwide income' : ''} (modelled), so retiring abroad keeps its permit and its tax line in the open` };
+    });
+    probe('pension-pot-survivor-settled', country, 2025, () => {
+      const { S, basket } = adult35(country, 65);
+      const pot = Math.round(basket * 240);
+      S.career.market = S.career.market || {};
+      S.career.market.pension = { pot };
+      S.people.probe_spouse = { id: 'probe_spouse',
+        firstName: 'Spouse', fullName: 'Spouse Probe', age: 60,
+        alive: true, role: 'spouse', maritalStatus: 'married' };
+      S.relations.spouseIds = ['probe_spouse'];
+      const q = retirement.potChoiceQuote(S);
+      const c0 = S.money.cash;
+      const chosen = retirement.choosePotPayout(S,
+        'annuity_level_survivor');
+      const bogus = retirement.choosePotPayout(S, 'everything_now');
+      const alone = clone(S);
+      alone.relations.spouseIds = [];
+      alone.people = {};
+      const noSpouse = retirement.choosePotPayout(alone,
+        'annuity_level_survivor');
+      return { pass: q.pot === pot
+          && q.drawdown.monthly === Math.max(1, Math.round(pot / 240))
+          && q.annuity_level.monthly > q.annuity_indexed.monthly
+          && Math.abs(q.annuity_indexed.monthly
+            - q.annuity_level.monthly * 0.75) <= 2
+          && q.annuity_level_survivor.monthly < q.annuity_level.monthly
+          && q.annuity_level_survivor.monthly
+            > q.annuity_level.monthly * 0.75
+          && q.annuity_level_survivor.survivorMonthly
+            === Math.round(q.annuity_level_survivor.monthly / 2)
+          && q.lump25_drawdown.lump === Math.round(pot * 0.25)
+          && retirement.annuityAnnualRate(75)
+            > retirement.annuityAnnualRate(65)
+          && retirement.annuityAnnualRate(65)
+            > retirement.annuityAnnualRate(55)
+          && chosen.ok && S.money.cash === c0 && !bogus.ok
+          && !noSpouse.ok,
+        value: q.annuity_level.monthly,
+        detail: `a pension pot of ${pot} draws ${q.drawdown.monthly} a month over about twenty years, buys a level annuity of ${q.annuity_level.monthly} for life or an indexed one starting at ${q.annuity_indexed.monthly}, three quarters of it, and a survivor annuity of ${q.annuity_level_survivor.monthly} then half to the spouse, the cut for covering two lives (modelled); the tax-free quarter is ${q.lump25_drawdown.lump} exact, older buyers get a higher rate, choosing before retirement records the choice free, and a survivor annuity with no spouse to name refuses, so the pot abroad or at home is priced in its fates, never promised twice` };
+    });
+    probe('lodger-rent-room-settled', country, 2025, () => {
+      const { S, basket } = adult35(country);
+      const home = { id: 'probe_home', name: 'Probe Home', country,
+        city: S.city, shape: 'apartment', rooms: 3,
+        nativeValue: Math.round(basket * 240),
+        valueInPlayerMoney: Math.round(basket * 240),
+        nativeMonthlyRent: Math.round(basket * 2),
+        purchaseYear: 2015, valueYear: 2025 };
+      S.housing.properties = [home];
+      S.housing.mode = 'own';
+      S.housing.currentHomeId = home.id;
+      const q = homeLeisure.lodgerQuote(S);
+      const c0 = S.money.cash;
+      const taken = homeLeisure.takeLodger(S);
+      const landed = S.money.cash - c0;
+      const held = homeLeisure.homeLeisureNetWorth(S).lodgerDepositLocal;
+      const second = homeLeisure.lodgerQuote(S);
+      const c1 = S.money.cash;
+      const ended = homeLeisure.endLodger(S);
+      return { pass: q.ok && q.rentLocal > 0
+          && q.depositLocal === Math.round(
+            q.rentLocal * q.depositWeeks * 12 / 52)
+          && q.taxMonthlyLocal === Math.round(Math.max(0,
+            q.rentLocal - Math.round(q.allowanceLocal / 12)) * q.taxPct)
+          && q.netMonthlyLocal === q.rentLocal - q.taxMonthlyLocal
+          && taken.ok && landed === q.depositLocal
+          && held === q.depositLocal && !second.ok
+          && ended.ok && c1 - S.money.cash === ended.returnedLocal
+          && ended.returnedLocal <= q.depositLocal
+          && ended.returnedLocal >= q.depositLocal
+            - Math.round(q.depositLocal * 0.3)
+          && !S.homeLeisure.lodger,
+        value: q.netMonthlyLocal,
+        detail: `a lodger in the spare room pays ${q.rentLocal} a month with a ${q.depositLocal} deposit of ${q.depositWeeks} weeks of rent exact; ${q.allowanceLocal > 0 ? `the first ${q.allowanceLocal} a year is tax-free under the rent-a-room allowance and tax falls only on the rest` : 'no rent-a-room allowance is modelled here and tax falls on all of it'}, ${q.taxMonthlyLocal} a month, netting ${q.netMonthlyLocal} (modelled); the deposit lands as money held for the lodger, counted as a liability in net worth, a second lodger refuses, and ending it returns ${ended.returnedLocal} of the deposit after any damage, so flatshare money is held, never quietly earned` };
+    });
+    probe('tenancy-arrears-history-settled', country, 2025, () => {
+      const { S, basket } = adult35(country);
+      const deposit = Math.round(basket * 2);
+      S.housing.mode = 'rent';
+      S.housing.currentHomeId = 'probe_home';
+      S.housing.playerLease = { id: 'probe_lease', status: 'active',
+        homeId: 'probe_home', country, deposit, rentArrears: 0,
+        damage: [], landlord: 'Probe Landlord' };
+      const due = Math.round(basket);
+      const part = playerTenancy.recordPlayerRentDue(S, due,
+        Math.round(due * 0.4));
+      const full = playerTenancy.recordPlayerRentDue(S, due, due);
+      const lease = S.housing.playerLease;
+      const arrearsAfter = lease.rentArrears;
+      for (let i = 0; i < 40; i++)
+        playerTenancy.recordPlayerRentDue(S, due, due);
+      const historyCapped = lease.rentHistory.length;
+      S.housing.mode = 'parents';
+      const c0 = S.money.cash;
+      playerTenancy.reconcilePlayerLease(S);
+      return { pass: part.unpaid === due - Math.round(due * 0.4)
+          && full.unpaid === 0 && arrearsAfter === part.unpaid
+          && historyCapped === 36
+          && !S.housing.playerLease
+          && S.money.cash - c0 === deposit - arrearsAfter,
+        value: arrearsAfter,
+        detail: `rent of ${due} with only four tenths available records ${part.unpaid} unpaid exact against the lease, a fully paid month records nothing, and the rent history keeps its last 36 months however long the tenancy runs; moving back to the parents' home reconciles the lease and refunds the ${deposit} deposit less the ${arrearsAfter} arrears exact, so shared-home arrears are a record with a cap, never a vanishing bill` };
+    });
+    probe('utility-plan-disconnect-settled', country, 2025, () => {
+      const { S, basket } = adult35(country);
+      S.housing.mode = 'rent';
+      const spike = utilityBills.utilityExtraQuote(S, 'spike');
+      const cooling = utilityBills.utilityExtraQuote(S, 'cooling');
+      const amount = Math.round(basket * 0.2);
+      utilityBills.deferUtilityBill(S, amount);
+      const firstShare = utilityBills.tickUtilityArrearsMonthly(S,
+        () => true);
+      const leftAfterFirst = utilityBills.utilityArrearsLocal(S);
+      const secondShare = utilityBills.tickUtilityArrearsMonthly(S,
+        () => true);
+      const missed = adult35(country).S;
+      missed.housing.mode = 'rent';
+      utilityBills.deferUtilityBill(missed, amount);
+      utilityBills.tickUtilityArrearsMonthly(missed, () => false);
+      const cutAfterOne = missed.utilityAccount.disconnected;
+      utilityBills.tickUtilityArrearsMonthly(missed, () => false);
+      const c0 = missed.money.cash;
+      const repaid = utilityBills.payUtilityArrears(missed);
+      return { pass: spike > 0 && cooling > 0 && cooling < spike
+          && Math.abs(cooling / spike - 0.8) <= 0.05
+          && firstShare === Math.ceil(amount / 2)
+          && leftAfterFirst === amount - firstShare
+          && secondShare === leftAfterFirst
+          && utilityBills.utilityArrearsLocal(S) === 0
+          && !cutAfterOne && repaid.ok && repaid.paid === amount
+          && c0 - missed.money.cash === amount
+          && !missed.utilityAccount.disconnected,
+        value: spike,
+        detail: `a spike month adds ${spike} of utilities over the basket and a cooling month ${cooling}, eight tenths of it (modelled); deferring ${amount} puts it on a two-month plan collected ${firstShare} then ${secondShare} exact to zero, one missed share warns and the second disconnects, and paying the arrears in full reconnects at the quoted ${amount} exact, so a shared home's bills are planned, never silently forgiven or cut without warning` };
+    });
+    probe('apprenticeship-wage-ladder-settled', country, 2025, () => {
+      const { S } = adult35(country, 35);
+      const q = tradesPg.apprenticeshipQuote(S, 'electrician');
+      const c0 = S.money.cash;
+      const started = tradesPg.startApprenticeship(S, 'electrician');
+      const againLock = tradesPg.apprenticeshipLock(S, 'plumber');
+      const young = adult35(country, 15).S;
+      const old = adult35(country, 35, 1970).S;
+      const employed = adult35(country, 35).S;
+      employed.career.employed = true;
+      employed.career.job = { id: 'probe_job', title: 'Analyst',
+        employer: 'Probe', track: 'business', level: 1,
+        monthlyGross: 1000, salaryLocal: 1000 };
+      return { pass: q.years >= 2 && q.years <= 5
+          && q.totalMonths === q.years * 12
+          && q.wageByYear.length === q.years
+          && q.wageByYear.every((w, i) => i === 0
+            || w > q.wageByYear[i - 1])
+          && q.wageByYear[0] > q.journeyman * 0.2
+          && q.wageByYear[q.years - 1] < q.journeyman
+          && q.fee > 0 && q.resitFee === Math.round(q.fee / 2)
+          && started.ok && c0 - S.money.cash === q.fee
+          && S.career.job.monthlyGross === q.wageByYear[0]
+          && !!againLock
+          && !!tradesPg.apprenticeshipLock(young, 'electrician')
+          && /2005/.test(tradesPg.apprenticeshipLock(old,
+            'solar_installer'))
+          && !!tradesPg.apprenticeshipLock(employed, 'electrician'),
+        value: q.wageByYear[0],
+        detail: `an electrician apprenticeship runs ${q.years} years on the ${q.routeName} route, wage rising ${q.wageByYear.join(' to ')} a month by year toward the ${q.journeyman} journeyman wage, never reaching it in training (modelled); the ${q.fee} upfront fee charges exact with a resit at half, starting sets the apprentice wage exact, a second apprenticeship, age 15, a solar place in 1970 and starting while employed all refuse in words, so adult training is a ladder with gates, never a free certificate` };
+    });
+    probe('apprenticeship-completion-settled', country, 2025, () => {
+      const { S } = adult35(country, 35);
+      const q = tradesPg.apprenticeshipQuote(S, 'electrician');
+      const started = tradesPg.startApprenticeship(S, 'electrician');
+      let wageAfterYear = null;
+      for (let i = 0; i < q.totalMonths; i++) {
+        tradesPg.tickTradesMonthly(S);
+        if (i === 11) wageAfterYear = S.career.job?.monthlyGross ?? null;
+      }
+      const restartLock = tradesPg.apprenticeshipLock(S, 'electrician');
+      /* Weak35-D truth: in a thin system the employer can end the
+         place at a year boundary (Saudi fixture does); then no
+         certificate, but time served stands as credit and a
+         restart quote halves the fee. Either road must be exact. */
+      const credit = tradesPg.apprenticeshipCreditMonths(S, 'electrician');
+      const endedByEmployer = !S.trades.active
+        && !tradesPg.tradeCertificateHeld(S, 'electrician') && credit > 0;
+      if (endedByEmployer) {
+        const rq = tradesPg.apprenticeshipQuote(S, 'electrician');
+        return { pass: started.ok && rq.creditMonths === credit
+            && rq.fee === Math.round(q.fee / 2),
+          value: credit,
+          detail: `the training employer ended the place in this thin system (modelled), so no certificate was awarded; the ${credit} months served stand as credit and restarting quotes exactly half the ${q.fee} fee, so time served is never thrown away` };
+      }
+      return { pass: started.ok
+          && (q.years === 1 || wageAfterYear === q.wageByYear[1])
+          && !S.trades.active
+          && tradesPg.tradeCertificateHeld(S, 'electrician')
+          && S.career.job.monthlyGross === q.journeyman
+          && /Qualified/.test(S.career.job.title)
+          && !!restartLock,
+        value: q.journeyman,
+        detail: `serving the ${q.totalMonths} months with standing kept raises the apprentice wage to the second year's ${q.wageByYear[1]} at the first boundary and ends qualified at the ${q.journeyman} journeyman wage with the ${q.certLabel} on record (modelled); retraining in the same trade then refuses, so the certificate is earned on standing and time, and the qualified wage is the one the quote promised` };
+    });
+    probe('adult-course-monthly-settled', country, 2025, () => {
+      const { S, basket } = adult35(country, 35);
+      S.career.employed = true;
+      S.career.job = { id: 'probe_job', title: 'Analyst',
+        employer: 'Probe', track: 'business', level: 1,
+        monthlyGross: Math.round(basket * 4),
+        salaryLocal: Math.round(basket * 4), performance: 50,
+        weeklyHours: 40 };
+      const fee = Math.round(eraUsdCost(400, country, 2025));
+      const option = cact.trainOptions(S)
+        .find(o => o.kind === 'course');
+      const c0 = S.money.cash;
+      const done = cact.trainQualify(S, 'course');
+      const perfAfter = S.career.job.performance;
+      const c1 = S.money.cash;
+      const again = cact.trainQualify(S, 'course');
+      S.month = 2;
+      const next = cact.trainQualify(S, 'course');
+      const jobless = adult35(country, 35).S;
+      return { pass: !!option && !option.locked && fee > 0
+          && done.ok && c0 - c1 === fee && perfAfter === 53
+          && !again.ok && S.money.cash === c1 - fee
+          && next.ok && S.career.job.performance === 56
+          && !cact.trainQualify(jobless, 'course').ok
+          && cact.trainOptions(jobless).length === 0,
+        value: fee,
+        detail: `a short professional course for a working adult quotes and charges ${fee} exact, a month of evenings for three performance points; a second course the same month refuses free, the next month's course charges and lifts again, and with no job there is no course on offer at all, so adult learning beside work is paced and priced, never farmed in a weekend` };
+    });
+    probe('allotment-plot-settled', country, 2025, () => {
+      const { S } = adult35(country);
+      const q = homeLeisure.allotmentQuote(S);
+      if (!q.ok) {
+        const c0 = S.money.cash;
+        const refused = homeLeisure.applyAllotment(S);
+        return { pass: !refused.ok && S.money.cash === c0,
+          value: 0,
+          detail: 'no allotment or community-garden system is modelled here, so applying refuses free rather than selling a plot the country does not run (modelled)' };
+      }
+      const c0 = S.money.cash;
+      const applied = homeLeisure.applyAllotment(S);
+      const chargedOnApply = c0 - S.money.cash;
+      S.homeLeisure.allotment = { status: 'plot', waitYearsLeft: 0,
+        appliedAbs: S.year * 12 + S.month, rentLocal: q.rentLocal,
+        rentChargedYear: S.year, tendedYear: 0, harvestedYear: 0,
+        warnings: 0, plotM2: q.plotM2, modelled: true };
+      const c1 = S.money.cash;
+      const tended = homeLeisure.tendAllotment(S);
+      const retended = homeLeisure.tendAllotment(S);
+      const c2 = S.money.cash;
+      const harvested = homeLeisure.harvestAllotment(S);
+      const reharvested = homeLeisure.harvestAllotment(S);
+      const givenUp = homeLeisure.giveUpAllotment(S);
+      return { pass: q.rentLocal > 0 && q.seedsLocal > 0
+          && q.produceCapLocal > q.seedsLocal
+          && applied.ok
+          && (applied.waiting
+            ? chargedOnApply === 0 && applied.waitYears <= q.waitMax
+            : chargedOnApply === q.rentLocal)
+          && tended.ok && c1 - c2 === q.seedsLocal && !retended.ok
+          && harvested.ok && harvested.produceLocal <= q.produceCapLocal
+          && harvested.produceLocal >= q.produceCapLocal * 0.6 - 1
+          && S.money.cash - c2 === harvested.produceLocal
+          && !reharvested.ok && givenUp.ok && !S.homeLeisure.allotment,
+        value: q.rentLocal,
+        detail: `a ${q.plotM2} square metre ${q.system === 'allotment' ? 'allotment' : 'community garden'} plot rents for ${q.rentLocal} a year with a waitlist of up to ${q.waitMax} years, nothing charged while waiting (modelled); tending charges ${q.seedsLocal} of seeds exact once a year, the harvest is ${harvested.produceLocal} of food not bought, under the ${q.produceCapLocal} cap and over six tenths of it, once a year, and giving the plot up refunds nothing, so the plot beside the flatshare feeds the household within its cap, never as a shop` };
     });
   }
   return probes;

@@ -90,8 +90,11 @@ function building(S) {
      (5 weak30 tenure + 15 weak32-A home-leisure card, folded, + 30
      weak33-C retrofit/planning/deposit/licensing card); the labels
      are honesty marks and stay, exact count pinned. */
-  ok((html.match(/\(modelled\)/g) || []).length === 52,
-    'exactly 52 (modelled) honesty labels (5 weak30 tenure + 15 weak32 home-leisure + 30 weak33 retrofit + 2 weak34 second-home)');
+  /* weak35-on-main repin 2027-01-01: measured 71 on this fixture
+     (the 52 below + 19 weak35-C flatshare card labels on My Home);
+     the labels are honesty marks and stay, exact count pinned. */
+  ok((html.match(/\(modelled\)/g) || []).length === 71,
+    'exactly 71 (modelled) honesty labels (5 weak30 tenure + 15 weak32 home-leisure + 30 weak33 retrofit + 2 weak34 second-home + 19 weak35 flatshare)');
   ok(!html.includes('Build an extra wing') && !html.includes('Outside walls and stone'),
     'no house-only choices inside a flat');
   ok(b.units.length === 8, 'building still holds every flat and shop');
