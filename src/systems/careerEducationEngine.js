@@ -54,6 +54,7 @@ import { payFreezeSentence } from './moneyTruth.js';
 import { licenceById, licenceLabel, licenceLock, licencePayBoost, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, degreeCountryFor, uaeTier1Exempt, egyptSyndicateFor, practiceLicenceFor, recognitionState, licenceCountsHere } from './professionalLicences.js';
 import { ensureTeacherRecord, writeSchoolReview, closeTeacherRecord, schoolReviewJournalLine } from './schoolReview.js';
 import { tradeQualificationBlock } from './tradesPostgrad.js';
+import { basicSkillsBlock, basicSkillsGateApplies } from './adultLearning.js'; /* Weak35-D */
 import { playerNeedGrowthAdj, playerTutoringGrowthAdj, playerExamAccommodationAdj, playerTutoringExamAdj, playerUniversityAccommodationAdj } from './learningSupport.js'; /* Weak28-C */
 /* v2.18 W1 (§1) — real work inside the job: one piece of work a month,
    resolved by the player's choice. The ONLY call the engine makes in. */
@@ -2606,6 +2607,16 @@ export function degreeList(arr, joiner = ' or ') { return (arr || []).map(degree
    while he is on it; the degree itself still lands only when he finishes. */
 export function currentStudyIn(S, degreeIds) {
   const u = S?.education?.university;
+  /* Weak35-D: a part-time evening/open degree counts as current
+     study only after a year served — enrolment alone is not skill. */
+  const adult = S?.adultLearning?.active;
+  if (!u && adult?.kind === 'degree' && (degreeIds || []).includes(adult.subjectId)
+      && (Number(adult.elapsedMonths) || 0) >= 12) {
+    const year = Math.floor(adult.elapsedMonths / 12) + 1;
+    const total = Math.max(year, Math.round(adult.totalMonths / 12));
+    return { uni: null, year, total, finalYear: year >= total,
+      words: `in year ${year} of ${total} studying ${degreeLabel(adult.subjectId)} part-time (${adult.route === 'open' ? 'open' : 'evening'} degree)` };
+  }
   if (!u || !(degreeIds || []).includes(u.majorId)) return null;
   const year = Math.max(1, Number(u.yearInProgram) || 1);
   const total = Math.max(year, Number(u.totalYears) || year);
@@ -3131,6 +3142,10 @@ export function checkJobApplication(S, jobOffer, opts = {}) {
   if (!opts.forRecordRepair) {
     const tradeBlock = tradeQualificationBlock(S, jobOffer);
     if (tradeBlock) return { ok: false, msg: tradeBlock };
+    /* Weak35-D: functional/digital skills gates, same sentence on
+       the card and in the hire gate. */
+    const basicBlock = basicSkillsBlock(S, jobOffer);
+    if (basicBlock) return { ok: false, msg: basicBlock };
   }
   if (!opts.forRecordRepair) {
     const jump = dismissedJumpBlock(S, jobOffer);
@@ -3520,6 +3535,11 @@ export function describeJobRequirements(S, job) {
       || (['renewable_energy', 'ev_technician'].includes(job.track) && (Number(job.level) || 0) >= 1)) {
     rows.push({ label: 'Trade qualification', met: !tradeBlock,
       reason: tradeBlock || 'Your trade certificate or track experience covers this post' });
+  }
+  if (basicSkillsGateApplies(job)) {
+    const basicBlock = basicSkillsBlock(S, job);
+    rows.push({ label: 'Basic skills', met: !basicBlock,
+      reason: basicBlock || 'Your schooling or adult basic-skills certificates cover this post (modelled)' });
   }
   const trackExp = S.career.trackExperience[job.track] || 0;
   rows.push({

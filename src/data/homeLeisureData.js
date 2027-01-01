@@ -179,10 +179,22 @@ export function ensureHomeLeisureRecord(S) {
   }
   const h = S.homeLeisure;
   if (!Array.isArray(h.timeshares)) h.timeshares = [];
-  h.timeshares = h.timeshares.filter(t => t && typeof t === 'object');
+  /* Weak35-E: a bare nested record (no id, price or name on it)
+     rendered its missing fields as undefined on the home tab.
+     A holding the record cannot name is no holding: it loads as
+     none, the same as a string record above. */
+  h.timeshares = h.timeshares.filter(t => t && typeof t === 'object'
+    && t.id && Number.isFinite(Number(t.priceLocal))
+    && Number.isFinite(Number(t.maintLocal)));
   for (const k of ['shortLet', 'lodger', 'allotment', 'leisureHome']) {
     if (h[k] != null && (typeof h[k] !== 'object' || Array.isArray(h[k]))) h[k] = null;
   }
+  if (h.shortLet && !h.shortLet.homeName) h.shortLet = null;
+  if (h.lodger && !h.lodger.name) h.lodger = null;
+  if (h.allotment && !['waiting', 'offered', 'plot']
+    .includes(h.allotment.status)) h.allotment = null;
+  if (h.leisureHome && !['boat', 'caravan']
+    .includes(h.leisureHome.kind)) h.leisureHome = null;
   if (h.lastTickAbs === undefined) h.lastTickAbs = null;
   if (h.modelled == null) h.modelled = true;
   return h;
