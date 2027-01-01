@@ -35,7 +35,7 @@ import {
   computeMonthlyNetPay, egyptHouseholdFor, isPensionCitizen,
   pensionShareFor, employerPensionPctFor,
 } from '../data/economy.js';
-import { careerHours, firmTenureMonths, partTimeJob } from './careerSchedule.js';
+import { careerHours, firmTenureMonths, partTimeJob, adultStudyHoursFor } from './careerSchedule.js';
 import { onFamilyLeave } from './parentalLeave.js';
 import { managementCapacityInfo, OWNER_WEEKLY_HOURS_MAX } from './businessCapacity.js';
 
@@ -188,7 +188,8 @@ export function secondJobQuote(S, kind) {
   const mainHours = careerHours(S);
   const cap = managementCapacityInfo(S);
   const businessHours = cap.ownerHoursUsed;
-  const total = mainHours + businessHours + def.hours;
+  const studyHours = adultStudyHoursFor(S); /* Weak35-D: study hours are already in the week */
+  const total = mainHours + businessHours + studyHours + def.hours;
   if (total > OWNER_WEEKLY_HOURS_MAX)
     return block(`That week does not fit: ${mainHours} hours at ${job.employer}${businessHours ? `, ${businessHours} running your businesses` : ''} and ${def.hours} in a second job is ${total} hours, over the ${OWNER_WEEKLY_HOURS_MAX}-hour week (modelled). Ease your pace or hand a business to a manager first.`);
   const studentCap = ['student', 'student_visa'].includes(S.legal?.residency?.kind);

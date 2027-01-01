@@ -24,6 +24,10 @@ import { ensureYouthPathwaysRecord } from '../data/youthPathwaysData.js'; /* Wea
 import { ensureDivorceSettlementRecord } from '../data/divorceSettlementData.js'; /* Weak34-A */
 import { ensureHomeRetrofitRecord } from '../data/homeRetrofitData.js'; /* Weak33-C */
 import { ensureNomadRecord } from '../data/nomadSecondHomeData.js'; /* Weak34-D */
+import { ensureLuxuryRecord, LUXURY_TIER_BY_ID } from '../data/luxuryOwnershipData.js'; /* Weak35-A */
+import { ensureRetireAbroadRecord } from '../data/retirementAbroadData.js'; /* Weak35-B */
+import { ensureFlatshareRecord } from '../data/flatshareData.js'; /* Weak35-C */
+import { ensureAdultLearningRecord } from '../data/adultLearningData.js'; /* Weak35-D */
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
@@ -1854,6 +1858,15 @@ export function netWorthLines(S) {
      cars itself. A car's id is its own; a duplicate id (two gifts in one year share 'car_gift_<year>') takes its position. */
   { const seenCar = new Set(); (S.cars || []).forEach((car, i) => { let id = 'car:' + (car.id != null ? car.id : i); if (seenCar.has(id)) id += '#' + i; seenCar.add(id); put(id, car.name || 'A car', carValueInPlayerMoney(S, car)); }); }
   put('collectibles', 'Collectibles', (S.inventory || []).reduce((n, item) => n + (item.appreciates ? Math.max(0, Number(item.valueLocal) || 0) : 0), 0));
+  /* Weak35-A: each luxury asset is named like a home or a car,
+     at the value luxuryOwnership (the one owner) stores on the
+     record, less its arrears. A yacht in the estate is the sale
+     of the yacht, never silent cash. */
+  for (const a of (S.luxury?.assets || [])) {
+    if (!a || !LUXURY_TIER_BY_ID[a.tierId]) continue;
+    put('luxury:' + a.id, a.name || 'A luxury asset',
+      Math.round(Number(a.valueLocal) || 0) - Math.max(0, Math.round(Number(a.arrearsLocal) || 0)));
+  }
   /* Weak28-A: the catalogue of works, granted patents, trademarks and
      live licences is an estate asset like a home or a car. The values
      are stored on the records by intellectualProperty (the one owner
@@ -1986,7 +1999,7 @@ export function netWorthComponentOf(id) {
   if (key === 'receivables') return 'owedToYou';
   if (key === 'gamiya') return 'gamiya';
   if (key === 'loans' || key === 'creditCards' || key === 'instalments' || key === 'rentToOwn' || key === 'rentArrears' || key === 'divorceArrears' || key === 'tenantDeposits' || key === 'mahrDeferred' || key === 'businessArrears' || key === 'seasonLoan') return 'debt'; /* Weak34-B */
-  if (key === 'deposit' || key === 'collectibles' || key === 'cycleBike' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:') || key.startsWith('leisure:') || key.startsWith('motorcycle:') || key.startsWith('classic:')) return 'property'; /* Weak34-B */
+  if (key === 'deposit' || key === 'collectibles' || key === 'cycleBike' || key.startsWith('home:') || key.startsWith('land:') || key.startsWith('car:') || key.startsWith('leisure:') || key.startsWith('motorcycle:') || key.startsWith('classic:') || key.startsWith('luxury:')) return 'property'; /* Weak34-B, Weak35-A */
   if (key === 'familyStake' || key.startsWith('company:') || key.startsWith('trust:')) return 'companies';
   return 'everythingElse';
 }
@@ -3949,6 +3962,22 @@ function ensureExtendedStateInner(S, opts) {
      with no application, no stay and no home designated, so
      loading it moves no money. */
   ensureNomadRecord(S);
+  /* Weak35-A: luxury ownership. An old save starts owning no
+     yacht, jet, horse, art, watch or wine, so loading it
+     moves no money. */
+  ensureLuxuryRecord(S);
+  /* Weak35-B: retirement abroad and pension portability. An old
+     save starts with no application and no stay, so loading it
+     moves no money and no pension. */
+  ensureRetireAbroadRecord(S);
+  /* Weak35-C: flatshare / housemates, the tenant side. An old
+     save starts with no shared house, so loading it moves no
+     money; a plausible tenancy keeps its housemates exactly. */
+  ensureFlatshareRecord(S);
+  /* Weak35-D: evening/open degree and adult basic skills. An old
+     save starts with no course and no certificates, so loading it
+     moves no money. */
+  ensureAdultLearningRecord(S);
   /* Weak17-E: a string or bare university record read "studying
      at undefined", "Year undefined/undefined" and NaN months on
      the life and education cards, and settlement threw writing

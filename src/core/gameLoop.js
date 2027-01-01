@@ -72,6 +72,7 @@ import { tickIpMonthly } from '../systems/intellectualProperty.js'; /* Weak28-A 
 import { tickDrivingEnforcement } from '../systems/drivingEnforcement.js'; /* Weak32-D */
 import { tickEquityOwnership } from '../systems/equityOwnership.js'; /* Weak33-D */
 import { tickVehiclesCommute } from '../systems/vehiclesCommute.js'; /* Weak34-B */
+import { tickRetireAbroadAfterSettlement } from '../systems/retirementAbroad.js'; /* Weak35-B */
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly, tickLegalCases } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -950,6 +951,7 @@ export function advanceSingleTurn(S) {
       offerJobRecordRepair(S); /* old placeholder job record: the player decides, nothing is rewritten for them */
       tickFamilyFortuneMonthly(S); /* v2.21 — seeds the fortune the first time, releases the trust at 18/21/25 */
       settleHouseholdMonth(S);
+      tickRetireAbroadAfterSettlement(S); /* Weak35-B: retirement-abroad decision, health premium, pension withholding, permit lapse */
       tickCoParentingMonthly(S); // Weak28-B: arrears garnishment, review triggers, blended costs, holiday split
       tickCompaniesMonthly(S); /* v2.47 — employer firms drift with the world, warn, shed staff, fold */
       tickWorld(S); /* v3 S1 — the world roster stays in sync; entities act in S4 */

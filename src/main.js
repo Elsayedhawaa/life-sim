@@ -407,6 +407,10 @@ import { homeLeisureAction } from './systems/homeLeisure.js'; /* Weak32-A */
 import { youthPathwaysAction } from './systems/youthPathways.js'; /* Weak33-A */
 import { homeRetrofitAction } from './systems/homeRetrofit.js'; /* Weak33-C */
 import { nomadSecondHomeAction } from './systems/nomadSecondHome.js'; /* Weak34-D */
+import { luxuryAction } from './systems/luxuryOwnership.js'; /* Weak35-A */
+import { retireAbroadAction } from './systems/retirementAbroad.js'; /* Weak35-B */
+import { flatshareAction } from './systems/flatshare.js'; /* Weak35-C */
+import { adultLearningAction } from './systems/adultLearning.js'; /* Weak35-D */
 import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { digitalAction } from './systems/digitalLife.js'; /* Weak32-C */
@@ -1946,6 +1950,13 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    /* Weak35-D: evening/open degree, adult basic skills, leaving a
+       course or an apprenticeship. */
+    if (action === 'adult-learning') {
+      handleActionResult(adultLearningAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
     if (action === 'grow-creator') {
       handleActionResult(growCreatorOrExpertChannel(S, btn.dataset.niche || 'tech_finance'));
       return;
@@ -2377,6 +2388,20 @@ if (typeof document !== 'undefined') {
     }
     if (action === 'nomad-second') {
       handleActionResult(nomadSecondHomeAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
+    if (action === 'luxury') {
+      handleActionResult(luxuryAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+    if (action === 'retire-abroad') {
+      handleActionResult(retireAbroadAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
+    if (action === 'flatshare') {
+      handleActionResult(flatshareAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
     }
 

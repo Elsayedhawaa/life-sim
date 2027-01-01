@@ -10,7 +10,8 @@
    Every fee, wage and duration below is a modelled estimate priced
    off the country's own entry wage in the save's year; route names
    are the real system names, era-gated where the name is young. */
-import { clamp } from '../core/rng.js';
+import { clamp, hashSeed } from '../core/rng.js';
+import { apprenticeshipSystemFor } from '../data/adultLearningData.js'; /* Weak35-D */
 import { recordJournal, walletMove, ensureExtendedState } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraSalary, convertCurrency } from '../data/economy.js';
@@ -116,6 +117,19 @@ export function ensureTrades(S) {
   const a = S.trades.active;
   if (a && (typeof a !== 'object' || !tradeById(a.tradeId)
       || !Number.isFinite(Number(a.totalMonths)))) S.trades.active = null;
+  /* Weak35-D old-save repair: an apprenticeship started before this
+     slice gains the system facts its country and year carry, with no
+     money moved and no month invented. */
+  const live = S.trades.active;
+  if (live) {
+    const sys = apprenticeshipSystemFor(live.country || S.country, S.year);
+    if (!Number.isFinite(Number(live.dayReleaseDays))) live.dayReleaseDays = sys.dayReleaseDays;
+    if (!live.studyPlace) live.studyPlace = sys.studyPlace;
+    if (!Number.isFinite(Number(live.employerEndPct))) live.employerEndPct = sys.employerEndPct;
+    if (live.transferProtected == null) live.transferProtected = sys.transferProtected;
+    if (!Array.isArray(live.milestones)) live.milestones = [];
+    if (!Number.isFinite(Number(live.elapsedMonths))) live.elapsedMonths = 0;
+  }
   return S.trades;
 }
 
@@ -124,26 +138,70 @@ export function tradeCertificateHeld(S, tradeId = null) {
   return tradeId ? done.some(c => c.tradeId === tradeId) : done.length > 0;
 }
 
+/* Weak35-D: time already served when an employer ended a place is
+   not thrown away. Restarting the same trade within 24 months
+   resumes with that credit (capped a year short of qualifying, so
+   the final year and exam are always served) at half the fee. */
+export function apprenticeshipCreditMonths(S, tradeId) {
+  ensureTrades(S);
+  const ended = [...S.trades.history].reverse()
+    .find(h => h.tradeId === tradeId && h.kind === 'employer_ended');
+  if (!ended || (S.year * 12 + S.month) - ended.monthIndex > 24) return 0;
+  return Math.max(0, Math.min(Number(ended.creditMonths) || 0, 36));
+}
+
+const dayWord = d => d === 1 ? '1 day' : d === 1.5 ? '1.5 days' : 'half a day';
+
 /* One quote owner: the fee on the button is the fee charged, the
-   wage by year is the wage paid, the resit fee is the repeat fee. */
+   wage by year is the wage paid, the resit fee is the repeat fee.
+   Weak35-D adds the system truth beside the fee line (the fee line
+   itself is unchanged): day release inside the week, the levy or
+   its honest absence, the mature apprentice's lower wage, what
+   happens if the employer ends the place, and what dropping out
+   costs — all modelled, all stated before starting. */
 export function apprenticeshipQuote(S, tradeId) {
   const trade = tradeById(tradeId);
   if (!trade) return null;
   const route = tradeRouteFor(S.country, S.year);
+  const sys = apprenticeshipSystemFor(S.country, S.year);
   const years = Math.max(2, Math.min(5, trade.years + route.yearsDelta));
+  const totalMonths = years * 12;
+  const creditMonths = Math.min(apprenticeshipCreditMonths(S, tradeId), totalMonths - 12);
   const journeyman = journeymanMonthly(S);
   const wageByYear = Array.from({ length: years }, (_, i) => {
     const share = years === 1 ? route.wageEnd
       : route.wageStart + (route.wageEnd - route.wageStart) * (i / (years - 1));
     return Math.round(journeyman * share);
   });
-  const fee = Math.round(entryMonthly(S) * route.feeMonths);
-  const resitFee = Math.round(fee / 2);
+  const fullFee = Math.round(entryMonthly(S) * route.feeMonths);
+  const fee = creditMonths > 0 ? Math.round(fullFee / 2) : fullFee;
+  const resitFee = Math.round(fullFee / 2);
   const label = tradeLabelFor(trade, S.year);
+  const mature = (Number(S.player?.age) || 0) >= 25;
+  const startWage = wageByYear[Math.min(Math.floor(creditMonths / 12), years - 1)];
+  const dayReleaseLine = sys.dayReleaseDays > 0
+    ? `Day release: ${dayWord(sys.dayReleaseDays)} a week at ${sys.studyPlace}, inside your 40-hour apprentice week, not on top of it (modelled).`
+    : `No regular day release is modelled here: the teaching sits inside the workshop week (modelled).`;
+  const employerEndLine = sys.transferProtected
+    ? `If your training employer folds (about ${sys.employerEndPct} in 100 each year, modelled), the system finds you another training employer and your time served stands.`
+    : `If your training employer ends the place (about ${sys.employerEndPct} in 100 each year, modelled), the apprenticeship ends with no certificate and fees already paid are not refunded; restarting the same trade within 24 months resumes with your time served as credit at half the fee.`;
+  const matureLine = mature
+    ? `At ${S.player.age} you train as a mature apprentice (modelled): the wage is the same apprentice wage a school-leaver gets, ${formatMoney(startWage, S.country)} a month to start, well under a qualified ${label.toLowerCase()}'s ${formatMoney(journeyman, S.country)} — the lower wage for ${years} years is the real price of retraining.`
+    : '';
+  const creditLine = creditMonths > 0
+    ? `Your earlier place in this trade ended through the employer, so ${creditMonths} months served count as credit (modelled): you resume in year ${Math.floor(creditMonths / 12) + 1} at ${formatMoney(startWage, S.country)} a month and the fee is halved to exactly ${formatMoney(fee, S.country)}.`
+    : '';
+  const dropoutLine = `Leaving before the final exam means no certificate, fees already paid are not refunded, and no provider takes you back for this trade for 6 months (modelled). The certificate, not the time served, is what opens master-technician posts; finishing guarantees no promotion, it makes you eligible to apply.`;
   return {
     tradeId, label, routeName: route.name, certLabel: route.cert,
-    years, totalMonths: years * 12, fee, resitFee, journeyman,
+    years, totalMonths, fee, fullFee, resitFee, journeyman,
     wageByYear, availableFrom: trade.availableFrom,
+    system: sys, dayReleaseDays: sys.dayReleaseDays, studyPlace: sys.studyPlace,
+    employerEndPct: sys.employerEndPct, transferProtected: sys.transferProtected,
+    mature, creditMonths, startWage,
+    dayReleaseLine, employerEndLine, matureLine, creditLine, dropoutLine,
+    detailLine: [sys.systemWords, sys.levyWords, dayReleaseLine, employerEndLine, matureLine, creditLine, dropoutLine]
+      .filter(Boolean).join(' '),
     feeLine: `${label} apprenticeship · ${route.name} · ${years} years · ${formatMoney(fee, S.country)} upfront (modelled) · wage ${formatMoney(wageByYear[0], S.country)} a month in year 1 rising to ${formatMoney(wageByYear[years - 1], S.country)} in year ${years}, then ${route.cert}`,
   };
 }
@@ -167,6 +225,15 @@ export function apprenticeshipLock(S, tradeId) {
     .find(h => h.tradeId === tradeId && h.kind === 'dismissed');
   if (dismissed && (S.year * 12 + S.month) - dismissed.monthIndex < 12)
     return `A training provider will not take you back for ${tradeLabelFor(trade, S.year).toLowerCase()} training within a year of a dismissal (modelled).`;
+  /* Weak35-D: dropping out rests the same trade for 6 months, and a
+     part-time degree beside a full-time apprenticeship is more week
+     than there is. */
+  const dropped = [...S.trades.history].reverse()
+    .find(h => h.tradeId === tradeId && h.kind === 'dropped_out');
+  if (dropped && (S.year * 12 + S.month) - dropped.monthIndex < 6)
+    return `You left ${tradeLabelFor(trade, S.year).toLowerCase()} training ${((S.year * 12 + S.month) - dropped.monthIndex)} month${((S.year * 12 + S.month) - dropped.monthIndex) === 1 ? '' : 's'} ago; no provider takes you back for this trade for 6 months after dropping out (modelled).`;
+  if (S.adultLearning?.active?.kind === 'degree')
+    return 'Finish or leave your part-time degree first; an apprenticeship is full-time work and training, and the two together are more week than there is (modelled).';
   if (S.career?.employed && S.career.job)
     return 'Leave your current job first; the apprenticeship is your full-time work.';
   if (S.legal?.military?.status === 'active_duty')
@@ -192,21 +259,49 @@ export function startApprenticeship(S, tradeId) {
   S.trades.active = {
     tradeId, label: quote.label, routeName: quote.routeName,
     certLabel: quote.certLabel, country: S.country,
-    totalMonths: quote.totalMonths, elapsedMonths: 0,
+    totalMonths: quote.totalMonths, elapsedMonths: quote.creditMonths,
     feePaid: quote.fee, resitFee: quote.resitFee,
     wageByYear: quote.wageByYear, journeyman: quote.journeyman,
     standing: clamp(Math.round(S.education.academicSkill ?? 55), 20, 97),
-    weakYears: 0, milestones: [], startedMonth: S.year * 12 + S.month,
+    weakYears: 0,
+    milestones: quote.creditMonths >= 3 ? ['safety'] : [],
+    startedMonth: S.year * 12 + S.month,
+    /* Weak35-D system facts, locked at the start so a later move or
+       era change cannot rewrite the place the player took. */
+    dayReleaseDays: quote.dayReleaseDays, studyPlace: quote.studyPlace,
+    employerEndPct: quote.employerEndPct,
+    transferProtected: quote.transferProtected,
+    mature: quote.mature, startedAge: S.player.age, transfers: 0,
   };
   S.career.employed = true;
   S.career.job = {
     title: `Apprentice ${quote.label}`, employer: 'Training employer (modelled)',
-    track: 'trades', level: 0, monthlyGross: quote.wageByYear[0],
+    track: 'trades', level: 0, monthlyGross: quote.startWage,
     weeklyHours: 40, monthsInRole: 0, monthsAtFirm: 0,
     apprenticeTradeId: tradeId,
   };
-  recordJournal(S, `Started ${/^[aeiou]/i.test(quote.label) ? 'an' : 'a'} ${quote.label.toLowerCase()} apprenticeship: ${quote.feeLine}. Fees paid by you.`, 'education');
-  return { ok: true, msg: `Started your ${quote.label.toLowerCase()} apprenticeship at ${formatMoney(quote.wageByYear[0], S.country)} a month.` };
+  recordJournal(S, `Started ${/^[aeiou]/i.test(quote.label) ? 'an' : 'a'} ${quote.label.toLowerCase()} apprenticeship: ${quote.feeLine}. Fees paid by you. ${quote.dayReleaseLine}${quote.creditLine ? ` ${quote.creditLine}` : ''}${quote.matureLine ? ` ${quote.matureLine}` : ''}`, 'education');
+  return { ok: true, msg: `Started your ${quote.label.toLowerCase()} apprenticeship at ${formatMoney(quote.startWage, S.country)} a month.` };
+}
+
+/* Weak35-D: dropping out is a real door with a named price, not a
+   quiet job resignation that leaves the training record running.
+   No certificate, fees already paid stay paid, the wage ends, and
+   the same trade rests for 6 months. Time served is not credit —
+   credit is only for a place the employer ended. */
+export function leaveApprenticeship(S) {
+  ensureTrades(S);
+  const a = S.trades.active;
+  if (!a) return { ok: false, msg: 'You are not in an apprenticeship (modelled).' };
+  S.trades.history.push({ kind: 'dropped_out', tradeId: a.tradeId, year: S.year,
+    monthIndex: S.year * 12 + S.month, elapsedMonths: a.elapsedMonths || 0 });
+  S.trades.active = null;
+  if (S.career.job?.apprenticeTradeId === a.tradeId) {
+    S.career.employed = false; S.career.job = null;
+  }
+  const msg = `You left ${a.label.toLowerCase()} training after ${a.elapsedMonths || 0} months (modelled). No certificate was awarded, the ${formatMoney(a.feePaid || 0, S.country)} fee already paid is not refunded, and no provider takes you back for this trade for 6 months.`;
+  recordJournal(S, msg, 'milestone');
+  return { ok: true, msg };
 }
 
 /* Standing review, the undergraduate rule (weak17-B) on the training
@@ -242,10 +337,28 @@ const TRADE_MILESTONES = [
    Wage progression lands on each 12-month boundary; the final
    boundary reviews standing before any certificate is awarded, so
    elapsed time alone never qualifies anyone. */
+/* Weak35-D: the employer-ends roll is hashed from the record and
+   the training year, never the life's seeded stream, so replays and
+   reloads agree. Exported so a test can find a triggering record
+   without touching the stream. */
+export function employerEndRoll(S, a) {
+  return hashSeed(`appr-end|${a.tradeId}|${a.country || S.country}|${a.startedMonth}|${a.elapsedMonths}`) % 100;
+}
+
 export function tickTradesMonthly(S) {
   ensureTrades(S);
   const a = S.trades.active;
   if (!a) return;
+  /* Weak35-D: resigning the apprentice job on the Career tab ends
+     the training too — the record does not keep qualifying a person
+     who no longer works there. */
+  if (S.career.job?.apprenticeTradeId !== a.tradeId) {
+    S.trades.history.push({ kind: 'dropped_out', tradeId: a.tradeId, year: S.year,
+      monthIndex: S.year * 12 + S.month, elapsedMonths: a.elapsedMonths || 0 });
+    S.trades.active = null;
+    recordJournal(S, `Your ${a.label.toLowerCase()} apprenticeship ended when you left the training job after ${a.elapsedMonths || 0} months (modelled). No certificate was awarded and fees already paid are not refunded.`, 'milestone');
+    return;
+  }
   a.elapsedMonths = (Number(a.elapsedMonths) || 0) + 1;
   for (const m of TRADE_MILESTONES) {
     const due = m.frac ? Math.round(a.totalMonths * m.at) : m.at;
@@ -255,6 +368,28 @@ export function tickTradesMonthly(S) {
     }
   }
   if (a.elapsedMonths % 12 !== 0) return;
+  /* Weak35-D: once a year the employer itself can end the place
+     (closure, insolvency, sponsor withdrawal) — never in the final
+     exam month. A protected system re-places the apprentice; a thin
+     one ends the apprenticeship with time-served credit. */
+  if (a.elapsedMonths < a.totalMonths
+      && employerEndRoll(S, a) < (Number(a.employerEndPct) || 0)) {
+    if (a.transferProtected) {
+      a.transfers = (Number(a.transfers) || 0) + 1;
+      if (S.career.job) {
+        S.career.job.employer = 'New training employer (modelled)';
+        S.career.job.monthsAtFirm = 0;
+      }
+      recordJournal(S, `Your training employer folded during ${a.label.toLowerCase()} training, and the system placed you with a new training employer (modelled). Your ${a.elapsedMonths} months served, your wage and your exam date all stand.`, 'career');
+    } else {
+      S.trades.history.push({ kind: 'employer_ended', tradeId: a.tradeId, year: S.year,
+        monthIndex: S.year * 12 + S.month, creditMonths: a.elapsedMonths });
+      S.trades.active = null;
+      S.career.employed = false; S.career.job = null;
+      recordJournal(S, `Your training employer ended your ${a.label.toLowerCase()} apprenticeship after ${a.elapsedMonths} months (modelled). No certificate was awarded and fees already paid are not refunded, but restarting this trade within 24 months resumes with those ${a.elapsedMonths} months as credit at half the fee.`, 'milestone');
+      return;
+    }
+  }
   const verdict = standingReview(S, a, `in ${a.label.toLowerCase()} training`);
   if (verdict === 'dismissed') {
     S.trades.history.push({ kind: 'dismissed', tradeId: a.tradeId, year: S.year, monthIndex: S.year * 12 + S.month });
@@ -283,7 +418,7 @@ export function tickTradesMonthly(S) {
       S.career.job = { ...S.career.job, title: `Qualified ${done.label}`, level: 1, monthlyGross: done.journeyman, apprenticeTradeId: null };
     }
     S.player.vitals.happiness = clamp(S.player.vitals.happiness + 8);
-    recordJournal(S, `Qualified as a ${done.label.toLowerCase()}: awarded the ${done.certLabel} in ${countryNameInSentence(done.country)} after ${done.totalMonths / 12} years of training and the final exam (modelled).`, 'milestone');
+    recordJournal(S, `Qualified as ${/^[aeiou]/i.test(done.label) ? 'an' : 'a'} ${done.label.toLowerCase()}: awarded the ${done.certLabel} in ${countryNameInSentence(done.country)} after ${done.totalMonths / 12} years of training and the final exam (modelled). The certificate opens master-technician posts to apply for; it guarantees no promotion.`, 'milestone');
     return;
   }
   /* Wage progression into the next training year. */

@@ -17,12 +17,15 @@ export function studentLoanOpen(S){
    old any-enrolment rule (old-save safe). */
 export function enrolmentKey(u){return u?`${u.id||u.name||''}|${u.majorId||''}|${u.enrolledMonth??''}`:null;}
 export function postgradKey(p){return p?`${p.tier||''}|${p.uniId||''}|${p.majorId||''}|${p.startedMonth??''}`:null;}
+/* Weak35-D: an evening/open degree loan defers only while that degree runs. */
+export function adultLearningKey(a){return a?`${a.route||''}|${a.subjectId||''}|${a.startedMonth??''}`:null;}
 export function studentLoanDeferred(S,loan){
  if(!loan?.deferredEducation)return false;
  if(loan.deferredPendingStudy&&!loan.deferredFor&&!loan.deferredPostgradFor)
   return (S?.legal?.pendingVisaApplications||[]).some(a=>a&&(a.key==='study_abroad'||a.kind==='study'));
  if(loan.deferredFor)return enrolmentKey(S?.education?.university)===loan.deferredFor;
  if(loan.deferredPostgradFor)return postgradKey(S?.postgrad?.active)===loan.deferredPostgradFor;
+ if(loan.deferredAdultLearningFor)return adultLearningKey(S?.adultLearning?.active)===loan.deferredAdultLearningFor;
  return !!(S?.education?.university||(loan.deferredPostgrad&&S?.postgrad?.active));
 }
 export function studentLoanMonthlyPayment(balance){return balance>0?Math.ceil(balance*.005/(1-Math.pow(1.005,-60))):0;}

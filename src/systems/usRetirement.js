@@ -29,6 +29,12 @@ export function settleUSRetirement(S){
  tickEquityReleaseMonthly(S);
  if(!S.career.retired)return null;
  const us=(S.career.retirementCountry||S.country)==='usa';
+ /* Weak35-B: a pension drawn abroad on a retirement residence
+    (retirementAbroad owns the record) is the locked figure the
+    quote promised, in destination money. Uprated pairs rise
+    each January with ORIGIN prices; frozen pairs do not rise
+    at all while abroad, however destination prices move. */
+ const abroadStay=S.retireAbroad?.stay&&S.country===S.retireAbroad.stay.dest?S.retireAbroad.stay:null;
  if(us&&!S.career.usRetirementMigrationNoted){S.career.usRetirementMigrationNoted=true;recordJournal(S,'US retirement model: state benefit starts at62with40recorded credits. Missing history is not invented. Private savings use a finite balance. Simplified estimate.','money');}
  const state=us?usStatePension(S):null;if(state?.eligible&&S.career.usSocialSecurity.claimAge==null)S.career.usSocialSecurity.claimAge=state.claimAge;
  /* Non-US state pension keeps pace with prices: like rent and family
@@ -36,20 +42,27 @@ export function settleUSRetirement(S){
     Without this a pension fixed at retirement silently halves in real
     value over a long retirement while every cost around it rises. The
     US benefit already rescales through eraLocalCost in usStatePension. */
- if(!us&&S.career.statePensionMonthly>0){
+ if((!us||abroadStay)&&S.career.statePensionMonthly>0){
   /* Baseline year first: a pension set in year Y (or an old save with no
      record) indexes from the NEXT January, never in its own year. */
   if(S.career.pensionIndexedYear==null)S.career.pensionIndexedYear=S.year;
   else if(S.month===1&&S.career.pensionIndexedYear<S.year){
    const prevYear=S.career.pensionIndexedYear;
-   const ratio=eraLocalCost(10000,S.country,S.year)/eraLocalCost(10000,S.country,prevYear);
-   S.career.statePensionMonthly=Math.round(S.career.statePensionMonthly*ratio);
-   S.career.pensionIndexedYear=S.year;
+   if(abroadStay&&abroadStay.uprating==='frozen'){
+    /* Frozen abroad (modelled): no January rise lands, and the
+       year is stamped so the rise is not banked for later. */
+    S.career.pensionIndexedYear=S.year;
+   }else{
+    const indexCountry=abroadStay?abroadStay.origin:S.country;
+    const ratio=eraLocalCost(10000,indexCountry,S.year)/eraLocalCost(10000,indexCountry,prevYear);
+    S.career.statePensionMonthly=Math.round(S.career.statePensionMonthly*ratio);
+    S.career.pensionIndexedYear=S.year;
+   }
   }
  }
  const paid=S.career.market?.pension?.paidOut;
  const draw=settlePaidOutMonth(S,paid);
- const stateAmount=us?state.monthly:(S.career.statePensionMonthly??Math.max(0,(S.career.monthlyPension||0)-(paid?.monthlyTopUp||0)));
+ const stateAmount=abroadStay?Math.max(0,Math.round(Number(S.career.statePensionMonthly)||0)):us?state.monthly:(S.career.statePensionMonthly??Math.max(0,(S.career.monthlyPension||0)-(paid?.monthlyTopUp||0)));
  S.career.monthlyPension=stateAmount+draw;S.career.statePensionMonthly=stateAmount;S.career.privateDrawdownMonthly=draw;return S.career.monthlyPension;
 }
 
