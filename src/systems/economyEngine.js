@@ -116,6 +116,8 @@ import { tickHomeLeisureAfterSettlement } from './homeLeisure.js'; /* Weak32-A *
 import { tickYouthPathwaysAfterSettlement } from './youthPathways.js'; /* Weak33-A */
 import { tickHomeRetrofitAfterSettlement } from './homeRetrofit.js'; /* Weak33-C */
 import { tickNomadSecondHomeAfterSettlement } from './nomadSecondHome.js'; /* Weak34-D */
+import { tickLuxuryAfterSettlement } from './luxuryOwnership.js'; /* Weak35-A */
+import { tickFlatshareAfterSettlement } from './flatshare.js'; /* Weak35-C */
 import { islamicHomeQuote, islamicHomePlan, islamicInstalmentDueNative, islamicOpen, islamicLockWords, takafulFamilyPolicy, takafulContributionFor, takafulMotorWords, tickIslamicFinanceMonth, convertIslamicOnMove, ensureIslamicFinance } from './islamicFinance.js'; /* Weak31-A */
 
 const LIFESTYLE_MULTS = {
@@ -169,7 +171,12 @@ export function livingBasketParts(S, mode) {
     : cObj.monthlyBasket2026.foodAdult * (adults - 1 + ownFood)
       + cObj.monthlyBasket2026.foodChild * childEq;
   const utilScale = 1 + 0.25 * (adults - 1) + 0.1 * childEq;
-  const util2026 = (parentsFree || homeless || (jailed && adults === 1 && childEq === 0)
+  /* Weak35-C: in a shared house the bills share inside the
+     monthly rent carries the household utilities, so the
+     basket's own utilities leave rather than charging twice. */
+  const inFlatshare = !!S.flatshare?.tenancy && S.housing?.mode === 'rent'
+    && S.housing?.currentHomeId === S.flatshare.tenancy.homeId;
+  const util2026 = (inFlatshare || parentsFree || homeless || (jailed && adults === 1 && childEq === 0)
       || (inCareHome && adults === 1 && childEq === 0)) ? 0
     : inCareHome
       /* The home the family still lives in keeps its base bill,
@@ -4460,6 +4467,8 @@ function settleHouseholdMonthRows(S) {
   tickYouthPathwaysAfterSettlement(S); /* Weak33-A: home education, boarding terms, gap/working-holiday/au pair months, junior growth and payout */
   tickHomeRetrofitAfterSettlement(S); /* Weak33-C: retrofit savings capped under the bill, building work, enforcement, deposit penalties, licence warnings */
   tickNomadSecondHomeAfterSettlement(S); /* Weak34-D: nomad decision, stay living costs and tax-residence settlement, second-home standing lines */
+  tickLuxuryAfterSettlement(S); /* Weak35-A: luxury upkeep, charter and prize income, drift, incidents, sales */
+  tickFlatshareAfterSettlement(S); /* Weak35-C: housemate arrears and bounded joint cover, leavers and replacements, friction, sublet returns, notice */
 
   settleCompanyTrusts(S);
   settleNpcCompanyHoldings(S);

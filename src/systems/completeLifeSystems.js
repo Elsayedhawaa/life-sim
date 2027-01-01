@@ -35,6 +35,7 @@ import {propertyAreas,pricedPropertyArea,outdoorAnnualBudget} from '../data/prop
 import { rand, randInt, chance, clamp, pick } from '../core/rng.js';
 import { narrativeLoanQuote, postgradKey } from './narrativeLoans.js';
 import { tickPostgradMonthly, tickTradesMonthly, postgradCooldownLine } from './tradesPostgrad.js';
+import { tickAdultLearningMonthly } from './adultLearning.js'; /* Weak35-D */
 import { nextId, recordJournal, walletMove, moveBalance, ensureExtendedState, computeNetWorthLocal, queueScene , propertyDebtPrincipalLocal, privateHealthCoverActive } from '../core/schema.js';
 import { sendToPrison, isInJail, recordConviction, unspentConvictions, onProbation, monthIndexOf, monthIndexWords } from './jail.js';
 import { closePlayerLease } from './playerTenancy.js';
@@ -7324,6 +7325,7 @@ export function tickMegaSystemsMonthly(S) {
   /* Weak20-C: an apprenticeship can start at 16, so its monthly tick
      runs before the adult-only return below. */
   tickTradesMonthly(S);
+  tickAdultLearningMonthly(S); /* Weak35-D: module fees, standing, basic-skills completion, sponsorship clawback */
   if (S.player.age < 18) return;
 
   /* 1. UAE Nafis top-up now runs inside the ONE monthly settlement

@@ -11,7 +11,7 @@ import {getMarriageProfile} from '../data/visasAndMarriage.js';
 import {buildSettlementPlan,applyPensionRoute} from './divorceSettlement.js'; /* Weak34-A */
 export function recordMarriageAssets(S,couple){
   couple.assetBaseline={year:S.year,country:S.country,liquid:S.money.cash+S.money.savings,
-    propertyIds:(S.housing.properties||[]).map(p=>p.id),landIds:(S.housing.lands||[]).map(p=>p.id),carIds:(S.cars||[]).map(p=>p.id),certificates:(S.money.certificates||[]).reduce((n,c)=>n+Math.max(0,Number(c.principal)||0),0),goldGrams21k:Math.max(0,Number(S.money.goldGrams21k)||0),investments:(S.investments||[]).map(i=>({assetId:i.assetId,valueLocal:i.valueLocal||0})),businesses:(S.career.businesses||[]).map(b=>({id:b.id,equityOwned:b.equityOwned??100,netValue:maritalCompanyValue(b),currency:b.figuresCurrency||b.country||S.country})),pensionPot:S.career.market?.pension?.pot||0};
+    propertyIds:(S.housing.properties||[]).map(p=>p.id),landIds:(S.housing.lands||[]).map(p=>p.id),carIds:(S.cars||[]).map(p=>p.id),luxuryIds:(S.luxury?.assets||[]).map(p=>p.id),certificates:(S.money.certificates||[]).reduce((n,c)=>n+Math.max(0,Number(c.principal)||0),0),goldGrams21k:Math.max(0,Number(S.money.goldGrams21k)||0),investments:(S.investments||[]).map(i=>({assetId:i.assetId,valueLocal:i.valueLocal||0})),businesses:(S.career.businesses||[]).map(b=>({id:b.id,equityOwned:b.equityOwned??100,netValue:maritalCompanyValue(b),currency:b.figuresCurrency||b.country||S.country})),pensionPot:S.career.market?.pension?.pot||0};
 }
 /* Children a support order can cover: the order country's table decides
    (UK past 16 only in qualifying education on the record), not a flat 18. */
@@ -41,7 +41,11 @@ function buyoutEquityOf(S,baseline){
   const homes=(S.housing.properties||[]).filter(p=>!baseline?.propertyIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,assetValuePlayer(S,p)-propertyDebt(p)),0);
   const lands=(S.housing.lands||[]).filter(p=>!baseline?.landIds?.includes(p.id)).reduce((n,p)=>n+assetValuePlayer(S,p),0);
   const cars=(S.cars||[]).filter(p=>!baseline?.carIds?.includes(p.id)).reduce((n,p)=>n+Math.max(0,carValueInPlayerMoney(S,p)-(S.money.loans||[]).filter(l=>l.carId===p.id).reduce((a,l)=>a+(l.balance||0),0)),0);
-  return homes+lands+cars;
+  /* Weak35-A: a marital yacht, jet, horse, art, watch or wine
+     cellar is equity like a car, at its stored value less
+     arrears; one owned at the wedding is premarital. */
+  const luxury=(S.luxury?.assets||[]).filter(a=>a&&!baseline?.luxuryIds?.includes(a.id)).reduce((n,a)=>n+Math.max(0,(Number(a.valueLocal)||0)-(Number(a.arrearsLocal)||0)),0);
+  return homes+lands+cars+luxury;
 }
 export function settleGameDivorce(S,spouse,couple,opts={}){
   const {custody='shared',contested=false,prenup=false,assetMode='sell'}=opts;
@@ -96,6 +100,17 @@ export function settleGameDivorce(S,spouse,couple,opts={}){
       S.money.loans=S.money.loans.filter(l=>l.carId!==car.id);assetProceeds+=carValue-debt;
       sold.push({id:car.id,name:car.name,kind:'car',country:S.country,value:carValue,debt});return false;
     });
+    /* Weak35-A: marital luxury assets settle like cars, sold at
+       value less arrears (the resale spread is the luxury
+       owner's own sale road; a court-ordered settlement sale
+       here takes value less arrears, named on the order), or
+       kept through the buyout. Premarital pieces stay. */
+    if(S.luxury&&Array.isArray(S.luxury.assets))S.luxury.assets=S.luxury.assets.filter(a=>{
+      if(!a||baseline?.luxuryIds?.includes(a.id))return true;
+      const value=Math.max(0,Number(a.valueLocal)||0);const debt=Math.max(0,Number(a.arrearsLocal)||0);
+      if(assetMode==='buyout'){buyoutEquity+=Math.max(0,value-debt);kept.push({id:a.id,name:a.name,country:S.country,value,debt,kind:'luxury'});return true;}
+      assetProceeds+=value-debt;sold.push({id:a.id,name:a.name,kind:'luxury',country:S.country,value,debt});return false;
+    });
     if(assetProceeds>=0)walletMove(S,assetProceeds,'Marital assets sold, debts cleared (settlement)','family');else payCost(S,-assetProceeds,'Marital asset sale debt shortfall');
   }
   const protectedLiquid=baseline?convertCurrency((baseline.liquid||0)+(baseline.certificates||0),baseline.country,S.country,S.year):0;
@@ -146,7 +161,7 @@ export function settleGameDivorce(S,spouse,couple,opts={}){
   if(couple)couple.divorceSettledAt={year:S.year,month:S.month,orderId:order.id};
   for(const ch of children){ch.custody={orderId:order.id,arrangement:result,otherParentId:spouse.id,playerNightsPer14:result==='shared'?7:result==='player'?11:3};ch.householdWith=result==='spouse'?spouse.id:'player';}
   spouse.householdWith=spouse.id;spouse.maritalStatus='divorced';spouse.spouseIds=(spouse.spouseIds||[]).filter(id=>id!=='player');spouse.role='ex_spouse';spouse.relationLabel='Ex-spouse';
-  recordJournal(S,`Divorce settled: ${sold.length} marital properties/cars sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Who the children live with ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer} under ${support.basisLabel}, ${supportDurationText(support)}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} No automatic fault penalty for infidelity. ${plan.words.join(' ')}`,'family');
+  recordJournal(S,`Divorce settled: ${sold.length} marital assets sold, ${kept.length} kept through buyout; debts remain with kept titles; ${formatMoney(spouseAward,S.country)} awarded to ${spouse.firstName}. Legal fees ${formatMoney(fee,S.country)}. Who the children live with ${result}; ${formatMoney(monthly,S.country)}/month child support from ${payer} under ${support.basisLabel}, ${supportDurationText(support)}. ${baseline?'Premarital assets are protected.':'Legacy marriage has no premarital inventory: existing properties/cars treated as shared.'} No automatic fault penalty for infidelity. ${plan.words.join(' ')}`,'family');
   return order;
 }
 export function settleChildSupportMonth(S,available){

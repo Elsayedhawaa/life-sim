@@ -455,7 +455,7 @@ export function estateValue(S, deceasedId) {
     const lines = netWorthLines(S).filter(l => l.id !== 'pension');
     for (const l of lines) {
       const label = l.id === 'cash' ? 'cash in hand'
-        : /^(home|land|car):/.test(l.id) ? 'the sale of ' + l.label
+        : /^(home|land|car|luxury):/.test(l.id) ? 'the sale of ' + l.label
         : l.label.toLowerCase();
       parts.push({ id: l.id, label, amount: l.value });
     }
