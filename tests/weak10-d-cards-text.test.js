@@ -146,7 +146,7 @@ const REMAINING = [
   const total = blocks.reduce((a, b) => a + b.n, 0);
   const atMostTwo = blocks.filter((b) => b.n <= 2);
   assert.equal(blocks.length, 766, '766 labelled choice blocks in src' /* weak18-on-main repin: 770 -> 766 scan-visible; rich-childhood choices are ternary branches and debt-warning choices a const array, both invisible to the choices:[ scan, runtime choices grew, none lost */ /* weak16-on-main repin: 769 -> 770, contraception decision card */); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +1 recruiter_offer Timeline card, a new player decision, not content moved */
-  assert.equal(total, 2326 /* weak23-on-main repin: 2327 -> 2326 scan-visible, lawyer choice is a pay/court-appointed ternary, no runtime option lost */, '2,326 labelled choices /* weak18-on-main repin: 2340 -> 2327 scan-visible, same ternary/const cause as blocks */ across those blocks, eight more than the weak10 audit (main 2,332 after weak12 + 2 weak14 helper call sites)'); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
+  assert.equal(total, 2329 /* weak34 repin: 2326 -> 2329 measured, divorce-agreement block gained pension-mode, consent-order and clean-break choices, blocks unchanged at 766 */ /* weak23-on-main repin: 2327 -> 2326 scan-visible, lawyer choice is a pay/court-appointed ternary, no runtime option lost */, '2,329 labelled choices /* weak18-on-main repin: 2340 -> 2327 scan-visible, same ternary/const cause as blocks */ across those blocks, eight more than the weak10 audit (main 2,332 after weak12 + 2 weak14 helper call sites)'); /* audit-family-goal: +1 children-stance conversation card, +3 proceed/talk/end choices, a new player decision; stop-freeze: +3 accept/match/refuse on recruiter_offer card; relative-injury pay choice is one helper called from two cards, scan counts each call site, no card lost an option */
   assert.equal(atMostTwo.length, 11 /* weak23-on-main repin: 10 -> 11, lease keep/give-up two-choice block measured */, '11 blocks at most two choices remain after lifting two genuine scenes');
   assert.equal(atMostTwo.filter((b) => b.n === 1).length, 7, '7 one-choice blocks remain');
   assert.equal(atMostTwo.filter((b) => b.n === 2).length, 4 /* weak23 measured: lease block */, '4 two-choice blocks remain');
@@ -231,17 +231,23 @@ function marriedSetup() {
     'the divorce plan opens for review');
   const scene = sceneOf(s);
   assert.equal(scene.title, 'Divorce agreement and children', 'the plan card keeps its title');
+  /* weak34 repin: the card tail now carries the pension, maintenance
+     and consent-order sentences after mediation, measured exact. */
   assert.ok(scene.text.endsWith(
-    'Mediation before filing is modelled at 3,000 USD: it files nothing, and whether it softens anything is on the two of you.'),
-    'the card states the modelled mediation fee and that it files nothing');
+    'Mediation before filing is modelled at 3,000 USD: it files nothing, and whether it softens anything is on the two of you. Pension sharing is available in the United States in 2026 (modelled), but the pot grew by 0 USD during the marriage, so there is nothing to divide and Mona receives no pension share. A marriage of 0 months with no minor children earns no spousal maintenance here (modelled): each side leaves with what the asset settlement gave them. No stipulated judgment records this agreement (modelled): financial claims stay open, and either side could ask a court to revisit them later.'),
+    'the card states the modelled mediation fee, that it files nothing, and the pension, maintenance and consent-order position');
   assert.deepEqual(scene.choices.map((c) => c.label), [
     'Proceed: dividing what you own, no young children',
+    'Proceed with pension offsetting instead',
+    'Proceed with pension attachment instead',
+    'Proceed and record the agreement (consent order) · 340 USD court fee (modelled)',
+    'Proceed as a clean break: no maintenance, claims closed',
     'Pause, do not file',
     'Try mediation before filing · 3,000 USD',
-  ], 'with no young children the card offers proceed, pause, and mediation, in that order');
+  ], 'with no young children the card offers proceed, the pension modes, consent order, clean break, pause, and mediation, in that order (weak34 measured)');
   const cash = s.money.cash;
   const stress = s.player.vitals.stress;
-  scene.choices[2].effect(s);
+  scene.choices[6].effect(s); /* weak34: mediation is the seventh choice */
   assert.equal(cash - s.money.cash, 3000, 'mediation charges exactly the quoted 3,000 USD');
   assert.deepEqual(s.marriage.mediationAttempts,
     [{ spouseId: wife.id, year: 2026, month: 6, fee: 3000, outcome: 'filing_paused' }],
@@ -261,17 +267,17 @@ function marriedSetup() {
      year so trust cannot be farmed by reopening the plan. */
   const restored = restoreDivorceDecision(s, JSON.parse(JSON.stringify(scene)));
   assert.deepEqual(restored.choices.map((c) => c.label), scene.choices.map((c) => c.label),
-    'the divorce plan restores after a reload with its three choices');
-  assert.equal(restored.choices[2].available(s), false, 'a second mediation within the year locks');
-  assert.equal(restored.choices[2].lockReason(s),
+    'the divorce plan restores after a reload with its seven choices (weak34 measured)');
+  assert.equal(restored.choices[6].available(s), false, 'a second mediation within the year locks');
+  assert.equal(restored.choices[6].lockReason(s),
     'You already tried mediation with Mona within the last year. Filing or pausing are the honest options now.',
     'the lock names the recent mediation in one whole sentence');
   const poor = marriedSetup();
   poor.s.money.cash = 1000;
   initiateDivorce(poor.s, poor.wife.id, 'standard', {});
   const poorScene = sceneOf(poor.s);
-  assert.equal(poorScene.choices[2].available(poor.s), false, 'mediation locks while cash cannot cover it');
-  assert.equal(poorScene.choices[2].lockReason(poor.s),
+  assert.equal(poorScene.choices[6].available(poor.s), false, 'mediation locks while cash cannot cover it');
+  assert.equal(poorScene.choices[6].lockReason(poor.s),
     'Mediation is 3,000 USD and you hold 1,000 USD in cash.',
     'the lock names both figures in one whole sentence');
   console.log('divorce: mediation at 3,000 USD files nothing, trust 40 -> 44, locked for a year');

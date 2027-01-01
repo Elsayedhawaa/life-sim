@@ -78,7 +78,23 @@ function adult(country = 'egy', year = 2025, wealth = 'rich') {
   const ledgerNet = (S.ledger || []).filter(r => r.settlement && r.month === 6 && r.year === 2025)
     .reduce((n, r) => n + r.delta, 0);
   assert.equal(Math.round(ledgerNet), Math.round(sum.net), 'settlement ledger rows sum to statement net');
-  assert.equal(Math.round(S.money.cash - cashBefore), Math.round(sum.net), 'cash moves by exactly the net');
+  /* weak34 fix 2027-01-01: cash also moves by the after-settlement
+     ticks economyEngine runs after the summary (weak30 tenure,
+     weak32 leisure, weak33 youth/retrofit, weak34-D nomad/second
+     home). On this fixture exactly one such row posts: the owned
+     'Home' is not the current home (housing mode 'parents'), so
+     weak34-D charges its second-home standing utilities, 430 EGP
+     (tax line 0 in Egypt 2025, property tax stays its own 77 EGP
+     settlement line — no double charge). Pin that row exactly and
+     account cash as net plus after-settlement rows, never a blind
+     repin of the cash delta. */
+  const afterRows = (S.ledger || []).filter(r => !r.settlement && r.month === 6 && r.year === 2025);
+  assert.deepEqual(afterRows.map(r => [r.delta, r.label]),
+    [[-430, 'Second-home standing costs, Home (modelled)']],
+    'exactly the weak34-D second-home standing-cost row posts after settlement');
+  assert.equal(Math.round(S.money.cash - cashBefore),
+    Math.round(sum.net) + afterRows.reduce((n, r) => n + r.delta, 0),
+    'cash moves by exactly the net plus after-settlement rows');
   for (const l of sum.moneySinks.filter(l => l.amount > 0))
     assert.ok((S.ledger || []).some(r => r.delta === -l.amount && r.label.startsWith(l.label)),
       `ledger names sink line "${l.label}"`);
@@ -126,7 +142,7 @@ function adult(country = 'egy', year = 2025, wealth = 'rich') {
    measured and its failures are named, not hidden. */
 {
   const probes = hunt.runBalanceProbes();
-  assert.equal(probes.length, 3933 /* weak33-on-weak32 repin 2026-12-31: probes 3829 -> 3933 measured (+104 weak33-e, 3931 pass, exact 2 cafe reds), views wc -l 9127 -> 9122, src 386 -> 393 */  /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */ /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 8968 -> 9034 (9030 at dispatch, +4 concurrent estate-detail fold in views.js), src 375 -> 380 */ /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
+  assert.equal(probes.length, 4037 /* weak34 repin 2027-01-01: probes 3933 -> 4037 measured (+104 weak34-e, 4035 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9122 -> 9126, src 393 -> 400 */ /* weak33-on-weak32 repin 2026-12-31: probes 3829 -> 3933 measured (+104 weak33-e, 3931 pass, exact 2 cafe reds), views wc -l 9127 -> 9122, src 386 -> 393 */  /* weak32-on-weak31 repin 2026-12-30: probes 3725 -> 3829 measured (+104 weak32-e, 3827 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9034 -> 9127, src 380 -> 386 */ /* weak31-on-weak30 repin 2026-12-30: probes 3621 -> 3725 measured (+104 weak31-e, 3723 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 8968 -> 9034 (9030 at dispatch, +4 concurrent estate-detail fold in views.js), src 375 -> 380 */ /* weak30-on-main repin 2026-12-30: probes 3517 -> 3621 measured (+104 weak30-e, 3619 pass, exact 2 cafe reds), views wc -l 8969 -> 8968, src 369 -> 375 */  /* weak29-on-main repin 2026-12-30: measured 3517 total, 3515 pass, 2 named cafe reds */ /* weak28-on-main repin 2026-12-29: 3309 -> 3413 measured, +104 weak28-e probes, 3411 pass, 2 named cafe reds */ /* weak27-on-main repin 2026-12-29: 3205 -> 3309 measured, +104 weak27-e probes, 3307 pass, 2 named cafe reds */ /* weak26 prep repin: measured 3205 total, 3203 pass, 2 named cafe reds */ /* weak24-on-main repin: 2890 -> 2994, +104 weak24-e probes, measured 2994 total 2992 pass, 2 named cafe reds */ /* weak23-on-main repin: 2786 -> 2890, +104 weak23-e probes, measured 2890 total 2888 pass, 2 named cafe reds */ /* weak22-on-main repin: 2682 -> 2786, +104 weak22-e probes, measured runBalanceProbes 2786 total 2784 pass, 2 named cafe reds */, `2786 balance probes (1666 on main after weak12 + 104 weak13-e + 120 weak14-e + 120 weak15-e + 120 weak16-e + 120 weak17-e), got ${probes.length}`); /* weak15-on-main repin: 1890 -> 2010, measured runBalanceProbes on candidate */
   for (const name of ['wealth-snowball', 'rent-floor', 'insurance-floor', 'tuition', 'money-sink-ledger']) {
     const rows = probes.filter(p => p.name === name);
     const failing = rows.filter(p => !p.pass);

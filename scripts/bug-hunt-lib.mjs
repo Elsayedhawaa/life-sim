@@ -94,6 +94,7 @@ const giving = await import('../src/systems/givingLife.js');
 const learning = await import('../src/systems/learningSupport.js');
 const companyOwnership = await import('../src/systems/companyOwnership.js');
 const plotNeighbours = await import('../src/systems/plotNeighbours.js');
+const coparent = await import('../src/systems/coParenting.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -1192,10 +1193,17 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const linesSum = (sum.moneySinks || []).reduce((n, l) => n + l.amount, 0);
       const ledgerNet = (S.ledger || []).filter(r => r.settlement && r.month === 6 && r.year === year)
         .reduce((n, r) => n + (r.delta || 0), 0);
+      /* Weak34-D integration: the probe home is not the home he lives
+         in (parents' home), so it is a second home and its standing
+         line settles after the statement on its own ledger row, like
+         the tenure/home-leisure ticks. Cash must still equal every
+         ledger row posted this month, settlement and after alike. */
+      const allLedgerNet = (S.ledger || []).filter(r => r.month === 6 && r.year === year && r.account === 'cash')
+        .reduce((n, r) => n + (r.delta || 0), 0);
       const pass = sum.sinkTotal > 0 && linesSum === sum.sinkTotal
         && Math.round(ledgerNet) === Math.round(sum.net)
-        && Math.round(S.money.cash - cashBefore) === Math.round(sum.net);
-      return { pass, value: sum.sinkTotal, detail: `sinks ${(sum.moneySinks || []).map(l => `${l.id} ${l.amount}`).join(', ')}; lines sum ${linesSum} = sinkTotal ${sum.sinkTotal}; settlement ledger ${Math.round(ledgerNet)} = net ${sum.net} = cash move ${Math.round(S.money.cash - cashBefore)}` };
+        && Math.round(S.money.cash - cashBefore) === Math.round(allLedgerNet);
+      return { pass, value: sum.sinkTotal, detail: `sinks ${(sum.moneySinks || []).map(l => `${l.id} ${l.amount}`).join(', ')}; lines sum ${linesSum} = sinkTotal ${sum.sinkTotal}; settlement ledger ${Math.round(ledgerNet)} = net ${sum.net}; cash move ${Math.round(S.money.cash - cashBefore)} = all ledger rows ${Math.round(allLedgerNet)}` };
     });
   }
   /* ---- Weak3 slice E expansion (2026-12-20): plausible-but-wrong
@@ -13254,6 +13262,408 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && S.money.cash - c2 === split.founder,
         value: q10.amount,
         detail: `a company worth ${q10.value} net of debt sells a 10% family stake for ${q10.amount}, a tenth of the value exact, paid from the relative's own savings; buying 5% back charges its quoted ${q5.amount} exact leaving the founder at 95% and the relative at 5%, gifting past the 25% founder floor refuses, and the council distributing the ${pool} retained pool splits it founder ${split.founder}, family ${split.other} and outside ${split.external} back to the pool exact, so equity moves by stake and no share of the pool vanishes` };
+    });
+  }
+  /* Weak34 slice E: divorce and maintenance-adjacent money (a
+     schedule change repricing support by nights with agreement
+     free and court charged either way, a holiday split by income
+     charged each December, a relocation abroad repricing nights
+     and support with its court fee, and the divorce legal fee
+     contested against uncontested), car and transport costs (a
+     monthly pass at its share of pay-per-ride settled whole, home
+     parking spaces filled before paid ones at the settlement
+     scale, and registration renewal with lapsed years, class and
+     classic-age bands), elective and medical prices (a vaccine
+     and a screening at their public share with era and age gates
+     and intervals, and a sense check and aid charged once), and
+     visa and property-abroad costs (premium residency priced by
+     tier with its capital gate and pending block, a leasehold
+     flat abroad extended or enfranchised at the named premium
+     parts, and a shared building's service budget and major-works
+     levy split exact). 104 probes: thirteen families across the
+     balance eight. The parallel weak34 slices build new engines
+     on this base, so these probe the settled adjacent invariants
+     those engines must keep either way; bands are identities and
+     bounded amounts, not exact pins. */
+  const adult34 = (country, age = 35, year = 2025, cashMult = 1000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.player.age = age; S.year = year; S.month = 1;
+    S.pacing = 'monthly';
+    S.money.cash = Math.round(S.money.cash);
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  const order34 = (S, country, basket) => {
+    S.people.ex1 = { id: 'ex1', firstName: 'Ex', familyName: 'Probe',
+      fullName: 'Ex Probe', age: 34, alive: true, gender: 'f',
+      residenceCountry: country, nationality: country,
+      citizenships: [country], city: S.city, role: 'ex_spouse',
+      rel: { affection: 40, trust: 40 },
+      vitals: { health: 85, happiness: 70, smarts: 70 }, traits: {},
+      career: { savingsLocal: 0, monthlyIncomeNative: Math.round(basket * 2) },
+      education: { degrees: [] } };
+    S.people.kid1 = { id: 'kid1', firstName: 'Kid', familyName: 'Probe',
+      fullName: 'Kid Probe', age: 9, alive: true, gender: 'f',
+      residenceCountry: country, nationality: country,
+      citizenships: [country], city: S.city, role: 'child',
+      parentIds: ['player', 'ex1'], householdWith: 'ex1',
+      custody: { orderId: 'o1', arrangement: 'spouse',
+        otherParentId: 'ex1', playerNightsPer14: 3 },
+      rel: { affection: 80, trust: 80 },
+      vitals: { health: 90, happiness: 80, smarts: 70 }, traits: {},
+      career: {}, education: {} };
+    S.relations.childIds = ['kid1'];
+    S.career.employed = true;
+    S.career.job = { id: 'probe-job', employer: 'Probe',
+      monthlyGross: Math.round(basket * 4),
+      salaryLocal: Math.round(basket * 4) };
+    S.marriage.divorceOrders = [{ id: 'o1', spouseId: 'ex1', year: 2025,
+      month: 1, country, custody: 'spouse', childIds: ['kid1'],
+      payer: 'player', monthlySupport: Math.round(basket * 0.5),
+      arrears: 0, supportAgeLimit: supportAgeLimit(country) }];
+  };
+  const car34 = country => {
+    const { S, basket } = adult34(country);
+    S.drivingLicence = { valid: true, issuedYear: 2020,
+      expiresYear: 2030, country, testsTaken: 1 };
+    econ.setAutoInsuranceTier(S, 'tp');
+    econ.buyModestCarOutright(S);
+    return { S, basket, car: S.cars[0] };
+  };
+  const flat34 = (S, basket, propCountry, nativeValue) => {
+    const prop = { id: 'probe_flat', name: 'Probe Flat',
+      country: propCountry, city: S.city, shape: 'apartment',
+      purchaseYear: 2010, nativeValue,
+      valueInPlayerMoney: Math.round(basket * 240), valueYear: 2025 };
+    S.housing.properties = [prop];
+    tenure.ensureTenure(S, prop);
+    return prop;
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    const f2 = v => Math.round(v * 100) / 100;
+    probe('coparent-schedule-support-settled', country, 2025, () => {
+      const { S, basket } = adult34(country);
+      order34(S, country, basket);
+      const q3 = coparent.scheduleQuote(S, 'o1', 3, 'agree');
+      const q7 = coparent.scheduleQuote(S, 'o1', 7, 'agree');
+      const q11 = coparent.scheduleQuote(S, 'o1', 11, 'agree');
+      const court = coparent.scheduleQuote(S, 'o1', 11, 'court');
+      const agree = clone(S);
+      const a0 = agree.money.cash;
+      coparent.proposeSchedule(agree, 'o1', 7, 'agree');
+      const courtLife = clone(S);
+      const c0 = courtLife.money.cash;
+      coparent.proposeSchedule(courtLife, 'o1', 11, 'court');
+      const nights = courtLife.people.kid1.custody.playerNightsPer14;
+      return { pass: q3.ok && q7.ok && q11.ok
+          && q3.fee === 0 && q7.fee === 0 && q11.fee === 0
+          && q3.quote.signed > q7.quote.signed
+          && q7.quote.signed > q11.quote.signed
+          && q3.quote.payer === 'player' && q11.quote.payer === 'spouse'
+          && court.fee > 0 && court.quote.monthly === q11.quote.monthly
+          && agree.money.cash === a0
+          && c0 - courtLife.money.cash === court.fee
+          && (nights === 3 || nights === 11)
+          && (nights !== 11
+            || courtLife.marriage.divorceOrders[0].monthlySupport
+              === q11.quote.monthly),
+        value: q7.quote.monthly,
+        detail: `support follows the nights: 3 of 14 with you quotes ${q3.quote.monthly} a month from you, 7 nights ${q7.quote.monthly}, 11 nights ${q11.quote.monthly} from the other parent, the signed transfer falling as your nights rise (modelled from both incomes); agreeing a change is free whether consent comes or not, and asking the court charges its ${court.fee} fee exact either way, the nights ${nights === 11 ? 'moving to 11 with the order repriced to the quote' : 'staying at 3'}, so a schedule change is priced before it is asked for and never sold twice` };
+    });
+    probe('coparent-holiday-split-settled', country, 2025, () => {
+      const { S, basket } = adult34(country);
+      order34(S, country, basket);
+      const q = coparent.holidayQuote(S, 'o1', 'alternate');
+      const set = coparent.setHolidaySplit(S, 'o1', 'alternate');
+      S.month = 11;
+      const n0 = S.money.cash;
+      coparent.tickCoParentingMonthly(S);
+      const november = n0 - S.money.cash;
+      S.month = 12;
+      const d0 = S.money.cash;
+      coparent.tickCoParentingMonthly(S);
+      const december = d0 - S.money.cash;
+      return { pass: q.ok && set.ok
+          && q.playerShare + q.exShare === q.total
+          && Math.abs(q.playerShare * 3 - q.total * 2) <= 2
+          && q.playerShare > q.exShare && q.total <= basket * 2
+          && november === 0 && december === q.playerShare,
+        value: q.playerShare,
+        detail: `a year of holidays costs ${q.total} in all (band at most two baskets), split by income exact: you pay ${q.playerShare}, two thirds on four baskets of income against the other parent's two, and they pay ${q.exShare}, the shares adding back to the total; November charges nothing and December charges your quoted ${q.playerShare} exact, so the holiday split is one yearly bill in its named month, never a monthly drip` };
+    });
+    probe('coparent-relocation-settled', country, 2025, () => {
+      const { S, basket } = adult34(country);
+      order34(S, country, basket);
+      const dest = country === 'egy' ? 'usa' : 'egy';
+      const agreeQ = coparent.relocationQuote(S, 'o1',
+        { mover: 'player', toCountry: dest, via: 'agree' });
+      const courtQ = coparent.relocationQuote(S, 'o1',
+        { mover: 'player', toCountry: dest, via: 'court' });
+      const schedCourt = coparent.scheduleQuote(S, 'o1', 11, 'court');
+      const agree = clone(S);
+      const a0 = agree.money.cash;
+      coparent.requestRelocation(agree, 'o1',
+        { mover: 'player', toCountry: dest, via: 'agree' });
+      const courtLife = clone(S);
+      const c0 = courtLife.money.cash;
+      coparent.requestRelocation(courtLife, 'o1',
+        { mover: 'player', toCountry: dest, via: 'court' });
+      return { pass: agreeQ.ok && agreeQ.abroad && agreeQ.fee === 0
+          && agreeQ.newNights === 11
+          && agreeQ.quote.payer === 'spouse'
+          && courtQ.fee === schedCourt.fee * 2
+          && courtQ.quote.monthly === agreeQ.quote.monthly
+          && agree.money.cash === a0
+          && c0 - courtLife.money.cash === courtQ.fee
+          && [country, dest].includes(courtLife.people.kid1.residenceCountry),
+        value: courtQ.fee,
+        detail: `moving abroad with the child reprices the schedule to 11 of 14 nights with you and support to ${agreeQ.quote.monthly} a month from the other parent (modelled), and needs consent or a court order: asking by agreement is free either way, asking the court charges ${courtQ.fee} exact, twice the ${schedCourt.fee} schedule-change court fee, paid whether the move is granted or refused, so a child is never moved on a free unilateral say-so` };
+    });
+    probe('divorce-legal-fee-settled', country, 2025, () => {
+      const { S, basket } = adult34(country);
+      const uncontested = divorceModel.divorceLegalFee(S, {}, false);
+      const contested = divorceModel.divorceLegalFee(S, {}, true);
+      const old = adult34(country, 35, 1965).S;
+      const oldFee = divorceModel.divorceLegalFee(old, {}, false);
+      return { pass: uncontested > 0
+          && contested / uncontested >= 2.4
+          && contested / uncontested <= 3.1
+          && uncontested / basket >= 0.5 && uncontested / basket <= 6.5
+          && oldFee > 0 && oldFee < uncontested,
+        value: f2(uncontested / basket),
+        detail: `ending a marriage legally quotes ${uncontested} uncontested (${f2(uncontested / basket)} baskets, band 0.5-6.5, modelled) and ${contested} contested, ${f2(contested / uncontested)} times it (modelled band 2.4-3.1: the full estimate against four tenths, or three months of modest rent against one where no estimate is modelled); the same uncontested fee in 1965 money is ${oldFee}, era-priced under today's, so fighting over the divorce is the expensive road and the fee is never a flat modern figure` };
+    });
+    probe('transport-pass-settled', country, 2025, () => {
+      const { S } = adult34(country);
+      const pass = transportMob.transportPassMonthly(S);
+      const ride = transportMob.transportRideMonthly(S);
+      const taken = transportMob.setTransportMode(S, 'pass');
+      const again = transportMob.setTransportMode(S, 'pass');
+      econ.settleHouseholdMonth(S);
+      const settled = S.money.lastMonthSummary.transportPass;
+      const givenUp = transportMob.setTransportMode(S, 'ride');
+      const young = adult34(country, 15).S;
+      const youngRefused = transportMob.setTransportMode(young, 'pass');
+      const bogus = transportMob.setTransportMode(S, 'helicopter');
+      return { pass: pass > 0 && pass < ride
+          && pass / ride >= 0.74 && pass / ride <= 0.82
+          && taken.ok && !again.ok && settled === pass
+          && givenUp.ok && !transportMob.transportPassActive(S)
+          && !youngRefused.ok && !bogus.ok,
+        value: f2(pass / ride),
+        detail: `pay-per-ride runs ${ride} a month and the monthly pass ${pass}, ${f2(pass / ride)} of it (modelled 78% share); taking the pass settles the month at the quoted ${settled} exact, taking it again refuses, giving it up returns to pay-per-ride, age 15 holds no pass of their own and an unnamed mode refuses, so the pass is a discount for a daily rider charged whole, never a second transport bill` };
+    });
+    probe('parking-spaces-settled', country, 2025, () => {
+      const { S, car } = car34(country);
+      const spaces = transportMob.homeParkingSpaces(S);
+      const covered = transportMob.parkingMonthlyQuote(S, car, 0);
+      const firstPaid = transportMob.parkingMonthlyQuote(S, car, spaces);
+      const secondPaid = transportMob.parkingMonthlyQuote(S, car, spaces + 1);
+      const stored = transportMob.parkingMonthlyQuote(S,
+        { ...car, moveDecision: 'store' }, spaces);
+      const foreign = transportMob.parkingMonthlyQuote(S,
+        { ...car, country: country === 'egy' ? 'usa' : 'egy' }, spaces);
+      const centre = clone(S);
+      centre.housing.settlement = 'city_centre';
+      const village = clone(S);
+      village.housing.settlement = 'village';
+      const centrePaid = transportMob.parkingMonthlyQuote(centre, car, spaces);
+      const villagePaid = transportMob.parkingMonthlyQuote(village, car, spaces);
+      return { pass: covered === 0 && firstPaid > 0
+          && Math.abs(secondPaid - firstPaid * 0.6) <= 1
+          && stored === 0 && foreign === 0
+          && centrePaid > villagePaid && villagePaid > 0
+          && villagePaid / centrePaid >= 0.03
+          && villagePaid / centrePaid <= 0.08,
+        value: firstPaid,
+        detail: `the home covers ${spaces} parking space${spaces === 1 ? '' : 's'} free, the first paid space runs ${firstPaid} a month (modelled) and a second paid space ${secondPaid}, six tenths of the first; a stored car and a car kept in another country pay no parking here, and the same paid space is ${centrePaid} in the city centre against ${villagePaid} in a village (modelled settlement scale), so parking follows where the car actually stands` };
+    });
+    probe('registration-renewal-settled', country, 2025, () => {
+      const { S, car } = car34(country);
+      const q = transportMob.registrationRenewalQuote(S, car);
+      if (country === 'egy') {
+        return { pass: q === null
+            && transportMob.registrationRenewalQuote(S,
+              { ...car, country: 'usa' }) !== null,
+          value: 0,
+          detail: 'Egyptian registration renewal quotes nothing here: the sourced Egyptian fee sheet owns Egypt and this modelled table must never override it, while the same car registered in the United States quotes its modelled renewal, so the one sourced receipt is never double-priced' };
+      }
+      const lapsedCar = { ...car, boughtYear: 2022,
+        registration: { paidYear: 2022 } };
+      const lapsed = transportMob.registrationRenewalQuote(S, lapsedCar);
+      const classic = transportMob.registrationRenewalQuote(S,
+        { ...car, manufYear: 2005, boughtYear: 2025 });
+      const ev = transportMob.registrationRenewalQuote(S,
+        { ...car, class: 'ev' });
+      const premium = transportMob.registrationRenewalQuote(S,
+        { ...car, class: 'premium' });
+      return { pass: q && q.fee > 0 && q.totalDue === q.fee * q.yearsDue
+          && lapsed.yearsDue === 3 && lapsed.backYears === 2
+          && lapsed.totalDue === lapsed.fee * 3
+          && transportMob.registrationLapsedYears(S, lapsedCar) === 3
+          && classic.ageFactor === 0.7 && classic.fee < q.fee
+          && ev.fee < q.fee && premium.fee > q.fee
+          && premium.fee / ev.fee >= 2 && premium.fee / ev.fee <= 2.7,
+        value: q.fee,
+        detail: `registration renewal quotes ${q.fee} for the year (modelled); a car last covered in 2022 owes three years at once, ${lapsed.totalDue} exact, so skipping years is never free; a car over fifteen years old pays the classic rate ${classic.fee}, an electric car ${ev.fee} and a premium car ${premium.fee} (modelled class bands), so the yearly bill follows the car and the years owed` };
+    });
+    probe('vaccine-programme-settled', country, 2025, () => {
+      const { S } = adult34(country, 55);
+      const q = prevHealth.vaccineQuote(S, 'tetanus');
+      const c0 = S.money.cash;
+      const done = prevHealth.getVaccination(S, 'tetanus');
+      const charged = c0 - S.money.cash;
+      const after = prevHealth.vaccineQuote(S, 'tetanus');
+      const c1 = S.money.cash;
+      const again = prevHealth.getVaccination(S, 'tetanus');
+      const young = adult34(country, 10).S;
+      const youngQ = prevHealth.vaccineQuote(young, 'tetanus');
+      return { pass: !q.lock && q.due
+          && q.fee === Math.round(q.list
+            * (1 - q.publicShare - q.policyShare))
+          && done.ok && charged === q.fee
+          && !after.due && after.duePeriod > q.duePeriod
+          && !again.ok && S.money.cash === c1
+          && !!youngQ.lock,
+        value: q.fee,
+        detail: `a tetanus booster lists at ${q.list} and charges ${q.fee} after the modelled ${Math.round(q.publicShare * 100)}% public share exact; once done it is not due again for its interval and a second dose now refuses free, and age 10 is under the programme age, so elective prevention is priced by its public share and bound to its interval, never sold on repeat` };
+    });
+    probe('screening-programme-settled', country, 2025, () => {
+      const { S } = adult34(country, 55);
+      const q = prevHealth.screeningQuote(S, 'bowel');
+      const c0 = S.money.cash;
+      const attended = prevHealth.attendScreening(S, 'bowel');
+      const charged = c0 - S.money.cash;
+      const after = prevHealth.screeningQuote(S, 'bowel');
+      const young = adult34(country, 35).S;
+      const youngQ = prevHealth.screeningQuote(young, 'bowel');
+      return { pass: q.fee === Math.round(q.list
+            * (1 - q.publicShare - q.policyShare))
+          && (q.lock
+            ? !attended.ok && charged === 0 && q.startYear > 2025
+            : attended.ok && charged === q.fee && !after.due)
+          && !!youngQ.lock,
+        value: q.fee,
+        detail: q.lock
+          ? `organised bowel screening lists at ${q.list} with a modelled ${Math.round(q.publicShare * 100)}% public share, but it does not start here until ${q.startYear}, so attending in 2025 refuses free and age 35 is outside the programme either way; screening is era- and age-gated, never sold before its programme exists`
+          : `organised bowel screening lists at ${q.list} and charges ${q.fee} after the modelled ${Math.round(q.publicShare * 100)}% public share exact; once attended it is not due again for its interval, and age 35 is outside the programme, so screening follows its programme ages at its quoted share` };
+    });
+    probe('sense-aid-settled', country, 2025, () => {
+      const { S } = adult34(country, 55);
+      const row = prevHealth.senseRows(S).find(x => x.kind === 'vision');
+      const c0 = S.money.cash;
+      const check = prevHealth.senseCheckup(S, 'vision');
+      const checkCharged = c0 - S.money.cash;
+      const c1 = S.money.cash;
+      const aid = prevHealth.buySenseAid(S, 'vision');
+      const aidCharged = c1 - S.money.cash;
+      const c2 = S.money.cash;
+      const again = prevHealth.buySenseAid(S, 'vision');
+      const after = prevHealth.senseRows(S).find(x => x.kind === 'vision');
+      return { pass: row.checkFee >= 0 && row.aidFee > row.checkFee
+          && check.ok && checkCharged === row.checkFee
+          && aid.ok && aidCharged === row.aidFee
+          && !again.ok && S.money.cash === c2 && after.aided,
+        value: row.aidFee,
+        detail: `an eye test quotes and charges ${row.checkFee}${row.checkFee === 0 ? ', free on the public share here,' : ''} exact and glasses ${row.aidFee} exact, the aid dearer than the check; once wearing glasses a second pair refuses free until these wear out, and the record shows the aid held, so an elective aid is bought once at its quoted price, never farmed` };
+    });
+    probe('premium-residency-tier-settled', country, 2025, () => {
+      const { S, basket } = adult34(country, 35, 2025, 100000);
+      const annual = visa.premiumResidencyQuote(S, 'sau', 'annual');
+      const permanent = visa.premiumResidencyQuote(S, 'sau', 'permanent');
+      const uae = visa.premiumResidencyQuote(S, 'uae', 'permanent');
+      const old = adult34(country, 35, 2015, 100000).S;
+      const oldQ = visa.premiumResidencyQuote(old, 'sau', 'annual');
+      if (country === 'sau') {
+        const c0 = S.money.cash;
+        const applied = visa.applyPremiumOrGoldenResidency(S, 'uae', 'permanent');
+        return { pass: !annual.ok && !permanent.ok && uae.ok
+            && uae.capital > uae.fee * 10 && !oldQ.ok
+            && applied.ok && c0 - S.money.cash === uae.fee
+            && !visa.premiumResidencyQuote(S, 'uae', 'permanent').ok,
+          value: uae.fee,
+          detail: `a Saudi citizen is sold no Saudi premium residency, and no premium route exists in 2015; the UAE golden visa quotes a ${uae.fee} fee against ${uae.capital} of capital to hold (modelled), applying charges the fee exact with the decision pending, and applying again while it is processed refuses, so residency by money is gated, priced and decided later, never granted at the till` };
+      }
+      const poor = adult34(country).S;
+      poor.money.cash = annual.fee - 1; poor.money.savings = 0;
+      const poorQ = visa.premiumResidencyQuote(poor, 'sau', 'annual');
+      const c0 = S.money.cash;
+      const applied = visa.applyPremiumOrGoldenResidency(S, 'sau', 'annual');
+      return { pass: annual.ok && permanent.ok && uae.ok
+          && permanent.fee / annual.fee >= 7.9 && permanent.fee / annual.fee <= 8.1
+          && uae.capital > uae.fee * 10 && annual.capital === 0
+          && !oldQ.ok && poorQ.ok && !poorQ.eligible
+          && applied.ok && c0 - S.money.cash === annual.fee
+          && !visa.premiumResidencyQuote(S, 'sau', 'annual').ok,
+        value: annual.fee,
+        detail: `Saudi premium residency quotes ${annual.fee} for the renewable year and ${permanent.fee} permanent, eight times it (modelled), with no capital to hold beside the fee, while the UAE golden visa quotes a ${uae.fee} fee against ${uae.capital} of capital; no route exists in 2015, one unit short of the fee is ineligible, applying charges the annual fee exact with the decision pending, and applying again while it is processed refuses, so residency by money is gated and decided later, never granted at the till` };
+    });
+    probe('leasehold-abroad-settled', country, 2025, () => {
+      const { S, basket } = adult34(country, 35, 2025, 10000);
+      const prop = flat34(S, basket, 'gbr', 300000);
+      prop.tenure.leaseEndYear = 2095;
+      const groundMonthly = tenure.groundRentMonthlyLocal(S, prop);
+      const q = tenure.leaseExtensionQuote(S, prop);
+      const c0 = S.money.cash;
+      const extended = tenure.extendLease(S, prop);
+      const charged = c0 - S.money.cash;
+      const other = adult34(country, 35, 2025, 10000).S;
+      const otherProp = flat34(other, basket, 'gbr', 300000);
+      otherProp.tenure.leaseEndYear = 2095;
+      const qe = tenure.enfranchisementQuote(other, otherProp);
+      const c1 = other.money.cash;
+      const bought = tenure.buyFreeholdShare(other, otherProp);
+      return { pass: prop.tenure.kind === 'leasehold' && groundMonthly > 0
+          && q.ok && q.yearsLeft === 70 && q.extensionYears === 90
+          && q.premiumLocal === q.marriageLocal + q.groundCapLocal
+            + q.legalLocal
+          && q.marriageLocal > 0
+          && extended.ok && charged === q.premiumLocal
+          && prop.tenure.leaseEndYear === 2185
+          && tenure.groundRentMonthlyLocal(S, prop) === 0
+          && qe.ok && qe.premiumLocal === qe.marriageLocal
+            + qe.groundCapLocal + qe.legalLocal
+          && bought.ok && c1 - other.money.cash === qe.premiumLocal
+          && otherProp.tenure.kind === 'commonhold',
+        value: q.premiumLocal,
+        detail: `a leasehold flat ${country === 'gbr' ? 'at home' : 'abroad in Britain'} with 70 years left pays ${groundMonthly} a month ground rent in your money; extending by 90 years quotes ${q.premiumLocal} exact, its named parts ${q.marriageLocal} marriage value share (half the uplift under 80 years) plus ${q.groundCapLocal} for ten years of ground rent plus ${q.legalLocal} legal fees, charges it exact, runs the lease to 2185 and ends ground rent; buying the freehold share instead quotes ${qe.premiumLocal} in the same parts and charges it exact into commonhold, so a short lease abroad is priced in its parts, never a flat fee` };
+    });
+    probe('building-charges-levy-settled', country, 2025, () => {
+      const { S, basket } = adult34(country, 35, 2025, 10000);
+      const prop = flat34(S, basket, country,
+        Math.round(basket * 240));
+      const monthly = Math.round(basket * 0.2);
+      const budget = tenure.serviceBudgetQuote(S, prop, monthly);
+      prop.tenure.reserveLocal = Math.round(basket);
+      const works = tenure.majorWorksQuote(S, prop, 'lift');
+      const vote = tenure.associationVote(S, prop, 'lift', true);
+      const levy = prop.tenure.levy;
+      let paidCharged = null;
+      if (levy) {
+        const c0 = S.money.cash;
+        tenure.payLevy(S, prop, 'now');
+        paidCharged = c0 - S.money.cash;
+      }
+      return { pass: budget.ok && budget.monthlyLocal === monthly
+          && budget.lines.reduce((n, l) => n + l.monthlyLocal, 0) === monthly
+          && budget.annualLocal === monthly * 12
+          && works.ok && works.yourGrossLocal > 0
+          && works.totalLocal === works.perFlatShareLocal
+            * works.buildingUnits
+          && works.yourShareLocal === works.yourGrossLocal
+            - works.reserveUsedLocal
+          && works.reserveUsedLocal === Math.min(Math.round(basket),
+            works.yourGrossLocal)
+          && (vote.passed
+            ? levy && levy.yourShareLocal === works.yourShareLocal
+              && paidCharged === works.yourShareLocal
+              && !prop.tenure.levy
+            : !levy && paidCharged === null),
+        value: works.yourShareLocal,
+        detail: `building charges of ${monthly} a month split into named budget lines adding back to the month exact, ${budget.annualLocal} a year, the reserve line inside the charge never beside it; a lift replacement quotes ${works.totalLocal} for ${works.buildingUnits} flats, your gross share ${works.yourGrossLocal} less ${works.reserveUsedLocal} the reserve already holds, so ${works.yourShareLocal} to pay (modelled); the owners vote ${vote.passed ? `passes and paying the levy charges your quoted share exact, clearing it` : 'fails and no levy stands'}, so shared-building money is split once and every part is named` };
     });
   }
   return probes;
