@@ -571,3 +571,8 @@ weak33-b-civic-local.test.js
 weak33-c-home-retrofit.test.js
 weak33-d-equity-ownership.test.js
 weak33-e-probes-ui.test.js
+weak34-a-divorce-settlement.test.js
+weak34-b-vehicles-commute.test.js
+weak34-c-elective-health.test.js
+weak34-d-nomad-second-home.test.js
+weak34-e-probes-ui.test.js
