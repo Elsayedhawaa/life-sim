@@ -25,6 +25,7 @@ import { sectorIconHtml, gigIconHtml } from './jobIcons.js';
 import { commuteMinutes, commuteModes, COMMUTE_LABEL, licenceOk as commuteLicenceOk } from '../systems/commute.js';
 import { parkingMonthlyQuote, transportPassActive, transportPassMonthly, transportRideMonthly } from '../systems/transportMobility.js'; /* weak20-B */
 import { renderDrivingEnforcementHtml } from '../systems/drivingEnforcement.js'; /* Weak32-D */ import { renderEquityOwnershipHtml } from '../systems/equityOwnership.js'; /* Weak33-D */
+import { renderVehiclesCommuteHtml } from '../systems/vehiclesCommute.js'; /* Weak34-B */
 import{renderHiring}from'../systems/companyHiring.js';
 import{renderCustomers}from'../systems/companyCustomers.js';
 import{renderCompliance}from'../systems/companyCompliance.js';
@@ -42,6 +43,7 @@ import{renderFamilyRota}from '../systems/companyRota.js';
 import{renderFamilyOwnership}from '../systems/companyOwnership.js';
 import{renderEstateRecord}from '../systems/companyEstate.js';
 import{renderDivorceShares}from'../systems/companyDivorceShares.js';
+import{renderDivorceSettlementHtml,cohabitantSeparationQuote}from'../systems/divorceSettlement.js'; /* Weak34-A */
 import{renderFamily}from'../systems/companyFamily.js';
 import{operatingBase}from'../systems/companyOperatingContent.js';
 import{renderEquipment}from'../systems/companyEquipment.js';
@@ -216,6 +218,7 @@ import { familyBenefitsStanding } from '../systems/parentalLeave.js';
 import { workplaceRightsStanding } from '../systems/workplaceRights.js';
 import { standingStatus } from '../systems/professionalStanding.js';
 import { renderPreventiveHtml } from '../systems/preventiveHealth.js'; /* Weak27-D */
+import { renderElectiveHtml } from '../systems/electiveHealth.js'; /* Weak34-C */
 import { renderCareFundingHtml } from '../systems/careFunding.js'; /* Weak31-B */
 import { renderRedressHtml } from '../systems/redress.js'; /* Weak32-B */
 import { renderCivicLocalHtml } from '../systems/civicLocal.js'; /* Weak33-B */
@@ -225,6 +228,7 @@ import { renderTenureHtml } from '../systems/propertyTenure.js'; /* Weak30-D */
 import { renderHomeLeisureHtml } from '../systems/homeLeisure.js'; /* Weak32-A */
 import { renderYouthPathwaysHtml } from '../systems/youthPathways.js'; /* Weak33-A */
 import { renderHomeRetrofitHtml } from '../systems/homeRetrofit.js'; /* Weak33-C */
+import { renderNomadSecondHomeHtml } from '../systems/nomadSecondHome.js'; /* Weak34-D */
 import { renderChildLearningHtml, renderPlayerLearningHtml } from '../systems/learningSupport.js'; /* Weak28-C */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
 import { passportRenewalQuote, permitRenewalQuote, activeEntryBans, hasValidPassport, consularVisaFor, consularVisasForYear, embassyDeskSpecs, premiumResidencyQuote, consularTripFunds, sponsorLetterAsk, sponsorNeed, bestSponsor, gulfChannelLock, gulfFamilyThreshold, overseasScholarshipLock, skilledVisaLock, pendingApplicationsView, visaFreeForSpec, visaApplicationBlock, citizenshipEligibility, citizenshipStatusSummary, renounceCitizenshipQuote, familyRouteLock, spouseHereForFamilyRoute, legalMonthsCounted, asylumQuote, asylumAppealQuote, voluntaryDepartureQuote, banAppealQuote, travelDocumentQuote, familyReunificationQuote } from '../systems/visaMigrationEngine.js';
@@ -397,6 +401,8 @@ export { loanCapacityLocal, affordableFundsLocal };
 
 import { visiblePaymentPlans, bnplExists } from './paymentPlans.js';
 export { visiblePaymentPlans, bnplExists };
+import { propertyPaymentBudgetHtml } from './propertyPaymentBudget.js';
+export { propertyPaymentBudgetHtml };
 import { ensureNeighbourWorks } from '../systems/plotNeighbours.js';
 
 /* Weak8-E UI sweep: a finished life reads every tab, it does not act
@@ -2381,6 +2387,7 @@ function renderMarriageSubtabHtml(S) {
             })()}
             ${S.country === 'egy' ? `<button class="btn btn-sm" data-action="propose-engagement" data-tier="standard" data-qaima="0" ${proposalGate(S, partner).ok ? '' : 'disabled'}>${S.player.gender === 'f' ? 'Agree with no qa\'ima list' : 'Propose with no qa\'ima list'}</button>` : ''}
             ${prof.cohabitationAllowedNow ? `<button class="btn btn-sm" data-action="cohabit">Move In Together</button>` : ''}
+            ${partner.relationLabel==='Live-In Partner' ? `<button class="btn btn-sm" data-action="cohabitant-separate">Separate from ${esc(partner.firstName)} (no pension or maintenance claim)</button><p class="muted" style="flex:0 0 100%;margin:0">${esc(cohabitantSeparationQuote(S,partner.id).words)}</p>` : ''}
           </div>
         </div>
       ` : ''}
@@ -2586,6 +2593,7 @@ function divorceSummaryHtml(S){
       <p class="settle-who">${esc(S.people[o.spouseId]?.fullName||'Former spouse')}</p>
       <div class="settle-list">${mainRows}</div>
       ${o.id?`<button class="btn btn-sm" data-action="support-review" data-id="${esc(o.id)}" ${o.reviewPending||exDead?'disabled':''}>${exDead?'Support ended':o.reviewPending?'Review pending':'Review support'}</button>`:''}
+      ${renderDivorceSettlementHtml(S,o)}
       ${!exDead&&o.id&&kids?(()=>{const sum=coparentSummary(S,o);const nights=sum?.nights??7;const more=scheduleQuote(S,o.id,Math.min(14,nights+2),'agree');const fewer=scheduleQuote(S,o.id,Math.max(0,nights-2),'agree');const court=scheduleQuote(S,o.id,Math.min(14,nights+2),'court');const hol=holidayQuote(S,o.id,'alternate');const rel=relocationQuote(S,o.id,{mover:'player',via:'agree'});return `<p class="settle-note">${esc(sum?.line||'')}</p>
       <div class="ui-cluster">
         <button class="btn btn-sm" data-action="coparent-schedule" data-id="${esc(o.id)}" data-nights="${Math.min(14,nights+2)}" data-via="agree" ${nights>=14?'disabled':''}>Ask for ${Math.min(14,nights+2)} of 14 nights</button>
@@ -4771,6 +4779,7 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
     ${isMinor ? '' : renderTenureHtml(S, esc)}
     ${isMinor ? '' : renderHomeLeisureHtml(S, esc)}
     ${isMinor ? '' : renderHomeRetrofitHtml(S, esc)}
+    ${isMinor ? '' : renderNomadSecondHomeHtml(S, esc)}
     ${/* v2.15 W1, landlord cards (named tenants, deposits, leases,
       damage, market) live under the portfolio, same tab, no new tab. */ renderLandlordSectionHtml(S)}
 
@@ -4917,15 +4926,6 @@ function compoundListingPrice(S, propMarket, dev, selUnit, selFinish, selPlan) {
 /* Weak10-A: eraMortgageApr is gone — mortgageRateFor (worldEvents) is
    the one owner, priced by era, country, plan add-on and this
    borrower's credit score, and the booking charges the same figure. */
-
-export function propertyPaymentBudgetHtml(S, monthly) {
-  if (!(monthly > 0)) return '';
-  const summary = S.money?.lastMonthSummary;
-  if (!summary || !Number.isFinite(summary.income) || !Number.isFinite(summary.living)) return '<p class="muted">Monthly budget not recorded yet. Check income, living costs and existing debts before signing.</p>';
-  const available = summary.income - summary.living - (summary.debt || 0) - (summary.support || 0);
-  const after = Math.round(available - monthly);
-  return `<details class="property-budget"><summary class="${after < 0 ? 'text-bad' : 'muted'}">Monthly budget: ${esc(formatMoney(after,S.country))} left before housing running costs</summary><p class="muted">Last settled month: ${esc(formatMoney(summary.income, S.country))} take-home income. After its living, debt and support costs, this installment would leave ${esc(formatMoney(after, S.country))}/mo before other housing, running cost or new borrowing. Historical snapshot, not a forecast${!S.career?.employed ? '; no current job' : ''}.</p></details>`;
-}
 
 function landListingPrice(S, pl) {
   const area = pl.minArea || 400;
@@ -7603,6 +7603,8 @@ export function renderCarShowroomSubtabHtml(S, uiState) {
       <details class="tap-section" data-panel="cars-insurance" open><summary><span>Car insurance</span><span class="hud-pill">${esc(CAR_INSURANCE_TIERS[getAutoInsuranceTier(S)]?.label || 'No insurance')}${(S.cars || []).length && getAutoInsuranceTier(S) === 'none' && carInsuranceLaw(S.country, S.year).mandatory ? ' · illegal here' : ''}</span></summary>${renderCarInsuranceHtml(S)}</details>
       ${/* Weak32-D: points, bans, zone charges, inspection and write-off, open while an offence waits. */''}
       <details class="tap-section" data-panel="cars-enforcement"${S.drivingRecord?.pending ? ' open' : ''}><summary><span>Licence points, zones and the test</span><span class="hud-pill">${S.drivingRecord?.pending ? 'An offence waits on your answer' : 'Points, bans, inspection'}</span></summary>${renderDrivingEnforcementHtml(S)}</details>
+      ${/* Weak34-B: motorcycle, classic car, company car and commute schemes, priced by vehiclesCommute. */''}
+      <details class="tap-section" data-panel="cars-vehicles-commute"><summary><span>Motorcycle, classic car, company car and commute schemes</span><span class="hud-pill">Licence, agreed value, benefit in kind, season ticket</span></summary>${renderVehiclesCommuteHtml(S)}</details>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:10px;margin-bottom:10px">
         <div style="flex:1;min-width:210px">
           <strong>Showroom Preview: ${esc(previewCar.brandName)} ${esc(previewCar.model)}</strong>
@@ -8239,9 +8241,11 @@ export function renderMedicalAndSurgeriesSubtabHtml(S) {
           const fq = fertilityQuote(S, ft, maternalAge);
           return `<div style="margin:8px 0"><button class="btn btn-sm" data-action="surgery-ivf" data-kind="ivf" data-id="${ft.id}" ${!lock && S.money.cash>=fq.cost && ivfPartner ? '':'disabled'}>${esc(ft.label)}${eraLock?'':` · ${esc(formatMoney(fq.cost,S.country))}${fq.coverPays>0?` after ${esc(fq.coverLabel)} pays ${esc(formatMoney(fq.coverPays,S.country))} (modelled share)`:''}`}</button>${lock?lockReason(lock):!ivfPartner ? '' : S.money.cash<fq.cost?lockReason("Not enough cash for this clinic option",`Need ${formatMoney(fq.cost-S.money.cash,S.country)} more`):""}${eraLock?'':`<div class="muted">${ft.successPct>0?`Modelled ${Math.round(fq.successChance*100)}% conception chance per cycle at the mother's age; no guarantee.`:'Assessment only, no conception attempt. Once in 12 months.'}</div>`}</div>`;}).join('')}
       </div>
+      ${renderElectiveHtml(S, esc)}
       ${(() => {
         /* c21: one row per operation. The catalogue carries second names for the same operation at another price, and two later ones; those are not shown. */
-        const offered = ALL_SURGERIES.filter((sg,i,all)=>sg.id!=='ivf_icsi_cycle'&&all.findIndex(x=>x.id===sg.id)===i&&surgeryOnOffer(S, sg));
+        const ELECTIVE_SURGERY_IDS=['lasik','rhinoplasty','breast_aug','hair_transplant','dental_veneers']; /* Weak34-C: elective rows live in the elective card, with consultation and cooling-off */
+        const offered = ALL_SURGERIES.filter((sg,i,all)=>sg.id!=='ivf_icsi_cycle'&&!ELECTIVE_SURGERY_IDS.includes(sg.id)&&all.findIndex(x=>x.id===sg.id)===i&&surgeryOnOffer(S, sg));
         const notYet = offered.filter(sg => surgeryEligibility(S,sg).reason === 'No matching active condition for this procedure.');
         const shown = offered.filter(sg => !notYet.includes(sg));
         const feeOf = sg => surgeryQuoteLocal(S, sg).youPay;
