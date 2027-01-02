@@ -26,8 +26,10 @@ import { ensureHomeRetrofitRecord } from '../data/homeRetrofitData.js'; /* Weak3
 import { ensureNomadRecord } from '../data/nomadSecondHomeData.js'; /* Weak34-D */
 import { ensureLuxuryRecord, LUXURY_TIER_BY_ID } from '../data/luxuryOwnershipData.js'; /* Weak35-A */
 import { ensureRetireAbroadRecord } from '../data/retirementAbroadData.js'; /* Weak35-B */
+import { ensureBenefitsRecord } from '../data/benefitsSupportData.js'; /* Weak36-B */
 import { ensureFlatshareRecord } from '../data/flatshareData.js'; /* Weak35-C */
 import { ensureAdultLearningRecord } from '../data/adultLearningData.js'; /* Weak35-D */
+import { ensurePropertyChainRecord } from '../data/propertyChainData.js'; /* Weak36-D */
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
@@ -2978,6 +2980,12 @@ function ensureExtendedStateInner(S, opts) {
       lifestyleMode: 'comfortable'
     });
     arrays(money, ['certificates', 'loans', 'repaidLoans', 'householdStatements', 'pawnTickets', 'rentToOwnPlans']);
+    /* Weak36-E: a bare rent-to-own entry rendered its missing id
+       and label as undefined on the finance tab; a plan that
+       cannot name itself or its balance loads as no plan. */
+    money.rentToOwnPlans = money.rentToOwnPlans.filter(p => p
+      && typeof p === 'object' && p.id && p.label
+      && Number.isFinite(Number(p.balanceRemaining)));
     for (const k of ['cash', 'savings', 'goldGrams21k', 'missedRentMonths', 'bankruptUntilYear', 'remittanceMonthlyLocal'])
       finite(money, k, 0);
     finite(money, 'creditScore', 680);
@@ -3013,6 +3021,20 @@ function ensureExtendedStateInner(S, opts) {
         || (!career.job.title && !career.job.employer))) {
       career.job = null; career.employed = false;
     }
+    /* Weak36-E: an unemployment claim that cannot name its benefit
+       or its months left rendered "since undefined" and paid on a
+       string figure; it loads as no claim. A claim with no start
+       year recorded keeps paying and simply names no start. */
+    if (career.unemployment && (typeof career.unemployment !== 'object'
+        || Array.isArray(career.unemployment)
+        || !Number.isFinite(Number(career.unemployment.monthlyBenefit))
+        || Number(career.unemployment.monthlyBenefit) <= 0
+        || !Number.isFinite(Number(career.unemployment.monthsLeft))
+        || Number(career.unemployment.monthsLeft) <= 0))
+      career.unemployment = null;
+    else if (career.unemployment
+        && !Number.isFinite(Number(career.unemployment.startedYear)))
+      career.unemployment.startedYear = null;
     if (!career.trackExperience || typeof career.trackExperience !== 'object' || Array.isArray(career.trackExperience))
       career.trackExperience = {};
     for (const k of ['yearsExperience', 'unemployedMonths', 'monthlyPension']) finite(career, k, 0);
@@ -3978,6 +4000,13 @@ function ensureExtendedStateInner(S, opts) {
      save starts with no course and no certificates, so loading it
      moves no money. */
   ensureAdultLearningRecord(S);
+  /* Weak36-B: benefits and support. An old save starts with no
+     claim and no overpayment, so loading it moves no money. */
+  ensureBenefitsRecord(S);
+  /* Weak36-D: property purchase chain, defects and first-home
+     schemes. An old save starts with no deal, no deposit
+     account and no scheme used, so loading it moves no money. */
+  ensurePropertyChainRecord(S);
   /* Weak17-E: a string or bare university record read "studying
      at undefined", "Year undefined/undefined" and NaN months on
      the life and education cards, and settlement threw writing
@@ -4045,6 +4074,22 @@ function ensureExtendedStateInner(S, opts) {
     if (!pr.id) pr.id = nextId(S, 'prop');
     if (!pr.name) pr.name = 'Home';
     if (!Number.isFinite(Number(pr.conditionPct))) pr.conditionPct = 100;
+    /* Weak36-E: a string pending-sale record threw in the monthly
+       sale tick, and a bank record whose rate is not a number
+       rendered "NaN%/yr" on the home card. The pending sale loads
+       as no sale and the rate as unrecorded, which the card
+       already omits; the instalment fields still bill. */
+    if (pr.salePending && (typeof pr.salePending !== 'object'
+        || Array.isArray(pr.salePending))) pr.salePending = null;
+    /* Weak36 integration: a string bankLoan is the lender name
+       (weak36-A heals it to a mortgage product), not no loan. */
+    if (typeof pr.bankLoan === 'string')
+      pr.bankLoan = { kind: 'mortgage', lender: /^(mortgage|bank loan|loan)$/i.test(pr.bankLoan.trim()) ? 'Bank' : (pr.bankLoan || 'Bank') };
+    else if (pr.bankLoan && (typeof pr.bankLoan !== 'object'
+        || Array.isArray(pr.bankLoan))) pr.bankLoan = null;
+    else if (pr.bankLoan
+        && !Number.isFinite(Number(pr.bankLoan.annualRate)))
+      pr.bankLoan.annualRate = null;
     if (!pr.furnishedRooms || typeof pr.furnishedRooms !== 'object') pr.furnishedRooms = {};
     if (!pr.tenantMode) pr.tenantMode = 'long_term';
     /* Weak30-D: tenure truth on every home. A plausible existing

@@ -63,6 +63,7 @@ import {
 import { tickVisaAndLegalMonthly } from '../systems/visaMigrationEngine.js';
 import { tickCareerActionsMonthly } from '../systems/careerActions.js';
 import { tickWorkplaceRightsMonthly } from '../systems/workplaceRights.js';
+import { tickWorkContractsMonthly } from '../systems/workContracts.js'; /* Weak36-C */
 import { tickCoParentingMonthly } from '../systems/coParenting.js'; /* Weak28-B */
 import { tickMarriageAndFamilyMonthly,restoreDivorceDecision,restoreEngagementCancellationScene,restoreChildrenStanceScene,restoreBabyNamingScene,restoreAdultChildDisagreementScene,restoreNpcProposalScene,restoreWeddingCardScene } from '../systems/marriageFamilyEngine.js';
 import { tickHealthAndMortalityYearly, tickClimateHealth, deliverPendingMedicalResults, pickCuratedLifeScene,restoreCuratedLifeScene, syncPrescriptionLapses, syncChronicCarePlans } from '../systems/healthDirectorEngine.js';
@@ -73,6 +74,7 @@ import { tickDrivingEnforcement } from '../systems/drivingEnforcement.js'; /* We
 import { tickEquityOwnership } from '../systems/equityOwnership.js'; /* Weak33-D */
 import { tickVehiclesCommute } from '../systems/vehiclesCommute.js'; /* Weak34-B */
 import { tickRetireAbroadAfterSettlement } from '../systems/retirementAbroad.js'; /* Weak35-B */
+import { tickPropertyChainAfterSettlement } from '../systems/propertyChain.js'; /* Weak36-D */
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly, tickLegalCases } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -945,6 +947,7 @@ export function advanceSingleTurn(S) {
       tickCareerMarketMonth(S); /* v2.15 W2 — headhunters, rivals, pension growth */
       tickCareerActionsMonthly(S); // v2.8 §3: review, warnings, licence lapse, notice
       tickWorkplaceRightsMonthly(S); // Weak27-B: dues, injury recovery, garden pay, tribunal, wage/injury rolls
+      tickWorkContractsMonthly(S); // Weak36-C: agency equal-treatment step, fixed-term expiry/conversion
       tickVisaAndLegalMonthly(S);
       tickPendingEstates(S); /* probate pays the printed shares when the wait ends */
       deliverPendingMedicalResults(S); /* lab results due this month land in the journal */
@@ -952,6 +955,7 @@ export function advanceSingleTurn(S) {
       tickFamilyFortuneMonthly(S); /* v2.21 — seeds the fortune the first time, releases the trust at 18/21/25 */
       settleHouseholdMonth(S);
       tickRetireAbroadAfterSettlement(S); /* Weak35-B: retirement-abroad decision, health premium, pension withholding, permit lapse */
+      tickPropertyChainAfterSettlement(S); /* Weak36-D: chain collapse / gazump, auction deadline, equity-loan and self-build interest */
       tickCoParentingMonthly(S); // Weak28-B: arrears garnishment, review triggers, blended costs, holiday split
       tickCompaniesMonthly(S); /* v2.47 — employer firms drift with the world, warn, shed staff, fold */
       tickWorld(S); /* v3 S1 — the world roster stays in sync; entities act in S4 */

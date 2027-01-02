@@ -23,6 +23,7 @@ import { salaryCauseRows } from '../systems/causeChains.js';
 import { salaryNetFor } from '../systems/moneyTruth.js';
 import { standingSummary } from '../systems/professionalStanding.js';
 import { workPatternsStanding, SAB_PURPOSES, sabbaticalQuote, workPatternRule } from '../systems/workPatterns.js'; /* Weak30-C */
+import { workContractsStanding, contractOfferLine, CONTRACT_TYPES, WORK_PATTERNS_SHAPES, CLAWBACK_DEALS } from '../systems/workContracts.js'; /* Weak36-C */
 import { proSportStanding, PRO_SPORT_LEVEL_WORDS, POST_CAREER_KINDS } from '../systems/proSport.js'; /* Weak31-C */
 import { lockReason } from './lockReason.js';
 import { sectorIconHtml } from './jobIcons.js'; import { rideHailFrom, deliveryAppFrom } from '../data/gigEra.js';
@@ -135,6 +136,51 @@ export function renderWorkPatternsHtml(S) {
   return `<div class="ui-mt-3"><strong>Work patterns</strong> <span class="muted">Second job, sabbatical, part-time hours. ${esc(st.line)}</span></div>${body}`;
 }
 
+/* Weak36-C: contract types, patterns, contractor route and the
+   bonus/bond/relocation deals, where the job lives. Every button
+   prints the engine quote figure; blocked roads print their reason. */
+export function renderWorkContractsHtml(S) {
+  const st = workContractsStanding(S);
+  if (!st) return '';
+  const money = v => esc(formatMoney(v, S.country));
+  const btn = (kind, label, extra = '') =>
+    `<button class="btn btn-sm" data-action="work-contract" data-kind="${kind}" ${extra}>${esc(label)}</button>`;
+  let body = `<div class="muted ui-mt-1">${esc(st.currentLine)}</div>`;
+  if (st.fixedEndsIn !== null)
+    body += `<div class="muted ui-mt-1">The fixed term ends in ${st.fixedEndsIn} month${st.fixedEndsIn === 1 ? '' : 's'}: performance of 55% or better converts it to permanent, below that it expires with no leaving pay (modelled).</div>`;
+  if (st.agencyConvert)
+    body += `<div class="muted ui-mt-1">${st.agencyConvert.ready
+      ? 'Conversion to permanent with the hirer is fee-free now (modelled).'
+      : `Conversion to permanent is blocked for ${st.agencyConvert.monthsLeft} more month${st.agencyConvert.monthsLeft === 1 ? '' : 's'} by the ${money(st.agencyConvert.convFee)} conversion fee the hirer would pay (modelled).`}</div>`
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">${btn('convert-agency', 'Go permanent with the hirer')}</div>`;
+  for (const c of st.clawbacks)
+    body += `<div class="muted ui-mt-1">${esc(CLAWBACK_DEALS[c.kind]?.label || c.kind)}: leaving voluntarily now repays ${money(c.owedNow)} of ${money(c.total)}; the taper ends in ${Math.max(0, c.taperMonths - (S.year * 12 + S.month - c.startedAt))} months, and employer-ended leaving waives it (modelled).</div>`;
+  body += st.quotes.map(q => `<div class="muted ui-mt-1">${esc(q.line)}</div>`).join('');
+  body += `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+    + st.quotes.map(q => btn(q.type,
+        `${CONTRACT_TYPES[q.type].label}${q.vehicle ? ` · ${q.vehicle === 'sole' ? 'sole trader' : q.vehicle}` : ''}${q.vehicle === 'limited' && q.line.includes('outside IR35') ? ' · outside IR35' : q.ir35Inside ? ' · inside IR35' : ''} · ${formatMoney(q.net, S.country)} net a typical month`,
+        `${q.vehicle ? `data-vehicle="${q.vehicle}"` : ''}`)).join('')
+    + `</div>`;
+  if (st.patternQuotes.length) {
+    body += st.patternQuotes.map(q => `<div class="muted ui-mt-1">${esc(q.line)}</div>`).join('')
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+      + st.patternQuotes.map(q => btn('permanent',
+          `${WORK_PATTERNS_SHAPES[q.pattern].label} · ${q.hours}h/week · ${formatMoney(q.net, S.country)} net a month`,
+          `data-pattern="${q.pattern}"`)).join('')
+      + `</div>`;
+  }
+  if (st.dealQuotes.length) {
+    body += st.dealQuotes.map(q => `<div class="muted ui-mt-1">${esc(q.line)}</div>`).join('')
+      + `<div class="ui-cluster ui-cluster-loose ui-mt-2">`
+      + st.dealQuotes.map(q => btn('deal',
+          `${CLAWBACK_DEALS[q.kind].label} · keep ${formatMoney(q.net, S.country)} after tax`,
+          `data-deal="${q.kind}"`)).join('')
+      + `</div>`;
+  }
+  body += st.blocked.map(b => `<div class="muted ui-mt-1">${esc(b)}</div>`).join('');
+  return `<div class="ui-mt-3"><strong>Work contracts</strong> <span class="muted">Contract type, working pattern, day rate, bonuses. ${esc(st.line)}</span></div>${body}`;
+}
+
 export function renderJobActionsHtml(S, job) {
   const act = actionPreviews(S);
   if (!act) return '';
@@ -191,6 +237,7 @@ export function renderJobActionsHtml(S, job) {
     <div class="muted ui-mt-1">• <strong>5 days’ vacation:</strong> ${esc(act.leave.vacation5)}<br>• <strong>10 days’ vacation:</strong> ${esc(act.leave.vacation10)}<br>• <strong>Sick leave:</strong> ${esc(act.leave.sick)}<br>• <strong>Parental leave:</strong> ${esc(act.leave.parental)}<br>• <strong>Unpaid leave:</strong> ${esc(act.leave.unpaid)}</div>
     ${act.leaveLog.length ? `<div class="muted ui-mt-1">Recent leave: ${act.leaveLog.map(l => `${esc(l.kind)} ${l.days}d, ${l.approved ? 'approved' : 'refused'} (${esc(l.reason || '')})`).join(' · ')}</div>` : ''}
     ${renderWorkPatternsHtml(S)}
+    ${renderWorkContractsHtml(S)}
 
     <div class="ui-mt-3"><strong>People at work</strong> <span class="muted"></span></div>
     ${act.people.map(p => `
@@ -311,7 +358,7 @@ export function renderMarketListingHtml(S,j,openCard){
   }const parts=[];if(t>0)parts.push(`income tax ${formatMoney(t,S.country)}`);if(si>0)parts.push(`social insurance ${formatMoney(si,S.country)}`);return `<div style="margin-top:3px;${sub};font-size:0.75rem">Net is what is left after ${parts.join(' and ')} a month.</div>`;})()}
   ${!elig.eligible?`<div style="${sub};font-size:0.8rem;margin-top:8px">${blocked?'Blocked':'Not yet'}: ${esc((rows.find(r=>r.state===(blocked?'blocked':'missing'))||{}).reason||elig.blockedBy[0]||'Not eligible')}</div>`:''}
   <details class="ui-mt-2"><summary style="${ink};font-weight:700;font-size:0.84rem;cursor:pointer">Role and requirements${missing+blocked?` (${missing+blocked} you do not meet yet)`:''}</summary>
-   ${(detail.involves||detail.contract||detail.shift||detail.nextRung)?`<div class="ui-mt-2"><div style="${lab}">WHAT YOU DO</div><div style="${ink};font-size:0.84rem;padding-top:3px">${esc(detail.involves)}</div><div style="${sub};font-size:0.8rem;padding-top:3px">${esc(detail.contract)} · ${esc(detail.shift)}</div>${detail.nextRung?`<div style="${sub};font-size:0.8rem;padding-top:3px">Next step: ${esc(detail.nextRung.title)}, after ${detail.nextRung.minExp} years of experience.</div>`:''}</div>`:''}
+   ${(detail.involves||detail.contract||detail.shift||detail.nextRung)?`<div class="ui-mt-2"><div style="${lab}">WHAT YOU DO</div><div style="${ink};font-size:0.84rem;padding-top:3px">${esc(detail.involves)}</div><div style="${sub};font-size:0.8rem;padding-top:3px">${esc(detail.contract)} · ${esc(detail.shift)}</div><div style="${sub};font-size:0.8rem;padding-top:3px">${esc(contractOfferLine(S))}</div>${detail.nextRung?`<div style="${sub};font-size:0.8rem;padding-top:3px">Next step: ${esc(detail.nextRung.title)}, after ${detail.nextRung.minExp} years of experience.</div>`:''}</div>`:''}
    <div class="ui-mt-2"><div style="${lab}">REQUIREMENTS</div>${rows.map(reqRow).join('')}</div>
    ${((detail.benefitChips||[]).length||detail.healthNote)?`<div class="ui-mt-2"><div style="${lab}">BENEFITS</div><div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:5px">${(detail.benefitChips||[]).map(c=>`<div style="flex:1 1 140px;min-width:0;display:flex;gap:8px;align-items:center;border:1.2px solid rgba(20,20,19,0.2);border-radius:10px;background:#F6F0E2;padding:6px 8px">${jobBenefitIcon(c.kind)}<div class="ui-shrink"><div style="${lab};font-size:0.75rem">${esc(c.label.toUpperCase())}</div><div style="${ink};font-size:0.8rem;font-weight:600">${esc(c.value)}</div></div></div>`).join('')}${detail.healthNote?`<div style="flex:1 1 100%;display:flex;gap:8px;align-items:center;border:1.2px solid rgba(20,20,19,0.2);border-radius:10px;background:#F6F0E2;padding:6px 8px">${jobBenefitIcon('health')}<div class="ui-shrink"><div style="${lab};font-size:0.75rem">HEALTH COVER</div><div style="${ink};font-size:0.78rem;font-weight:500">${esc(detail.healthNote)}</div></div></div>`:''}</div></div>`:''}
    ${/* v223 - THE NET LINE OWNS THE TAX FIGURES. A nested "Tax and social insurance" details block repeated

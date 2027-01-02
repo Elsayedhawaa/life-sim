@@ -221,6 +221,7 @@ export function recordDismissalCase(S, facts = {}) {
     tenureMonths: Math.max(0, Math.round(Number(facts.tenureMonths) || 0)),
     warnings: Math.max(0, Math.round(Number(facts.warnings) || 0)),
     performance: Math.round(Number(facts.performance) || 50),
+    contractType: facts.contractType || 'permanent', /* Weak36-C */
     at: nowAt(S), status: 'open', country: S.country,
     windowMonths: rule.tribunalWindow,
   };
@@ -233,6 +234,10 @@ export function tribunalQuote(S) {
   const rule = workplaceRule(S, c.country || S.country);
   if (c.status === 'filed') return { ok: false, filed: true, block: `Your tribunal claim against ${c.employer} is filed. The hearing lands in ${plural(Math.max(0, c.hearingAt - nowAt(S)), 'month')} (modelled).` };
   if (c.status !== 'open') return { ok: false, block: `The tribunal case against ${c.employer} is closed (${c.status}, modelled).` };
+  /* Weak36-C: agency and contractor engagements carry no dismissal
+     tribunal against the hirer; the road is honestly closed. */
+  if (c.contractType === 'agency') return { ok: false, block: `No tribunal claim runs against ${c.employer}: on an agency assignment the agency was your employer, not the hirer, and an assignment can end with a week's notice (modelled). Nothing is charged.` };
+  if (c.contractType === 'contractor') return { ok: false, block: `No tribunal claim runs against ${c.employer}: a contractor engagement carries none of an employee's dismissal rights, and the engagement simply ended (modelled). Nothing is charged.` };
   const monthsSince = nowAt(S) - c.at;
   if (monthsSince > c.windowMonths) return { ok: false, expired: true, block: `The modelled ${plural(c.windowMonths, 'month')} window to claim against ${c.employer} has closed. Nothing is charged.` };
   if (c.tenureMonths < rule.tribunalTenure) return { ok: false, block: `A tribunal claim here needs ${plural(rule.tribunalTenure, 'month')} of service first; you had ${plural(c.tenureMonths, 'month')} at ${c.employer} (modelled). Nothing is charged.` };

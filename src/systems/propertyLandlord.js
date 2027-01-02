@@ -63,6 +63,7 @@ import { islamicOpen, islamicLockWords, takafulContributionFor, takafulHomeWords
 import {
   evictionLawFor, leaseNoticeMonthsFor, rentRaiseCapPct, DAMAGE_TYPES, MARKET_STATES, MARKET_CYCLE_LENGTH, TENANT_JOB_TITLES
 } from '../data/propertyLandlordData.js';
+import { defectChipPct, defectInsuranceLoad, equityRepayLocal, rtbClawbackLocal, discountResaleFactor } from '../data/propertyChainData.js'; /* Weak36-D */
 
 /* ------------------------------------------------------------------ *
    Normalisation — old saves and Worker 1's businesses work without
@@ -240,7 +241,12 @@ export function propertyChargesForMonth(S, prop) {
        settlement both read this function, so they stay one figure. */
     const nowIdx = (Number(S.year) || 0) * 12 + (Number(S.month) || 0);
     const claimRisk = (ins.claims || []).some(c => nowIdx - ((Number(c.year) || 0) * 12 + (Number(c.month) || 0)) <= 36 && (Number(c.paidLocal) || 0) > 0) ? 1.25 : 1;
-    const annual = valueNative * cover.rate * (HOME_RISK[cid] ?? 1) * condRisk * tenantRisk * claimRisk * era;
+    /* Weak36-D: a disclosed defect (subsidence, flood risk,
+       unsafe cladding, listed, conservation, unadopted road)
+       loads the premium while it stands; fixing it removes
+       the loading. No defect record, no loading. */
+    const defectRisk = 1 + defectInsuranceLoad(prop);
+    const annual = valueNative * cover.rate * (HOME_RISK[cid] ?? 1) * condRisk * tenantRisk * claimRisk * defectRisk * era;
     premiumLocal = Math.round(convertCurrency(annual / 12, cid, S.country, S.year));
     /* Batch31: in 1975 money basic and full both rounded to
        1 EGP/mo — more cover for the same price is no choice.
@@ -3430,9 +3436,16 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
      shops added together, and a rented flat or shop is worth about 10%
      less because its tenant stays. One rented flat does not cut 10% off
      the whole building, and an empty building is not priced as rented. */
+  /* Weak36-D: honest disclosure at resale. A standing defect
+     chips the price a buyer pays, and a discount-market home
+     resells at its discount for good. A locked agreed price
+     already came from an estimate reading this quote, so it
+     is not chipped twice. No defect / discount record (every
+     old save), no chip. */
   const grossSale = locked || (Array.isArray(prop.units) && prop.units.length
     ? prop.units.reduce((n, u) => n + homeSaleQuote(S, u, { withTenant: !!u.landlord?.tenant }).grossSale, 0)
-    : Math.round((Number(prop.valueInPlayerMoney) || 0) * condFactor * (withTenant ? 0.9 : 1)));
+    : Math.round((Number(prop.valueInPlayerMoney) || 0) * condFactor * (withTenant ? 0.9 : 1)
+      * (1 - defectChipPct(prop)) * discountResaleFactor(prop)));
   const closingFee = Math.round(grossSale * 0.025);
   /* Weak29-A: the gain over what you paid is taxed here, in the one
      quote every sale route pays from — the main home exempt, the
@@ -3451,10 +3464,17 @@ export function homeSaleQuote(S, prop, { withTenant = false } = {}) {
      instalments) are taken from the price, like any debt on it. */
   const buildingArrearsLocal = Math.max(0, Math.round(Number(prop.tenure?.arrearsLocal) || 0))
     + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + Math.max(0, Math.round(Number(u.tenure?.arrearsLocal) || 0)), 0) : 0);
+  /* Weak36-D: a shared-equity loan repays its share of the
+     gross price at sale, and a right-to-buy discount is
+     clawed back on the falling scale inside its years. */
+  const sharedEquityLocal = equityRepayLocal(prop, grossSale);
+  const rtbClawback = rtbClawbackLocal(prop, (Number(S.year) || 0) * 12 + (Number(S.month) || 1));
   const debtPayoff = unownedShareLocal + buildingArrearsLocal + propertyDebtPrincipalLocal(prop)
+    + sharedEquityLocal + rtbClawback
     + Math.max(0, Math.round(Number(prop.equityRelease?.balance) || 0)) /* Weak21-D: equity release is repaid from the sale */
     + (Array.isArray(prop.units) ? prop.units.reduce((n, u) => n + propertyDebtPrincipalLocal(u) + Math.max(0, Math.round(Number(u.equityRelease?.balance) || 0)), 0) : 0);
   return { grossSale, closingFee, capitalGainsTax, gainLocal: gainQ.gainLocal,
+    defectChipPct: defectChipPct(prop), sharedEquityLocal, rtbClawbackLocal: rtbClawback,
     basisKnown: gainQ.basisKnown, basisLocal: gainQ.basisLocal, mainHome: gainQ.mainHome,
     gainWords: gainQ.words, debtPayoff,
     netProceeds: grossSale - closingFee - capitalGainsTax - debtPayoff };

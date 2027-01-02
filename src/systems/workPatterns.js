@@ -382,6 +382,11 @@ export function downshiftQuote(S) {
   if (!job) return block('Reducing hours needs a job to reduce. With no job on your record there are no hours to cut (modelled).');
   if (partTimeJob(job)) return block(`You are already on part-time hours at ${job.employer}, about 20 hours a week (modelled). Full-time hours are the change open to you.`);
   if (wp.sabbatical) return block('You are on a sabbatical. Hours are renegotiated when you are back at work (modelled).');
+  /* Weak36-C: a non-permanent contract or a named pattern already
+     sets the hours; the downshift would count them twice. */
+  const ct = job.contractTerms;
+  if (ct && (ct.type !== 'permanent' || ct.pattern))
+    return block('Your contract already sets your hours. Change the contract shape on the work contracts card instead, so the hours are counted once (modelled).');
   if (onFamilyLeave(S)) return block('You are on family leave. The part-time return on the family card is the road there, so the two never double (modelled).');
   if (gulfExpat(S)) return block(`Your residence here is tied to full-time work for ${job.employer} as sponsor (modelled). Part-time hours would break that tie, so they are refused here.`);
   const tenure = firmTenureMonths(job);
