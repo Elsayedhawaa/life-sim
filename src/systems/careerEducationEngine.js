@@ -14,6 +14,7 @@ import { sectorOf } from '../ui/jobIcons.js';
 import { familyNameInterviewPoints, internshipReferencePoints } from './familyName.js';
 import{recordCivilLoss}from'./civilClaims.js';
 import{careerHours,firmTenureMonths,firmYearsService}from'./careerSchedule.js';
+import { settleContractLeaving, CONTRACT_TYPES, WORK_PATTERNS_SHAPES } from './workContracts.js'; /* Weak36-C */
 import{usStatePension}from './usRetirement.js';
 import {hasCurrentLanguage} from '../data/languageQualifications.js';
 import {annualUniversityBudget,universityBudgetRange} from '../data/universityCosts.js';
@@ -2818,7 +2819,12 @@ export function getJobContract(S) {
   const onProbation = firmTenureMonths(job) < probationMonths;
   const notice = noticeAndSeveranceFor(S.country, yearsService);
   const isPartTime = jobEmploymentFraction(job) < 1;
-  const contractType = isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on trial period at work' : 'Permanent contract';
+  /* Weak36-C: the card names the contract the job record actually
+     carries; absent terms are the permanent contract of old saves. */
+  const terms = job.contractTerms && CONTRACT_TYPES[job.contractTerms.type] ? job.contractTerms : null;
+  const contractType = terms && (terms.type !== 'permanent' || terms.pattern)
+    ? `${CONTRACT_TYPES[terms.type].label}${terms.pattern ? `, ${WORK_PATTERNS_SHAPES[terms.pattern]?.label.toLowerCase() || terms.pattern}` : ''}`
+    : isPartTime ? 'Part-time contract' : onProbation ? 'Permanent contract, on trial period at work' : 'Permanent contract';
   const merged = getMergedCareerTracks(S.year);
   const industry = merged[job.track]?.industry || 'general';
   /* Weak13-A: a granted better shift lives on the job record, so the
@@ -4330,6 +4336,7 @@ export function resignCurrentJob(S) {
   }
 
   settleWageArrears(S);
+  settleContractLeaving(S, true); /* Weak36-C: bonus/bond/relocation taper repaid on voluntary leaving */
   recordJobEnd(S, 'resigned');
   S.career.employed = false;
   S.career.job = null;

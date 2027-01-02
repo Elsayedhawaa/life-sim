@@ -241,7 +241,7 @@ export function flatshareQuote(S, kind, tier) {
     ? parentAlive(S)
       ? 'A guarantor is asked because you are a student or your income is thin against the share (modelled); a parent stands as guarantor, so no fee is charged'
       : `A guarantor is asked because you are a student or your income is thin against the share (modelled); with no parent to stand, a guarantor fee of exactly ${money(S, guarantorFeeLocal)} is charged now`
-    : 'No guarantor is asked: your pay covers the share (modelled)'}. Notice to leave is ${weeksWord(p.noticeWeeks)} after a minimum stay of ${monthsWord(q.minTermMonths)} (modelled); leaving inside notice costs the share for the notice months left, capped at 2 months. ${moveWords}. No housing-benefit system is modelled in this game yet, so no benefit offsets this share; child benefit, where claimed, is per child and does not change with a shared house (modelled).`;
+    : 'No guarantor is asked: your pay covers the share (modelled)'}. Notice to leave is ${weeksWord(p.noticeWeeks)} after a minimum stay of ${monthsWord(q.minTermMonths)} (modelled); leaving inside notice costs the share for the notice months left, capped at 2 months. ${moveWords}. Housing-cost support, where claimed on the Finance tab, reads this rent share like any rent and tapers against income (modelled); child benefit, where claimed, is per child and does not change with a shared house (modelled).`;
   return q;
 }
 

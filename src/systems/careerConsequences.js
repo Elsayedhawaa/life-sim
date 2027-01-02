@@ -64,6 +64,7 @@ import { firmTenureMonths, firmYearsService } from './careerSchedule.js';
 import { sponsoredJobEndedGrace } from './visaMigrationEngine.js';
 import { settleWageArrears } from './careerEducationEngine.js';
 import { recordDismissalCase } from './workplaceRights.js';
+import { contractTypeOf, contractSeveranceScale, settleContractLeaving } from './workContracts.js'; /* Weak36-C */
 
 /* ------------------------------------------------------------------ */
 /* Own RNG stream (see header).                                        */
@@ -322,11 +323,12 @@ export function makeRedundant(S, opts = {}) {
   const gross = Number(job.monthlyGross) || 0;
   const years = firmYearsService(job); /* severance reads firm tenure, not months since promotion */
   const { noticeMonths, severanceMonths, source } = noticeAndSeveranceFor(S.country, years);
-  const severance = Math.round(gross * severanceMonths);
+  const severance = Math.round(gross * severanceMonths * contractSeveranceScale(contractTypeOf(S))); /* Weak36-C: rights differ by contract type */
   /* v2.40 — the employer ends the job immediately, so the notice period is
      paid in lieu, on top of severance. Months come from the same per-country
      NOTICE_SEVERANCE_RULES table the dismissal path and the Career tab use. */
   const noticePay = Math.round(gross * noticeMonths);
+  settleContractLeaving(S, false); /* Weak36-C: employer-ended, taper waived */
   S.career.jobLoss.lastJob = { employer, title, monthlyGross: gross, year: S.year, month: S.month, reason: 'redundancy' };
   recordRedundancy(S, { employer, title, deliveredBy: job.bossId && S.people?.[job.bossId]?.alive ? S.people[job.bossId].fullName : null });
   (S.career.dismissedFrom ||= []).push({ employer, year: S.year, kind: 'redundant' });
@@ -365,7 +367,7 @@ export function makeRedundant(S, opts = {}) {
   }
   settleWageArrears(S);
   /* Weak27-B: redundancy opens a modelled tribunal window too. */
-  recordDismissalCase(S, { kind: 'redundant', employer, gross, tenureMonths: firmTenureMonths(job), warnings: 0, performance: job.performance });
+  recordDismissalCase(S, { kind: 'redundant', employer, gross, tenureMonths: firmTenureMonths(job), warnings: 0, performance: job.performance, contractType: contractTypeOf(S) });
   sponsoredJobEndedGrace(S, employer, 'being made redundant');
   shiftVitals(S, { stress: 10, happiness: -8 });
   const tenureMonths = Number(job.monthsAtFirm ?? job.monthsInRole) || 0;

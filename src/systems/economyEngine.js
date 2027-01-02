@@ -34,7 +34,9 @@ import { isIncomeLoan, settleIncomeStudentLoanMonth, settleFixedStudentLoanWrite
 import { SUBSCRIPTION_KINDS, contractMonthlyLocal, contractFrozen, contractOf, contractMonthsLeft, CONTRACT_TERMS } from './leisureLife.js';
 import { lifePolicy, settleDisabilityBenefit, criticalPolicy, incomePolicy, petPolicy, settleCriticalIllness, settleIncomeProtection } from './insuranceCompletion.js';
 import { onFamilyLeave, settleFamilyBenefitsMonth } from './parentalLeave.js';
+import { settleBenefitsSupportMonth } from './benefitsSupport.js'; /* Weak36-B */
 import { onSabbatical, settleWorkPatternsMonth } from './workPatterns.js'; /* Weak30-C */
+import { settleWorkContractsMonth } from './workContracts.js'; /* Weak36-C */
 import { settleProSportMonth, proSportFullTime } from './proSport.js'; /* Weak31-C */
 import { enforcementLoadingFactor } from './drivingEnforcement.js'; /* Weak32-D */
 import { registerConsumerPurchase, accountsFrozen } from './consumerRights.js';
@@ -118,6 +120,7 @@ import { tickHomeRetrofitAfterSettlement } from './homeRetrofit.js'; /* Weak33-C
 import { tickNomadSecondHomeAfterSettlement } from './nomadSecondHome.js'; /* Weak34-D */
 import { tickLuxuryAfterSettlement } from './luxuryOwnership.js'; /* Weak35-A */
 import { tickFlatshareAfterSettlement } from './flatshare.js'; /* Weak35-C */
+import { stampNewMortgageProduct, mortgageDueNative, mortgageAfterPayment, mortgageAfterMiss, offsetLinkedLocal, applyOverpay } from './mortgageLifecycle.js'; /* Weak36-A */
 import { islamicHomeQuote, islamicHomePlan, islamicInstalmentDueNative, islamicOpen, islamicLockWords, takafulFamilyPolicy, takafulContributionFor, takafulMotorWords, tickIslamicFinanceMonth, convertIslamicOnMove, ensureIslamicFinance } from './islamicFinance.js'; /* Weak31-A */
 
 const LIFESTYLE_MULTS = {
@@ -998,7 +1001,7 @@ export function creatorIncomeCountedLocal(S) {
    already owed stay at or under 40% of that income (modelled, the same
    line a tenant is held to), the credit score is 560 or more, residence
    is valid for banking, and there is no debt-relief block. */
-export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) {
+export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0, replaceMonthlyLocal = 0 } = {}) {
   const incomeLocal = Math.round(
     (Number(S.career?.job?.monthlyGross ?? S.career?.job?.salaryLocal) || 0)
     /* Full review A: a spouse's pay is in the spouse's residence country's
@@ -1008,13 +1011,17 @@ export function bankLoanApproval(S, { monthlyLocal = 0, amountLocal = 0 } = {}) 
     + creatorIncomeCountedLocal(S)
     + (S.housing?.properties || []).reduce((n, pr) => n + (pr.rentedOut
       ? Math.round(convertCurrency(Number(pr.nativeMonthlyRent) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
-  const alreadyLocal = Math.round(
+  const alreadyLocal = Math.max(0, Math.round(
     /* Weak9-C: a loan's payment is its own country's money; the bank
        reads it converted, never relabelled (a 500 USD payment is not
        500 EGP of debt service). */
     (S.money.loans || []).reduce((n, l) => n + convertCurrency(Number(l.monthlyPayment) || 0, l.country || S.country, S.country, S.year), 0)
     + (S.housing?.properties || []).reduce((n, pr) => n + (pr.monthsLeft > 0
-      ? Math.round(convertCurrency(Number(pr.nativeMonthlyInstallment) || 0, pr.country || S.country, S.country, S.year)) : 0), 0));
+      ? Math.round(convertCurrency(Number(pr.nativeMonthlyInstallment) || 0, pr.country || S.country, S.country, S.year)) : 0), 0))
+    /* Weak36-A: a remortgage or port replaces the payment it moves,
+       so the bank tests the new payment against income without
+       counting the old one beside it. */
+    - Math.max(0, Math.round(Number(replaceMonthlyLocal) || 0)));
   const score = creditScore(S);
   const maxMonthlyLocal = Math.max(0, Math.floor(incomeLocal * 0.4) - alreadyLocal);
   /* Residual-budget test (modelled): net pay minus essential living basket and current rent must still cover all debt payments. Gross-ratio alone approved instalments into a negative monthly budget. */
@@ -1173,6 +1180,10 @@ export function finalizePropertyPurchase(S, spec, plan, opts = {}) {
      no-leasehold record where it is not. A named short lease prices
      the value down on the modelled curve at once. */
   ensureTenure(S, prop, { fresh: true, leaseYearsRemaining: spec.leaseYearsRemaining });
+  /* Weak36-A: a bank mortgage signs onto a product (fixed period
+     and named reversion, or variable where fixed does not exist);
+     developer and Islamic plans keep their own contracts. */
+  stampNewMortgageProduct(S, prop);
   setPropertyValueLocal(S, prop);
   S.housing.properties.push(prop);
   let depositRefund = null;
@@ -3453,6 +3464,9 @@ function settleHouseholdMonthRows(S) {
       gigGrossThisMonth: Math.round(Number(summary.gigGrossThisMonth) || 0),
     });
     if (payable > 0) netDelta += addIncome(payable, 'Disability benefit (modelled)');
+    /* Weak36-B: stamp what disability actually paid, so benefits
+       support assessed income reads the settled figure. */
+    if (S.benefitsSupport) S.benefitsSupport.lastDisabilityPaid = payable;
     /* Weak29-C: income protection settles after the disability
        benefit so that figure, and unemployment benefit, come off
        it — it tops income up to its share of the wage and never
@@ -3477,6 +3491,23 @@ function settleHouseholdMonthRows(S) {
     const fam = settleFamilyBenefitsMonth(S, { unemploymentPaidThisMonth });
     if (fam.leavePay > 0) netDelta += addIncome(fam.leavePay, fam.leaveLabel);
     if (fam.childBenefit > 0) netDelta += addIncome(fam.childBenefit, fam.childBenefitLabel);
+    /* Weak36-B: benefits and support settle here, beside family
+       benefits, reading the amounts that actually paid this month
+       so no scheme pays whole beside wage, sick, unemployment or
+       disability pay. The owner returns signed lines; recovery is
+       a named deduction, never a second charge. */
+    const ben = settleBenefitsSupportMonth(S, {
+      unemploymentPaid: unemploymentAmountThisMonth,
+      disabilityPaid: S.benefitsSupport?.lastDisabilityPaid || 0,
+      leavePay: fam.leavePay,
+    });
+    for (const line of ben.lines) {
+      if (line.amount > 0) netDelta += addIncome(line.amount, line.label);
+      else if (line.amount < 0) {
+        netDelta += line.amount; summary.income += line.amount;
+        summary.incomeParts.push({ label: line.label, amount: line.amount });
+      }
+    }
   }
   /* 4e. WORK PATTERNS (Weak30-C) — sabbatical pay in place of the
      salary withheld above, second-job pay at its locked marginal-tax
@@ -3490,6 +3521,18 @@ function settleHouseholdMonthRows(S) {
       pensionAccrual = pensionSlipFor(wp.sabbaticalGross, S.country, S.year, pensionCitizenFor(S), egyptHouseholdFor(S));
     if (wp.secondJobPay > 0) netDelta += addIncome(wp.secondJobPay, wp.secondJobLabel);
     summary.wageGrossThisMonth = (summary.wageGrossThisMonth || 0) + wp.sabbaticalGross;
+  }
+  /* 4e2. WORK CONTRACTS (Weak36-C) — salary above already paid the
+     contract gross; this lands the exact difference for a variable
+     zero-hours/contractor month and the tax-equalised housing
+     allowance. A contractor month accrues no employer pension. */
+  {
+    const wc = settleWorkContractsMonth(S, { unemploymentPaidThisMonth });
+    for (const l of wc.lines) {
+      netDelta += l.amount; summary.income += l.amount;
+      summary.incomeParts.push({ label: l.label, amount: l.amount });
+    }
+    if (wc.pensionGap) pensionAccrual = null;
   }
   /* 4f. PROFESSIONAL SPORT (Weak31-C) — contract/prize/sponsorship/
      post-career pay net of tax, agent and transition contribution,
@@ -3537,7 +3580,9 @@ function settleHouseholdMonthRows(S) {
      so savings earn less that year; Egypt's 2024 float raised them. */
   const savRate = playerSavingsRate(S); /* v2.48, the named bank's own rate, not only the policy anchor */
   if (S.money.savings > 0) {
-    const savYield = Math.round((S.money.savings * (savRate / 12)) * 100) / 100;
+    /* Weak36-A: savings linked to an offset mortgage earn no
+       savings interest; the gain is the rate gap, never both. */
+    const savYield = Math.round((Math.max(0, S.money.savings - offsetLinkedLocal(S)) * (savRate / 12)) * 100) / 100;
     if (savYield > 0) {
       moveBalance(S, 'savings', savYield, 'Bank savings interest', 'bank');
       S.money.savingsInterestTotal = Math.round(((Number(S.money.savingsInterestTotal) || 0) + savYield) * 100) / 100;
@@ -3615,7 +3660,7 @@ function settleHouseholdMonthRows(S) {
     }
     }
     if (prop.units?.length) syncBuildingTotals(S, prop);
-    if (prop.monthsLeft > 0 && prop.nativeMonthlyInstallment > 0) {
+    if (prop.monthsLeft > 0 && (prop.nativeMonthlyInstallment > 0 || prop.bankLoan?.product)) {
       if (!Number.isFinite(prop.nativeInstallmentRemaining)) {
         prop.nativeInstallmentRemaining = Number.isFinite(prop.installmentRemaining)
           ? Math.round(convertCurrency(prop.installmentRemaining,S.country,prop.country,S.year))
@@ -3624,6 +3669,7 @@ function settleHouseholdMonthRows(S) {
       /* Weak31-A: a musharaka payment falls with the bank's share;
          murabaha is fixed. islamicInstalmentDueNative is the one read. */
       const nativeDue = prop.bankLoan?.islamic ? islamicInstalmentDueNative(prop)
+        : prop.bankLoan?.product ? mortgageDueNative(S, prop) /* Weak36-A: quoted monthly, interest-only, or final balloon */
         : Math.min(prop.nativeMonthlyInstallment, Math.max(0,prop.nativeInstallmentRemaining));
       const instLocal = Math.round(convertCurrency(nativeDue, prop.country, S.country, S.year));
       /* v2.18 W2 — a payment holiday granted by the bank after a job
@@ -3669,6 +3715,10 @@ function settleHouseholdMonthRows(S) {
           prop.installmentMarkupShare = Math.min(0.9, Math.max(0,
             (prop.nativeInstallmentRemaining - shareNative) / prop.nativeInstallmentRemaining));
         }
+        /* Weak36-A: the product balance falls by payment less
+           interest, the product clock runs and any reversion or
+           named rate move restates the deed before the clear check. */
+        if (prop.bankLoan?.product) mortgageAfterPayment(S, prop, nativeDue);
         if (prop.nativeInstallmentRemaining <= 0) {
           prop.monthsLeft = 0;
           prop.nativeInstallmentRemaining = 0;
@@ -3695,6 +3745,11 @@ function settleHouseholdMonthRows(S) {
           prop.bankLoan.islamic.charityDueNative = (Number(prop.bankLoan.islamic.charityDueNative) || 0) + feeNative;
           recordLedgerEntry(S, feeLocal, `Late-payment charity owed on ${prop.name} (miss ${prop.missedMonths}, to charity not the bank)`, 'debt', 'loan', prop.installmentRemaining);
           recordJournal(S, `Missed the ${prop.bankLoan.islamic.kind === 'musharaka' ? 'musharaka payment' : 'murabaha instalment'} on ${prop.name}. A modelled ${formatMoney(feeLocal, S.country)} late amount is owed to charity, not to the bank; the price you owe did not grow. It is collected in a month the instalment is paid.`, 'money');
+        } else if (prop.bankLoan?.product) {
+          /* Weak36-A: the fee capitalises into the one product
+             balance and the deed restates from it. */
+          mortgageAfterMiss(S, prop, feeNative);
+          recordLedgerEntry(S, feeLocal, `Late fee on ${prop.name} instalment (miss ${prop.missedMonths})`, 'debt', 'loan', prop.installmentRemaining);
         } else {
           prop.nativeInstallmentRemaining = (prop.nativeInstallmentRemaining || 0) + feeNative;
           prop.installmentRemaining = Math.round(convertCurrency(prop.nativeInstallmentRemaining, prop.country, S.country, S.year));
@@ -5805,6 +5860,13 @@ export function repayPropertyDebtEarly(S, propId, amountLocal = null) {
   const prop = (S.housing.properties || []).find(p => p.id === propId)
     || (S.housing.properties || []).flatMap(p => p.units || []).find(u => u.id === propId);
   if (!prop) return { ok: false, msg: 'Property not found.' };
+  /* Weak36-A: a bank mortgage overpays through the lifecycle owner,
+     inside its allowance or with the modelled early-repayment
+     charge, so this route cannot bypass the charge. Developer,
+     Islamic and partial legacy records keep the path below. */
+  if (prop.bankLoan && typeof prop.bankLoan === 'object'
+      && (prop.bankLoan.kind === 'mortgage' || prop.bankLoan.kind === 'bridging') && !prop.bankLoan.islamic)
+    return applyOverpay(S, propId, amountLocal);
   const principal = propertyDebtPrincipalLocal(prop);
   if (!(principal > 0)) return { ok: false, msg: `${prop.name || 'That home'} has no home loan left to repay.` };
   const cash = Math.max(0, Math.round(Number(S.money.cash) || 0));

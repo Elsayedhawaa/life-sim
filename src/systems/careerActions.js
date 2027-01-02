@@ -51,6 +51,7 @@ import { sitExamOrLicensingBoard } from './completeLifeSystems.js';
 import { licenceById, licenceLabel, licenceLock, licenceFeeLocal, licenceRenewalFeeLocal, licenceRenewalLapsed, licencesForTrackHere, recordLicenceEarned, recognitionState, recognitionPapersFeeLocal } from './professionalLicences.js';
 import { standingStatus } from './professionalStanding.js';
 import { recordDismissalCase } from './workplaceRights.js';
+import { contractTypeOf, contractSeveranceScale, settleContractLeaving } from './workContracts.js'; /* Weak36-C */
 
 /* ------------------------------------------------------------------ */
 /* Job action state — lazy, so saves made before v2.8 keep working.   */
@@ -1237,7 +1238,7 @@ export function securitySummary(S) {
     noticeServing: st.noticeServing,
     noticeMonths: Math.max(1, Math.ceil(noticeMonths)),
     severanceMonths,
-    severanceAmount: Math.round(job.monthlyGross * severanceMonths),
+    severanceAmount: Math.round(job.monthlyGross * severanceMonths * contractSeveranceScale(contractTypeOf(S))), /* Weak36-C: agency/contractor carry no redundancy pay, zero-hours half */
     severanceSource: source,
     severanceNote: note,
     reference: S.career.lastReference || null
@@ -1288,13 +1289,14 @@ export function dismissForCause(S) {
   const job = S.career.job;
   if (!job) return;
   const { noticeMonths, severanceMonths, source } = noticeAndSeveranceFor(S.country, yearsService(S));
-  const severance = Math.round(job.monthlyGross * severanceMonths);
+  const severance = Math.round(job.monthlyGross * severanceMonths * contractSeveranceScale(contractTypeOf(S))); /* Weak36-C */
   /* v2.40 — dismissal after warnings is still an ordinary employer-ended
      contract, so the notice period is paid in lieu (gross misconduct, which
      waives notice, is not what the three-warnings path models). */
   const noticePay = Math.round(job.monthlyGross * noticeMonths);
   const boss = bossOf(S);
   const employer = job.employer;
+  settleContractLeaving(S, false); /* Weak36-C: employer-ended, taper waived, before the record goes */
   recordJobEnd(S, 'dismissed');
   S.career.employed = false;
   S.career.job = null;
@@ -1312,7 +1314,7 @@ export function dismissForCause(S) {
   }
   settleWageArrears(S);
   /* Weak27-B: the dismissal opens a modelled tribunal window. */
-  recordDismissalCase(S, { kind: 'dismissed', employer, gross: job.monthlyGross, tenureMonths: Math.round(yearsService(S) * 12), warnings: 3, performance: job.performance });
+  recordDismissalCase(S, { kind: 'dismissed', employer, gross: job.monthlyGross, tenureMonths: Math.round(yearsService(S) * 12), warnings: 3, performance: job.performance, contractType: contractTypeOf(S) });
   sponsoredJobEndedGrace(S, employer, 'being fired');
   recordJournal(S, `Dismissed from ${employer} after three formal warnings, ${[severance > 0 ? `${formatMoney(severance, S.country)} leaving pay` : '', noticePay > 0 ? `${formatMoney(noticePay, S.country)} notice pay in lieu (${noticeMonths} month${noticeMonths === 1 ? '' : 's'})` : ''].filter(Boolean).join(' and ') || 'no leaving pay or notice pay is owed under local rules'} paid (${source === 'law' ? 'by law' : 'usual practice'}). Your reference will say you were dismissed.`, 'career');
 }

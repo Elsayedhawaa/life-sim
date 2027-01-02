@@ -30,7 +30,10 @@ const absMonth = S => (Number(S.year) || 0) * 12 + (Number(S.month) || 1);
 const num = v => Math.max(0, Number(v) || 0);
 export function ensureHousingDistress(S) {
   ensureExtendedState(S);
-  S.housingDistress ??= {};
+  /* Weak36-E: a string distress record threw when the social
+     wait was written onto it; it loads as no distress record. */
+  if (!S.housingDistress || typeof S.housingDistress !== 'object'
+      || Array.isArray(S.housingDistress)) S.housingDistress = {};
   const d = S.housingDistress;
   d.socialWait ??= null; d.shelterUntil ??= 0; d.shelterMonthlyLocal ??= 0;
   d.lastForbearanceAbs ??= 0; d.rentPlans ??= 0;
