@@ -581,3 +581,8 @@ weak35-b-retirement-abroad.test.js
 weak35-c-flatshare-housemates.test.js
 weak35-d-adult-learning.test.js
 weak35-e-probes-ui.test.js
+weak36-a-mortgage-lifecycle.test.js
+weak36-b-benefits-support.test.js
+weak36-c-work-contracts.test.js
+weak36-d-property-chain.test.js
+weak36-e-probes-ui.test.js
