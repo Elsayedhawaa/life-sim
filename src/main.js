@@ -391,11 +391,13 @@ import {
   customizePlayerAppearance
 } from './systems/completeLifeSystems.js';
 import { switchEnergyTariff } from './systems/utilityBills.js';
+import { registerMove, updateAddressRecord, startMailRedirect, settleFinalMeterReading, switchHouseholdContract, revertSwitch, setMobilePlan, installSmartMeter, convertToPrepay, topUpPrepay, convertFromPrepay, installWaterMeter, buyTvLicence, declareNoLiveTv, evadeTvLicence } from './systems/householdAdmin.js'; /* Weak37-A */
 import { startApprenticeship } from './systems/tradesPostgrad.js';
 import { donateToCharity, foundFoundation, addToFoundation, volunteerShift } from './systems/givingLife.js';
 import { doCpd, renewLicence, buyMalpracticeCover, applyReinstatement } from './systems/professionalStanding.js';
 import { cureMortgageArrears, agreeMortgageForbearance, agreeRentArrearsPlan, applySocialHousing, acceptSocialHousing, enterShelter, buySharedOwnership, staircaseSharedOwnership } from './systems/housingDistress.js';
 import { applyDebtRelief, buyTravelInsurance, settleFlightDisruption, debtReliefTravelSummary } from './systems/debtReliefTravel.js'; /* Weak28-D */
+import { creditEnforcementAction } from './systems/creditEnforcement.js'; /* Weak37-B */
 import { preventiveAction } from './systems/preventiveHealth.js'; /* Weak27-D */
 import { electiveAction } from './systems/electiveHealth.js'; /* Weak34-C */
 import { careFundingAction } from './systems/careFunding.js'; /* Weak31-B */
@@ -406,6 +408,7 @@ import { taxAction } from './systems/taxDepth.js'; /* Weak29-A */
 import { tenureAction } from './systems/propertyTenure.js'; /* Weak30-D */
 import { homeLeisureAction } from './systems/homeLeisure.js'; /* Weak32-A */
 import { youthPathwaysAction } from './systems/youthPathways.js'; /* Weak33-A */
+import { schoolYouthAction } from './systems/schoolYouth.js'; /* Weak37-C */
 import { homeRetrofitAction } from './systems/homeRetrofit.js'; /* Weak33-C */
 import { nomadSecondHomeAction } from './systems/nomadSecondHome.js'; /* Weak34-D */
 import { luxuryAction } from './systems/luxuryOwnership.js'; /* Weak35-A */
@@ -415,6 +418,7 @@ import { flatshareAction } from './systems/flatshare.js'; /* Weak35-C */
 import { mortgageLifecycleAction } from './systems/mortgageLifecycle.js'; /* Weak36-A */
 import { adultLearningAction } from './systems/adultLearning.js'; /* Weak35-D */
 import { propertyChainAction } from './systems/propertyChain.js'; /* Weak36-D */
+import { deathAdminAction } from './systems/deathAdmin.js'; /* Weak37-D */
 import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { digitalAction } from './systems/digitalLife.js'; /* Weak32-C */
@@ -2399,6 +2403,11 @@ if (typeof document !== 'undefined') {
       handleActionResult(youthPathwaysAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
     }
+
+    if (action === 'school-youth') {
+      handleActionResult(schoolYouthAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
     if (action === 'nomad-second') {
       handleActionResult(nomadSecondHomeAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
@@ -2411,6 +2420,11 @@ if (typeof document !== 'undefined') {
 
     if (action === 'benefits') {
       handleActionResult(benefitsAction(S, btn.dataset.kind, btn.dataset.id));
+      return;
+    }
+
+    if (action === 'credit-enf') {
+      handleActionResult(creditEnforcementAction(S, btn.dataset.kind, btn.dataset.id));
       return;
     }
 
@@ -3378,6 +3392,24 @@ if (typeof document !== 'undefined') {
       handleActionResult(switchEnergyTariff(S, btn.dataset.kind));
       return;
     }
+    /* Weak37-A household admin & moving. */
+    if (action === 'ha-move') { handleActionResult(registerMove(S, btn.dataset.kind)); return; }
+    if (action === 'ha-move-pack') { handleActionResult(registerMove(S, btn.dataset.kind, true)); return; }
+    if (action === 'ha-move-store') { handleActionResult(registerMove(S, btn.dataset.kind, false, 3)); return; }
+    if (action === 'ha-update-record') { handleActionResult(updateAddressRecord(S, btn.dataset.kind)); return; }
+    if (action === 'ha-redirect') { handleActionResult(startMailRedirect(S, Number(btn.dataset.kind) || 6)); return; }
+    if (action === 'ha-final-meter') { handleActionResult(settleFinalMeterReading(S)); return; }
+    if (action === 'ha-switch') { handleActionResult(switchHouseholdContract(S, btn.dataset.kind)); return; }
+    if (action === 'ha-revert-switch') { handleActionResult(revertSwitch(S, btn.dataset.kind)); return; }
+    if (action === 'ha-mobile-plan') { handleActionResult(setMobilePlan(S, btn.dataset.kind)); return; }
+    if (action === 'ha-smart-meter') { handleActionResult(installSmartMeter(S)); return; }
+    if (action === 'ha-prepay') { handleActionResult(convertToPrepay(S)); return; }
+    if (action === 'ha-topup') { handleActionResult(topUpPrepay(S)); return; }
+    if (action === 'ha-prepay-exit') { handleActionResult(convertFromPrepay(S)); return; }
+    if (action === 'ha-water-meter') { handleActionResult(installWaterMeter(S)); return; }
+    if (action === 'ha-tv-buy') { handleActionResult(buyTvLicence(S)); return; }
+    if (action === 'ha-tv-declare') { handleActionResult(declareNoLiveTv(S)); return; }
+    if (action === 'ha-tv-evade') { handleActionResult(evadeTvLicence(S)); return; }
     if (action === 'start-recovery') {
       /* Weak25-B: the button carries the printed quote; the press
          refuses if the price moved since the panel rendered. */
@@ -3637,6 +3669,8 @@ if (typeof document !== 'undefined') {
     if (action === 'advance-directive') { handleActionResult(recordAdvanceDirective(S, btn.dataset.id)); return; }
     if (action === 'funeral-arrange') { handleActionResult(arrangeFuneralFor(S, btn.dataset.id, btn.dataset.kind || 'burial', btn.dataset.tier || 'standard')); return; }
     if (action === 'bereavement-leave') { handleActionResult(claimBereavementLeave(S, btn.dataset.id)); return; }
+    /* Weak37-D: death administration and bereavement residuals. */
+    if (action === 'death-admin') { handleActionResult(deathAdminAction(S, btn.dataset.sub, btn.dataset.id, btn.dataset.arg)); return; }
 
     if (action === 'send-remittance') {
       const amt = Number(document.getElementById('remit-amount')?.value) || Number(btn.dataset.amt || 0);

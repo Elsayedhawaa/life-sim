@@ -30,6 +30,7 @@ import { ensureBenefitsRecord } from '../data/benefitsSupportData.js'; /* Weak36
 import { ensureFlatshareRecord } from '../data/flatshareData.js'; /* Weak35-C */
 import { ensureAdultLearningRecord } from '../data/adultLearningData.js'; /* Weak35-D */
 import { ensurePropertyChainRecord } from '../data/propertyChainData.js'; /* Weak36-D */
+import { ensureSchoolYouthRecord } from '../data/schoolYouthData.js'; /* Weak37-C */
 import { getMarriageProfile } from '../data/visasAndMarriage.js';
 import { landValueNow } from '../data/megaRealEstate.js';
 import { plateFor } from './carPlate.js';
@@ -1967,6 +1968,10 @@ export function netWorthLines(S) {
   /* Weak33-A: the player's own junior savings count at balance
      (locked until 18, but theirs); a child's account is the
      child's money and is never counted as the parent's. */
+  /* Weak37-C: wraparound, club and truancy arrears are money
+     owed, counted once here. */
+  { const due = Math.max(0, Math.round(Number(S.schoolYouth?.arrearsLocal) || 0));
+    if (due > 0) put('schoolYouthArrears', 'School and youth arrears owed', -due); }
   { const jr = S.youthPathways?.junior?.player;
     if (jr) put('juniorSavings', 'Junior savings, locked until 18',
       Math.max(0, Math.round(convertCurrency(Number(jr.balanceLocal) || 0, jr.country || S.country, S.country, S.year)))); }
@@ -2986,6 +2991,12 @@ function ensureExtendedStateInner(S, opts) {
     money.rentToOwnPlans = money.rentToOwnPlans.filter(p => p
       && typeof p === 'object' && p.id && p.label
       && Number.isFinite(Number(p.balanceRemaining)));
+    /* Weak37-E: a bare pawn ticket rendered its missing item as
+       undefined on the cards tab; a ticket that cannot name its
+       item or its loan loads as no ticket. */
+    money.pawnTickets = money.pawnTickets.filter(t => t
+      && typeof t === 'object' && t.id && t.itemName
+      && Number.isFinite(Number(t.loanLocal)));
     for (const k of ['cash', 'savings', 'goldGrams21k', 'missedRentMonths', 'bankruptUntilYear', 'remittanceMonthlyLocal'])
       finite(money, k, 0);
     finite(money, 'creditScore', 680);
@@ -3402,7 +3413,11 @@ function ensureExtendedStateInner(S, opts) {
   if (!Array.isArray(S.inventory)) S.inventory = [];
   S.inventory = S.inventory.filter(it => it && typeof it === 'object');
   for (const it of S.inventory) { if (!it.id) it.id = nextId(S, 'inv'); if (!it.name) it.name = 'Saved item'; }
-  if (!S.bnplPlans) S.bnplPlans = [];
+  /* Weak37-E: a string BNPL record threw on .reduce across the
+     finance tabs and in settlement; restore the array and drop
+     entries that are not plans, like the inventory above. */
+  if (!Array.isArray(S.bnplPlans)) S.bnplPlans = [];
+  S.bnplPlans = S.bnplPlans.filter(p => p && typeof p === 'object');
   if (!Array.isArray(S.shopWishlist)) S.shopWishlist = []; // v2.12 W6: saved-for-later shop items { id, catalogId, name, priceLocal, addedYear }
   S.shopWishlist = S.shopWishlist.filter(it => it && typeof it === 'object' && it.catalogId);
   for (const it of S.shopWishlist) { if (!it.id) it.id = nextId(S, 'wish'); if (!it.name) it.name = 'Saved item'; }
@@ -3841,6 +3856,19 @@ function ensureExtendedStateInner(S, opts) {
     S.estateDepth.dormant = S.estateDepth.dormant.filter(r => r && typeof r === 'object'
       && ['bank', 'pension'].includes(r.kind) && Number(r.amount) > 0);
   }
+  /* Weak37-D old-save shape: no death-administration record means no
+     kin death was ever administered here; it loads empty and no case,
+     fee or survivor claim is invented for the years before. */
+  if (!S.deathAdmin || typeof S.deathAdmin !== 'object' || Array.isArray(S.deathAdmin))
+    S.deathAdmin = { cases: {}, survivor: null, remembrance: {}, anniversarySeen: {} };
+  else {
+    if (!S.deathAdmin.cases || typeof S.deathAdmin.cases !== 'object' || Array.isArray(S.deathAdmin.cases)) S.deathAdmin.cases = {};
+    for (const [id, c] of Object.entries(S.deathAdmin.cases))
+      if (!c || typeof c !== 'object' || Array.isArray(c)) delete S.deathAdmin.cases[id];
+    if (S.deathAdmin.survivor != null && (typeof S.deathAdmin.survivor !== 'object' || Array.isArray(S.deathAdmin.survivor))) S.deathAdmin.survivor = null;
+    if (!S.deathAdmin.remembrance || typeof S.deathAdmin.remembrance !== 'object' || Array.isArray(S.deathAdmin.remembrance)) S.deathAdmin.remembrance = {};
+    if (!S.deathAdmin.anniversarySeen || typeof S.deathAdmin.anniversarySeen !== 'object' || Array.isArray(S.deathAdmin.anniversarySeen)) S.deathAdmin.anniversarySeen = {};
+  }
   if (S.generation != null && (!Number.isFinite(Number(S.generation)) || Number(S.generation) < 1))
     S.generation = 1;
   else if (S.generation != null) S.generation = Math.round(Number(S.generation));
@@ -4007,6 +4035,11 @@ function ensureExtendedStateInner(S, opts) {
      schemes. An old save starts with no deal, no deposit
      account and no scheme used, so loading it moves no money. */
   ensurePropertyChainRecord(S);
+  /* Weak37-C: school and youth daily life. An old save starts
+     with no care arranged, no club joined and no application
+     drafted, so loading it moves no money; a plausible record
+     keeps every arrangement exactly. */
+  ensureSchoolYouthRecord(S);
   /* Weak17-E: a string or bare university record read "studying
      at undefined", "Year undefined/undefined" and NaN months on
      the life and education cards, and settlement threw writing
