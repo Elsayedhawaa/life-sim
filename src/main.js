@@ -61,6 +61,7 @@ import { resolvePendingOffence, setZoneMode, payZoneArrears, takeInspection, pay
 import { acceptGrant, exerciseOptions, sellShares, joinSharePlan, withdrawSharePlan, sellToEmployeeTrust, foundSocialEnterprise, becomeTrustee, resignTrustee, joinCooperative, leaveCooperative } from './systems/equityOwnership.js'; /* Weak33-D */
 import { startMotoTraining, takeMotoTest, buyMotorcycle, sellMotorcycle, toggleMotoWinter, toggleMotoPillion, buyClassic, startClassicRestoration, sellClassic, acceptCompanyCar, toggleCompanyFuelBenefit, endCompanyCarChoice, takeSeasonLoan, takeCycleScheme, takeTransitPass, endTransitPass } from './systems/vehiclesCommute.js'; /* Weak34-B */
 import { joinUnion, leaveUnion, callStrike, fileTribunalClaim, challengeNonCompete, buyOutNonCompete, requestRemoteWork, endRemoteWork, workFromAbroad, demandWages } from './systems/workplaceRights.js';
+import { changeContract, convertAgencyToPermanent, takeClawbackDeal } from './systems/workContracts.js'; /* Weak36-C */
 /* ============================================================================
    World Life Complete Edition — Master UI & Action Controller (src/main.js)
    Clean event-delegated loop wiring all 7 tabs, sub-tabs, 3D visuals & catalogs.
@@ -409,8 +410,11 @@ import { homeRetrofitAction } from './systems/homeRetrofit.js'; /* Weak33-C */
 import { nomadSecondHomeAction } from './systems/nomadSecondHome.js'; /* Weak34-D */
 import { luxuryAction } from './systems/luxuryOwnership.js'; /* Weak35-A */
 import { retireAbroadAction } from './systems/retirementAbroad.js'; /* Weak35-B */
+import { benefitsAction } from './systems/benefitsSupport.js'; /* Weak36-B */
 import { flatshareAction } from './systems/flatshare.js'; /* Weak35-C */
+import { mortgageLifecycleAction } from './systems/mortgageLifecycle.js'; /* Weak36-A */
 import { adultLearningAction } from './systems/adultLearning.js'; /* Weak35-D */
+import { propertyChainAction } from './systems/propertyChain.js'; /* Weak36-D */
 import { learningAction } from './systems/learningSupport.js'; /* Weak28-C */
 import { claimWarranty, payForRepair, returnOnlinePurchase, disputeCardCharge, recoverFromScam, freezeAccounts, buyProtection } from './systems/consumerRights.js';
 import { digitalAction } from './systems/digitalLife.js'; /* Weak32-C */
@@ -2320,6 +2324,15 @@ if (typeof document !== 'undefined') {
     if (action === 'end-remote') { handleActionResult(endRemoteWork(S)); return; }
     if (action === 'work-abroad') { handleActionResult(workFromAbroad(S, Number(btn.dataset.months) || 3)); return; }
     if (action === 'demand-wages') { handleActionResult(demandWages(S)); return; }
+    if (action === 'work-contract') {
+      const k = btn.dataset.kind;
+      handleActionResult(
+        k === 'convert-agency' ? convertAgencyToPermanent(S)
+        : k === 'deal' ? takeClawbackDeal(S, btn.dataset.deal)
+        : changeContract(S, k, { pattern: btn.dataset.pattern || null,
+            vehicle: btn.dataset.vehicle || null, ir35: btn.dataset.ir35 || null }));
+      return;
+    }
     if (action === 'cancel-placement') {
       handleActionResult(cancelPlacementApplication(S));
       return;
@@ -2395,6 +2408,12 @@ if (typeof document !== 'undefined') {
       handleActionResult(luxuryAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
     }
+
+    if (action === 'benefits') {
+      handleActionResult(benefitsAction(S, btn.dataset.kind, btn.dataset.id));
+      return;
+    }
+
     if (action === 'retire-abroad') {
       handleActionResult(retireAbroadAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
@@ -2402,6 +2421,16 @@ if (typeof document !== 'undefined') {
 
     if (action === 'flatshare') {
       handleActionResult(flatshareAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
+    if (action === 'mortgage-life') {
+      handleActionResult(mortgageLifecycleAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
+      return;
+    }
+
+    if (action === 'property-chain') {
+      handleActionResult(propertyChainAction(S, btn.dataset.kind, btn.dataset.id, btn.dataset.arg));
       return;
     }
 

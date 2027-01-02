@@ -231,7 +231,10 @@ import { renderHomeRetrofitHtml } from '../systems/homeRetrofit.js'; /* Weak33-C
 import { renderNomadSecondHomeHtml } from '../systems/nomadSecondHome.js'; /* Weak34-D */
 import { renderLuxuryHtml } from '../systems/luxuryOwnership.js'; /* Weak35-A */
 import { renderRetireAbroadHtml } from '../systems/retirementAbroad.js'; /* Weak35-B */
+import { renderBenefitsHtml } from '../systems/benefitsSupport.js'; /* Weak36-B */
 import { renderFlatshareHtml } from '../systems/flatshare.js'; /* Weak35-C */
+import { renderMortgageHtml } from '../systems/mortgageLifecycle.js'; /* Weak36-A */
+import { renderPropertyChainHtml } from '../systems/propertyChain.js'; /* Weak36-D */
 import { renderAdultLearningHtml } from '../systems/adultLearning.js'; /* Weak35-D */
 import { renderChildLearningHtml, renderPlayerLearningHtml } from '../systems/learningSupport.js'; /* Weak28-C */
 import { licenceById, licenceLabel, licenceLock, licenceNeedText, licenceFeeLocal, uaeTier1Exempt, languageExamLabel, languageExamLang, languageExamFeeLocal, languageExamLock, recognitionState, recognitionPapersFeeLocal, practiceLicenceFor } from '../systems/professionalLicences.js';
@@ -409,6 +412,8 @@ import { propertyPaymentBudgetHtml } from './propertyPaymentBudget.js';
 export { propertyPaymentBudgetHtml };
 import { sceneChoiceLockReason } from './sceneChoiceLock.js';
 export { sceneChoiceLockReason };
+import { memorialGardenLine } from './memorialGardenLine.js';
+export { memorialGardenLine };
 import { ensureNeighbourWorks } from '../systems/plotNeighbours.js';
 
 /* Weak8-E UI sweep: a finished life reads every tab, it does not act
@@ -1909,15 +1914,6 @@ export function renderPortraitWallHtml(S, livingPeople) {
      that names them at all; with none, NO line — the garden never writes
      a word the record does not hold.
    - Stones are decorative: no actions, no clicks, no new systems. */
-export function memorialGardenLine(S, p) {
-  const name = p && p.fullName;
-  if (!name || !Array.isArray(S.journal)) return '';
-  const oldestFirst = S.journal.slice().reverse();
-  const named = oldestFirst.filter(e => e && typeof e.text === 'string' && e.text.includes(name));
-  const death = named.find(e => /passed away|\bdied\b|death of/i.test(e.text));
-  const entry = death || named[0];
-  return entry ? countryLevelNarrative(entry.text, S) : '';
-}
 export function renderMemorialGardenHtml(S, departedPeople) {
   if (!departedPeople || !departedPeople.length) return '';
   const stones = departedPeople.map(p => {
@@ -3642,7 +3638,7 @@ function renderWorkTabInnerHtml(S, uiState = {}) {
         <span class="hud-pill">${ub.monthsLeft} month${ub.monthsLeft === 1 ? '' : 's'} left</span>
       </div>
       <div class="muted">
-        Paying <strong>${esc(formatMoney(ub.monthlyBenefit, S.country))}</strong> a month while you are out of work${ub.lastEmployer ? `, after the losing your job from ${esc(ub.lastEmployer)}` : ''} (since ${ub.startedYear}).
+        Paying <strong>${esc(formatMoney(ub.monthlyBenefit, S.country))}</strong> a month while you are out of work${ub.lastEmployer ? `, after the losing your job from ${esc(ub.lastEmployer)}` : ''}${ub.startedYear != null && Number.isFinite(Number(ub.startedYear)) ? ` (since ${ub.startedYear})` : ''}.
         It stops if you take a job, retire, or move to another country. The terms differ by country.
       </div>
     </div>
@@ -4761,11 +4757,13 @@ function renderRealEstateTabInnerHtml(S, uiState = {}) {
     ` : ''}
 
     ${isMinor ? '' : renderTenureHtml(S, esc)}
+    ${isMinor ? '' : renderMortgageHtml(S, esc)}
     ${isMinor ? '' : renderHomeLeisureHtml(S, esc)}
     ${isMinor ? '' : renderHomeRetrofitHtml(S, esc)}
     ${isMinor ? '' : renderNomadSecondHomeHtml(S, esc)}
     ${isMinor ? '' : renderRetireAbroadHtml(S, esc)}
     ${isMinor ? '' : renderFlatshareHtml(S, esc)}
+    ${isMinor ? '' : renderPropertyChainHtml(S, esc)}
     ${/* v2.15 W1, landlord cards (named tenants, deposits, leases,
       damage, market) live under the portfolio, same tab, no new tab. */ renderLandlordSectionHtml(S)}
 
@@ -5767,6 +5765,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       </details>`; })() : ''}
     ${S.player.age >= 18 ? renderTaxHtml(S, esc) : ''}
     ${S.player.age >= 18 ? renderLuxuryHtml(S, esc) : ''}
+    ${S.player.age >= 18 ? renderBenefitsHtml(S, esc) : ''}
     ${divorceSummaryHtml(S)}
     ${S.housing.mode==='parents'&&S.player.age>=24&&(S.people[S.relations.fatherId]?.alive||S.people[S.relations.motherId]?.alive)?`<div class="card"><strong>What you pay your parents to live at home</strong><p>${esc(formatMoney(eraLocalCost(cObj.monthlyBasket2026.rentModest*.35,S.country,S.year),S.country))}/mo</p></div>`:''}
     <details class="card card-elevated tap-section" data-panel="fin-statement">
