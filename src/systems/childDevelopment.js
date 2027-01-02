@@ -240,7 +240,7 @@ export function tickChildDevelopmentYear(S, ch) {
   d.driftYear = S.year;
   const { sessions } = yearBucket(d, S.year);
   const engaged = (sessions.total || 0) >= 2
-    || (ch.clubTerms || []).some(t => t.year === S.year)
+    || (Array.isArray(ch.clubTerms) ? ch.clubTerms : []).some(t => t.year === S.year)
     || ch.nursery?.year === S.year;
   const standing = Number(ch.schoolExamStanding);
   if (ch.vitals) {
@@ -248,7 +248,7 @@ export function tickChildDevelopmentYear(S, ch) {
       ch.vitals.smarts = clamp((ch.vitals.smarts || 50) + 1);
     }
     /* Health recovers toward an ordinary baseline; clubs help. */
-    const healthTarget = 78 + ((ch.clubTerms || []).some(t => t.year === S.year) ? 4 : 0);
+    const healthTarget = 78 + ((Array.isArray(ch.clubTerms) ? ch.clubTerms : []).some(t => t.year === S.year) ? 4 : 0);
     const health = ch.vitals.health || healthTarget;
     ch.vitals.health = clamp(health + Math.sign(healthTarget - health) * Math.min(2, Math.abs(healthTarget - health)));
     /* Happiness settles toward the middle of the road, lifted a
@@ -298,6 +298,10 @@ function tickTeenPartTimeYear(S, ch, d) {
     return;
   }
   if (ch.age < partTimeMinAge(country, S.year)) return;
+  /* Weak37-C: a chosen teen job (paper round, Saturday job)
+     is the one job beside school; the automatic one does not
+     start beside it and pay twice. */
+  if (S.schoolYouth?.teenWork?.[ch.id]) return;
   if (!d.partTimeJob) {
     /* Not every teenager works: ambition or a tight household starts
        it, deterministically from the record. */

@@ -171,6 +171,13 @@ export function ensureFlatshareRecord(S) {
   const f = S.flatshare;
   if (f.tenancy != null && (typeof f.tenancy !== 'object' || Array.isArray(f.tenancy)))
     f.tenancy = null;
+  /* Weak37-E: a bare tenancy record (no home, no share, no bills)
+     threw reading the bills total on the home tab; a tenancy that
+     cannot name its home or its share loads as no tenancy. */
+  if (f.tenancy && (!f.tenancy.homeName
+      || !Number.isFinite(Number(f.tenancy.totalShareLocal))
+      || !f.tenancy.bills || typeof f.tenancy.bills !== 'object'))
+    f.tenancy = null;
   if (f.tenancy && !Array.isArray(f.tenancy.housemates)) f.tenancy.housemates = [];
   if (f.tenancy)
     f.tenancy.housemates = f.tenancy.housemates.filter(h => h && typeof h === 'object');

@@ -140,6 +140,7 @@ import { registerConsumerPurchase, warrantyKindForCategory, onlineShoppingAvaila
 import { tickRedressMonthly } from './redress.js'; /* Weak32-B */
 import { tickCivicLocalMonthly } from './civicLocal.js'; /* Weak33-B */
 import { tickFuneralWishesMonthly } from './funeralWishes.js';
+import { tickDeathAdminMonthly } from './deathAdmin.js'; /* Weak37-D */
 import { tickDigitalMonthly, gamblingGate, noteGamblingSpend } from './digitalLife.js'; /* Weak32-C */
 import { tickCareFundingMonthly, recordCareFundingMonth, attorneyHomeSaleGate, settleDeferredOnSale } from './careFunding.js'; /* Weak31-B */
 import { adjustReputation, reputationOf, sponsorsPaused, ensureCivic, voteBlock, VOTE_PRIORITIES, campaignQuote, loseOfficeToScandal, absenteeQuote, creatorPaperQuote, ensureCreatorPaper, sponsorWithholdReason, breachSponsorContract, sponsorContractOf, OFFICE_LEVELS, officeLevelOf, officeLevelIdOf, resignOfficeRecord, vacateOfficeRecord } from './civicLife.js';
@@ -7321,6 +7322,7 @@ export function tickMegaSystemsMonthly(S) {
   /* Weak26-D: prepaid funeral instalments and grave upkeep. */
   tickCareFundingMonthly(S); /* Weak31-B: capacity, attorney bills, assessments, deferred interest — before the care bill */
   tickFuneralWishesMonthly(S);
+  tickDeathAdminMonthly(S); /* Weak37-D: grant issue, survivor pay, headstone upkeep, anniversary */
   S.money._lastGoldUnitPrice = goldPricePerGram(S.country, S.year, 21);
   /* Weak20-C: an apprenticeship can start at 16, so its monthly tick
      runs before the adult-only return below. */

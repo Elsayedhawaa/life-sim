@@ -280,6 +280,10 @@ export function ensureYouthPathwaysRecord(S) {
     if (!y[k] || typeof y[k] !== 'object' || Array.isArray(y[k])) y[k] = {};
     for (const [who, rec] of Object.entries(y[k])) {
       if (!rec || typeof rec !== 'object' || Array.isArray(rec)) delete y[k][who];
+      /* Weak37-E: a bare junior/boarding/homeschool record names
+         no country, and the education tab priced it in an unknown
+         currency and threw; a record with no country is no record. */
+      else if (!rec.country) delete y[k][who];
     }
   }
   for (const k of ['gap', 'whv', 'aupair', 'hostAupair']) {
