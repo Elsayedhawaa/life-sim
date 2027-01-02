@@ -30,7 +30,7 @@ const studyAbroad = await import('../src/systems/studyAbroadPlanning.js');
 const { GLOBAL_MARKET_ASSETS, marketAssetYield, V1_CREDIT_CARDS } = await import('../src/data/megaFinanceAndMarkets.js');
 const { cardsOnOffer } = await import('../src/data/cardEra.js');
 const { childSupportQuote, supportEligible, supportAgeLimit } = await import('../src/data/childSupportTables.js');
-const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost, eraLocalCost, creditCardLimitLocal, computeMonthlyNetPay, contractRuleFor } = await import('../src/data/economy.js');
+const { unemploymentBenefitFor, convertCurrency, monthlyBasketWithRentLocal, eraUsdCost, eraLocalCost, creditCardLimitLocal, computeMonthlyNetPay, contractRuleFor, vacationEntitlementDays } = await import('../src/data/economy.js');
 const { SHOP_MEGA_CATALOG } = await import('../src/data/megaCarsAndShop.js');
 const { ALL_VACATIONS, V1_MED_TESTS, V1_MED_MEDICATIONS, V1_ACTIVITIES, V1_PARTTIME_JOBS, V1_CHILD_ACTIVITIES, V1_CHILD_NURSERIES, V1_FERTILITY_TREATMENTS, LANGUAGE_EXAMS } = await import('../src/data/megaCareerEduMedical.js');
 const profLicences = await import('../src/systems/professionalLicences.js');
@@ -97,6 +97,10 @@ const plotNeighbours = await import('../src/systems/plotNeighbours.js');
 const coparent = await import('../src/systems/coParenting.js');
 const homeLeisure = await import('../src/systems/homeLeisure.js');
 const nomad = await import('../src/systems/nomadSecondHome.js');
+const distress36 = await import('../src/systems/housingDistress.js');
+const parental36 = await import('../src/systems/parentalLeave.js');
+const workPatterns36 = await import('../src/systems/workPatterns.js');
+const adultLearning36 = await import('../src/systems/adultLearning.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -2957,14 +2961,25 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const share = Math.min(0.9, Math.max(0, Number(p.installmentMarkupShare) || 0));
       const principal = Math.round(p.installmentRemaining * (1 - share));
       const owed0 = p.installmentRemaining, months0 = p.monthsLeft;
-      const pay = Math.round(principal * 0.25);
+      /* Weak36 integration: overpay inside the modelled 10%
+         allowance (weak36-A), so no early-repayment charge
+         muddies the interest-saved identity. */
+      const pay = Math.round(principal * 0.09);
       const rep = econ.repayPropertyDebtEarly(S, p.id, pay);
       const saved = owed0 - p.installmentRemaining;
       const ratio = Math.round(1000 * saved / pay) / 1000;
-      return { pass: rep.ok && share > 0 && principal < owed0 && ratio >= 1.05 && ratio <= 4.5
-          && p.monthsLeft < months0 && Math.abs(rep.principalLeft - principal * 0.75) <= 2,
+      /* Weak36 integration: A restates at the same payment with
+         a shorter term, so in a high-rate country the instalment
+         fall is many times the cash (Egypt measured 18.9x) — the
+         old 4.5x cap read the proportional restate. The identity
+         that bites: instalments left still cover the principal
+         left, so the fall cannot exceed what was owed less that
+         principal, and it beats the cash by interest saved. */
+      return { pass: rep.ok && share > 0 && principal < owed0 && ratio >= 1.05
+          && saved <= owed0 - (principal - pay) + 2
+          && p.monthsLeft < months0 && Math.abs(rep.principalLeft - (principal - pay)) <= 2,
         value: ratio,
-        detail: `price ${unit.price2026}, instalments owed ${owed0} of which principal ${principal} (interest share ${Math.round(1000 * share) / 1000}); paying ${pay} of principal early cuts instalments by ${saved} = ${ratio}x the cash (band 1.05-4.5, interest saved), term ${months0} -> ${p.monthsLeft} months, principal left ${rep.principalLeft}; salary fixture` };
+        detail: `price ${unit.price2026}, instalments owed ${owed0} of which principal ${principal} (interest share ${Math.round(1000 * share) / 1000}); paying ${pay} of principal early inside the allowance cuts instalments by ${saved} = ${ratio}x the cash (at least 1.05x interest saved, never more than was owed less the principal left), term ${months0} -> ${p.monthsLeft} months at the same payment, principal left ${rep.principalLeft}; salary fixture` };
     });
   }
   /* Refinance route: there is none — no export in either engine
@@ -4074,13 +4089,16 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const mk = over => {
         const { S, r } = mortgageIn(country, null);
         const p = S.housing.properties[0];
-        let pay = 0;
+        let pay = 0, saved = 0;
         if (over && p) {
           const share = Math.min(0.9, Math.max(0, Number(p.installmentMarkupShare) || 0));
-          pay = Math.round(p.installmentRemaining * (1 - share) * 0.25);
+          /* Weak36 integration: inside the 10% allowance, no ERC. */
+          pay = Math.round(p.installmentRemaining * (1 - share) * 0.09);
+          const rem0 = p.installmentRemaining;
           econ.repayPropertyDebtEarly(S, p.id, pay);
+          saved = rem0 - p.installmentRemaining;
         }
-        return { S, r, pay };
+        return { S, r, pay, saved };
       };
       const A = mk(false), B = mk(true);
       if (!A.r.ok || !B.r.ok || !B.pay) return { pass: false, value: null, detail: `mortgage refused: ${A.r.msg || B.r.msg}` };
@@ -4088,10 +4106,14 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       settleMonths(A.S, 60); settleMonths(B.S, 60);
       const diff = ((computeNetWorthLocal(B.S) - nwB0) - (computeNetWorthLocal(A.S) - nwA0)) / B.pay;
       const f = v => Math.round(v * 1000) / 1000;
-      return { pass: diff >= 0.05 && diff <= 0.3
+      /* Weak36 integration: same-payment term shortening makes
+         the 60-month gain larger than the old proportional
+         restate (Egypt measured 2.79x). Identity cap: the gain
+         cannot exceed the instalments the overpay removed. */
+      return { pass: diff >= 0.05 && diff * B.pay <= B.saved + 2
           && B.S.housing.properties[0].installmentRemaining < A.S.housing.properties[0].installmentRemaining,
         value: f(diff),
-        detail: `overpaying ${B.pay} (a quarter of principal) then 60 settled months: net-worth gain ahead of the no-overpay clone by ${f(diff)}x the cash handed over (band 0.05-0.3, interest saved and no more), instalments still owed ${B.S.housing.properties[0].installmentRemaining} against ${A.S.housing.properties[0].installmentRemaining}` };
+        detail: `overpaying ${B.pay} (inside the modelled allowance, removing ${B.saved} of instalments) then 60 settled months: net-worth gain ahead of the no-overpay clone by ${f(diff)}x the cash handed over (at least 0.05x, never more than the instalments removed), instalments still owed ${B.S.housing.properties[0].installmentRemaining} against ${A.S.housing.properties[0].installmentRemaining}` };
     });
     /* The median listing against the affordability gate at a
        10x-basket salary: either the bank refuses and charges
@@ -14126,6 +14148,417 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !reharvested.ok && givenUp.ok && !S.homeLeisure.allotment,
         value: q.rentLocal,
         detail: `a ${q.plotM2} square metre ${q.system === 'allotment' ? 'allotment' : 'community garden'} plot rents for ${q.rentLocal} a year with a waitlist of up to ${q.waitMax} years, nothing charged while waiting (modelled); tending charges ${q.seedsLocal} of seeds exact once a year, the harvest is ${harvested.produceLocal} of food not bought, under the ${q.produceCapLocal} cap and over six tenths of it, once a year, and giving the plot up refunds nothing, so the plot beside the flatshare feeds the household within its cap, never as a shop` };
+    });
+  }
+  /* Weak36 slice E: mortgage lifecycle (the deed balance, fee
+     and title identities on a real mortgage, overpaying principal
+     with the unearned interest never charged and no early charge
+     beyond the principal, and arrears cure plus forbearance fees
+     in distress), benefits and support (unemployment pay tapered
+     by other earnings and never beside a wage, child benefit
+     tapered by household income where it exists, and disability
+     benefit never beside unemployment pay or sick leave), work
+     contracts (part-time pro-rata pay beside the holiday
+     entitlement, contractor gig pay with its expenses, tax
+     return and contribution gap, and the sponsorship clawback
+     sliding tail), and the property chain (stamp and closing
+     conservation, a tenant deposit kept plus returned adding
+     back to the deposit on sale, a defect condition chip on the
+     sale price, and scheme money taken back at sale or early
+     settlement). 104 probes: thirteen families across the
+     balance eight. The parallel weak36 slices build new engines
+     on this base, so these probe the settled adjacent invariants
+     those engines must keep either way; bands are identities and
+     bounded amounts, not exact pins. */
+  const adult36 = (country, age = 35, cashMult = 2000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.player.age = age; S.year = 2025; S.month = 1;
+    S.pacing = 'monthly';
+    S.money.cash = Math.round(S.money.cash);
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    probe('mortgage-deed-balance-settled', country, 2025, () => {
+      const { S, r } = mortgageIn(country, null);
+      const p = S.housing.properties[0];
+      if (!r.ok || !p) return { pass: false, value: null,
+        detail: `mortgage refused: ${r.msg}` };
+      const down = Math.round(p.nativeValue * 0.2);
+      const principal = p.installmentRemaining
+        * (1 - Math.min(0.9, Math.max(0, p.installmentMarkupShare || 0)));
+      return { pass: p.bankLoan && p.bankLoan.titleHeld === true
+          && p.monthsLeft === 180
+          && Math.abs(p.nativeInstallmentRemaining
+            - p.nativeMonthlyInstallment * p.monthsLeft)
+            <= p.nativeMonthlyInstallment
+          && Math.abs(principal - (p.nativeValue - down))
+            <= Math.max(2, p.nativeValue * 0.01)
+          && p.taxBasisLocal === p.nativeValue + p.closingCostsNative
+          && p.installmentRemaining > principal
+          && p.bankLoan.annualRate > 0 && p.bankLoan.annualRate < 0.4,
+        value: p.nativeMonthlyInstallment,
+        detail: `the cheapest home on a mortgage: deed value ${p.nativeValue}, a fifth down (${down}), closing ${p.closingCostsNative} inside a tax basis of ${p.taxBasisLocal} exact, ${p.nativeMonthlyInstallment} a month for ${p.monthsLeft} months adding back to the ${p.nativeInstallmentRemaining} still to pay within one instalment, principal inside one percent of the value less the down payment, the rest unearned interest named by the markup share, and the bank holding the title at ${(p.bankLoan.annualRate * 100).toFixed(1)}%/yr, so the balance, the fees and the title are one record` };
+    });
+    probe('mortgage-overpay-erc-settled', country, 2025, () => {
+      const { S, r } = mortgageIn(country, null);
+      const p = S.housing.properties[0];
+      if (!r.ok || !p) return { pass: false, value: null,
+        detail: `mortgage refused: ${r.msg}` };
+      const share = Math.min(0.9,
+        Math.max(0, Number(p.installmentMarkupShare) || 0));
+      const principal = Math.round(p.installmentRemaining * (1 - share));
+      const asked = Math.round(principal / 4);
+      const c0 = S.money.cash, rem0 = p.installmentRemaining;
+      const over = econ.repayPropertyDebtEarly(S, p.id, principal + 1);
+      const cashAfterOver = S.money.cash;
+      const rep = econ.repayPropertyDebtEarly(S, p.id, asked);
+      /* Weak36 integration: A landed the allowance + ERC this
+         family is named for. A quarter of principal is over the
+         modelled 10% allowance, so cash charged is principal
+         plus the quoted early-repayment charge on the excess,
+         exact; instalments fall by more than the principal
+         handed over (interest on the repaid part never charged)
+         and the term shortens at the same payment. */
+      return { pass: !over.ok && cashAfterOver === c0
+          && rep.ok && rep.paid === asked
+          && c0 - S.money.cash === asked + (rep.ercLocal || 0)
+          && rep.chargedLocal === asked + (rep.ercLocal || 0)
+          && (rep.ercLocal || 0) >= 0
+          && (rep.ercLocal || 0) <= Math.round(asked * 0.06)
+          && Math.abs(rep.principalLeft - (principal - asked)) <= 2
+          && rem0 - p.installmentRemaining > asked
+          && p.monthsLeft < 180 && p.monthsLeft > 0,
+        value: asked,
+        detail: `overpaying a quarter of the ${principal} principal charges ${asked} of principal plus a modelled early-repayment charge of ${rep.ercLocal || 0} on the part over the allowance, exact in cash, principal left ${rep.principalLeft}, and instalments still to pay fall by ${rem0 - p.installmentRemaining}, more than the principal handed over because the interest on the repaid part is never charged; repaying more than the whole principal refuses free` };
+    });
+    probe('mortgage-distress-fees-settled', country, 2025, () => {
+      const { S, r } = mortgageIn(country, null);
+      const p = S.housing.properties[0];
+      if (!r.ok || !p) return { pass: false, value: null,
+        detail: `mortgage refused: ${r.msg}` };
+      p.missedMonths = 2;
+      const q = distress36.mortgageArrearsQuote(S, p.id);
+      const c0 = S.money.cash;
+      const cure = distress36.cureMortgageArrears(S, p.id);
+      const charged = c0 - S.money.cash;
+      const cureAgain = distress36.cureMortgageArrears(S, p.id);
+      p.missedMonths = 1;
+      const fq = distress36.mortgageForbearanceQuote(S, p.id);
+      const rem0 = p.installmentRemaining, c1 = S.money.cash;
+      const forb = distress36.agreeMortgageForbearance(S, p.id);
+      const fq2 = distress36.mortgageForbearanceQuote(S, p.id);
+      return { pass: q.ok && q.arrearsLocal === 2 * q.instalmentLocal
+          && q.courtLocal === Math.round(q.instalmentLocal * 0.5)
+          && q.totalLocal === q.arrearsLocal + q.courtLocal
+          && cure.ok && charged === q.totalLocal && !cureAgain.ok
+          && fq.ok && fq.feeLocal === Math.max(1, Math.round(rem0 * 0.01))
+          && fq.holidayMonths >= 2 && fq.holidayMonths <= 6
+          && forb.ok && S.money.cash === c1
+          && p.installmentRemaining - rem0 === fq.feeLocal
+          && p.missedMonths === 1 && !fq2.ok,
+        value: q.totalLocal,
+        detail: `two missed instalments quote ${q.arrearsLocal} of arrears plus ${q.courtLocal} of modelled court costs, ${q.totalLocal} in all, curing charges that total exact and a second cure refuses; one missed instalment then buys forbearance for a modelled fee of one percent of what is owed (${fq.feeLocal}), added to the balance with no cash taken today, ${fq.holidayMonths} months with nothing due, the miss still standing until cured and no second forbearance inside two years, so distress fees are quoted, bounded and never charged twice` };
+    });
+    probe('unemployment-taper-settled', country, 2025, () => {
+      const { S, basket } = adult36(country);
+      const ben = Math.round(basket);
+      S.money.cash = Math.round(basket * 100);
+      S.career.unemployment = { monthlyBenefit: ben, monthsLeft: 3 };
+      S.creatorChannel = { ...(S.creatorChannel || {}),
+        monthlyIncomeLocal: ben };
+      econ.settleHouseholdMonth(S);
+      const line = (S.money.lastMonthSummary?.incomeParts || [])
+        .find(x => /no job/i.test(x.label));
+      const employed = adult36(country).S;
+      hireAtMultiple(employed, 4);
+      employed.money.cash = Math.round(basket * 100);
+      employed.career.unemployment = { monthlyBenefit: ben, monthsLeft: 3 };
+      econ.settleHouseholdMonth(employed);
+      const wageLine = (employed.money.lastMonthSummary?.incomeParts || [])
+        .find(x => /no job/i.test(x.label));
+      const rule = unemploymentBenefitFor(country);
+      return { pass: !!rule && line
+          && line.amount === Math.round(ben * 0.10)
+          && S.career.unemployment?.monthsLeft === 2
+          && !wageLine && employed.career.unemployment?.monthsLeft === 3,
+        value: line ? line.amount : 0,
+        detail: `pay while you have no job of ${ben} beside other earnings of the same ${ben} settles at ${line ? line.amount : 0}, the modelled tenth disregard and no more, and the claim month still runs; the same claim beside a wage pays nothing and its months do not run, so the benefit tapers against other earnings and never pays beside a wage (scheme on record: ${rule ? rule.note : 'none'})` };
+    });
+    probe('child-benefit-taper-settled', country, 2025, () => {
+      const { S } = adult36(country);
+      for (const [i, age] of [[1, 5], [2, 9]]) {
+        const id = 'probe_kid_' + i;
+        S.people[id] = { id, firstName: 'Kid' + i, familyName: 'Probe',
+          fullName: 'Kid' + i + ' Probe', age, alive: true,
+          residenceCountry: country, nationality: country,
+          citizenships: [country] };
+        S.relations.childIds.push(id);
+      }
+      const low = parental36.childBenefitQuote(S);
+      hireAtMultiple(S, 200);
+      const high = parental36.childBenefitQuote(S);
+      const identity = q => q.gross === q.perChild * q.children
+        && q.monthly === Math.max(0, q.gross - q.taperCut)
+        && q.taperCut >= 0 && q.taperCut <= q.gross;
+      return { pass: identity(low) && identity(high)
+          && low.children === 2
+          && (low.perChild <= 0
+            ? !low.ok && low.monthly === 0 && high.monthly === 0
+            : low.ok && low.monthly === low.gross
+              && (low.taperStart > 0
+                ? high.monthly < low.monthly
+                : high.monthly === low.monthly)),
+        value: low.monthly,
+        detail: low.perChild <= 0
+          ? 'no monthly child benefit is modelled here, so two children quote nothing at a low income and nothing at a high one, named rather than invented (modelled)'
+          : `child benefit of ${low.perChild} a month for each of two children is ${low.gross} gross and ${low.monthly} paid at a low household income; at a very high income the taper cut is ${high.taperCut}, capped at the gross, leaving ${high.monthly}, so the benefit tapers by income where a taper stands and the parts always add back to the gross (modelled)` };
+    });
+    probe('disability-no-double-settled', country, 2025, () => {
+      const mk = employed => {
+        const { S } = adult36(country);
+        hireAtMultiple(S, 4);
+        const wage = Math.round(Number(S.career.job?.monthlyGross) || 0);
+        S.career.jobHistory = [{ startYear: 2020, startMonth: 1,
+          endYear: 2024, endMonth: 1 }];
+        S.medical.conditions = [{ id: 'probe_condition',
+          label: 'Probe condition', severity: 'severe',
+          managed: false, sinceYear: 2024 }];
+        S.player.vitals.health = 40;
+        if (!employed) {
+          S.career.jobLoss = { lastJob: { monthlyGross: wage } };
+          S.career.job = null; S.career.employed = false;
+        }
+        return S;
+      };
+      const out = mk(false);
+      const q0 = disability.disabilityBenefitQuote(out);
+      if (!q0) return { pass: false, value: null,
+        detail: 'no disability benefit quoted on a severe recorded condition with four recorded work years' };
+      const now = out.year * 12 + out.month;
+      out.disabilityBenefit = { episodeKey: q0.episodeKey, monthsPaid: 0,
+        waitedFrom: now - 2, lastIdx: now, amount: q0.amount,
+        active: true };
+      const qPay = disability.disabilityBenefitQuote(out);
+      const qUnemp = disability.disabilityBenefitQuote(out,
+        { unemploymentPaidThisMonth: true });
+      const emp = mk(true);
+      emp.disabilityBenefit = { episodeKey: q0.episodeKey, monthsPaid: 0,
+        waitedFrom: now - 2, lastIdx: now, amount: q0.amount,
+        active: true };
+      emp.career.job.actionState = {
+        ...(emp.career.job.actionState || {}), sickLeavePeriod: now };
+      const qSick = disability.disabilityBenefitQuote(emp);
+      return { pass: q0.waiting && q0.payable === 0
+          && qPay.payable === qPay.amount && qPay.amount > 0
+          && qUnemp.payable === 0
+          && qUnemp.blockedBy === 'unemployment benefit'
+          && qSick && qSick.payable === 0
+          && qSick.blockedBy === 'sick leave',
+        value: qPay.amount,
+        detail: `a severe recorded condition with recorded work quotes disability benefit of ${q0.amount} a month (modelled) after one waiting month unpaid; out of work it then pays that amount, in a month unemployment benefit paid it pays nothing, and in a recorded sick-leave month beside a wage it pays nothing either, so support never pays twice for the same month` };
+    });
+    probe('parttime-prorata-holiday-settled', country, 2025, () => {
+      const { S } = adult36(country);
+      hireAtMultiple(S, 6);
+      if (S.career.job) {
+        S.career.job.performance = 80;
+        S.career.job.monthsAtFirm = 36; S.career.job.monthsInRole = 36;
+      }
+      const q = workPatterns36.downshiftQuote(S);
+      if (!q.ok) return { pass: false, value: null,
+        detail: `part-time hours refused: ${q.block}` };
+      const started = workPatterns36.startDownshift(S);
+      const frac = S.career.job?.employmentFraction;
+      const grossAfter = S.career.job?.monthlyGross;
+      const early = workPatterns36.restoreFullTimeHours(S);
+      S.month = 5;
+      const back = workPatterns36.restoreFullTimeHours(S);
+      const vac0 = vacationEntitlementDays(country, 0);
+      const vac10 = vacationEntitlementDays(country, 10);
+      return { pass: q.partGross === Math.round(q.fullGross * 0.45)
+          && q.partNet < q.fullNet && q.pensionPart <= q.pensionFull
+          && started.ok && frac === 0.45 && grossAfter === q.partGross
+          && !early.ok && back.ok
+          && Math.abs((S.career.job?.monthlyGross || 0) - q.fullGross) <= 2
+          && vac0 >= 7 && vac0 <= 30 && vac10 >= vac0 && vac10 <= 30,
+        value: q.partGross,
+        detail: `part-time hours pay ${q.partGross} gross against ${q.fullGross} full-time, the modelled 45% share exact, ${q.partNet} net against ${q.fullNet}, pension money following the pay down; full-time hours refuse inside three months and restore the full wage after, while paid holiday stands at ${vac0} days rising to ${vac10} with ten years of service, so pro-rata pay and the holiday entitlement move with the contract, never beside it` };
+    });
+    probe('contractor-gig-tax-gap-settled', country, 2025, () => {
+      const { S, basket } = adult36(country);
+      const ev = cls.evaluateGig(S, 'parttime', 0);
+      const grossYear = Math.round(basket * 12);
+      S.money.taxReturnDue = { year: 2024, gig: grossYear, creator: 0,
+        rental: 0, business: 0, wage: 0, withheld: 0, country };
+      S.month = 2;
+      const tq = taxDepth.taxReturnQuote(S);
+      const wagePay = computeMonthlyNetPay(Math.round(basket), country,
+        2025, true);
+      const profitPay = computeMonthlyNetPay(Math.round(basket), country,
+        2025, true, null, { profitTax: true });
+      const gapMonths = disability.recordedWorkMonths(S);
+      S.career.jobHistory = [{ startYear: 2020, startMonth: 1,
+        endYear: 2024, endMonth: 1 }];
+      const recordedMonths = disability.recordedWorkMonths(S);
+      return { pass: ev.pay === Math.max(1, ev.grossPay - ev.expenses)
+          && ev.expenses >= 0 && ev.expenses <= ev.grossPay * 0.25
+          && tq && tq.selfIncome === grossYear
+          && tq.balanceLocal === tq.taxDueLocal - tq.withheldLocal
+          && tq.totalLocal === tq.balanceLocal + tq.lateFeeLocal
+          && tq.taxDueLocal >= 0 && tq.taxDueLocal <= grossYear * 0.5
+          && profitPay.socialSecurity === 0
+          && profitPay.net >= wagePay.net
+          && gapMonths === 0 && recordedMonths >= 36,
+        value: ev.pay,
+        detail: `a contractor gig quotes ${ev.grossPay} gross less ${ev.expenses} of its own expenses, ${ev.pay} landing gross with no tax taken off; a year of gig income of ${grossYear} on the tax return quotes ${tq ? tq.taxDueLocal : 0} of tax stacked on any wage, the balance and total adding back exact, and profit carries no wage social insurance where a wage does; with no recorded job the contribution record is a gap of ${gapMonths} months against ${recordedMonths} for four recorded job years, so contractor money is taxed later and builds no contribution record by itself (modelled)` };
+    });
+    probe('sponsorship-clawback-settled', country, 2025, () => {
+      const { S, basket } = adult36(country);
+      hireAtMultiple(S, 6);
+      if (!S.career.job) return { pass: false, value: null,
+        detail: 'no job to sponsor study' };
+      S.money.cash = Math.round(basket * 500);
+      const now = S.year * 12 + S.month;
+      const amt = Math.round(basket * 2);
+      adultLearning36.ensureAdultLearning(S);
+      S.adultLearning.sponsorship = { employer: S.career.job.employer,
+        tails: [{ amount: amt, paidIdx: now - 6 },
+          { amount: amt, paidIdx: now - 30 }],
+        clawbackMonths: 24 };
+      const still = adultLearning36.sponsorshipClawbackQuote(S);
+      S.career.employed = false; S.career.job = null;
+      const q = adultLearning36.sponsorshipClawbackQuote(S);
+      const c0 = S.money.cash;
+      const settled = adultLearning36.settleSponsorshipClawback(S);
+      return { pass: still.due === 0
+          && q.due === Math.round(amt * 18 / 24)
+          && settled === q.due && c0 - S.money.cash === q.due
+          && !S.adultLearning.sponsorship,
+        value: q.due,
+        detail: `two sponsored modules of ${amt} each, one six months into its 24-month tail and one past it: staying with the sponsor owes nothing, leaving owes exactly ${q.due}, the sliding share of the live tail only, settling charges that figure exact and clears the record, so the clawback falls with time and never reaches past its window (modelled)` };
+    });
+    probe('closing-stamp-conservation-settled', country, 2025, () => {
+      const { S } = adult36(country);
+      const unit = cheapestUnit(country);
+      const q = econ.closingCostsQuote(S, 100000, country);
+      const qNoRelief = econ.closingCostsQuote(S, 100000, country,
+        { firstHome: false });
+      S.money.cash = unit.price2026 * 3; S.money.savings = 0;
+      const c0 = S.money.cash;
+      const buy = econ.buyProperty(S, unit.id, country, false, true);
+      const p = S.housing.properties[0];
+      return { pass: q.native === q.stampNative + q.legalNative
+          && qNoRelief.native
+            === qNoRelief.stampNative + qNoRelief.legalNative
+          && q.reliefNative >= 0 && q.native <= qNoRelief.native
+          && buy.ok && p
+          && c0 - S.money.cash === p.nativeValue + p.closingCostsNative
+          && p.closingCostsPaidLocal === p.closingCostsNative
+          && p.taxBasisLocal === p.nativeValue + p.closingCostsNative,
+        value: q.native,
+        detail: `closing costs on a round price split into ${q.stampNative} of stamp duty after ${q.reliefNative} of first-home relief plus ${q.legalNative} of legal fees, adding back to ${q.native} exact and never above the ${qNoRelief.native} with no relief; buying the cheapest home for cash charges its ${p ? p.nativeValue : 0} price plus ${p ? p.closingCostsNative : 0} of closing and nothing else, and the tax basis records that same sum, so stamp, fees and price are conserved from quote to deed (modelled)` };
+    });
+    probe('chain-deposit-conservation-settled', country, 2025, () => {
+      const { S, basket } = adult36(country);
+      S.money.cash = Math.round(basket * 100);
+      const dep = Math.round(basket * 2);
+      const arrears = Math.round(basket * 0.5);
+      const damage = Math.round(basket * 0.8);
+      const prop = { id: 'probe_home', name: 'Probe Home', country,
+        city: S.city, shape: 'apartment', rooms: 3,
+        valueInPlayerMoney: Math.round(basket * 240),
+        nativeValue: Math.round(basket * 240), conditionPct: 100,
+        landlord: { tenant: { name: 'Tenant Probe', monthsHere: 6,
+            lateMonths: 1, arrearsLocal: arrears },
+          deposit: { months: 2, amountLocal: dep, held: true },
+          lease: { termMonths: 12, monthsLeft: 6 },
+          damage: [{ id: 'd1', tenantCaused: true, status: 'open',
+            costLocal: damage }] } };
+      S.housing.properties = [prop];
+      const c0 = S.money.cash;
+      const res = landlord.settleDepositOnSale(S, prop, 'sold');
+      return { pass: res.kept + res.returned === dep
+          && res.kept === arrears + damage
+          && res.returned === dep - arrears - damage
+          && c0 - S.money.cash === res.returned
+          && prop.landlord.deposit.held === false,
+        value: res.returned,
+        detail: `a tenant deposit of ${dep} settled on sale keeps ${res.kept}, arrears of ${arrears} first and then ${damage} of tenant damage, returns ${res.returned} out of cash exact, and kept plus returned adds back to the whole deposit, so chain money is neither created nor lost between buyer, seller and tenant` };
+    });
+    probe('defect-price-chip-settled', country, 2025, () => {
+      const { S, basket } = adult36(country);
+      const value = Math.round(basket * 240);
+      const mk = cond => ({ id: 'probe_' + cond, name: 'Probe Home',
+        country, city: S.city, shape: 'apartment', rooms: 3,
+        valueInPlayerMoney: value, nativeValue: value,
+        conditionPct: cond, taxBasisLocal: value });
+      const q100 = landlord.homeSaleQuote(S, mk(100));
+      const q50 = landlord.homeSaleQuote(S, mk(50));
+      const q0 = landlord.homeSaleQuote(S, mk(0));
+      const qTenant = landlord.homeSaleQuote(S, mk(100),
+        { withTenant: true });
+      return { pass: q100.grossSale === value
+          && q50.grossSale === Math.round(value * 0.86)
+          && q0.grossSale === Math.round(value * 0.72)
+          && qTenant.grossSale === Math.round(value * 0.9)
+          && q100.closingFee === Math.round(q100.grossSale * 0.025)
+          && q100.netProceeds === q100.grossSale - q100.closingFee
+            - q100.capitalGainsTax - q100.debtPayoff,
+        value: q50.grossSale,
+        detail: `a home worth ${value} in full condition sells at that figure, at half condition the defect chip takes it to ${q50.grossSale} and at no condition to ${q0.grossSale}, a sitting tenant chips it to ${qTenant.grossSale}, and the net is the gross less the 2.5% closing fee, any gains tax and any debt exact, so condition is priced once on the gross and never again in the fees` };
+    });
+    probe('property-scheme-clawback-settled', country, 2025, () => {
+      const { S, basket } = adult36(country);
+      hireAtMultiple(S, 10);
+      const unit = cheapestUnit(country);
+      S.money.cash = unit.price2026 * 3; S.money.savings = 0;
+      const sq = distress36.sharedOwnershipQuote(S, unit.id, 25);
+      if (sq.ok) {
+        const c0 = S.money.cash;
+        const buy = distress36.buySharedOwnership(S, unit.id, 25);
+        const p = S.housing.properties[0];
+        if (!buy.ok || !p) return { pass: false, value: null,
+          detail: `shared ownership refused: ${buy.msg}` };
+        const charged = c0 - S.money.cash;
+        const sale = landlord.homeSaleQuote(S, p);
+        const stairQ = distress36.staircaseQuote(S, p.id, 10);
+        const rentBefore = p.sharedOwnership.assocRentMonthlyLocal;
+        const c1 = S.money.cash;
+        const stair = distress36.staircaseSharedOwnership(S, p.id, 10);
+        return { pass: charged === sq.totalLocal
+            && sq.totalLocal === sq.shareNative + sq.closingNative
+            && sale.debtPayoff === Math.round(sale.grossSale * 0.75)
+            && stairQ.totalLocal
+              === stairQ.priceLocal + stairQ.closingLocal
+            && stair.ok && c1 - S.money.cash === stairQ.totalLocal
+            && p.sharedOwnership.sharePct === 35
+            && p.sharedOwnership.assocRentMonthlyLocal < rentBefore,
+          value: sale.debtPayoff,
+          detail: `shared ownership of a quarter share charges ${charged}, the share plus closing exact, rent of ${rentBefore} a month stands on the unowned part, and selling takes ${sale.debtPayoff} of the ${sale.grossSale} gross back for the association share before the seller sees a penny; staircasing a further tenth charges its price plus costs exact and the association rent falls, so scheme money is clawed back at sale in the same share it was granted (modelled)` };
+      }
+      const price = Math.round(basket * 12);
+      const rq = econ.rentToOwnQuote(S, price);
+      const c0 = S.money.cash;
+      const start = econ.startRentToOwn(S,
+        { label: 'Probe item', priceLocal: price, itemInvId: 'none' });
+      const plan = (S.money.rentToOwnPlans || [])[0];
+      const first = c0 - S.money.cash;
+      const balance = plan ? plan.balanceRemaining : 0;
+      const c1 = S.money.cash;
+      const settle = plan ? econ.settleRentToOwnEarly(S, plan.id) : null;
+      return { pass: !sq.ok && rq.ok && rq.months === 24
+          && rq.totalLocal === rq.monthlyLocal * rq.months
+          && rq.totalLocal >= price * 1.7 && rq.totalLocal <= price * 1.9
+          && start.ok && first === rq.monthlyLocal
+          && balance === rq.totalLocal - rq.monthlyLocal
+          && settle && settle.ok && c1 - S.money.cash === balance
+          && !(S.money.rentToOwnPlans || []).length,
+        value: rq.totalLocal,
+        detail: `shared ownership does not exist here in 2025, refused in words (modelled), so the scheme money probed is rent-to-own: a cash price of ${price} becomes ${rq.monthlyLocal} a month for ${rq.months} months, ${rq.totalLocal} in all, the first payment lands today, and settling early charges the whole remaining balance of ${balance} with no discount, so the scheme takes back every payment it was promised` };
     });
   }
   return probes;

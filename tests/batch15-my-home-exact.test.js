@@ -93,8 +93,14 @@ function building(S) {
   /* weak35-on-main repin 2027-01-01: measured 71 on this fixture
      (the 52 below + 19 weak35-C flatshare card labels on My Home);
      the labels are honesty marks and stay, exact count pinned. */
-  ok((html.match(/\(modelled\)/g) || []).length === 71,
-    'exactly 71 (modelled) honesty labels (5 weak30 tenure + 15 weak32 home-leisure + 30 weak33 retrofit + 2 weak34 second-home + 19 weak35 flatshare)');
+  /* weak36-on-main repin 2027-01-01: measured 90 on this fixture
+     (the 71 above + 16 weak36-D 'Buying a home: chain, survey,
+     defects and first-home help' card labels on My Home + 3
+     weak36-B housing-cost-support labels, one on each of the 3
+     flatshare choices); the labels are honesty marks and stay,
+     exact count pinned. */
+  ok((html.match(/\(modelled\)/g) || []).length === 90,
+    'exactly 90 (modelled) honesty labels (5 weak30 tenure + 15 weak32 home-leisure + 30 weak33 retrofit + 2 weak34 second-home + 22 flatshare (19 weak35 + 3 weak36 benefits) + 16 weak36 property-chain)');
   ok(!html.includes('Build an extra wing') && !html.includes('Outside walls and stone'),
     'no house-only choices inside a flat');
   ok(b.units.length === 8, 'building still holds every flat and shop');
