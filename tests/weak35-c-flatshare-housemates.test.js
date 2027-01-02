@@ -120,7 +120,7 @@ const advance = (S, months) => {
     'Liability is joint (modelled): each of you answers for the whole household rent of 2,820 GBP, so a housemate\'s unpaid rent can land on you, bounded here at one month of your own share, and what you cover is owed back to you.'),
     'joint liability is named plainly before signing');
   assert.ok(q.line.includes(
-    'No housing-benefit system is modelled in this game yet, so no benefit offsets this share; child benefit, where claimed, is per child and does not change with a shared house (modelled).'),
+    'Housing-cost support, where claimed on the Finance tab, reads this rent share like any rent and tapers against income (modelled); child benefit, where claimed, is per child and does not change with a shared house (modelled).'), /* weak36-B: housing-cost support now modelled, supersedes the no-benefit line */
     'the benefit interaction is named honestly');
   const cash0 = S.money.cash;
   const r = fs.joinFlatshare(S, 'flatshare', 'ensuite');

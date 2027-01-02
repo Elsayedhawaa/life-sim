@@ -103,7 +103,7 @@ const companyOwnership = await import('../src/systems/companyOwnership.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 4141 /* weak35-on-main repin 2027-01-01: probes 4037 -> 4141 measured (+104 weak35-e, 4139 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9126 -> 9113, src 400 -> 409 */ /* weak34-on-weak33 repin 2026-12-31: probes 3933 -> 4037 measured (+104 weak34-e, 4035 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9122 -> 9126, src 393 -> 400 */, `3933 balance probes (3829 base + 104 weak33-e), got ${probes.length}`);
+assert.equal(probes.length, 4245 /* weak36-on-main repin 2027-01-01: probes 4141 -> 4245 measured (+104 weak36-e, 4243 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9113 -> 9112, src 409 -> 416 */ /* weak35-on-main repin 2027-01-01: probes 4037 -> 4141 measured (+104 weak35-e, 4139 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9126 -> 9113, src 400 -> 409 */ /* weak34-on-weak33 repin 2026-12-31: probes 3933 -> 4037 measured (+104 weak34-e, 4035 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9122 -> 9126, src 393 -> 400 */, `3933 balance probes (3829 base + 104 weak33-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   /* weak33b personSeq repin 2026-12-31: person ids moved to their own
@@ -144,7 +144,7 @@ assert.ok(leaf.visiblePaymentPlans('egy', 2025).length > 0,
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { visiblePaymentPlans, bnplExists } from './paymentPlans.js';"),
   'views.js imports the payment-plan figures back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9113 /* weak35-on-main repin 2027-01-01: probes 4037 -> 4141 measured (+104 weak35-e, 4139 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9126 -> 9113, src 400 -> 409 */ /* weak34-on-weak33 repin 2026-12-31: probes 3933 -> 4037 measured (+104 weak34-e, 4035 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9122 -> 9126, src 393 -> 400 */ /* weak33-on-weak32 repin 2026-12-31: wc -l views.js 9122 measured on weak32 candidate base 9127, paymentPlans leaf out, weak33 A-D panels in */ /* weak33 prep repin: wc -l views.js 9073 measured on weak32 prep base 9078 */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9112 /* weak36-on-main repin 2027-01-01: probes 4141 -> 4245 measured (+104 weak36-e, 4243 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9113 -> 9112, src 409 -> 416 */ /* weak35-on-main repin 2027-01-01: probes 4037 -> 4141 measured (+104 weak35-e, 4139 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9126 -> 9113, src 400 -> 409 */ /* weak34-on-weak33 repin 2026-12-31: probes 3933 -> 4037 measured (+104 weak34-e, 4035 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9122 -> 9126, src 393 -> 400 */ /* weak33-on-weak32 repin 2026-12-31: wc -l views.js 9122 measured on weak32 candidate base 9127, paymentPlans leaf out, weak33 A-D panels in */ /* weak33 prep repin: wc -l views.js 9073 measured on weak32 prep base 9078 */,
   'views.js is 9113 lines integrated (weak34-on-weak33 repin 2026-12-31, measured)');
 
 /* ---- UI sweep ---- */
@@ -424,7 +424,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 2970, `${2970} renders swept, got ${renders}`);
-assert.equal(buttons, 106006 /* weak35-on-main repin 2027-01-01: 103585 -> 106006 measured, weak35 rendered controls */ /* weak34-on-weak33 repin 2026-12-31: 101665 -> 103585 measured, weak34 rendered controls */, `${106006} buttons inspected, got ${buttons}`);
+assert.equal(buttons, 107860 /* weak36-on-main repin 2027-01-01: 106006 -> 107860 measured, weak36 rendered controls */ /* weak35-on-main repin 2027-01-01: 103585 -> 106006 measured, weak35 rendered controls */ /* weak34-on-weak33 repin 2026-12-31: 101665 -> 103585 measured, weak34 rendered controls */, `107860 buttons inspected, got ${buttons}`);
 assert.equal(inputs, 1771, `${1771} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

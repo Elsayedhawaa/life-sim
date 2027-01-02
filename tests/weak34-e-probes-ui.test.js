@@ -83,7 +83,7 @@ const { supportAgeLimit } = await import('../src/data/childSupportTables.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 4141 /* weak35-on-main repin 2027-01-01: probes 4037 -> 4141 measured (+104 weak35-e, 4139 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9126 -> 9113, src 400 -> 409 */, `4141 balance probes (3933 base + 104 weak34-e), got ${probes.length}`);
+assert.equal(probes.length, 4245 /* weak36-on-main repin 2027-01-01: probes 4141 -> 4245 measured (+104 weak36-e, 4243 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9113 -> 9112, src 409 -> 416 */ /* weak35-on-main repin 2027-01-01: probes 4037 -> 4141 measured (+104 weak35-e, 4139 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9126 -> 9113, src 400 -> 409 */, `4141 balance probes (3933 base + 104 weak34-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = ['cafe-exit-holding-3yr|deu|2025', 'leverage-cafe-settled|sau|2025'] /* weak34-on-weak33 landing repin 2026-12-31: measured on weak33 candidate 3cf46123 base, exact 2 cafe reds, 4035 pass; prep 4-red list (VAT residuals) does not occur on this base */;
 const failing = probes.filter(p => !p.pass).map(p => `${p.name}|${p.country}|${p.year}`).sort();
@@ -111,7 +111,7 @@ assert.ok(leaf.propertyPaymentBudgetHtml(
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { propertyPaymentBudgetHtml } from './propertyPaymentBudget.js';"),
   'views.js imports the property-budget wording back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9113 /* weak35-on-main repin 2027-01-01: probes 4037 -> 4141 measured (+104 weak35-e, 4139 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9126 -> 9113, src 400 -> 409 */ /* weak34-on-weak33 repin 2026-12-31: wc -l views.js 9126 measured on weak33 candidate base 9122, propertyPaymentBudget leaf out, weak34 A-D panels in */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9112 /* weak36-on-main repin 2027-01-01: probes 4141 -> 4245 measured (+104 weak36-e, 4243 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9113 -> 9112, src 409 -> 416 */ /* weak35-on-main repin 2027-01-01: probes 4037 -> 4141 measured (+104 weak35-e, 4139 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9126 -> 9113, src 400 -> 409 */ /* weak34-on-weak33 repin 2026-12-31: wc -l views.js 9126 measured on weak33 candidate base 9122, propertyPaymentBudget leaf out, weak34 A-D panels in */,
   'views.js is 9113 lines integrated (9122 weak33 candidate base, propertyPaymentBudget leaf out, weak34 A-D panels in)');
 
 /* ---- UI sweep ---- */
@@ -382,7 +382,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 3000, `${3000} renders swept, got ${renders}`);
-assert.equal(buttons, 117460 /* weak35-on-main repin 2027-01-01: 114999 -> 117460 measured, weak35 rendered controls */ /* weak34-on-weak33 repin 2026-12-31: measured 114999 on weak33 candidate base */, `${117460} buttons inspected integrated, got ${buttons}`);
+assert.equal(buttons, 119374 /* weak36-on-main repin 2027-01-01: 117460 -> 119374 measured, weak36 rendered controls */ /* weak35-on-main repin 2027-01-01: 114999 -> 117460 measured, weak35 rendered controls */ /* weak34-on-weak33 repin 2026-12-31: measured 114999 on weak33 candidate base */, `119374 buttons inspected integrated, got ${buttons}`);
 assert.equal(inputs, 1973, `${1973} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
