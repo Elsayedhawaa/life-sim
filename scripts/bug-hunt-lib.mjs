@@ -1059,6 +1059,27 @@ function settleYearNet(S) {
   for (let i = 0; i < 12; i++) { S.month = i + 1; econ.settleHouseholdMonth(S); net += S.money.lastMonthSummary?.net || 0; }
   return net;
 }
+/* Independent amortisation schedule, rebuilt from figures a probe
+   already holds: solve the loan's own monthly rate from the level
+   payment, then ask how many instalments a given balance takes at
+   that payment. A prepayment the engine credits beyond the schedule
+   shows up as a shorter term than the schedule allows, so the
+   interest saved is bounded by the schedule rather than by an
+   arbitrary ratio. */
+function loanMonthlyRate(balance, payment, term) {
+  let lo = 1e-9, hi = 0.5;
+  for (let k = 0; k < 300; k++) {
+    const mid = (lo + hi) / 2;
+    const factor = (1 - Math.pow(1 + mid, -term)) / mid;
+    if (payment * factor > balance) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+function loanTermMonths(balance, payment, i) {
+  const x = 1 - (i * balance) / payment;
+  return x <= 0 ? Infinity : -Math.log(x) / Math.log(1 + i);
+}
+
 export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_ERAS) {
   const probes = [];
   const probe = (name, country, year, fn) => {
@@ -2968,6 +2989,14 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const rep = econ.repayPropertyDebtEarly(S, p.id, pay);
       const saved = owed0 - p.installmentRemaining;
       const ratio = Math.round(1000 * saved / pay) / 1000;
+      /* Weak36: the same-payment restate is checked against a
+         schedule rebuilt from the loan's own figures. The engine's
+         term must be the schedule's term for the reduced balance,
+         and the instalments it removes must be the schedule's. */
+      const payment = owed0 / months0;
+      const loanRate = loanMonthlyRate(principal, payment, months0);
+      const termAfter = loanTermMonths(principal - pay, payment, loanRate);
+      const scheduleSaved = payment * (months0 - termAfter);
       /* Weak36 integration: A restates at the same payment with
          a shorter term, so in a high-rate country the instalment
          fall is many times the cash (Egypt measured 18.9x) — the
@@ -2977,6 +3006,9 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
          principal, and it beats the cash by interest saved. */
       return { pass: rep.ok && share > 0 && principal < owed0 && ratio >= 1.05
           && saved <= owed0 - (principal - pay) + 2
+          && Math.abs(p.monthsLeft - termAfter) <= 1
+          && Math.abs(saved - scheduleSaved) <= 0.1 * payment + 2
+          && saved - pay <= scheduleSaved - pay + 0.1 * payment + 2
           && p.monthsLeft < months0 && Math.abs(rep.principalLeft - (principal - pay)) <= 2,
         value: ratio,
         detail: `price ${unit.price2026}, instalments owed ${owed0} of which principal ${principal} (interest share ${Math.round(1000 * share) / 1000}); paying ${pay} of principal early inside the allowance cuts instalments by ${saved} = ${ratio}x the cash (at least 1.05x interest saved, never more than was owed less the principal left), term ${months0} -> ${p.monthsLeft} months at the same payment, principal left ${rep.principalLeft}; salary fixture` };
@@ -3570,9 +3602,10 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const buyR = econ.buyProperty(B, unit.id, country, true, true);
       settleMonths(A, 60); settleMonths(B, 60);
       const diff = (computeNetWorthLocal(B) - computeNetWorthLocal(A)) / unit.price2026;
-      return { pass: rentR.ok && buyR.ok && diff >= -0.35 && diff <= 0.35,
+      return { pass: rentR.ok && buyR.ok && diff >= -0.30 && diff <= 0.20
+          && (country !== 'egy' || diff <= -0.15),
         value: Math.round(diff * 1000) / 1000,
-        detail: `cheapest home ${unit.price2026}, start cash 60% of price and 10x-basket salary both clones: after 60 settled months buyer net worth ${Math.round(computeNetWorthLocal(B))} against renter ${Math.round(computeNetWorthLocal(A))}, difference ${Math.round(diff * 1000) / 10}% of price (band -35..+35%)` };
+        detail: `cheapest home ${unit.price2026}, start cash 60% of price and 10x-basket salary both clones: after 60 settled months buyer net worth ${Math.round(computeNetWorthLocal(B))} against renter ${Math.round(computeNetWorthLocal(A))}, difference ${Math.round(diff * 1000) / 10}% of price (band -30..+20%; weak36 mortgage lifecycle: at Egypt's 26 percent rate buying must end at least 15% of the price behind renting over five years, which is the honest answer and the side main had wrong)` };
     });
   }
 
@@ -4089,16 +4122,22 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
       const mk = over => {
         const { S, r } = mortgageIn(country, null);
         const p = S.housing.properties[0];
-        let pay = 0, saved = 0;
+        let pay = 0, saved = 0, scheduleSaved = 0, termAfter = null, monthsLeftAfter = null;
         if (over && p) {
           const share = Math.min(0.9, Math.max(0, Number(p.installmentMarkupShare) || 0));
           /* Weak36 integration: inside the 10% allowance, no ERC. */
-          pay = Math.round(p.installmentRemaining * (1 - share) * 0.09);
-          const rem0 = p.installmentRemaining;
+          const rem0 = p.installmentRemaining, months0 = p.monthsLeft;
+          const principal0 = Math.round(rem0 * (1 - share));
+          pay = Math.round(principal0 * 0.09);
+          const payment = rem0 / months0;
+          const loanRate = loanMonthlyRate(principal0, payment, months0);
+          termAfter = loanTermMonths(principal0 - pay, payment, loanRate);
+          scheduleSaved = payment * (months0 - termAfter);
           econ.repayPropertyDebtEarly(S, p.id, pay);
           saved = rem0 - p.installmentRemaining;
+          monthsLeftAfter = p.monthsLeft;
         }
-        return { S, r, pay, saved };
+        return { S, r, pay, saved, scheduleSaved, termAfter, monthsLeftAfter };
       };
       const A = mk(false), B = mk(true);
       if (!A.r.ok || !B.r.ok || !B.pay) return { pass: false, value: null, detail: `mortgage refused: ${A.r.msg || B.r.msg}` };
@@ -4111,6 +4150,8 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
          restate (Egypt measured 2.79x). Identity cap: the gain
          cannot exceed the instalments the overpay removed. */
       return { pass: diff >= 0.05 && diff * B.pay <= B.saved + 2
+          && Math.abs(B.monthsLeftAfter - B.termAfter) <= 1
+          && B.saved - B.pay <= B.scheduleSaved - B.pay + 0.1 * (B.scheduleSaved / Math.max(1, (180 - B.termAfter))) + 2
           && B.S.housing.properties[0].installmentRemaining < A.S.housing.properties[0].installmentRemaining,
         value: f(diff),
         detail: `overpaying ${B.pay} (inside the modelled allowance, removing ${B.saved} of instalments) then 60 settled months: net-worth gain ahead of the no-overpay clone by ${f(diff)}x the cash handed over (at least 0.05x, never more than the instalments removed), instalments still owed ${B.S.housing.properties[0].installmentRemaining} against ${A.S.housing.properties[0].installmentRemaining}` };
