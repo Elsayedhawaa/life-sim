@@ -73,7 +73,7 @@ export { tabVisibleForAge };
 /* The plot-spec art bands live in plotSpecArt.js; imported back by identity. */
 import { plotSpecArt } from './plotSpecArt.js';
 /* The chapter words and accents live in chapterWording.js; imported back by identity. */
-import { CHAPTER_WORDS, CHAPTER_ACCENTS } from './chapterWording.js';
+import { CHAPTER_WORDS } from './chapterWording.js';
 /* The pet ink silhouettes live in petArt.js; imported back by identity. */
 import { PET_ART } from './petArt.js';
 /* The medicine-bottle art lives in medicineBottleArt.js; imported back by identity. */
@@ -189,9 +189,11 @@ import {
 import { GIVING_CAUSES, donationQuote, foundationQuote, foundationAddQuote, volunteerQuote, givingSummary } from '../systems/givingLife.js';
 import { housingDistressSummary, sharedOwnershipQuote, mortgageForbearanceQuote } from '../systems/housingDistress.js';
 import { debtReliefTravelSummary } from '../systems/debtReliefTravel.js';
+import { renderCreditEnforcementHtml } from '../systems/creditEnforcement.js'; /* Weak37-B */
 import { consumerSummary, warrantyClaimQuote, paidRepairQuote, coolingOffReturnQuote, chargebackQuote, recoveryQuote, freezeQuote, PROTECTION, protectionQuote, warrantyKindForCategory, warrantyMonthsFor, onlineShoppingAvailable, onlineShoppingFrom, onlineDeliveryQuote } from '../systems/consumerRights.js';
 import { digitalSummary, privacyRequestQuote, breachMonitoringQuote, breachCompensationQuote, familyCodeQuote, deepfakeTakedownQuote, IAP_PRODUCTS, iapQuote, SPEND_CAP_TIERS_USD, DEPOSIT_LIMIT_TIERS_USD, EXCLUSION_TERMS, selfExclusionQuote, breachExclusionQuote, returnFromExclusionQuote, childRefundQuote, PRIVACY_KINDS } from '../systems/digitalLife.js'; /* Weak32-C */
 import { FUNERAL_TIERS, CARE_WISHES, funeralQuote, prepaidPlanQuote, cancelPrepaidPlanQuote, gravePlotQuote, advanceDirectiveQuote, arrangeFuneralQuote, bereavementLeaveQuote, funeralWishesSummary } from '../systems/funeralWishes.js';
+import { renderDeathAdminHtml } from '../systems/deathAdmin.js'; /* Weak37-D */
 import {
   PROFESSIONAL_LICENSES,
   LANGUAGE_EXAMS,
@@ -227,6 +229,7 @@ import { renderTaxHtml } from '../systems/taxDepth.js'; /* Weak29-A */
 import { renderTenureHtml } from '../systems/propertyTenure.js'; /* Weak30-D */
 import { renderHomeLeisureHtml } from '../systems/homeLeisure.js'; /* Weak32-A */
 import { renderYouthPathwaysHtml } from '../systems/youthPathways.js'; /* Weak33-A */
+import { renderSchoolYouthHtml } from '../systems/schoolYouth.js'; /* Weak37-C */
 import { renderHomeRetrofitHtml } from '../systems/homeRetrofit.js'; /* Weak33-C */
 import { renderNomadSecondHomeHtml } from '../systems/nomadSecondHome.js'; /* Weak34-D */
 import { renderLuxuryHtml } from '../systems/luxuryOwnership.js'; /* Weak35-A */
@@ -284,6 +287,7 @@ import { HAIRCUT_STYLES, OUTFIT_STYLES, activityAvailability, ALL_ACTIVITIES, ac
 import { isInJail, jailMonthsLeft, recordStatusLines } from '../systems/jail.js';
 import { SUBSCRIPTION_KINDS, subscriptionQuote, contractPanelLine, CONTRACT_TERMS, contractOf, contractMonthsLeft, contractFrozen, SKILL_LABEL, hobbyLevelWord, LANGUAGE_NAMES, languageProgressOf, languageLevelWord, seededLanguagePoints, EXAM_LANGUAGE_CODE, PHYSICAL_ACTIVITIES } from '../systems/leisureLife.js';
 import { energyTariffLine, energyTariffQuote } from '../systems/utilityBills.js';
+import { householdAdminPanel } from '../systems/householdAdmin.js'; /* Weak37-A */
 import { SPEC_TYPES, SPEC_FINISH_IDS, SPEC_FINISH_LABELS, CONTRACTORS, lockedFields, defaultSpec, normaliseSpec, typesForZoning, zoningRefusal, specType, LIFT_CAPACITIES, LIFT_SPEEDS, LIFT_MAKES, WINDOWS, FACADES, GARDEN_LEVELS, PARKING, SERVICE_OPTIONS, AMENITY_OPTIONS, POOL_SIZES, optionsForYear, BOUNDARIES, BOUNDARY_HEIGHTS, GATE_TYPES, GATE_MOTOR, SHOP_TRADES, SHOP_TYPES, DESIGN_STYLES, STRUCTURES, CEILINGS, STAIRS, STAIR_FINISH, KITCHENS, HOBS, PIPES, ROOF_WP, LIFT_ROOMS, TERRACES, BALCONIES, ROOF_ROOMS, WARDROBES, DESIGN_CHOICES, LOBBY_SIZES, LOBBY_FINISHES, bedroomOptions, bathroomOptions, BUILD_ROUTES, BUILD_FAILURES, ELEVATOR_MODELS, ELEVATOR_CAPACITIES, ELEVATOR_FINISHES, ELEVATOR_ROUTES, FIRE_SAFETY, LOBBY_TYPES, PENTHOUSE_TYPES, elevatorModel, elevatorAgeYears, elevatorEndOfLife, maxElevatorsFor, DOORS, doorsForType, finishesForType, contractorsForType, liftsRequiredFor, fireSafetyRequired, lobbySizesForType, specRowVisible, stylesForType, serviceVisible, ELEVATOR_CAPACITY_TIERS, specUnitAreaM2, farCap } from '../systems/landSpec.js';
 /* v2.11 merge: business card sections (staff + loan by W2, will by W4). */
 import { renderBusinessLoanSection, repairExitDebtLabels } from '../systems/businessLoans.js';
@@ -414,6 +418,8 @@ import { sceneChoiceLockReason } from './sceneChoiceLock.js';
 export { sceneChoiceLockReason };
 import { memorialGardenLine } from './memorialGardenLine.js';
 export { memorialGardenLine };
+import { chapterAccentCssVar } from './chapterAccent.js';
+export { chapterAccentCssVar };
 import { ensureNeighbourWorks } from '../systems/plotNeighbours.js';
 
 /* Weak8-E UI sweep: a finished life reads every tab, it does not act
@@ -705,10 +711,6 @@ export function renderNavTabsHtml(S, activeTab) {
      existing brand inks (contrast-checked in v2.16 W3 for light mode).
    - Shown on the Timeline tab only, never over the legacy (game-over)
      screen — that screen keeps its own closing design. */
-export function chapterAccentCssVar(S) {
-  const ch = getCurrentChapter(S);
-  return CHAPTER_ACCENTS[ch.id] || '#A63820';
-}
 export function renderStorybookHeroHtml(S) {
   const chapter = getCurrentChapter(S);
   const cObj = getCountry(S.country);
@@ -3466,7 +3468,7 @@ function renderEducationTabInnerHtml(S, uiState = {}) {
       </div>
     </details>`:''}
 
-    ${renderPlayerLearningHtml(S, esc)}${renderYouthPathwaysHtml(S, esc)}${inSchool||edu.university?`    <details class="card edu-section" ${inSchool||edu.university?'open':''}><summary>Clubs</summary>
+    ${renderPlayerLearningHtml(S, esc)}${renderYouthPathwaysHtml(S, esc)}${renderSchoolYouthHtml(S, esc)}${inSchool||edu.university?`    <details class="card edu-section" ${inSchool||edu.university?'open':''}><summary>Clubs</summary>
       ${inSchool ? `<p class="muted">School clubs (ages 6-17):</p>${clubRows('school')}` : ''}
       ${edu.university ? `<p class="muted ui-mt-2">University clubs at ${esc(edu.university.name)}:</p>${clubRows('university')}` : '<p class="muted ui-mt-2">University clubs open once you enrol.</p>'}
     </details>`:''}
@@ -5763,6 +5765,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       ${dr.policy ? `<p>Policy standing: ${esc(dr.policy.tier)} (modelled), premium ${esc(formatMoney(dr.policy.premiumLocal, S.country))} paid.</p>` : `<button class="btn btn-sm" data-action="travel-insurance-buy">Buy travel insurance · ${esc(formatMoney(dr.insurance.premiumLocal, S.country))} (modelled)</button>`}
       ${dr.creditLocal ? `<p>Travel voucher credit: ${esc(formatMoney(dr.creditLocal, S.country))} (modelled).</p>` : ''}
       </details>`; })() : ''}
+    ${S.player.age >= 18 ? renderCreditEnforcementHtml(S, esc) : ''}
     ${S.player.age >= 18 ? renderTaxHtml(S, esc) : ''}
     ${S.player.age >= 18 ? renderLuxuryHtml(S, esc) : ''}
     ${S.player.age >= 18 ? renderBenefitsHtml(S, esc) : ''}
@@ -5806,6 +5809,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
         <div class="muted" style="font-size:0.8rem;margin-top:2px">At ${esc(S.money.lifestyleMode || 'comfortable')}, the living basket runs about <strong>${esc(aboutMoney(livingBasketPreview(S, S.money.lifestyleMode), S.country))}/mo</strong> for this household now (frugal ${esc(formatMoney(livingBasketPreview(S, 'frugal'), S.country))} · lavish ${esc(formatMoney(livingBasketPreview(S, 'lavish'), S.country))}).${(() => { /* v670 - the row and the statement read one breakdown, so they cannot disagree about the basket or about why this month is not the flat month. */ const bd = livingBasketBreakdown(S, S.money.lifestyleMode); if (!bd.delta) return ''; const why = (bd.lines || []).filter(l => l.amount !== 0).map(l => `${l.label} ${l.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(l.amount), S.country)}`).join(', '); return ` This month's shape takes it ${bd.delta > 0 ? 'up' : 'down'} ${esc(formatMoney(Math.abs(bd.delta), S.country))}${why ? ` (${esc(why)})` : ''}.`; })()} Frugal saves money and wears a little when you could plainly afford more; generous and lavish lift a little while the cash is there. The statement above shows last month's settled numbers; the new standard moves them from next month.</div>
         ${SUBSCRIPTION_KINDS.filter(k => S.leisureMemberships?.[k]).map(k => `<div class="muted" style="font-size:0.8rem;margin-top:4px">${esc(contractPanelLine(S, k, (n) => formatMoney(n, S.country), MONTH_NAMES))} <button class="btn btn-sm" data-action="cancel-leisure" data-kind="${k}">Cancel</button>${CONTRACT_TERMS[k]?.freezable && contractOf(S, k) && !contractFrozen(S, k) && contractMonthsLeft(S, k) > 0 ? ` <button class="btn btn-sm" data-action="freeze-leisure" data-kind="${k}">Freeze 2 months</button>` : ''}${contractOf(S, k) && contractMonthsLeft(S, k) <= 2 ? ` <button class="btn btn-sm" data-action="renew-leisure" data-kind="${k}">Renew</button>` : ''}</div>`).join('')}
         <div class="muted" style="font-size:0.8rem;margin-top:6px">${esc(energyTariffLine(S))} ${['fixed', 'variable'].map(kind => { const q = energyTariffQuote(S, kind); return `<button class="btn btn-sm" data-action="switch-energy" data-kind="${kind}" ${q.ok ? '' : 'disabled'} title="${esc(q.lock || '')}">Switch to ${kind}${q.ok ? ` (about ${esc(formatMoney(q.monthlyLocal, S.country))}/mo${q.exitFeeLocal > 0 ? `, exit fee ${esc(formatMoney(q.exitFeeLocal, S.country))}` : ''})` : ''}</button>`; }).join(' ')}</div>
+        ${householdAdminPanel(S).map(row => `<div class="muted" style="font-size:0.8rem;margin-top:6px">${esc(row.text)} ${row.buttons.map(b => `<button class="btn btn-sm" data-action="${esc(b.action)}" data-kind="${esc(b.kind)}" ${b.disabled ? 'disabled' : ''} title="${esc(b.title || '')}">${esc(b.label)}</button>`).join(' ')}</div>`).join('')}
         ${(() => { const cc = childcareMonthlyCost(S); if (!(cc.total > 0)) return ''; return `<div class="muted" style="font-size:0.8rem;margin-top:2px">Nursery / childcare: <strong>${esc(formatMoney(cc.total, S.country))}/mo</strong> for ${cc.kids} child${cc.kids > 1 ? 'ren' : ''} under 6 (${esc(formatMoney(cc.per, S.country))} each, ${esc(cc.sourceNote)}). Charged because you work and there is no stay-at-home parent at home.</div>`; })()}
         ${/* Support for parents needs a living parent to send it to. It stays visible while a remittance is actually running so it can always be cancelled. */ ((['wealthy', 'very_wealthy'].includes(S.familyTier) || ![S.relations.fatherId, S.relations.motherId].some(id => id && S.people[id]?.alive)) && !(S.money.remittanceMonthlyLocal > 0)) ? '' : `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
@@ -6022,6 +6026,7 @@ export function renderFinanceTabHtml(S, uiState = {}) {
       ${renderRedressHtml(S, esc)}
       ${renderDigitalLifeHtml(S)}
       ${renderFuneralWishesCardHtml(S)}
+      ${renderDeathAdminHtml(S)}
     ` : ''}
   `);
 }
