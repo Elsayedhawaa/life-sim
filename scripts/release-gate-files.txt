@@ -586,3 +586,8 @@ weak36-b-benefits-support.test.js
 weak36-c-work-contracts.test.js
 weak36-d-property-chain.test.js
 weak36-e-probes-ui.test.js
+weak37-a-household-admin.test.js
+weak37-b-credit-enforcement.test.js
+weak37-c-school-youth.test.js
+weak37-d-death-admin.test.js
+weak37-e-probes-ui.test.js
