@@ -101,6 +101,10 @@ const distress36 = await import('../src/systems/housingDistress.js');
 const parental36 = await import('../src/systems/parentalLeave.js');
 const workPatterns36 = await import('../src/systems/workPatterns.js');
 const adultLearning36 = await import('../src/systems/adultLearning.js');
+const flatshare37 = await import('../src/systems/flatshare.js');
+const identity37 = await import('../src/systems/identityRecords.js');
+const youth37 = await import('../src/systems/youthPathways.js');
+const funeral37 = await import('../src/systems/funeralWishes.js');
 
 /* Probes that fail on the current tree because the GAME is wrong, not
    the probe. The gate test asserts the failing set is exactly this
@@ -14600,6 +14604,440 @@ export function runBalanceProbes(countries = BALANCE_COUNTRIES, eras = BALANCE_E
           && !(S.money.rentToOwnPlans || []).length,
         value: rq.totalLocal,
         detail: `shared ownership does not exist here in 2025, refused in words (modelled), so the scheme money probed is rent-to-own: a cash price of ${price} becomes ${rq.monthlyLocal} a month for ${rq.months} months, ${rq.totalLocal} in all, the first payment lands today, and settling early charges the whole remaining balance of ${balance} with no discount, so the scheme takes back every payment it was promised` };
+    });
+  }
+  /* Weak37 slice E: household admin, moving, switching and
+     meters (a lease deposit previewed, closed and itemised on
+     moving day with damage past the deposit becoming one
+     interest-free loan, a flatshare's bills split to the unit
+     with the early-exit fee capped at two shares, identity
+     records written once and never overwritten, and the meter
+     base halved at the parents', nothing with no home, a tariff
+     ending on a country move with no exit fee after it), credit
+     file, enforcement, hire-purchase and BNPL (a BNPL split
+     with its markup, late fee, era gate and five-plan cap, a
+     pawn ticket at half value redeemed with its months of
+     interest or expiring owing nothing, an arranged overdraft
+     priced by score and income with the unarranged fee only
+     past the limit and buffer, and duplicate collections plans
+     folding into one at the same total and clearing once for
+     one credit gain), school, youth wraparound, teen work and
+     student housing (a junior account capped yearly, locked
+     until 18 and paid to the child, a boarding term with the
+     means-tested bursary floored at a tenth of list, and
+     student halls for enrolled students only with bills inside
+     the one share), and death admin, burial and bereavement (a
+     prepaid funeral plan's locked share and nine-tenths cancel
+     refund, and bereavement leave granted once per death, paid
+     beside a wage and never for the living). 104 probes:
+     thirteen families across the balance eight. The parallel
+     weak37 slices build new engines on this base, so these
+     probe the settled adjacent invariants those engines must
+     keep either way; bands are identities and bounded amounts,
+     not exact pins. */
+  const adult37 = (country, age = 35, cashMult = 2000) => {
+    const basket = balBasket(balanceAdult(country, 2025));
+    const S = balAdult(country, basket * cashMult);
+    S.player.age = age; S.year = 2025; S.month = 1;
+    S.pacing = 'monthly';
+    S.money.cash = Math.round(S.money.cash);
+    S.education.stage = 'completed';
+    S.education.degrees = ['business', 'law', 'cs'];
+    if (S.legal.military) S.legal.military.travelPermitted = true;
+    return { S, basket };
+  };
+  const kid37 = (S, country, age) => {
+    const id = 'probe_kid_1';
+    S.people[id] = { id, firstName: 'Kid', familyName: 'Probe',
+      fullName: 'Kid Probe', age, alive: true, gender: 'female',
+      residenceCountry: country, nationality: country,
+      citizenships: [country], city: S.city,
+      vitals: { health: 80, happiness: 70, smarts: 60, stress: 20 },
+      rel: { affection: 80, trust: 80, respect: 80 },
+      traits: {}, career: {}, education: { degrees: [] } };
+    S.relations.childIds.push(id);
+    return id;
+  };
+  for (const country of BALANCE_COUNTRIES) {
+    probe('moving-lease-close-settled', country, 2025, () => {
+      const { S, basket } = adult37(country);
+      const dep = Math.round(basket * 2);
+      const arrears = Math.round(dep * 0.25);
+      const damage = Math.round(dep * 0.1);
+      S.housing.mode = 'rent'; S.housing.currentHomeId = 'probe_home';
+      S.housing.playerLease = { id: 'lease_probe', homeId: 'probe_home',
+        name: 'Probe flat', country, deposit: dep, status: 'active',
+        startedAt: 2025 * 12 + 1, landlord: 'Landlord Probe',
+        rentArrears: arrears,
+        damage: [{ id: 'd1', label: 'Broken door', cost: damage,
+          playerCaused: true, recorded: true, status: 'open' }] };
+      const prev = playerTenancy.playerLeaseRefundPreview(S);
+      const c0 = S.money.cash;
+      const closed = playerTenancy.closePlayerLease(S);
+      const excess = adult37(country).S;
+      excess.housing.mode = 'rent'; excess.housing.currentHomeId = 'h2';
+      excess.housing.playerLease = { id: 'lease_probe_2', homeId: 'h2',
+        country, deposit: dep, status: 'active', landlord: 'Landlord Probe',
+        rentArrears: 0,
+        damage: [{ id: 'd1', label: 'Fire damage', cost: dep * 2,
+          playerCaused: true, recorded: true, status: 'open' }] };
+      const closedExcess = playerTenancy.closePlayerLease(excess);
+      const loan = excess.money.loans
+        .find(l => /Rental money still owed/.test(l.label));
+      return { pass: prev.depositHeldLocal === dep
+          && prev.arrearsDeducted === arrears
+          && prev.damageDeducted === damage
+          && prev.refundedLocal === dep - arrears - damage
+          && closed.ok && closed.depositHeldLocal === prev.depositHeldLocal
+          && closed.arrearsDeducted === prev.arrearsDeducted
+          && closed.damageDeducted === prev.damageDeducted
+          && closed.refundedLocal === prev.refundedLocal
+          && S.money.cash - c0 === prev.refundedLocal
+          && S.housing.playerLease === null
+          && (S.housing.leaseHistory || []).length === 1
+          && closedExcess.ok && closedExcess.refundedLocal === 0
+          && closedExcess.damageDeducted === dep
+          && loan && loan.balance === dep && loan.annualRate === 0
+          && loan.remainingMonths === 12
+          && loan.monthlyPayment === Math.max(1, Math.ceil(dep / 12)),
+        value: prev.refundedLocal,
+        detail: `moving day on a deposit of ${dep}: the preview itemises ${arrears} against unpaid rent and ${damage} kept for recorded damage, ${prev.refundedLocal} back, and closing charges exactly the preview, the refund landing in cash and the ended lease kept in history; damage of twice the deposit refunds nothing and the ${dep} past the deposit becomes one interest-free loan over 12 months, so the deposit parts always add back to the deposit and nothing past it vanishes` };
+    });
+    probe('flatshare-bills-split-exit-settled', country, 2025, () => {
+      const { S, basket } = adult37(country);
+      hireAtMultiple(S, 10);
+      const q = flatshare37.flatshareQuote(S, 'flatshare', 'single');
+      if (!q.ok) return { pass: false, value: null,
+        detail: `flatshare refused: ${q.lock}` };
+      const sum = xs => xs.reduce((a, x) => a + x, 0);
+      const c0 = S.money.cash;
+      const joined = flatshare37.joinFlatshare(S, 'flatshare', 'single');
+      const charged = c0 - S.money.cash;
+      const rentAfterJoin = S.housing.monthlyRent;
+      const leaseDepAfterJoin = S.housing.playerLease?.deposit;
+      const exit = flatshare37.earlyExitQuote(S);
+      const c1 = S.money.cash;
+      const left = flatshare37.leaveFlatshareNow(S);
+      return { pass: sum(q.utilShares) === q.bills.utilities
+          && sum(q.taxShares) === q.bills.localTax
+          && sum(q.netShares) === q.bills.net
+          && q.billsShareLocal
+            === q.utilShareLocal + q.taxShareLocal + q.netShareLocal
+          && q.totalShareLocal === q.rentShareLocal + q.billsShareLocal
+          && q.dueNowLocal === q.depositLocal + q.guarantorFeeLocal
+          && joined.ok && charged === q.dueNowLocal
+          && rentAfterJoin === q.totalShareLocal
+          && leaseDepAfterJoin === q.depositLocal
+          && exit.ok && exit.feeMonths === Math.min(2, exit.monthsLeft)
+          && exit.feeLocal === q.totalShareLocal * exit.feeMonths
+          && left.ok && S.money.cash - c1 === q.depositLocal - exit.feeLocal
+          && S.housing.playerLease === null,
+        value: q.totalShareLocal,
+        detail: `a shared house of ${q.size}: household bills of ${q.bills.total} split so the shares sum to each bill to the unit, your share ${q.totalShareLocal} a month (rent ${q.rentShareLocal} plus bills ${q.billsShareLocal}), joining charges the ${q.dueNowLocal} due now exact and the settlement rent is that share; leaving inside notice costs ${exit.feeLocal}, ${exit.feeMonths} months of share capped at two, and the ${q.depositLocal} deposit settles against it itemised, so switching homes never bills two rents or loses the deposit` };
+    });
+    probe('household-identity-records-settled', country, 2025, () => {
+      const { S } = adult37(country);
+      delete S.drivingLicence;
+      S.legal.passports = [{ country, issuedYear: 2023, expiresYear: 2033 }];
+      delete S.player.birthCity;
+      if (S.player.appearance) {
+        delete S.player.appearance.irisIdx;
+        delete S.player.appearance.wardrobeIdx;
+      }
+      const first = identity37.backfillIdentityRecords(S);
+      const lic = S.drivingLicence.number;
+      const pp = S.legal.passports[0].number;
+      const birthCity = S.player.birthCity;
+      const second = identity37.backfillIdentityRecords(S);
+      S.drivingLicence.number = 'KEEPME12';
+      const third = identity37.backfillIdentityRecords(S);
+      return { pass: first === true && second === false && third === false
+          && /^\d{8}$/.test(lic)
+          && lic === identity37.licenceNumberFor(S)
+          && pp === identity37.passportNumberFor(S, 0, country)
+          && !!birthCity && S.drivingLicence.number === 'KEEPME12',
+        value: lic,
+        detail: `household admin on an old record with no licence number, passport number or birthplace: the first load writes licence ${lic}, passport ${pp} and birthplace ${birthCity} into the record once, the second load writes nothing, and a number already on the record is never overwritten, so documents print what the record holds and two screens cannot disagree` };
+    });
+    probe('meter-base-move-settled', country, 2025, () => {
+      const { S } = adult37(country);
+      S.housing.mode = 'parents';
+      const parentsBase = utilityBills.energyBaseMonthlyLocal(S);
+      S.housing.mode = 'rent';
+      const rentBase = utilityBills.energyBaseMonthlyLocal(S);
+      S.housing.mode = 'homeless';
+      const homelessBase = utilityBills.energyBaseMonthlyLocal(S);
+      S.housing.mode = 'rent';
+      const switched = utilityBills.switchEnergyTariff(S, 'fixed');
+      const factorHere = utilityBills.energyTariffFactor(S);
+      const other = country === 'egy' ? 'usa' : 'egy';
+      S.country = other;
+      const factorMoved = utilityBills.energyTariffFactor(S);
+      const exitMoved = utilityBills.energyTariffExitFeeLocal(S);
+      S.country = country; S.year = 2026; S.month = 2;
+      const factorAfter = utilityBills.energyTariffFactor(S);
+      const exitAfter = utilityBills.energyTariffExitFeeLocal(S);
+      return { pass: rentBase > 0
+          && Math.abs(parentsBase * 2 - rentBase) <= Math.max(2, rentBase * 0.01)
+          && homelessBase === 0
+          && switched.ok && factorHere === 0.95
+          && factorMoved === 1 && exitMoved === 0
+          && factorAfter === 1 && exitAfter === 0,
+        value: rentBase,
+        detail: `the meter base is ${rentBase} a month renting, ${parentsBase} at the parents' (half, within era-conversion rounding) and nothing with no home; a fixed tariff runs at 0.95 of it, moving country ends the tariff at factor 1 with no exit fee charged in the new country, and after the term the standard price stands with no exit fee either, so the deal is a factor on the real bill and dies with the move` };
+    });
+    probe('bnpl-split-latefee-settled', country, 2025, () => {
+      const { S, basket } = adult37(country);
+      hireAtMultiple(S, 10);
+      const amt = Math.round(basket * 2);
+      const q = econ.bnplQuote(S, amt);
+      const old = adult37(country).S;
+      hireAtMultiple(old, 10); old.year = 1990;
+      const qOld = econ.bnplQuote(old, amt);
+      const many = adult37(country).S;
+      hireAtMultiple(many, 10);
+      many.bnplPlans = [1, 2, 3, 4, 5].map(i => ({ id: 'plan_' + i }));
+      const qMany = econ.bnplQuote(many, amt);
+      return { pass: q.ok && q.months >= 3 && q.months <= 24
+          && q.markup >= 1 && q.markup <= 1.25
+          && q.totalLocal === Math.round(amt * q.markup)
+          && Math.abs(q.splitLocal * q.months - q.totalLocal) <= q.months
+          && q.lateFeeLocal >= Math.round(q.splitLocal * 0.10)
+          && q.lateFeeLocal <= Math.max(Math.round(q.splitLocal * 0.10),
+            Math.round(basket * 0.1))
+          && !qOld.ok && qOld.availableFrom > 1990 && !qMany.ok,
+        value: q.totalLocal,
+        detail: `${q.providerName} on a cash price of ${amt}: ${q.months} splits of about ${q.splitLocal}, ${q.totalLocal} in all at a modelled markup of ${q.markup}, the splits adding back to the total within rounding, a missed split adding a ${q.lateFeeLocal} late fee at a tenth of the split or the modelled floor; the same quote in 1990 refuses before the provider existed (modelled from ${q.availableFrom}) and a sixth standing plan refuses, so hire-purchase credit is capped, dated and priced in the open` };
+    });
+    probe('pawn-ticket-redeem-settled', country, 2025, () => {
+      const { S, basket } = adult37(country);
+      const val = Math.round(basket * 4);
+      S.inventory = [{ id: 'inv_probe', name: 'Probe watch',
+        catalogId: 'none', valueLocal: val }];
+      const q = econ.pawnQuote(S, 'inv_probe');
+      const c0 = S.money.cash;
+      const pawned = econ.pawnItem(S, 'inv_probe');
+      const loanIn = S.money.cash - c0;
+      S.month = 3;
+      const due = econ.pawnRedeemDue(S, pawned.ticket);
+      const c1 = S.money.cash;
+      const redeemed = econ.redeemPawn(S, pawned.ticket.id);
+      const expired = adult37(country).S;
+      expired.inventory = [{ id: 'inv_probe', name: 'Probe watch',
+        catalogId: 'none', valueLocal: val }];
+      const pawned2 = econ.pawnItem(expired, 'inv_probe');
+      expired.month = 6;
+      econ.tickPawnMonth(expired);
+      const late = econ.redeemPawn(expired, pawned2.ticket.id);
+      return { pass: q.ok && q.loanLocal === Math.floor(val * 0.5)
+          && q.monthlyInterestLocal
+            === Math.max(1, Math.round(q.loanLocal * 0.03))
+          && q.termMonths === 3
+          && q.redeemAtTermLocal
+            === q.loanLocal + q.monthlyInterestLocal * 3
+          && pawned.ok && loanIn === q.loanLocal
+          && due.monthsHeld === 2
+          && due.dueLocal === q.loanLocal + q.monthlyInterestLocal * 2
+          && redeemed.ok && redeemed.chargedLocal === due.dueLocal
+          && c1 - S.money.cash === due.dueLocal
+          && S.inventory.length === 1
+          && expired.money.pawnTickets.length === 0 && !late.ok
+          && expired.inventory.length === 0,
+        value: q.loanLocal,
+        detail: `a watch worth ${val} pawns for ${q.loanLocal}, half its value exact, interest ${q.monthlyInterestLocal} a month over a 3-month ticket; redeeming after two months charges the loan plus two months of interest exact and the watch comes back, while a ticket left past its date is sold by the shop and nothing more is owed, so the enforcement is the item, never a growing debt` };
+    });
+    probe('arranged-overdraft-charge-settled', country, 2025, () => {
+      const { S, basket } = adult37(country);
+      hireAtMultiple(S, 10);
+      S.money.creditScore = 800;
+      const q = econ.arrangedOverdraftQuote(S);
+      const arranged = econ.arrangeOverdraft(S);
+      const limit = S.money.arrangedOverdraft?.limitLocal || 0;
+      const inside = econ.overdraftChargeFor(S, Math.round(limit / 2));
+      const past = econ.overdraftChargeFor(S, limit + Math.round(basket));
+      const poor = adult37(country).S;
+      poor.money.creditScore = 400;
+      const qPoor = econ.arrangedOverdraftQuote(poor);
+      return { pass: q.ok && q.share === 1 && limit === q.limitLocal
+          && limit > 0 && limit <= q.income
+          && arranged.ok
+          && q.unarrangedRate > q.annualRate
+          && inside.unarranged === 0 && inside.fee === 0
+          && inside.interest === inside.arrangedInterest
+          && inside.arrangedInterest
+            === Math.round(inside.arrangedUsed * q.annualRate / 12)
+          && past.arrangedUsed === limit
+          && past.unarranged === Math.round(basket)
+          && past.fee === q.unarrangedFeeLocal
+          && past.interest
+            === past.arrangedInterest + past.unarrangedInterest
+          && !qPoor.ok && qPoor.limitLocal === 0,
+        value: limit,
+        detail: `a score of 800 on pay of ${q.income} a month agrees an overdraft of ${limit} at ${(q.annualRate * 100).toFixed(1)}%/yr on the part used; half the limit overdrawn charges arranged interest only with no fee, a basket past the limit splits into the arranged part at the agreed rate and the rest unarranged at ${(q.unarrangedRate * 100).toFixed(1)}%/yr plus the ${past.fee} monthly fee, and a score of 400 with no pay agrees nothing, so the credit file prices the agreement and the fee only bites past it` };
+    });
+    probe('collections-consolidate-once-settled', country, 2025, () => {
+      const { S, basket } = adult37(country);
+      S.money.creditScore = 600;
+      const a = Math.round(basket * 3), b = Math.round(basket * 2);
+      S.money.loans = [
+        { id: 'l1', label: 'Collections repayment plan',
+          purpose: 'overdraft_collections', inCollections: true,
+          balance: a, monthlyPayment: Math.ceil(a / 60),
+          remainingMonths: 60, annualRate: 0, country },
+        { id: 'l2', label: 'Collections repayment plan',
+          inCollections: true, balance: b,
+          monthlyPayment: Math.ceil(b / 60), remainingMonths: 60,
+          annualRate: 0, country },
+        { id: 'l3', label: 'Other debt', balance: Math.round(basket),
+          monthlyPayment: 10, remainingMonths: 12, country },
+      ];
+      const q = collectionsDebt.collectionsPlanQuote(S, 0);
+      const keeper = collectionsDebt.consolidateOverdraftCollectionsPlans(S);
+      const score0 = S.money.creditScore;
+      const closed1 = collectionsDebt.closeCollectionsDebt(S, keeper);
+      const closed2 = collectionsDebt.closeCollectionsDebt(S, keeper);
+      return { pass: q.duplicates === 2 && q.balance === a + b
+          && q.creditHit === 0 && q.remainingMonths >= 1
+          && q.remainingMonths <= 60
+          && q.monthlyPayment
+            === Math.max(1, Math.ceil(q.balance / q.remainingMonths))
+          && keeper && keeper.balance === a + b
+          && keeper.monthlyPayment === q.monthlyPayment
+          && S.money.loans.length === 2
+          && S.money.loans.some(l => l.id === 'l3')
+          && closed1 === true && closed2 === false
+          && S.money.creditScore - score0 === 10,
+        value: q.balance,
+        detail: `two duplicate collections plans of ${a} and ${b} fold into one plan of ${q.balance} at ${q.monthlyPayment} a month over ${q.remainingMonths} months, the total owed unchanged, no second credit hit, and an unrelated debt left standing; clearing the folded debt gains ten score points once and a second clearing is refused, so enforcement is one debt, paid once, cleared once` };
+    });
+    probe('junior-account-lock-settled', country, 2025, () => {
+      const { S } = adult37(country);
+      const id = kid37(S, country, 10);
+      const q = youth37.juniorQuote(S, id);
+      const opened = youth37.openJunior(S, id);
+      const c0 = S.money.cash;
+      const dep = youth37.depositJunior(S, id, q.capLocal * 2);
+      const charged = c0 - S.money.cash;
+      const early = youth37.withdrawJunior(S, id);
+      const overCap = youth37.depositJunior(S, id, 1000);
+      S.people[id].age = 18;
+      const c1 = S.money.cash;
+      const paidOut = youth37.withdrawJunior(S, id);
+      return { pass: q.ok && q.capLocal > 0 && opened.ok
+          && dep.ok && dep.depositLocal === q.capLocal
+          && dep.chargedLocal === q.capLocal && charged === q.capLocal
+          && dep.balanceLocal === q.seedLocal + q.capLocal + dep.matchLocal
+          && dep.matchLocal >= 0
+          && dep.matchLocal <= Math.round(q.matchOnLocal * q.matchPct)
+          && !early.ok && !overCap.ok
+          && paidOut.ok && paidOut.paidLocal === dep.balanceLocal
+          && S.money.cash === c1,
+        value: q.capLocal,
+        detail: `a ${q.label} for a 10-year-old: paying in twice the ${q.capLocal} yearly cap puts exactly the cap in, charged exact,${q.seedLocal > 0 ? ` on a government opening payment of ${q.seedLocal},` : ''}${dep.matchLocal > 0 ? ` with a matched grant of ${dep.matchLocal},` : ''} and the balance is ${dep.balanceLocal}; taking it out at 10 refuses, paying past the cap refuses, and at 18 the whole balance pays out to the child, not back to the parent's cash, so the wraparound savings are the child's, locked and capped` };
+    });
+    probe('boarding-bursary-term-settled', country, 2025, () => {
+      const { S, basket } = adult37(country);
+      hireAtMultiple(S, 10);
+      const id = kid37(S, country, 12);
+      const q = youth37.boardingQuote(S, id);
+      if (!q.ok) return { pass: false, value: null,
+        detail: `boarding refused: ${q.words}` };
+      const poor = adult37(country).S;
+      poor.money.cash = Math.round(basket * 0.1);
+      kid37(poor, country, 12);
+      const qPoor = youth37.boardingQuote(poor, id);
+      const c0 = S.money.cash;
+      const started = youth37.startBoarding(S, id);
+      const again = youth37.boardingQuote(S, id);
+      const feeIdentity = x => x.termLocal === x.feeLocal + x.exeatLocal
+        && x.feeLocal >= Math.round(x.listLocal * 0.10) - 1
+        && x.feeLocal <= x.listLocal;
+      return { pass: feeIdentity(q) && qPoor.ok && feeIdentity(qPoor)
+          && qPoor.bursaryPct > q.bursaryPct
+          && qPoor.feeLocal < q.feeLocal
+          && started.ok && started.chargedLocal === q.termLocal
+          && c0 - S.money.cash === q.termLocal && !again.ok,
+        value: q.termLocal,
+        detail: `a boarding place lists at ${q.listLocal} a term plus ${q.exeatLocal} of exeat travel; on a full wage the bursary is ${Math.round(q.bursaryPct * 100)}% and the term is ${q.termLocal} in all, charged exact on starting and never quoted twice, while a household with no wage and a tenth of a basket in cash gets a ${Math.round(qPoor.bursaryPct * 100)}% means-tested bursary and a fee of ${qPoor.feeLocal}, floored at a tenth of list, so the school wraparound tapers by means and the parts add back to the term` };
+    });
+    probe('student-halls-term-settled', country, 2025, () => {
+      const { S, basket } = adult37(country, 20);
+      hireAtMultiple(S, 10);
+      S.education.university = { id: 'probe_uni', name: 'Probe University',
+        country, majorId: 'business', majorLabel: 'Business',
+        yearInProgram: 1, totalYears: 3, annualTuition: 0,
+        scholarshipPct: 0, elapsedMonths: 0 };
+      const q = flatshare37.flatshareQuote(S, 'halls', 'single');
+      const notStudent = adult37(country, 20).S;
+      hireAtMultiple(notStudent, 10);
+      const qNot = flatshare37.flatshareQuote(notStudent, 'halls', 'single');
+      if (!q.ok) return { pass: !qNot.ok && q.lock.length > 0,
+        value: 0,
+        detail: `no student halls are modelled here, so an enrolled student and a non-student alike refuse free, named rather than invented (modelled)` };
+      const c0 = S.money.cash;
+      const joined = flatshare37.joinFlatshare(S, 'halls', 'single');
+      return { pass: q.minTermMonths === 9 && q.depositWeeks <= 4
+          && q.totalShareLocal === q.rentShareLocal + q.billsShareLocal
+          && q.liability === 'several'
+          && !qNot.ok && joined.ok
+          && c0 - S.money.cash === q.dueNowLocal
+          && S.housing.monthlyRent === q.totalShareLocal,
+        value: q.totalShareLocal,
+        detail: `student halls for an enrolled 20-year-old: ${q.totalShareLocal} a month with bills inside the one payment (rent ${q.rentShareLocal} plus bills ${q.billsShareLocal}), a deposit of ${q.depositLocal} at ${q.depositWeeks} weeks capped at four, a 9-month term minimum and several liability; joining charges the ${q.dueNowLocal} due now exact, and the same room refuses a non-student, so student housing is gated to students and priced as one share` };
+    });
+    probe('prepaid-funeral-plan-settled', country, 2025, () => {
+      const { S } = adult37(country, 60);
+      const q = funeral37.prepaidPlanQuote(S, 'burial', 'standard', 36);
+      if (!q.ok) return { pass: false, value: null,
+        detail: `prepaid plan refused: ${q.lock}` };
+      const c0 = S.money.cash;
+      const bought = funeral37.buyPrepaidFuneralPlan(S, 'burial',
+        'standard', 36);
+      const charged = c0 - S.money.cash;
+      const second = funeral37.prepaidPlanQuote(S, 'burial', 'standard', 36);
+      const cq = funeral37.cancelPrepaidPlanQuote(S);
+      const c1 = S.money.cash;
+      const cancelled = funeral37.cancelPrepaidFuneralPlan(S);
+      const cancelledAgain = funeral37.cancelPrepaidFuneralPlan(S);
+      return { pass: q.months === 36
+          && q.instalment === Math.ceil(q.planPrice / 36)
+          && q.firstCharge === q.instalment
+          && q.lockedAmount === Math.round(q.planPrice * q.lockedShare)
+          && q.lockedShare >= 0.5 && q.lockedShare <= 1
+          && bought.ok && charged === q.firstCharge && !second.ok
+          && cq.ok && cq.paid === q.firstCharge
+          && cq.refund + cq.kept === cq.paid
+          && cq.refund === Math.round(cq.paid * 0.9)
+          && cancelled.ok && S.money.cash - c1 === cq.refund
+          && !cancelledAgain.ok,
+        value: q.planPrice,
+        detail: `a prepaid burial plan at today's modelled price of ${q.planPrice}: ${q.instalment} a month over 36 months, the first instalment charged exact, ${q.lockedAmount} of the price locked and a second plan refused while one stands; cancelling returns ${cq.refund} of the ${cq.paid} paid, nine tenths exact, the kept ${cq.kept} named, and a second cancel refuses, so burial admin is priced once and refunded by its stated share` };
+    });
+    probe('bereavement-leave-once-settled', country, 2025, () => {
+      const { S, basket } = adult37(country);
+      hireAtMultiple(S, 10);
+      const fid = S.relations.fatherId;
+      const mid = S.relations.motherId;
+      if (!fid || !S.people[fid]) return { pass: false, value: null,
+        detail: 'no father on the record to bereave' };
+      const aliveQ = funeral37.bereavementLeaveQuote(S, mid);
+      S.people[fid].alive = false;
+      const q = funeral37.bereavementLeaveQuote(S, fid);
+      const c0 = S.money.cash;
+      const claimed = funeral37.claimBereavementLeave(S, fid);
+      const claimedAgain = funeral37.claimBereavementLeave(S, fid);
+      const qAfter = funeral37.bereavementLeaveQuote(S, fid);
+      const jobless = adult37(country).S;
+      jobless.people[jobless.relations.fatherId].alive = false;
+      const qJobless = funeral37.bereavementLeaveQuote(jobless,
+        jobless.relations.fatherId);
+      return { pass: !aliveQ.ok && q.ok && q.days >= 1 && q.days <= 10
+          && q.paid === true && claimed.ok && S.money.cash === c0
+          && !claimedAgain.ok && !qAfter.ok
+          && qJobless.ok && qJobless.paid === false
+          && qJobless.days === q.days,
+        value: q.days,
+        detail: `bereavement leave after a father's death is ${q.days} days here (modelled), paid beside a wage with no cash taken, granted once and refused a second time for the same death, refused while a parent still lives, and the same ${qJobless.days} days unpaid with no employer, so the leave follows the death and the job, never a repeatable claim` };
     });
   }
   return probes;

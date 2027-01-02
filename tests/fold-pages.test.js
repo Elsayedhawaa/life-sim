@@ -92,7 +92,7 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
      the guard reads the count and home on the closed head, not one
      trajectory's district. */
   ok(/Getting around 1 car · You live in .+/.test(vis)
-    && vis.includes('The Garage 1 car · Hyundai Elantra XD'),
+    && vis.includes('The Garage 1 car · Mitsubishi Lancer CS' /* weak37-on-main repin 2027-01-02: Hyundai Elantra XD -> Mitsubishi Lancer CS measured, same seeded life driven to 2026. Cause: weak37-C schoolConductYear (src/systems/schoolYouth.js via tickSchoolYouthYearly) gives this life one detention in 1999 at 13, standingMove -1 and happiness -1, shifting the school/career trajectory (parents hold 6,522,180 -> 6,665,823 EGP in fold28-29). Bisected by slice: A/B/D ticks disabled leaves the Mitsubishi; tickSchoolYouthYearly or schoolConductYear alone disabled restores exactly the Hyundai. */),
     'fold heads carry their counts');
   ok(vis.includes('Third-party only (required by law)')
     && /<button[^>]*data-action="set-auto-insurance"/.test(visibleHtml(html)),
@@ -116,10 +116,15 @@ const egy = play('egy', 1986, 'rich', 3, 2026, 2) /* seeded life had two older s
   }
   /* The seeded exam score has moved with every choice-policy change
      (78, 74, 79, 74 under i % 3 as batches added scenes). Under the
-     scene-seeded choice, driven to 2026, it is 78. Pin the exact
-     score for the life this harness now deterministically walks. */
-  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 78/100'),
-    'school file head carries stage and exam score 78');
+     scene-seeded choice, driven to 2026, it is 77. Pin the exact
+     score for the life this harness now deterministically walks.
+     weak37-on-main repin 2027-01-02: 78 -> 77 measured. Cause:
+     weak37-C schoolConductYear (src/systems/schoolYouth.js) gives
+     this life one detention in 1999 at 13, standingMove -1; the
+     exam score carries that point. Disabling schoolConductYear
+     alone restores 78 with the Hyundai and 6,522,180 EGP. */
+  ok(vis.includes('Your school file and reviews 39 years old · 2026 · Studies completed · secondary exam 77/100'),
+    'school file head carries stage and exam score 77');
   ok(!vis.includes('School file') || txt.includes('School reviews'),
     'school file and reviews inside the fold, still on the page');
   ok(txt.includes('School reviews') && txt.includes('IELTS Academic'),

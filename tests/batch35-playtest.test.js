@@ -242,7 +242,13 @@ const BLOCK = { typeId: 'apartment_building', floors: 2, flatsPerFloor: 2,
       for (const [name, fn] of pages(S)) {
         const txt = strip(fn());
         assert.ok(!/\bundefined\b|\bNaN\b|Infinity|\[object/.test(txt), `${c} ${name} clean tokens`);
-        assert.ok(!/\)\)|\b1 (months|years|bathrooms|bedrooms|rooms|days|guests|flats|homes|items|times|nights)\b/.test(txt),
+        /* weak37-on-main repin 2027-01-02: the singular-count guard
+           gains a decimal guard. Weak37-A renders the home-retrofit
+           payback on myhome ("takes about 8.1 years to come back"),
+           and \b1 years matched the ".1" of a correct decimal. A
+           whole "1 years" still fails; homeRetrofit now also prints
+           "1 year" when the payback is exactly one. */
+        assert.ok(!/\)\)|(?<![\d.])1 (months|years|bathrooms|bedrooms|rooms|days|guests|flats|homes|items|times|nights)\b/.test(txt),
           `${c} ${name} no nested brackets, singular counts`);
       }
       S.activeScene = scene; S.sceneQueue = queue;
