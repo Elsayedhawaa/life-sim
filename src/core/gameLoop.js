@@ -75,6 +75,7 @@ import { tickEquityOwnership } from '../systems/equityOwnership.js'; /* Weak33-D
 import { tickVehiclesCommute } from '../systems/vehiclesCommute.js'; /* Weak34-B */
 import { tickRetireAbroadAfterSettlement } from '../systems/retirementAbroad.js'; /* Weak35-B */
 import { tickPropertyChainAfterSettlement } from '../systems/propertyChain.js'; /* Weak36-D */
+import { tickSchoolYouthYearly } from '../systems/schoolYouth.js'; /* Weak37-C */
 import { getCurrentChapter, noteChapterChange, ambitionStatus, noteAmbitionOutcome, careerRankPct } from '../systems/storyLibrary.js';
 import { tickMegaSystemsMonthly, tickLegalCases } from '../systems/completeLifeSystems.js';
 import { advancePropertyDevelopment } from '../systems/propertyDev.js';
@@ -872,6 +873,7 @@ export function advanceSingleTurn(S) {
     tickHealthAndMortalityYearly(S);
     tickFamilyFortuneYearly(S); /* v2.21 — childhood years also revalue the fortune and fund the trust */
     settleChildAllowanceYear(S); // v2.7: named pocket money from parents (ages 6–17)
+    tickSchoolYouthYearly(S); /* Weak37-C: teen pay, club terms, homework and conduct on the yearly childhood turn, beside pocket money */
     tickProSportYear(S); /* Weak31-C: academy year settles on the yearly childhood turn */
     tickJail(S, 12); /* weak23-D: a minor's sentence serves inside childhood, not at 18 */
     tickLegalRecord(S);

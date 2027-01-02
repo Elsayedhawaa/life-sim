@@ -37,7 +37,12 @@ export function utilityExtraQuote(S, kind = 'spike') {
   if (['homeless', 'street', 'none'].includes(String(S.housing?.mode || ''))) return 0;
   const basket = getCountry(S.country).monthlyBasket2026.utilities || 0;
   const share = S.housing?.mode === 'parents' ? 0.5 : 1;
-  const mult = kind === 'cooling' ? 0.8 : 1;
+  /* Weak37-A: a smart meter bills from actual readings, so an
+     estimated catch-up month is about 30% smaller (modelled). Plain
+     state read — householdAdmin.js imports this module, not reverse. */
+  const smart = S.householdAdmin?.meter?.kind === 'smart'
+    && S.householdAdmin.meter.country === S.country;
+  const mult = (kind === 'cooling' ? 0.8 : 1) * (smart ? 0.7 : 1);
   return Math.max(0, Math.round(eraLocalCost(basket * share * mult, S.country, S.year)));
 }
 
@@ -82,6 +87,11 @@ export function payUtilityArrears(S) {
    can pay it. Returns the amount taken (the settlement books it).
    Two missed months in a row disconnect; clearing reconnects. */
 export function tickUtilityArrearsMonthly(S, canPay) {
+  /* Weak37-A: while a prepayment meter is active its debt recovery
+     (householdAdmin tick) collects the arrears; the plan here stands
+     down so the same arrears are never collected twice. */
+  if (S.householdAdmin?.meter?.kind === 'prepay'
+      && S.householdAdmin.meter.country === S.country) return 0;
   const a = S.utilityAccount;
   if (!a || !(Number(a.arrearsLocal) > 0)) return 0;
   ensureUtilityAccount(S);
@@ -189,6 +199,10 @@ export function energyBaseMonthlyLocal(S) {
 export function energyTariffExitFeeLocal(S) {
   const t = energyTariffOf(S);
   if (!t || t.kind !== 'fixed') return 0;
+  /* Weak37-E: a tariff ended by moving country (the factor and
+     the line above both read it so) cannot still charge an exit
+     fee in the new country, priced off the new country's bill. */
+  if (t.country && t.country !== S.country) return 0;
   if (tariffMonthIndex(S) >= Number(t.endsMonthIndex || 0)) return 0;
   return Math.round(energyBaseMonthlyLocal(S) * 0.5);
 }

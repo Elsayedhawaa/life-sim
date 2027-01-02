@@ -41,6 +41,7 @@ import { settleProSportMonth, proSportFullTime } from './proSport.js'; /* Weak31
 import { enforcementLoadingFactor } from './drivingEnforcement.js'; /* Weak32-D */
 import { registerConsumerPurchase, accountsFrozen } from './consumerRights.js';
 import { tickDebtReliefMonth } from './debtReliefTravel.js';
+import { tickCreditEnforcementMonth, breathingActive, breathingCoversLoan, recordCreditEntry, attachmentQuote, returnedPaymentFeeLocal, bnplReportingQuote, convertEnforcementFees } from './creditEnforcement.js'; /* Weak37-B */
 /* Weak17-D: reputation decay, sponsor pause and the council
    allowance read the one civic owner. */
 import { adjustReputation, tickReputationMonthly, sponsorsPaused, officeAllowanceDue, officePensionDue, officeLevelOf, officeLevelIdOf, ensureCreatorPaper, sponsorWithholdReason, tickSponsorContract } from './civicLife.js';
@@ -112,10 +113,12 @@ import { vcPayPlan, applyVcPayPlan, vcReplacesBasketTransport } from './vehicles
 import { carUsable } from './carBreakdowns.js';
 import { isInJail } from './jail.js';
 import { tickUtilityArrearsMonthly, energyTariffFactor } from './utilityBills.js';
+import { householdAdminUtilitiesFactor, tickHouseholdAdminMonthly } from './householdAdmin.js';
 import { stampDutyQuote, capitalGainsQuote, settleCapitalGain, recordSelfTaxMonth, tickSelfTax } from './taxDepth.js'; /* Weak29-A */
 import { ensureTenure, tenureServiceMonth, tickTenureAfterSettlement, mortgageLeaseQuote } from './propertyTenure.js'; /* Weak30-D */
 import { tickHomeLeisureAfterSettlement } from './homeLeisure.js'; /* Weak32-A */
 import { tickYouthPathwaysAfterSettlement } from './youthPathways.js'; /* Weak33-A */
+import { tickSchoolYouthAfterSettlement, hasChildminder } from './schoolYouth.js'; /* Weak37-C */
 import { tickHomeRetrofitAfterSettlement } from './homeRetrofit.js'; /* Weak33-C */
 import { tickNomadSecondHomeAfterSettlement } from './nomadSecondHome.js'; /* Weak34-D */
 import { tickLuxuryAfterSettlement } from './luxuryOwnership.js'; /* Weak35-A */
@@ -190,7 +193,7 @@ export function livingBasketParts(S, mode) {
   /* Weak29-B: the chosen energy tariff is a modelled factor on the
      utilities part of the real basket bill (1 with no deal, so old
      saves do not move). The saving can never exceed the bill. */
-  const utilTariff2026 = util2026 * energyTariffFactor(S);
+  const utilTariff2026 = util2026 * energyTariffFactor(S) * householdAdminUtilitiesFactor(S); /* Weak37-A: prepay premium / water meter, 1 with no record */
   const commuteMode = S.career?.employed ? S.career?.job?.commute?.mode : null;
   const usableCarHere = (S.cars || []).some(car => car.moveDecision !== 'store'
     && (!car.country || car.country === S.country) && carUsable(S, car));
@@ -377,7 +380,7 @@ export function purchase(S, amountLocal, label, method = 'cash', opts = {}) {
     const afford = instalmentAffordability(S, firstSplit, totalFinanced - firstSplit);
     if (!afford.ok) return { ok: false, msg: afford.words };
     if (S.money.cash < firstSplit) return { ok: false, msg: `Need first split (${formatMoney(firstSplit, S.country)}).` };
-    walletMove(S, -firstSplit, `First ${bnpl.providerName} split: ${label}`, opts.category || 'lifestyle');
+    walletMove(S, -firstSplit, `First split, ${bnpl.providerName}: ${label}`, opts.category || 'lifestyle');
     const plan = {
       id: nextId(S, 'bnpl'),
       country: S.country,
@@ -1399,11 +1402,16 @@ export function creditIncomeLocal(S) {
    BNPL splits plus rent-to-own payments, one affordability read. */
 export function instalmentMonthlyLocal(S) {
   return Math.round((S.bnplPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.monthlyPay) || 0, p.country || S.country), 0)
-    + (S.money?.rentToOwnPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.monthlyPay) || 0, p.country || S.country), 0));
+    + (S.money?.rentToOwnPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.monthlyPay) || 0, p.country || S.country), 0)
+    /* Weak37-B: hire-purchase, guarantor, logbook and doorstep payments stack in the same read. */
+    + (S.money?.loans || []).filter(l => ['hire_purchase','guarantor_loan','logbook_loan','doorstep_loan'].includes(l.purpose))
+      .reduce((n, l) => n + householdAmount(S, Number(l.monthlyPayment) || 0, l.country || S.country), 0));
 }
 export function instalmentBalanceLocal(S) {
   return Math.round((S.bnplPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.balanceRemaining) || 0, p.country || S.country), 0)
-    + (S.money?.rentToOwnPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.balanceRemaining) || 0, p.country || S.country), 0));
+    + (S.money?.rentToOwnPlans || []).reduce((n, p) => n + householdAmount(S, Number(p.balanceRemaining) || 0, p.country || S.country), 0)
+    + (S.money?.loans || []).filter(l => ['hire_purchase','guarantor_loan','logbook_loan','doorstep_loan'].includes(l.purpose))
+      .reduce((n, l) => n + householdAmount(S, Number(l.balance) || 0, l.country || S.country), 0));
 }
 /* No stacking farm: new instalments must fit inside a modelled 25%
    of monthly income, unless cash in hand could pay every instalment
@@ -1581,6 +1589,7 @@ export function pawnQuote(S, invId) {
   const base = { modelled: true, ok: false };
   if (!inv) return { ...base, words: 'That item is not in your possessions.' };
   if (inv.rtoPlanId) return { ...base, words: `${inv.name} is not yours yet. It belongs to the rent-to-own shop until the last payment, so it cannot be pawned.` };
+  if (inv.hpPlanId) return { ...base, words: `${inv.name} is not yours yet. The hire-purchase seller owns it until the final payment, so it cannot be pawned.` }; /* Weak37-B */
   const cat = SHOP_MEGA_CATALOG.find(i => i.id === inv.catalogId);
   if (cat && (cat.consumable || cat.subcat === 'consumables')) return { ...base, words: `${inv.name} is used up, not pawned. A pawn shop lends against things it can sell.` };
   if (S.player.age < 18) return { ...base, words: 'A pawn shop lends to adults only.' };
@@ -1740,7 +1749,7 @@ function payDebtWarningTarget(st,key,which){
  walletMove(st,-household,`Paid ${which==='full'?'in full':'the missed payments'}: ${t.name}`,'debt');
  const rec=t.rec;
  if(t.kind==='loan'){rec.balance=Math.max(0,Math.round(rec.balance-native));rec.missedMonths=0;
-  if(rec.balance<=0){st.money.loans=st.money.loans.filter(l=>l!==rec);if(rec.inCollections)closeCollectionsDebt(st,rec,{journal:false});else{recordRepaidLoan(st,rec);adjustCreditScore(st,10);}}}
+  if(rec.balance<=0&&!convertEnforcementFees(rec)){st.money.loans=st.money.loans.filter(l=>l!==rec);if(rec.inCollections)closeCollectionsDebt(st,rec,{journal:false});else{recordRepaidLoan(st,rec);adjustCreditScore(st,10);}}}
  else if(t.kind==='card'){applyCardPayment(rec,native);rec.missedMonths=0;
   if(rec.balance<=0)adjustCreditScore(st,8);}
  else if(t.kind==='bnpl'){rec.balanceRemaining=Math.max(0,Math.round(rec.balanceRemaining-native));rec.missedMonths=0;
@@ -2315,6 +2324,12 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     const paid = tickUtilityArrearsMonthly(S, amt => avail() >= amt);
     if (paid > 0) { summary.living += paid; d -= paid; }
   }
+  /* Weak37-A household admin: storage month, stale-record friction,
+     prepayment recovery, TV-licence enforcement. No record, no-op. */
+  {
+    const paid = tickHouseholdAdminMonthly(S, amt => avail() >= amt);
+    if (paid > 0) { summary.living += paid; d -= paid; }
+  }
   /* v325 — car insurance bills per car from the cover tier and the
      car's real value. Own bucket + own recap line. */
   /* Weak31-A: motor takaful rides the comprehensive tier (law and
@@ -2455,6 +2470,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
   /* BNPL splits — same missed-payment chain as every other debt (D14) */
   const activeBnpl = [];
   for (const plan of S.bnplPlans) {
+    if (breathingActive(S)) { activeBnpl.push(plan); continue; } /* Weak37-B: pause freezes splits, fees and misses */
     if (plan.balanceRemaining == null) plan.balanceRemaining = Math.round(plan.monthlyPay * plan.monthsLeft);
     if (plan.missedMonths == null) plan.missedMonths = 0;
     if(plan.balanceRemaining<=0)continue;
@@ -2469,7 +2485,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       plan.monthsLeft -= 1;
       plan.missedMonths = 0;
       if(plan.balanceRemaining>0){plan.monthsLeft=Math.max(1,plan.monthsLeft);activeBnpl.push(plan);}
-      else if (!plan.everMissed) { adjustCreditScore(S, 4); recordJournal(S, `${plan.label} is paid off, every split on time. Your credit score rose 4 points (modelled).`, 'money'); }
+      else if (!plan.everMissed) { adjustCreditScore(S, 4); if (bnplReportingQuote(S).reporting) recordCreditEntry(S, { kind: 'settled', label: `${plan.label} paid clean`, amountLocal: 0, country: planCountry, scoreDelta: 4, refId: plan.id }); recordJournal(S, `${plan.label} is paid off, every split on time. Your credit score rose 4 points (modelled).`, 'money'); }
     } else {
       plan.missedMonths += 1;
       plan.everMissed = true;
@@ -2477,6 +2493,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
       plan.balanceRemaining = Math.round(plan.balanceRemaining + fee);
       recordLedgerEntry(S, householdAmount(S, fee, planCountry), `Late fee on ${plan.label} (miss ${plan.missedMonths})`, 'debt', 'bnpl', householdAmount(S, plan.balanceRemaining, planCountry));
       adjustCreditScore(S, -12);
+      if (bnplReportingQuote(S).reporting) recordCreditEntry(S, { kind: 'missed', label: `${plan.label} split missed`, amountLocal: plan.balanceRemaining, country: planCountry, scoreDelta: -12, refId: plan.id }); /* Weak37-B */
       if (plan.missedMonths === 2) {
         debtMissedWarning(S, `missed_bnpl_${plan.id}`, `Second Missed BNPL Split, ${plan.label}`,
           `You have missed two ${plan.label} splits. One more and the plan is cancelled and the balance sent to collections as a loan.`);
@@ -2501,6 +2518,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
     const keepRto = [];
     for (const plan of (S.money.rentToOwnPlans || [])) {
       if (!(plan.balanceRemaining > 0)) continue;
+      if (breathingActive(S)) { keepRto.push(plan); continue; } /* Weak37-B */
       const planCountry = stampRecordCountry(S, plan);
       const due = Math.min(plan.balanceRemaining, plan.monthlyPay);
       const dueHousehold = householdAmount(S, due, planCountry);
@@ -2559,7 +2577,8 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         recordJournal(S, `${cc.name} raised your credit limit from ${formatMoney(was, cardCountry0)} to ${formatMoney(target, cardCountry0)} at its yearly review, on your income, age and payment record.`, 'money');
       }
     }
-    if (cc.balance > 0) {
+    if (cc.balance > 0 && breathingActive(S)) { /* Weak37-B: interest, minimum and misses frozen */ }
+    else if (cc.balance > 0) {
       if ((Number(cc.transferBalance) || 0) > cc.balance) cc.transferBalance = cc.balance;
       const cardCountry = stampRecordCountry(S, cc);
       const interest = cardMonthlyInterest(S, cc); /* Weak29-D: promo part at promo rate */
@@ -2585,6 +2604,7 @@ function settleRecurringHouseholdItems(S, summary, netDeltaAtEntry) {
         cc.balance = Math.round(cc.balance + fee);
         recordLedgerEntry(S, householdAmount(S, fee, cardCountry), `Late fee on ${cc.name} (miss ${cc.missedMonths})`, 'debt', 'card', householdAmount(S, cc.balance, cardCountry));
         adjustCreditScore(S, -15);
+        recordCreditEntry(S, { kind: 'missed', label: `${cc.name} minimum missed`, amountLocal: cc.balance, country: cardCountry, scoreDelta: -15, refId: cc.id }); /* Weak37-B */
         if (cc.missedMonths === 2) {
           debtMissedWarning(S, `missed_card_${cc.id}`, `Second Missed Card Payment. ${cc.name}`,
             `You have missed two minimum payments on ${cc.name}. One more and the bank cuts your limit and raises your APR.`);
@@ -4248,6 +4268,10 @@ function settleHouseholdMonthRows(S) {
       continue;
     }
     if (settleFixedStudentLoanWriteoff(S, loan)) continue;
+    /* Weak37-B: breathing space freezes payment, interest, fees,
+       misses and enforcement on covered consumer debt. Student and
+       family-court debt keep their own owners above/beside this. */
+    if (breathingActive(S) && breathingCoversLoan(loan)) { remainingLoans.push(loan); continue; }
     /* The loan's balance and payment are its own country's money; household
        cash pays the converted amount, as the property instalment already does. */
     const loanCountry = stampRecordCountry(S, loan);
@@ -4256,7 +4280,9 @@ function settleHouseholdMonthRows(S) {
     const payHousehold = householdAmount(S, payAmt, loanCountry);
     if (loan.inCollections) {
       // In collections: frozen balance, no interest, still payable.
-      if (debtCanPay(S, netDelta, payHousehold)) {
+      /* Weak37-B: an attachment order deducts its exact quoted
+         figure from pay, even when cash could pay more. */
+      if (debtCanPay(S, netDelta, payHousehold) && !loan.attachmentOrder) {
         netDelta -= payHousehold;
         summary.debt += payHousehold;
         if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(payAmt,loanCountry,p.residenceCountry||S.country,S.year);}
@@ -4266,7 +4292,12 @@ function settleHouseholdMonthRows(S) {
            still buys. It used to stay at its opening figure for life. */
         loan.remainingMonths = loan.balance > 0 ? Math.max(1, Math.ceil(loan.balance / Math.max(1, Number(loan.monthlyPayment) || 1))) : 0;
         if (loan.balance <= 0) {
-          closeCollectionsDebt(S, loan);
+          /* Weak37-B: enforcement fees beside the balance become the
+             balance and stay owed; the debt ends only when both clear. */
+          if (convertEnforcementFees(loan)) {
+            recordJournal(S, `The collections balance on ${loan.label} cleared, but enforcement fees of ${formatMoney(loan.balance, loanCountry)} remain owed (modelled).`, 'money');
+            remainingLoans.push(loan);
+          } else closeCollectionsDebt(S, loan);
           continue;
         }
       } else {
@@ -4275,14 +4306,29 @@ function settleHouseholdMonthRows(S) {
            floor of one month's modest rent and food, and a year of it
            becomes a court order with a yearly credit hit. The balance
            stays frozen and payable; it never quietly expires. */
-        loan.collectionsMonths = (Number(loan.collectionsMonths) || 0) + 1;
-        /* Missed count is a streak signal, capped at a year; the true
-           duration lives in collectionsMonths. Uncapped it read as
-           hundreds of missed payments on one plan. */
-        loan.missedMonths = Math.min(12, (Number(loan.missedMonths) || 0) + 1);
+        const attachPreQ = loan.attachmentOrder ? attachmentQuote(S, loan.id) : null;
+        const attachPre = attachPreQ && attachPreQ.deductionLocal > 0
+          ? Math.min(payHousehold, attachPreQ.deductionLocal) : 0;
+        if (attachPre > 0) {
+          /* Paying by attachment: the enforcement clock and the
+             missed streak freeze while the deduction lands. */
+          loan.missedMonths = 0;
+        } else {
+          loan.collectionsMonths = (Number(loan.collectionsMonths) || 0) + 1;
+          /* Missed count is a streak signal, capped at a year; the true
+             duration lives in collectionsMonths. Uncapped it read as
+             hundreds of missed payments on one plan. */
+          loan.missedMonths = Math.min(12, (Number(loan.missedMonths) || 0) + 1);
+        }
         const floor = eraLocalCost((cObj.monthlyBasket2026.rentModest || 0) + (cObj.monthlyBasket2026.foodAdult || 0), S.country, S.year);
+        /* Weak37-B: an attachment of earnings order replaces the cash
+           garnish this month — one recovery route, never both. The
+           deduction is attachmentQuote's exact figure: cap and
+           protected floor read from the one owner. */
+        const attachHousehold = attachPre;
         const available = Math.max(0, (Number(S.money.cash) || 0) + (Number(S.money.savings) || 0) + netDelta - floor);
-        const garnishHousehold = Math.min(payHousehold, Math.floor(available));
+        const garnishHousehold = attachHousehold > 0 ? attachHousehold
+          : Math.min(payHousehold, Math.floor(available));
         if (garnishHousehold > 0) {
           const garnishAmt = Math.min(loan.balance, recordAmount(S, garnishHousehold, loanCountry));
           netDelta -= garnishHousehold;
@@ -4293,11 +4339,24 @@ function settleHouseholdMonthRows(S) {
           loan.balance = Math.max(0, Math.round(loan.balance - garnishAmt));
           loan.remainingMonths = loan.balance > 0 ? Math.max(1, Math.ceil(loan.balance / Math.max(1, Number(loan.monthlyPayment) || 1))) : 0;
           if (loan.balance <= 0) {
-            recordJournal(S, `Collectors garnished ${formatMoney(garnishHousehold, S.country)} toward ${loan.label}, leaving a protected floor of ${formatMoney(floor, S.country)}.`, 'money');
+            if (convertEnforcementFees(loan)) {
+              recordJournal(S, `The collections balance on ${loan.label} cleared, but enforcement fees of ${formatMoney(loan.balance, loanCountry)} remain owed (modelled).`, 'money');
+              remainingLoans.push(loan);
+              continue;
+            }
+            /* The clearing deduction names itself the last one, so it
+               is the episode's end on the record, not a fourth saying
+               of the monthly line above (weak37-on-main 2027-01-02). */
+            recordJournal(S, attachHousehold > 0 ? `Attachment of earnings took the last ${formatMoney(garnishHousehold, S.country)} from your pay toward ${loan.label} (modelled) and cleared it, protected floor ${formatMoney(floor, S.country)} kept whole and no cash garnish beside it.` : `Collectors garnished the last ${formatMoney(garnishHousehold, S.country)} toward ${loan.label} and cleared it, leaving a protected floor of ${formatMoney(floor, S.country)}.`, 'money');
             closeCollectionsDebt(S, loan);
             continue;
           }
-          recordJournal(S, `Collectors garnished ${formatMoney(garnishHousehold, S.country)} toward ${loan.label}, leaving a protected floor of ${formatMoney(floor, S.country)}. ${formatMoney(loan.balance, loanCountry)} is still owed in collections (${loan.collectionsMonths} month${loan.collectionsMonths === 1 ? '' : 's'} there).`, 'money');
+          /* Weak37-on-main landing fix 2027-01-02 (w386 repeat cap): an
+             attachment order deducts the same figure every month for
+             years; the deduction and the ledger keep running, but the
+             journal says it three times per loan, like the court-order
+             line below, not sixty. Same for a cash garnish. */
+          recordJournalCapped(S, (attachHousehold > 0 ? 'attachment_earnings_' : 'collectors_garnish_') + loan.id, [attachHousehold > 0 ? `Attachment of earnings took ${formatMoney(garnishHousehold, S.country)} from your pay toward ${loan.label} (modelled), protected floor ${formatMoney(floor, S.country)} kept whole. ${formatMoney(loan.balance, loanCountry)} is still owed in collections (${loan.collectionsMonths} month${loan.collectionsMonths === 1 ? '' : 's'} there).` : `Collectors garnished ${formatMoney(garnishHousehold, S.country)} toward ${loan.label}, leaving a protected floor of ${formatMoney(floor, S.country)}. ${formatMoney(loan.balance, loanCountry)} is still owed in collections (${loan.collectionsMonths} month${loan.collectionsMonths === 1 ? '' : 's'} there).`], 'money', 3);
         } else if (loan.collectionsMonths === 12 || loan.collectionsMonths % 12 === 0) {
           adjustCreditScore(S, -15);
           recordJournalCapped(S, 'collections_court_order', [`${loan.label} has been in collections for ${loan.collectionsMonths} months with ${formatMoney(loan.balance, loanCountry)} still owed. A court order now stands against you and your credit score fell again; collectors will garnish any cash above the protected floor of ${formatMoney(floor, S.country)}.`], 'money', 3); /* credit still falls yearly; the journal does not repeat it for decades */
@@ -4310,15 +4369,19 @@ function settleHouseholdMonthRows(S) {
     }
     if (!debtCanPay(S, netDelta, payHousehold)) {
       loan.missedMonths = (loan.missedMonths || 0) + 1;
-      const fee = Math.max(feeFloorLocal(S, loanCountry, 10), Math.round(payAmt * 0.05));
+      /* Weak37-B: a direct-debit returned payment fee is bounded at
+         the modelled cap, never the open-ended late fee. */
+      const fee = loan.directDebit ? returnedPaymentFeeLocal(S, loan)
+        : Math.max(feeFloorLocal(S, loanCountry, 10), Math.round(payAmt * 0.05));
       /* Weak9-C: a missed month still accrues interest. It used to
          capitalise only the late fee, so on a large balance missing
          was cheaper than the interest a paying month charges. The
          interest and the fee are separate ledger lines, one balance. */
       loan.balance = Math.round(loan.balance + scheduledInterest + fee);
       if (scheduledInterest > 0) recordLedgerEntry(S, householdAmount(S, scheduledInterest, loanCountry), `Interest on ${loan.label}`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
-      recordLedgerEntry(S, householdAmount(S, fee, loanCountry), `Late fee on ${loan.label} (miss ${loan.missedMonths})`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
+      recordLedgerEntry(S, householdAmount(S, fee, loanCountry), loan.directDebit ? `Returned payment fee on ${loan.label} (miss ${loan.missedMonths}, modelled cap)` : `Late fee on ${loan.label} (miss ${loan.missedMonths})`, 'debt', 'loan', householdAmount(S, loan.balance, loanCountry));
       adjustCreditScore(S, -12);
+      recordCreditEntry(S, { kind: 'missed', label: `${loan.label} payment missed`, amountLocal: loan.balance, country: loanCountry, scoreDelta: -12, refId: loan.id }); /* Weak37-B */
       if (loan.missedMonths === 2) {
         debtMissedWarning(S, `missed_loan_${loan.id}`, `Second Missed Payment, ${loan.label}`,
           `You have missed two payments on ${loan.label}. One more and the lender moves to bank taking it back / collections.`);
@@ -4340,6 +4403,7 @@ function settleHouseholdMonthRows(S) {
         }
         loan.inCollections = true;
         adjustCreditScore(S, -30);
+        recordCreditEntry(S, { kind: 'default', label: `${loan.label} sent to collections`, amountLocal: loan.balance, country: loanCountry, scoreDelta: -30, refId: loan.id }); /* Weak37-B */
         recordJournal(S, `${loan.label} was sent to collections after 3 missed payments. The balance is frozen, your credit score fell sharply, and collectors will pursue it.`, 'money');
       }
       remainingLoans.push(loan);
@@ -4348,6 +4412,7 @@ function settleHouseholdMonthRows(S) {
     netDelta -= payHousehold;
     summary.debt += payHousehold;
     loan.missedMonths = 0;
+    if (loan.directDebit) loan.lastDdTaken = { abs: S.year * 12 + S.month, amountLocal: payAmt, scheduledLocal: Number(loan.monthlyPayment) || payAmt }; /* Weak37-B */
     if(loan.creditorPersonId&&S.people[loan.creditorPersonId]){const p=S.people[loan.creditorPersonId];p.career??={};p.career.savingsLocal=(p.career.savingsLocal||0)+convertCurrency(payAmt,loanCountry,p.residenceCountry||S.country,S.year);}
     // Interest accrues on the PRE-payment balance for rate loans only.
     const interest = loan.flatMarkup ? 0 : Math.round(loan.balance * ((loan.annualRate || 0) / 12));
@@ -4366,6 +4431,7 @@ function settleHouseholdMonthRows(S) {
     } else {
       recordJournal(S, `Cleared loan in full: ${loan.label}.`, 'money');
       adjustCreditScore(S, 18);
+      recordCreditEntry(S, { kind: 'settled', label: `${loan.label} settled in full`, amountLocal: 0, country: loanCountry, scoreDelta: 18, refId: loan.id }); /* Weak37-B */
     }
   }
   S.money.loans = remainingLoans;
@@ -4520,6 +4586,7 @@ function settleHouseholdMonthRows(S) {
   tickTenureAfterSettlement(S, summary); /* Weak30-D: ground rent, levy instalments, arrears, review, lease warnings, noise */
   tickHomeLeisureAfterSettlement(S); /* Weak32-A: holiday-club maintenance, guest money, lodger rent, plot rent, leisure-home fees */
   tickYouthPathwaysAfterSettlement(S); /* Weak33-A: home education, boarding terms, gap/working-holiday/au pair months, junior growth and payout */
+  tickSchoolYouthAfterSettlement(S); /* Weak37-C: wraparound care, club terms, teen pay, September school-year effects and conduct */
   tickHomeRetrofitAfterSettlement(S); /* Weak33-C: retrofit savings capped under the bill, building work, enforcement, deposit penalties, licence warnings */
   tickNomadSecondHomeAfterSettlement(S); /* Weak34-D: nomad decision, stay living costs and tax-residence settlement, second-home standing lines */
   tickLuxuryAfterSettlement(S); /* Weak35-A: luxury upkeep, charter and prize income, drift, incidents, sales */
@@ -4779,6 +4846,9 @@ function settleHouseholdMonthRows(S) {
 
   /* Weak28-D: income payment order / discharge tick. */
   tickDebtReliefMonth(S);
+  /* Weak37-B: disputes, breathing end, enforcement ladder,
+     guarantor call, hire-purchase/logbook repossession. */
+  tickCreditEnforcementMonth(S);
 
   /* Recovery, the other half of the floor: with no standing hardship this
      month (not in the red, no arrears, no crowding, not going without),
@@ -4937,7 +5007,9 @@ export function childcareMonthlyCost(S) {
   });
   /* A paid nursery place for this year already bought this care: the
      monthly bill charged for it a second time. */
-  const kids = allKids.filter(id => S.people[id].nursery?.year !== S.year);
+  /* Weak37-C: a chosen childminder already buys this child's
+     care, exactly as a paid nursery place does. */
+  const kids = allKids.filter(id => S.people[id].nursery?.year !== S.year && !hasChildminder(S, id));
   const coveredKids = allKids.length - kids.length;
   if (!kids.length) return { total: 0, kids: 0, coveredKids, sourceNote };
   const per = childcareAnchorLocal(S.country, S.year);

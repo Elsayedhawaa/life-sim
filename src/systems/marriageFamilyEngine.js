@@ -3103,14 +3103,14 @@ export function enrollChildInProgram(S, childId, kind, progId) {
     return { ok: false, msg: `${ch.firstName} refused ${q.label} outright. At ${ch.age}, a club they will not attend is money thrown away, so nothing was charged.` };
   /* One term of the same club a year, and two clubs a year in all: a
      child's week is not six clubs deep, however the stats stack. */
-  const termsThisYear = (ch.clubTerms || []).filter(t => t.year === S.year);
+  const termsThisYear = (Array.isArray(ch.clubTerms) ? ch.clubTerms : []).filter(t => t.year === S.year);
   if (termsThisYear.some(t => t.id === q.id))
     return { ok: false, msg: `${ch.firstName} is already in ${q.label} this year. One term, paid once.` };
   if (termsThisYear.length >= 2)
     return { ok: false, msg: `${ch.firstName} already has two clubs this year (${termsThisYear.map(t => t.label).join(' and ')}). A third leaves no week for school or sleep (modelled).` };
   if (S.money.cash < q.cost) return { ok: false, msg: `Need ${formatMoney(q.cost, S.country)} for ${q.label} (modelled).` };
   walletMove(S, -q.cost, `${q.label} term for ${ch.firstName}`, 'family');
-  ch.clubTerms = [...(ch.clubTerms || []).filter(t => t.year >= S.year - 1),
+  ch.clubTerms = [...(Array.isArray(ch.clubTerms) ? ch.clubTerms : []).filter(t => t.year >= S.year - 1),
     { id: q.id, label: q.label, year: S.year, month: S.month, costLocal: q.cost }];
   ch.vitals.smarts = clamp(ch.vitals.smarts + q.effect.smarts);
   ch.vitals.health = clamp(ch.vitals.health + q.effect.health);

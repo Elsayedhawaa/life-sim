@@ -3,6 +3,7 @@ import { convertCurrency } from '../data/economy.js';
 import { stampRecordCountry, householdAmount } from './recordCountry.js';
 import { recordRepaidLoan } from './deedRecords.js';
 import { closeCollectionsDebt } from './collectionsDebt.js';
+import { convertEnforcementFees } from './creditEnforcement.js'; /* Weak37-B */
 
 /* Pay a recorded debt: the balance is in the debt's own country money, the
    cash is household money, and the two meet at the exchange rate - the same
@@ -25,7 +26,7 @@ export function payRecordedDebt(S, kind, id, fraction = 1) {
     person.career ??= {};
     person.career.savingsLocal = (person.career.savingsLocal || 0) + convertCurrency(target, country, person.residenceCountry || S.country, S.year);
   }
-  if (kind !== 'card' && debt.balance === 0) {
+  if (kind !== 'card' && debt.balance === 0 && !convertEnforcementFees(debt)) { /* Weak37-B: fees beside the balance stay owed */
     /* Weak11-A: a collections debt cleared here ends the same way as
        one cleared by the settlement — said once, +10, repaid record. */
     if (debt.inCollections) closeCollectionsDebt(S, debt); else recordRepaidLoan(S, debt);

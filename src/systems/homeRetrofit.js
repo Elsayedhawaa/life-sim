@@ -185,7 +185,7 @@ export function retrofitQuote(S, measure, propId) {
         ? `No household grant for this exists in ${countryName(S)} in ${S.year} (modelled: support starts around ${p.grantFrom}), so you pay the whole ${money(S, netLocal)}.`
         : `No grant pays toward it in ${countryName(S)} (modelled), so you pay the whole ${money(S, netLocal)}.`;
   const savingWords = livedIn(S, prop) && savingLocal > 0
-    ? `It saves about ${money(S, savingLocal)} a month on your recorded energy bill of ${money(S, billLocal)} (modelled ${pctWord(spec.savePct)} of the bill, capped so all savings together stay under the bill), so the money you pay back takes about ${paybackYears} years to come back in lower bills.`
+    ? `It saves about ${money(S, savingLocal)} a month on your recorded energy bill of ${money(S, billLocal)} (modelled ${pctWord(spec.savePct)} of the bill, capped so all savings together stay under the bill), so the money you pay back takes about ${paybackYears} year${paybackYears === 1 ? '' : 's'} to come back in lower bills.`
     : livedIn(S, prop)
       ? `No energy saving is recorded for it at ${prop.name} yet (modelled: no recorded energy bill to save against in ${S.year}), so there is no payback in lower bills to quote.`
     : `The tenant pays the energy bills at ${prop.name}, so the saving is theirs, not yours (modelled): for you this is rating and resale value only, and there is no payback in bills.`;

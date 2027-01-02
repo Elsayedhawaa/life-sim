@@ -28,6 +28,7 @@
 import { ensureExtendedState, recordJournal, walletMove } from '../core/schema.js';
 import { getCountry, countryNameInSentence, formatMoney } from '../data/countries.js';
 import { eraLocalCost } from '../data/economy.js';
+import { deathAdminRules } from '../data/deathAdminData.js'; /* Weak37-D: plot lease term */
 
 const num = v => Math.max(0, Number(v) || 0);
 const round = v => Math.round(Number(v) || 0);
@@ -243,8 +244,9 @@ export function buyGravePlot(S, double = false) {
   if (!q.ok) return { ok: false, msg: q.lock };
   const w = ensureFuneralWishes(S);
   walletMove(S, -q.price, `Grave plot${q.double ? ' (double)' : ''}`, 'family');
-  w.gravePlot = { country: S.country, priceLocal: q.price, upkeepYearlyLocal: q.upkeepYearly, double: q.double, boughtYear: S.year, lastUpkeepYear: S.year };
-  const msg = `Grave plot bought for ${formatMoney(q.price, S.country)} (modelled)${q.double ? ', a double plot with room for your spouse beside you' : ''}. Upkeep is about ${formatMoney(q.upkeepYearly, S.country)} a year (modelled), charged each December, and owning the plot takes its share off a burial's cost.`;
+  const leaseYears = deathAdminRules(S.country)?.plotLeaseYears ?? null;
+  w.gravePlot = { country: S.country, priceLocal: q.price, upkeepYearlyLocal: q.upkeepYearly, double: q.double, boughtYear: S.year, lastUpkeepYear: S.year, leaseYears, leaseExpiresYear: leaseYears ? S.year + leaseYears : null };
+  const msg = `Grave plot bought for ${formatMoney(q.price, S.country)} (modelled)${q.double ? ', a double plot with room for your spouse beside you' : ''}. Upkeep is about ${formatMoney(q.upkeepYearly, S.country)} a year (modelled), charged each December, and owning the plot takes its share off a burial's cost.${leaseYears ? ` The plot is leased for ${leaseYears} years, to ${S.year + leaseYears} (modelled), then renewed or given up.` : ' The plot is held without a term to renew (modelled).'}`;
   recordJournal(S, msg, 'family');
   return { ok: true, msg };
 }
@@ -337,6 +339,12 @@ export function arrangeFuneralQuote(S, personId, kind, tierId = 'standard') {
   else if (!q.relation) q.lock = 'Funeral arrangements here are for a spouse or a parent.';
   else if (p.alive) q.lock = `${p.firstName || 'They'} is still living. There is no funeral to arrange.`;
   else if (w.arrangements[personId]) q.lock = `You already arranged ${p.firstName || 'their'} funeral. It is paid and recorded, and it is not charged twice.`;
+  /* Weak37-D: a coroner-style referral holds the body until release;
+     the funeral cannot precede it. Read from the death-admin record
+     directly, so no case opened means no new lock for old saves. */
+  else if (S.deathAdmin?.cases?.[personId]?.referral
+    && (Number(S.year) || 0) * 12 + (Number(S.month) || 1) < S.deathAdmin.cases[personId].referral.releaseAbs)
+    q.lock = `The funeral cannot be held yet: ${S.deathAdmin.cases[personId].referral.name} still holds the body for examination (modelled), and the funeral follows the release, about a month after the death.`;
   else if (!fq.ok) q.lock = fq.lock;
   else if (num(S.money?.cash) < fq.total)
     q.lock = `A ${fq.tierLabel.toLowerCase()} ${kind} here is ${formatMoney(fq.total, S.country)} (modelled). You hold ${formatMoney(round(num(S.money?.cash)), S.country)} in cash.`;
