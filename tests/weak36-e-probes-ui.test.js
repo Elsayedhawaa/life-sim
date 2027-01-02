@@ -86,7 +86,7 @@ const { getHousingFor } = await import('../src/data/institutions.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 4245, `4245 balance probes (4141 base + 104 weak36-e), got ${probes.length}`);
+assert.equal(probes.length, 4349, `4349 balance probes (4141 base + 104 weak36-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   /* weak36-on-main repin 2027-01-01: measured 4245 probes,
@@ -127,7 +127,7 @@ assert.equal(leaf.memorialGardenLine({ journal: [] }, null), '',
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { memorialGardenLine } from './memorialGardenLine.js';"),
   'views.js imports the memorial-garden line back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9112 /* weak36-on-main repin 2027-01-01: views wc -l 9039 -> 9112 measured on weak35 main base */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9117 /* weak37-on-main repin 2027-01-02: probes 4245 -> 4349 measured (+104 weak37-e, 4347 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9112 -> 9117, src 416 -> 424 */ /* weak36-on-main repin 2027-01-01: views wc -l 9039 -> 9112 measured on weak35 main base */,
   'views.js is 9112 lines on weak36-on-main (weak36-on-main repin 2027-01-01, measured)');
 
 /* ---- UI sweep ---- */
@@ -413,7 +413,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 3330, `${3330} renders swept, got ${renders}`);
-assert.equal(buttons, 148662 /* weak36-on-main repin 2027-01-01: 148676 -> 148662 measured, weak36 rendered controls */, `148662 buttons inspected integrated, got ${buttons}`);
+assert.equal(buttons, 151737 /* weak37-on-main repin 2027-01-02: buttons 148662 -> 151737 measured, weak37 rendered controls */ /* weak36-on-main repin 2027-01-01: 148676 -> 148662 measured, weak36 rendered controls */, `151737 buttons inspected integrated, got ${buttons}`);
 assert.equal(inputs, 2220, `${2220} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */

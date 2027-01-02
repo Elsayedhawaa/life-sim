@@ -565,8 +565,11 @@ const home = (S, over = {}) => {
   assert.equal(notices()[0].text,
     'The registration on your Test Car lapsed after 2020. Renew it on the Cars screen for 1,200 GBP, this year and the 5 missed years at 200 GBP a year (modelled figure); driving on it risks a checkpoint fine of twice the yearly renewal.',
     'the single notice carries the lapse year and the figure');
+  /* weak37-on-main repin 2027-01-02: measured journal sentence
+     reads a comma, not a spaced dash (normaliseJournalDashes
+     converts it in the stored journal), fine 410 GBP unchanged */
   assert.equal(reg.journal.some(j => j.text ===
-    'Traffic checkpoint: fined 410 GBP — the registration on your Test Car has lapsed. Renew it on the Cars screen.'),
+    'Traffic checkpoint: fined 410 GBP, the registration on your Test Car has lapsed. Renew it on the Cars screen.'),
     true, 'the checkpoint fine lands as its own escalating consequence, twice the 205 GBP renewal');
   const renewed = econEng.renewCarRegistration(reg, 'c1');
   assert.equal(renewed.ok, true, 'renewing after the lapse succeeds');

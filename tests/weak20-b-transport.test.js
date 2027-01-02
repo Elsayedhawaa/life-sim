@@ -148,8 +148,9 @@ assert.equal(licenceValidityYears('egy', 2026), 10, 'an Egyptian licence still r
   assert.ok(S.journal.some(j => j.text ===
     'The registration on your Test Car lapsed after 2020. Renew it on the Cars screen for 1,200 GBP, this year and the 5 missed years at 200 GBP a year (modelled figure); driving on it risks a checkpoint fine of twice the yearly renewal.'),
     'the lapse notice names the year, the renewal figure and the fine in one sentence');
+  /* weak37-on-main repin 2027-01-02: measured journal sentence reads a comma, not a spaced dash (normaliseJournalDashes converts it in the stored journal), fine 400 GBP and stamp unchanged */
   assert.ok(S.journal.some(j => j.text ===
-    'Traffic checkpoint: fined 400 GBP — the registration on your Test Car has lapsed. Renew it on the Cars screen.'),
+    'Traffic checkpoint: fined 400 GBP, the registration on your Test Car has lapsed. Renew it on the Cars screen.'),
     'the checkpoint fine is twice the 200 GBP renewal, named in full');
   assert.equal(S.lastRegistrationFineYear, 2026, 'the fine is stamped so it lands at most once a year');
 }

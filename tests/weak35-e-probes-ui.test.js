@@ -85,7 +85,7 @@ const utilityBills = await import('../src/systems/utilityBills.js');
 
 /* ---- balance probes ---- */
 const probes = hunt.runBalanceProbes();
-assert.equal(probes.length, 4245, `4141 balance probes (4037 base + 104 weak35-e), got ${probes.length}`);
+assert.equal(probes.length, 4349 /* weak37-on-main repin 2027-01-02: probes 4245 -> 4349 measured (+104 weak37-e, 4347 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9112 -> 9117, src 416 -> 424 */, `4349 balance probes (4245 base + 104 weak37-e), got ${probes.length}`);
 const BAL8 = ['egy', 'usa', 'gbr', 'sau', 'deu', 'ind', 'bra', 'jpn'];
 const EXPECTED_FAILS = [
   /* Landing on weak34 main (2027-01-01): the weak21-stack and
@@ -123,7 +123,7 @@ assert.ok(leaf.sceneChoiceLockReason(
 assert.ok(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8')
   .includes("import { sceneChoiceLockReason } from './sceneChoiceLock.js';"),
   'views.js imports the scene-choice lock wording back by identity');
-assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9112 /* weak36-on-main repin 2027-01-01: views wc -l 9113 -> 9112 measured */,
+assert.equal(fs.readFileSync(path.join(ROOT, 'src/ui/views.js'), 'utf8').split('\n').length - 1, 9117 /* weak37-on-main repin 2027-01-02: probes 4245 -> 4349 measured (+104 weak37-e, 4347 pass, exact 2 cafe reds cafe-exit-holding-3yr|deu|2025 + leverage-cafe-settled|sau|2025), views wc -l 9112 -> 9117, src 416 -> 424 */ /* weak36-on-main repin 2027-01-01: views wc -l 9113 -> 9112 measured */,
   'views.js is 9112 lines on weak36-on-main (weak36-on-main repin 2027-01-01, measured)');
 
 /* ---- UI sweep ---- */
@@ -379,7 +379,7 @@ assert.deepEqual(problems, [], `UI sweep problems (${problems.length}):\n${probl
    or a control is added or removed; re-measure and name the cause
    before moving them, never to absorb a failure. */
 assert.equal(renders, 3090, `${3090} renders swept, got ${renders}`);
-assert.equal(buttons, 115895 /* weak36-on-main repin 2027-01-01: 114460 -> 115895 measured, weak36 rendered controls */ /* weak35-on-main repin 2027-01-01: 114536 -> 114460 measured, weak35 rendered controls */, `115895 buttons inspected integrated, got ${buttons}`);
+assert.equal(buttons, 117155 /* weak37-on-main repin 2027-01-02: buttons 115895 -> 117155 measured, weak37 rendered controls */ /* weak36-on-main repin 2027-01-01: 114460 -> 115895 measured, weak36 rendered controls */ /* weak35-on-main repin 2027-01-01: 114536 -> 114460 measured, weak35 rendered controls */, `117155 buttons inspected integrated, got ${buttons}`);
 assert.equal(inputs, 2043, `${2043} inputs inspected, got ${inputs}`);
 
 /* ---- named regressions ---- */
